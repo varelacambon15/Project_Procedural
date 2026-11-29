@@ -141,6 +141,7 @@ body:has(#bossbar .hpbar:not([style*="none"])) #cpobj { top: calc(78px + env(saf
 
 /* Créditos en el HUD y HUD oculto en menús */
 #crhud { font-family: var(--display); font-size: 20px; color: var(--amber); }
+#tensionrisk { font-family: var(--display); font-size: 11px; color: #e89264; letter-spacing: .04em; opacity: .85; }
 body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-menu #bossbar, body.in-menu #bars, body.in-menu #numbers, body.in-menu #phealth, body.in-menu #cpobj { visibility: hidden; }
 
 /* Selector de niveles de la campaña (ordenador de modos) */

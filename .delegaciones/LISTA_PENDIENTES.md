@@ -2,13 +2,17 @@
 
 ## ★ ORDEN ACTUAL (29/11/2026, decidido con el usuario)
 1. Brazos v2 en ADS (68d) · 2. ProcNet 5×5 (74) · 3. Sala de mando (75a/75b) · 4. **Pantallas de carga** (78) ·
-5. Accesorios nuevos (77a/77b) · 6. **Taller estilo Gunsmith** (punto 30) · 7. **Lanzadores bajo el cañón** (punto 17) ·
+4b. **Muerte y Zonas de tensión** (82, el usuario: importante) · 5. Accesorios nuevos (77a/77b) · 6. **Taller estilo Gunsmith** (punto 30) · 6b. **Rediseño del hall** (80) · 6c. **Mobiliario del hall** (79) · 7. **Lanzadores bajo el cañón** (punto 17) ·
 8. IA de enemigos fase 1 · 9. Voces en el juego · 10. Miras nativas (63). Después: resto de ProcNet (objetivos,
 escenarios, jefes), IA fases 2-3, brazos al 100 %, y el resto de la lista.
+81 = modo Ascensor (formato tipo Elevator: Source, diseño propio): sin fin, tono del juego, botón de vuelta al hall cada 5 plantas; AL FINAL de la cola (el usuario: hay cosas más importantes).
+79 = en la tienda de mobiliario existente: comprar, almacén y botón «Colocar» (vista previa libre); radio/MP3 por
+internet y música local, TV con vídeo local y YouTube. L.
 Objetivo intermedio: ProcNet jugable de principio a fin + brazos bien (≈4-5 semanas).
 Escala de trabajo: S = una tanda corta (≤0,5 % del mes de Go); M = 1–3 tandas (0,5–2 %); L = 3–8 tandas (2–6 %); XL = muchas fases. Quién: Yo (director, mis tokens), Go (ejecutores), Tú (decisión o prueba). Ritmo objetivo de Go: ~10–12 % del mes por semana; semanal se reinicia el lunes 01:00 (Madrid).
 
 ## ★ PRIORIDAD (28/11, del usuario): brazos y manos en primera persona
+68f hecho (29/11): mano v2 algo mejor (yemas, falanges, 3.222 tri/brazo), aprobada por el usuario como paso intermedio; «hay que pulirlo». Pendiente en la sesión de brazos: mano con volumen y suavizado reales (no retoque de piezas) + agarres con `referencias_fps/POSES_OBJETIVO.md`.
 «Lo de los brazos es un tema importante. Quiero algo que encaje con lo que hay y futuras nuevas armas, pero que no
 desentone como desentona lo que tenemos, algo mejor hecho.» Nada de parches caso a caso: modelo de brazos/manos en
 Blender con la calidad de `_comun.py` (manga `#4b5462`, guante `#43392f`, parche naranja, sin verde) + colocación de
@@ -50,7 +54,7 @@ Ruleta de armas; 6 legendarias nuevas con contador (22 firmas); taller estilo Gu
 
 ## 5. Animaciones y sonido
 23. Poses reales de manos: piloto en la recarga de fusil (encargo 23) y luego el resto de clases, sacar, inspección y dedos. L.
-24. **Reclasificar** 5 tipos (orbe, cuchillo, mina, cargas en cadena, arpón) de Equipamiento a Granadas (criterio: granada = fin de daño; equipamiento = efecto o utilidad) (+ migración de partidas): M, y hacerlo antes de lo siguiente. Granadas y equipamiento: animaciones de lanzar, lanzar suave y activar + cuarto slot en Gear con imágenes 2D. M–L.
+24. **Reclasificar** 5 tipos (orbe, cuchillo, mina, cargas en cadena, arpón) de Equipamiento a Granadas (criterio: granada = fin de daño; equipamiento = efecto o utilidad) (+ migración de partidas): M, y hacerlo antes de lo siguiente. Granadas y equipamiento: animaciones de lanzar, lanzar suave y activar + cuarto slot en Gear con imágenes 2D. M–L. Referencia de movimiento del usuario (29/11): `.delegaciones/referencias_fps/videos/lanzar_equipo/LEEME.md`.
 25. Puños con combo de 3 golpes y animaciones de brazos al moverse. M.
 26. Conectar los 70 sonidos (pasos, salto, puños, rebotes) — encargo 24 — y calibrar tiempos de recarga por clase. S–M.
 

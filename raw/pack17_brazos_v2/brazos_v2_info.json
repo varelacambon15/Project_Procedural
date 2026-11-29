@@ -1,0 +1,834 @@
+{
+  "encargo": "66 + 66b",
+  "fecha": "2026-11-29",
+  "archivos": {
+    "derecho": "brazo_v2_R.glb",
+    "izquierdo": "brazo_v2_L.glb",
+    "hoja": "hoja_brazos_v2.png"
+  },
+  "frame": "glTF/three.js Y-up, metros. -Z = frente, +Y = arriba, palma = -Y, dorso = +Y. Exportado con export_yup=False (sin conversion): las coordenadas de Blender YA son las del juego.",
+  "lados": "el izquierdo es un espejo NATIVO (x -> -x, winding invertido, misma escala positiva y los mismos nombres de hueso).",
+  "triangulos": {
+    "por_brazo": 3222,
+    "limite": 4000,
+    "derecho": 3222,
+    "izquierdo": 3222,
+    "por_pieza": {
+      "tunica": 790,
+      "costura_inferior": 38,
+      "parche": 24,
+      "bolsillo": 52,
+      "tapa_bolsillo": 40,
+      "velcro_bolsillo": 44,
+      "codo_placa": 64,
+      "codo_borde": 64,
+      "codo_remache": 20,
+      "codo_remache.001": 20,
+      "puno_velcro": 64,
+      "hebilla": 44,
+      "ribete_hombro": 60,
+      "guante_muneca": 100,
+      "palma": 308,
+      "guarda_nudillos": 72,
+      "refuerzo_palma": 42,
+      "costura_g1": 12,
+      "costura_g2": 12,
+      "velcro": 44,
+      "index_dedo": 240,
+      "index_costura": 12,
+      "middle_dedo": 240,
+      "middle_costura": 12,
+      "ring_dedo": 240,
+      "ring_costura": 12,
+      "pinky_dedo": 220,
+      "pinky_costura": 12,
+      "thumb_dedo": 240,
+      "thenar": 80
+    }
+  },
+  "huesos_total": 20,
+  "huesos_nota": "19 huesos del encargo + `root` (ancla de hombro, padre de `upper`): es el hueso 20 y es el que se ancla a la camara; lleva pesos en la campana del hombro (s <= 0,08).",
+  "huesos": [
+    {
+      "nombre": "root",
+      "padre": null,
+      "cabeza_reposo": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cola_reposo": [
+        0.0,
+        0.0,
+        0.045
+      ],
+      "eje_local_X": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "eje_local_Z": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "upper",
+      "padre": "root",
+      "cabeza_reposo": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cola_reposo": [
+        0.0,
+        0.0,
+        -0.3
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "fore",
+      "padre": "upper",
+      "cabeza_reposo": [
+        0.0,
+        0.0,
+        -0.3
+      ],
+      "cola_reposo": [
+        0.0,
+        0.0,
+        -0.57
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "fore_twist",
+      "padre": "fore",
+      "cabeza_reposo": [
+        0.0,
+        0.0,
+        -0.435
+      ],
+      "cola_reposo": [
+        0.0,
+        0.0,
+        -0.57
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "hand",
+      "padre": "fore_twist",
+      "cabeza_reposo": [
+        0.0,
+        0.0,
+        -0.57
+      ],
+      "cola_reposo": [
+        0.0,
+        0.0,
+        -0.658
+      ],
+      "eje_local_X": [
+        -1.0,
+        -0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "index_1",
+      "padre": "hand",
+      "cabeza_reposo": [
+        -0.029,
+        0.0,
+        -0.658
+      ],
+      "cola_reposo": [
+        -0.029,
+        0.0,
+        -0.704
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "index_2",
+      "padre": "index_1",
+      "cabeza_reposo": [
+        -0.029,
+        0.0,
+        -0.704
+      ],
+      "cola_reposo": [
+        -0.029,
+        0.0,
+        -0.732
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "index_3",
+      "padre": "index_2",
+      "cabeza_reposo": [
+        -0.029,
+        0.0,
+        -0.732
+      ],
+      "cola_reposo": [
+        -0.029,
+        0.0,
+        -0.754
+      ],
+      "eje_local_X": [
+        -1.0,
+        -0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "middle_1",
+      "padre": "hand",
+      "cabeza_reposo": [
+        -0.0097,
+        0.0,
+        -0.658
+      ],
+      "cola_reposo": [
+        -0.0097,
+        0.0,
+        -0.706
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "middle_2",
+      "padre": "middle_1",
+      "cabeza_reposo": [
+        -0.0097,
+        0.0,
+        -0.706
+      ],
+      "cola_reposo": [
+        -0.0097,
+        0.0,
+        -0.736
+      ],
+      "eje_local_X": [
+        -1.0,
+        -0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "middle_3",
+      "padre": "middle_2",
+      "cabeza_reposo": [
+        -0.0097,
+        0.0,
+        -0.736
+      ],
+      "cola_reposo": [
+        -0.0097,
+        0.0,
+        -0.76
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "ring_1",
+      "padre": "hand",
+      "cabeza_reposo": [
+        0.0097,
+        0.0,
+        -0.658
+      ],
+      "cola_reposo": [
+        0.0097,
+        0.0,
+        -0.704
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "ring_2",
+      "padre": "ring_1",
+      "cabeza_reposo": [
+        0.0097,
+        0.0,
+        -0.704
+      ],
+      "cola_reposo": [
+        0.0097,
+        0.0,
+        -0.733
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "ring_3",
+      "padre": "ring_2",
+      "cabeza_reposo": [
+        0.0097,
+        0.0,
+        -0.733
+      ],
+      "cola_reposo": [
+        0.0097,
+        0.0,
+        -0.756
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "pinky_1",
+      "padre": "hand",
+      "cabeza_reposo": [
+        0.0285,
+        0.0,
+        -0.658
+      ],
+      "cola_reposo": [
+        0.0285,
+        0.0,
+        -0.694
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "pinky_2",
+      "padre": "pinky_1",
+      "cabeza_reposo": [
+        0.0285,
+        0.0,
+        -0.694
+      ],
+      "cola_reposo": [
+        0.0285,
+        0.0,
+        -0.718
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "pinky_3",
+      "padre": "pinky_2",
+      "cabeza_reposo": [
+        0.0285,
+        0.0,
+        -0.718
+      ],
+      "cola_reposo": [
+        0.0285,
+        0.0,
+        -0.737
+      ],
+      "eje_local_X": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "eje_local_Y": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "eje_local_Z": [
+        -0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "nombre": "thumb_1",
+      "padre": "hand",
+      "cabeza_reposo": [
+        -0.03,
+        -0.006,
+        -0.59
+      ],
+      "cola_reposo": [
+        -0.05608,
+        -0.01688,
+        -0.62107
+      ],
+      "eje_local_X": [
+        -0.76601,
+        0.0,
+        0.64283
+      ],
+      "eje_local_Y": [
+        -0.6209,
+        -0.25896,
+        -0.73988
+      ],
+      "eje_local_Z": [
+        0.16647,
+        -0.96589,
+        0.19836
+      ]
+    },
+    {
+      "nombre": "thumb_2",
+      "padre": "thumb_1",
+      "cabeza_reposo": [
+        -0.05608,
+        -0.01688,
+        -0.62107
+      ],
+      "cola_reposo": [
+        -0.07268,
+        -0.02581,
+        -0.64693
+      ],
+      "eje_local_X": [
+        -0.84152,
+        0.0,
+        0.54023
+      ],
+      "eje_local_Y": [
+        -0.51873,
+        -0.27932,
+        -0.80802
+      ],
+      "eje_local_Z": [
+        0.1509,
+        -0.9602,
+        0.23505
+      ]
+    },
+    {
+      "nombre": "thumb_3",
+      "padre": "thumb_2",
+      "cabeza_reposo": [
+        -0.07268,
+        -0.02581,
+        -0.64693
+      ],
+      "cola_reposo": [
+        -0.08304,
+        -0.03359,
+        -0.66947
+      ],
+      "eje_local_X": [
+        -0.90857,
+        -0.0,
+        0.41773
+      ],
+      "eje_local_Y": [
+        -0.39863,
+        -0.29897,
+        -0.86701
+      ],
+      "eje_local_Z": [
+        0.12489,
+        -0.95426,
+        0.27164
+      ]
+    }
+  ],
+  "dedos": {
+    "index": {
+      "nudillo_s": 0.658,
+      "juntas_s": [
+        0.658,
+        0.704,
+        0.732,
+        0.754
+      ],
+      "huesos": [
+        "index_1",
+        "index_2",
+        "index_3"
+      ],
+      "eje_flexion_local": "X",
+      "eje_flexion_mundo_reposo_R": [
+        -1,
+        0,
+        0
+      ],
+      "signo": "rotacion positiva sobre X local = flexion hacia la palma (-Y); igual en ambos manos"
+    },
+    "middle": {
+      "nudillo_s": 0.658,
+      "juntas_s": [
+        0.658,
+        0.706,
+        0.736,
+        0.76
+      ],
+      "huesos": [
+        "middle_1",
+        "middle_2",
+        "middle_3"
+      ],
+      "eje_flexion_local": "X",
+      "eje_flexion_mundo_reposo_R": [
+        -1,
+        0,
+        0
+      ],
+      "signo": "rotacion positiva sobre X local = flexion hacia la palma (-Y); igual en ambos manos"
+    },
+    "ring": {
+      "nudillo_s": 0.658,
+      "juntas_s": [
+        0.658,
+        0.704,
+        0.733,
+        0.756
+      ],
+      "huesos": [
+        "ring_1",
+        "ring_2",
+        "ring_3"
+      ],
+      "eje_flexion_local": "X",
+      "eje_flexion_mundo_reposo_R": [
+        -1,
+        0,
+        0
+      ],
+      "signo": "rotacion positiva sobre X local = flexion hacia la palma (-Y); igual en ambos manos"
+    },
+    "pinky": {
+      "nudillo_s": 0.658,
+      "juntas_s": [
+        0.658,
+        0.694,
+        0.718,
+        0.737
+      ],
+      "huesos": [
+        "pinky_1",
+        "pinky_2",
+        "pinky_3"
+      ],
+      "eje_flexion_local": "X",
+      "eje_flexion_mundo_reposo_R": [
+        -1,
+        0,
+        0
+      ],
+      "signo": "rotacion positiva sobre X local = flexion hacia la palma (-Y); igual en ambos manos"
+    }
+  },
+  "pulgar": {
+    "eje_flexion": "X local = Y x Z, con Y = direccion del pulgar y Z = direccion de la palma; en reposo el derecho da aprox. (-0.83, 0.00, 0.55)",
+    "eje_oposicion": "Z local (rotacion positiva lleva el pulgar hacia +X, hacia el centro de la palma). EN EL IZQUIERDO este giro se invierte (signo -).",
+    "eje_giro": "Y local; EN EL IZQUIERDO se invierte (signo -).",
+    "huesos": [
+      "thumb_1",
+      "thumb_2",
+      "thumb_3"
+    ],
+    "longitudes": [
+      0.042,
+      0.032,
+      0.026
+    ],
+    "eminencia_tenar": "malla rigidizada con la rampa del CMC (hand <-> thumb_1 entre t=-0,018 y t=+0,018)"
+  },
+  "pesos": {
+    "root": "campana del hombro (s<=0,02), mezcla con upper en 0,02-0,08",
+    "codo": "mezcla upper<->fore en s 0,255-0,345 (pliegue suave, sin colapso)",
+    "fore_twist": "rampa 0->1 en s 0,415-0,545: se queda con la mitad distal del antebrazo; a la muñeca se reparte con hand en 0,545-0,580",
+    "dedos": "crossfade de +-0,010 m en cada junta y en el MCP"
+  },
+  "medidas_m": {
+    "upper": 0.3,
+    "fore": 0.26999999999999996,
+    "fore_twist": 0.13499999999999995,
+    "hand_palma": 0.08800000000000008,
+    "mano_con_dedos": 0.19,
+    "diametro_brazo": 0.11,
+    "diametro_codo": 0.105,
+    "diametro_antebrazo_mitad": 0.095,
+    "diametro_puno": 0.085,
+    "ancho_palma": 0.085,
+    "largos_visibles_66c": {
+      "index": 0.089,
+      "middle": 0.095,
+      "ring": 0.091,
+      "pinky": 0.072,
+      "thumb": 0.065,
+      "nota": "medidos desde el borde de la palma (s=0,6625) y la eminencia tenar; el esqueleto NO se toco (los huesos miden 9,6/10,2/9,8/7,9/10 cm)"
+    }
+  },
+  "detalles_66d": {
+    "bug_t": "corregido el signo de t en palma, placas y costuras: antes valia -13 y generaba una losa de 19,9 cm de ancho",
+    "palma": "8,5 x 2,6 cm (AABB real 8,26 x 2,65), dedos de 22,5/23/21,5/19 mm saliendo de todo el borde de los nudillos",
+    "placas": "pegadas a la superficie por palma_punto: guarda 6,76 cm con offset 1,2 mm y refuerzo 4,01 cm con offset 1,0 mm; grosor total 2,2 mm, margen >= 5 mm",
+    "pesos": "mezcla 50/50 en +-10 mm en cada articulacion de los dedos",
+    "pulgar": "mas cilindrico: Ø 21,5 mm en la base y eminencia tenar suave",
+    "verificacion": "dbg_silueta.png compara la silueta real con el patron 90x90 mm + dedos 23/24/22/19 mm"
+  },
+  "detalles_66c": {
+    "palma": "loft anatomico 9,5 x 3,0 cm en 66c (8,5 x 2,6 en 66d): eminencia tenar y talon mas gruesos, dorso abombado, hueco de agarre y borde del meñique redondeado; borde inferior redondeado hacia los dedos",
+    "dedos": "un tubo octogonal CONTINUO por dedo (no cubos encadenados), enterrado 20 mm en la palma (solape >= 5 mm), Ø 2,2 cm en la falange 1 -> punta Ø 1,7, nudillo ensanchado +1,1 mm por artculacion, yema redondeada (sin botones)",
+    "pulgar": "sale de la palma a 40 deg en el plano de la palma con 15 deg de inclinacion palmar (oposicion); eminencia tenar como maza que entra en su base",
+    "guardas": "una placa curva sobre los 4 nudillos (no cubos), mas refuerzo de palma #2c2f34 y costuras en el dorso de los dedos y en la palma",
+    "manga_oval": "seccion oval variable: brazo 11 x 9,7 | masa del antebrazo a 1/3 del codo 10 x 8,5 | muñeca 8,5 x 6,5 (mas plana que redonda)",
+    "pliegues": "3 pliegues DIAGONALES anchos en la cara interna del codo (crestas +/-3,2 mm con sesgo de 11,5 mm/rad), 3 pliegues cortos de la muñeca y una arruga larga en espiral suave (+/-1,9 mm, una vuelta) por el antebrazo",
+    "hombro": "corte plano con ribete oscuro #1a1b1c (sin tapa lisa)"
+  },
+  "detalles_66b": {
+    "pliegues": "4 pliegues anchos con geometria (crestas +/-3 mm) en la cara interna del codo, s 0,243-0,352, envolvente lateral",
+    "ondulas_antebrazo": "2 ondulaciones de +/-2,1 mm en s 0,358-0,522 que rompen la silueta",
+    "costura": "cinta longitudinal en la cara inferior (phi=-90 deg), elevada 1,6 mm y pegada a la superficie real (sigue pliegues y ondas)",
+    "coder_a": "placa #2c2f34 en el codo (s 0,264-0,338) con borde #6b7280 y 2 remaches #9aa2ad",
+    "bolsillo": "bolsillo con tapa y tira de velcro en el brazo (s 0,152-0,224), parche naranja #e07a2a ENCIMA (s 0,085-0,135)",
+    "puno": "tira de velcro #1a1b1c con grosor (s 0,534-0,556) y hebilla; el puño termina en s 0,560 ANTES del guante",
+    "manguito": "el guante entra por debajo de la manga (desde s 0,530) y solo se ve entre s 0,560 y 0,587",
+    "hombro": "corte limpio con bisel de 45 deg y tapa, no campana redonda",
+    "guante": "palma 9,5 cm, refuerzo de palma #2c2f34, costuras en los dedos (falange 2) y manguito",
+    "arreglo_piel": "el grupo `palm` de la rampa del CMC del pulgar no correspondia a ningun hueso: esos vertices se quedaban fijos en el mundo y al posar el codo dibujaban un pincho. Ahora pesan a `hand`."
+  },
+  "agarre": {
+    "eje_cilindro": "diagonal en el plano de la palma, de la base del meñique (+X, cerca de la muñeca) hacia el indice (-X, nudillos)",
+    "punto": [
+      0.002,
+      -0.0325,
+      -0.651
+    ],
+    "direccion": [
+      -0.92718,
+      0.0,
+      -0.37461
+    ],
+    "tilt_grados": 22.0,
+    "diametro": 0.03,
+    "angulos_resueltos": {
+      "index": [
+        27.0,
+        82.0,
+        54.0
+      ],
+      "middle": [
+        45.0,
+        88.0,
+        54.0
+      ],
+      "ring": [
+        57.0,
+        88.0,
+        48.0
+      ],
+      "pinky": [
+        63.0,
+        64.0,
+        48.0
+      ],
+      "thumb": [
+        19.0,
+        43.0,
+        10.3,
+        0.2
+      ]
+    },
+    "solver": "descenso de coordenadas sobre la pose REAL del esqueleto: sin penetrar el cilindro, rodeandolo y con la punta tocandolo"
+  }
+}

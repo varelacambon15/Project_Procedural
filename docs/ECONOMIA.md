@@ -17,9 +17,14 @@ Todos los números viven en `src/data/shop.json` (tienda) y `src/data/loot.json`
 | Caja común | 120 · verde 68,5 % · azul 30 % · morada 1,5 % |
 | Caja avanzada | 850 · azul 68 % · morada 28 % · legendaria 4 % · legendaria garantizada tras 15 sin salir |
 | Sin armas | arma básica gratis en la tienda (nunca sin salida) |
+| Pérdida por muerte (todos los modos) | 15 % de los créditos, mínimo 50 y máximo 5.000; el saldo nunca baja de 0. Si tienes menos de 50, pierdes lo que tienes. Se aplica en `main.ts` antes de guardar y se muestra en el resumen |
+| Zonas de tensión (Incursión y Ascensor) | +50 % de créditos ganados y +1 nivel de rareza en el 25 % del botín (épica → legendaria aumenta la probabilidad de legendaria). Al morir se pierde además la mochila no equipada; se conservan ranuras, almacén y legendarias de jefe |
+| Hack (no tensión) | `DEATH_LOSS = 0,6`: al caer se pierde el 60 % de los datos aún no cobrados; se suma a la pérdida general de créditos; no se pierden objetos |
 
 ## Suposiciones de la simulación
 
+- La simulación no modela muertes ni zonas de tensión: sus cifras son el escenario base. Las reglas de pérdida y
+  bonificación del encargo 82 (tabla anterior) se aplican solo en partida, centralizadas en `src/game/tension.ts`.
 - 5 bajas por minuto (30 % pequeñas, 60 % normales, 10 % grandes) y una oleada cada 2,5 min.
 - El jugador simulado mejora su mejor arma por la vía más barata que tenga a mano:
   - compra en el escaparate la mejor ranura que mejore la suya y pueda pagar;

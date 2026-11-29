@@ -1,0 +1,156 @@
+// Zonas de tensión (encargo 82): regla CENTRALIZADA de lo que cuesta morir y de las recompensas mejoradas.
+// Solo Incursión ('raid') y Ascensor ('elevator', encargo 81) son zonas de tensión. Into the ProcNet,
+// Supervivencia, Defensa del núcleo y el campo de tiro NO lo son: allí morir solo cuesta la regla general de
+// créditos, sin perder objetos ni mostrar el aviso. El hack tiene además su propia regla de «datos» (DEATH_LOSS
+// en hackgen.ts): es una penalización de botín aún no cobrado, distinta de esta, y NO convierte al ProcNet en
+// zona de tensión (no se apilan ambas al morir dentro del hack).
+import { t } from "../i18n";
+import { audio, out } from "./audio";
+import type { Item } from "./inventory";
+import type { RarityId } from "../weapons/types";
+
+/** Identificadores de las dos únicas zonas de tensión. 'elevator' se reserva para el encargo 81. */
+export const TENSION_MODES = ["raid", "elevator"] as const;
+export type TensionMode = (typeof TENSION_MODES)[number];
+export function isTensionMode(mode: string | null | undefined): mode is TensionMode {
+  return !!mode && (TENSION_MODES as readonly string[]).includes(mode);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dinero: 15 % de los créditos, mínimo 50 y máximo 5.000; el saldo nunca baja de 0 (si tienes menos de 50,
+// pierdes lo que tienes). Se aplica en TODOS los modos (en el hack se suma a DEATH_LOSS, que es de datos sin cobrar).
+export const DEATH_CREDIT_RATE = 0.15;
+export const DEATH_CREDIT_MIN = 50;
+export const DEATH_CREDIT_MAX = 5000;
+export function deathCreditLoss(credits: number): number {
+  if (!Number.isFinite(credits) || credits <= 0) return 0;
+  const cut = Math.max(DEATH_CREDIT_MIN, Math.min(DEATH_CREDIT_MAX, Math.round(credits * DEATH_CREDIT_RATE)));
+  return Math.min(Math.floor(credits), cut);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Recompensas compensan el riesgo: +50 % de créditos y +1 nivel de rareza en el 25 % del botín (de épica a
+// legendaria eso aumenta la probabilidad de legendaria; una legendaria se queda en legendaria).
+export const TENSION_CREDIT_MULT = 1.5;
+export const TENSION_RARITY_UP_CHANCE = 0.25;
+const RARITY_ORDER: readonly RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
+export function tensionCredits(credits: number, mode: string | null | undefined): number {
+  return isTensionMode(mode) ? Math.round(credits * TENSION_CREDIT_MULT) : credits;
+}
+/** `roll` es un aleatorio en [0, 1); se pasa desde fuera para poder decidir con el RNG de la partida. */
+export function tensionLootRarity(rarity: RarityId, roll: number, mode: string | null | undefined): RarityId {
+  if (!isTensionMode(mode) || roll < 0 || roll >= TENSION_RARITY_UP_CHANCE) return rarity;
+  const i = RARITY_ORDER.indexOf(rarity);
+  return RARITY_ORDER[Math.min(RARITY_ORDER.length - 1, Math.max(0, i) + 1)];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pérdida de objetos: SOLO lo que se lleva en la mochila (`pack`). Se conservan siempre las armas de las ranuras
+// (`equip`), el almacén del hall (`storage`) y todo lo demás que se lleva equipado (armadura, equipamiento,
+// granadas, MP3). Las legendarias garantizadas de jefe de la campaña, marcadas al entregarlas, también se conservan.
+type MarkedSpec = { bossGuaranteed?: boolean };
+export interface InventoryLike {
+  equip: readonly (Item | null)[];
+  pack: readonly (Item | null)[];
+  storage: readonly (Item | null)[];
+}
+export interface LostSlot { index: number; item: Item }
+export interface TensionLoss { lost: LostSlot[]; kept: LostSlot[] }
+
+/** Marca la legendaria garantizada de un jefe de campaña (el marcador viaja con la spec, así sobrevive al guardado). */
+export function markBossLegendary(item: Item): Item {
+  if (item.spec.rarity.id === "legendaria") (item.spec as MarkedSpec).bossGuaranteed = true;
+  return item;
+}
+export function isBossLegendary(item: Item): boolean {
+  return (item.spec as MarkedSpec).bossGuaranteed === true;
+}
+/** Devuelve qué se perdería al caer en zona de tensión, sin modificar el inventario. */
+export function tensionLoss(inv: InventoryLike): TensionLoss {
+  const lost: LostSlot[] = [], kept: LostSlot[] = [];
+  inv.pack.forEach((item, index) => {
+    if (!item) return;
+    (isBossLegendary(item) ? kept : lost).push({ index, item });
+  });
+  return { lost, kept };
+}
+/** Número de objetos en riesgo (para el HUD y el aviso de entrada). */
+export const tensionRisk = (inv: InventoryLike) => tensionLoss(inv).lost.length;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Aviso de entrada: overlay propio, centrado-alto, NO bloqueante (pointer-events: none, no cambia el estado del
+// juego). Calavera dibujada en SVG por código, entrada con barrido/glitch SIM, sonido grave sintetizado y fundido.
+const WARNING_MS = 4000;
+let styleInjected = false;
+let warningEl: HTMLElement | null = null;
+let hideTimer: ReturnType<typeof setTimeout> | null = null;
+let removeTimer: ReturnType<typeof setTimeout> | null = null;
+
+const SKULL_SVG = `<svg class="tension-skull" viewBox="0 0 64 72" aria-hidden="true">
+  <path d="M32 3C16 3 7 14 7 28c0 9 4 15 10 19v10c0 3 2 5 5 5h20c3 0 5-2 5-5V47c6-4 10-10 10-19C57 14 48 3 32 3Z" fill="#e9e3d2" stroke="#ff6538" stroke-width="2"/>
+  <path d="M18 31c0-6 5-10 11-10s11 4 11 10c0 7-5 11-11 11s-11-4-11-11Zm16 0c0-6 5-10 11-10s11 4 11 10c0 7-5 11-11 11s-11-4-11-11Z" fill="#101316" transform="translate(-7 0)"/>
+  <path d="M27 45h10l-2 8h-6Z" fill="#101316"/>
+  <path d="M22 57h20v4H22zM29 62h6v5h-6z" fill="#101316"/>
+  <path d="M11 22 5 14m48 8 6-8" stroke="#ff6538" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+function injectStyle() {
+  if (styleInjected || typeof document === "undefined") return;
+  styleInjected = true;
+  const st = document.createElement("style");
+  st.id = "tension-style";
+  st.textContent = `.tension-warning{position:fixed;inset:0;z-index:50;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;opacity:0;transition:opacity .45s}
+.tension-warning.show{opacity:1}
+.tension-warning.out{opacity:0}
+.tension-card{margin-top:19vh;box-sizing:border-box;width:min(92vw,720px);padding:14px 22px 16px;text-align:center;font-family:var(--display);color:#f4ede0;background:linear-gradient(180deg,rgba(8,10,12,.94),rgba(8,10,12,.86));border:1px solid rgba(255,105,56,.6);box-shadow:0 12px 40px rgba(0,0,0,.7);text-shadow:0 0 18px rgba(255,75,45,.6),0 2px 4px #000;animation:tensionIn .55s steps(6,end) both}
+.tension-skull{width:74px;height:auto;display:block;margin:0 auto 6px;filter:drop-shadow(0 0 12px rgba(255,80,40,.8))}
+.tension-card b{display:block;font-size:clamp(26px,5vw,56px);letter-spacing:.16em;color:#ff6a3c}
+.tension-card span{display:block;font-size:clamp(12px,1.7vw,16px);letter-spacing:.06em;margin-top:4px;color:#ece6da}
+.tension-card i{display:block;font-size:12px;margin-top:8px;color:#ffb08c;letter-spacing:.04em}
+@keyframes tensionIn{0%{opacity:0;transform:translateY(-14px) scaleX(1.08);filter:brightness(2.4)}35%{opacity:1;transform:translateY(2px) scaleX(.96)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}100%{opacity:1;transform:none;filter:none}}
+@media(max-height:520px){.tension-card{margin-top:13vh}.tension-skull{width:54px}}`;
+  document.head.appendChild(st);
+}
+
+/** Sonido grave propio (sintetizado, sin assets nuevos; respeta el volumen general por `out()`). */
+export function playTensionSound() {
+  try {
+    const a = audio(), now = a.currentTime;
+    [110, 55].forEach((hz, i) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = i ? "sine" : "triangle";
+      o.frequency.setValueAtTime(hz, now);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.45, now + 1.05);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(i ? 0.075 : 0.035, now + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+      o.connect(g); g.connect(out()); o.start(now); o.stop(now + 1.2);
+    });
+  } catch { /* sin audio */ }
+}
+
+/** Muestra el aviso ~4 s al entrar en zona de tensión; no bloquea el control ni la mira. */
+export function showTensionWarning(risk = 0): void {
+  if (typeof document === "undefined") return;
+  hideTensionWarning();
+  injectStyle();
+  const el = document.createElement("div");
+  el.className = "tension-warning hud";
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<div class="tension-card">${SKULL_SVG}<b>${t("tension.title")}</b><span>${t("tension.warning")}</span>${risk ? `<i>${t("tension.risk", { n: risk })}</i>` : ""}</div>`;
+  document.body.appendChild(el);
+  warningEl = el;
+  requestAnimationFrame(() => el.classList.add("show"));
+  hideTimer = setTimeout(() => {
+    el.classList.add("out");
+    removeTimer = setTimeout(() => { el.remove(); if (warningEl === el) warningEl = null; }, 500);
+  }, WARNING_MS);
+}
+
+export function hideTensionWarning() {
+  if (hideTimer) clearTimeout(hideTimer);
+  if (removeTimer) clearTimeout(removeTimer);
+  hideTimer = removeTimer = null;
+  warningEl?.remove();
+  warningEl = null;
+}

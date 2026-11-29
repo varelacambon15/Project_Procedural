@@ -43,5 +43,10 @@ export function hackEnemies(node: HackNode): string[] {
 export const cipherLimit = (n: number) => Math.round(14 + n * 2.6);
 /** Datos (créditos) que se ganan al superar un nodo; se cobran al extraer. */
 export const nodeData = (node: HackNode) => Math.round((40 + node.depth * 18) * (node.kind === "elite" ? 1.8 : node.kind === "guardian" ? 3.5 : node.kind === "cipher" ? 1.4 : 1));
-/** Fracción de los datos que se pierden al caer. */
+/**
+ * Fracción de los datos NO cobrados que se pierden al caer en el ProcNet.
+ * Regla propia del hack (no es zona de tensión, ver src/game/tension.ts): al morir aquí se pierde este 60 % de
+ * los datos de la partida y, además, la pérdida general de créditos de todos los modos; nunca se pierden objetos
+ * ni aparece el aviso de zona de tensión.
+ */
 export const DEATH_LOSS = 0.6;

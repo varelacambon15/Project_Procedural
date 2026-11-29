@@ -112,6 +112,14 @@ const en: Dict = {
   "core.goal": "The Core awakens", "core.open": "The Core opens: its heart is exposed!",
   "core.phase2": "The Core unleashes shockwaves!", "core.phase3": "The Core is failing: its modules return!",
   "core.modules": "Core modules online",
+  // Zonas de tensión (encargo 82)
+  "tension.tag": "TENSION ZONE", "tension.title": "TENSION ZONE",
+  "tension.warning": "If you die, you lose anything you are not wearing.",
+  "tension.risk": "{n} unequipped items at risk",
+  "tension.hudRisk": "⚠ {n} at risk",
+  "tension.modeNote": "TENSION ZONE: dying costs credits and anything you are not wearing.",
+  "tension.lostCredits": "Credits lost", "tension.lostItems": "Items lost",
+  "tension.deathNotice": "You fell: −{c} CR",
 };
 
 const es: Dict = {
@@ -217,6 +225,14 @@ const es: Dict = {
   "core.goal": "El Núcleo despierta", "core.open": "¡El Núcleo se abre: su corazón queda al descubierto!",
   "core.phase2": "¡El Núcleo desata ondas de choque!", "core.phase3": "¡El Núcleo falla: vuelven los módulos!",
   "core.modules": "Módulos del núcleo en línea",
+  // Zonas de tensión (encargo 82)
+  "tension.tag": "ZONA DE TENSIÓN", "tension.title": "ZONA DE TENSIÓN",
+  "tension.warning": "Si mueres, pierdes lo que no lleves equipado.",
+  "tension.risk": "{n} objetos sin equipar en riesgo",
+  "tension.hudRisk": "⚠ {n} en riesgo",
+  "tension.modeNote": "ZONA DE TENSIÓN: morir cuesta créditos y lo que no lleves equipado.",
+  "tension.lostCredits": "Créditos perdidos", "tension.lostItems": "Objetos perdidos",
+  "tension.deathNotice": "Has caído: −{c} CR",
 };
 
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";

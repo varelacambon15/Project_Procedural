@@ -54,6 +54,7 @@ import type { PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
 import { lootChime } from "./audio";
+import { deathCreditLoss, isTensionMode, markBossLegendary, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
@@ -654,7 +655,7 @@ async function boot() {
     const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
       .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, weapons, active: inv.active, bank: inv.bank, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
   function apply(d: SaveData) {
     rouletteCancel();
@@ -679,6 +680,7 @@ async function boot() {
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
+    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0 };
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level)); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
@@ -755,8 +757,16 @@ async function boot() {
     const n = Math.min(whole, Math.max(0, room)); if (!n) return;
     practice.window.push([playSeconds, n]); earn(n);
   }
-  function earn(n: number) { if (!n) return; inv.credits += n; creditsHud(); }
-  function creditsHud() { $("crhud").textContent = `${inv.credits} ${t("unit.cr")}`; }
+  /** Modo de tensión activo. La campaña también usa `raid`, pero NO es zona de tensión (encargo 82). */
+  function tensionModeNow(): string { return raid.active && !raid.campaign && !hack.active && !dmode.active ? "raid" : ""; }
+  // +50 % de créditos al ganarlos dentro de una zona de tensión (bajas, oleadas y botín de incursión).
+  function earn(n: number) { if (!n) return; inv.credits += tensionCredits(n, tensionModeNow()); creditsHud(); }
+  function creditsHud() {
+    $("crhud").textContent = `${inv.credits} ${t("unit.cr")}`;
+    const risk = $("tensionrisk"), n = tensionRisk(inv);
+    risk.hidden = !isTensionMode(tensionModeNow()) || n <= 0;
+    risk.textContent = risk.hidden ? "" : t("tension.hudRisk", { n });
+  }
   // ---------- Nivel y habilidades ----------
   let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]);
   /** Aplica el árbol y el nivel: arma, vida, regeneración, súper, granadas y velocidad. */
@@ -992,14 +1002,22 @@ async function boot() {
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
       windUsed = false;
+      // Regla general (decisión del usuario, 29/11): morir cuesta créditos en TODOS los modos, ProcNet incluido
+      // (allí se suma a la pérdida de datos sin cobrar de DEATH_LOSS, que es botín de la partida, no saldo).
+      const lostCr = deathCreditLoss(inv.credits);
+      if (lostCr > 0) { inv.credits = Math.max(0, inv.credits - lostCr); creditsHud(); }
+      // En zona de tensión se pierde además lo no equipado de la mochila (nunca ranuras, almacén ni legendaria de jefe).
+      const zoneLoss = isTensionMode(tensionModeNow()) ? tensionLoss(inv) : null;
+      if (zoneLoss) for (const s of zoneLoss.lost) inv.set({ area: "pack", index: s.index }, null);
+      deathLoss = { credits: lostCr, items: zoneLoss ? zoneLoss.lost.map((s) => displayName(s.item.spec)) : [] };
       // Animación de muerte (la mano se desintegra) y, al acabar, lo que toque según dónde estés
       session.event("muerte", { modo: sessionCtx().modo }); deathFx.start(() => {
         if (raid.active && raid.campaign) { campaignEnd(); return; }
         if (raid.active && hack.active) { hackEnd(false); return; }
-        if (raid.active && dmode.active) { defenseEnd(); return; }
+        if (raid.active && dmode.active) { defenseEnd(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
         if (raid.active) { toast(t("rd.lost")); returnHub(false); return; }
-        if (waves.active) { leaveSurvival(); return; }
-        waves.stop(); php.reset(); toast(t("ui.simReset"));
+        if (waves.active) { leaveSurvival(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
+        waves.stop(); php.reset(); toast(deathLoss?.credits ? t("tension.deathNotice", { c: deathLoss.credits }) : t("ui.simReset"));
       });
     }
   }
@@ -1040,14 +1058,16 @@ async function boot() {
   // ---------- Resumen al acabar una incursión o un hack ----------
   type Run = { mode: "raid" | "hack" | "campaign"; level?: string; stars?: string[]; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
+  /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
+  let deathLoss: { credits: number; items: string[] } | null = null;
   /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
   let summaryPending = false;
-  const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; };
+  const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; deathLoss = null; };
   /** «Etapa · Nivel n» a partir del id de un nivel de campaña (para el resumen). */
   const cpLevelLabel = (id: string) => { const at = levelPos(id); return at ? `${t(`cp.st.e${at.e}`)} · ${t("cp.lvN", { n: at.n })}` : id; };
   function showRunSummary() {
     summaryPending = false;
-    const r = run; run = null; if (!r) return;
+    const r = run, loss = deathLoss; run = null; deathLoss = null; if (!r) return;
     const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
     const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
@@ -1055,7 +1075,7 @@ async function boot() {
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
       <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
-      ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
+      ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${loss?.credits ? row(t("tension.lostCredits"), `−${loss.credits} ${t("unit.cr")}`) : ""}${loss?.items.length ? row(t("tension.lostItems"), loss.items.join(", ")) : ""}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
       ${r.loot ? `<div class="sumrow"><span>${t("sum.loot")}</span><b style="color:${r.lootColor}">${r.loot}</b></div>` : ""}
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
@@ -1066,7 +1086,7 @@ async function boot() {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
-    raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost");
+    raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
     const pc = world.interactables.find((i) => i.id === "raid")!.position;
     player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
     loot.forEach((p, i) => { p.root.position.set(pc.x - 4.5, 1.1, pc.z - 2 + i * 0.9); p.vel.set(0, 0, 0); p.resting = false; });
@@ -1118,7 +1138,8 @@ async function boot() {
     });
   }
   function leaveSurvival() {
-    const n = waves.index + 1; waves.stop(); sfx.reset(); php.reset(); toHall(); autosave();
+    const n = waves.index + 1; if (n > inv.records.survival) inv.records.survival = n; // récord: mejor oleada alcanzada
+    waves.stop(); sfx.reset(); php.reset(); toHall(); autosave();
     toast(t("sv.end", { n }));
   }
   /** Botón de pausa «Volver al hall»: sale del modo en curso (como rendirse; en el hack, si se puede, extrae). */
@@ -1155,7 +1176,7 @@ async function boot() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
-    if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (!inv.add(it)) { const i = inv.storage.indexOf(null); if (i >= 0) { inv.storage[i] = it; inv.changed(); } } loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); if (!inv.add(it)) { const i = inv.storage.indexOf(null); if (i >= 0) { inv.storage[i] = it; inv.changed(); } } loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     lootChime(4); toast(t("cp.won", { c: credits, n: loot }));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
@@ -1170,11 +1191,13 @@ async function boot() {
     toast(t("cp.lost")); returnHub(false);
   }
   function startRaid() {
-    withLoading(t("load.dest.raid"), () => {
+    withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
+      showTensionWarning(tensionRisk(inv)); // aviso ~4 s tras la carga; no bloquea el control
       session.event("inicio", { modo: "incursion" });
       beginRun("raid");
       mobs.mod = null; php.noRegen = false;
       const at = raid.start((Math.random() * 2 ** 31) | 0, raidOpt);
+      creditsHud();
       mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); waves.stop(); toast(t("rd.go"));
@@ -1251,6 +1274,7 @@ async function boot() {
   });
   function defenseEnd() {
     if (!dmode.active) return; dmode.active = false; mobs.core = null;
+    if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord: mejores oleadas superadas
     const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr);
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
     toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
@@ -1334,6 +1358,7 @@ async function boot() {
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
     const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : t("hk.title");
     const body = mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
+      <p class="note">${t("tension.modeNote")}</p>
       <h2>${t("rd.length")}</h2><div class="chips">${[4, 6, 8].map((n) => chip("rooms", n, raidOpt.rooms === n, t(`rd.len${n}`, { n }))).join("")}</div>
       <h2>${t("rd.difficulty")}</h2><div class="chips">${[0, 1, 2].map((d) => chip("diff", d, raidOpt.difficulty === d, t(`rd.diff${d}`))).join("")}</div>
       <p class="note">${t(`rd.diffd${raidOpt.difficulty}`)}</p>
@@ -1506,8 +1531,10 @@ async function boot() {
   }
   function dropLoot(source: LootSource, at: THREE.Vector3) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
-    const rarity = loot.kill(source, gameTime, onGround);
-    if (!rarity) return;
+    const dropped = loot.kill(source, gameTime, onGround);
+    if (!dropped) return;
+    // +1 rareza en el 25 % del botín solo en zonas de tensión (épica → legendaria sube la probabilidad de legendaria)
+    const rarity = tensionLootRarity(dropped, Math.random(), tensionModeNow());
     const a = Math.random() * Math.PI * 2;
     // De vez en cuando, en lugar del arma cae una granada de esa rareza (menos común que las armas)
     if (Math.random() < 0.12) { dropGadget(makeGadget(Math.floor(Math.random() * 1e9), undefined, rarity as GadgetRarity), at); return; } // (a veces, equipamiento)
