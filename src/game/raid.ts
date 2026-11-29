@@ -8,7 +8,7 @@ import { CELL, DOOR_W, RAID_THEMES, doorsOf, generateRaid, roomEnemies, rng, typ
 import type { CampaignRun } from "./campaignrun";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
-import type { Waves } from "./waves";
+import { CoreBossFight, type Waves } from "./waves";
 import type { KINDS } from "./dummies";
 
 /** Origen del mapa de la incursión (lejos del complejo; la niebla lo separa). */
@@ -27,7 +27,9 @@ export interface RaidHooks {
 }
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
-  obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number }
+  obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
+  /** Jefe final de la campaña: el núcleo (muñeco) y su pelea (fases y ataques). */
+  core?: Dummy; coreFight?: CoreBossFight }
 
 const PALETTES = [
   // (más oscuras y con neón, como las salas de las referencias de Coded Arms)
@@ -67,6 +69,8 @@ export class Raid {
   private fightsDone = 0;
   /** Fases del jefe ya desatadas (al 66 % y al 33 % de vida). */ private bossPhase = 1;
   private won = false;
+  /** Posición del jugador en el último fotograma (la usan los ataques del jefe núcleo). */
+  private readonly playerPos = new THREE.Vector3();
   current: RoomState | null = null;
   constructor(private scene: THREE.Scene, private hooks: RaidHooks) {}
 
@@ -122,6 +126,7 @@ export class Raid {
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
     this.hooks.mobs.stop();
+    for (const st of this.states) st.coreFight?.dispose();
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } });
@@ -149,7 +154,8 @@ export class Raid {
         const o = run.roomObjective(k + 1);
         room.kind = o?.type === "boss" ? "boss" : "fight";
         if (o) { room.goal = "purge"; room.limit = 0; }
-        if (o?.type === "boss") room.enemies = [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + L.difficulty * 2)];
+        // (el jefe final «El Núcleo» va solo: ya invoca él lo que necesita; el guardián de siempre lleva escolta)
+        if (o?.type === "boss") room.enemies = o.boss === "core" ? ["core"] : [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + L.difficulty * 2)];
         if (o?.type === "eliminate") room.enemies = [o.target ?? "commander", ...room.enemies.filter((e) => e !== "commander")];
         // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
         if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
@@ -457,6 +463,7 @@ export class Raid {
 
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
+    this.playerPos.copy(player);
     const here = this.roomAt(player);
     if (here) this.current = here;
     const st = this.current;
@@ -470,7 +477,9 @@ export class Raid {
     if (!st.started) return;
     st.t += dt;
     if (st.queue.length) { st.spawnT -= dt; if (st.spawnT <= 0) { st.spawnT = 0.5; this.spawnIn(st, player, st.queue.shift()!); } }
-    if (st.room.kind === "boss" || st.room.enemies.includes("warden")) this.bossPhases(st, player);
+    // (el núcleo lleva sus propias fases: no se le aplican las del guardián)
+    if (st.coreFight) st.coreFight.update(dt);
+    else if (st.room.kind === "boss" || st.room.enemies.includes("warden")) this.bossPhases(st, player);
     if (this.campaign && this.campaignTick(st, dt, player)) return;
     if (!st.queue.length && this.hooks.mobs.living === 0) {
       // Campaña, sobrevivir: cada oleada superada cuenta; la siguiente llega tras un respiro
@@ -483,6 +492,30 @@ export class Raid {
 
   private begin(st: RoomState, player: THREE.Vector3) {
     st.started = true; st.queue = [...st.room.enemies]; st.spawnT = 0.6; st.t = 0;
+    // Jefe final de la campaña «El Núcleo»: aparece en el centro de la sala y monta su pelea (fases en coreboss.ts)
+    if (st.room.enemies.includes("core")) {
+      st.queue = st.queue.filter((k) => k !== "core");
+      const r = st.room, O = RAID_ORIGIN, at = new THREE.Vector3(O.x + r.cx, 0, O.z + r.cz);
+      const core = this.hooks.mobs.spawnAt("core", at);
+      // Vida del núcleo según la dificultad del nivel (1 + 0,15 × dificultad): solo él lleva este ajuste
+      const hp = Math.round(core.layers[0].max * (1 + 0.15 * this.opt.difficulty));
+      core.layers[0].max = core.layers[0].value = hp;
+      core.chase = null; st.core = core;
+      st.coreFight = new CoreBossFight(this.scene, core, {
+        player: () => this.playerPos,
+        hit: (dmg, kind) => this.hooks.mobs.hitPlayer(dmg, kind),
+        spawnModule: (hp) => {
+          const m = this.hooks.mobs.spawnAt("coremod", at);
+          m.chase = null; m.layers[0].max = m.layers[0].value = hp;
+          return m;
+        },
+        summon: (n) => { for (let i = 0; i < n; i++) st.queue.push("swarmling"); },
+        wipeAdds: () => { for (const d of this.hooks.mobs.list) if (!d.kind.boss) d.damage(1e9, null, false, d.center); },
+        announce: (k) => this.hooks.announce(k),
+        phaseBlow: (n) => this.hooks.onBossPhase?.(n),
+        radius: Math.min(r.w, r.d) / 2 - 1.5,
+      }, (this.map?.seed ?? 1) ^ (r.i * 7919));
+    }
     // (la mayoría ya está en la sala al entrar; el resto llega como refuerzos)
     for (let k = Math.ceil(st.queue.length * 0.7); k > 0 && st.queue.length; k--) this.spawnIn(st, player, st.queue.shift()!);
     st.spawnT = 2.5;
@@ -507,7 +540,7 @@ export class Raid {
         if (st.target) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xff3a2a, depthTest: false, transparent: true, opacity: 0.9 })); m.renderOrder = 10; m.position.y = (st.target.kind.top ?? 2.4) * (st.target.kind.scale ?? 1) + 0.6; m.userData.mark = true; st.target.group.add(m); }
       }
       this.hooks.announce(`cp.goal.${o.type}`, { s: o.hold ?? 0, n: o.count ?? 0, w: o.waves ?? 0 });
-    } else if (st.room.kind === "boss") this.hooks.announce("rd.goal.boss");
+    } else if (st.room.kind === "boss") this.hooks.announce(st.room.enemies.includes("core") ? "core.goal" : "rd.goal.boss");
     else this.hooks.announce(`rd.goal.${g}`, { s: st.room.limit });
     // Barreras de energía en las puertas (no se sale hasta acabar)
     const r = st.room, O = RAID_ORIGIN, mat = new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -531,12 +564,13 @@ export class Raid {
       if (r.covers.some((c) => Math.abs(p.x - RAID_ORIGIN.x - c.x) < c.w / 2 + 1 && Math.abs(p.z - RAID_ORIGIN.z - c.z) < c.d / 2 + 1)) continue;
       const dd = p.distanceTo(player); if (dd > bestD) { bestD = dd; best = p; }
     }
-    if (kind === "warden") best.set(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz);
+    if (kind === "warden" || kind === "core") best.set(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz);
     this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best);
   }
 
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
   private bossPhases(st: RoomState, player: THREE.Vector3) {
+    if (st.coreFight) return; // (el núcleo tiene sus fases en coreboss.ts)
     const w = this.hooks.mobs.list.find((d) => d.alive && d.kind.boss); if (!w) return;
     const max = w.layers.reduce((a, l) => a + l.max, 0), cur = w.layers.reduce((a, l) => a + l.value, 0), f = cur / Math.max(1, max);
     const want = f < 0.33 ? 3 : f < 0.66 ? 2 : 1;

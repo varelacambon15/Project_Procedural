@@ -81,9 +81,10 @@ export class Physics {
     this.world = new R.World({ x: 0, y: -9.8, z: 0 });
     this.world.timestep = STEP;
   }
-  /** Suelo infinito (plano en y = 0) y cajas estáticas de la escena. */
-  addGround(y = 0) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(0, y - 0.5, 0)); this.world.createCollider(this.R.ColliderDesc.cuboid(500, 0.5, 500).setFriction(0.9), b); }
-  addStaticBox(center: V3, half: V3) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z)); this.world.createCollider(this.R.ColliderDesc.cuboid(half.x, half.y, half.z), b); }
+  /** Suelo (plano en y = 0, 4 m de espesor para que nada lo atraviese a gran velocidad) y cajas estáticas de la escena. */
+  // (2 km de lado: la incursión se genera a x ≈ 700, fuera del cuadrado de 500 que había; los ragdolls caían al vacío)
+  addGround(y = 0) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(0, y - 2, 0)); this.world.createCollider(this.R.ColliderDesc.cuboid(2000, 2, 2000).setFriction(0.9), b); }
+  addStaticBox(center: V3, half: V3) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z)); this.world.createCollider(this.R.ColliderDesc.cuboid(Math.max(0.01, half.x), Math.max(0.01, half.y), Math.max(0.01, half.z)).setFriction(0.9), b); return b; }
 
   private dyn(p: V3, q?: { x: number; y: number; z: number; w: number }, damp = 0.05) {
     const d = this.R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setLinearDamping(damp).setAngularDamping(0.6).setCcdEnabled(true);

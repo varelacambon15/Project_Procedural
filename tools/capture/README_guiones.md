@@ -21,6 +21,7 @@ así las capturas son fiables aunque el render por software vaya lento) y guarda
 | `fisicas.mjs <out>` | 1, `opus/rapier` | Ragdolls, desmembramiento, explosión entre cajas y coste con 20 ragdolls |
 | `reticulas.mjs <out>` | 5, `opus/reticulas` | Retículas en una óptica holográfica |
 | `sonidos.mjs` | 7, `opus/sonidos` | Cuenta los sonidos reproducidos al andar, saltar y disparar |
+| `jefe.mjs [out] [w] [h]` | 65b, `opus/campana` | El Núcleo (GLB) en el nivel h5: fase 1 con módulos, apertura, fase 2 y fase 3; mide pétalos contra el suelo. Arranca y cierra su propio servidor (puerto 5203) |
 
 La herramienta de armas en primera persona (`vmcap.mjs`, con su `README.md`) está en la rama `opus/armas`.
 

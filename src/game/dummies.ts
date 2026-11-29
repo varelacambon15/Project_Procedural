@@ -3,15 +3,17 @@
 // para añadir escudo o armadura más adelante.
 import * as THREE from "three";
 import { t } from "../i18n";
-import { enemyModelNow, isModelShape, loadEnemyModel, type EnemyModel } from "./enemymodels";
+import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { chargeLevel, flankPoint, pounceState, turnToward } from "./enemyai";
+import { segmentBlocked } from "./projblock";
+import type { HumanoidParts } from "./ragdoll";
 
 export type Element = "fuego" | "electrico" | "explosive" | null;
 export type Zone = "head" | "body" | "limb" | "shield";
 /** Capa de protección. Por ahora solo existe "health". */
 export interface Layer { id: "health"; value: number; max: number }
 /** Forma del enemigo: humanoide (por defecto) o robots de la simulación. */
-export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon";
+export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod";
 interface Kind {
   key: string; health: number; level: number; scale?: number; boss?: boolean;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
@@ -21,15 +23,16 @@ interface Kind {
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
 }
 export const KINDS: Record<string, Kind> = {
-  small: { key: "small", health: 150, level: 8, scale: 0.72 },
-  basic: { key: "basic", health: 300, level: 10 },
-  large: { key: "large", health: 1600, level: 14, scale: 1.4 },
-  sturdy: { key: "sturdy", health: 750, level: 12, scale: 1.04 },
-  elite: { key: "elite", health: 1400, level: 15, scale: 1.08 },
-  boss: { key: "boss", health: 7000, level: 20, scale: 1.7, boss: true },
+  // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
+  small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85 },
+  basic: { key: "basic", health: 300, level: 10, cy: 1.08, top: 1.91 },
+  large: { key: "large", health: 1600, level: 14, scale: 1.4, cy: 1.1, top: 1.95 },
+  sturdy: { key: "sturdy", health: 750, level: 12, scale: 1.04, cy: 1.1, top: 1.95 },
+  elite: { key: "elite", health: 1400, level: 15, scale: 1.08, cy: 1.09, top: 1.93 },
+  boss: { key: "boss", health: 7000, level: 20, scale: 1.7, boss: true, cy: 1.32, top: 2.33 },
   // Oleadas: lanzador de esferas de energía (ataca a distancia) y jefe cada 5 oleadas
-  caster: { key: "caster", health: 420, level: 12, scale: 0.95 },
-  warden: { key: "warden", health: 9000, level: 25, scale: 2.0, boss: true },
+  caster: { key: "caster", health: 420, level: 12, scale: 0.95, cy: 1.08, top: 1.91 },
+  warden: { key: "warden", health: 9000, level: 25, scale: 2.0, boss: true, cy: 1.32, top: 2.33 },
   // Robots de la simulación
   drone: { key: "drone", health: 260, level: 11, shape: "drone", fly: 3.2, cy: 0, top: 0.7 },
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
@@ -47,14 +50,19 @@ export const KINDS: Record<string, Kind> = {
   // Campaña: generador/antena que hay que destruir (no se mueve ni ataca; su núcleo de luz es el punto débil)
   pylon: { key: "pylon", health: 900, level: 12, shape: "pylon", cy: 1.2, top: 2.6 },
   mech: { key: "mech", health: 6500, level: 18, shape: "mech", boss: true, cy: 2.3, top: 3.4 },
+  // Campaña, fase d: jefe final «El Núcleo». Esfera blindada flotante (Ø 2,44 m; origen abajo, centro a 1,2 m del
+  // origen → 2,7 m del suelo) y sus módulos, que orbitan a 1,8 m. La lógica de fases vive en coreboss.ts.
+  core: { key: "core", health: 12000, level: 25, shape: "core", boss: true, fly: 2.0, cy: 1.2, top: 2.4 },
+  // (el módulo mide 0,93 m: su centro queda a 0,45 m del origen; así al caer se apoya en el suelo en vez de hundirse)
+  coremod: { key: "coremod", health: 700, level: 18, shape: "coremod", fly: 1.8, cy: 0.45, top: 1.0 },
   // Pesados y tiradores
-  guardian: { key: "guardian", health: 1800, level: 14, scale: 1.25, shield: true },
-  gunner: { key: "gunner", health: 360, level: 11, gun: "rifle" },
-  sniper: { key: "sniper", health: 240, level: 12, scale: 0.97, gun: "sniper" },
+  guardian: { key: "guardian", health: 1800, level: 14, scale: 1.25, shield: true, cy: 1.1, top: 1.95 },
+  gunner: { key: "gunner", health: 360, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
+  sniper: { key: "sniper", health: 240, level: 12, scale: 0.97, gun: "sniper", cy: 1.11, top: 1.96 },
   // Apoyo y anomalías
-  medic: { key: "medic", health: 320, level: 11, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
-  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
-  glitch: { key: "glitch", health: 420, level: 13, glitch: true, paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
+  medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
+  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
+  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
 };
 
 const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060" };
@@ -81,6 +89,24 @@ const bootMat = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.6
 const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.6, side: THREE.DoubleSide });
 /** Color del visor por tipo. */
 const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff2a6a, sniper: 0xff2a1a };
+/** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
+ *  silueta del modelo. El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
+const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; accent: number; visor: number }> = {
+  small: { suit: 0x6b5a3a, dark: 0x2c3036, vest: 0x4a4f58, accent: 0xffd040, visor: 0xffd040 },
+  basic: { suit: 0xd2702e, dark: 0x3a3f45, vest: 0x5c5e4a, accent: 0xe8a040, visor: 0xff3a1e },
+  large: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
+  sturdy: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
+  elite: { suit: 0x6a2a3a, dark: 0x2c3036, vest: 0x5a0f22, accent: 0xff2a6a, visor: 0xff2a6a },
+  caster: { suit: 0x23304a, dark: 0x141a26, vest: 0x2c3a58, accent: 0x8fd8ff, visor: 0x8fd8ff },
+  boss: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
+  warden: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
+  guardian: { suit: 0x3a4a5a, dark: 0x232a32, vest: 0x4a5a6a, accent: 0x46b8ff, visor: 0x46b8ff },
+  gunner: { suit: 0x4f5a44, dark: 0x2c3028, vest: 0x6a5a40, accent: 0xb08a3a, visor: 0xff3a1e },
+  sniper: { suit: 0x3a4a2a, dark: 0x24281c, vest: 0x4a5a3a, accent: 0xff2a1a, visor: 0xff2a1a },
+  medic: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a, accent: 0x4aff9a, visor: 0x4aff9a },
+  commander: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e, accent: 0xffb040, visor: 0xffb040 },
+  glitch: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8, accent: 0x3fd0ff, visor: 0x3fd0ff },
+};
 /** Venas de luz (los «víricos» de la simulación): lanzadores, élites y fallos de código. */
 function veinMat(kind: { key: string }) {
   const c = ({ caster: 0x5fd8ff, elite: 0xff3a8a, glitch: 0x3fd0ff, commander: 0xffb040 } as Record<string, number>)[kind.key];
@@ -102,6 +128,10 @@ const BIT_GEO = new THREE.BoxGeometry(0.025, 0.025, 0.025);
 const MARK_GEO = new THREE.PlaneGeometry(0.035, 0.035);
 const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+/** Desvanecido de un trozo: vale para una malla suelta y para un nodo entero del GLB (varias mallas). */
+function fade(o: THREE.Object3D, opacity: number) {
+  o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) (m.material as THREE.MeshBasicMaterial).opacity = opacity; });
+}
 
 export class Dummy {
   readonly group = new THREE.Group();
@@ -109,6 +139,12 @@ export class Dummy {
   readonly hitboxes: THREE.Mesh[] = [];
   readonly layers: Layer[];
   alive = true;
+  /** Invulnerable (núcleo cerrado): el impacto rebota sin daño ni número de daño (el dibujo hace chispas). */
+  invulnerable = false;
+  /** Pétalos del núcleo abiertos (0..1); lo mueve quien dibuja el jefe. */
+  openK = 0;
+  /** Altura de vuelo propia (si no, la del tipo): el núcleo baja de 3,2 a 2,4 m al abrirse. */
+  flyY = 0;
   private deadT = 0;
   private flash = 0;
   /** Quemadura: segundos restantes y daño por segundo (no se apila: se renueva). */
@@ -179,27 +215,48 @@ export class Dummy {
   readonly bar: HTMLDivElement;
   private clip!: THREE.Plane; private scan!: THREE.Mesh; private top = 2.4;
   /** Reacciones visibles: brasas (fuego), chispas azules (eléctrico) y empuje (explosivo). */
-  private fxBits: { m: THREE.Mesh; v: THREE.Vector3; t: number; g?: boolean; spin?: THREE.Vector3 }[] = [];
+  private fxBits: { m: THREE.Object3D; v: THREE.Vector3; t: number; g?: boolean; spin?: THREE.Vector3 }[] = [];
   /** Piezas arrancadas (se restauran al reaparecer). */
-  private severed: THREE.Mesh[] = [];
+  private severed: THREE.Object3D[] = [];
   /**
    * Desmembramiento pixelado: la pieza alcanzada (cabeza o extremidad) desaparece y estalla en cubitos de su color
-   * que caen al suelo. Para impactos de daño muy alto (francotirador, revólver, escopeta…).
+   * que caen al suelo. Para impactos de daño muy alto (francotirador, revólver, escopeta…). Con los humanoides de
+   * GLB la pieza que se desprende es el nodo del segmento entero (y sus `pieza_*`, como el casco del muñeco).
    */
   dismember(zone: Zone, at: THREE.Vector3) {
     const cands = this.hitboxes.filter((m) => m.userData.zone === zone && m.visible);
     if (!cands.length || this.kind.boss) return;
     const wp = new THREE.Vector3();
     const hit = cands.reduce((a, b) => (a.getWorldPosition(wp).distanceTo(at) <= b.getWorldPosition(new THREE.Vector3()).distanceTo(at) ? a : b));
-    hit.visible = false; this.severed.push(hit);
+    let piece: THREE.Object3D = hit;
+    // (la pieza del GLB es el nodo del segmento: el más alto antes del torso —los hombros cuelgan de `mov_torso`—;
+    //  los robots, cuyas piezas no son nodos de segmento, se quedan como estaban)
+    if (this.model) for (let p = hit.parent; p && p !== this.body; p = p.parent) if (/^mov_(cabeza|brazo|antebrazo|muslo|espinilla)(_|$)/.test(p.name) || p.name === "pelvis") piece = p;
+    piece.traverse((o) => { o.visible = false; this.severed.push(o); });
     // (y lo que lleva encima: casco o visor sobre la cabeza)
     if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
     const color = ((hit.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex();
     const c = this.group.worldToLocal(hit.getWorldPosition(new THREE.Vector3()));
     // La pieza arrancada sale volando entera (girando, con gravedad) en la dirección del impacto
     const away = this.group.worldToLocal(at.clone()).sub(c).negate().setY(0).normalize();
-    const chunk = new THREE.Mesh(hit.geometry, (hit.material as THREE.Material).clone()); (chunk.material as THREE.Material).transparent = true;
-    hit.getWorldScale(chunk.scale); chunk.scale.divide(this.group.getWorldScale(new THREE.Vector3())); chunk.position.copy(c); this.group.add(chunk);
+    let chunk: THREE.Object3D;
+    if (piece === hit) {
+      const one = new THREE.Mesh(hit.geometry, (hit.material as THREE.Material).clone()); (one.material as THREE.Material).transparent = true;
+      hit.getWorldScale(one.scale); one.scale.divide(this.group.getWorldScale(new THREE.Vector3())); one.position.copy(c); this.group.add(one); chunk = one;
+    } else {
+      // (nodo del GLB entero: arranca donde estaba y en su escala, y gira sobre su pivote. Se clona sin el `userData`
+      //  de las mallas —apunta al muñeco y forma un ciclo— y con materiales propios para poder fundirlos)
+      const saved: [THREE.Object3D, Record<string, unknown>][] = [];
+      piece.traverse((o) => { saved.push([o, o.userData]); o.userData = {}; });
+      chunk = piece.clone(true);
+      for (const [o, ud] of saved) o.userData = ud;
+      chunk.traverse((o) => {
+        o.userData = {};
+        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const cm = (m.material as THREE.Material).clone(); cm.transparent = true; m.material = cm;
+      });
+      piece.parent!.add(chunk); this.group.attach(chunk);
+    }
     this.fxBits.push({ m: chunk, g: true, t: 2.2, v: away.multiplyScalar(3 + Math.random() * 2).add(new THREE.Vector3(0, 3.5 + Math.random() * 2, 0)), spin: new THREE.Vector3((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18) });
     // Muñón de datos: un brillo cian donde estaba la pieza, y un fogonazo de cuadrados luminosos
     const stump = new THREE.Mesh(new THREE.SphereGeometry(zone === "head" ? 0.08 : 0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9fe8ee, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -231,19 +288,48 @@ export class Dummy {
   private look: DummyLook | null = null;
   /** Tarea 1: el cuerpo ha pasado a ragdoll (física): no se anima la caída ni se tocan sus piezas desde aquí. */
   ragdolled = false;
-  /** Partes visuales para el ragdoll (solo humanoides con piernas articuladas). */
+  /** Partes visuales para el ragdoll (todos los humanoides: con piernas articuladas o las piezas fijas de peana). */
   ragdollParts() {
-    if (this.kind.shape || !this.legs.length || !this.armsH.length) return null;
+    if (this.kind.shape) return null;
+    const sev = new Set(this.severed);
+    const push = () => new THREE.Vector3(this.deathDir.x, 0, this.deathDir.y).applyQuaternion(this.group.quaternion).multiplyScalar(this.deathV.length());
+    // (encargo 72: humanide de GLB — cada segmento del ragdoll es su nodo `mov_*`; codos y rodillas doblan en el
+    //  eje Z del modelo, hacia su frente, de ahí el `hingeAxis`)
+    if (this.model?.humanoid) {
+      const rig = this.model.rig;
+      const arms = (["izq", "der"] as const)
+        .map((s) => [rig.get(`mov_brazo_${s}`), rig.get(`mov_antebrazo_${s}`)] as [THREE.Object3D | undefined, THREE.Object3D | undefined])
+        .filter((p): p is [THREE.Object3D, THREE.Object3D] => !!p[0] && !!p[1]);
+      const legs = (["izq", "der"] as const)
+        .map((s) => [rig.get(`mov_muslo_${s}`), rig.get(`mov_espinilla_${s}`)] as [THREE.Object3D | undefined, THREE.Object3D | undefined])
+        .filter((p) => !!p[0])
+        .map((p) => (p[1] ? [p[0]!, p[1]] as [THREE.Object3D, THREE.Object3D] : [p[0]!] as [THREE.Object3D]));
+      const head = [rig.get("mov_cabeza")].filter((o): o is THREE.Object3D => !!o);
+      if (!arms.length || !legs.length) return null;
+      return {
+        body: this.body, head, arms, legs,
+        isSevered: (o: THREE.Object3D) => sev.has(o) || !o.visible,
+        hingeAxis: new THREE.Vector3(0, 0, -1),
+        push: push(),
+      };
+    }
+    // Brazos: los grupos de hombro guardados al construir; si no, los dos únicos grupos hijos del cuerpo
+    const armGroups = this.armsH.length ? this.armsH : (this.body.children.filter((c) => (c as THREE.Group).isGroup === true) as THREE.Object3D[]);
+    if (armGroups.length < 2) return null;
     const head = (this.body.children as THREE.Object3D[]).filter((m) => (m as THREE.Mesh).isMesh && m.position.y > 2.05);
     const elbow = (sh: THREE.Object3D) => sh.children.find((c) => !(c as THREE.Mesh).isMesh) ?? sh;
-    const sev = new Set(this.severed);
+    // Piernas: cadera con rodilla (los con look) o las dos piezas fijas del muñeco de peana (una por pierna)
+    const legs: HumanoidParts["legs"] = this.legs.length
+      ? this.legs.map((h, i) => [h, this.knees[i]] as [THREE.Object3D, THREE.Object3D])
+      : (this.body.children.filter((m) => (m as THREE.Mesh).isMesh && (m as THREE.Mesh).userData?.zone === "limb") as THREE.Object3D[]).map((m) => [m] as [THREE.Object3D]);
+    if (!legs.length) return null;
     return {
       body: this.body, head,
-      arms: this.armsH.map((sh) => [sh, elbow(sh)] as [THREE.Object3D, THREE.Object3D]),
-      legs: this.legs.map((h, i) => [h, this.knees[i]] as [THREE.Object3D, THREE.Object3D]),
-      isSevered: (o: THREE.Object3D) => sev.has(o as THREE.Mesh) || !o.visible,
+      arms: armGroups.slice(0, 2).map((sh) => [sh, elbow(sh)] as [THREE.Object3D, THREE.Object3D]),
+      legs,
+      isSevered: (o: THREE.Object3D) => sev.has(o) || !o.visible,
       /** Empuje de la muerte en el mundo (dirección del disparo y fuerza), para el impulso inicial. */
-      push: new THREE.Vector3(this.deathDir.x, 0, this.deathDir.y).applyQuaternion(this.group.quaternion).multiplyScalar(this.deathV.length()),
+      push: push(),
     };
   }
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
@@ -252,10 +338,11 @@ export class Dummy {
     this.onDamage = onDamage;
     this.layers = [{ id: "health", value: kind.health, max: kind.health }];
     this.group.position.copy(pos); this.home.copy(pos);
+    this.flyY = kind.fly ?? 0;
     this.body.scale.setScalar(kind.scale ?? 1);
     this.group.add(this.body);
     if (kind.shape && kind.shape !== "humanoid") this.buildRobot(kind.shape); else this.build(kind);
-    if (kind.fly) this.group.position.y = kind.fly;
+    if (this.flyY) this.group.position.y = this.flyY;
     // Cada muñeco usa sus propias copias de material con un plano de recorte: así se materializa y se desintegra
     // de arriba abajo con una línea de escaneo, sin afectar a los demás.
     this.top = (kind.top ?? 2.4) * (kind.scale ?? 1);
@@ -268,6 +355,8 @@ export class Dummy {
         const c = src.clone() as THREE.MeshStandardMaterial; c.clippingPlanes = [this.clip]; cache.set(src, c);
         // Colores de la variante (traje, piezas oscuras y chaleco)
         if (this.look) { if (src === skin) c.color.set(this.look.suit); else if (src === skinDark) c.color.set(this.look.dark); else if (src === vest) c.color.set(this.look.vest); }
+        // Humanoides de GLB (encargo 72): paleta de las ranuras `mat_*` por tipo
+        if (/^mat_/.test(src.name)) this.tintMaterial(c);
       }
       m.material = cache.get(src)!;
     });
@@ -277,6 +366,8 @@ export class Dummy {
     if (!this.model) this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.zone === "head") this.heads.push({ m, z: m.position.z }); });
     // (modelo procedural de respaldo: cuando llegue el GLB, se cambia por él)
     if (this.model && !this.model.fromGlb && isModelShape(kind.shape)) void loadEnemyModel(kind.shape).then((m) => { if (m && !this.gone) this.useModel(m, true); });
+    // (humanoides: el muñeco de primitivas hace de reserva hasta que llega el GLB de su tipo)
+    if (!this.model) { const hs = humanoidFor(kind.key); if (hs) void loadHumanoidModel(hs).then((m) => { if (m && !this.gone && !this.ragdolled) this.useModel(m, true); }); }
     this.scan = new THREE.Mesh(new THREE.RingGeometry(0.36 * (kind.scale ?? 1), 0.42 * (kind.scale ?? 1), 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ee, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
     this.scan.rotation.x = -Math.PI / 2; this.group.add(this.scan);
     this.bar = document.createElement("div");
@@ -296,6 +387,8 @@ export class Dummy {
   /** Ha terminado de desintegrarse (se puede quitar de la escena). */
   gone = false;
   chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number } | null = null;
+  /** Dispara a distancia: solo ataca si ve a su objetivo (lo pone `Waves`; con la lista de cajas vacía no cambia nada). */
+  needsLos = false;
 
   private part(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, zone: Zone | null) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
@@ -305,6 +398,12 @@ export class Dummy {
   }
 
   private build(kind: Kind) {
+    // (encargo 72: los humanoides montan el GLB de su tipo; el muñeco de primitivas es la reserva hasta que cargue)
+    const hs = humanoidFor(kind.key);
+    if (hs) {
+      const m = humanoidModelNow(hs);
+      if (m) { this.useModel(m, false); return; }
+    }
     const cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 4, 10);
     const L = this.look;
     if (!L) {
@@ -377,11 +476,7 @@ export class Dummy {
     if (L) { this.bulkUp(kind); this.dressKind(kind); }
     // Soldados: arma en las manos, apuntando al frente (fusil corto o fusil largo con mira)
     if (kind.gun) {
-      const g = new THREE.Group(); g.position.set(0.12, 1.55, 0.26); this.body.add(g);
-      const long = kind.gun === "sniper";
-      const pieces: [number, number, number, number, number, number][] = [[0.07, 0.11, 0.42, 0, 0, 0], [0.035, 0.035, long ? 0.62 : 0.32, 0, 0.02, long ? 0.5 : 0.36], [0.06, 0.12, 0.2, 0, -0.01, -0.28], [0.05, 0.13, 0.06, 0, -0.1, 0.05]];
-      if (long) pieces.push([0.05, 0.05, 0.24, 0, 0.09, 0.02]); else pieces.push([0.05, 0.16, 0.07, 0, -0.12, 0.14]);
-      for (const [w, h, d, x, y, z] of pieces) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), robotDark); m.position.set(x, y, z); m.castShadow = true; g.add(m); }
+      const g = this.gunProp(kind.gun === "sniper"); g.position.set(0.12, 1.55, 0.26); this.body.add(g);
       for (const [x, rz] of [[-0.3, 0.18], [0.3, -0.18]] as const) { const arm = this.body.children.find((o) => o.position.x === x && o.position.y === 1.86); if (arm) { arm.rotation.set(-1.25, 0, rz * 0.4); arm.position.set(x * 0.75, 1.84, 0.04); } }
     }
     // Guardián: placas de armadura y un escudo frontal grande (las balas rebotan; hay que rodearlo o darle en las piernas)
@@ -391,6 +486,26 @@ export class Dummy {
       this.part(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }), -0.05, 1.75, 0.47, null);
       sh.rotation.x = -0.06;
     }
+  }
+
+  /** Arma del soldado (cajas mirando a +Z del juego): en las manos del muñeco o en la mano del nodo del GLB. */
+  private gunProp(long: boolean) {
+    const g = new THREE.Group();
+    const pieces: [number, number, number, number, number, number][] = [[0.07, 0.11, 0.42, 0, 0, 0], [0.035, 0.035, long ? 0.62 : 0.32, 0, 0.02, long ? 0.5 : 0.36], [0.06, 0.12, 0.2, 0, -0.01, -0.28], [0.05, 0.13, 0.06, 0, -0.1, 0.05]];
+    if (long) pieces.push([0.05, 0.05, 0.24, 0, 0.09, 0.02]); else pieces.push([0.05, 0.16, 0.07, 0, -0.12, 0.14]);
+    for (const [w, h, d, x, y, z] of pieces) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), robotDark); m.position.set(x, y, z); m.castShadow = true; g.add(m); }
+    return g;
+  }
+
+  /** Colores del humanoide de GLB por tipo (encargo 72): traje, acento y visor; oscuro y chaleco, del `look`. */
+  private tintMaterial(c: THREE.Material) {
+    const sm = c as THREE.MeshStandardMaterial, T = HUMANOID_TINT[this.kind.key];
+    if (!T) return;
+    if (c.name === "mat_traje") sm.color.set(T.suit);
+    else if (c.name === "mat_acento") sm.color.set(T.accent);
+    else if (c.name === "mat_visor") { sm.color.set(0x220806); sm.emissive.set(T.visor); sm.emissiveIntensity = 1.8; }
+    else if (c.name === "mat_oscuro") sm.color.set(this.look?.dark ?? T.dark);
+    else if (c.name === "mat_chaleco") sm.color.set(this.look?.vest ?? T.vest);
   }
 
   get center() { return this.group.localToWorld(new THREE.Vector3(0, (this.kind.cy ?? 1.5) * (this.kind.scale ?? 1), 0)); }
@@ -428,15 +543,41 @@ export class Dummy {
       const old = new Set<THREE.Object3D>(); this.model.root.traverse((o) => old.add(o));
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (old.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       this.body.remove(this.model.root);
+    } else if (this.hitboxes.length) {
+      // (reserva de primitivas de los humanoides: se retira el muñeco entero al llegar el GLB)
+      this.hitboxes.length = 0; this.armsH = []; this.legs = []; this.knees = []; this.heads = [];
+      this.body.clear();
     }
     this.model = m; this.lights = null; this.body.add(m.root);
+    // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
+    //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
+    if (m.fromGlb && (this.kind.shape === "core" || this.kind.shape === "coremod")) m.root.position.y = this.kind.cy ?? 0;
+    // (encargo 72: el arma de los soldados va en la mano del GLB; sus cajas no son cajas de impacto)
+    if (this.kind.gun && m.humanoid) {
+      const g = this.gunProp(this.kind.gun === "sniper");
+      g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
+      g.position.set(0.1, -0.36, 0.04);
+      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
+      (m.rig.get("mov_antebrazo_der") ?? m.root).add(g);
+    }
+    // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan— y va en la mano)
+    if (this.kind.shield && m.humanoid) {
+      const g = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.08), robotPlate);
+      plate.userData.zone = "shield"; plate.castShadow = true;
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }));
+      strip.position.set(0, 0.45, 0.05); strip.userData.noHit = true;
+      g.add(plate, strip);
+      g.rotation.y = Math.PI / 2; g.position.set(0.18, -0.5, 0.14);
+      (m.rig.get("mov_antebrazo_izq") ?? m.root).add(g);
+    }
     const cache = new Map<THREE.Material, THREE.Material>();
     m.root.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
-      mesh.userData = { dummy: this, zone: mesh.userData.zone ?? "body" }; this.hitboxes.push(mesh);
+      if (!mesh.userData.noHit) { mesh.userData = { dummy: this, zone: mesh.userData.zone ?? "body" }; this.hitboxes.push(mesh); }
       if (!late) return;
       const src = mesh.material as THREE.Material;
-      if (!cache.has(src)) { const c = src.clone(); c.clippingPlanes = [this.clip]; cache.set(src, c); }
+      if (!cache.has(src)) { const c = src.clone() as THREE.MeshStandardMaterial; c.clippingPlanes = [this.clip]; this.tintMaterial(c); cache.set(src, c); }
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
@@ -463,6 +604,7 @@ export class Dummy {
       this.lights = ls;
     }
     const glow = (k: number) => { for (const l of this.lights!) l.m.emissiveIntensity = this.alive ? l.base * (1 + k) : 0; };
+    if (m.humanoid) { this.animHumanoid(moving, a, glow); return; }
     const sh = this.kind.shape;
     if (sh === "hound") {
       // Galope: las patas de delante van juntas (algo desfasadas) y las de detrás, en contra; el lomo cabecea
@@ -525,7 +667,97 @@ export class Dummy {
       const ring = rig.get("mov_anillo"); if (ring) ring.rotation.y += dt * (1.6 + 6 * this.charge);
       const can = rig.get("mov_canon"); if (can) can.position.x = rest(can).p.x - 0.06 * a + 0.01 * this.charge * Math.sin(this.walkT * 40);
       glow(this.charge * 3);
+    } else if (sh === "core") {
+      // Pétalos de la coraza: giran en su eje local al abrirse (el núcleo queda al descubierto y vulnerable)
+      for (let i = 1; i <= 6; i++) {
+        const p = rig.get(`mov_petalo_${i}`);
+        // (GLB de Blender, encargo 65: bisagra = eje local X; encargo 65c: 1,70 rad ≈ 97° deja ver el núcleo desde el
+        //  suelo a 8/12/16 m —65,8/80/84,3 % de silueta como mínimo— sin que las puntas bajen de 0,35 m; la reserva
+        //  procedural gira en Z)
+        if (p) { if (this.model?.fromGlb) p.rotation.x = rest(p).r.x + this.openK * 1.70; else p.rotation.z = rest(p).r.z + this.openK * 1.5; }
+      }
+      // (brilla más al abrirse y mucho más en el aviso de un ataque: `charge` lo pone quien lleva la pelea)
+      P.dip = Math.sin(this.walkT * 0.8) * 0.01;
+      glow(0.05 + this.openK * 0.18 + (this.invulnerable ? 0 : 0.08) + this.charge * 1);
+    } else if (sh === "coremod") {
+      // Módulo: el anillo gira alrededor del octaedro y el núcleo de luz late
+      const ring = rig.get("mov_anillo"); if (ring) ring.rotation.y += dt * 1.8;
+      const aro = rig.get("mov_aro"); if (aro) aro.rotation.z += dt * 1.8; // (GLB de Blender: el aro gira en su eje local Z)
+      const nuc = rig.get("mov_nucleo"); if (nuc) nuc.rotation.y -= dt * 0.9;
+      glow(0.15 + this.charge * 2.5);
     }
+  }
+  /**
+   * Humanoides de GLB (encargo 72): zancada con muslos, espinillas y brazos; ataque con el brazo (lo que hace
+   * `armsH`/`attackT` en el muñeco) y cabeza que mira al jugador. Los giros van siempre por los nodos `mov_*` sobre
+   * su pivote: el frente del modelo es +X, así que el paso y los golpes giran en su eje local Z.
+   */
+  private animHumanoid(moving: number, a: number, glow: (k: number) => void) {
+    const rig = this.model!.rig;
+    const rot = (name: string, dx = 0, dy = 0, dz = 0) => {
+      const o = rig.get(name), r = o?.userData.rest as { r: THREE.Euler } | undefined;
+      if (o && r) o.rotation.set(r.r.x + dx, r.r.y + dy, r.r.z + dz);
+    };
+    const w = this.walkT, key = this.kind.key, k = this.attackT > 0 ? 1 - this.attackT / 0.4 : 0;
+    // Zancada: el muslo alterna adelante/atrás y la rodilla se dobla al llevar la pierna hacia delante (el pie no
+    // arrastra); los brazos van en contrafase
+    const A = 0.5 * moving, flex = (ph: number) => (Math.max(0, Math.sin(ph + 1.1)) * 0.85 + 0.06) * moving;
+    rot("mov_muslo_izq", 0, 0, -Math.sin(w) * A);
+    rot("mov_muslo_der", 0, 0, -Math.sin(w + Math.PI) * A);
+    rot("mov_espinilla_izq", 0, 0, -flex(w));
+    rot("mov_espinilla_der", 0, 0, -flex(w + Math.PI));
+    this.pose.dip = Math.abs(Math.cos(w)) * 0.02 * moving; // (el cabeceo: lo justo para que los pies no se hundan)
+    let bL = -Math.sin(w) * 0.35 * moving, bR = -Math.sin(w + Math.PI) * 0.35 * moving, fL = 0.25 + 0.15 * moving, fR = 0.25 + 0.15 * moving;
+    const up = this.attackT > 0 ? (k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4) : 0;
+    if (this.kind.gun) {
+      // Con arma: los brazos la sujetan (el retroceso lo da el ataque) y el francotirador se agacha apuntando
+      // (la postura va en las piernas: bajar el cuerpo entero hundía la capa del modelo en el suelo)
+      bL = 0.45; bR = 0.35; fL = 1.15; fR = 0.95;
+      this.pose.lean = -0.06 * a;
+      if (this.kind.gun === "sniper" && !moving) {
+        this.pose.lean = 0.12;
+        rot("mov_muslo_izq", 0, 0, -0.35); rot("mov_espinilla_izq", 0, 0, -0.45);
+        rot("mov_muslo_der", 0, 0, 0.35); rot("mov_espinilla_der", 0, 0, -0.7);
+      }
+    } else if (key === "small") {
+      // Pequeños: dos golpes rápidos alternos
+      const jab = this.attackT > 0 ? Math.max(0, Math.sin(k * Math.PI * 2)) : 0, jab2 = this.attackT > 0 ? Math.max(0, -Math.sin(k * Math.PI * 2)) : 0;
+      bR += 1.6 * jab; bL += 1.6 * jab2; fR = 0.5 - 0.3 * jab; fL = 0.5 - 0.3 * jab2;
+      this.pose.lean = 0.12 * moving + 0.05;
+    } else if (/^(large|sturdy|boss|warden)$/.test(key)) {
+      // Pesados y jefes: golpe a dos manos por encima de la cabeza (sube y baja de golpe, agachándose al caer)
+      bL += 2.6 * up; bR += 2.6 * up; fL = fR = 0.25 - 0.15 * up;
+      if (this.attackT > 0 && k > 0.6) this.pose.dip = 0.1 * (1 - (k - 0.6) / 0.4);
+      this.pose.roll = Math.sin(w) * 0.08 * moving; this.pose.lean = 0.06;
+    } else if (key === "elite") {
+      // Élite: guardia alta con el izquierdo y gancho con el derecho
+      bL += 0.7; fL = 0.9; bR += 0.7 + 2.0 * a; fR = 0.9 - 0.5 * a;
+      this.pose.lean = 0.12; this.pose.roll = -0.12 * a;
+    } else if (key === "caster") {
+      // Lanzador: los dos brazos al frente al lanzar (balanceo de canalización)
+      bL += 0.3 + 1.3 * a; bR += 0.3 + 1.3 * a; fL = fR = 0.35;
+      this.pose.dip = Math.sin(w * 0.8) * 0.02;
+    } else if (key === "medic") {
+      // Médico: se agacha y extiende el brazo al curar
+      bR += 1.5 * a; fR = 0.5 - 0.35 * a;
+      this.pose.dip = 0.18 * a; this.pose.lean = 0.15 * a;
+    } else if (key === "guardian") {
+      // Guardián: carga con el escudo por delante
+      this.pose.lean = 0.05 + 0.2 * a; if (a > 0) this.pushOff.z += a * 0.01; this.pose.roll = Math.sin(w) * 0.05 * moving;
+      bL += 0.8; fL = 1.2; bR += 1.2 * a;
+    } else {
+      // Resto (básicos, artilleros, comandante…): puñetazo con el brazo derecho, algo echado hacia delante
+      bR += 1.7 * a; fR = 0.55 - 0.4 * a;
+      if (a > 0) this.pushOff.z += a * 0.004;
+      if (key === "glitch") bL += (Math.random() < 0.08 ? (Math.random() - 0.5) * 1.2 : 0) + 1.5 * a;
+      if (key === "commander") this.pose.roll = Math.sin(w) * 0.04 * moving;
+    }
+    rot("mov_brazo_izq", 0, 0, bL); rot("mov_brazo_der", 0, 0, bR);
+    rot("mov_antebrazo_izq", 0, 0, fL); rot("mov_antebrazo_der", 0, 0, fR);
+    // Cabeza: mira al jugador mientras le persigue; el cabezazo de los impactos la echa hacia atrás
+    const rel = this.chase ? Math.atan2(Math.sin(this.aimYaw - this.group.rotation.y), Math.cos(this.aimYaw - this.group.rotation.y)) : 0;
+    rot("mov_cabeza", this.headKick * 0.8, Math.max(-0.8, Math.min(0.8, rel * 0.8)), 0);
+    glow(a * 1.5); // (el visor aviva al atacar, como las luces de los robots)
   }
   private buildRobot(shape: Shape) {
     if (isModelShape(shape)) { this.useModel(enemyModelNow(shape), false); return; }
@@ -759,7 +991,7 @@ export class Dummy {
   /** Animación de los robots: rotores, pasos de la araña, bola que rueda, torreta que apunta, luz que parpadea. */
   private animRobot(dt: number, moving: number, toTarget: number) {
     for (const r of this.rotors) r.rotation.y += dt * 40;
-    if (this.kind.fly && this.alive && this.liftT <= 0) this.group.position.y = this.kind.fly + Math.sin(this.walkT * 0.7) * 0.18;
+    if (this.flyY && this.alive && this.liftT <= 0) this.group.position.y = this.flyY + Math.sin(this.walkT * 0.7) * 0.18;
     // Patas en trípode alterno: cada pata avanza levantada y apoya hacia atrás; el cuerpo se balancea un poco
     for (const l of this.spiderLegs) { const p = this.walkT * 2.6 + l.ph; l.g.rotation.y = l.g.userData.y0 + Math.sin(p) * 0.4 * moving; l.g.rotation.z = Math.max(0, Math.cos(p)) * 0.25 * moving * l.side; }
     if (this.spiderLegs.length) this.body.position.y += Math.abs(Math.sin(this.walkT * 2.6)) * 0.03 * moving;
@@ -770,6 +1002,8 @@ export class Dummy {
   /** Aplica daño a las capas, de fuera adentro (hoy, solo vida). Devuelve el daño infligido. */
   damage(amount: number, element: Element, crit: boolean, at: THREE.Vector3): number {
     if (!this.alive) return 0;
+    // (núcleo cerrado: la bala rebota, chispa y ni número de daño ni vida; el escudo del guardián usa la zona «shield»)
+    if (this.invulnerable) { this.flash = 0.06; return 0; }
     if (this.phaseT > 0) return 0; // (fallo de código saltando: las balas lo atraviesan)
     this.flash = 0.08;
     // Barra visible tras el daño: jefe 12 s; élites, resistentes y grandes 9 s; el resto 5 s (luego se desvanece)
@@ -793,8 +1027,8 @@ export class Dummy {
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
     if (this.liftT > 0 && this.alive) { this.liftT -= dt; const y = this.group.position.y; this.group.position.y = y + (this.liftH - y) * Math.min(1, dt * 3); this.group.rotation.z = Math.sin(this.liftT * 2) * 0.25; }
-    else if (this.group.position.y > 0 && !(this.kind.fly && this.alive)) { this.group.position.y = Math.max(0, this.group.position.y - dt * (this.kind.fly ? 6 : 16)); if (this.group.position.y === 0) this.group.rotation.z = 0; }
-    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || (this.group.position.y > 0.05 && !this.kind.fly);
+    else if (this.group.position.y > 0 && !(this.flyY && this.alive)) { this.group.position.y = Math.max(0, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === 0) this.group.rotation.z = 0; }
+    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || (this.group.position.y > 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
@@ -815,11 +1049,13 @@ export class Dummy {
       const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1);
       if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       else {
+        // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
+        const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
-        if (this.kind.shape === "drone" || this.kind.gun === "rifle") { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
+        if (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
-        if (c.cd <= 0 && aimed) { c.cd = c.interval; c.onAttack(c.damage * (this.buffT > 0 ? 1.3 : 1)); this.flash = 0.1; this.attackT = 0.4; }
+        if (c.cd <= 0 && aimed && seen) { c.cd = c.interval; c.onAttack(c.damage * (this.buffT > 0 ? 1.3 : 1)); this.flash = 0.1; this.attackT = 0.4; }
       }
       this.aimYaw = Math.atan2(to.x, to.z);
       if (this.kind.shape === "sentinel" || this.kind.shape === "gunroller" || this.kind.shape === "bomber" || this.kind.shape === "mech") this.charge = d <= c.range ? chargeLevel(c.cd, this.kind.shape === "sentinel" ? 0.75 : 0.5) : 0;
@@ -827,7 +1063,8 @@ export class Dummy {
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else this.group.rotation.y = Math.atan2(goal.x, goal.z);
       // Andar: las piernas se balancean (más rápido cuanto más rápido avanza)
-      if (this.legs.length && d > c.range) {
+      // (los humanoides de GLB llevan su zancada en `animHumanoid`: aquí solo les avanza el reloj del paso)
+      if ((this.legs.length || this.model?.humanoid) && d > c.range) {
         // Paso: la cadera adelanta y atrasa la pierna; la rodilla se dobla mientras la pierna va hacia delante (el pie
         // no arrastra) y el cuerpo sube y baja dos veces por ciclo
         // (zancada corta y cadencia ligada a la velocidad: los pies no resbalan; la cadera baja lo justo para que
@@ -875,7 +1112,7 @@ export class Dummy {
       this.group.add(m); this.fxBits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, fire ? 0.9 + Math.random() * 0.6 : (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.4), t: fire ? 0.7 : 0.18 });
     }
     for (let i = this.fxBits.length - 1; i >= 0; i--) {
-      const b = this.fxBits[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); (b.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, b.t * 3);
+      const b = this.fxBits[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); fade(b.m, Math.min(1, b.t * 3));
       if (b.spin) { b.m.rotation.x += b.spin.x * dt; b.m.rotation.y += b.spin.y * dt; b.m.rotation.z += b.spin.z * dt; if (b.m.position.y <= 0.03) b.spin.multiplyScalar(0.9); }
       if (b.g) { b.v.y -= 9.8 * dt; if (b.m.position.y < 0.02) { b.m.position.y = 0.02; b.v.y *= -0.3; b.v.x *= 0.6; b.v.z *= 0.6; } }
       if (b.t <= 0) { this.group.remove(b.m); this.fxBits.splice(i, 1); }

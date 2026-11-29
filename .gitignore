@@ -5,3 +5,7 @@ tools/convert/sheet.html
 *.log
 .DS_Store
 release/
+
+# Voces (Kokoro): entorno y modelo locales
+tools/voces/.venv/
+tools/voces/modelo/

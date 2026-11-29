@@ -1,0 +1,76 @@
+// Choque de proyectiles con la geometría del nivel: las MISMAS cajas (Box3) con las que colisiona el jugador. Se resuelve
+// por segmento contra cajas (slabs), sin raycast contra las mallas de render: es barato y vale para 40+ proyectiles.
+import * as THREE from "three";
+
+/** Cajas del nivel: es el array compartido de `world.colliders` (la arena y las incursiones añaden y quitan cajas en él,
+ * así que basta con guardar la referencia). Vacío = no hay obstáculos y nada bloquea. */
+let level: THREE.Box3[] = [];
+
+/** Apunta a las cajas del nivel (una vez, al arrancar el juego; también en las pruebas). */
+export function setBlockers(boxes: THREE.Box3[]) { level = boxes; }
+
+/** Cajas del nivel en uso (solo lectura, para depurar). */
+export function blockers() { return level; }
+
+/**
+ * Fracción `t` ∈ [0, 1] en la que el segmento `a`→`b` entra en `box` (0 si `a` ya está dentro), o `null` si pasa de
+ * largo. Tocar la caja cuenta (no hace falta penetrar): se mira el intervalo recorrido, no solo el punto final.
+ */
+export function segmentEntersBox(a: THREE.Vector3, b: THREE.Vector3, box: THREE.Box3): number | null {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+  // Caja envolvente del segmento: con esto se descartan casi todas las cajas en cuatro comparaciones
+  const lx = Math.min(a.x, b.x), hx = Math.max(a.x, b.x);
+  const ly = Math.min(a.y, b.y), hy = Math.max(a.y, b.y);
+  const lz = Math.min(a.z, b.z), hz = Math.max(a.z, b.z);
+  if (hx < box.min.x || lx > box.max.x || hy < box.min.y || ly > box.max.y || hz < box.min.z || lz > box.max.z) return null;
+  // Slabs: se recorta el intervalo [t0, t1] del segmento contra cada eje; si queda vacío, el segmento no toca la caja
+  let t0 = 0, t1 = 1;
+  if (Math.abs(dx) < 1e-9) { if (a.x < box.min.x || a.x > box.max.x) return null; }
+  else {
+    let ta = (box.min.x - a.x) / dx, tb = (box.max.x - a.x) / dx;
+    if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) return null;
+  }
+  if (Math.abs(dy) < 1e-9) { if (a.y < box.min.y || a.y > box.max.y) return null; }
+  else {
+    let ta = (box.min.y - a.y) / dy, tb = (box.max.y - a.y) / dy;
+    if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) return null;
+  }
+  if (Math.abs(dz) < 1e-9) { if (a.z < box.min.z || a.z > box.max.z) return null; }
+  else {
+    let ta = (box.min.z - a.z) / dz, tb = (box.max.z - a.z) / dz;
+    if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) return null;
+  }
+  return t0;
+}
+
+/**
+ * Punto en el que el segmento `a`→`b` entra en la primera caja del nivel (o de `boxes`, si se pasa), o `null` si el
+ * segmento va libre. Si `a` ya está dentro de una caja, devuelve `a`. Tocar una caja es bloquear (no hace falta penetrar).
+ */
+export function segmentBlocked(a: THREE.Vector3, b: THREE.Vector3, boxes: THREE.Box3[] = level): THREE.Vector3 | null {
+  let best = Infinity;
+  for (const box of boxes) {
+    const t = segmentEntersBox(a, b, box);
+    if (t !== null && t < best) best = t;
+  }
+  return best < Infinity ? new THREE.Vector3(a.x + (b.x - a.x) * best, a.y + (b.y - a.y) * best, a.z + (b.z - a.z) * best) : null;
+}
+
+// Volumen del jugador para los proyectiles: los MISMOS márgenes que la comprobación punto a punto de antes (0,55 m de
+// medio ancho y de medio fondo, y de 1,2 m por debajo de los ojos a 0,6 por encima), pero barridos por el segmento.
+const PLAYER_HALF = 0.55, PLAYER_DOWN = 1.2, PLAYER_UP = 0.6;
+const playerBox = new THREE.Box3();
+
+/**
+ * Fracción `t` ∈ [0, 1] del segmento `a`→`b` en la que el proyectil entra en el cuerpo del jugador (ojos en `eye`), o
+ * `null` si pasa de largo. Se comprueba el recorrido completo del fotograma: una bala de 110 m/s (1,8 m por paso a
+ * 60 fps) que cruza al jugador entre dos fotogramas también impacta.
+ */
+export function segmentHitsPlayer(a: THREE.Vector3, b: THREE.Vector3, eye: THREE.Vector3): number | null {
+  playerBox.min.set(eye.x - PLAYER_HALF, eye.y - PLAYER_DOWN, eye.z - PLAYER_HALF);
+  playerBox.max.set(eye.x + PLAYER_HALF, eye.y + PLAYER_UP, eye.z + PLAYER_HALF);
+  return segmentEntersBox(a, b, playerBox);
+}

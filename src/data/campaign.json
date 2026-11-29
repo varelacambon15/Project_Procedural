@@ -48,7 +48,7 @@
       "objectives": [
         { "type": "clear" },
         { "type": "hack", "hold": 25 },
-        { "type": "boss", "boss": "warden" }
+        { "type": "boss", "boss": "core" }
       ],
       "optionals": [{ "type": "chest" }, { "type": "time", "limit": 480 }, { "type": "nodamage", "max": 150 }],
       "reward": { "credits": 1200, "rarity": "legendaria", "firstBonus": 2 }

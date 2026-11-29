@@ -10,17 +10,21 @@ import type { Dummy } from "./dummies";
 export const physicsEnabled = (s: { physics?: boolean; dev: boolean }) => s.physics ?? s.dev;
 
 interface Prop { mesh: THREE.Mesh; body: Body }
+/** Caja estáticas registrada de la escena (para que los ragdolls no atraviesen suelo, plataformas ni coberturas). */
+interface StaticRec { body: Body; x0: number; x1: number; z0: number; z1: number; top: number }
 
 export class PhysicsLayer {
   ph: Physics | null = null;
   private rags = new Map<Dummy, Ragdoll>();
   private props: Prop[] = [];
+  private statics = new Map<THREE.Object3D, StaticRec>();
+  private syncT = 0;
   /** Medidas para el informe: ms por paso, cuerpos y ragdolls activos. */
   readonly stats = { stepMs: 0, bodies: 0, ragdolls: 0, loadMs: 0 };
   constructor(private scene: THREE.Scene, private shootables: THREE.Object3D[], private camera: THREE.Camera) {
     void Physics.load().then((R) => {
       this.ph = new Physics(R); this.ph.addGround(0); this.stats.loadMs = Physics.loadMs;
-      this.spawnProps();
+      this.spawnProps(); this.syncStatics();
     });
   }
 
@@ -30,6 +34,7 @@ export class PhysicsLayer {
     const crate = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.85 });
     const barrel = new THREE.MeshStandardMaterial({ color: 0x3a6a8a, roughness: 0.45, metalness: 0.55 });
     const add = (mesh: THREE.Mesh, body: Body) => {
+      mesh.userData.physicsProp = true; // (no generar una caja estática para su propio cuerpo dinámico)
       mesh.castShadow = mesh.receiveShadow = true; this.scene.add(mesh); this.shootables.push(mesh);
       // (los disparos los empujan: impulso en el punto, en la dirección de la vista)
       mesh.userData.onShot = (p: THREE.Vector3) => {
@@ -49,21 +54,64 @@ export class PhysicsLayer {
     }
   }
 
+  /**
+   * Cajas estáticas a partir de las mallas de la escena (suelos y plataformas a cualquier altura, paredes y
+   * coberturas): sin ellas, los ragdolls atravesaban las cajas del nivel y las plataformas (y, en la incursión, el
+   * suelo entero). Se revisa cada medio segundo para dar de alta lo que aparezca (salas de incursión) y de baja lo
+   * que se retire al salir de ellas.
+   */
+  private syncStatics() {
+    const ph = this.ph; if (!ph) return;
+    const shoot = new Set(this.shootables);
+    for (const o of shoot) {
+      const m = o as THREE.Mesh;
+      if (this.statics.has(m) || this.props.some((p) => p.mesh === m)) continue;
+      if (!(m as { isMesh?: boolean }).isMesh || !m.visible || !m.geometry || m.userData?.dummy) continue;
+      const box = new THREE.Box3().setFromObject(m);
+      if (box.isEmpty()) continue;
+      const s = box.getSize(new THREE.Vector3());
+      // Suelos/plataformas grandes (aunque sean planos finos) y coberturas medianas; lo pequeño no merece colisión
+      const floor = s.x >= 1.5 && s.z >= 1.5 && s.y <= 0.6;
+      const cover = s.x >= 0.5 && s.z >= 0.5 && s.y >= 0.35;
+      if (!floor && !cover) continue;
+      const c = box.getCenter(new THREE.Vector3());
+      const hy = Math.max(s.y / 2, 0.05);
+      const cy = s.y < 0.1 ? box.max.y - hy : c.y; // (los suelos planos: la cara superior a la altura del plano)
+      const body = ph.addStaticBox({ x: c.x, y: cy, z: c.z }, { x: s.x / 2, y: hy, z: s.z / 2 });
+      this.statics.set(m, { body, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, top: cy + hy });
+    }
+    for (const [m, rec] of [...this.statics]) {
+      if (shoot.has(m)) continue;
+      ph.remove(rec.body); this.statics.delete(m);
+    }
+  }
+
+  /** Altura del suelo (la cara superior más alta) bajo (x, z), ignorando lo que esté por encima de `maxY`. */
+  groundAt(x: number, z: number, maxY: number): number {
+    let g = 0;
+    for (const s of this.statics.values()) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.top <= maxY && s.top > g) g = s.top;
+    return g;
+  }
+
   /** Explosión: empuja objetos y ragdolls (y, con `fresh`, a los que acaban de morir por ella). */
   explode(at: THREE.Vector3, radius: number, force = 9) { this.ph?.applyExplosion({ x: at.x, y: at.y, z: at.z }, radius, force); }
 
   update(dt: number, all: Dummy[]) {
     const ph = this.ph; if (!ph) return;
+    // (altas y bajas de las cajas estáticas del nivel)
+    this.syncT -= dt;
+    if (this.syncT <= 0) { this.syncT = 0.5; this.syncStatics(); }
     // Nuevos muertos humanoides → ragdoll (con el empuje del disparo o la explosión que los mató)
     for (const d of all) {
       if (d.alive || d.ragdolled || this.rags.has(d)) continue;
       const parts = d.ragdollParts(); if (!parts) continue;
       d.ragdolled = true;
-      // (el empuje de la muerte es una velocidad, ~1–3 m/s: se reparte en impulso sobre los ~35 kg del muñeco)
-      const imp = parts.push.clone().setLength(Math.max(1.2, parts.push.length())).multiplyScalar(55).add(new THREE.Vector3(0, 6, 0));
-      this.rags.set(d, new Ragdoll(ph, this.scene, parts, imp, d.center));
+      // (el empuje de la muerte es una velocidad, ~1–3 m/s: el ragdoll la reparte en impulso según cada masa)
+      const kick = parts.push.clone().setLength(Math.max(1.2, parts.push.length()));
+      kick.y += 0.12;
+      this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY)));
     }
-    const n = ph.update(dt, () => { for (const r of this.rags.values()) r.limitCones(); });
+    const n = ph.update(dt, () => { for (const r of this.rags.values()) { r.guard(); r.limitCones(); r.settle(); } });
     for (const [d, r] of this.rags) {
       r.sync(dt);
       // Fin: el muñeco se ha fundido (5 s), ha desaparecido o reaparece (blancos de práctica)

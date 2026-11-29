@@ -56,6 +56,10 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
   return err;
 }
 
+/**
+ * Niveles de la campaña: la tabla de `campaign.json` es la única fuente (incluido qué jefe lleva cada nivel: el 5 es
+ * «El Núcleo», `boss: "core"`).
+ */
 export const LEVELS: readonly CampaignLevel[] = data.levels as CampaignLevel[];
 export const levelIndex = (id: string) => LEVELS.findIndex((l) => l.id === id);
 

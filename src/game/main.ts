@@ -33,12 +33,13 @@ import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
 import { onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
+import { setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
 import { ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { armorObject, fillArmorThumbs } from "./armormodel";
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
-import { LEVELS, finishLevel, isUnlocked, levelIndex, migrateCampaign, newCampaign, planLevel, type CampaignState } from "./campaign";
+import { LEVELS, finishLevel, isUnlocked, levelIndex, maxStars, migrateCampaign, newCampaign, planLevel, starsOf, totalStars, type CampaignState } from "./campaign";
 import { CampaignRun } from "./campaignrun";
 import { spawnDummies, DamageNumbers, type Dummy } from "./dummies";
 import { Player } from "./player";
@@ -205,6 +206,8 @@ let state: State = "title";
 let inGame = false; // hay una partida empezada (nueva o cargada)
 const input = new Input(renderer.domElement);
 const player = new Player(world.colliders);
+// (proyectiles: el mismo listado de cajas con el que choca el jugador; la arena y las incursiones lo amplían en caliente)
+setBlockers(world.colliders);
 const inv = new Inventory();
 let contracts: ContractState = refreshContracts(null, new Date());
   let shopState: ShopState = newShopState();
@@ -997,7 +1000,7 @@ async function boot() {
     const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
     const prog = r.mode === "campaign" ? row(t("cp.sum.level"), t(`cp.lv.${r.level}`)) + (r.stars?.length ? row(t("cp.sum.stars"), r.stars.map((x) => `★ ${t(`cp.st.${x}`)}`).join(" · ")) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : "HACK//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
       <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
       ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
       ${r.loot ? `<div class="sumrow"><span>${t("sum.loot")}</span><b style="color:${r.lootColor}">${r.loot}</b></div>` : ""}
@@ -1215,7 +1218,7 @@ async function boot() {
     state = "raidmenu"; input.unlock();
     const el = $("raidmenu"); el.hidden = false;
     const buffs = HACK_BUFFS.filter((b) => hack.buffs[b] > 0).map((b) => `${t(`hk.buff.${b}`)} +${Math.round(hack.buffs[b] * 100)} %`).join(" · ") || "—";
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">HACK//</span><h1>${t("hk.title")}</h1><span class="credits">${t("hk.sectorN", { n: hack.depth })} · ${t("hk.data", { n: hack.data })}</span></header>
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">PROCNET//</span><h1>${t("hk.title")}</h1><span class="credits">${t("hk.sectorN", { n: hack.depth })} · ${t("hk.data", { n: hack.data })}</span></header>
       <section class="panel ct-list"><p class="note">${t("hk.buffs")}: ${buffs}</p>${body}</section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-nav]")?.focus(), 0);
   }
@@ -1268,7 +1271,21 @@ async function boot() {
       <h2>${t("sv.roulette")}</h2><div class="chips">${chip("rou", 0, !survOpt.roulette, t("sv.rouletteOff"))}${chip("rou", 1, survOpt.roulette, t("sv.rouletteOn"))}</div>
       <p class="note">${t("sv.rouletteDesc")}</p><div class="actions"><button type="button" class="btn" data-surv="1" data-go="1" data-nav>${t("sv.start")}</button></div>`
       : mode === "defense" ? `<p class="note">${t("df.desc")}</p><div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
-      : `<p class="note">${t("hk.desc")}</p><div class="actions"><button type="button" class="btn" data-hack="1" data-go="1" data-nav>${t("hk.start")}</button></div>`;
+      : (() => {
+        // (la campaña sustituye al hack por sectores en el ordenador: lista de los 5 niveles con su progreso)
+        const maxAll = LEVELS.reduce((a, l) => a + maxStars(l.id), 0);
+        // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
+        const focusId = (LEVELS.find((l) => isUnlocked(camp, l.id) && !camp.levels[l.id]?.done) ?? LEVELS.find((l) => isUnlocked(camp, l.id)))?.id;
+        return `<h2>${t("cp.menu.title")} · ${t("cp.stars", { n: totalStars(camp), max: maxAll })}</h2>
+          <div class="cp-levels">${LEVELS.map((l, i) => {
+            const open = isUnlocked(camp, l.id), done = camp.levels[l.id]?.done === true, stars = starsOf(camp, l.id), max = maxStars(l.id);
+            return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${l.id}" ${open ? "" : "disabled"} ${l.id === focusId ? 'data-go="1"' : ""} data-nav>
+              <b>${i + 1} · ${t(`cp.lv.${l.id}`)}</b>
+              <span class="cpstars">${"★".repeat(stars)}${"☆".repeat(Math.max(0, max - stars))}</span>
+              ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
+            </button>`;
+          }).join("")}</div>`;
+      })();
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <section class="panel ct-list">${body}</section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-go]")?.focus(), 0);
@@ -1284,6 +1301,8 @@ async function boot() {
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
+    const lv = tg.closest<HTMLElement>("[data-level]");
+    if (lv) { const id = lv.dataset.level!; if (!isUnlocked(camp, id)) return; $("raidmenu").hidden = true; startCampaign(id); resume(); return; }
     if (tg.closest("[data-go]")) { closeRaidMenu(); startRaid(); }
   });
   // Arena de oleadas: al azar al empezar; cambia un poco tras cada jefe
@@ -1295,7 +1314,19 @@ async function boot() {
     const el = $("phealth"); const show = state === "play";
     el.hidden = !show; if (!show) return;
     el.querySelector<HTMLElement>("i")!.style.width = `${(php.value / php.max) * 100}%`;
-    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && raid.campaign ? (() => { const cr = raid.campaign!, h = cr.hud(), p = { ...h.p }; if (typeof p.k === "string") p.k = t(`dummy.${p.k}`); return `  ·  HACK ${levelIndex(cr.level.id) + 1}/${LEVELS.length} · ${t(h.key, p)}${h.frac !== null && cr.current?.type === "hack" ? ` ${Math.round(h.frac * 100)} %` : ""}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}`; })() : raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : raid.active ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+  }
+  /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
+  function campaignHud() {
+    const el = $("cpobj"), cr = raid.campaign, show = state === "play" && raid.active && !!cr;
+    el.hidden = !show; if (!show || !cr) return;
+    const h = cr.hud(), p: Record<string, string | number> = { ...h.p };
+    if (typeof p.k === "string") p.k = t(`dummy.${p.k}`);
+    el.querySelector<HTMLElement>("b")!.textContent = `HACK ${levelIndex(cr.level.id) + 1}/${LEVELS.length} · ${t(`cp.lv.${cr.level.id}`)}`;
+    el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p);
+    const bar = el.querySelector<HTMLElement>(".cptrack")!;
+    bar.hidden = h.frac === null;
+    if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
   }
 
   // ---------- Botín de enemigos ----------
@@ -1670,7 +1701,7 @@ async function boot() {
       physicsTick(dt);
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime);
     }
-    healthHud(); xpHud(dt);
+    healthHud(); campaignHud(); xpHud(dt);
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();

@@ -9,14 +9,16 @@ import { Physics as PhysicsClass, coneExcess, type Body, type Physics, type V3 }
 export type SegId = "torso" | "head" | "armL" | "foreL" | "armR" | "foreR" | "thighL" | "shinL" | "thighR" | "shinR";
 export interface JointPlan { child: SegId; parent: SegId; kind: "sphere" | "hinge"; /** cono (rad) o [min, max] de la bisagra */ cone?: number; limits?: [number, number] }
 /** Esqueleto del humanoide: padre, tipo de articulación y límites. */
+// (conos: un cadáver es blando y sus extremidades se abren donde las deja la gravedad; con conos de postureo
+//  humano la corrección blanda peleaba contra el suelo y las posturas finales salían peor)
 export const SKELETON: JointPlan[] = [
-  { child: "head", parent: "torso", kind: "sphere", cone: 0.55 },
-  { child: "armL", parent: "torso", kind: "sphere", cone: 1.7 },
-  { child: "armR", parent: "torso", kind: "sphere", cone: 1.7 },
+  { child: "head", parent: "torso", kind: "sphere", cone: 0.8 },
+  { child: "armL", parent: "torso", kind: "sphere", cone: 2.1 },
+  { child: "armR", parent: "torso", kind: "sphere", cone: 2.1 },
   { child: "foreL", parent: "armL", kind: "hinge", limits: [-2.4, 0] },
   { child: "foreR", parent: "armR", kind: "hinge", limits: [-2.4, 0] },
-  { child: "thighL", parent: "torso", kind: "sphere", cone: 1.2 },
-  { child: "thighR", parent: "torso", kind: "sphere", cone: 1.2 },
+  { child: "thighL", parent: "torso", kind: "sphere", cone: 1.5 },
+  { child: "thighR", parent: "torso", kind: "sphere", cone: 1.5 },
   { child: "shinL", parent: "thighL", kind: "hinge", limits: [0, 2.3] },
   { child: "shinR", parent: "thighR", kind: "hinge", limits: [0, 2.3] },
 ];
@@ -37,37 +39,58 @@ export function planRagdoll(present: ReadonlySet<SegId>, severed: ReadonlySet<Se
 export interface HumanoidParts {
   body: THREE.Object3D; head: THREE.Object3D[];
   arms: [THREE.Object3D, THREE.Object3D][]; // [hombro, codo] izquierdo y derecho
-  legs: [THREE.Object3D, THREE.Object3D][]; // [cadera, rodilla]
+  legs: ([THREE.Object3D, THREE.Object3D] | [THREE.Object3D])[]; // [cadera, rodilla]… o una sola pieza (muñeco de peana)
   isSevered: (o: THREE.Object3D) => boolean;
+  /** Eje local de codos y rodillas (el de la animación), por defecto X. Los humanoides de GLB (encargo 72) doblan
+   *  en su eje Z (hacia el frente del modelo) y el signo elegido casa con los límites de `SKELETON`. */
+  hingeAxis?: THREE.Vector3;
 }
 
-interface Seg { id: SegId; pivot: THREE.Group; body: Body; nodes: { o: THREE.Object3D; parent: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3 }[]; axis: THREE.Vector3 }
+interface Seg { id: SegId; pivot: THREE.Group; body: Body; nodes: { o: THREE.Object3D; parent: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3 }[]; axis: THREE.Vector3; /** Extensión del colisionador hacia abajo desde su centro, según su orientación. */ low: (q: THREE.Quaternion) => number }
 
 const v = (p: { x: number; y: number; z: number }) => new THREE.Vector3(p.x, p.y, p.z);
 const plain = (p: THREE.Vector3): V3 => ({ x: p.x, y: p.y, z: p.z });
+
+/** Cambio de velocidad (m/s) máximo que hereda el ragdoll del impacto o la explosión que lo mató. */
+const KICK_MAX = 4;
 
 /** Un ragdoll vivo: crea los cuerpos, copia su pose a las mallas cada fotograma y lo deshace al acabar. */
 export class Ragdoll {
   private segs = new Map<SegId, Seg>();
   private joints: JointPlan[] = [];
+  private coneOver = 0;
+  private settled = false;
+  /** Eje local de codos y rodillas (X en los muñecos; Z en los humanoides de GLB). */
+  private hingeAxis = new THREE.Vector3(1, 0, 0);
   age = 0;
-  constructor(private ph: Physics, private scene: THREE.Scene, parts: HumanoidParts, impulse: THREE.Vector3, hitPoint: THREE.Vector3 | null) {
+  /**
+   * `kick` es el cambio de velocidad heredado de la muerte (m/s; se reparte en impulsos según la masa de cada pieza)
+   * y `groundAt(x, z, maxY)` da la altura del suelo bajo un punto, para que el ragdoll nazca sin clavarlo.
+   */
+  constructor(private ph: Physics, private scene: THREE.Scene, parts: HumanoidParts, kick: THREE.Vector3, hitPoint: THREE.Vector3 | null, groundAt?: (x: number, z: number, maxY: number) => number) {
+    if (parts.hingeAxis) this.hingeAxis.copy(parts.hingeAxis);
     const objs = new Map<SegId, THREE.Object3D[]>();
     objs.set("torso", [parts.body]);
     if (parts.head.length) objs.set("head", parts.head);
     const [aL, aR] = parts.arms, [lL, lR] = parts.legs;
-    if (aL) { objs.set("armL", [aL[0]]); objs.set("foreL", [aL[1]]); }
-    if (aR) { objs.set("armR", [aR[0]]); objs.set("foreR", [aR[1]]); }
-    if (lL) { objs.set("thighL", [lL[0]]); objs.set("shinL", [lL[1]]); }
-    if (lR) { objs.set("thighR", [lR[0]]); objs.set("shinR", [lR[1]]); }
-    // Arrancado = todas sus mallas propias ocultas
+    // (un mismo objeto no puede estar en dos segmentos: las piernas de una sola pieza solo llevan muslo)
+    const pair = (a: THREE.Object3D | undefined, b: THREE.Object3D | undefined, ka: SegId, kb: SegId) => {
+      if (a) objs.set(ka, [a]);
+      if (a && b && b !== a) objs.set(kb, [b]);
+    };
+    pair(aL?.[0], aL?.[1], "armL", "foreL");
+    pair(aR?.[0], aR?.[1], "armR", "foreR");
+    pair(lL?.[0], (lL as THREE.Object3D[] | undefined)?.[1], "thighL", "shinL");
+    pair(lR?.[0], (lR as THREE.Object3D[] | undefined)?.[1], "thighR", "shinR");
+    for (const os of objs.values()) for (const o of os) this.roots.add(o);
+    // Arrancado = todas sus mallas propias ocultas (recorrido completo del subárbol sin los segmentos hijos: los
+    // humanoides de GLB llevan las mallas de cada nodo anidadas en grupos de primitivas y piezas `pieza_*`)
     const sev = new Set<SegId>();
     for (const [id, os] of objs) {
       const meshes: THREE.Mesh[] = [];
-      for (const o of os) { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); else for (const c of o.children) if ((c as THREE.Mesh).isMesh) meshes.push(c as THREE.Mesh); }
+      for (const o of os) { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); else this.ownMeshes(o, os, meshes); }
       if (meshes.length && meshes.every((m) => parts.isSevered(m))) sev.add(id);
     }
-    for (const os of objs.values()) for (const o of os) this.roots.add(o);
     const plan = planRagdoll(new Set(objs.keys()), sev);
     this.joints = plan.joints;
     for (const id of plan.dropped) for (const o of objs.get(id) ?? []) o.visible = false;
@@ -75,16 +98,55 @@ export class Ragdoll {
     const order = [...plan.segs].sort((a, b) => (a === "torso" ? 1 : 0) - (b === "torso" ? 1 : 0));
     parts.body.updateMatrixWorld(true);
     for (const id of order) this.makeSeg(id, objs.get(id)!);
+    // Masas más parejas (con el torso ~40 veces más pesado que un antebrazo, las articulaciones bombeaban energía:
+    // las extremidades azotaban como látigos y el cadáver nunca reposaba). Se conserva la masa total del muñeco.
+    {
+      const segs = [...this.segs.values()];
+      const raw = segs.map((s) => s.body.mass());
+      const mean = raw.reduce((a, b) => a + b, 0) / (raw.length || 1);
+      segs.forEach((s, i) => {
+        const target = Math.min(Math.max(raw[i], mean * 0.5), mean * 1.6);
+        s.body.collider(0).setDensity(985 * target / raw[i]);
+      });
+    }
+    // Nacer sin clavar el suelo: si la pieza más baja queda por debajo del terreno (plataforma a otra altura, pose
+    // girada…), el conjunto entero sube lo justo antes de unirlo (mover solo una pieza rompería las articulaciones)
+    if (groundAt) {
+      let lift = 0;
+      for (const s of this.segs.values()) {
+        const t = s.body.translation();
+        const qr = s.body.rotation();
+        lift = Math.max(lift, groundAt(t.x, t.z, t.y + 0.2) - (t.y - s.low(new THREE.Quaternion(qr.x, qr.y, qr.z, qr.w))));
+      }
+      if (lift > 0.001) for (const s of this.segs.values()) {
+        const t = s.body.translation();
+        s.body.setTranslation({ x: t.x, y: t.y + lift, z: t.z }, true);
+        s.pivot.position.y += lift;
+      }
+    }
+    this.scene.updateMatrixWorld(true);
     for (const j of plan.joints) this.join(j);
-    // Impulso inicial: el del impacto en el segmento más cercano, y una parte en el torso
-    // (el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
-    //  los shooters, en vez de doblarse en vertical sobre las piernas)
+    // Impulso inicial en m/s (escalado por masa aquí abajo: si no, las piezas ligeras salían disparadas):
+    // el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
+    //  los shooters, en vez de doblarse en vertical sobre las piernas
+    const v0 = kick.clone(); if (v0.length() > KICK_MAX) v0.setLength(KICK_MAX);
     const t = this.segs.get("torso");
-    // (en el pecho, por encima de su centro: empujar por debajo lo hacía girar y caer de cara hacia el tirador)
-    if (t) { const c = t.body.translation(); this.ph.applyImpulse(t.body, plain(impulse), { x: c.x, y: c.y + 0.22, z: c.z }); }
+    // (un poco por encima de su centro: empujar muy alto hacía girar al torso como una peonza y el muñeco estallaba;
+    //  con masa real, 0,22 m de brazo eran ~15 rad/s de giro)
+    if (t && v0.length() > 1e-3) {
+      const c = t.body.translation(), k = v0.length() * t.body.mass();
+      this.ph.applyImpulse(t.body, plain(v0.clone().normalize().multiplyScalar(k)), { x: c.x, y: c.y + 0.03, z: c.z });
+    }
     void hitPoint;
-    const back = impulse.clone().setY(0).multiplyScalar(-0.12);
-    for (const id of ["shinL", "shinR"] as const) { const s = this.segs.get(id); if (s) this.ph.applyImpulse(s.body, plain(back)); }
+    const lows = (["shinL", "shinR"] as const).filter((id) => this.segs.has(id));
+    const feet = lows.length ? lows : (["thighL", "thighR"] as const).filter((id) => this.segs.has(id));
+    const back = v0.clone().setY(0).normalize().multiplyScalar(-0.12 * v0.length());
+    for (const id of feet) { const s = this.segs.get(id); if (s) this.ph.applyImpulse(s.body, plain(back.clone().multiplyScalar(s.body.mass()))); }
+    // Red de seguridad: ninguna pieza debe nacer girando como una peonza
+    for (const s of this.segs.values()) {
+      const av = s.body.angvel(), w = Math.hypot(av.x, av.y, av.z);
+      if (w > 5) s.body.setAngvel({ x: av.x * 5 / w, y: av.y * 5 / w, z: av.z * 5 / w }, false);
+    }
   }
 
   private makeSeg(id: SegId, os: THREE.Object3D[]) {
@@ -96,35 +158,60 @@ export class Ragdoll {
     const pivot = new THREE.Group(); pivot.position.copy(c); this.scene.add(pivot);
     const nodes = os.map((o) => ({ o, parent: o.parent!, pos: o.position.clone(), quat: o.quaternion.clone(), scale: o.scale.clone() }));
     for (const o of os) pivot.attach(o);
-    const long = Math.max(size.y, 0.12), r = Math.max(0.05, Math.min(size.x, size.z) / 2);
     // (densidad del cuerpo humano, ~985 kg/m³: con 1 kg/m³ cada pieza pesaba gramos y cualquier impulso la lanzaba lejos)
-    const body = id === "torso" ? this.ph.box(plain(c), { x: Math.max(0.12, size.x / 2), y: Math.max(0.15, size.y / 2 * 0.6), z: Math.max(0.08, size.z / 2) }, 985)
-      : id === "head" ? this.ph.sphere(plain(c), Math.max(0.1, Math.max(size.x, size.y, size.z) / 2), 985)
-      : this.ph.capsule(plain(c), Math.max(0.02, long / 2 - r), r, 985);
+    // (todas las piezas, caja de su AABB exacto: con cápsulas, las botas y los guantes sobresalían del colisionador
+    //  y sus esquinas se clavaban en el suelo aunque el colisionador no lo hiciera)
+    const half = { x: Math.max(0.02, size.x / 2), y: Math.max(0.02, size.y / 2), z: Math.max(0.02, size.z / 2) };
+    const body = this.ph.box(plain(c), half, 985);
     // (las piezas se solapan al empezar: si chocaran entre sí, el muñeco estallaba)
     this.ph.setGroups(body, PhysicsClass.RAGDOLL_GROUPS);
-    this.segs.set(id, { id, pivot, body, nodes, axis: new THREE.Vector3(0, 1, 0) });
+    // (amortiguación angular alta: las extremidades ligeras azotaban como látigos al caer y el cadáver no reposaba;
+    //  la cabeza, más todavía: es la que más se zarandea en las caídas)
+    body.setAngularDamping(id === "head" ? 3.5 : 2.2);
+    // Extensión hacia abajo del colisionador según su orientación (para no nacer clavado en el suelo ni medir mal)
+    const low = (q: THREE.Quaternion) => {
+      const ax = v({ x: 1, y: 0, z: 0 }).applyQuaternion(q), ay = v({ x: 0, y: 1, z: 0 }).applyQuaternion(q), az = v({ x: 0, y: 0, z: 1 }).applyQuaternion(q);
+      return half.x * Math.abs(ax.y) + half.y * Math.abs(ay.y) + half.z * Math.abs(az.y);
+    };
+    this.segs.set(id, { id, pivot, body, nodes, axis: new THREE.Vector3(0, 1, 0), low });
   }
   /** ¿Pertenece la malla a este segmento y no a uno hijo (los grupos de codo y rodilla cuelgan del de hombro y cadera)? */
   private ownerOf(m: THREE.Object3D, os: THREE.Object3D[]) {
     for (let p: THREE.Object3D | null = m; p; p = p.parent) { if (os.includes(p)) return true; if (p !== m && this.isSegRoot(p)) return false; }
     return false;
   }
+  /** Mallas propias de un segmento: las de su subárbol, sin las de los segmentos hijos que cuelgan de él. */
+  private ownMeshes(o: THREE.Object3D, os: THREE.Object3D[], out: THREE.Mesh[]) {
+    for (const c of o.children) {
+      if (this.isSegRoot(c) && !os.includes(c)) continue;
+      if ((c as THREE.Mesh).isMesh) out.push(c as THREE.Mesh); else this.ownMeshes(c, os, out);
+    }
+  }
   private roots = new Set<THREE.Object3D>();
   private isSegRoot(o: THREE.Object3D) { return this.roots.has(o); }
 
   private join(j: JointPlan) {
     const a = this.segs.get(j.parent)!, b = this.segs.get(j.child)!;
-    // Ancla: el origen del grupo hijo (hombro, codo, cadera, rodilla, base del cuello) en el mundo
+    // Ancla: el origen del grupo hijo (hombro, codo, cadera, rodilla) en el mundo; la cabeza, en su centro de masas
+    // (si la masa cuelga por encima del pivote es un péndulo invertido que se voltea y el cuello acaba doblado 180°)
     const anchorW = b.nodes[0].o.getWorldPosition(new THREE.Vector3());
-    if (j.child === "head") anchorW.copy(b.pivot.position).add(new THREE.Vector3(0, -0.12, 0));
+    if (j.child === "head") anchorW.copy(b.pivot.position);
     const local = (s: Seg) => plain(anchorW.clone().sub(s.pivot.position).applyQuaternion(s.pivot.quaternion.clone().invert()));
     if (j.kind === "sphere") this.ph.spherical(a.body, b.body, local(a), local(b));
-    else this.ph.hinge(a.body, b.body, local(a), local(b), { x: 1, y: 0, z: 0 }, j.limits![0], j.limits![1]);
+    else {
+      // Eje de la bisagra: el eje de codo/rodilla del grupo hijo al nacer (X en los muñecos, Z en los humanoides de
+      // GLB). Con el eje fijo del mundo, los muñecos girados doblaban codos y rodillas hacia el lado equivocado
+      const axisW = this.hingeAxis.clone().applyQuaternion(b.nodes[0].o.getWorldQuaternion(new THREE.Quaternion()));
+      this.ph.hinge(a.body, b.body, local(a), local(b), plain(axisW), j.limits![0], j.limits![1]);
+    }
   }
 
   /** Antes de cada paso: límite cónico de las esféricas (Rapier 0.21 no lo trae), con un impulso angular suave. */
   limitCones() {
+    // (pasados 2 s se acepta la pose final: si no, una pose que no puede satisfacer el cono la mantendría en
+    //  movimiento para siempre y el cadáver nunca reposaría; las bisagras siguen limitadas por el motor)
+    if (this.settled || this.age > 2) return;
+    this.coneOver = 0;
     for (const j of this.joints) {
       if (j.kind !== "sphere" || j.cone === undefined) continue;
       const a = this.segs.get(j.parent)!.body, b = this.segs.get(j.child)!.body;
@@ -132,8 +219,50 @@ export class Ragdoll {
       const pa = v({ x: 0, y: 1, z: 0 }).applyQuaternion(new THREE.Quaternion(qa.x, qa.y, qa.z, qa.w));
       const pb = v({ x: 0, y: 1, z: 0 }).applyQuaternion(new THREE.Quaternion(qb.x, qb.y, qb.z, qb.w));
       const c = coneExcess(plain(pa), plain(pb), j.cone);
-      if (c.excess > 0) { const k = c.excess * 0.6; b.applyTorqueImpulse({ x: c.axis.x * k, y: c.axis.y * k, z: c.axis.z * k }, true); a.applyTorqueImpulse({ x: -c.axis.x * k, y: -c.axis.y * k, z: -c.axis.z * k }, true); }
+      this.coneOver = Math.max(this.coneOver, c.excess);
+      // (corrección como velocidad angular con tope, sin despertar los cuerpos: con un impulso fijo, las piezas
+      //  ligeras giraban de golpe, el muñeco temblaba en el suelo y nunca se dormía)
+      if (c.excess > 0) {
+        const w = Math.min(1.2, c.excess * 4);
+        const fix = (b: Body, sign: number) => {
+          const av = b.angvel();
+          const d = av.x * c.axis.x + av.y * c.axis.y + av.z * c.axis.z;
+          const nd = sign * w - d;
+          b.setAngvel({ x: av.x + c.axis.x * nd, y: av.y + c.axis.y * nd, z: av.z + c.axis.z * nd }, false);
+        };
+        fix(b, 1); fix(a, -1);
+      }
     }
+  }
+  /** Red de seguridad: ninguna pieza acelera hasta el estallido (nacer dentro de una cobertura la expulsaba a 40 m/s). */
+  guard() {
+    // (al nacer, mucho más exigente: si el solver expulsa una pieza de una cobertura, que sea despacio)
+    const lim = this.age < 0.5 ? 6 : 18;
+    for (const s of this.segs.values()) {
+      const l = s.body.linvel(), sp = Math.hypot(l.x, l.y, l.z);
+      if (sp > lim) s.body.setLinvel({ x: l.x * lim / sp, y: l.y * lim / sp, z: l.z * lim / sp }, false);
+      const a = s.body.angvel(), w = Math.hypot(a.x, a.y, a.z);
+      if (w > 25) s.body.setAngvel({ x: a.x * 25 / w, y: a.y * 25 / w, z: a.z * 25 / w }, false);
+    }
+  }
+  /** Cuando el conjunto se ha aquietado lo duerme; sin esto, los límites blandos lo retienen despierto para siempre. */
+  settle() {
+    if (this.settled) {
+      for (const s of this.segs.values()) if (!s.body.isSleeping()) { this.settled = false; break; }
+      if (this.settled) return;
+    }
+    if (this.age < 0.6) return;
+    // (pasado un segundo y medio se acepta la pose final aunque un cono blando siga algo exigido: si no, la
+    //  corrección lo mantiene en movimiento para siempre y el cadáver nunca reposa)
+    if (this.coneOver > 0.25 && this.age < 1.5) return;
+    // (a partir de 2 s se asienta del todo: se perdona algo de balanceo para que el cadáver repose de una vez)
+    const hard = this.age > 2, limLin = hard ? 0.8 : 0.15, limAng = hard ? 1.5 : 0.35;
+    for (const s of this.segs.values()) {
+      const l = s.body.linvel(), a = s.body.angvel();
+      if (Math.hypot(l.x, l.y, l.z) > limLin || Math.hypot(a.x, a.y, a.z) > limAng) return;
+    }
+    for (const s of this.segs.values()) { s.body.setLinvel({ x: 0, y: 0, z: 0 }, false); s.body.setAngvel({ x: 0, y: 0, z: 0 }, false); s.body.sleep(); }
+    this.settled = true;
   }
   /** Copia la pose de los cuerpos a las mallas. */
   sync(dt: number) {
@@ -152,4 +281,11 @@ export class Ragdoll {
     this.segs.clear();
   }
   get bodies() { return [...this.segs.values()].map((s) => s.body); }
+  /** Altura del punto más bajo de cada pieza, según su colisionador (para pruebas: nadie bajo el suelo). */
+  bottoms(): { id: SegId; y: number }[] {
+    return [...this.segs.values()].map((s) => {
+      const t = s.body.translation(), q = s.body.rotation();
+      return { id: s.id, y: t.y - s.low(new THREE.Quaternion(q.x, q.y, q.z, q.w)) };
+    });
+  }
 }

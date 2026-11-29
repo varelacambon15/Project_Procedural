@@ -1,6 +1,13 @@
 # Lista de pendientes (22/11/2026, noche)
 Escala de trabajo: S = una tanda corta (≤0,5 % del mes de Go); M = 1–3 tandas (0,5–2 %); L = 3–8 tandas (2–6 %); XL = muchas fases. Quién: Yo (director, mis tokens), Go (ejecutores), Tú (decisión o prueba). Ritmo objetivo de Go: ~10–12 % del mes por semana; semanal se reinicia el lunes 01:00 (Madrid).
 
+## ★ PRIORIDAD (28/11, del usuario): brazos y manos en primera persona
+«Lo de los brazos es un tema importante. Quiero algo que encaje con lo que hay y futuras nuevas armas, pero que no
+desentone como desentona lo que tenemos, algo mejor hecho.» Nada de parches caso a caso: modelo de brazos/manos en
+Blender con la calidad de `_comun.py` (manga `#4b5462`, guante `#43392f`, parche naranja, sin verde) + colocación de
+manos que se adapte a cualquier arma por sus anclajes. Casos de sus notas: Sparrow 57-A («palos», desentonan), Patriot
+556-B3 SD (brazo torcido), 488G (mano que no rodea la empuñadura). Validar con sus armas exactas (`vmcap --specs`). XL.
+
 ## 0. Hecho sin commit (esperando tu OK para subir)
 Ruleta de armas; 6 legendarias nuevas con contador (22 firmas); taller estilo Gunsmith (equipar al instante, apilado, desguazar duplicados por créditos, ranura Módulo); ópticas de revólver y óptica en francotiradores; corrección de la distancia al apuntar con óptica; registro de sesión; opciones de desarrollador (granadas+equipamiento y todos los accesorios); 70 sonidos nuevos; herramientas de lectura de .mdl y bibliotecas de poses; auditoría de miras; planes y encargos.
 

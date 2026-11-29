@@ -6,15 +6,37 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Zone } from "./dummies";
 
-export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech";
+export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "core" | "coremod";
+/** Robots del pack 13 (tarea 2), con GLB: se precargan al arrancar. */
 export const MODEL_SHAPES: readonly ModelShape[] = ["hound", "repairer", "sentinel", "gunroller", "bomber", "swarmling", "mech"];
-export const isModelShape = (s: unknown): s is ModelShape => typeof s === "string" && (MODEL_SHAPES as readonly string[]).includes(s);
+/** Jefe final de la campaña (fase d): mismas tuberías de modelo y pivotes; GLB del encargo 65. */
+export const CORE_SHAPES: readonly ModelShape[] = ["core", "coremod"];
+export const isModelShape = (s: unknown): s is ModelShape => typeof s === "string" && ((MODEL_SHAPES as readonly string[]).includes(s) || (CORE_SHAPES as readonly string[]).includes(s));
 
-const FILE: Record<ModelShape, string> = { hound: "enemigo_sabueso", repairer: "enemigo_dron_reparador", sentinel: "enemigo_centinela_flotante", gunroller: "enemigo_rodante", bomber: "enemigo_dron_bombardero", swarmling: "enemigo_aranita", mech: "enemigo_mech_pesado" };
+// ---------- Soldados y humanoides de Blender (encargo 72, `raw/pack18_soldados_seg`) ----------
+/** Humanoides segmentados por codo y rodilla: 11 raíces independientes sobre su pivote (`pelvis`, `mov_*`). */
+export type HumanoidShape = "soldado_base" | "soldado_comandante" | "soldado_francotirador" | "soldado_pesado" | "humanoide_asesino" | "humanoide_berserker" | "humanoide_granadero" | "humanoide_incinerador" | "humanoide_invocador";
+export const HUMANOID_SHAPES: readonly HumanoidShape[] = ["soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_granadero", "humanoide_incinerador", "humanoide_invocador"];
+export const isHumanoidShape = (s: unknown): s is HumanoidShape => typeof s === "string" && (HUMANOID_SHAPES as readonly string[]).includes(s);
+/** Reparto tipo de enemigo → modelo humanoide (la silueta distingue al tipo; el color, de lejos). */
+export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
+  small: "humanoide_asesino", basic: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
+  elite: "soldado_comandante", commander: "soldado_comandante", boss: "humanoide_berserker", warden: "humanoide_berserker",
+  caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "soldado_base", sniper: "soldado_francotirador",
+  medic: "soldado_base", glitch: "humanoide_asesino",
+};
+/** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
+export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.841, humanoide_asesino: 1.749, humanoide_berserker: 2.198, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
+/** Modelo humanoide que le toca a un tipo de enemigo (null si no es humanoide). */
+export const humanoidFor = (kindKey: string): HumanoidShape | null => HUMANOID_FOR_KIND[kindKey] ?? null;
+
+const FILE: Record<ModelShape, string> = { hound: "enemigo_sabueso", repairer: "enemigo_dron_reparador", sentinel: "enemigo_centinela_flotante", gunroller: "enemigo_rodante", bomber: "enemigo_dron_bombardero", swarmling: "enemigo_aranita", mech: "enemigo_mech_pesado", core: "enemigo_nucleo", coremod: "enemigo_nucleo_modulo" };
 /** Escala del modelo en el juego (el centinela del pack mide 0,76 m: se agranda para que imponga). */
 // (mech: 2,62 m del pack → 3,3 m, un mini-jefe que imponga; arañita: 0,32 → 0,51 m)
-export const MODEL_SCALE: Record<ModelShape, number> = { hound: 1.2, repairer: 1.15, sentinel: 2.1, gunroller: 1.25, bomber: 1.5, swarmling: 1.6, mech: 1.25 };
+export const MODEL_SCALE: Record<ModelShape, number> = { hound: 1.2, repairer: 1.15, sentinel: 2.1, gunroller: 1.25, bomber: 1.5, swarmling: 1.6, mech: 1.25, core: 1, coremod: 1 };
 export const enemyModelUrl = (s: ModelShape) => `./enemigos/${FILE[s]}.glb`;
+/** Los humanoides ya miden lo que miden en el juego (el escalado fino lo da `kind.scale`): 1:1 con el GLB. */
+export const humanoidModelUrl = (s: HumanoidShape) => `./enemigos/${s}.glb`;
 
 /**
  * Zona de impacto de cada pieza por su nombre: la cabeza (punto débil: ojos, cráneo, cámara, sensor), las patas y
@@ -48,37 +70,55 @@ export function zoneOf(shape: ModelShape, name: string): Zone {
     return "body";
   }
   if (shape === "mech") return /^mov_(pierna|brazo)/.test(n) ? "limb" : "body";
+  if (shape === "core") return /nucleo_luz|domo/.test(n) ? "head" : "body";
+  if (shape === "coremod") return /nucleo/.test(n) ? "head" : "body";
   if (/^escudo_/.test(n)) return "shield";
   if (/sensor|domo/.test(n)) return "head";
   return "body";
 }
 
-/** Modelo listo para un enemigo: el envoltorio (mira a +Z, escalado) y sus pivotes por nombre. */
-export interface EnemyModel { root: THREE.Group; rig: Map<string, THREE.Object3D>; fromGlb: boolean }
+/**
+ * Zona de impacto de las piezas de un humanoide de GLB: manda el segmento (`mov_*`/`pelvis`) al que está
+ * emparentada la malla —las piezas especiales `pieza_*` cuelgan de su segmento—. La cabeza es punto débil.
+ */
+export function humanoidZoneOf(o: THREE.Object3D): Zone {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+    const n = p.name.toLowerCase();
+    if (/^mov_cabeza/.test(n)) return "head";
+    if (/^mov_(brazo|antebrazo|muslo|espinilla)/.test(n)) return "limb";
+    if (/^(pelvis|mov_torso)/.test(n)) return "body";
+  }
+  return "body";
+}
 
-function wrap(inner: THREE.Object3D, shape: ModelShape, fromGlb: boolean): EnemyModel {
+/** Modelo listo para un enemigo: el envoltorio (mira a +Z, escalado) y sus pivotes por nombre. */
+export interface EnemyModel { root: THREE.Group; rig: Map<string, THREE.Object3D>; fromGlb: boolean; /** Humanoid de GLB (encargo 72): sus nodos `mov_*` se animan y son los segmentos del ragdoll. */ humanoid: boolean }
+
+function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb: boolean): EnemyModel {
+  const humanoid = isHumanoidShape(shape);
   const root = new THREE.Group(); root.name = `modelo_${shape}`;
   inner.rotation.y = -Math.PI / 2; // (+X del GLB → +Z del juego)
-  root.add(inner); root.scale.setScalar(MODEL_SCALE[shape]);
-  // (mech: los brazos cuelgan del torso para girar con él al apuntar; en el GLB están sueltos)
+  root.add(inner); root.scale.setScalar(humanoid ? 1 : MODEL_SCALE[shape]);
+  // (mech: los brazos cuelgan del torso para girar con él al apuntar; en el GLB están sueltos. En los humanoides
+  //  igual: los hombros siguen al torso y cada nodo gira sobre su propio pivote)
   const torso = inner.getObjectByName("mov_torso");
   if (torso) { root.updateMatrixWorld(true); for (const n of ["mov_brazo_der", "mov_brazo_izq"]) { const a = inner.getObjectByName(n); if (a) torso.attach(a); } }
   const rig = new Map<string, THREE.Object3D>();
   root.traverse((o) => {
     if (/^mov_|^haz_|^halo_|^chispa|^cian_|^columna_|^carga_/.test(o.name)) rig.set(o.name, o);
     const m = o as THREE.Mesh;
-    if (m.isMesh) { m.castShadow = true; m.userData.zone = zoneOf(shape, m.name || m.parent?.name || ""); }
+    if (m.isMesh) { m.castShadow = true; m.userData.zone = humanoid ? humanoidZoneOf(o) : zoneOf(shape as ModelShape, m.name || m.parent?.name || ""); }
   });
   for (const o of rig.values()) o.userData.rest = { p: o.position.clone(), r: o.rotation.clone() };
-  return { root, rig, fromGlb };
+  return { root, rig, fromGlb, humanoid };
 }
 
-const bases = new Map<ModelShape, Promise<THREE.Group | null>>();
-const ready = new Map<ModelShape, THREE.Group>();
-function loadBase(s: ModelShape): Promise<THREE.Group | null> {
+const bases = new Map<ModelShape | HumanoidShape, Promise<THREE.Group | null>>();
+const ready = new Map<ModelShape | HumanoidShape, THREE.Group>();
+function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
   let p = bases.get(s);
   if (!p) {
-    p = new GLTFLoader().loadAsync(enemyModelUrl(s)).then((g) => { ready.set(s, g.scene); return g.scene; }).catch(() => null);
+    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { ready.set(s, g.scene); return g.scene; }).catch(() => null);
     bases.set(s, p);
   }
   return p;
@@ -86,8 +126,8 @@ function loadBase(s: ModelShape): Promise<THREE.Group | null> {
 /** Copia del GLB (materiales compartidos: `Dummy` los clona luego con su plano de recorte). */
 function cloneBase(b: THREE.Group) { const c = b.clone(true); c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === "" && o.parent) m.name = o.parent.name; }); return c; }
 
-/** Precarga de los tres modelos (al arrancar el juego). */
-export function preloadEnemyModels() { for (const s of MODEL_SHAPES) void loadBase(s); }
+/** Precarga de los modelos (al arrancar el juego). Los del jefe final aún no tienen GLB: se piden al aparecer. */
+export function preloadEnemyModels() { for (const s of [...MODEL_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES]) void loadBase(s); } // (el jefe ya tiene GLB: sin medio segundo de reserva)
 /** Modelo ya cargado o, si aún no ha llegado (o no hay GLB), el procedural. */
 export function enemyModelNow(s: ModelShape): EnemyModel {
   const b = ready.get(s);
@@ -95,6 +135,15 @@ export function enemyModelNow(s: ModelShape): EnemyModel {
 }
 /** Promesa del modelo GLB (null si no carga). */
 export async function loadEnemyModel(s: ModelShape): Promise<EnemyModel | null> {
+  const b = await loadBase(s); return b ? wrap(cloneBase(b), s, true) : null;
+}
+/** Humanoide GLB ya cargado, o null si aún no ha llegado (el muñeco de primitivas hace de reserva). */
+export function humanoidModelNow(s: HumanoidShape): EnemyModel | null {
+  const b = ready.get(s);
+  return b ? wrap(cloneBase(b), s, true) : null;
+}
+/** Promesa del humanoide GLB (null si no carga). */
+export async function loadHumanoidModel(s: HumanoidShape): Promise<EnemyModel | null> {
   const b = await loadBase(s); return b ? wrap(cloneBase(b), s, true) : null;
 }
 
@@ -145,6 +194,33 @@ function buildProcedural(s: ModelShape): THREE.Group {
     const torso = pivot("mov_torso", 0, 1.498, 0); box("mov_torso_m", 0.9, 0.8, 1.0, 0, 0.35, 0, paint, torso); box("visor_m", 0.05, 0.12, 0.4, 0.46, 0.45, 0, amber, torso);
     for (const [n, z] of [["der", 0.38], ["izq", -0.38]] as const) { const leg = pivot(`mov_pierna_${n}`, 0, 1.448, z); box(`mov_pierna_${n}_m`, 0.3, 1.45, 0.3, 0, -0.72, 0, steel, leg); }
     for (const [n, z] of [["der", 0.6], ["izq", -0.6]] as const) { const arm = new THREE.Group(); arm.name = `mov_brazo_${n}`; arm.position.set(0, 2.098 - 1.498, z); torso.add(arm); box(`mov_brazo_${n}_m`, 0.9, 0.3, 0.3, 0.35, -0.15, 0, steel, arm); }
+  } else if (s === "core") {
+    // Jefe final «El Núcleo»: esfera blindada (Ø ~2,4 m, centro a 1,2 m del origen) con 6 pétalos de coraza que se
+    // abren en flor (pivotes mov_petalo_1..6, giran en su eje local Z). Dentro, la esfera de luz (nucleo_luz).
+    const paint = M(0x2a2f36, 0.7, 0.42);
+    const plate = new THREE.MeshStandardMaterial({ color: 0x707c89, metalness: 0.9, roughness: 0.28, side: THREE.DoubleSide });
+    const light = M(0x1a1004, 0.2, 0.4, 0xffb060, 1.15); light.name = "nucleo_luz";
+    const filo = M(0x2a1000, 0.2, 0.4, 0xffa040, 1.6);
+    { const nuc = new THREE.Mesh(new THREE.SphereGeometry(0.72, 20, 14), light); nuc.name = "nucleo_luz"; nuc.position.y = 1.2; g.add(nuc); }
+    { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.05, 6, 36), filo); ring.name = "anillo_nucleo"; ring.rotation.x = Math.PI / 2; ring.position.y = 1.2; g.add(ring); }
+    { const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.52, 0.42, 10), paint); hub.name = "cubierta"; hub.position.y = 2.05; g.add(hub); }
+    for (let i = 0; i < 6; i++) {
+      // (casquete esférico colgando de la bisagra superior: al girar el pivote se abre como un pétalo)
+      const p = pivot(`mov_petalo_${i + 1}`, 0, 2.16, 0); p.rotation.y = (i / 6) * Math.PI * 2;
+      const lune = new THREE.Mesh(new THREE.SphereGeometry(1.02, 6, 12, Math.PI - Math.PI / 6, (Math.PI / 3) * 0.92, 0.14, Math.PI - 0.28), plate);
+      lune.name = `mov_petalo_${i + 1}_m`; lune.position.y = -0.96; lune.castShadow = true; p.add(lune);
+      box(`filo_${i + 1}`, 0.07, 0.07, 0.5, 0.98, -1.2, 0, filo, p); // (marca luminosa en el borde de fuera)
+    }
+  } else if (s === "coremod") {
+    // Módulo del núcleo: octaedro de luz con dos aros metálicos giratorios (mov_anillo) y dos soportes.
+    const paint = M(0x1c2128, 0.6, 0.45), steel = M(0x525e6e, 0.8, 0.35);
+    const light = M(0x241000, 0.2, 0.4, 0xffb060, 2.6); light.name = "nucleo_luz";
+    const nuc = pivot("mov_nucleo", 0, 0, 0);
+    { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), light); o.name = "nucleo_luz"; nuc.add(o); }
+    const ring = pivot("mov_anillo", 0, 0, 0);
+    { const o = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.06, 6, 24), steel); o.name = "mov_anillo_m"; ring.add(o); }
+    { const o = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.045, 6, 24), steel); o.name = "aro_2"; o.rotation.y = Math.PI / 2; ring.add(o); }
+    for (const [n, z] of [[1, 0.66], [2, -0.66]] as const) box(`soporte_${n}`, 0.12, 0.16, 0.12, 0, 0, z, paint);
   } else {
     const paint = M(0x0b1015, 0.5, 0.5), steel = M(0x525e6e, 0.8, 0.35), cyan = M(0x042a34, 0.2, 0.4, 0x2ad8ff, 2.5);
     const shield = new THREE.MeshStandardMaterial({ color: 0x46b8ff, emissive: 0x1a80e6, emissiveIntensity: 1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });

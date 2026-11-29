@@ -4,7 +4,12 @@ import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { blastDamage, pickHealTarget, strikePattern } from "./enemyai";
+import { segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { enemyDamageMult, enemyHealthMult, enemyLevel } from "./progress";
+import {
+  CORE, coreBossCentreY, coreBossInvulnerable, coreBossStep, coreInGap, coreLaserAngle, coreLaserDistance, newCoreBoss,
+  type CoreAttack, type CoreBossState, type CoreEvent,
+} from "./coreboss";
 
 export interface WaveEvents {
   /** Se ha completado una oleada (para el botín de fin de oleada). */
@@ -54,6 +59,13 @@ interface Orb { mesh: THREE.Mesh; v: THREE.Vector3; t: number; dmg: number; core
 const orbGeo = new THREE.SphereGeometry(0.22, 12, 8), orbHalo = new THREE.SphereGeometry(0.38, 10, 6);
 const shellGeo = new THREE.CylinderGeometry(0.09, 0.12, 0.42, 8);
 const bulletGeo = new THREE.BoxGeometry(0.04, 0.04, 0.5), laserGeo = new THREE.BoxGeometry(0.012, 0.012, 1);
+/** Haz del núcleo: rayo fino (Ø 0,11 m el halo y 0,036 m el núcleo blanco) de largo 1 que se estira hasta el suelo. */
+const beamHaloGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 1, true);
+const beamCoreGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true);
+const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
+/** Chispazo pequeño del proyectil al dar en un obstáculo (sin daño). Geometría propia: se escala y se desvanece. */
+const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
+const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
 
 /** Cada cuántas oleadas sale el jefe (y la arena cambia al vencerlo). */
 export const BOSS_EVERY: number = data.bossEvery;
@@ -85,6 +97,8 @@ export class Waves {
   get remaining() { return this.queue.length + this.alive.filter((d) => d.alive).length; }
   /** Oleadas infinitas: después de las de diseño se generan más, cada vez con más enemigos y algo más duros. */
   get total() { return Infinity; }
+  /** Daño al jugador desde fuera (jefe núcleo): usa el mismo aviso, sonido y resistencia que el resto de golpes. */
+  hitPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "orb") { if (dmg > 0) this.ev.onPlayerHit(dmg, kind); }
 
   start() { if (this.active) return; this.active = true; this.index = -1; this.ended = false; this.next(); }
   stop() {
@@ -96,6 +110,7 @@ export class Waves {
     this.bursts = []; for (const a of this.aims) this.scene.remove(a.line); this.aims = [];
     for (const b of this.beams) this.scene.remove(b.m); this.beams = [];
     for (const s of this.strikes) { this.scene.remove(s.ring); this.scene.remove(s.fill); if (s.shell) this.scene.remove(s.shell.m); } this.strikes = []; this.salvos = [];
+    for (const f of this.puffs) this.scene.remove(f.m); this.puffs = [];
   }
 
   private next() {
@@ -124,6 +139,9 @@ export class Waves {
     d.respawn = false;
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
+    // (los que disparan a distancia solo lo hacen con línea de visión; médicos y reparadores curan, no disparan, y el
+    // guardián pega de cerca: sus ráfagas las filtra el bucle de andanadas con la misma comprobación)
+    d.needsLos = !!rg && kind !== "medic" && kind !== "repairer" && kind !== "warden";
     // (lanzador: se para lejos y dispara esferas; jefe: golpea de cerca y además lanza ráfagas de esferas cada pocos s)
     const toCore = !!this.core && this.core.targets(kind);
     (d as unknown as { toCore: boolean }).toCore = toCore;
@@ -188,6 +206,28 @@ export class Waves {
     this.scene.add(line); this.beams.push({ m: line, t: 0.3 });
   }
   private beams: { m: THREE.Mesh; t: number }[] = [];
+  /** Chispazos de los proyectiles al dar en un obstáculo (se apagan en un par de décimas). */
+  private puffs: { m: THREE.Object3D; t: number; max: number; parts: { m: THREE.Mesh; base: number }[] }[] = [];
+  /** Chispazo en el punto de impacto: el proyectil muere ahí, sin daño (fogonazo con halo). */
+  private spark(at: THREE.Vector3) {
+    const g = new THREE.Group();
+    const part = (color: number, base: number, scale: number) => {
+      const m = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: base, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.scale.setScalar(scale); g.add(m); return { m, base };
+    };
+    const parts = [part(0xeafcff, 0.95, 1), part(0x5ec8ff, 0.45, 2.4)];
+    g.position.copy(at); g.scale.setScalar(0.45);
+    this.scene.add(g); this.puffs.push({ m: g, t: 0.26, max: 0.26, parts });
+  }
+  private updatePuffs(dt: number) {
+    for (const f of [...this.puffs]) {
+      f.t -= dt; const k = 1 - Math.max(0, f.t) / f.max;
+      f.m.scale.setScalar(0.45 + k * 2.6);
+      const fade = Math.max(0, 1 - k);
+      for (const p of f.parts) (p.m.material as THREE.MeshBasicMaterial).opacity = p.base * fade;
+      if (f.t <= 0) { this.scene.remove(f.m); this.puffs.splice(this.puffs.indexOf(f), 1); }
+    }
+  }
   /** Impactos anunciados: un círculo rojo en el suelo que se llena; al acabar, explosión con daño de área al jugador. */
   private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: THREE.Mesh; fill: THREE.Mesh; shell?: { m: THREE.Mesh; from: THREE.Vector3 } }[] = [];
   /** Mech: cuenta atrás hasta su próxima andanada de misiles. */ private salvos: { d: Dummy; t: number; dmg: number }[] = [];
@@ -208,6 +248,9 @@ export class Waves {
   /** Francotirador: un láser rojo te sigue 1,2 s y luego dispara una bala muy rápida (moverse la esquiva). */
   private aimAt(d: Dummy, speed: number, dmg: number) {
     if (this.aims.some((a) => a.d === d)) return;
+    // (sin línea de visión no enciende el láser: el aviso no debe verse a través de una columna ni de una pared)
+    const to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
+    if (segmentBlocked(d.center.clone().add(new THREE.Vector3(0, 0.05, 0)), to)) return;
     const line = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(line); this.aims.push({ d, t: 1.2, line, speed, dmg });
   }
@@ -222,13 +265,23 @@ export class Waves {
     // Esferas en vuelo (siguen aunque se pare la oleada un instante)
     const eye = this.player().clone().add(new THREE.Vector3(0, 1.3, 0));
     for (const o of [...this.orbs]) {
-      o.t -= dt; o.mesh.position.addScaledVector(o.v, dt); o.mesh.rotation.y += dt * 6;
-      const p = o.mesh.position, hit = Math.abs(p.x - eye.x) < 0.55 && Math.abs(p.z - eye.z) < 0.55 && p.y > eye.y - 1.2 && p.y < eye.y + 0.6;
+      o.t -= dt;
+      _vp.copy(o.mesh.position); // (de dónde a dónde en este paso: si cruza un obstáculo, muere ahí)
+      o.mesh.position.addScaledVector(o.v, dt); o.mesh.rotation.y += dt * 6;
+      const p = o.mesh.position;
+      const wall = segmentBlocked(_vp, p);
+      // Impacto contra el jugador por el tramo recorrido en el fotograma (una bala rápida no se cuela entre pasos); si en
+      // el mismo tramo hay una pared antes que el jugador, gana la pared.
+      const hitT = segmentHitsPlayer(_vp, p, eye);
+      const len = _vp.distanceTo(p) || 1;
+      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { this.spark(wall); this.scene.remove(o.mesh); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
+      const hit = hitT !== null;
       const coreHit = o.core && this.core && p.distanceTo(this.core.pos.clone().setY(1.2)) < 1.4;
       if (coreHit) this.core!.hit(o.dmg);
       else if (hit) this.ev.onPlayerHit(o.dmg, "orb");
       if (hit || coreHit || o.t <= 0 || p.y < 0) { this.scene.remove(o.mesh); this.orbs.splice(this.orbs.indexOf(o), 1); }
     }
+    this.updatePuffs(dt);
     for (const b of [...this.beams]) { b.t -= dt; (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.3) * 0.8; if (b.t <= 0) { this.scene.remove(b.m); this.beams.splice(this.beams.indexOf(b), 1); } }
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
@@ -238,15 +291,27 @@ export class Waves {
       b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
     }
     for (const a of [...this.aims]) {
-      a.t -= dt; const from = a.d.center.add(new THREE.Vector3(0, 0.05, 0)), to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0)), len = from.distanceTo(to);
-      a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(to, 0.5); a.line.lookAt(to);
+      a.t -= dt; const from = a.d.center.add(new THREE.Vector3(0, 0.05, 0)), to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
+      const wall = segmentBlocked(from, to), end = wall ?? to, len = from.distanceTo(end); // (el láser se corta en la pared)
+      a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(end, 0.5); a.line.lookAt(end);
       (a.line.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * (1 - a.t / 1.2) * (Math.sin(a.t * 40) > -0.3 ? 1 : 0.4);
-      if (a.t <= 0 || !a.d.alive) { this.scene.remove(a.line); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive) this.orb(a.d, a.speed, a.dmg, 0, true); }
+      // (si al disparar hay una pared en medio, no dispara: el aviso nunca atraviesa la geometría)
+      if (a.t <= 0 || !a.d.alive) { this.scene.remove(a.line); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) this.orb(a.d, a.speed, a.dmg, 0, true); }
     }
     for (const s of [...this.strikes]) {
       s.t -= dt; const k = 1 - Math.max(0, s.t) / s.max;
       s.fill.scale.setScalar(Math.max(0.01, k)); (s.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * Math.abs(Math.sin(k * k * 30));
-      if (s.shell) s.shell.m.position.lerpVectors(s.shell.from, s.at, k * k); // (cae acelerando)
+      if (s.shell) {
+        _vp.copy(s.shell.m.position);
+        s.shell.m.position.lerpVectors(s.shell.from, s.at, k * k); // (cae acelerando)
+        // (bomba o misil que da en un obstáculo: revienta ahí; el aviso del suelo pasa al punto de impacto y estalla ya)
+        const wall = segmentBlocked(_vp, s.shell.m.position);
+        if (wall) {
+          this.scene.remove(s.shell.m); s.shell = undefined;
+          s.at.set(wall.x, 0, wall.z); s.t = Math.min(s.t, 0.02);
+          for (const m of [s.ring, s.fill]) m.position.set(wall.x, m.position.y, wall.z);
+        }
+      }
       if (s.t > 0) continue;
       for (const m of [s.ring, s.fill]) this.scene.remove(m); if (s.shell) this.scene.remove(s.shell.m);
       this.strikes.splice(this.strikes.indexOf(s), 1);
@@ -264,7 +329,13 @@ export class Waves {
     }
     for (const v of [...this.volleys]) {
       if (!v.d.alive || !this.alive.includes(v.d)) { this.volleys.splice(this.volleys.indexOf(v), 1); continue; }
-      v.t -= dt; if (v.t <= 0) { v.t = v.every; for (const a of [-0.22, -0.11, 0, 0.11, 0.22]) this.orb(v.d, v.speed, v.dmg, a); }
+      v.t -= dt; if (v.t <= 0) {
+        // (el jefe tampoco lanza su ráfaga a través de una columna: espera a tener ángulo)
+        const toCore = (v.d as unknown as { toCore?: boolean }).toCore && this.core;
+        const aim = toCore ? this.core!.pos.clone().setY(1.2) : (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
+        if (segmentBlocked(v.d.center, aim)) { v.t = 0.6; continue; }
+        v.t = v.every; for (const a of [-0.22, -0.11, 0, 0.11, 0.22]) this.orb(v.d, v.speed, v.dmg, a);
+      }
     }
     if (!this.active) { this.tidy(); return; }
     if (this.queue.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = data.spawnInterval; this.spawn(this.queue.shift()!); } }
@@ -277,6 +348,313 @@ export class Waves {
       this.pauseT -= dt;
       if (this.pauseT <= 0 && this.active) { this.ended = false; this.next(); }
     }
+  }
+}
+
+/** Geometrías compartidas del jefe (se crean una vez y se reutilizan). */
+const coreBitGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+
+/** Lo que el jefe núcleo necesita del resto del juego; se lo pasa la incursión (raid.ts). */
+export interface CoreFightWorld {
+  player(): THREE.Vector3;
+  /** Daño al jugador (láser y onda). */
+  hit(dmg: number, kind: "orb" | "explosive"): void;
+  /** Módulo nuevo (su muñeco, ya colocado por el jefe); nulo si no se puede. */
+  spawnModule(hp: number): Dummy | null;
+  /** Invoca enemigos (fase 2). */
+  summon(n: number): void;
+  /** Se acabó: quita a los enemigos que quedaran (la explosión final los revienta). */
+  wipeAdds?(): void;
+  /** Aviso de fase (clave de i18n). */
+  announce(key: string): void;
+  /** Golpe de efecto al entrar en fase (sacudida y sonido, en main). */
+  phaseBlow?(n: number): void;
+  /** Radio útil de la sala (m): alcance del láser y de la onda. */
+  radius: number;
+}
+
+/**
+ * Jefe final de la campaña «El Núcleo»: lleva la máquina de estados (coreboss.ts) y pone encima lo que se ve y lo que
+ * duele: pétalos, módulos en órbita, haces y líneas de aviso en el suelo, el anillo de la onda con su hueco y los
+ * proyectiles lentos de los módulos. Sin luces reales: mallas aditivas con `MeshBasicMaterial`.
+ */
+export class CoreBossFight {
+  state: CoreBossState;
+  private readonly g = new THREE.Group();
+  private mods: (Dummy | null)[] = [];
+  private lastHp: number[] = [];
+  private lastCore: number;
+  private readonly beams: THREE.Mesh[] = [];
+  private readonly hot: THREE.Mesh[] = [];
+  private readonly floor: THREE.Mesh[] = [];
+  private readonly sparks: THREE.Mesh[] = [];
+  private readonly ring: THREE.Mesh;
+  private readonly gapMark: THREE.Mesh;
+  private orbs: { m: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
+  private bits: { m: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
+  private fx: { o: THREE.Mesh; t: number; max: number; grow: number }[] = [];
+  private laserTick = 0;
+  private waveHit = false;
+
+  constructor(private scene: THREE.Scene, private core: Dummy, private w: CoreFightWorld, seed: number) {
+    this.state = newCoreBoss(seed, Math.max(1, core.layers[0].max));
+    this.lastCore = core.health;
+    this.scene.add(this.g);
+    const L = this.len;
+    // Dos haces (el doble los pone opuestos): rayo FINO desde el núcleo hasta el punto de contacto en el suelo, con su
+    // raya roja de 0,3 m marcando el barrido y un fogonazo en el impacto. Nada de cajas altas: al pasar por delante de
+    // la cámara tapaban media pantalla.
+    for (let i = 0; i < 2; i++) {
+      // (toneMapped: false: el rojo del aviso no se apaga con el mapeado de tonos de la escena)
+      const beam = new THREE.Mesh(beamHaloGeo, new THREE.MeshBasicMaterial({ color: 0xff4a1a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      beam.name = `haz_${i + 1}`;
+      beam.visible = false; this.g.add(beam); this.beams.push(beam);
+      // (núcleo blanco del haz: se lee como láser y no como una niebla naranja)
+      const hot = new THREE.Mesh(beamCoreGeo, new THREE.MeshBasicMaterial({ color: 0xfff4e2, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      hot.name = `haz_hot_${i + 1}`;
+      hot.visible = false; this.g.add(hot); this.hot.push(hot);
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, L), new THREE.MeshBasicMaterial({ color: 0xff3a18, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      line.name = `linea_${i + 1}`;
+      line.position.y = 0.05; line.visible = false; this.g.add(line); this.floor.push(line);
+      const spark = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      spark.name = `fogonazo_${i + 1}`;
+      spark.visible = false; this.g.add(spark); this.sparks.push(spark);
+    }
+    // Onda: anillo con el hueco recortado (rojo/naranja) y el sector verde donde no hace daño
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.06; this.ring.visible = false; this.g.add(this.ring);
+    this.gapMark = new THREE.Mesh(new THREE.RingGeometry(0.12, 1, 32, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0x5cff8a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.gapMark.rotation.x = -Math.PI / 2; this.gapMark.position.y = 0.05; this.gapMark.scale.setScalar(9); this.gapMark.visible = false; this.g.add(this.gapMark);
+    this.spawnModules();
+  }
+
+  /** El jefe ha muerto (la campaña cierra el nivel por el aviso normal de la sala). */
+  get dead() { return this.state.dead; }
+  /** Largo del haz y alcance de la onda: el radio útil de la sala. */
+  private get len() { return Math.max(6, this.w.radius); }
+  private get at(): CoreAttack | null { return this.state.attack; }
+  private coreAt() { return this.core.group.position; }
+
+  /** Crea los muñecos de los módulos (el estado manda cuántos y con cuánta vida). */
+  private spawnModules() {
+    this.mods = []; this.lastHp = [];
+    for (const m of this.state.modules) {
+      const d = this.w.spawnModule(m.hp);
+      this.mods.push(d); this.lastHp.push(d ? d.health : 0);
+    }
+  }
+
+  update(dt: number) {
+    const c = this.coreAt();
+    // 1. Lo que han recibido los muñecos (balas del jugador) entra en la máquina de estados
+    const coreDmg = Math.max(0, this.lastCore - this.core.health); this.lastCore = this.core.health;
+    const md: { index: number; amount: number }[] = [];
+    this.mods.forEach((d, i) => {
+      if (!d) return;
+      const v = d.health, delta = Math.max(0, this.lastHp[i] - v); this.lastHp[i] = v;
+      if (delta > 0) md.push({ index: i, amount: delta });
+    });
+    const r = coreBossStep(this.state, dt, { damageCore: coreDmg, moduleDamage: md });
+    this.state = r.state;
+    for (const ev of r.events) this.onEvent(ev);
+    this.updateFx(dt);
+    if (this.state.dead) return;
+
+    // 2. Núcleo: invulnerable mientras hay módulos (la zona «escudo» hace chispas al rebotar), pétalos y altura
+    const inv = coreBossInvulnerable(this.state);
+    this.core.invulnerable = inv;
+    for (const h of this.core.hitboxes) h.userData.zone = inv ? "shield" : "body";
+    this.core.openK += ((this.state.open ? 1 : 0) - this.core.openK) * Math.min(1, dt * 1.4);
+    this.core.flyY = coreBossCentreY(this.state) - CORE.radius;
+    const warn = this.at?.stage === "warn";
+    this.core.charge = warn ? 1 - Math.min(1, this.at!.t / CORE.warn) : 0;
+
+    // 3. Módulos en órbita (giran solos; el muñeco solo cambia de sitio) y aviso de su disparo
+    this.state.modules.forEach((m, i) => {
+      const d = this.mods[i];
+      if (!d) return;
+      d.group.position.x = c.x + Math.cos(m.angle) * CORE.moduleOrbit;
+      d.group.position.z = c.z + Math.sin(m.angle) * CORE.moduleOrbit;
+      d.charge = m.alive ? (m.fireT < 0.45 ? 1 - Math.max(0, m.fireT) / 0.45 : 0) : 0;
+    });
+
+    // 4. Haces y líneas del láser (aviso rojo fino; luego haz que barre de dentro afuera)
+    const laser = this.at?.kind === "laser" ? this.at : null;
+    const beamsOn = laser?.stage === "fire", warnOn = laser?.stage === "warn";
+    for (let i = 0; i < 2; i++) {
+      const on = !!laser && i < laser.beams;
+      this.beams[i].visible = on && beamsOn;
+      this.hot[i].visible = on && beamsOn;
+      this.sparks[i].visible = on && beamsOn;
+      this.floor[i].visible = on && (beamsOn || warnOn);
+      if (!on) continue;
+      const a = coreLaserAngle(laser!) + (i ? Math.PI : 0);
+      this.place(this.floor[i], c.x, c.z, a);
+      (this.floor[i].material as THREE.MeshBasicMaterial).color.setHex(beamsOn ? 0xff6a2c : 0xff2a1a);
+      if (!beamsOn) continue;
+      // Del anillo del núcleo al punto de contacto en el suelo (el borde útil de la sala): el rayo baja en diagonal y
+      // barre con el ángulo del ataque.
+      const from = _va.set(c.x, c.y - 0.1, c.z), to = _vb.set(c.x + Math.cos(a) * this.len, 0.1, c.z + Math.sin(a) * this.len);
+      this.aim(this.beams[i], from, to);
+      this.aim(this.hot[i], from, to);
+      // Pegado a la cámara el haz se apaga: aunque pase por delante no ocupa más de un suspiro de pantalla
+      const p = this.w.player();
+      const near = this.segDist(p.x, p.y + 1.6, p.z, from, to);
+      const k = THREE.MathUtils.clamp((near - 0.25) / 1.1, 0, 1);
+      (this.beams[i].material as THREE.MeshBasicMaterial).opacity = (0.26 + 0.08 * Math.sin(this.state.t * 24)) * k;
+      (this.hot[i].material as THREE.MeshBasicMaterial).opacity = 0.8 * k;
+      const sp = this.sparks[i];
+      sp.position.set(to.x, 0.14, to.z); sp.scale.setScalar(1 + 0.35 * Math.sin(this.state.t * 18));
+      (sp.material as THREE.MeshBasicMaterial).opacity = 0.55 * k;
+    }
+    this.laserTick = beamsOn ? this.laserTick + dt : 0;
+    if (beamsOn && this.laserTick >= 0.25) {
+      // (por tick, no de golpe: si te pilla el barrido tienes un instante para salir)
+      this.laserTick = 0;
+      const p = this.w.player();
+      for (let i = 0; i < laser!.beams; i++) {
+        const a = coreLaserAngle(laser!) + (i ? Math.PI : 0);
+        if (coreLaserDistance(p.x, p.z, c.x, c.z, a, this.len) < 0.6) { this.w.hit(16, "orb"); break; }
+      }
+    }
+
+    // 5. Onda de choque: anillo que crece por el suelo y hueco verde (fuera del hueco hace daño; saltando se libra)
+    const wave = this.at?.kind === "wave" ? this.at : null;
+    this.ring.visible = !!wave && wave.stage === "fire";
+    this.gapMark.visible = !!wave && wave.stage === "warn";
+    for (const m of [this.ring, this.gapMark]) { m.position.x = c.x; m.position.z = c.z; }
+    if (wave) {
+      if (wave.stage === "fire") this.ring.scale.setScalar(Math.max(0.2, wave.radius));
+      (this.gapMark.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.18 * Math.abs(Math.sin(this.state.t * 9));
+    }
+    if (wave?.stage === "fire" && !this.waveHit) {
+      const p = this.w.player(), d = Math.hypot(p.x - c.x, p.z - c.z);
+      if (Math.abs(d - wave.radius) < 0.7) {
+        if (p.y > 0.55) this.waveHit = true; // (en el aire, el anillo pasa por debajo)
+        else if (!coreInGap(p.x, p.z, c.x, c.z, wave.angle, wave.gap)) { this.w.hit(42, "explosive"); this.waveHit = true; }
+      }
+    }
+    if (!(wave?.stage === "fire") || wave.radius >= wave.max) this.waveHit = false;
+  }
+
+  /** Sitúa una barra (haz o línea) desde el núcleo hacia `a` (los modelos tienen el largo en Z). */
+  private place(m: THREE.Mesh, x: number, z: number, a: number) {
+    m.rotation.y = Math.PI / 2 - a;
+    m.position.x = x + Math.cos(a) * this.len / 2;
+    m.position.z = z + Math.sin(a) * this.len / 2;
+  }
+
+  /** Orienta y estira un rayo cilíndrico de largo 1 (eje +Y) para que vaya de `a` a `b`. */
+  private aim(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.max(0.001, Math.hypot(dx, dy, dz));
+    m.position.set(a.x + dx / 2, a.y + dy / 2, a.z + dz / 2);
+    m.quaternion.setFromUnitVectors(UP, _vd.set(dx / len, dy / len, dz / len));
+    m.scale.set(1, len, 1);
+  }
+
+  /** Distancia (m) de un punto al segmento a–b (para apagar el haz si pasa pegado a la cámara). */
+  private segDist(px: number, py: number, pz: number, a: THREE.Vector3, b: THREE.Vector3) {
+    const ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z;
+    const t = THREE.MathUtils.clamp(((px - a.x) * ax + (py - a.y) * ay + (pz - a.z) * az) / Math.max(1e-6, ax * ax + ay * ay + az * az), 0, 1);
+    return Math.hypot(px - (a.x + ax * t), py - (a.y + ay * t), pz - (a.z + az * t));
+  }
+
+  private onEvent(ev: CoreEvent) {
+    switch (ev.type) {
+      case "modulesSpawn": this.spawnModules(); this.w.announce("core.modules"); break;
+      case "open": this.w.announce("core.open"); break;
+      case "phase": this.w.announce(ev.n === 2 ? "core.phase2" : "core.phase3"); this.w.phaseBlow?.(ev.n); break;
+      case "waveWarn": this.setGap(ev.angle, ev.gap); break;
+      case "waveFire": this.setGap(ev.angle, ev.gap); break;
+      case "summon": this.w.summon(ev.n); break;
+      case "moduleFire": this.shoot(ev.i); break;
+      case "dead": this.killAll(); break;
+      default: break;
+    }
+  }
+
+  /** Geometría del anillo con el hueco recortado, centrado en `angle` (la malla va tumbada: local +Y → −Z). */
+  private setGap(angle: number, gap: number) {
+    for (const [m, r0] of [[this.ring, 0.94], [this.gapMark, 0.12]] as const) {
+      m.geometry.dispose();
+      m.geometry = new THREE.RingGeometry(r0, 1, 64, 1, gap / 2 - angle, Math.PI * 2 - gap);
+    }
+  }
+
+  /** Proyectil lento de un módulo hacia el jugador (se ve venir y se esquiva). */
+  private shoot(i: number) {
+    const d = this.mods[i];
+    if (!d || !d.alive) return;
+    const from = d.center.clone(), to = this.w.player().clone().add(new THREE.Vector3(0, 1.2, 0));
+    const dir = to.sub(from).normalize();
+    const m = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xffd0a0 }));
+    m.add(new THREE.Mesh(orbHalo, new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+    m.position.copy(from).addScaledVector(dir, 0.6);
+    this.g.add(m);
+    this.orbs.push({ m, v: dir.multiplyScalar(8), t: 6 });
+  }
+
+  /** Chispazo pequeño en el punto de impacto del proyectil (sin daño). */
+  private spark(at: THREE.Vector3) {
+    const m = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color: 0xffd0a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(at); this.g.add(m); this.fx.push({ o: m, t: 0.2, max: 0.2, grow: 1.8 });
+  }
+
+  /** Muerte: explosión grande, módulos que revientan y fuera lo que quedara invocado. */
+  private killAll() {
+    // (se apagan los avisos y haces del ataque en curso)
+    for (const m of [...this.beams, ...this.hot, ...this.floor, ...this.sparks, this.ring, this.gapMark]) m.visible = false;
+    for (const d of this.mods) if (d?.alive) d.damage(1e9, null, false, d.center);
+    this.w.wipeAdds?.();
+    const c = this.coreAt();
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffc878, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    ball.position.set(c.x, c.y, c.z); this.g.add(ball);
+    this.fx.push({ o: ball, t: 0.95, max: 0.95, grow: 13 });
+    for (let i = 0; i < 28; i++) {
+      const bit = new THREE.Mesh(coreBitGeo, new THREE.MeshBasicMaterial({ color: i % 3 ? 0xffb060 : 0xff6a2a, transparent: true }));
+      bit.position.set(c.x, c.y, c.z); bit.scale.setScalar(1 + Math.random() * 2.5);
+      this.g.add(bit);
+      this.bits.push({ m: bit, v: new THREE.Vector3((Math.random() - 0.5) * 16, Math.random() * 11, (Math.random() - 0.5) * 16), t: 1.6 + Math.random() });
+    }
+  }
+
+  private updateFx(dt: number) {
+    const p = this.w.player();
+    for (let i = this.orbs.length - 1; i >= 0; i--) {
+      const o = this.orbs[i]; o.t -= dt;
+      _vp.copy(o.m.position);
+      o.m.position.addScaledVector(o.v, dt);
+      const q = o.m.position;
+      // (proyectil del módulo que cruza una columna o una pared: chispa y fuera, sin daño)
+      const wall = segmentBlocked(_vp, q);
+      if (wall) { this.spark(wall); this.g.remove(o.m); this.orbs.splice(i, 1); continue; }
+      const hit = Math.abs(q.x - p.x) < 0.6 && Math.abs(q.z - p.z) < 0.6 && q.y > p.y + 0.3 && q.y < p.y + 2;
+      if (hit) this.w.hit(18, "orb");
+      if (hit || o.t <= 0 || q.y < 0.15) { this.g.remove(o.m); this.orbs.splice(i, 1); }
+    }
+    for (const f of this.fx) {
+      f.t -= dt; const k = 1 - Math.max(0, f.t) / f.max;
+      f.o.scale.setScalar(0.4 + k * f.grow);
+      (f.o.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.max(0, 1 - k);
+    }
+    this.fx = this.fx.filter((f) => { if (f.t > 0) return true; this.g.remove(f.o); return false; });
+    for (const b of this.bits) {
+      b.t -= dt; b.v.y -= 14 * dt; b.m.position.addScaledVector(b.v, dt);
+      (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, Math.min(1, b.t));
+    }
+    this.bits = this.bits.filter((b) => { if (b.t > 0) return true; this.g.remove(b.m); return false; });
+  }
+
+  /** Quita las mallas del jefe (al salir de la incursión). */
+  dispose() {
+    this.scene.remove(this.g);
+    this.g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      if (m.geometry !== orbGeo && m.geometry !== orbHalo && m.geometry !== coreBitGeo && m.geometry !== beamHaloGeo && m.geometry !== beamCoreGeo && m.geometry !== sparkGeo && m.geometry !== hitGeo) m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    });
+    this.orbs = []; this.bits = []; this.fx = []; this.mods = [];
   }
 }
 
