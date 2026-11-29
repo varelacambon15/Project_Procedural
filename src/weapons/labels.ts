@@ -58,6 +58,7 @@ export const roleName = (role: string) => t(`role.${role}`);
  * varias versiones del mismo, una marca de variante (A/B, I/II) y el calibre de los dispositivos de boca del kit.
  */
 export function accName(id: string) {
+  if (id.startsWith("mod-")) return t(`acc.${id}`);
   if (id.startsWith("acc:")) return t(`acc.${id.slice(4)}`);
   if (id.startsWith("pa-")) return t(`acc.${id}`);
   if (id.startsWith("iron:")) return t("acc.iron");

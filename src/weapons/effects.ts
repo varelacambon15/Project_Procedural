@@ -4,6 +4,7 @@
 import data from "../data/effects.json";
 import type { Effect, WeaponSpec } from "./types";
 import { RECIPE_DEFS, TRADEOFF_MAX, type Recipe, type RStat } from "./recipes";
+import { moduleReloadMult } from "./modules";
 
 export type Tier = "A" | "B" | "L";
 export type El = "fuego" | "electrico" | "explosive";
@@ -327,7 +328,7 @@ export class EffectRunner<T, V> {
 
   /** Multiplicador del tiempo de recarga. */
   reloadMult(): number {
-    let m = 1;
+    let m = moduleReloadMult(this.spec.tweaks?.light?.id);
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia

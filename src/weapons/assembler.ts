@@ -16,6 +16,7 @@ import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
 import { gripTraits, type Support } from "./grip";
+import { isModule } from "./modules";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -78,7 +79,7 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
 
 export interface AssembledPart { object: THREE.Object3D; role: PartRole; from: AssetEntry; explode: THREE.Vector3; base: THREE.Vector3 }
 /** Punto de anclaje de cada ranura de accesorio (óptica, boca, bajo el cañón y módulo), en coordenadas del grupo;
- *  null si el arma no tiene esa montura. El taller une cada botón de ranura con su punto proyectado. */
+ *  null si el arma no tiene esa montura; Módulo usa el cajón si no hay raíl. El taller proyecta estos puntos. */
 export interface WeaponMounts { optic: THREE.Vector3 | null; muzzle: THREE.Vector3 | null; device: THREE.Vector3 | null; light: THREE.Vector3 | null }
 export interface AssembledWeapon {
   group: THREE.Group; parts: AssembledPart[]; length: number;
@@ -700,7 +701,7 @@ export class WeaponAssembler {
     // Ranura 4 (accesorio): linterna o láser. En armas largas, en el costado izquierdo del tramo delantero (pegado a la
     // pieza que hay a esa altura); en pistolas, bajo el armazón como antes
     const lt = spec.tweaks?.light;
-    if (lt?.id) {
+    if (lt?.id && !isModule(lt.id)) {
       const kp = this.gen.kit.byId.get(lt.id);
       const node = kp ? await this.kitNode(kp) : buildLight(lt.id);
       node.scale.setScalar(DEVICE_SCALE(spec.type) * (kp ? 1 : 1.05));
@@ -750,7 +751,16 @@ export class WeaponAssembler {
       const lamp = parts.find((p) => p.role === "accessory");
       if (lamp) { const b = new THREE.Box3().setFromObject(lamp.object); if (!b.isEmpty()) mounts.light = b.getCenter(new THREE.Vector3()); }
     }
-    if (!mounts.light) { const at = spec.tweaks?.light?.at ?? spec.tweaks?.lightZone?.at; if (at) mounts.light = new THREE.Vector3(at[0], at[1], 0); }
+    if (!mounts.light) {
+      const visible = spec.tweaks?.light && !isModule(spec.tweaks.light.id) ? spec.tweaks.light : null;
+      const at = spec.tweaks?.lightZone?.at ?? visible?.at;
+      if (at) mounts.light = new THREE.Vector3(at[0], at[1], 0);
+    }
+    // Sin raíl lateral, la ranura Módulo apunta al cajón de mecanismos (los módulos internos no crean una pieza 3D).
+    if (!mounts.light) {
+      const core = parts.find((p) => p.role === "receiver" || p.role === "body" || p.role === "frame");
+      if (core) { const b = new THREE.Box3().setFromObject(core.object); if (!b.isEmpty()) mounts.light = b.getCenter(new THREE.Vector3()); }
+    }
     const size = BASE_SIZE[spec.parts[0]?.from ?? ""] ?? 1;
     if (size !== 1) {
       for (const p of parts) { p.object.position.multiplyScalar(size); p.object.scale.multiplyScalar(size); }

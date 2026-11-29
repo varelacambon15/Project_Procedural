@@ -7,8 +7,9 @@ import { accessory } from "./accessories";
 import { fits, swap, type PartItem } from "./workshop";
 import type { RarityId, WeaponSpec } from "./types";
 import { isLight } from "./lights";
+import { isModule } from "./modules";
 
-/** Zonas: 1 mira, 2 boca, 3 bajo el cañón (empuñaduras, bípodes…), 4 accesorio (linternas y láseres). */
+/** Zonas: 1 mira, 2 boca, 3 bajo el cañón (empuñaduras, bípodes…), 4 módulo (interno, linterna o láser). */
 export type AccKind = "optic" | "muzzle" | "device" | "light";
 export const ACC_KINDS: AccKind[] = ["optic", "muzzle", "device", "light"];
 /** Accesorio del banco: su identificador de pieza y la rareza del arma de la que salió. */
@@ -46,7 +47,7 @@ export function accZones(gen: WeaponGenerator, w: WeaponSpec): AccKind[] {
   if (!integrated && (gen.opticOptions(w).length || w.optic)) out.push("optic");
   if (gen.muzzleOptions(w).length || w.muzzle) out.push("muzzle");
   if (deviceHost(gen, w)) out.push("device");
-  if (w.tweaks.light || w.tweaks.lightZone) out.push("light");
+  out.push("light"); // la ranura Módulo es universal; las piezas visibles además exigen su raíl en fitsZone
   return out;
 }
 function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
@@ -71,6 +72,7 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
     if (a.kind === "muzzle" && (w.type === "pistol" || w.type === "revolver") && a.id.startsWith("k-att-")) return { ok: false, reason: "acc.wrongType" };
     if (a.id.startsWith("k-") && !a.id.startsWith("k-att-") && a.kind !== "device") return { ok: false, reason: "acc.caliber" };
     if (a.kind === "device" && /foregrip/.test(a.id)) return { ok: false, reason: "acc.noForegrip" };
+    if (a.kind === "light" && isLight(a.id) && !w.tweaks.lightZone) return { ok: false, reason: "acc.noRail" };
     return { ok: false, reason: "acc.noFit" };
   }
   // Banda de poder: se prueba sobre una copia
@@ -84,7 +86,7 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
   // Mira y boca: las mismas listas que usa el generador (accesorios propios, del kit y reales del pack de accesorios)
   if (a.kind === "optic") return gen.opticOptions(w).includes(a.id) || fits(gen, w, "scope", { uid: 0, role: "scope", from: a.id });
   if (a.kind === "muzzle") return gen.muzzleOptions(w).includes(a.id);
-  if (a.kind === "light") return isLight(a.id) && gen.lightPool().some((x) => x.id === a.id);
+  if (a.kind === "light") return isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
   if (isLight(a.id)) return false;
   const part = gen.kit.byId.get(a.id); if (!part || part.slot !== "Device") return false;
   if (w.layout === "kit") return fits(gen, w, "device", { uid: 0, role: "device", from: a.id });
@@ -94,8 +96,11 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
 
 function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id"> | null, kind: AccKind = a!.kind) {
   if (kind === "light") {
-    const z = w.tweaks.light ? { at: w.tweaks.light.at, side: w.tweaks.light.side } : w.tweaks.lightZone!;
-    w.tweaks = { ...w.tweaks, light: a ? { id: a.id, ...z } : null, lightZone: z };
+    const old = w.tweaks.light;
+    const z = w.tweaks.lightZone ?? (old && !isModule(old.id) ? { at: old.at, side: old.side } : null);
+    // Un módulo interno no fabrica un raíl al desmontarse: su posición [0, 0] es solo un marcador de datos.
+    const pos = z ?? { at: [0, 0] as [number, number], side: true };
+    w.tweaks = { ...w.tweaks, light: a ? { id: a.id, ...pos } : null, lightZone: z };
     gen.refresh(w); return;
   }
   if (kind === "device" && w.layout !== "kit") {

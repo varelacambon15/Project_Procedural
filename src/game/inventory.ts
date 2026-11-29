@@ -14,7 +14,7 @@ export class Inventory {
   readonly pack: (Item | null)[] = Array(18).fill(null);
   /** Almacén: armas guardadas en el puesto del vestíbulo (no se llevan encima). */
   readonly storage: (Item | null)[] = Array(40).fill(null);
-  /** Accesorios desmontados (solo se consiguen desmontándolos de tus armas). */
+  /** Accesorios desmontados y módulos internos encontrados en el botín. */
   bank: AccItem[] = [];
   /** Granadas que tienes (hasta 8) y la equipada (−1: ninguna; sin granada equipada no se lanza nada). */
   grenades: import("./grenades").GrenadeSpec[] = [];

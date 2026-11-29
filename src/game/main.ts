@@ -18,9 +18,10 @@ import { audio, initSounds, loadSamples, out, playSample, sample, soundManifest,
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
-import { archName, rarityName, typeName } from "../weapons/labels";
+import { accName, archName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
+import { MODULES } from "../weapons/modules";
 import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_GAP, START_CREDITS, coreWave, killReward, sellValue, waveReward } from "./defense";
 import { DefenseFx, type Pad } from "./defensefx";
 import { rng as seedRng } from "./raidgen";
@@ -533,6 +534,7 @@ async function boot() {
         }
         const lights = new Set(gen.lightPool().map((x) => x.id));
         for (const id of lights) found.set(id, "light");
+        for (const m of MODULES) found.set(m.id, "light");
         for (const d of gen.kit.options("Device", "any")) if (!lights.has(d.id)) found.set(d.id, "device");
         let n = 0;
         for (const [id, kind] of found) { if (id.startsWith("iron:")) continue; if (!inv.bank.some((b) => b.id === id && b.rarity === "legendaria")) { inv.bank.push(newAcc(kind, id, "legendaria")); n++; } }
@@ -1553,6 +1555,12 @@ async function boot() {
     if (Math.random() < 0.12) { dropGadget(makeGadget(Math.floor(Math.random() * 1e9), undefined, rarity as GadgetRarity), at); return; } // (a veces, equipamiento)
     if (Math.random() < 0.2) { dropNade(makeGrenade(Math.floor(Math.random() * 1e9), undefined, rarity as GrenadeRarity), at); return; }
     if (Math.random() < 0.15) { dropArmor(makeArmor(Math.floor(Math.random() * 1e9), undefined, rarity as ArmorRarity), at); return; } // (a veces, una pieza de armadura)
+    // Los módulos internos van directos al banco de accesorios (no tienen modelo 3D que soltar al suelo).
+    if (Math.random() < 0.1) {
+      const m = MODULES[Math.floor(Math.random() * MODULES.length)];
+      inv.bank.push(newAcc("light", m.id, rarity));
+      toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: accName(m.id) })); lootChime(LEVEL[rarity] ?? 0); autosave(); return;
+    }
     const spec = rollWeapon(rarity);
     pickups.spawn(makeItem(spec), at.clone().setY(1.1), new THREE.Vector3(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2), { compile: true, expires: LOOT.expireSeconds });
     lootChime(LEVEL[rarity] ?? 0);
