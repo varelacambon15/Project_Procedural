@@ -13,7 +13,7 @@ import { accessory, isIron } from "../weapons/accessories";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
-import { Arms, handBasis, ARMS_V2, buildGripFrame, measureGripSection, sectionDistAt, PALM_HALF, ADS_SUPPORT_DROP, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
+import { Arms, handBasis, ARMS_V2, buildGripFrame, measureGripSection, sectionDistAt, PALM_HALF, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
@@ -1200,7 +1200,7 @@ export class Gun {
       // Dedos en puño (falanges cerradas) y pulgar cruzado sobre ellos; nudillos arriba y al frente.
       // (nudillos hacia delante, algo arriba y hacia dentro; puño bien cerrado y muñeca casi recta)
       const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.72, 0.4, -0.57), hitting ? ext : 0); // (al golpear, el puño gira hacia el centro y se ven los dedos cerrados: de punta, la muñequera lo tapaba)
-      return { pos, orient: handBasis(fingersDir, back), curl: { fingers: [1.75, 1.75, 1.75, 1.75], thumb: 0.55 }, thumbTurn: 0.75, thumbSwing: 1.2, girth: 0.84, handScale: 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
+      return { pos, orient: handBasis(fingersDir, back), curl: { fingers: [1.75, 1.75, 1.75, 1.75], thumb: 0.55 }, thumbTurn: 0.75, thumbSwing: 1.2, girth: 0.84, handScale: ARMS_V2 ? 1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
@@ -1870,11 +1870,9 @@ export class Gun {
     if (leftPose && !leftPose.fore && tipo !== "pistol" && tipo !== "revolver") {
       leftPose = { ...leftPose, fore: kind === "vgrip" ? new THREE.Vector3(-0.42, -0.88, 0.2) : new THREE.Vector3(-0.55, -0.78, 0.3), girth: leftPose.girth ?? 0.86 };
     }
-    // (encargo 68d: al apuntar con armas largas, la mano de apoyo se retira del guardamanos hacia abajo, fuera de cuadro.
-    //  Con el arma pegada a la cara la mano queda a 8-14 cm de la cámara y, aun cogida por debajo, sus dedos subían
-    //  por el costado hasta la mira; baja con el factor de apuntado, sin acercarse a la cámara. Solo en el agarre de
-    //  reposo: recargas, inspección y gestos mandan sobre la mano)
-    if (leftPose && leftRest && kind === "under" && !handgun) leftPose = { ...leftPose, pos: leftPose.pos.clone().add(new THREE.Vector3(0, -ADS_SUPPORT_DROP * k, 0)) };
+    // (encargo 68e: la retirada de la mano de apoyo al apuntar ya no se aplica aquí —antes eran 14 cm incondicionales
+    //  y la mano quedaba fuera de cuadro, flotando el arma—: la decide `arms.ts` (`supportWithdrawal`) según si el
+    //  antebrazo cruza el cono de la mira, lo justo y con suavizado. La pose que viaja es el ANCLA del guardamanos)
     // (tarea 13: pistolas y revólveres a dos manos: el antebrazo izquierdo, en espejo del derecho, baja hacia la esquina
     //  inferior izquierda, más fino; antes era un bloque de manga junto a la pistola)
     if (leftPose && (tipo === "pistol" || tipo === "revolver")) leftPose = { ...leftPose, fore: this.handgunFore(new THREE.Vector3(-HG_FORE.x, HG_FORE.y, HG_FORE.z), hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };

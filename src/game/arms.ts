@@ -576,14 +576,23 @@ class Arm {
     for (const o of [this.upper.g, this.fore.g, this.elbowM, this.hand.g]) o.parent?.remove(o);
   }
   private cur = new THREE.Vector3();
-  set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, _ads = 0) { // (v1: el antebrazo ya baja en diagonal; no usa el factor de apuntado)
+  /** (encargo 68e) Retirada condicional de la mano de apoyo al apuntar, suavizada (solo lado izquierdo). */
+  private withdraw = 0;
+  set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, ads = 0) { // (68e: usa el factor de apuntado para retirar la mano de apoyo solo si hace falta)
     const k = this.first ? 1 : Math.min(1, dt * 16);
+    const kw = this.first ? 1 : Math.min(1, dt * 12);
+    this.first = false;
+    // (encargo 68e) La mano se queda en su ancla del guardamanos salvo que el antebrazo cruce el cono de la mira: la
+    // retirada se mide en el fotograma anterior (respaldo v1, sin re-resolver) y se persigue con suavizado, sin saltos
+    if (this.side < 0) {
+      if (this.withdraw > 1e-4) p = { ...p, pos: p.pos.clone().add(new THREE.Vector3(0, -this.withdraw, 0)) };
+      else this.withdraw = 0;
+    }
     // Posición: sigue al objetivo exacta (las curvas ya son suaves) salvo en saltos grandes (ir a la cartuchera,
     // cambiar de agarre), donde la mano viaja en vez de teletransportarse
     // Posición exacta (el suavizado de los saltos de agarre se hace en coordenadas del arma, en gun.ts): si se suavizara
     // aquí, al moverse deprisa la mano se quedaba atrás del arma y "se volvía loca"
     this.cur.copy(p.pos);
-    this.first = false;
     this.hand.set({ ...p, pos: this.cur.clone() }, k);
     p = { ...p, pos: this.cur.clone() };
     // La muñeca está detrás de la palma (en +Z de la mano); el IK llega a la muñeca
@@ -617,6 +626,16 @@ class Arm {
     this.fore.set(elbow, wrist);
     // (grosor del antebrazo: el francotirador lo lleva más fino; el resto, el de siempre)
     const g = p.girth ?? 1; this.fore.g.scale.set(g, 1, g); this.elbowM.scale.setScalar(g); this.upper.g.scale.set(g, 1, g); // (también el brazo: si no, al afinar el antebrazo el codo quedaba como un escalón)
+    // (encargo 68e, respaldo v1) Objetivo de retirada para el fotograma siguiente: la penetración del cono del
+    // fotograma actual da el paso (crece si invade, afloja si sobra); sin apuntar, vuelve a 0.
+    if (this.side < 0) {
+      const pts: THREE.Vector3[] = [p.pos, wrist];
+      for (let i = 0; i <= 12; i++) pts.push(elbow.clone().lerp(wrist, i / 12));
+      let pen = -Infinity, depth = 0.3;
+      for (const q of pts) { const d = AIM_CONE_R - screenDistFromCenter(q); if (d > pen) { pen = d; depth = Math.max(0.02, VM_BACK - q.z); } }
+      const target = ads > 0 ? THREE.MathUtils.clamp(this.withdraw + pen * 2 * depth * AIM_TAN, 0, ADS_SUPPORT_DROP) : 0;
+      this.withdraw += (target - this.withdraw) * kw;
+    }
   }
 }
 
@@ -709,13 +728,39 @@ export const ARM_V2 = {
 /** Distancia mínima de la cámara del viewmodel a cualquier punto del antebrazo: plano cercano (0,02) + 3 cm. Más cerca
  *  la manga llena la pantalla («brazo gigante»). */
 export const ARM_CLEAR_DEPTH = 0.05;
+/** Encargo 68e: la corrección del codo por zona próxima entra gradualmente a lo largo de esta profundidad de intrusión
+ *  (m, cuánto queda el codo por detrás de `ARM_CLEAR_Z`): al entrar en la zona ya no salta de golpe (~15 cm en un
+ *  fotograma); con la intrusión mayor que esto, la corrección es la completa de siempre. */
+const NEAR_CLEAR_BLEND = 0.12;
 /** La misma frontera como profundidad z en el espacio de la cámara principal (la del viewmodel va retrasada `VM_BACK`). */
 export const ARM_CLEAR_Z = VM_BACK - ARM_CLEAR_DEPTH;
 /** Radio del antebrazo v2 (m): la prueba de encuadre de la zona próxima lo cuenta como parte visible del brazo. */
 export const FORE_R = 0.045;
-/** Encargo 68d: al apuntar (factor de apuntado 1) la mano de apoyo de un arma larga baja esta distancia (m), retirada del
- *  guardamanos y fuera de cuadro; con el arma pegada a la cara quedaba a 8-14 cm de la cámara y tapaba la mira. */
+/** Encargo 68d/68e: TOPE de la retirada de la mano de apoyo al apuntar (m). En el 68d era fija (14 cm incondicionales:
+ *  la mano quedaba fuera de cuadro y el arma parecía flotar con una sola mano); desde el 68e la retirada es condicional
+ *  (`supportWithdrawal`) y este valor solo la limita cuando aun saliendo el tope no basta. */
 export const ADS_SUPPORT_DROP = 0.14;
+/** Radio del cono de la mira (fracción del ALTO de pantalla desde el centro) que la mano de apoyo no debe invadir al
+ *  apuntar: la misma medida que los tests del 68d. */
+export const AIM_CONE_R = 0.12;
+/** Relación de aspecto peor para el cono (1280×720, la más estrecha de las pruebas): a igual profundidad es la que más
+ *  acerca los puntos laterales al centro, así que con comprobar esta cubren las dos. */
+export const AIM_CONE_ASPECT = 1280 / 720;
+/** Holgura (fracción del alto) para dar el cono por despejado: histéresis para que la retirada no vibre en la frontera. */
+export const AIM_CONE_MARGIN = 0.01;
+const AIM_TAN = Math.tan(THREE.MathUtils.degToRad(VM_FOV / 2));
+/** Distancia de un punto (espacio de cámara) al centro de la pantalla en fracciones del alto: la misma medida de los
+ *  tests del 68d. */
+export function screenDistFromCenter(p: THREE.Vector3, aspect = AIM_CONE_ASPECT): number {
+  const depth = VM_BACK - p.z;
+  return Math.hypot(p.x / (depth * AIM_TAN * aspect) / 2, p.y / (depth * AIM_TAN) / 2);
+}
+/** Cuánto invade el cono el peor de los puntos (fracción del alto): > 0 dentro, ≤ 0 fuera. */
+export function aimConePenetration(pts: readonly THREE.Vector3[], aspect = AIM_CONE_ASPECT): number {
+  let worst = -Infinity;
+  for (const p of pts) worst = Math.max(worst, AIM_CONE_R - screenDistFromCenter(p, aspect));
+  return worst;
+}
 
 /**
  * True si el antebrazo (codo→muñeca) pasa por la zona próxima de la cámara (entre el plano cercano y
@@ -977,6 +1022,8 @@ class ArmV2 {
   private readonly twistRestP = new THREE.Vector3();
   private readonly handRestP = new THREE.Vector3();
   private first = true;
+  /** (encargo 68e) Retirada condicional de la mano de apoyo al apuntar, suavizada (solo lado izquierdo). */
+  private withdraw = 0;
   constructor(parent: THREE.Object3D, readonly side: 1 | -1, tpl: THREE.Group) {
     this.scene = skeletonClone(tpl);
     parent.add(this.scene);
@@ -1002,9 +1049,26 @@ class ArmV2 {
   dispose() { this.scene.parent?.remove(this.scene); }
   set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, ads = 0) {
     const k = this.first ? 1 : Math.min(1, dt * 16);
+    const kw = this.first ? 1 : Math.min(1, dt * 12);
     this.first = false;
+    // (encargo 68e) La mano de apoyo se queda en su ancla del guardamanos al apuntar; solo se retira LO JUSTO para
+    // salir del cono de la mira (`supportWithdrawal`, con el tope `ADS_SUPPORT_DROP` del 68d). El objetivo se mide
+    // sobre la pose en el ancla y se persigue con suavizado: nada de saltos al entrar o salir del cono, ni al bajar
+    // el arma. El resto de poses (recargas, gestos) manda sobre la mano y la retirada las sigue si están altas.
+    let pose = p;
+    if (this.side < 0) {
+      // Alcance: si el ancla del guardamanos queda más lejos de lo que llega el brazo (ametralladoras, armas largas),
+      // la mano se desliza hacia atrás por el arma (+Z, hacia la cámara) hasta donde llega, en vez de quedarse
+      // flotando a palmo y medio del arma con el brazo estirado
+      p = reachBack(p, shoulder);
+      pose = p;
+      const target = supportWithdrawal(p, shoulder, pole, ads, this.handRestQ);
+      this.withdraw += (target - this.withdraw) * kw;
+      if (this.withdraw > 1e-4) pose = { ...p, pos: p.pos.clone().add(new THREE.Vector3(0, -this.withdraw, 0)) };
+      else this.withdraw = 0;
+    }
     // Posiciones y marcos del brazo (IK real, límite de muñeca, hombro/polo de ADS y zona próxima): `solveArmV2`
-    const s = solveArmV2(shoulder, this.side, p, pole, ads, this.handRestQ);
+    const s = solveArmV2(shoulder, this.side, pose, pole, ads, this.handRestQ);
     // Muñeca dentro de sus límites; el giro de la mano sobre el eje del antebrazo se reparte 50/50 con `fore_twist`
     const half = new THREE.Quaternion().setFromAxisAngle(Y, s.ang.twist / 2);
     const twistWorld = s.W_f.clone().multiply(this.twistRestQ).multiply(half);
@@ -1084,9 +1148,35 @@ export function solveArmV2(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose,
   };
   const clearNear = () => {
     if (sol.elbow.z <= ARM_CLEAR_Z || sol.wrist.z >= ARM_CLEAR_Z) return; // (el antebrazo no cruza la zona próxima)
-    const e = forwardElbow();
-    if (e.z < sol.elbow.z) sol = { ...sol, elbow: e };
-    if (sol.elbow.z > ARM_CLEAR_Z && forearmNearView(sol.elbow, sol.wrist)) sol = { ...sol, elbow: new THREE.Vector3(sol.elbow.x, sol.elbow.y, ARM_CLEAR_Z) };
+    // Codo corregido: el más adelantado posible y, si aún cruza dentro del encuadre, adelantado hasta la frontera
+    let fixed = sol.elbow;
+    const fwd = forwardElbow();
+    if (fwd.z < fixed.z) fixed = fwd;
+    if (fixed.z > ARM_CLEAR_Z && forearmNearView(fixed, sol.wrist)) fixed = new THREE.Vector3(fixed.x, fixed.y, ARM_CLEAR_Z);
+    // (encargo 68e) La corrección entra en proporción a lo profunda que es la intrusión: al entrar en la zona próxima
+    // el codo ya no salta de golpe; con la intrusión asentada, la corrección es la completa de siempre. El codo se
+    // mueve POR SU CÍRCULO hombro-muñeca (huesos con su longitud) y nunca se queda corto: como mínimo avanza lo justo
+    // para que la manga no quede a menos de near + 3 cm.
+    const t = THREE.MathUtils.smoothstep(sol.elbow.z - ARM_CLEAR_Z, 0, NEAR_CLEAR_BLEND);
+    const violAt = (el: THREE.Vector3) => {
+      let v = 0;
+      for (let i = 0; i <= 12; i++) v = Math.max(v, ARM_CLEAR_DEPTH - (VM_BACK - (el.z + (sol.wrist.z - el.z) * (i / 12))));
+      return v;
+    };
+    let e = fixed.clone();
+    const D = sol.wrist.distanceTo(shoulder);
+    if (fixed === fwd && D > 1e-6 && t < 1) {
+      const d = sol.wrist.clone().sub(shoulder).divideScalar(D);
+      const ua = ARM_V2_LENGTHS.upper * sol.stretch, fb = ARM_V2_LENGTHS.fore * sol.stretch;
+      const c = shoulder.clone().addScaledVector(d, (ua * ua - fb * fb + D * D) / (2 * D));
+      const r0 = sol.elbow.clone().sub(c), r1 = fwd.clone().sub(c);
+      const phi = Math.atan2(r0.clone().cross(r1).dot(d), r0.dot(r1));
+      const at = (k: number) => c.clone().add(r0.clone().applyAxisAngle(d, phi * k));
+      let lo = 0, hi = 1; // (mínimo avance sin intrusión, por bisección)
+      if (violAt(at(0)) > 0) { for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (violAt(at(mid)) > 0) lo = mid; else hi = mid; } } else hi = 0;
+      e = at(Math.max(t, hi));
+    }
+    sol = { ...sol, elbow: e };
     fr = frames(sol.elbow);
   };
   clearNear();
@@ -1106,4 +1196,53 @@ export function solveArmV2(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose,
   }
   clearNear(); // (el giro del codo por la muñeca pudo devolverlo detrás de la cámara: la zona próxima manda)
   return { shoulder, wrist: sol.wrist, elbow: sol.elbow, stretch: sol.stretch, ...fr };
+}
+
+/**
+ * Retirada condicional de la mano de apoyo al apuntar (encargo 68e): la mano se queda en su ancla del guardamanos;
+ * solo si el antebrazo (o la propia mano) invade el cono de la mira —la misma prueba del 68d,
+ * `aimConePenetration`— se retira LO JUSTO para salir de él (bisección re-resolviendo el brazo con la mano bajada),
+ * sin pasar del tope del 68d (`ADS_SUPPORT_DROP`). Con `ads` 0 no hay retirada. La llamada por fotograma la hace
+ * `ArmV2.set` sobre la pose en el ancla; el resultado se persigue allí con suavizado.
+ */
+export function supportWithdrawal(p: HandPose, shoulder: THREE.Vector3, pole: THREE.Vector3, ads: number, handRestQ: THREE.Quaternion, side: 1 | -1 = -1): number {
+  const a = THREE.MathUtils.clamp(ads, 0, 1);
+  if (a <= 0) return 0;
+  const palmOff = new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(p.orient); // (muñeca detrás de la palma, como en el IK)
+  const at = (d: number) => solveArmV2(shoulder, side, d > 0 ? { ...p, pos: p.pos.clone().add(new THREE.Vector3(0, -d, 0)) } : p, pole, a, handRestQ);
+  const invades = (d: number) => {
+    const sol = at(d);
+    const pts = [sol.wrist.clone().sub(palmOff), sol.wrist.clone()];
+    // (la mano entera, no solo la muñeca: los dedos rodean el arma por encima y eran los que tapaban la mira en la
+    //  escopeta; caja de ±5 cm alrededor del agarre, en el marco de la mano)
+    const g = d > 0 ? p.pos.clone().add(new THREE.Vector3(0, -d, 0)) : p.pos.clone();
+    for (const x of [-0.05, 0.05]) for (const y of [-0.05, 0.05]) for (const z of [-0.05, 0.05]) pts.push(new THREE.Vector3(x, y, z).applyQuaternion(p.orient).add(g));
+    pts.push(g);
+    for (let i = 0; i <= 12; i++) pts.push(sol.elbow.clone().lerp(sol.wrist, i / 12));
+    return aimConePenetration(pts) > -AIM_CONE_MARGIN;
+  };
+  // (la retirada solo tiene sentido con el arma ya delante del ojo: crece con el apuntado y en la cadera es 0; antes
+  //  cualquier resto de aimT tras soltar el apuntado dejaba la mano de apoyo varios cm por debajo del arma)
+  const w = THREE.MathUtils.smoothstep(a, 0.1, 0.9);
+  if (w <= 0) return 0;
+  if (!invades(0)) return 0; // (el antebrazo no cruza el cono: la mano sigue en su ancla, agarrando)
+  if (invades(ADS_SUPPORT_DROP)) return ADS_SUPPORT_DROP * w; // (ni con el tope sale: se aplica el tope, como el 68d)
+  let lo = 0, hi = ADS_SUPPORT_DROP;
+  for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (invades(m)) lo = m; else hi = m; }
+  return hi * w;
+}
+
+/** Alcance cómodo hasta la muñeca (sin llegar al tope de estiramiento: el codo no se queda recto del todo). */
+export const SUPPORT_REACH = (ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore) * 0.99;
+/** Desliza la mano hacia la cámara (+Z) lo justo para que la muñeca quede a `SUPPORT_REACH` del hombro. */
+export function reachBack(p: HandPose, shoulder: THREE.Vector3): HandPose {
+  const off = new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(p.orient); // (muñeca detrás de la palma)
+  const w = p.pos.clone().add(off).sub(shoulder);
+  const R = SUPPORT_REACH;
+  if (w.lengthSq() <= R * R) return p;
+  // |w + (0,0,s)| = R → s² + 2·w.z·s + (|w|² − R²) = 0: la raíz menor positiva
+  const b = w.z, c = w.lengthSq() - R * R, disc = b * b - c;
+  const sh = disc >= 0 ? -b - Math.sqrt(disc) : -b; // (sin solución: lo más cerca posible, a la altura del hombro)
+  if (!(sh > 0)) return p;
+  return { ...p, pos: p.pos.clone().add(new THREE.Vector3(0, 0, sh)) };
 }

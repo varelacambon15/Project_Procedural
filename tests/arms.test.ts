@@ -21,6 +21,9 @@ import {
   sectionDist,
   solveArm2,
   solveArmV2,
+  supportWithdrawal,
+  reachBack,
+  SUPPORT_REACH,
   wristAngles,
   type Curl,
 } from "../src/game/arms";
@@ -336,5 +339,55 @@ describe("arms v2: marco de la mano de apoyo (encargo 68d)", () => {
     const v = measureGripSection(barPts(0.04, 0.04, 0.03, 0, 0), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), 0.015, 0.06)!;
     const c = buildGripFrame(v, -1, PALM_HALF, true);
     expect(axes(c.orient).wrist.y).toBeLessThan(0.1); // empuñadura vertical: la muñeca va hacia la culata, no arriba
+  });
+});
+
+describe("arms v2: mano de apoyo que sigue agarrando al apuntar (encargo 68e)", () => {
+  const rest = () => glbHandRestQ("../assets/equipo3d/brazo_v2_L.glb");
+  const pose = (pos: THREE.Vector3) => ({ pos, orient: Q_ADS.clone(), curl: { fingers: CURL, thumb: 0.4 } });
+  it("arma larga cuyo antebrazo NO cruza el cono: la mano de apoyo queda a < 2 cm de su ancla", () => {
+    const anchor = new THREE.Vector3(-0.05, -0.2, -0.5); // guardamanos largo, bajo y adelantado
+    const shoulder = ARM_V2.shoulderL.clone().add(ARM_V2.adsShoulderL);
+    const d = supportWithdrawal(pose(anchor), shoulder, ARM_V2.poleL, 1, rest());
+    expect(d).toBeLessThan(0.02);
+    const sol = solveArmV2(ARM_V2.shoulderL, -1, pose(anchor.clone().add(new THREE.Vector3(0, -d, 0))), ARM_V2.poleL, 1, rest());
+    expect(sol.wrist.distanceTo(anchor)).toBeLessThan(0.2); // (la muñeca sigue la mano: el brazo llega al guardamanos)
+  });
+  it("la retirada nunca pasa del tope y crece sin saltos con el apuntado", () => {
+    const sc = ADS_SCENES.escopeta, shoulder = ARM_V2.shoulderL.clone().add(ARM_V2.adsShoulderL);
+    let prev = 0;
+    for (let k = 0; k <= 10; k++) {
+      const d = supportWithdrawal(pose(sc.cam.clone()), shoulder, ARM_V2.poleL, k / 10, rest());
+      expect(d).toBeGreaterThanOrEqual(0);
+      expect(d).toBeLessThanOrEqual(ADS_SUPPORT_DROP + 1e-9);
+      expect(Math.abs(d - prev)).toBeLessThanOrEqual(ADS_SUPPORT_DROP + 1e-9);
+      prev = d;
+    }
+    expect(supportWithdrawal(pose(sc.cam.clone()), shoulder, ARM_V2.poleL, 0, rest())).toBe(0);
+  });
+  it("zona próxima: al acercar la mano a la cámara el codo no salta (≤ 3 cm entre pasos de 5 mm; antes del 68e, ~15 cm de golpe)", () => {
+    let prev: THREE.Vector3 | null = null, worst = 0, at = '';
+    const steps: string[] = [];
+    for (let i = 0; i <= 60; i++) {
+      const pos = new THREE.Vector3(-0.06, -0.12, -0.45 + i * 0.005);
+      const sol = solveArmV2(ARM_V2.shoulderL, -1, pose(pos), ARM_V2.poleL, 0, rest());
+      if (prev) { const st = prev.distanceTo(sol.elbow); steps.push(st.toFixed(3)); if (st > worst) { worst = st; at = `z ${pos.z.toFixed(3)} codo ${sol.elbow.toArray().map((x) => x.toFixed(3))}`; } }
+      if (process.env.PERFIL) console.log(i, pos.z.toFixed(3), sol.elbow.toArray().map((x) => x.toFixed(3)).join(','), prev ? prev.distanceTo(sol.elbow).toFixed(4) : '');
+      prev = sol.elbow.clone();
+    }
+    expect(worst, `${at} · pasos ${steps.join(" ")}`).toBeLessThan(0.03);
+  });
+  it("en la cadera (restos de apuntado < 10 %) no hay retirada: la mano no se queda colgando bajo el arma", () => {
+    const sc = ADS_SCENES.escopeta, shoulder = ARM_V2.shoulderL.clone().add(ARM_V2.adsShoulderL);
+    for (const a of [0, 0.001, 0.05, 0.1]) expect(supportWithdrawal(pose(sc.cam.clone()), shoulder, ARM_V2.poleL, a, rest())).toBe(0);
+  });
+  it("ancla fuera de alcance (ametralladora): la mano se desliza hacia la cámara hasta donde llega el brazo", () => {
+    const sh = ARM_V2.shoulderL.clone(), far = pose(new THREE.Vector3(0.16, -0.17, -0.71));
+    const q = reachBack(far, sh);
+    const wrist = q.pos.clone().add(new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(q.orient));
+    expect(wrist.distanceTo(sh)).toBeCloseTo(SUPPORT_REACH, 4);
+    expect(q.pos.x).toBe(far.pos.x); expect(q.pos.y).toBe(far.pos.y); // (solo se mueve a lo largo del arma)
+    const near = pose(new THREE.Vector3(-0.05, -0.2, -0.3));
+    expect(reachBack(near, sh)).toBe(near); // (a alcance: intacta)
   });
 });
