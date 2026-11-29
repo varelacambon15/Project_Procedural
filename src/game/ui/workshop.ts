@@ -18,8 +18,27 @@ import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reti
 
 const ORDER = RARITIES.map((r) => r.id);
 const color = (r: RarityId) => RARITIES.find((x) => x.id === r)!.color;
-interface Pending { spec: WeaponSpec; bank: AccItem[]; label: string }
-interface Undo { uid: number; spec: WeaponSpec; bank: AccItem[]; label: string }
+export interface Pending { spec: WeaponSpec; bank: AccItem[]; label: string }
+/** Entrada del deshacer: el arma, su spec previa y el banco previo. */
+export interface UndoEntry { uid: number; spec: WeaponSpec; bank: AccItem[]; label: string }
+export const UNDO_MAX = 20;
+/** Pila de deshacer global LIFO: una sola pila para todas las armas; deshacer saca siempre la última entrada. */
+export class UndoStack {
+  private items: UndoEntry[] = [];
+  push(e: UndoEntry) { this.items.push(e); if (this.items.length > UNDO_MAX) this.items.shift(); }
+  pop(): UndoEntry | null { return this.items.pop() ?? null; }
+  clear() { this.items = []; }
+  get size() { return this.items.length; }
+}
+/**
+ * Candidato de cambio (vista previa) sin tocar inventario ni banco: copia la spec y el banco y aplica la mutación
+ * sobre las copias. Si la mutación falla (pieza que no encaja), devuelve el motivo y no cambia nada (encargo 30i).
+ */
+export function stageCandidate(current: WeaponSpec, bank: AccItem[], label: string, mutate: (spec: WeaponSpec, bank: AccItem[]) => void): { ok: true; pending: Pending } | { ok: false; error: string } {
+  const spec = structuredClone(current), copy = structuredClone(bank);
+  try { mutate(spec, copy); } catch (e) { return { ok: false, error: (e as Error).message }; }
+  return { ok: true, pending: { spec, bank: copy, label } };
+}
 
 export interface WorkshopHooks { close(): void; changed(it: Item): void; rename(it: Item): void; toast(m: string): void }
 
@@ -30,9 +49,11 @@ export class WorkshopScreen {
   private sel: Item | null = null;
   private pending: Pending | null = null;
   private showBefore = false;
-  private undo: Undo[] = [];
+  private undo = new UndoStack();
   private bankKind: AccKind | "all" = "all";
   private bankSort: "rarity" | "kind" = "rarity";
+  /** Spec del arma cuando empezó a moverse el deslizador de agarre (una entrada de deshacer por edición). */
+  private holdBase: WeaponSpec | null = null;
 
   constructor(private inv: Inventory, private gen: WeaponGenerator, private view: ModelView, private thumbs: Thumbnails, private hooks: WorkshopHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
@@ -41,22 +62,28 @@ export class WorkshopScreen {
       const r = e.target as HTMLInputElement; if (!r.dataset.holdat || !this.sel?.spec.hold) return;
       this.sel.spec.hold = { ...this.sel.spec.hold, at: Number(r.value) / 100 };
     });
-    this.el.addEventListener("focusin", (e) => this.explain(e.target as HTMLElement));
+    // Al soltar el deslizador: entra en el deshacer y avisa (changed + render), una entrada por edición
+    this.el.addEventListener("change", () => this.holdAtDone());
+    this.el.addEventListener("focusin", (e) => {
+      const r = e.target as HTMLElement;
+      if (r.dataset.holdat && this.sel) this.holdBase = structuredClone(this.sel.spec);
+      this.explain(r);
+    });
     this.el.addEventListener("mouseover", (e) => this.explain(e.target as HTMLElement));
   }
 
   open() {
-    this.isOpen = true; this.el.hidden = false; this.pending = null; this.showBefore = false;
+    this.isOpen = true; this.el.hidden = false; this.pending = null; this.showBefore = false; this.holdBase = null;
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.render();
   }
   close() {
-    if (this.pending) { this.pending = null; }
+    this.pending = null; this.showBefore = false; this.holdBase = null;
     this.isOpen = false; this.el.hidden = true; this.hooks.close();
   }
-  /** Ⓑ / Esc: primero cancela la vista previa; si no hay, cierra. */
-  back() { if (this.pending) { this.pending = null; this.view.autoSpin = true; this.render(); return; } this.close(); }
+  /** Ⓑ / Esc: con candidato lo descarta (queda todo como estaba); sin candidato cierra. */
+  back() { if (this.pending) { this.pending = null; this.showBefore = false; this.view.autoSpin = true; this.render(); return; } this.close(); }
 
   private get shown(): WeaponSpec | null { return this.pending && !this.showBefore ? this.pending.spec : this.sel?.spec ?? null; }
 
@@ -74,12 +101,13 @@ export class WorkshopScreen {
     $("ws-tags").innerHTML = `<span>${t("ui.dragZoom")}</span>${p ? `<span class="pv">${t("ui.preview")}: ${p.label}</span><button type="button" class="chip on" data-act="ab">${this.showBefore ? t("ui.before") : t("ui.after")}</button>` : ""}`;
     $("ws-card").innerHTML = !s ? "" : this.inspect
       ? weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })
-      : p ? weaponCard(p.spec, s, t("ui.afterVsBefore"), { wide: true }) : weaponCard(s, null, "", { wide: true });
+      // Antes/después cambia el modelo y las estadísticas a la vez: la ficha sigue al modelo que se ve
+      : p ? (this.showBefore ? weaponCard(s, p.spec, t("ui.beforeVsAfter"), { wide: true }) : weaponCard(p.spec, s, t("ui.afterVsBefore"), { wide: true })) : weaponCard(s, null, "", { wide: true });
     void this.view.show(this.shown);
     // Lado derecho: zonas, banco, acciones
     $("ws-side").innerHTML = !s ? "" : this.inspect ? `${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })}<div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>` : this.side(s);
     $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) :
-      keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("Tab", "RB", t("ui.beforeAfter")) + keyHint("Esc", "Ⓑ", this.pending ? t("ui.cancel") : t("ui.back"));
+      keyHint("Enter", "Ⓐ", this.pending ? t("ui.confirm") : t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("Esc", "Ⓑ", this.pending ? t("ui.cancel") : t("ui.back"));
   }
 
   private side(s: WeaponSpec) {
@@ -87,7 +115,7 @@ export class WorkshopScreen {
     const zoneRows = ACC_KINDS.map((k) => {
       const has = zones.includes(k), id = mountedAcc(s, k);
       const det = id ? canDetach(this.gen, s, k) : null;
-      return `<div class="zone ${has ? "" : "off"} ${has && this.bankKind === k ? "sel" : ""}" ${has ? `data-zone="${k}" tabindex="0"` : ""}>
+      return `<div class="zone ${has ? "" : "off"} ${has && this.bankKind === k ? "sel" : ""}" ${has ? `data-zone="${k}" tabindex="0" data-nav` : ""}>
         <div class="zh"><b>${t(`zone.${k}`)}</b><small>${t(`socket.${k}`)}</small></div>
         <div class="zv">${!has ? `<span class="why">${t(k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`)}</span>` : id ? `<span class="acc">${accName(id)}</span><span class="mods">${mods(id)}</span>` : `<span class="empty">${t("ui.emptyZone")}</span>`}</div>
         ${id ? `<button type="button" class="btn ghost sm" data-detach="${k}" ${det!.ok && !p ? "" : "disabled"} title="${det!.ok ? "" : t(det!.reason!)}">${t("ui.detach")}</button>` : ""}
@@ -112,12 +140,12 @@ export class WorkshopScreen {
       <div class="bankhead"><h2>${t("ui.bank")} <small>${this.inv.bank.length}</small></h2>
         <div class="chips">${(["all", ...ACC_KINDS] as const).map((k) => `<button type="button" class="chip ${this.bankKind === k ? "on" : ""}" data-bk="${k}">${k === "all" ? t("ui.all") : t(`zone.${k}`)}</button>`).join("")}
         <button type="button" class="cyc" data-act="bsort"><span>${t("ui.sortBy")}</span><b>${t(this.bankSort === "rarity" ? "sort.rarity" : "sort.zone")}</b></button>
-        <button type="button" class="chip" data-act="dupes">${t("ui.dupes")}</button></div></div>
+        <button type="button" class="chip" data-act="dupes" ${p ? "disabled" : ""}>${t("ui.dupes")}</button></div></div>
       <div class="bank">${bank}</div>
       <p class="why" id="ws-why">${p ? "" : t("ui.bankHelp")}</p>
       <div class="actions">
         ${p ? `<button type="button" class="btn" data-act="confirm">${t("ui.confirm")}</button><button type="button" class="btn ghost" data-act="cancel">${t("ui.cancel")}</button>` : ""}
-        <button type="button" class="btn ghost" data-act="undo" ${this.undo.some((u) => u.uid === this.sel?.uid) && !p ? "" : "disabled"}>${t("ui.undo")}</button>
+        <button type="button" class="btn ghost" data-act="undo" ${this.undo.size > 0 && !p ? "" : "disabled"}>${t("ui.undo")}</button>
         <button type="button" class="btn ghost" data-act="rename" ${p ? "disabled" : ""}>${t("ui.rename")}</button>
       </div>
       <h2>${t("ui.hold")} <small>${holdName(s)}</small></h2>
@@ -140,15 +168,18 @@ export class WorkshopScreen {
 
   private stage(label: string, mutate: (spec: WeaponSpec, bank: AccItem[]) => void) {
     if (!this.sel) return;
-    const spec = structuredClone(this.sel.spec), bank = structuredClone(this.inv.bank);
-    try { mutate(spec, bank); } catch (e) { this.hooks.toast(t((e as Error).message)); return; }
-    // Estilo Gunsmith: se equipa al momento, sin confirmar (queda el deshacer, Z / LB)
-    this.pending = { spec, bank, label }; this.showBefore = false; this.commit();
+    // Estilo Gunsmith (decisión del usuario: sin confirmar constantemente): se monta al momento; queda el deshacer (Z / LB)
+    const r = stageCandidate(this.sel.spec, this.inv.bank, label, mutate);
+    if (!r.ok) { this.hooks.toast(t(r.error)); return; }
+    this.pending = r.pending; this.showBefore = false; this.commit();
+  }
+  /** Guarda en la pila de deshacer el estado previo (spec y banco) antes de aplicar un cambio. */
+  private pushUndo(uid: number, spec: WeaponSpec, label: string) {
+    this.undo.push({ uid, spec, bank: structuredClone(this.inv.bank), label });
   }
   private commit() {
     const p = this.pending, it = this.sel; if (!p || !it) return;
-    this.undo.push({ uid: it.uid, spec: structuredClone(it.spec), bank: structuredClone(this.inv.bank), label: p.label });
-    if (this.undo.length > 20) this.undo.shift();
+    this.pushUndo(it.uid, it.spec, p.label);
     it.spec = p.spec; this.inv.bank = p.bank; it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
     this.pending = null; this.view.autoSpin = true; this.thumbs.forget(it.uid); this.hooks.changed(it); this.hooks.toast(t("ui.applied", { n: p.label })); this.render();
   }
@@ -156,17 +187,40 @@ export class WorkshopScreen {
   private dupes() {
     const r = scrapDuplicates(this.inv.bank);
     if (!r.removed) { this.hooks.toast(t("ui.dupesNone")); return; }
-    this.inv.bank = r.bank; this.inv.credits += r.credits; this.undo = [];
+    this.inv.bank = r.bank; this.inv.credits += r.credits; this.undo.clear();
     if (this.sel) this.hooks.changed(this.sel);
     this.hooks.toast(t("ui.dupesDone", { n: r.removed, c: r.credits })); this.render();
   }
+  /** Deshacer global LIFO: deshace siempre la última operación (del arma que sea) con su spec y su banco previos. */
   private doUndo() {
-    const it = this.sel; if (!it) return;
-    for (let i = this.undo.length - 1; i >= 0; i--) {
-      const u = this.undo[i]; if (u.uid !== it.uid) continue;
-      it.spec = u.spec; this.inv.bank = u.bank; this.undo.splice(i, 1);
-      this.thumbs.forget(it.uid); this.hooks.changed(it); this.hooks.toast(t("ui.undone", { n: u.label })); this.render(); return;
+    if (this.pending) return;
+    const u = this.undo.pop(); if (!u) return;
+    this.inv.bank = u.bank;
+    const it = this.inv.byUid(u.uid);
+    if (it) {
+      it.spec = u.spec; it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
+      this.thumbs.forget(it.uid); this.hooks.changed(it);
+      if (it !== this.sel) { this.sel = it; this.view.resetYaw = true; }
     }
+    this.hooks.toast(t("ui.undone", { n: u.label })); this.render();
+  }
+  /** Cambios directos (retícula, color o agarre): se aplican al instante, pero entran en el deshacer y avisan. */
+  private applyDirect(label: string, mutate: (spec: WeaponSpec) => void) {
+    const it = this.sel; if (!it || this.pending) return null;
+    const prev = structuredClone(it.spec), spec = structuredClone(it.spec);
+    mutate(spec);
+    this.pushUndo(it.uid, prev, label);
+    it.spec = spec; this.thumbs.forget(it.uid); this.hooks.changed(it);
+    return it;
+  }
+  /** Al soltar el deslizador de agarre libre: una entrada de deshacer por edición y el aviso (changed + render). */
+  private holdAtDone() {
+    const it = this.sel, base = this.holdBase; this.holdBase = null;
+    if (!it || !base || this.pending || !it.spec.hold) return;
+    if ((base.hold?.at ?? 0.5) === it.spec.hold.at) return;
+    this.pushUndo(it.uid, base, t("ui.holdAtLabel"));
+    this.hooks.changed(it); this.render();
+    this.el.querySelector<HTMLInputElement>("[data-holdat]")?.focus({ preventScroll: true });
   }
 
   /** Tarea 5: selector de retícula (forma desbloqueada y color) con vista previa; se aplica al instante y se guarda. */
@@ -213,18 +267,24 @@ export class WorkshopScreen {
     if (sw && !this.pending) return this.stage(t("ui.paintLabel", { p: paintName(paints()[Number(sw.dataset.paint)]) }), (spec) => repaint(this.gen, spec, paints()[Number(sw.dataset.paint)]));
     const rb = target.closest<HTMLElement>("[data-reticle]");
     if (rb && this.sel && !this.pending && isReticleId(rb.dataset.reticle) && this.inv.reticles.unlocked.includes(rb.dataset.reticle)) {
-      this.sel.spec.reticle = rb.dataset.reticle; this.hooks.changed(this.sel); this.render();
+      if (this.sel.spec.reticle !== rb.dataset.reticle) this.applyDirect(t("ui.reticleLabel", { n: t(`rt.n.${rb.dataset.reticle}`) }), (sp) => { sp.reticle = rb.dataset.reticle; });
+      this.render();
       this.el.querySelector<HTMLElement>(`[data-reticle="${rb.dataset.reticle}"]`)?.focus({ preventScroll: true }); return;
     }
     const rc = target.closest<HTMLElement>("[data-rcolor]");
     if (rc && this.sel && !this.pending && isReticleColor(rc.dataset.rcolor)) {
-      this.sel.spec.reticleColor = rc.dataset.rcolor; this.hooks.changed(this.sel); this.render();
+      if (this.sel.spec.reticleColor !== rc.dataset.rcolor) this.applyDirect(t("ui.rcolorLabel", { n: t(`rt.c.${rc.dataset.rcolor}`) }), (sp) => { sp.reticleColor = rc.dataset.rcolor; });
+      this.render();
       this.el.querySelector<HTMLElement>(`[data-rcolor="${rc.dataset.rcolor}"]`)?.focus({ preventScroll: true }); return;
     }
     const hb = target.closest<HTMLElement>("[data-hold]");
     if (hb && this.sel && !this.pending) {
       const g = gripChoices(this.sel.spec).find((x) => x.variant === hb.dataset.hold);
-      if (g) { this.sel.spec.hold = { ...g, chosen: true, at: g.variant === "custom" ? this.sel.spec.hold?.at ?? 0.5 : undefined }; this.hooks.changed(this.sel); this.render(); this.el.querySelector<HTMLElement>(`[data-hold="${g.variant}"]`)?.focus({ preventScroll: true }); }
+      if (g && this.sel.spec.hold?.variant !== g.variant) {
+        this.applyDirect(t("ui.holdLabel", { n: t(`hold.${g.variant}`) }), (sp) => { sp.hold = { ...g, chosen: true, at: g.variant === "custom" ? sp.hold?.at ?? 0.5 : undefined }; });
+        this.render();
+      }
+      this.el.querySelector<HTMLElement>(`[data-hold="${g?.variant}"]`)?.focus({ preventScroll: true });
       return;
     }
     const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
@@ -233,14 +293,15 @@ export class WorkshopScreen {
 
   action(a: string) {
     if (a === "confirm") this.commit();
-    else if (a === "cancel") { this.pending = null; this.view.autoSpin = true; this.render(); }
+    else if (a === "cancel") { this.pending = null; this.showBefore = false; this.view.autoSpin = true; this.render(); }
     else if (a === "undo") this.doUndo();
     else if (a === "ab" && this.pending) { this.showBefore = !this.showBefore; this.render(); }
-    else if (a === "dupes") this.dupes();
+    else if (a === "dupes" && !this.pending) this.dupes();
     else if (a === "bsort") { this.bankSort = this.bankSort === "rarity" ? "kind" : "rarity"; this.render(); }
     else if (a === "rename" && this.sel && !this.pending) this.hooks.rename(this.sel);
   }
   key(code: string) {
+    if (code === "Enter") { if (this.pending) { this.action("confirm"); return true; } return false; }
     if (code === "KeyZ") { this.action("undo"); return true; }
     if (code === "KeyR") { this.action("rename"); return true; }
     if (code === "Tab") { this.action("ab"); return true; }

@@ -134,12 +134,16 @@ export class Thumbnails {
  * Visor 3D de un arma (taller, inspección, pantalla de inicio): un único renderizador que se mueve al contenedor
  * visible. Giro con arrastre o stick derecho, zoom con la rueda o los gatillos. Cachea los modelos montados.
  */
+/** Firma de una spec (su JSON): si no cambia, el modelo no se reensambla (encargo 30i). */
+export const specSignature = (s: WeaponSpec) => JSON.stringify(s);
 export class ModelView {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.01, 30);
   private model: THREE.Object3D | null = null;
   private token = 0; private host: HTMLElement | null = null;
+  /** Firma del último modelo ensamblado: repetir la misma spec (ordenar, filtrar, cambiar el foco) no reensambla. */
+  private lastSig: string | null = null;
   yaw = -0.2; pitch = 0.18; private spinT = 0; zoom = 1; private dist = 1; private dragging = false; private last = [0, 0];
   autoSpin = true;
   /** Portada: balanceo suave en vez de giro amplio, y en las legendarias brillo naranja de borde y chispas eléctricas. */
@@ -173,12 +177,19 @@ export class ModelView {
   zoomBy(f: number) { this.zoom = THREE.MathUtils.clamp(this.zoom * f, 0.45, 1.6); }
   async show(spec: WeaponSpec | null) {
     const my = ++this.token;
-    if (!spec) { if (this.model) this.scene.remove(this.model); this.model = null; return; }
+    if (!spec) { this.lastSig = null; if (this.model) this.scene.remove(this.model); this.model = null; return; }
+    const sig = specSignature(spec);
+    // Memorización por firma: la misma spec (ordenar, filtrar, cambiar el foco) no vuelve a ensamblar el modelo
+    if (sig === this.lastSig && this.model) {
+      if (this.resetYaw) { this.yaw = -0.2; this.spinT = 0; this.resetYaw = false; }
+      return;
+    }
     const built = await this.asm.assemble(structuredClone(spec));
     if (my !== this.token) return;
     if (this.model) this.scene.remove(this.model);
     this.model = built.group; this.scene.add(built.group); this.dist = built.length * 1.7 + 0.08;
     this.box.setFromObject(built.group);
+    this.lastSig = sig;
     if (this.legRim) this.legRim.intensity = spec.rarity.id === "legendaria" ? 2.2 : 0;
     if (this.resetYaw) { this.yaw = -0.2; this.spinT = 0; this.resetYaw = false; }
   }
