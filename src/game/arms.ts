@@ -7,7 +7,11 @@
 // (-Z hacia delante, +Y arriba). Marco local de la mano: dedos hacia -Z, dorso hacia +Y, muñeca hacia +Z.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ARM_MODEL_LENGTHS, type ArmRig, armModelNow, armModelReady, preloadArmModel } from "./armmodel";
+import { VM_FOV } from "./anim";
+import { VM_BACK } from "./vmfit";
 
 /** Falange redondeada: cápsula a lo largo de -Z que empieza en el nudillo y mide `len` en total. */
 function phalanx(r: number, len: number, mat: THREE.Material, flat = 0.9) {
@@ -28,10 +32,17 @@ export const ARM_DATA = {
   wristStraight: 0.5,
 };
 
-/** Cierre de la mano: índice, corazón, anular, meñique (0 abierta … 1 puño) y pulgar. */
-export interface Curl { fingers: [number, number, number, number]; thumb: number }
+/** Cierre de la mano: índice, corazón, anular, meñique (0 abierta … 1 puño) y pulgar.
+ *  `phal`/`thumbPhal` (encargo 68): ángulos por falange (rad, positivo = hacia la palma) cuando el agarre por
+ *  geometría los fija uno a uno; sin ellos se reparte el cierre con la tabla de siempre. `phal[0]` puede faltar
+ *  (el índice de la mano del gatillo se manda con su cierre normal). */
+export interface Curl {
+  fingers: [number, number, number, number]; thumb: number;
+  phal?: (number[] | undefined)[];
+  thumbPhal?: number[];
+}
 export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3 }
-export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3 }
+export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3; /** Factor de apuntado 0..1 (1 = ADS cerrado): los brazos v2 bajan y abren el hombro y sacan el codo hacia abajo. */ ads?: number }
 
 /** IK de dos huesos: devuelve la posición del codo. */
 export function solveTwoBone(shoulder: THREE.Vector3, target: THREE.Vector3, a: number, b: number, pole: THREE.Vector3): THREE.Vector3 {
@@ -50,6 +61,223 @@ export function handBasis(fingers: THREE.Vector3, back: THREE.Vector3): THREE.Qu
   const y = back.clone().sub(z.clone().multiplyScalar(back.dot(z))).normalize();
   const x = new THREE.Vector3().crossVectors(y, z);
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+// ============================ Agarre por geometría (encargo 68) ============================
+// La mano RODEA lo que coge: para cada anclaje (empuñadura, guardamanos, empuñadura vertical, cargador, bomba de
+// escopeta, corredera…) se mide UNA vez la sección real de la malla (rodaja de ±1,5 cm sobre su eje de agarre) y con
+// ella se construye el marco de la mano (palma a ras de la cara correcta) y se cierra cada falange hasta apoyarla en
+// la superficie. Funciona con cualquier arma futura: `GRIPS` queda como estilo, no como posición fija por arma.
+
+/** Sección real de la malla alrededor de un anclaje de mano (metros, en el espacio de los puntos de entrada). */
+export interface GripSection {
+  /** Centro de la rodaja (media de sus vértices). */
+  center: THREE.Vector3;
+  /** Eje de agarre, normalizado y orientado HACIA EL ÍNDICE: eje inclinado de la empuñadura o eje del cañón. */
+  axis: THREE.Vector3;
+  /** Eje principal de la sección (el de mayor ancho, ⊥ al eje de agarre) y su perpendicular en el plano. */
+  major: THREE.Vector3; minor: THREE.Vector3;
+  /** Ancho (a lo largo de `major`) y fondo (grosor) de la sección. */
+  width: number; depth: number;
+  /** Normal de la cara donde apoya la palma (de la malla hacia la palma), ⊥ al eje de agarre. */
+  palm: THREE.Vector3;
+  /** Centro de esa cara: la palma queda a ras aquí (ni hundida ni flotando). */
+  contact: THREE.Vector3;
+  /** Contorno convexo de la rodaja: pares (u,v) en la base `major`/`minor` sobre `center`. */
+  hull: [number, number][];
+  /** Media anchura de la rodaja sobre el eje de agarre. */
+  half: number;
+}
+
+/** Grosor de la palma desde el centro de la mano hasta su superficie (m): la palma queda a ras de la malla. */
+export const PALM_HALF = 0.0115;
+/** Holgura entre palma y malla (m): ni hundida ni flotando (el tope del encargo son 5 mm). */
+export const PALM_GAP = 0.001;
+/** Topes de flexión por falange (rad): proximal, media y distal. */
+export const GRIP_MAX_ANG = [1.6, 1.75, 1.2];
+/** Topes de flexión del pulgar por tramo (rad). */
+export const GRIP_THUMB_MAX = [1.0, 1.15, 0.9];
+
+/** Contorno convexo (cadena monótona) de puntos 2D, en sentido antihorario. */
+function convexHull(pts: [number, number][]): [number, number][] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], hi: [number, number][] = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+  lo.pop(); hi.pop();
+  return lo.concat(hi);
+}
+
+/**
+ * Mide la sección real de la malla alrededor de un anclaje: rodaja de ±`half` sobre el eje de agarre (para una
+ * empuñadura, su eje inclinado; para un guardamanos, el del cañón), y de ahí eje principal, ancho, fondo y centro.
+ * `palmHint` apunta a la cara donde apoya la palma (empuñadura: la trasera; guardamanos: la inferior/lateral
+ * izquierda). `radius` recorta la rodaja en el plano (una mano no abarca más): sin él, la rodaja de un cargador
+ * incluía el cajón entero y la sección salía de 20 cm. Devuelve null si la rodaja casi no tiene malla (la mano
+ * usará su estilo de siempre).
+ */
+export function measureGripSection(pts: readonly THREE.Vector3[], anchor: THREE.Vector3, axis: THREE.Vector3, palmHint: THREE.Vector3, half = 0.015, radius = 0.06): GripSection | null {
+  const ax = axis.clone().normalize();
+  const slice: THREE.Vector3[] = [];
+  for (const p of pts) {
+    const d = p.clone().sub(anchor);
+    const along = d.dot(ax);
+    if (Math.abs(along) > half) continue;
+    if (d.addScaledVector(ax, -along).length() > radius) continue; // (lo que una mano no abarca no es su sección)
+    slice.push(p);
+  }
+  if (slice.length < 6) return null;
+  const center = slice.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(slice.length);
+  // PCA 2D en el plano perpendicular al eje: el eje principal es el de mayor ancho
+  let minor = new THREE.Vector3().crossVectors(ax, Y);
+  if (minor.lengthSq() < 1e-8) minor = new THREE.Vector3(1, 0, 0).cross(ax);
+  minor.normalize();
+  const major = new THREE.Vector3().crossVectors(minor, ax).normalize();
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const p of slice) {
+    const d = p.clone().sub(center);
+    const u = d.dot(major), v = d.dot(minor);
+    sxx += u * u; syy += v * v; sxy += u * v;
+  }
+  const n = slice.length;
+  major.applyAxisAngle(ax, 0.5 * Math.atan2(2 * sxy / n, (sxx - syy) / n)).normalize();
+  minor.crossVectors(ax, major).normalize();
+  const hull: [number, number][] = [];
+  let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+  for (const p of slice) {
+    const d = p.clone().sub(center);
+    const u = d.dot(major), v = d.dot(minor);
+    hull.push([u, v]);
+    uMin = Math.min(uMin, u); uMax = Math.max(uMax, u); vMin = Math.min(vMin, v); vMax = Math.max(vMax, v);
+  }
+  // Cara de la palma: la normal que indica el anclaje, dentro del plano de la sección
+  const palm = palmHint.clone().addScaledVector(ax, -palmHint.dot(ax));
+  if (palm.lengthSq() < 1e-8) palm.copy(minor); else palm.normalize();
+  // Apoyo de la palma: el centro de esa cara (media de su mitad exterior), no su esquina
+  let proj = -Infinity;
+  for (const p of slice) proj = Math.max(proj, p.clone().sub(center).dot(palm));
+  const contact = new THREE.Vector3();
+  let cnt = 0;
+  for (const p of slice) if (p.clone().sub(center).dot(palm) >= proj * 0.5) { contact.add(p); cnt++; }
+  if (cnt) contact.divideScalar(cnt); else contact.copy(center).addScaledVector(palm, proj);
+  // (una sección que una mano no puede abarcar —un cajón entero— no es un agarre: la mano usa su estilo)
+  const width = uMax - uMin, depth = vMax - vMin;
+  if (width > 0.14 || depth > 0.14 || width < 0.006 || depth < 0.006) return null;
+  return { center, axis: ax, major, minor, width, depth, palm, contact, hull: convexHull(hull), half };
+}
+
+/**
+ * Distancia firmada de un punto a la sección (negativa = dentro de la malla; la sección se extruye como un prisma
+ * sobre su eje de agarre, que es como la rodean los dedos).
+ */
+export function sectionDist(s: GripSection, p: THREE.Vector3): number {
+  const d = p.clone().sub(s.center);
+  const u = d.dot(s.major), v = d.dot(s.minor);
+  const h = s.hull;
+  let best = Infinity, inside = false;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length];
+    const ex = b[0] - a[0], ey = b[1] - a[1];
+    const t = THREE.MathUtils.clamp(((u - a[0]) * ex + (v - a[1]) * ey) / (ex * ex + ey * ey || 1e-12), 0, 1);
+    const dx = u - (a[0] + ex * t), dy = v - (a[1] + ey * t);
+    best = Math.min(best, Math.hypot(dx, dy));
+    if ((a[1] > v) !== (b[1] > v) && u < ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside ? -best : best;
+}
+
+/** Distancia de un punto a la sección trasladada (un anclaje que se mueve con su pieza, como el cargador). */
+export function sectionDistAt(s: GripSection, delta: THREE.Vector3, p: THREE.Vector3): number {
+  return sectionDist(s, p.clone().sub(delta));
+}
+
+/** Marco de la mano para una sección: palma a ras de su cara, muñeca sobre el eje de agarre y dedos rodeándola.
+ *  `side` = 1 derecha, -1 izquierda. `pos` es el centro de la palma y `orient` el marco de la mano (dedos −Z,
+ *  dorso +Y, muñeca +Z), en el espacio de la sección.
+ *  `fingersUp` (encargo 68d): manos de apoyo sobre agarres horizontales (guardamanos, bomba, armadura). En el espacio
+ *  del arma (+Y arriba) la muñeca nunca apunta hacia arriba: los dedos suben por encima del agarre y el antebrazo llega
+ *  desde abajo. Colgando de la muñeca (dedos hacia abajo), con el arma pegada a la cara el antebrazo cruzaba la mira.
+ *  `turn` (rad, 0..π/2): la mano gira sobre el eje de agarre hacia ABAJO, y la palma pasa de la cara medida a la
+ *  inferior (el apoyo se calcula sobre la misma rodaja): con π/2 la mano coge el arma por debajo y sale del cono de la
+ *  mira al apuntar. El giro es rígido (sin saltos): `x` y `y` giran juntos. */
+export function buildGripFrame(s: GripSection, side: 1 | -1, palmHalf = PALM_HALF, fingersUp = false, turn = 0): { pos: THREE.Vector3; orient: THREE.Quaternion } {
+  const y0 = s.palm.clone().normalize();                   // dorso = normal de la cara de la palma
+  const x = s.axis.clone().multiplyScalar(-side);          // +X local = lado del meñique (índice en −X·side)
+  x.addScaledVector(y0, -x.dot(y0));
+  if (x.lengthSq() < 1e-8) x.set(0, 1, 0).cross(y0);
+  x.normalize();
+  if (fingersUp && new THREE.Vector3().crossVectors(x, y0).y > 0) x.negate(); // (la muñeca (+Z local) miraba arriba: la mano gira sobre la normal de la palma)
+  let y = y0, palm = s.palm, contact = s.contact;
+  if (turn > 0) {
+    // Hacia abajo: de los dos sentidos de giro sobre el eje, el que baja la normal de la palma (−Y del arma)
+    const a = s.axis.clone().normalize();
+    const yP = y0.clone().applyAxisAngle(a, turn), yM = y0.clone().applyAxisAngle(a, -turn);
+    const yT = yP.y < yM.y ? yP : yM;
+    x.applyAxisAngle(a, yT === yP ? turn : -turn);
+    y = yT;
+    // Apoyo de la palma en la cara girada: centro de la mitad exterior de la rodaja (misma regla que `measureGripSection`)
+    const pts = s.hull.map(([u, v]) => s.center.clone().addScaledVector(s.major, u).addScaledVector(s.minor, v));
+    let proj = -Infinity;
+    for (const p of pts) proj = Math.max(proj, p.clone().sub(s.center).dot(y));
+    contact = new THREE.Vector3(); let cnt = 0;
+    for (const p of pts) if (p.clone().sub(s.center).dot(y) >= proj * 0.5) { contact.add(p); cnt++; }
+    if (cnt) contact.divideScalar(cnt); else contact.copy(s.center).addScaledVector(y, proj);
+    palm = y;
+  }
+  const z = new THREE.Vector3().crossVectors(x, y);        // +Z local = hacia la muñeca
+  return {
+    pos: contact.clone().addScaledVector(palm, palmHalf + PALM_GAP),
+    orient: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)),
+  };
+}
+
+/** Cierre ajustado por geometría: ángulos por falange de los cuatro dedos y del pulgar (encargo 68). */
+export interface GripFit {
+  /** Ángulos (rad, positivo = hacia la palma) por falange de índice…meñique; `undefined` = no se tocó el dedo. */
+  phal: (number[] | undefined)[];
+  /** Ángulos del pulgar por tramo (el primero es la oposición en la mano v2). */
+  thumbPhal: number[];
+  /** Giro de oposición del pulgar (unidades de `HandPose.thumbTurn`). */
+  thumbTurn: number;
+}
+
+/**
+ * Cierra cada falange de un dedo hasta apoyar su punta en la superficie (prueba de distancia punta-sección,
+ * bisección con pocas iteraciones y tope de flexión por falange). `setAng` aplica los ángulos (rad, +cierra) y
+ * actualiza las matrices; `tipOf(k)` da la punta de la falange k. Devuelve los ángulos por falange.
+ */
+export function fitPhalanges(
+  setAng: (ang: number[]) => void,
+  tipOf: (k: number, out: THREE.Vector3) => THREE.Vector3,
+  dist: (p: THREE.Vector3) => number,
+  maxAng: readonly number[],
+  touch = 0.0015,
+): number[] {
+  const ang = maxAng.map(() => 0);
+  const v = new THREE.Vector3();
+  for (let k = 0; k < maxAng.length; k++) {
+    let lo = 0, hi = maxAng[k];
+    for (let i = 0; i < 6 && hi - lo > 0.02; i++) {
+      const mid = (lo + hi) / 2;
+      ang[k] = mid; setAng(ang);
+      if (dist(tipOf(k, v)) > touch) lo = mid; else hi = mid;
+    }
+    ang[k] = hi; setAng(ang);
+    // (sin clavarse: si al tocar se hunde, se queda en el último ángulo con la punta fuera de la superficie)
+    if (dist(tipOf(k, v)) < 0) { ang[k] = lo; setAng(ang); }
+  }
+  // La cadena cerrada puede dejar alguna punta dentro (al cerrar una falange la siguiente —aún recta— entra en la
+  // malla): se suelta la mano entera lo justo, en pasos, hasta que ninguna punta esté dentro. Así el dedo rodea sin
+  // atravesar en ningún caso.
+  for (let pass = 0; pass < 10; pass++) {
+    setAng(ang);
+    let worst = 0;
+    for (let k = 0; k < maxAng.length; k++) worst = Math.min(worst, dist(tipOf(k, v)));
+    if (worst >= -0.0005) break;
+    for (let k = 0; k < ang.length; k++) ang[k] *= 0.93;
+  }
+  return ang;
 }
 
 // ---------- Materiales (texturas pixeladas por código) ----------
@@ -111,7 +339,7 @@ class Segment {
 }
 
 /** Mano con dedos articulados: con el GLB usa sus mallas y pivotes; si no, la procedural de siempre. */
-class Hand {
+export class Hand {
   readonly g = new THREE.Group();
   /** Pivotes de falanges [dedo][falange]: `rotation.x` negativo cierra hacia la palma (índice … meñique). */
   readonly fingers: THREE.Object3D[][] = [];
@@ -126,6 +354,12 @@ class Hand {
   /** Mano del GLB (el giro del pulgar solo tiene sentido con sus ejes: el procedural ya nace cruzado). */
   private readonly fromModel: boolean;
   private cur: Curl = { fingers: [0.5, 0.5, 0.5, 0.5], thumb: 0.3 };
+  /** Ángulos por falange suavizados [dedo][falange] (agarre por geometría, encargo 68). */
+  private curPhal: number[][] = [];
+  private curThumbPhal: number[] = [];
+  /** Largo de cada falange (m): con él la punta (extremo libre de la cápsula) mide la superficie. */
+  private phLens: number[][] | null = null;
+  private thumbLens: number[] = [];
   constructor(parent: THREE.Object3D, readonly side: 1 | -1, withWatch: boolean, rig: ArmRig | null = null) {
     const s = side;
     this.fromModel = !!rig;
@@ -166,6 +400,7 @@ class Hand {
       }
       // Dedos: índice (junto al pulgar) … meñique; 3 falanges con pivote en cada nudillo
       const lens = [[0.04, 0.025, 0.02], [0.044, 0.027, 0.021], [0.041, 0.025, 0.02], [0.032, 0.021, 0.018]];
+      this.phLens = lens;
       const xs = [-0.0255, -0.0085, 0.0085, 0.0245], ws = [0.0158, 0.0162, 0.0154, 0.0138];
       for (let f = 0; f < 4; f++) {
         const chain: THREE.Group[] = []; let parentG: THREE.Object3D = this.g;
@@ -181,7 +416,8 @@ class Hand {
       // Pulgar: sale del lateral de la palma, hacia delante y hacia dentro
       const tb = new THREE.Group(); tb.position.set(-0.036 * s, -0.008, -0.004); tb.rotation.set(-0.35, 0.75 * s, 0.6 * s); this.g.add(tb);
       let par: THREE.Object3D = tb;
-      for (const [k, len] of [0.036, 0.03].entries()) {
+      this.thumbLens = [0.036, 0.03];
+      for (const [k, len] of this.thumbLens.entries()) {
         const piv = new THREE.Group(); piv.position.z = k === 0 ? 0 : -0.036;
         piv.add(phalanx(0.0095 - k * 0.001, len + 0.005, glove, 0.95));
         par.add(piv); this.thumb.push(piv); par = piv;
@@ -190,6 +426,8 @@ class Hand {
       // Mano algo más pequeña y fina que el primer modelo (se veía enorme en primera persona)
       this.g.scale.set(0.76, 0.8, 0.84);
     }
+    this.curPhal = this.fingers.map((ch, f) => ch.map((_, k) => this.cur.fingers[f] * this.fk[k]));
+    this.curThumbPhal = this.thumb.map((_, k) => this.cur.thumb * this.tk[k]);
     for (const o of this.g.children) o.traverse((m) => { (m as THREE.Mesh).renderOrder = 9; });
     parent.add(this.g);
   }
@@ -201,14 +439,24 @@ class Hand {
     this.g.quaternion.copy(p.orient);
     for (let f = 0; f < 4; f++) this.cur.fingers[f] += (p.curl.fingers[f] - this.cur.fingers[f]) * k;
     this.cur.thumb += (p.curl.thumb - this.cur.thumb) * k;
-    // Cerrar = girar cada falange hacia la palma (-Y); la distal algo menos
+    // Cerrar = girar cada falange hacia la palma (-Y); la distal algo menos.
+    // (encargo 68: con `curl.phal` cada falange lleva su ángulo —el agarre por geometría los fija uno a uno— y se
+    //  suaviza por separado; sin él, se reparte el cierre de siempre)
     for (let f = 0; f < 4; f++) {
-      const c = this.cur.fingers[f], ch = this.fingers[f];
-      for (let k = 0; k < ch.length; k++) ch[k].rotation.x = -c * this.fk[k];
+      const ch = this.fingers[f];
+      for (let j = 0; j < ch.length; j++) {
+        const tgt = p.curl.phal?.[f]?.[j] ?? this.cur.fingers[f] * this.fk[j];
+        this.curPhal[f][j] += (tgt - this.curPhal[f][j]) * k;
+        ch[j].rotation.x = -this.curPhal[f][j];
+      }
     }
     // (giro del pulgar sobre los dedos: los puños del modelo lo cruzan por delante; el resto de poses lo dejan en 0)
     if (this.fromModel && this.thumb[0]) { this.thumb[0].rotation.z = p.thumbTurn ?? 0; this.thumb[0].rotation.y = p.thumbSwing ?? 0; }
-    for (let k = 0; k < this.thumb.length; k++) this.thumb[k].rotation.x = -this.cur.thumb * this.tk[k];
+    for (let j = 0; j < this.thumb.length; j++) {
+      const tgt = p.curl.thumbPhal?.[j] ?? this.cur.thumb * this.tk[j];
+      this.curThumbPhal[j] += (tgt - this.curThumbPhal[j]) * k;
+      this.thumb[j].rotation.x = -this.curThumbPhal[j];
+    }
   }
   snap(p: HandPose) { this.g.quaternion.copy(p.orient); this.set(p, 1); }
   /**
@@ -243,6 +491,59 @@ class Hand {
     for (let k = 0; k < this.thumb.length; k++) this.thumb[k].rotation.x = -this.cur.thumb * this.tk[k];
     return out;
   }
+  /** Punta (extremo libre) de cada falange del dedo `f`, en el espacio del mundo: la sonda que toca la superficie. */
+  tipWorlds(f: number, out: THREE.Vector3[], thumb = false) {
+    const probes = thumb ? this.tp : this.fp[f], lens = thumb ? this.thumbLens : this.phLens?.[f];
+    for (let k = 0; k < probes.length; k++) {
+      if (lens) out[k].set(0, 0, -lens[k] / 2).applyMatrix4(probes[k].matrixWorld);
+      else probes[k].getWorldPosition(out[k]); // (con el GLB la sonda ya está en el centro de la falange)
+    }
+    return out;
+  }
+  /**
+   * Agarre por geometría (encargo 68): con la mano ya puesta en su marco, cierra cada falange hasta apoyar su punta
+   * en la superficie (`dist`: distancia firmada al arma, negativa = dentro) y busca el pulgar en oposición al otro
+   * lado. Devuelve los ángulos por falange para `Curl.phal`/`thumbPhal`.
+   */
+  fitGrip(dist: (p: THREE.Vector3) => number, touch = this.phLens ? 0.0015 : 0.006): GripFit {
+    this.g.updateWorldMatrix(true, true);
+    const tips = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const phal: (number[] | undefined)[] = [];
+    for (let f = 0; f < 4; f++) {
+      const ch = this.fingers[f];
+      const saved = ch.map((c) => c.rotation.x);
+      const ang = fitPhalanges(
+        (a) => { for (let k = 0; k < 3; k++) ch[k].rotation.x = -a[k]; this.g.updateWorldMatrix(true, true); },
+        (k, out) => { this.tipWorlds(f, tips); return out.copy(tips[k]); },
+        dist, GRIP_MAX_ANG, touch);
+      for (let k = 0; k < 3; k++) ch[k].rotation.x = saved[k];
+      phal.push(ang);
+    }
+    this.g.updateWorldMatrix(true, true);
+    // Pulgar: oposición (giro del primer tramo) y cierre de sus falanges; el mayor giro que rodea sin entrar
+    const tn = this.thumb.length;
+    const tTips = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const savedT = this.thumb.map((t) => t.rotation.x);
+    let thumbPhal = new Array(tn).fill(0), thumbTurn = 0, bestScore = Infinity;
+    for (const turn of this.fromModel ? [1.4, 1.05, 0.7, 0.35, 0] : [0]) {
+      // (el giro va tal cual lo aplica `set`: con el GLB la izquierda ya es el espejo en X del grupo)
+      if (this.thumb[0] && this.fromModel) { this.thumb[0].rotation.z = turn; this.thumb[0].rotation.y = 0; }
+      this.g.updateWorldMatrix(true, true);
+      const ang = fitPhalanges(
+        (a) => { for (let k = 0; k < tn; k++) this.thumb[k].rotation.x = -a[k]; this.g.updateWorldMatrix(true, true); },
+        (k, out) => { this.tipWorlds(0, tTips, true); return out.copy(tTips[k]); },
+        dist, GRIP_THUMB_MAX.slice(0, tn), touch);
+      this.tipWorlds(0, tTips, true);
+      let dMax = -Infinity, dMin = Infinity;
+      for (let k = 0; k < tn; k++) { const d = dist(tTips[k]); dMax = Math.max(dMax, d); dMin = Math.min(dMin, d); }
+      // (los puntas tocando sin entrar; si ninguno llega, el que menos flota)
+      const score = dMin < -0.002 ? 1 + -dMin : Math.abs(dMax - touch);
+      if (score < bestScore - 1e-6 || (Math.abs(score - bestScore) < 1e-6 && turn > thumbTurn)) { bestScore = score; thumbPhal = ang; thumbTurn = turn; }
+    }
+    for (let k = 0; k < tn; k++) this.thumb[k].rotation.x = savedT[k];
+    if (this.thumb[0] && this.fromModel) this.thumb[0].rotation.z = 0;
+    return { phal, thumbPhal, thumbTurn };
+  }
 }
 
 class Arm {
@@ -275,7 +576,7 @@ class Arm {
     for (const o of [this.upper.g, this.fore.g, this.elbowM, this.hand.g]) o.parent?.remove(o);
   }
   private cur = new THREE.Vector3();
-  set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number) {
+  set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, _ads = 0) { // (v1: el antebrazo ya baja en diagonal; no usa el factor de apuntado)
     const k = this.first ? 1 : Math.min(1, dt * 16);
     // Posición: sigue al objetivo exacta (las curvas ya son suaves) salvo en saltos grandes (ir a la cartuchera,
     // cambiar de agarre), donde la mano viaja en vez de teletransportarse
@@ -321,9 +622,16 @@ class Arm {
 
 export class Arms {
   readonly group = new THREE.Group();
-  private right!: Arm; private left!: Arm;
+  private right!: Arm | ArmV2; private left!: Arm | ArmV2;
+  private v2Fallback = false;
   constructor(camera: THREE.Object3D) {
     camera.add(this.group);
+    if (ARMS_V2) {
+      // v2: brazos con esqueleto (brazo_v2_*.glb) e IK de dos huesos real; si los GLB fallan, respaldo v1
+      this.buildV2();
+      void armV2Ready().then(() => this.buildV2());
+      return;
+    }
     // El GLB del brazo se carga en segundo plano: si llega tarde (menú de inicio), al estar listo se sustituyen los
     // brazos procedurales por el modelo. Cada brazo pide su propio rig (los nodos solo pueden tener un padre; las
     // geometrías y los materiales van compartidos entre los dos brazos).
@@ -336,6 +644,17 @@ export class Arms {
     this.right = new Arm(this.group, 1, armModelNow());
     this.left = new Arm(this.group, -1, armModelNow());
   }
+  /** Brazos v2 con el esqueleto de los GLB; si aún no están cargados (o fallan), el brazo v1 de respaldo. */
+  private buildV2() {
+    const rigs = armV2Now();
+    if (!rigs?.right || !rigs?.left) {
+      if (!this.v2Fallback) { this.v2Fallback = true; preloadArmModel(); this.build(); void armModelReady().then((m) => { if (m) this.build(); }); }
+      return;
+    }
+    this.right?.dispose(); this.left?.dispose();
+    this.right = new ArmV2(this.group, 1, rigs.right);
+    this.left = new ArmV2(this.group, -1, rigs.left);
+  }
   /** Coloca las manos (coordenadas de la cámara). Si `left` es null, el brazo izquierdo baja fuera de la vista. */
   /** Si está, manda sobre las manos del arma (animación de invocación de un súper). */
   override: { right: HandPose; left: HandPose } | null = null;
@@ -343,11 +662,448 @@ export class Arms {
     const dt = t.dt ?? 1;
     if (this.override) t = { ...t, right: this.override.right, left: this.override.left };
     const sh = t.shoulder ?? new THREE.Vector3();
-    this.right.set(ARM_DATA.shoulderR.clone().add(sh), t.right, ARM_DATA.poleR, dt);
+    const sr = ARMS_V2 ? ARM_V2.shoulderR : ARM_DATA.shoulderR, sl = ARMS_V2 ? ARM_V2.shoulderL : ARM_DATA.shoulderL;
+    const pr = ARMS_V2 ? ARM_V2.poleR : ARM_DATA.poleR, pl = ARMS_V2 ? ARM_V2.poleL : ARM_DATA.poleL;
+    this.right.set(sr.clone().add(sh), t.right, pr, dt, t.ads ?? 0);
     const left = t.left ?? { pos: new THREE.Vector3(-0.3, -0.75, 0.75), orient: t.right.orient, curl: { fingers: [0.4, 0.45, 0.5, 0.55], thumb: 0.2 } };
-    this.left.set(ARM_DATA.shoulderL.clone().add(sh), left, ARM_DATA.poleL, dt);
+    this.left.set(sl.clone().add(sh), left, pl, dt, t.ads ?? 0);
   }
   set visible(v: boolean) { this.group.visible = v; }
   /** Mano derecha (para ajustar el cierre de los dedos a la empuñadura de cada arma). */
   get rightHand() { return this.right.hand; }
+  /** Mano izquierda (ajuste del cierre de la mano de apoyo a lo que agarra). */
+  get leftHand() { return this.left.hand; }
+}
+
+// ============================ V2 (encargo 67): brazos con esqueleto + IK real ============================
+// Los GLB `brazo_v2_*.glb` traen SkinnedMesh con 20 huesos (root, upper, fore, fore_twist, hand y 5 dedos × 3
+// falanges): brazo 0,30 m y antebrazo 0,27 m con proporciones reales. El `root` es el ancla de hombro (su campana
+// pesa a él) y se queda fijo en espacio de cámara: el corte del hombro no se mueve con el brazo. La v1 de arriba
+// queda intacta como respaldo (`ARMS_V2 = false` o si los GLB fallan).
+// Marco de la mano del modelo (como el del código, `handBasis`): dedos hacia −Z, dorso hacia +Y, muñeca hacia +Z;
+// el hueso `hand` tiene +Y hacia los dedos, +Z hacia la palma y +X hacia el índice.
+
+/** Interruptor de los brazos v2 (esqueleto + IK real). `false` = brazos v1 de respaldo. */
+export const ARMS_V2 = true;
+
+/** Longitudes reales del esqueleto v2 (brazos_v2_info.json). */
+export const ARM_V2_LENGTHS = { upper: 0.3, fore: 0.27 } as const;
+/** Estiramiento máximo de los huesos (4 %): con el objetivo fuera de alcance la mano llega hasta donde puede. */
+export const ARM_V2_STRETCH = 0.04;
+
+/** Hombros fijos en espacio de cámara (fuera de pantalla: abajo, algo atrás y a los lados). */
+export const ARM_V2 = {
+  shoulderR: new THREE.Vector3(0.22, -0.4, 0.04),
+  shoulderL: new THREE.Vector3(-0.22, -0.41, 0.02),
+  /** Polo del codo en el MARCO DE LA MANO (abajo-afuera, hacia la muñeca): al aplicarle la orientación de la mano,
+   *  el codo sigue al arma. +X = fuera (derecha en la derecha, izquierda en la izquierda), −Y = palma/abajo. */
+  poleR: new THREE.Vector3(0.55, -0.9, 1).normalize(),
+  poleL: new THREE.Vector3(-0.55, -0.9, 1).normalize(),
+  /** Al apuntar (encargo 68d, factor de ADS 0→1): el hombro izquierdo baja y se abre (el derecho, en espejo). */
+  adsShoulderL: new THREE.Vector3(-0.05, -0.07, 0),
+  /** Polo del codo izquierdo al apuntar, en el espacio de la CÁMARA (abajo y afuera): ya no depende de cómo gire el
+   *  arma, así el codo cae y el antebrazo entra por el borde inferior en vez de cruzar la mira. El derecho, en espejo. */
+  poleAdsL: new THREE.Vector3(-0.5, -1, 0.15).normalize(),
+};
+
+/** Distancia mínima de la cámara del viewmodel a cualquier punto del antebrazo: plano cercano (0,02) + 3 cm. Más cerca
+ *  la manga llena la pantalla («brazo gigante»). */
+export const ARM_CLEAR_DEPTH = 0.05;
+/** La misma frontera como profundidad z en el espacio de la cámara principal (la del viewmodel va retrasada `VM_BACK`). */
+export const ARM_CLEAR_Z = VM_BACK - ARM_CLEAR_DEPTH;
+/** Radio del antebrazo v2 (m): la prueba de encuadre de la zona próxima lo cuenta como parte visible del brazo. */
+export const FORE_R = 0.045;
+/** Encargo 68d: al apuntar (factor de apuntado 1) la mano de apoyo de un arma larga baja esta distancia (m), retirada del
+ *  guardamanos y fuera de cuadro; con el arma pegada a la cara quedaba a 8-14 cm de la cámara y tapaba la mira. */
+export const ADS_SUPPORT_DROP = 0.14;
+
+/**
+ * True si el antebrazo (codo→muñeca) pasa por la zona próxima de la cámara (entre el plano cercano y
+ * `ARM_CLEAR_DEPTH`) dentro del encuadre (más su radio): ahí es donde la manga se ve gigante. `aspect` es la relación
+ * de aspecto a comprobar (2,4 = pantallas anchas: fuera de ese encuadre no se ve en ninguna).
+ */
+export function forearmNearView(elbow: THREE.Vector3, wrist: THREE.Vector3, aspect = 2.4): boolean {
+  const tan = Math.tan(THREE.MathUtils.degToRad(VM_FOV / 2));
+  for (let i = 0; i <= 24; i++) { // (muestras a ~1 cm a lo largo del antebrazo: la zona próxima mide 3 cm de fondo)
+    const t = i / 24;
+    const x = elbow.x + (wrist.x - elbow.x) * t, y = elbow.y + (wrist.y - elbow.y) * t;
+    const d = VM_BACK - (elbow.z + (wrist.z - elbow.z) * t); // profundidad desde la cámara del viewmodel
+    if (d < 0.02 || d > ARM_CLEAR_DEPTH) continue;
+    if (Math.abs(x) <= d * tan * aspect + FORE_R && Math.abs(y) <= d * tan + FORE_R) return true;
+  }
+  return false;
+}
+
+/** IK de dos huesos con estiramiento limitado: devuelve la muñeca alcanzada, el codo y el estirado. */
+export function solveArm2(shoulder: THREE.Vector3, target: THREE.Vector3, pole: THREE.Vector3): { wrist: THREE.Vector3; elbow: THREE.Vector3; stretch: number } {
+  const a0 = ARM_V2_LENGTHS.upper, b0 = ARM_V2_LENGTHS.fore;
+  const toT = target.clone().sub(shoulder), d = toT.length();
+  const dir = d > 1e-6 ? toT.clone().divideScalar(d) : new THREE.Vector3(0, 0, -1);
+  const natural = a0 + b0;
+  // Dentro de alcance: sin estirar (el IK llega exacto). Fuera: estira hasta el 4 % y si aún no llega, la mano se
+  // queda donde puede (el arma no se mueve).
+  const stretch = d > natural ? Math.min(d / natural, 1 + ARM_V2_STRETCH) : 1;
+  const a = a0 * stretch, b = b0 * stretch;
+  const wrist = shoulder.clone().addScaledVector(dir, Math.min(d, (a + b) * 0.999));
+  const elbow = solveTwoBone(shoulder, wrist, a, b, pole);
+  return { wrist, elbow, stretch };
+}
+
+/** Límites de la muñeca respecto al antebrazo: flexión/extensión ±55°, desviación ±35°. */
+export const WRIST_FLEX = THREE.MathUtils.degToRad(55);
+export const WRIST_DEV = THREE.MathUtils.degToRad(35);
+
+/** Ángulos de la muñeca de `rel` (mano respecto al antebrazo): flexión sobre X, desviación sobre Z, giro sobre Y. */
+export function wristAngles(rel: THREE.Quaternion): { flex: number; dev: number; twist: number } {
+  const q = rel.clone().normalize();
+  const tw = new THREE.Quaternion(0, q.y, 0, q.w);
+  if (tw.lengthSq() < 1e-12) tw.set(0, 0, 0, 1); else tw.normalize();
+  let twist = 2 * Math.atan2(tw.y, tw.w);
+  if (twist > Math.PI) twist -= 2 * Math.PI; else if (twist < -Math.PI) twist += 2 * Math.PI;
+  const swing = tw.clone().invert().multiply(q);
+  const len = Math.hypot(swing.x, swing.z);
+  const theta = 2 * Math.atan2(len, swing.w);
+  if (len < 1e-9) return { flex: 0, dev: 0, twist };
+  return { flex: theta * swing.x / len, dev: theta * swing.z / len, twist };
+}
+
+/** Limita la muñeca a sus ángulos (la flexión/desviación que sobra se queda fuera; el giro no se toca). */
+export function clampWrist(rel: THREE.Quaternion): THREE.Quaternion {
+  const { flex, dev, twist } = wristAngles(rel);
+  const f = THREE.MathUtils.clamp(flex, -WRIST_FLEX, WRIST_FLEX);
+  const d = THREE.MathUtils.clamp(dev, -WRIST_DEV, WRIST_DEV);
+  const len = Math.hypot(f, d);
+  const swing = len < 1e-9 ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(f / len, 0, d / len), len);
+  return new THREE.Quaternion().setFromAxisAngle(Y, twist).multiply(swing);
+}
+
+/** Marco del hueso: +Y a lo largo del hueso (hacia el hijo) y +X = eje de codo (normal al plano de flexión). */
+function boneFrame(bend: THREE.Vector3, along: THREE.Vector3): THREE.Quaternion {
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bend, along, new THREE.Vector3().crossVectors(bend, along)));
+}
+
+const ARM_V2_URL = { right: "./equipo3d/brazo_v2_R.glb", left: "./equipo3d/brazo_v2_L.glb" } as const;
+const ARM_V2_NEED = ["root", "upper", "fore", "fore_twist", "hand",
+  ...["index", "middle", "ring", "pinky"].flatMap((d) => [1, 2, 3].map((k) => `${d}_${k}`)),
+  ...[1, 2, 3].map((k) => `thumb_${k}`)];
+
+let v2tpl: Promise<{ right: THREE.Group | null; left: THREE.Group | null }> | null = null;
+function loadV2Templates() {
+  v2tpl ??= (async () => {
+    const one = async (url: string): Promise<THREE.Group | null> => {
+      try {
+        const g = await new GLTFLoader().loadAsync(url);
+        const scene = g.scene as THREE.Group;
+        scene.updateMatrixWorld(true);
+        for (const n of ARM_V2_NEED) if (!scene.getObjectByName(n)) return null;
+        return scene;
+      } catch { return null; }
+    };
+    return { right: await one(ARM_V2_URL.right), left: await one(ARM_V2_URL.left) };
+  })();
+  return v2tpl;
+}
+let v2ready: { right: THREE.Group | null; left: THREE.Group | null } | null = null;
+/** Plantillas v2 si ya están cargadas (null: todavía no, o fallaron → respaldo v1). */
+export function armV2Now() { return v2ready; }
+/** Plantillas v2 cuando carguen (nulls si fallan: se queda el respaldo v1). */
+export async function armV2Ready() { v2ready = await loadV2Templates(); return v2ready; }
+
+/** Reparto del cierre por falange (0,45/0,35/0,20 del encargo 67) y topes por junta (nada de dedos que se clavan). */
+const FINGER_W = [0.45, 0.35, 0.2], FINGER_TOTAL = 2.6, FINGER_MAX = [1.6, 1.75, 1.2];
+
+/** Mano v2 sobre el esqueleto: los dedos reciben los mismos cierres que la v1 (encargo 68 hará el agarre real). */
+class HandV2 {
+  /** Pivotes [dedo 0-3][falange 0-2] (índice … meñique). */
+  readonly fingers: THREE.Bone[][] = [];
+  /** Pivotes del pulgar (3 falanges). */
+  readonly thumb: THREE.Bone[] = [];
+  private readonly rest = new Map<THREE.Object3D, THREE.Quaternion>();
+  private cur: Curl = { fingers: [0.5, 0.5, 0.5, 0.5], thumb: 0.3 };
+  /** Ángulos por falange suavizados (agarre por geometría, encargo 68). */
+  private curPhal: number[][] = [];
+  private curThumbPhal: number[] = [];
+  private readonly a = new THREE.Vector3();
+  private readonly b = new THREE.Vector3();
+  constructor(private readonly scene: THREE.Object3D, bones: Record<string, THREE.Bone>, readonly side: 1 | -1) {
+    for (const name of ["index", "middle", "ring", "pinky"]) this.fingers.push([1, 2, 3].map((k) => bones[`${name}_${k}`]));
+    this.thumb = [1, 2, 3].map((k) => bones[`thumb_${k}`]);
+    for (const b of [...this.fingers.flat(), ...this.thumb]) this.rest.set(b, b.quaternion.clone());
+    this.curPhal = this.fingers.map((ch, f) => ch.map((_, k) => Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])));
+    this.curThumbPhal = this.thumb.map(() => 0);
+  }
+  private poseFinger(ch: THREE.Bone[], ang: number[]) {
+    for (let k = 0; k < 3; k++) ch[k].quaternion.copy(this.rest.get(ch[k])!).multiply(qx(ang[k])); // (positivo sobre X local = hacia la palma)
+  }
+  /** Pulgar: oposición (Z local; en la izquierda el giro se invierte) y flexión de las falanges (X local). */
+  private poseThumb(c: number, turn: number, swing: number, phal?: number[]) {
+    const opp = phal ? phal[0] : (c * 1.15 + turn * 0.8) * this.side;
+    this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!).multiply(qz(opp));
+    this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx((phal?.[1] ?? c * 0.85) + swing * 0.45));
+    this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(phal?.[2] ?? c * 0.5));
+  }
+  /** Cierre suavizado hacia la pose (igual que v1). */
+  setCurl(p: HandPose, k: number) {
+    for (let f = 0; f < 4; f++) this.cur.fingers[f] += (p.curl.fingers[f] - this.cur.fingers[f]) * k;
+    this.cur.thumb += (p.curl.thumb - this.cur.thumb) * k;
+    for (let f = 0; f < 4; f++) {
+      const ch = this.fingers[f];
+      for (let j = 0; j < 3; j++) {
+        const tgt = p.curl.phal?.[f]?.[j] ?? Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[j], FINGER_MAX[j]);
+        this.curPhal[f][j] += (tgt - this.curPhal[f][j]) * k;
+      }
+      this.poseFinger(ch, this.curPhal[f]);
+    }
+    for (let j = 0; j < 3; j++) {
+      const tgt = p.curl.thumbPhal?.[j];
+      if (tgt !== undefined) this.curThumbPhal[j] += (tgt - this.curThumbPhal[j]) * k;
+    }
+    this.poseThumb(this.cur.thumb, p.thumbTurn ?? 0, p.thumbSwing ?? 0, p.curl.thumbPhal ? this.curThumbPhal : undefined);
+  }
+  /** Sondas de las falanges media y distal de un dedo (aproximadas con las cabezas de los huesos: sin geometría). */
+  private probes(ch: THREE.Bone[]) {
+    ch[1].getWorldPosition(this.a); ch[2].getWorldPosition(this.b);
+    const mid = this.a.clone().add(this.b).multiplyScalar(0.5);
+    const dir = this.b.clone().sub(this.a), len = dir.length() || 0.02;
+    const tip = this.b.clone().addScaledVector(dir.normalize(), len * 0.395);
+    return [mid, tip];
+  }
+  /**
+   * Cierre de cada dedo que deja sus falanges media y distal apoyadas en una superficie (`dist`: distancia en metros
+   * desde un punto del mundo a la empuñadura). Igual que la v1: prueba cierres y se queda con el que las deja a ~8 mm.
+   */
+  fitCurls(dist: (p: THREE.Vector3) => number): number[] {
+    const out: number[] = [];
+    for (let f = 0; f < 4; f++) {
+      const ch = this.fingers[f];
+      let best = this.cur.fingers[f], bestCost = Infinity;
+      for (let c = 0.3; c <= 1.75; c += 0.05) {
+        this.poseFinger(ch, [0, 1, 2].map((k) => Math.min(c * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])));
+        this.scene.updateMatrixWorld(true);
+        const [mid, tip] = this.probes(ch);
+        const dm = dist(mid), dd = dist(tip);
+        const cost = Math.abs(dm - 0.008) + Math.abs(dd - 0.008) * 1.3 + (dd < 0.004 ? 0.02 : 0);
+        if (cost < bestCost) { bestCost = cost; best = c; }
+      }
+      out.push(best);
+      this.poseFinger(ch, [0, 1, 2].map((k) => Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])));
+    }
+    // Pulgar: el mayor cierre con el que ninguna de sus dos falanges entra en la empuñadura
+    let tBest = 0;
+    const v = new THREE.Vector3();
+    for (let c = 0; c <= 1.2; c += 0.05) {
+      this.poseThumb(c, 0, 0);
+      this.scene.updateMatrixWorld(true);
+      const d0 = dist(this.thumb[1].getWorldPosition(v)), d1 = dist(this.thumb[2].getWorldPosition(v));
+      if (Math.min(d0, d1) < 0.009) break;
+      tBest = c;
+    }
+    out.push(tBest);
+    this.poseThumb(this.cur.thumb, 0, 0);
+    return out;
+  }
+  /** Puntas de las falanges de un dedo: las cabezas de los huesos y la punta extrapolada de la distal. */
+  private tipWorlds(ch: THREE.Bone[], out: THREE.Vector3[]) {
+    ch[1].getWorldPosition(out[0]); ch[2].getWorldPosition(out[1]);
+    const dir = out[1].clone().sub(out[0]), len = dir.length() || 0.02;
+    out[2].copy(out[1]).addScaledVector(dir.normalize(), len * 0.79);
+    return out;
+  }
+  /**
+   * Agarre por geometría (encargo 68): con la mano ya puesta en su marco, cierra cada falange hasta apoyar su punta
+   * en la superficie (`dist`: distancia firmada al arma, negativa = dentro) y busca el pulgar en oposición al otro
+   * lado. Devuelve los ángulos por falange para `Curl.phal`/`thumbPhal`.
+   */
+  fitGrip(dist: (p: THREE.Vector3) => number, touch = 0.006): GripFit {
+    this.scene.updateMatrixWorld(true);
+    const tips = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const phal: (number[] | undefined)[] = [];
+    for (let f = 0; f < 4; f++) {
+      const ch = this.fingers[f];
+      const saved = ch.map((b) => b.quaternion.clone());
+      const ang = fitPhalanges(
+        (a) => { this.poseFinger(ch, a); this.scene.updateMatrixWorld(true); },
+        (k, out) => { this.tipWorlds(ch, tips); return out.copy(tips[k]); },
+        dist, GRIP_MAX_ANG, touch);
+      for (let k = 0; k < 3; k++) ch[k].quaternion.copy(saved[k]);
+      phal.push(ang);
+    }
+    this.scene.updateMatrixWorld(true);
+    // Pulgar: oposición (giro del primer tramo) y cierre de sus falanges; el mayor giro que rodea sin entrar
+    const tTips = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const savedT = this.thumb.map((t) => t.quaternion.clone());
+    let thumbPhal = [0, 0, 0], thumbTurn = 0, bestScore = Infinity;
+    for (const turn of [1.4, 1.05, 0.7, 0.35, 0]) {
+      this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!).multiply(qz(turn * 0.8 * this.side));
+      this.scene.updateMatrixWorld(true);
+      const ang = fitPhalanges(
+        (a) => {
+          this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx(a[0]));
+          this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(a[1]));
+          this.scene.updateMatrixWorld(true);
+        },
+        (k, out) => { this.thumbTips(tTips); return out.copy(tTips[k + 1]); },
+        dist, GRIP_THUMB_MAX.slice(1, 3), touch);
+      this.thumbTips(tTips);
+      let dMax = -Infinity, dMin = Infinity;
+      for (const t of [tTips[1], tTips[2]]) { const d = dist(t); dMax = Math.max(dMax, d); dMin = Math.min(dMin, d); }
+      const score = dMin < -0.002 ? 1 + -dMin : Math.abs(dMax - touch);
+      if (score < bestScore - 1e-6) { bestScore = score; thumbPhal = [turn * 0.8 * this.side, ang[0], ang[1]]; thumbTurn = turn; }
+    }
+    for (let k = 0; k < 3; k++) this.thumb[k].quaternion.copy(savedT[k]);
+    return { phal, thumbPhal, thumbTurn };
+  }
+  /** Puntas de las falanges del pulgar (cabezas de los huesos y punta extrapolada de la distal). */
+  private thumbTips(out: THREE.Vector3[]) {
+    this.thumb[1].getWorldPosition(out[0]); this.thumb[2].getWorldPosition(out[1]);
+    const dir = out[1].clone().sub(out[0]), len = dir.length() || 0.02;
+    out[2].copy(out[1]).addScaledVector(dir.normalize(), len * 0.79);
+    return out;
+  }
+}
+
+const qx = (a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
+const qz = (a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
+
+/** Brazo v2: esqueleto del GLB con IK de dos huesos real, límite de muñeca y `fore_twist` al 50 % del giro. */
+class ArmV2 {
+  readonly hand: HandV2;
+  private readonly scene: THREE.Object3D;
+  private readonly b: Record<string, THREE.Bone> = {};
+  private readonly rootRestQ = new THREE.Quaternion();
+  private readonly handRestQ = new THREE.Quaternion();
+  private readonly twistRestQ = new THREE.Quaternion();
+  private readonly foreRestP = new THREE.Vector3();
+  private readonly twistRestP = new THREE.Vector3();
+  private readonly handRestP = new THREE.Vector3();
+  private first = true;
+  constructor(parent: THREE.Object3D, readonly side: 1 | -1, tpl: THREE.Group) {
+    this.scene = skeletonClone(tpl);
+    parent.add(this.scene);
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if ((o as THREE.Bone).isBone) this.b[o.name] = o as THREE.Bone;
+      if (m.isMesh) { m.renderOrder = 9; m.castShadow = false; m.frustumCulled = false; }
+    });
+    // Reposo (espacio del armature) leído del propio GLB: nada de geometría concreta, solo el esqueleto
+    const sceneQ = (o: THREE.Object3D, stop: THREE.Object3D) => {
+      const q = o.quaternion.clone();
+      for (let p = o.parent; p && p !== stop; p = p.parent) q.premultiply(p.quaternion);
+      return q;
+    };
+    this.rootRestQ.copy(sceneQ(this.b.root, this.scene));
+    this.handRestQ.copy(sceneQ(this.b.hand, this.scene)); // marco del hueso `hand` en reposo = marco de la mano
+    this.twistRestQ.copy(this.b.fore_twist.quaternion);
+    this.foreRestP.copy(this.b.fore.position);
+    this.twistRestP.copy(this.b.fore_twist.position);
+    this.handRestP.copy(this.b.hand.position);
+    this.hand = new HandV2(this.scene, this.b, side);
+  }
+  dispose() { this.scene.parent?.remove(this.scene); }
+  set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, ads = 0) {
+    const k = this.first ? 1 : Math.min(1, dt * 16);
+    this.first = false;
+    // Posiciones y marcos del brazo (IK real, límite de muñeca, hombro/polo de ADS y zona próxima): `solveArmV2`
+    const s = solveArmV2(shoulder, this.side, p, pole, ads, this.handRestQ);
+    // Muñeca dentro de sus límites; el giro de la mano sobre el eje del antebrazo se reparte 50/50 con `fore_twist`
+    const half = new THREE.Quaternion().setFromAxisAngle(Y, s.ang.twist / 2);
+    const twistWorld = s.W_f.clone().multiply(this.twistRestQ).multiply(half);
+    this.b.root.position.copy(s.shoulder); // hombro anclado a la cámara: su campana (el corte) no gira con el brazo
+    this.b.upper.quaternion.copy(this.rootRestQ).invert().multiply(s.W_u);
+    this.b.fore.quaternion.copy(s.W_u).invert().multiply(s.W_f);
+    this.b.fore_twist.quaternion.copy(this.twistRestQ).multiply(half);
+    this.b.hand.quaternion.copy(twistWorld).invert().multiply(s.W_f.clone().multiply(clampWrist(s.rel)));
+    // Estiramiento ≤ 4 %: las articulaciones se separan lo justo (los huesos no pasan de un 4 %)
+    this.b.fore.position.copy(this.foreRestP).multiplyScalar(s.stretch);
+    this.b.fore_twist.position.copy(this.twistRestP).multiplyScalar(s.stretch);
+    this.b.hand.position.copy(this.handRestP).multiplyScalar(s.stretch);
+    this.b.hand.scale.setScalar(p.handScale ?? 1); // (los puños de ADS la llevan mayor; el esqueleto no se afina)
+    this.hand.setCurl(p, k);
+  }
+}
+
+/** Solución de un brazo v2 para una mano, en el espacio de la cámara. */
+export interface ArmV2Sol {
+  /** Hombro (el de reposo, desplazado por el factor de apuntado). */
+  shoulder: THREE.Vector3;
+  /** Muñeca alcanzada y codo. */
+  wrist: THREE.Vector3; elbow: THREE.Vector3; stretch: number;
+  /** Marco del hueso del antebrazo y del brazo (lo usa el esqueleto para girar sus huesos). */
+  W_f: THREE.Quaternion; W_u: THREE.Quaternion;
+  /** Mano respecto al antebrazo y sus ángulos (flexión, desviación, giro). */
+  rel: THREE.Quaternion; ang: { flex: number; dev: number; twist: number };
+}
+
+/**
+ * Resuelve un brazo v2 para una mano: IK de dos huesos real, límite de muñeca (lo que sobra lo absorbe el codo girando
+ * sobre el eje hombro-muñeca) y, con el factor de apuntado `ads` (0..1), el hombro baja y se abre y el polo del codo
+ * pasa al espacio de la cámara. Si el antebrazo cruza la zona próxima de la cámara dentro del encuadre, el codo se
+ * adelanta hasta `ARM_CLEAR_Z` (encargo 68d: nada del brazo a menos de near + 3 cm). `handRestQ` es el marco del hueso
+ * `hand` en reposo (leído del GLB).
+ */
+export function solveArmV2(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose, pole: THREE.Vector3, ads: number, handRestQ: THREE.Quaternion): ArmV2Sol {
+  const qHand = p.orient; // la orientación de la mano la dicta el agarre actual (GRIPS/handBasis)
+  const a = THREE.MathUtils.clamp(ads, 0, 1), sx = -side; // (sx = 1 en la izquierda: los datos de ADS son los del hombro izquierdo; el derecho va en espejo)
+  const shoulder = shoulderIn.clone().addScaledVector(ARM_V2.adsShoulderL, a * sx);
+  // Muñeca: mismo ancla que v1 — la mano sigue a sus puntos del arma (recarga, inspección, ADS)
+  const wristTarget = p.pos.clone().add(new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(qHand));
+  // Polo del codo por mano: abajo-afuera (en el marco de la mano), sigue la orientación del arma; al apuntar se va
+  // al espacio de la cámara (abajo y afuera), que no gira con el arma
+  const poleDir = pole.clone().normalize().applyQuaternion(qHand);
+  if (a > 0) poleDir.lerp(new THREE.Vector3(ARM_V2.poleAdsL.x * sx, ARM_V2.poleAdsL.y, ARM_V2.poleAdsL.z), a).normalize();
+  if (poleDir.y > -0.2) poleDir.y = -0.2;
+  poleDir.normalize();
+  // IK de dos huesos real (estiramiento ≤ 4 %; si no llega, la mano llega hasta donde puede y el arma no se mueve)
+  let sol = solveArm2(shoulder, wristTarget, poleDir);
+  const W_hDes = qHand.clone().multiply(handRestQ);
+  const sAxis = sol.wrist.clone().sub(shoulder).normalize();
+  /** Marcos del brazo y del antebrazo para un codo dado y muñeca relativa al antebrazo. */
+  const frames = (elbow: THREE.Vector3) => {
+    const u = elbow.clone().sub(shoulder).normalize(), f = sol.wrist.clone().sub(elbow).normalize();
+    let bend = new THREE.Vector3().crossVectors(u, f);
+    if (bend.lengthSq() < 1e-6) bend.crossVectors(poleDir, sAxis);
+    bend.normalize();
+    const W_f = boneFrame(bend, f), W_u = boneFrame(bend, u);
+    const rel = W_f.clone().invert().multiply(W_hDes);
+    return { W_f, W_u, rel, ang: wristAngles(rel) };
+  };
+  let fr = frames(sol.elbow);
+  /** Zona próxima (encargo 68d): el codo salía por detrás de la cámara y la manga pasaba a menos de near + 3 cm
+   *  («brazo gigante»). El codo gira sobre el eje hombro-muñeca hasta su punto más adelantado (longitudes intactas) y,
+   *  si aún cruza esa zona dentro del encuadre, se adelanta hasta la frontera. La muñeca no se mueve: la mano sigue en el arma. */
+  const forwardElbow = () => {
+    const D = sol.wrist.distanceTo(shoulder);
+    if (D < 1e-6) return sol.elbow;
+    const d = sol.wrist.clone().sub(shoulder).divideScalar(D);
+    const a = ARM_V2_LENGTHS.upper * sol.stretch, b = ARM_V2_LENGTHS.fore * sol.stretch;
+    const m = (a * a - b * b + D * D) / (2 * D), h2 = a * a - m * m;
+    if (h2 <= 1e-8) return sol.elbow;
+    const f = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z);
+    if (f.lengthSq() < 1e-6) return sol.elbow; // (el giro del codo es horizontal: no puede adelantarse más)
+    return shoulder.clone().addScaledVector(d, m).addScaledVector(f.normalize(), -Math.sqrt(h2));
+  };
+  const clearNear = () => {
+    if (sol.elbow.z <= ARM_CLEAR_Z || sol.wrist.z >= ARM_CLEAR_Z) return; // (el antebrazo no cruza la zona próxima)
+    const e = forwardElbow();
+    if (e.z < sol.elbow.z) sol = { ...sol, elbow: e };
+    if (sol.elbow.z > ARM_CLEAR_Z && forearmNearView(sol.elbow, sol.wrist)) sol = { ...sol, elbow: new THREE.Vector3(sol.elbow.x, sol.elbow.y, ARM_CLEAR_Z) };
+    fr = frames(sol.elbow);
+  };
+  clearNear();
+  // Lo que sobra de flexión/desviación lo absorbe el antebrazo/codo: el codo gira alrededor del eje hombro-muñeca
+  if (Math.abs(fr.ang.flex) > WRIST_FLEX + 1e-4 || Math.abs(fr.ang.dev) > WRIST_DEV + 1e-4) {
+    const yH = new THREE.Vector3(0, 1, 0).applyQuaternion(W_hDes);
+    const f = sol.wrist.clone().sub(sol.elbow).normalize();
+    const fAz = f.clone().addScaledVector(sAxis, -f.dot(sAxis));
+    const yAz = yH.addScaledVector(sAxis, -yH.dot(sAxis));
+    if (fAz.lengthSq() > 1e-8 && yAz.lengthSq() > 1e-8) {
+      fAz.normalize(); yAz.normalize();
+      const delta = Math.atan2(new THREE.Vector3().crossVectors(fAz, yAz).dot(sAxis), fAz.dot(yAz));
+      const pole2 = poleDir.clone().applyAxisAngle(sAxis, delta);
+      sol = { ...sol, elbow: solveTwoBone(shoulder, sol.wrist, ARM_V2_LENGTHS.upper * sol.stretch, ARM_V2_LENGTHS.fore * sol.stretch, pole2) };
+      fr = frames(sol.elbow);
+    }
+  }
+  clearNear(); // (el giro del codo por la muñeca pudo devolverlo detrás de la cámara: la zona próxima manda)
+  return { shoulder, wrist: sol.wrist, elbow: sol.elbow, stretch: sol.stretch, ...fr };
 }

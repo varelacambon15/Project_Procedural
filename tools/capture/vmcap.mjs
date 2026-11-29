@@ -23,6 +23,8 @@ const FRAMES = Number(arg("frames", 16)); // (16 o más para evaluar una acción
 const PER = Number(arg("per", 2));
 const OUT = arg("out", "docs/capturas/armas");
 const NAMES = (arg("names", "") || "").split(",").filter(Boolean);
+/** --specs <fichero.json>: especificaciones guardadas (p. ej. sacadas del guardado del usuario), por clase. */
+const SPECS = arg("specs", "") ? JSON.parse((await import("node:fs")).readFileSync(arg("specs", ""), "utf8")) : [];
 const SEEDS = (arg("seeds", "") || "").split(",").filter(Boolean).map((s) => s.split(":")); // clase:semilla
 /** Zona de cada fotograma que se ve en la hoja (fracciones x0,y0,x1,y1): por defecto, donde vive el arma. */
 const CROP = arg("crop", "0.2,0.12,1,1").split(",").map(Number);
@@ -61,6 +63,8 @@ async function boot(page) {
 
 /** Busca armas de una clase: una sin accesorios (común) y otras con accesorios/óptica, o por nombre. */
 async function pickWeapons(page, cls) {
+  const saved = SPECS.filter((w) => w.type === cls);
+  if (saved.length) return saved;
   return page.evaluate(({ cls, per, names, seeds }) => {
     const g = window.__game, out = [];
     for (const [c, s] of seeds) if (c === cls) out.push(g.gen.generate(Number(s), cls));

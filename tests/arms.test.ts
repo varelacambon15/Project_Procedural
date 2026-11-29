@@ -1,0 +1,340 @@
+// Brazos v2 (encargo 67): IK de dos huesos real con estiramiento limitado y límite de muñeca.
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import {
+  ARM_V2,
+  ARM_V2_STRETCH,
+  ARM_V2_LENGTHS,
+  ARM_CLEAR_DEPTH,
+  ARM_CLEAR_Z,
+  ADS_SUPPORT_DROP,
+  GRIP_MAX_ANG,
+  Hand,
+  PALM_HALF,
+  WRIST_DEV,
+  WRIST_FLEX,
+  buildGripFrame,
+  clampWrist,
+  forearmNearView,
+  measureGripSection,
+  sectionDist,
+  solveArm2,
+  solveArmV2,
+  wristAngles,
+  type Curl,
+} from "../src/game/arms";
+import { VM_BACK } from "../src/game/vmfit";
+import { VM_FOV } from "../src/game/anim";
+
+const S = new THREE.Vector3(0.22, -0.4, 0.04); // hombro derecho v2 (espacio de cámara)
+const POLE = new THREE.Vector3(0.55, -0.9, 1).normalize();
+const NAT = ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore; // 0,57 m hasta la muñeca
+
+describe("arms v2: IK de dos huesos (solveArm2)", () => {
+  it("alcanza el objetivo con error < 1 mm cuando está a alcance", () => {
+    const targets = [
+      new THREE.Vector3(0.16, -0.14, -0.35), // empuñadura de pistola
+      new THREE.Vector3(-0.1, -0.25, -0.5), // guardamanos
+      new THREE.Vector3(0.05, -0.3, -0.45),
+      new THREE.Vector3(0.3, -0.2, -0.3),
+      new THREE.Vector3(-0.05, -0.45, -0.3),
+    ];
+    for (const t of targets) {
+      const d = t.distanceTo(S);
+      if (d > NAT) continue;
+      const { wrist, elbow, stretch } = solveArm2(S, t, POLE);
+      expect(stretch).toBe(1);
+      expect(wrist.distanceTo(t)).toBeLessThan(0.001); // la muñeca llega al objetivo
+      expect(elbow.distanceTo(S)).toBeLessThan(0.001 + ARM_V2_LENGTHS.upper); // brazo 0,30 sin estirar
+      expect(Math.abs(elbow.distanceTo(S) - ARM_V2_LENGTHS.upper)).toBeLessThan(0.001);
+      expect(Math.abs(wrist.distanceTo(elbow) - ARM_V2_LENGTHS.fore)).toBeLessThan(0.001);
+    }
+  });
+
+  it("no estira los huesos más de un 4 %", () => {
+    for (const t of [new THREE.Vector3(0.1, -0.2, -0.7), new THREE.Vector3(-0.3, -0.1, -1.2), new THREE.Vector3(0, 0, -3)]) {
+      const { elbow, stretch } = solveArm2(S, t, POLE);
+      expect(stretch).toBeLessThanOrEqual(1 + ARM_V2_STRETCH + 1e-9);
+      expect(elbow.distanceTo(S) / ARM_V2_LENGTHS.upper).toBeLessThanOrEqual(1 + ARM_V2_STRETCH + 1e-9);
+    }
+  });
+
+  it("con el objetivo fuera de alcance la longitud total ≤ 0,57·1,04", () => {
+    for (const t of [new THREE.Vector3(0.1, -0.2, -0.9), new THREE.Vector3(-0.5, -0.2, -1.5), new THREE.Vector3(2, 1, -4)]) {
+      const { wrist, elbow, stretch } = solveArm2(S, t, POLE);
+      expect(stretch).toBe(1 + ARM_V2_STRETCH);
+      expect(wrist.distanceTo(S)).toBeLessThanOrEqual(NAT * (1 + ARM_V2_STRETCH) + 1e-9); // 0,57·1,04
+      expect(wrist.distanceTo(elbow)).toBeLessThanOrEqual(ARM_V2_LENGTHS.fore * (1 + ARM_V2_STRETCH) + 1e-9);
+      // la mano se queda en la dirección del objetivo (llega hasta donde puede)
+      const dir = t.clone().sub(S).normalize();
+      expect(wrist.clone().sub(S).normalize().dot(dir)).toBeGreaterThan(0.999);
+    }
+  });
+});
+
+describe("arms v2: límite de muñeca (clampWrist)", () => {
+  const flexDev = (q: THREE.Quaternion) => wristAngles(q);
+  it("respeta flexión ±55° y desviación ±35°", () => {
+    const big = [
+      new THREE.Euler(2.5, 0, 0),
+      new THREE.Euler(-2.5, 0.4, 0),
+      new THREE.Euler(0, 0, 1.9),
+      new THREE.Euler(2.2, 0.8, -1.7),
+      new THREE.Euler(3.1, -1.2, 2.6),
+    ];
+    for (const e of big) {
+      const q = new THREE.Quaternion().setFromEuler(e);
+      const { flex, dev } = flexDev(clampWrist(q));
+      expect(Math.abs(flex)).toBeLessThanOrEqual(WRIST_FLEX + 1e-6);
+      expect(Math.abs(dev)).toBeLessThanOrEqual(WRIST_DEV + 1e-6);
+    }
+  });
+  it("conserva lo que cabe dentro de los límites y el giro sobre el antebrazo", () => {
+    const inFlex = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(40));
+    expect(Math.abs(flexDev(clampWrist(inFlex)).flex - THREE.MathUtils.degToRad(40))).toBeLessThan(1e-6);
+    const inDev = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(-30));
+    expect(Math.abs(flexDev(clampWrist(inDev)).dev + THREE.MathUtils.degToRad(30))).toBeLessThan(1e-6);
+    const twist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1.2);
+    expect(Math.abs(flexDev(clampWrist(twist)).twist - 1.2)).toBeLessThan(1e-6); // el giro no se limita
+  });
+});
+
+// ---------- Agarre por geometría (encargo 68): la mano rodea la sección real de la malla ----------
+/** Nube de puntos de la superficie de un cilindro de radio `r` y eje Y (como una empuñadura redonda). */
+function cylinderPts(r: number, h = 0.1): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    for (let k = 0; k <= 8; k++) out.push(new THREE.Vector3(Math.cos(a) * r, -h / 2 + (h * k) / 8, Math.sin(a) * r));
+  }
+  return out;
+}
+/** Nube de puntos de la superficie de una caja (sección `w` × `d` en X/Z, eje Y). */
+function boxPts(w: number, d: number, h = 0.1): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (let k = 0; k <= 4; k++) {
+    const y = -h / 2 + (h * k) / 4;
+    for (let i = 0; i <= 8; i++) {
+      const u = -w / 2 + (w * i) / 8, v = -d / 2 + (d * i) / 8;
+      out.push(new THREE.Vector3(u, y, -d / 2), new THREE.Vector3(u, y, d / 2));
+      out.push(new THREE.Vector3(-w / 2, y, v), new THREE.Vector3(w / 2, y, v));
+    }
+  }
+  return out;
+}
+
+/** Pone una mano procedural sobre su anclaje y devuelve la distancia firmada de sus falanges a la sección. */
+function gripHand(pts: THREE.Vector3[], palm: THREE.Vector3) {
+  const section = measureGripSection(pts, new THREE.Vector3(), new THREE.Vector3(0, 1, 0), palm, 0.015);
+  expect(section).not.toBeNull();
+  const s = section!;
+  const frame = buildGripFrame(s, 1);
+  const root = new THREE.Group();
+  const hand = new Hand(root, 1, false);
+  hand.g.position.copy(frame.pos);
+  hand.g.quaternion.copy(frame.orient);
+  root.updateMatrixWorld(true);
+  const fit = hand.fitGrip((p) => sectionDist(s, p));
+  // (aplica el resultado como lo hará `Curl.phal`: la mano ya queda cerrada sobre la sección)
+  hand.set({ pos: frame.pos, orient: frame.orient, curl: { fingers: [1, 1, 1, 1], thumb: 1, phal: fit.phal, thumbPhal: fit.thumbPhal } }, 1);
+  root.updateMatrixWorld(true);
+  const tips: number[][] = [], joints: number[][] = [];
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let f = 0; f < 4; f++) {
+    hand.tipWorlds(f, v);
+    tips.push(v.map((p) => sectionDist(s, p)));
+    joints.push(hand.fingers[f].map((j) => sectionDist(s, j.getWorldPosition(new THREE.Vector3()))));
+  }
+  const thumbTips = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  hand.tipWorlds(0, thumbTips, true);
+  return { fit, tips, joints, thumb: thumbTips.map((p) => sectionDist(s, p)), section: s };
+}
+
+describe("arms v2: agarre por geometría (encargo 68)", () => {
+  it("cilindro Ø 3 cm: las yemas quedan a ≤ 4 mm de la superficie y ninguna falange lo atraviesa", () => {
+    const { tips, joints, fit } = gripHand(cylinderPts(0.015), new THREE.Vector3(0, 0, 1));
+    for (const f of tips) expect(Math.abs(f[2])).toBeLessThanOrEqual(0.004); // la yema (punta de la distal)
+    for (const f of tips) for (const d of f) expect(d).toBeGreaterThan(-0.002); // ni una punta dentro
+    for (const f of joints) for (const d of f) expect(d).toBeGreaterThan(-0.002); // ni una articulación dentro
+    // (cada falange con su ángulo, dentro de los topes)
+    for (const a of fit.phal) if (a) for (let k = 0; k < a.length; k++) expect(a[k]).toBeLessThanOrEqual(GRIP_MAX_ANG[k] + 1e-6);
+  });
+
+  it("caja 3×6 cm: las yemas quedan a ≤ 4 mm de la superficie y ninguna falange la atraviesa", () => {
+    const { tips, joints } = gripHand(boxPts(0.03, 0.06), new THREE.Vector3(1, 0, 0)); // (palma en la cara de 6 cm, dedos alrededor del ancho de 3)
+    for (const f of tips) expect(Math.abs(f[2])).toBeLessThanOrEqual(0.004);
+    for (const f of tips) for (const d of f) expect(d).toBeGreaterThan(-0.002);
+    for (const f of joints) for (const d of f) expect(d).toBeGreaterThan(-0.002);
+  });
+});
+
+// ---------- Encargo 68d: al apuntar, el brazo de apoyo no entra en el cono de la mira ----------
+/** Marco del hueso `hand` en reposo, leído del GLB del brazo (cadena de rotaciones hasta la escena), como hace `ArmV2`. */
+function glbHandRestQ(file: string): THREE.Quaternion {
+  const b = readFileSync(new URL(file, import.meta.url));
+  const len = b.readUInt32LE(12);
+  const json = JSON.parse(b.subarray(20, 20 + len).toString("utf8")) as { nodes: { name: string; rotation?: number[]; children?: number[] }[] };
+  const parent = new Map<number, number>();
+  json.nodes.forEach((n, i) => n.children?.forEach((c) => parent.set(c, i)));
+  const q = (n: { rotation?: number[] }) => new THREE.Quaternion(...((n.rotation ?? [0, 0, 0, 1]) as [number, number, number, number]));
+  let o = json.nodes.findIndex((n) => n.name === "hand");
+  expect(o).toBeGreaterThanOrEqual(0);
+  const out = q(json.nodes[o]);
+  for (let p = parent.get(o); p !== undefined; p = parent.get(o)) { out.premultiply(q(json.nodes[p])); o = p; }
+  return out;
+}
+/** Cámara del viewmodel (como main.ts): FOV propio, retrasada `VM_BACK`, plano cercano 0,02. */
+const TAN_VM = Math.tan(THREE.MathUtils.degToRad(VM_FOV / 2));
+/** Distancia al centro de pantalla de un punto (espacio de la cámara) en fracciones del ALTO, y su profundidad. */
+function screenDist(p: THREE.Vector3, aspect: number): { d: number; depth: number } {
+  const depth = VM_BACK - p.z;
+  return { depth, d: Math.hypot(p.x / (depth * TAN_VM * aspect) / 2, p.y / (depth * TAN_VM) / 2) };
+}
+/** Marco del arma al apuntar (espacio de la cámara): +X boca → −Z, +Y arriba → +Y, +Z derecha → +X. */
+const Q_ADS = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+/** Superficie de una barra a lo largo de X (sección `h` en Y × `w` en Z), centrada en (`cx`, `cy`, 0). */
+function barPts(len: number, h: number, w: number, cx: number, cy: number): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (let k = 0; k <= 4; k++) for (let i = 0; i <= 8; i++) {
+    const x = cx - len / 2 + (len * k) / 4, u = -w / 2 + (w * i) / 8, v = -h / 2 + (h * i) / 8;
+    out.push(new THREE.Vector3(x, cy + v, -w / 2), new THREE.Vector3(x, cy + v, w / 2), new THREE.Vector3(x, cy - h / 2, u), new THREE.Vector3(x, cy + h / 2, u));
+  }
+  return out;
+}
+/**
+ * Poses ADS medidas en el juego (sonda del 68d): dónde queda el punto de agarre de la mano izquierda en el espacio de la
+ * cámara y la sección real que rodea (caja en el espacio del arma: anchura `w` en Z, alto `h` en Y, centro `dy` sobre el
+ * punto), con la pista de palma del anclaje que usó el juego.
+ */
+const ADS_SCENES: Record<string, { at: THREE.Vector3; cam: THREE.Vector3; w: number; h: number; dy: number; palm: THREE.Vector3 }> = {
+  // MAC-55-C s17: agarre 5 cm detrás del guardamanos, sobre el cajón (el anclaje más cercano es el del cerrojo)
+  escopeta: { at: new THREE.Vector3(-0.024, 0.031, 0), cam: new THREE.Vector3(0, -0.052, -0.084), w: 0.05, h: 0.09, dy: -0.015, palm: new THREE.Vector3(0, 0.333, -0.943) },
+  // 799A s38: sobre el guardamanos
+  lmg: { at: new THREE.Vector3(0.077, 0.038, 0), cam: new THREE.Vector3(0, -0.137, -0.148), w: 0.055, h: 0.06, dy: 0.02, palm: new THREE.Vector3(0, 0.061, -0.998) },
+};
+const CURL: Curl["fingers"] = [1.3, 1.3, 1.3, 1.3];
+/** Mano izquierda de apoyo en ADS (como gun.ts/geoJob: sección dinámica, dedos por encima, giro de 90° hacia abajo y
+ *  retirada `ADS_SUPPORT_DROP` hacia abajo) → brazo v2 resuelto. */
+function adsLeftArm(sc: (typeof ADS_SCENES)[string]) {
+  const section = measureGripSection(barPts(0.04, sc.h, sc.w, sc.at.x, sc.at.y + sc.dy), sc.at, new THREE.Vector3(1, 0, 0), sc.palm, 0.015, 0.06);
+  expect(section).not.toBeNull();
+  const frame = buildGripFrame(section!, -1, PALM_HALF, true, Math.PI / 2);
+  const t = sc.cam.clone().sub(sc.at.clone().applyQuaternion(Q_ADS)); // el punto de agarre cae donde lo midió el juego
+  const pos = frame.pos.clone().applyQuaternion(Q_ADS).add(t).add(new THREE.Vector3(0, -ADS_SUPPORT_DROP, 0));
+  const orient = Q_ADS.clone().multiply(frame.orient);
+  const sol = solveArmV2(ARM_V2.shoulderL, -1, { pos, orient, curl: { fingers: CURL, thumb: 0.4 } }, ARM_V2.poleL, 1, glbHandRestQ("../assets/equipo3d/brazo_v2_L.glb"));
+  const fore = Array.from({ length: 13 }, (_, i) => sol.elbow.clone().lerp(sol.wrist, i / 12));
+  return { sol, fore, hand: pos };
+}
+
+describe("arms v2: al apuntar el brazo de apoyo no entra en el cono de la mira (encargo 68d)", () => {
+  for (const [nombre, sc] of Object.entries(ADS_SCENES)) {
+    it(`${nombre}: en ADS ni la palma ni ningún punto del antebrazo izquierdo proyectan a menos del 12 % del alto del centro (960×470 y 1280×720)`, () => {
+      const { fore, hand } = adsLeftArm(sc);
+      for (const aspect of [960 / 470, 1280 / 720]) for (const p of [...fore, hand]) {
+        expect(p.z, "el antebrazo queda delante de la cámara").toBeLessThan(VM_BACK);
+        expect(screenDist(p, aspect).d, `punto ${p.toArray().map((x) => x.toFixed(3))}`).toBeGreaterThanOrEqual(0.12);
+      }
+      // (la mano de apoyo baja con el apuntado: en el costado del arma, a 8 cm de la cámara, tapaba la mira)
+      expect(hand.y).toBeLessThan(sc.cam.y - 0.02);
+    });
+    it(`${nombre}: nada del antebrazo queda a menos de near + 3 cm de la cámara del viewmodel`, () => {
+      const { sol, fore } = adsLeftArm(sc);
+      for (const p of fore) expect(VM_BACK - p.z).toBeGreaterThanOrEqual(ARM_CLEAR_DEPTH);
+      expect(forearmNearView(sol.elbow, sol.wrist)).toBe(false);
+      // (el hombro baja y se abre al apuntar: el codo, por debajo de la pantalla)
+      expect(sol.shoulder.distanceTo(ARM_V2.shoulderL.clone().add(ARM_V2.adsShoulderL))).toBeLessThan(1e-9);
+      expect(screenDist(sol.elbow, 960 / 470).d).toBeGreaterThanOrEqual(0.12);
+    });
+  }
+
+  it("sin apuntar (ads 0) el hombro y el polo no cambian: la pose de cadera es la de siempre", () => {
+    const sc = ADS_SCENES.escopeta;
+    const p = { pos: sc.cam.clone(), orient: Q_ADS.clone(), curl: { fingers: CURL, thumb: 0.4 } };
+    const rest = glbHandRestQ("../assets/equipo3d/brazo_v2_L.glb");
+    const hip = solveArmV2(ARM_V2.shoulderL, -1, p, ARM_V2.poleL, 0, rest), ads = solveArmV2(ARM_V2.shoulderL, -1, p, ARM_V2.poleL, 1, rest);
+    expect(hip.shoulder.equals(ARM_V2.shoulderL)).toBe(true);
+    expect(ads.shoulder.equals(ARM_V2.shoulderL.clone().add(ARM_V2.adsShoulderL))).toBe(true);
+    expect(hip.wrist.distanceTo(ads.wrist)).toBeLessThan(1e-9); // la muñeca es la de la mano: no se mueve
+  });
+
+  it("zona próxima: un antebrazo que cruza delante de la cámara dentro del encuadre echa el codo hacia delante (≥ near + 3 cm)", () => {
+    // Mano colgando de la muñeca en el centro de la pantalla a 8 cm (el ADS de la escopeta antes del encargo): el codo
+    // salía por detrás de la cámara y la manga llenaba la mitad del cuadro
+    const x = new THREE.Vector3(0, 0, -1), y = new THREE.Vector3(-0.94, 0.33, 0), z = new THREE.Vector3(0.33, 0.94, 0);
+    const p = { pos: new THREE.Vector3(-0.02, -0.006, -0.083), orient: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)), curl: { fingers: CURL, thumb: 0.4 } };
+    const sol = solveArmV2(ARM_V2.shoulderL, -1, p, ARM_V2.poleL, 0, glbHandRestQ("../assets/equipo3d/brazo_v2_L.glb"));
+    expect(sol.elbow.z).toBeLessThanOrEqual(ARM_CLEAR_Z + 1e-12);
+    for (let i = 0; i <= 12; i++) { const q = sol.elbow.clone().lerp(sol.wrist, i / 12); expect(VM_BACK - q.z).toBeGreaterThanOrEqual(ARM_CLEAR_DEPTH); }
+    expect(forearmNearView(sol.elbow, sol.wrist)).toBe(false);
+    // (la muñeca no se mueve: la mano sigue en el arma; solo cambia el codo)
+    const w = p.pos.clone().add(new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(p.orient));
+    expect(sol.wrist.distanceTo(w)).toBeLessThan(0.001);
+  });
+
+  it("zona próxima: tras resolver, ningún antebrazo (izquierdo ni derecho, apuntando o no) cruza delante de la cámara a menos de near + 3 cm", () => {
+    const poses = [
+      { pos: new THREE.Vector3(0.16, -0.14, -0.35), orient: new THREE.Quaternion() }, // empuñadura de pistola
+      { pos: new THREE.Vector3(-0.1, -0.25, -0.5), orient: new THREE.Quaternion() },   // guardamanos
+      { pos: new THREE.Vector3(0.2, -0.2, -0.12), orient: new THREE.Quaternion() },    // mano pegada a la cámara, abajo a la derecha
+      { pos: new THREE.Vector3(-0.02, 0.0, -0.09), orient: new THREE.Quaternion() },   // mano pegada, en el centro
+      { pos: new THREE.Vector3(-0.17, 0.035, -0.2), orient: new THREE.Quaternion() },  // gesto del casco
+      { pos: new THREE.Vector3(0.152, -0.103, -0.137), orient: new THREE.Quaternion() }, // empuñadura en cadera (el codo salía por detrás)
+    ];
+    for (const side of [1, -1] as const) {
+      const rest = glbHandRestQ(side < 0 ? "../assets/equipo3d/brazo_v2_L.glb" : "../assets/equipo3d/brazo_v2_R.glb");
+      for (const ads of [0, 0.5, 1]) for (const q of poses) {
+        const sol = solveArmV2(side < 0 ? ARM_V2.shoulderL : ARM_V2.shoulderR, side, { ...q, curl: { fingers: CURL, thumb: 0.4 } }, side < 0 ? ARM_V2.poleL : ARM_V2.poleR, ads, rest);
+        const tag = `lado ${side} ads ${ads} pos ${q.pos.toArray()}`;
+        expect(forearmNearView(sol.elbow, sol.wrist), tag).toBe(false);
+        for (let i = 0; i <= 12; i++) { const p = sol.elbow.clone().lerp(sol.wrist, i / 12); if (p.z < VM_BACK) expect(VM_BACK - p.z, `${tag} punto ${p.toArray().map((x) => x.toFixed(3))}`).toBeGreaterThanOrEqual(ARM_CLEAR_DEPTH - 1e-6); }
+        expect(Number.isFinite(sol.elbow.x + sol.elbow.y + sol.elbow.z + sol.wrist.x)).toBe(true);
+        // (el codo no se estira ni se encoge: huesos con su longitud, ± el estiramiento del IK)
+        const a = sol.elbow.distanceTo(sol.shoulder) / ARM_V2_LENGTHS.upper, b = sol.elbow.distanceTo(sol.wrist) / ARM_V2_LENGTHS.fore;
+        expect(Math.abs(a - sol.stretch), tag).toBeLessThan(1e-6); expect(Math.abs(b - sol.stretch), tag).toBeLessThan(1e-6);
+      }
+    }
+  });
+});
+
+describe("arms v2: marco de la mano de apoyo (encargo 68d)", () => {
+  /** Guardamanos: barra horizontal (eje X = boca) de 3 × 5 cm; la palma, en su costado izquierdo (−Z). */
+  const bar = () => measureGripSection(barPts(0.04, 0.05, 0.03, 0, 0), new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0.06, -1), 0.015, 0.06)!;
+  const axes = (o: THREE.Quaternion) => ({ wrist: new THREE.Vector3(0, 0, 1).applyQuaternion(o), back: new THREE.Vector3(0, 1, 0).applyQuaternion(o), thumb: new THREE.Vector3(1, 0, 0).applyQuaternion(o) });
+  it("sin `fingersUp` la muñeca miraba hacia arriba (la mano colgaba del guardamanos); con él, los dedos por encima y la muñeca hacia abajo", () => {
+    const s = bar();
+    expect(axes(buildGripFrame(s, -1).orient).wrist.y).toBeGreaterThan(0.9);
+    const f = buildGripFrame(s, -1, PALM_HALF, true);
+    const a = axes(f.orient);
+    expect(a.wrist.y).toBeLessThan(-0.9);     // muñeca hacia abajo → el antebrazo llega desde abajo
+    expect(a.back.z).toBeLessThan(-0.9);      // el dorso sigue mirando hacia fuera: la palma, en la misma cara
+    expect(f.pos.z).toBeLessThan(-0.015);     // el centro de la palma, a la izquierda del guardamanos
+    expect(Math.abs(f.pos.z - (-0.015 - PALM_HALF))).toBeLessThan(0.002); // a ras (holgura de 1 mm)
+  });
+  it("con `turn` la mano gira sobre el agarre hacia abajo y lo coge por debajo, sin saltos y con el marco ortonormal", () => {
+    const s = bar();
+    const under = buildGripFrame(s, -1, PALM_HALF, true, Math.PI / 2), a = axes(under.orient);
+    expect(a.back.y).toBeLessThan(-0.95);     // el dorso mira al suelo: la palma, bajo el guardamanos
+    expect(Math.abs(a.wrist.y)).toBeLessThan(0.1); // muñeca horizontal: nunca hacia arriba
+    expect(under.pos.y).toBeLessThan(-0.025); // bajo el guardamanos
+    expect(Math.abs(under.pos.y - (-0.025 - PALM_HALF))).toBeLessThan(0.002);
+    const m = new THREE.Matrix4().makeBasis(a.thumb, a.back, a.wrist);
+    expect(m.determinant()).toBeCloseTo(1, 9);
+    // Continuo: entre pasos de 0,3 rad la mano gira < 0,35 rad (ningún volteo de 180° al pasar por abajo)
+    let prev = buildGripFrame(s, -1, PALM_HALF, true, 0).orient;
+    for (let t = 0.3; t <= Math.PI / 2 + 1e-9; t += 0.3) {
+      const q = buildGripFrame(s, -1, PALM_HALF, true, t).orient;
+      expect(prev.angleTo(q)).toBeLessThan(0.35);
+      prev = q;
+    }
+  });
+  it("el giro no altera la mano derecha de la empuñadura ni los agarres verticales (sin `fingersUp`, `turn` 0)", () => {
+    const s = measureGripSection(cylinderPts(0.015), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), 0.015)!;
+    const a = buildGripFrame(s, 1), b = buildGripFrame(s, 1, PALM_HALF, true);
+    expect(a.orient.angleTo(b.orient)).toBeLessThan(1e-9); // (fingersUp solo actúa si la muñeca mirara arriba)
+    const v = measureGripSection(barPts(0.04, 0.04, 0.03, 0, 0), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), 0.015, 0.06)!;
+    const c = buildGripFrame(v, -1, PALM_HALF, true);
+    expect(axes(c.orient).wrist.y).toBeLessThan(0.1); // empuñadura vertical: la muñeca va hacia la culata, no arriba
+  });
+});

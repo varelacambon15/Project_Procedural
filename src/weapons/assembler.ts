@@ -467,12 +467,16 @@ export class WeaponAssembler {
         const d = (railTop.y + ironSet.riser.min + ironSet.rear.h) - (railFront.y + ironSet.riser.min + ironSet.front.h);
         return d > 0 ? [ironSet.riser.min, Math.min(0.1, ironSet.riser.min + d)] : [Math.min(0.1, ironSet.riser.min - d), ironSet.riser.min];
       })();
-      // Si el cajón o la culata asoman por encima de la línea de mira justo detrás del alza (donde va el ojo), se suben
-      // los dos alzadores lo mismo (la línea sigue paralela al cañón): si no, al apuntar el ojo quedaba dentro del arma
+      // Si el cajón, la culata o una tapa asoman por encima de la línea de mira en el tramo que va del ojo a la boca, al
+      // apuntar tapan la vista (nota del usuario: la tapa del cajón de la 799A ocupaba media pantalla): se suben los dos
+      // alzadores lo mismo (la línea sigue paralela al cañón) hasta dejar la línea 4 mm por encima de lo más alto de esa
+      // franja. Antes solo se miraban 22 cm detrás del alza —donde va el ojo—; las tapas, asas y visores de delante
+      // quedaban fuera y podían tapar el punto de mira.
       {
-        const x1 = railTop.x + ironSet.rear.lens[0], x0 = x1 - 0.22; let top = -Infinity; const v = new THREE.Vector3(); // (hasta 22 cm detrás: cajones altos en bullpups)
+        const xr = railTop.x + ironSet.rear.lens[0], x0 = xr - 0.22, x1 = Math.max(xr, muzzle?.x ?? xr);
+        let top = -Infinity; const v = new THREE.Vector3(); // (22 cm detrás: cajones altos en bullpups)
         group.updateMatrixWorld(true);
-        for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle") p.object.traverse((o) => {
+        for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle" && p.role !== "magazine") p.object.traverse((o) => {
           const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position;
           for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; }
         });
@@ -754,6 +758,7 @@ export class WeaponAssembler {
     // Sin ninguna mira (pistolas, revólveres y armas cuyo modelo no trae alza): se apunta por el lomo, como con las
     // miras integradas de una pistola: alza en la parte trasera de la corredera/cajón y punto cerca de la boca; la línea
     // de mira pasa por lo más alto del lomo delantero. Antes se apuntaba «estilo Black» (arma a un lado, sin alinear).
+    let bodyLine = false; // (la línea no sale de unas miras del modelo sino del lomo: ver el ajuste de más abajo)
     if (!spec.optic && ironRearX === null && sight !== null && !ownSight) {
       // (miras propias del modelo como piezas —pistolas procedurales—: se apunta por ellas, el ojo detrás de la trasera)
       group.updateMatrixWorld(true);
@@ -761,7 +766,7 @@ export class WeaponAssembler {
       if (own.length) { const ob = new THREE.Box3(); for (const p of own) ob.expandByObject(p.object); if (!ob.isEmpty() && ob.max.x - ob.min.x > 0.04) { ironRearX = ob.min.x; sight = ob.max.y - 0.0015; } }
       // (pistolas modulares: traen la altura de sus miras pero no la posición del alza: va en la parte trasera)
       // (y armas largas generadas por código con su altura de mira pero sin alza: el alza a un tercio del cajón)
-      if (ironRearX === null) { const hg = spec.type === "pistol" || spec.type === "revolver"; const bb = new THREE.Box3(); for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle" && p.role !== "stock") bb.union(new THREE.Box3().setFromObject(p.object)); if (!bb.isEmpty()) ironRearX = bb.min.x + (bb.max.x - bb.min.x) * (hg ? 0.12 : 0.35); }
+      if (ironRearX === null) { const hg = spec.type === "pistol" || spec.type === "revolver"; const bb = new THREE.Box3(); for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle" && p.role !== "stock") bb.union(new THREE.Box3().setFromObject(p.object)); if (!bb.isEmpty()) { ironRearX = bb.min.x + (bb.max.x - bb.min.x) * (hg ? 0.12 : 0.35); bodyLine = true; } }
     }
     if (!spec.optic && ironRearX === null && sight === null) {
       group.updateMatrixWorld(true);
@@ -771,15 +776,23 @@ export class WeaponAssembler {
         const topAt = (x0: number, x1: number) => { let top = -Infinity; for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle" && p.role !== "stock") p.object.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x >= x0 && v.x <= x1 && Math.abs(v.z) < 0.015 && v.y > top) top = v.y; } }); return top; };
         const handgun = spec.type === "pistol" || spec.type === "revolver";
         const xr = bb.min.x + L * (handgun ? 0.12 : 0.35), yf = topAt(bb.max.x - L * 0.2, bb.max.x - L * 0.02), yr = topAt(xr - L * 0.06, xr + L * 0.06);
-        if (Number.isFinite(yf) && Number.isFinite(yr)) { sight = Math.max(yf, Math.min(yr, yf + 0.012)) + 0.001; ironRearX = xr; }
+        if (Number.isFinite(yf) && Number.isFinite(yr)) { sight = Math.max(yf, Math.min(yr, yf + 0.012)) + 0.001; ironRearX = xr; bodyLine = true; }
       }
     }
-    // (líneas de mira deducidas: si el cajón asoma por encima justo detrás del alza, donde va el ojo, la línea sube; si
-    // no, al apuntar el ojo quedaba dentro del arma —p. ej. la M60—)
+    // (Si una pieza asoma por encima de la línea entre el ojo y la boca —el cajón justo detrás del alza, pero también
+    //  tapas y asas de delante—, al apuntar tapa la vista. En las líneas deducidas del lomo se sube por encima de lo más
+    //  alto de TODA la franja; con miras propias del modelo solo se mira el tramo detrás del alza, donde va el ojo, para
+    //  no desalinear esas miras.)
+    //  Margen: 11 mm en las líneas del lomo (el círculo de mira mide ~11 mm a la distancia del ojo: con 4 mm la tapa del
+    //  cajón seguía dentro —nota del usuario, 799A—); 4 mm si hay miras propias. En armas cortas y escopetas no se toca
+    //  (nota del usuario: las cortas llevan la mira en la corredera y en las escopetas el apuntado se queda como está).
     if (!spec.optic && ironRearX !== null && sight !== null && !ownSight) {
-      group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity; const x1 = ironRearX, x0 = x1 - 0.2;
+      const lift = bodyLine && !handgunT && spec.type !== "shotgun";
+      const margin = lift ? 0.011 : 0.004;
+      group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity;
+      const x0 = ironRearX - 0.2, x1 = lift ? Math.max(ironRearX, muzzle?.x ?? box.max.x) : ironRearX;
       for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle" && p.role !== "magazine") p.object.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; } });
-      if (Number.isFinite(top) && top + 0.004 > sight) sight = top + 0.004;
+      if (Number.isFinite(top) && top + margin > sight) sight = top + margin;
     }
     // Miras de hierro: la línea de mira pasa por la punta del punto de mira (la pieza de mira más adelantada), que es la
     // que marca el blanco; si el alza y el punto no están a la misma altura, manda el punto (hasta 2,5 cm de diferencia)
