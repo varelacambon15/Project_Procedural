@@ -40,3 +40,43 @@ describe("reclasificación de equipamiento a granadas", () => {
     }
   });
 });
+
+// Encargo 82b: los saves anteriores a la marca `bossGuaranteed` (encargo 82) cargan, pero al morir en Incursión la
+// legendaria del jefe se habría borrado de la mochila. La migración protege de forma conservadora TODAS las
+// legendarias de esos saves: no se pueden distinguir de las garantizadas de jefe.
+describe("migración de legendarias sin marca (encargo 82b)", () => {
+  const spec = (rid: string) => ({ type: "rifle", parts: [{ role: "body" }], rarity: { id: rid }, stats: {}, paint: {}, name: "Prueba" });
+
+  it("un save anterior a la marca protege sus legendarias al cargar y no toca el resto", () => {
+    const old = {
+      version: 3, savedAt: "", name: "Sin marca", playSeconds: 1, credits: 0,
+      weapons: [
+        { spec: spec("legendaria"), ammo: 1, area: "pack", index: 0 },
+        { spec: spec("epica"), ammo: 1, area: "storage", index: 1 },
+      ],
+      active: 0, bank: [], shop: { spent: 0, history: [] }, settings: {}, lang: "es", pixelLevel: 64,
+    };
+    const r = parseSave(JSON.stringify(old));
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.data.version).toBe(SAVE_VERSION);
+    const marked = (r.data.weapons[0].spec as { bossGuaranteed?: boolean }).bossGuaranteed;
+    expect(marked).toBe(true);
+    expect((r.data.weapons[1].spec as { bossGuaranteed?: boolean }).bossGuaranteed).toBeUndefined();
+  });
+
+  it("un save ya marcado conserva su marca tal cual (no se re-migra)", () => {
+    const cur = {
+      version: SAVE_VERSION, savedAt: "", name: "Marcada", playSeconds: 1, credits: 0,
+      weapons: [
+        { spec: { ...spec("legendaria"), bossGuaranteed: true }, ammo: 1, area: "pack", index: 0 },
+        { spec: spec("legendaria"), ammo: 1, area: "pack", index: 1 },
+      ],
+      active: 0, bank: [], shop: { spent: 0, history: [] }, settings: {}, lang: "es", pixelLevel: 64,
+    };
+    const r = parseSave(JSON.stringify(cur));
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    const marked = (w: { spec: unknown }) => (w.spec as { bossGuaranteed?: boolean }).bossGuaranteed;
+    expect(marked(r.data.weapons[0])).toBe(true);
+    expect(marked(r.data.weapons[1])).toBeUndefined(); // en v4 la marca es exacta: una legendaria normal no se protege
+  });
+});

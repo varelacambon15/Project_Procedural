@@ -9,7 +9,7 @@ import type { SaveStorage } from "./storage";
 import { GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import type { GadgetSpec } from "./gadgets";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SLOTS = ["slot1", "slot2", "slot3"] as const;
 export const AUTO = "auto";
 export type SlotId = (typeof SLOTS)[number] | typeof AUTO;
@@ -88,6 +88,20 @@ const MIGRATIONS: Record<number, (d: Raw) => Raw> = {
     let grenadeActive = typeof d.grenadeActive === "number" ? d.grenadeActive : -1;
     if (movedActive && grenadeActive < 0) grenadeActive = grenades.indexOf(movedActive);
     return { ...d, version: 3, gadgets: kept, grenades, gadgetActive, grenadeActive };
+  },
+  /**
+   * v3: las legendarias garantizadas de jefe de campaña se marcan en la spec (`bossGuaranteed`) para sobrevivir a
+   * una muerte en zona de tensión (encargo 82). Las partidas anteriores no llevan la marca y no se pueden distinguir
+   * de las del jefe: por conservadorismo se protegen TODAS sus legendarias (encargo 82b).
+   */
+  3: (d) => {
+    const weapons = Array.isArray(d.weapons) ? d.weapons : [];
+    for (const w of weapons) {
+      if (!isObj(w) || !isObj(w.spec)) continue;
+      const s = w.spec as Raw;
+      if (isObj(s.rarity) && s.rarity.id === "legendaria") s.bossGuaranteed = true;
+    }
+    return { ...d, version: 4 };
   },
 };
 

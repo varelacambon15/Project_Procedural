@@ -667,7 +667,8 @@ async function boot() {
       try { gen.refresh(spec); } catch { continue; } // estadísticas recalculadas desde las piezas (no se guardan mallas)
       const it = makeItem(spec, Math.min(w.ammo, spec.stats.cargador));
       const list = inv.list(w.area);
-      if (w.index >= 0 && w.index < list.length && !list[w.index]) list[w.index] = it; else inv.add(it);
+      if (w.index >= 0 && w.index < list.length && !list[w.index]) list[w.index] = it;
+      else if (!inv.add(it) && w.area === "storage") { inv.storage.push(it); inv.changed(); } // (almacén desbordado por la legendaria de jefe sin hueco: tampoco se pierde al recargar — encargo 82b)
     }
     inv.bank = d.bank; setAccUid(Math.max(0, ...d.bank.map((a) => a.uid)) + 1);
     inv.credits = d.credits; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
@@ -760,7 +761,9 @@ async function boot() {
   /** Modo de tensión activo. La campaña también usa `raid`, pero NO es zona de tensión (encargo 82). */
   function tensionModeNow(): string { return raid.active && !raid.campaign && !hack.active && !dmode.active ? "raid" : ""; }
   // +50 % de créditos al ganarlos dentro de una zona de tensión (bajas, oleadas y botín de incursión).
-  function earn(n: number) { if (!n) return; inv.credits += tensionCredits(n, tensionModeNow()); creditsHud(); }
+  // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
+  // hayan apagado al cobrar (encargo 82b).
+  function earn(n: number, mode?: string) { if (!n) return; inv.credits += tensionCredits(n, mode ?? tensionModeNow()); creditsHud(); }
   function creditsHud() {
     $("crhud").textContent = `${inv.credits} ${t("unit.cr")}`;
     const risk = $("tensionrisk"), n = tensionRisk(inv);
@@ -948,13 +951,14 @@ async function boot() {
     ];
   }
   let loadFailed = false;
-  /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases. */
-  function withLoading<T>(destination: string, work: () => T): T {
+  /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases.
+   *  `after` (opcional) corre cuando la pantalla ya se ha cerrado: para cosas que deben verse con el mundo destapado. */
+  function withLoading<T>(destination: string, work: () => T, after?: () => void): T {
     loading.start(destination);
     let out: T;
     try { out = work(); }
     catch (e) { void loadFailure(e); return undefined as T; }
-    void loading.complete(loadingPhases()).then((ok) => { if (!ok) void loadFailure(); });
+    void loading.complete(loadingPhases()).then((ok) => { if (!ok) void loadFailure(); else after?.(); });
     return out;
   }
   /** Si algo falla: el error se lee en la pantalla, se limpia el modo a medias y se vuelve al hall (nunca negro). */
@@ -973,7 +977,8 @@ async function boot() {
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveStart: (_i, mod) => { php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); },
+    onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) inv.records.survival = i + 1; // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
+      php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); },
     onWaveEnd: (i, last, reward) => {
       contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
       if ((i + 1) % BOSS_EVERY === 0 && arena.layout) { arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos); toast(t("ui.arenaShift")); } },
@@ -1045,7 +1050,7 @@ async function boot() {
       const D = RAID_DIFF[raidOpt.difficulty], k = raidOpt.rooms / 6;
       const rarity = (D.rarity === "legendaria" && Math.random() < 0.5 ? "epica" : D.rarity) as RarityId;
       if (rarity === "legendaria") session.event("botin-legendario"); const it = makeItem(rollWeapon(rarity));
-      if (!inv.add(it)) { const i = inv.storage.indexOf(null); if (i >= 0) { inv.storage[i] = it; inv.changed(); } }
+      stow(it);
       const cr = Math.round((120 + 12 * inv.progress.level) * D.cr * k * curPerks.fortune); earn(cr);
       gainXp(xpToNext(inv.progress.level) * D.xp * k);
       lootChime(4); toast(t("rd.won", { n: it.spec.name, c: cr })); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
@@ -1171,12 +1176,20 @@ async function boot() {
       return true;
     });
   }
+  /** Coloca un arma ganada: ranuras y mochila primero, luego el almacén; si está TODO lleno entra en el almacén por
+   *  encima del tope (se guarda y se restaura al cargar): la legendaria del jefe nunca se pierde por falta de hueco (encargo 82b). */
+  function stow(it: Item) {
+    if (inv.add(it)) return;
+    const i = inv.storage.indexOf(null);
+    if (i >= 0) inv.storage[i] = it; else inv.storage.push(it);
+    inv.changed();
+  }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), estrellas y desbloqueo. */
   function campaignWin() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
-    if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); if (!inv.add(it)) { const i = inv.storage.indexOf(null); if (i >= 0) { inv.storage[i] = it; inv.changed(); } } loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     lootChime(4); toast(t("cp.won", { c: credits, n: loot }));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
@@ -1192,7 +1205,6 @@ async function boot() {
   }
   function startRaid() {
     withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
-      showTensionWarning(tensionRisk(inv)); // aviso ~4 s tras la carga; no bloquea el control
       session.event("inicio", { modo: "incursion" });
       beginRun("raid");
       mobs.mod = null; php.noRegen = false;
@@ -1201,7 +1213,7 @@ async function boot() {
       mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); waves.stop(); toast(t("rd.go"));
-    });
+    }, () => showTensionWarning(tensionRisk(inv))); // aviso ~4 s cuando la pantalla de carga ya se ha cerrado (encargo 82b)
   }
   // ---------- Defensa del núcleo: construir entre oleadas en las plataformas y aguantar con el núcleo en pie ----------
   const defense = new DefenseFx(scene, {
@@ -1236,7 +1248,8 @@ async function boot() {
       dmode.t -= dt;
       // E lejos de las plataformas: lanzar ya la oleada (con premio por cada segundo adelantado)
       if (f.interact && waveTerm && player.pos.distanceTo(waveTerm.position) < 2 && dmode.t < (dmode.wave ? BUILD_BETWEEN : BUILD_TIME) - 1.5) { const bonus = Math.round(dmode.t * EARLY_BONUS); if (bonus > 0) { dmode.credits += bonus; toast(t("df.early", { c: bonus })); } dmode.t = 0; }
-      if (dmode.t <= 0) { dmode.wave++; dmode.phase = "wave"; dmode.queue = coreWave(dmode.wave, dmode.rnd); dmode.spawnT = 0.5; mobs.index = Math.floor(dmode.wave * 0.8); defense.waveStart(); toast(t("df.wave", { n: dmode.wave })); }
+      if (dmode.t <= 0) { dmode.wave++; if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord al empezar cada oleada: también si sales o cargas sin defenseEnd (encargo 82b)
+        dmode.phase = "wave"; dmode.queue = coreWave(dmode.wave, dmode.rnd); dmode.spawnT = 0.5; mobs.index = Math.floor(dmode.wave * 0.8); defense.waveStart(); toast(t("df.wave", { n: dmode.wave })); }
     } else {
       if (dmode.queue.length) { dmode.spawnT -= dt; if (dmode.spawnT <= 0) { dmode.spawnT = SPAWN_GAP; for (let k = 0; k < 2 && dmode.queue.length; k++) { const room = raid.map!.rooms[1], side = Math.floor(Math.random() * 3), u = (Math.random() - 0.5) * Math.min(room.w * 0.8, 46);
         const ox = RAID_ORIGIN.x + room.cx, oz = RAID_ORIGIN.z + room.cz, hx = Math.min(room.w / 2 - 2, 26), hz = Math.min(room.d / 2 - 2, 26); /* (en la arena grande aparecen a ~26 m del núcleo: llegan antes) */ const pos = side === 0 ? new THREE.Vector3(ox + u, 0, oz + hz) : side === 1 ? new THREE.Vector3(ox + hx, 0, oz + u) : new THREE.Vector3(ox - hx, 0, oz + u);
@@ -1275,7 +1288,7 @@ async function boot() {
   function defenseEnd() {
     if (!dmode.active) return; dmode.active = false; mobs.core = null;
     if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord: mejores oleadas superadas
-    const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr);
+    const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr, ""); // (modo explícito: la recompensa de Defensa nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
     toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
   }
@@ -1336,7 +1349,7 @@ async function boot() {
     if (run) run.result = extracted ? "extracted" : "lost";
     const pay = Math.round(hack.data * (extracted ? 1 : 1 - DEATH_LOSS));
     hack.active = false; mobs.mod = null; php.noRegen = false; applyPerks();
-    if (pay > 0) earn(pay);
+    if (pay > 0) earn(pay, ""); // (modo explícito: extraer o perder el hack nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(1.5, hack.depth * 0.25));
     toast(t(extracted ? "hk.extracted" : "hk.lost", { n: pay, d: hack.depth }));
     $("raidmenu").hidden = true; returnHub(extracted); resume();
