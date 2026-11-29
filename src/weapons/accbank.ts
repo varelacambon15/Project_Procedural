@@ -35,6 +35,8 @@ export function mountedAcc(w: WeaponSpec, kind: AccKind): string | null {
   if (kind === "optic") return w.optic && w.optic !== w.parts[0].from ? w.optic : null;
   if (kind === "muzzle") return w.muzzle;
   if (kind === "light") return w.tweaks.light?.id || null;
+  // Pieza propia (acc:) bajo el cañón: vive en tweaks.device aunque el arma sea del kit modular
+  if (w.tweaks.device?.id?.startsWith("acc:")) return w.tweaks.device.id;
   if (w.layout === "kit") return w.parts.find((p) => p.role === "device")?.from ?? null;
   return w.tweaks.device?.id || null;
 }
@@ -86,6 +88,11 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
   if (a.kind === "muzzle") return gen.muzzleOptions(w).includes(a.id);
   if (a.kind === "light") return isLight(a.id) && gen.lightPool().some((x) => x.id === a.id);
   if (isLight(a.id)) return false;
+  // Piezas propias bajo el cañón (bípode 77b): su clase lo decide (nunca en armas cortas, que no tienen zona)
+  if (a.id.startsWith("acc:")) {
+    const def = accessory(a.id);
+    return !!def && def.kind === "device" && (!def.for || def.for.includes(w.type));
+  }
   const part = gen.kit.byId.get(a.id); if (!part || part.slot !== "Device") return false;
   if (w.layout === "kit") return fits(gen, w, "device", { uid: 0, role: "device", from: a.id });
   const long = w.type !== "pistol" && w.type !== "revolver"; // la misma regla que el generador
@@ -98,10 +105,26 @@ function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
     w.tweaks = { ...w.tweaks, light: a ? { id: a.id, ...z } : null, lightZone: z };
     gen.refresh(w); return;
   }
-  if (kind === "device" && w.layout !== "kit") {
-    const at = w.tweaks.device?.at ?? w.tweaks.deviceZone!;
-    w.tweaks = { ...w.tweaks, device: a ? { id: a.id, at } : null, deviceZone: at };
-    gen.refresh(w); return;
+  if (kind === "device") {
+    // Pieza propia (acc:, p. ej. el bípode): en tweaks.device en cualquier layout; en el kit modular expulsa antes la pieza del kit que ocupara la zona
+    if (a?.id.startsWith("acc:")) {
+      if (w.layout === "kit") {
+        const i = w.parts.findIndex((p) => p.role === "device");
+        if (i >= 0) { w.parts.splice(i, 1); gen.refresh(w); }
+      }
+      const at = w.tweaks.device?.at ?? w.tweaks.deviceZone ?? ([0, 0] as [number, number]); // (en el kit el ensamblador coloca la pieza en el socket libre: el `at` no se usa)
+      w.tweaks = { ...w.tweaks, device: { id: a.id, at }, deviceZone: at };
+      gen.refresh(w); return;
+    }
+    if (w.layout !== "kit") {
+      const at = w.tweaks.device?.at ?? w.tweaks.deviceZone!;
+      w.tweaks = { ...w.tweaks, device: a ? { id: a.id, at } : null, deviceZone: at };
+      gen.refresh(w); return;
+    }
+    if (w.tweaks.device) w.tweaks = { ...w.tweaks, device: null }; // nunca dos piezas bajo el cañón
+    const part: PartItem | null = a ? { uid: 0, role: "device", from: a.id } : null;
+    swap(gen, w, "device", part);
+    return;
   }
   if (kind === "optic") { w.optic = a?.id ?? null; gen.refresh(w); return; }
   if (kind === "muzzle") { w.muzzle = a?.id ?? null; gen.refresh(w); return; }

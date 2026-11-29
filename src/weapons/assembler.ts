@@ -165,6 +165,38 @@ export class WeaponAssembler {
     return g;
   }
 
+  /**
+   * Pieza de accesorio propia (77a, GLB en assets/weapons/misc/acc): origen en su punto de montaje, con el acabado
+   * común y conservando la jerarquía de nodos (los pivotes mov_* se despliegan después). Null si la pieza no existe
+   * o le falta su GLB: en ese caso el taller no la ofrece y nunca se monta una pieza invisible.
+   */
+  private async accGlb(id: string): Promise<THREE.Group | null> {
+    const def = accessory(id);
+    if (!def?.glb) return null;
+    const key = "acc-glb:" + def.glb;
+    if (!this.cache.has(key)) {
+      // Si el archivo falta o no carga, la pieza no se monta (nunca invisible) y el arma se construye sin ella
+      this.cache.set(key, this.fetchModel(this.baseUrl + "weapons/misc/acc/" + def.glb).catch(() => null as unknown as THREE.Group));
+    }
+    const scene = await this.cache.get(key)!;
+    if (!scene) return null;
+    const clone = scene.clone(true);
+    clone.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true;
+      m.material = Array.isArray(m.material) ? m.material.map(finish) : finish(m.material);
+    });
+    return clone;
+  }
+
+  /** Bípode plegable propio con las patas desplegadas (−90° sobre la Z local de cada pivote mov_pata_*). */
+  private async bipodNode(id: string): Promise<THREE.Group | null> {
+    const g = await this.accGlb(id);
+    if (g) for (const n of ["mov_pata_L", "mov_pata_R"]) { const p = g.getObjectByName(n); if (p) p.rotation.z -= Math.PI / 2; }
+    return g;
+  }
+
   /** Copia las mallas de un rol de un arma (geometría compartida, material propio). */
   private async nodes(entry: AssetEntry, role: PartRole): Promise<THREE.Group> {
     const scene = await this.load(entry);
@@ -239,6 +271,14 @@ export class WeaponAssembler {
       if (spec.tweaks?.pfront) add(buildFront(spec.tweaks.pfront).group, "front", { id: `proc-front-${spec.tweaks.pfront.kind}`, label: "Handguard", pack: "proc" } as AssetEntry, [1.1, 0.2, 0]);
       const kd = spec.tweaks?.device ? this.gen.kit.byId.get(spec.tweaks.device.id) : null;
       if (kd && spec.tweaks?.device) { const dev = await this.kitNode(kd); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(spec.tweaks.device.at[0], spec.tweaks.device.at[1] + 0.002, 0); add(dev, "device", { id: kd.id, label: kitLabel(kd.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
+      else if (spec.tweaks?.device?.id.startsWith("acc:")) {
+        // Bípode propio (77b): en el primer socket Device libre del árbol (sin contar la pieza de dispositivo del kit, si la hubiera)
+        const dev = await this.bipodNode(spec.tweaks.device.id);
+        const free = kitPlacements(this.gen.kit, { ...spec, parts: spec.parts.filter((p) => p.role !== "device") });
+        const host = free.placements.find((pl) => pl.part.sockets.Device?.length);
+        const s = host?.part.sockets.Device![0];
+        if (dev && host && s) { dev.position.set(host.pos[0] + s[0] * host.stretch, host.pos[1] + s[1] + 0.002, host.pos[2] + s[2]); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+      }
       if (mz) { muzzle = v3(mz); muzzleDiameter = spec.type === "shotgun" ? 0.026 : spec.type === "pistol" ? 0.014 : 0.018; }
       if (opticAt && spec.optic && !isKit(spec.optic)) { opticTarget = v3(opticAt); opticLength = spec.type === "pistol" ? 0.05 : 0.1; }
     } else if (spec.layout === "proc-long" && spec.tweaks?.long) {
@@ -250,6 +290,12 @@ export class WeaponAssembler {
       muzzle = built.muzzle.clone(); muzzleDiameter = spec.tweaks.long.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
       sightKit = built.sightY; // (sus miras propias quedan muy cerca del ojo: estas armas apuntan con zoom)
+      // Bípode propio (77b): bajo el guardamanos, en su cara inferior, hacia su punta
+      if (spec.tweaks.device?.id.startsWith("acc:")) {
+        const dev = await this.bipodNode(spec.tweaks.device.id);
+        const fr = built.parts.find((p) => p.role === "front") ?? built.parts.find((p) => p.role === "barrel");
+        if (dev && fr) { const b = new THREE.Box3().setFromObject(fr.object); dev.position.set(b.min.x + (b.max.x - b.min.x) * 0.8, b.min.y + 0.002, 0); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1, 0]); }
+      }
     } else if (spec.layout === "modular-pistol" && spec.tweaks?.pistol) {
       // Pistola modular generada por código: la malla sale del diseño (pistolmesh), pieza a pieza con su rol
       this.gen.ensureDesign(spec); // (partidas antiguas: diseño al formato actual)
@@ -424,6 +470,11 @@ export class WeaponAssembler {
       if (tw2.device) {
         const kp = this.gen.kit.byId.get(tw2.device.id);
         if (kp) { const dev = await this.kitNode(kp); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(tw2.device.at[0], tw2.device.at[1] + 0.002, 0); add(dev, "device", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
+        else {
+          // Bípode propio (77b): mismo ancla bajo el guardamanos que la pieza del kit
+          const dev = await this.bipodNode(tw2.device.id);
+          if (dev) { dev.position.set(tw2.device.at[0], tw2.device.at[1] + 0.002, 0); add(dev, "device", { id: tw2.device.id, label: tw2.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+        }
       }
       // Bípode del pack del usuario: origen en su cara superior, patas desplegadas hacia −Y (tamaño real)
       if (tw2.bipod) {
@@ -556,6 +607,18 @@ export class WeaponAssembler {
         muzzle = muzzle.clone().add(new THREE.Vector3(kp.bounds.max[0] * k, 0, 0));
       }
     } else if (muzAcc && muzzle && !isKit(spec.muzzle)) {
+      // Pieza 77a con GLB propio: origen en su punto de montaje (la boca), escalada al ánima
+      const glb = muzAcc.glb ? await this.accGlb(muzAcc.id) : null;
+      if (glb && muzzle) {
+        const bb = new THREE.Box3().setFromObject(glb);
+        const dia = Math.max(0.001, bb.max.y - bb.min.y);
+        const k = THREE.MathUtils.clamp((muzzleDiameter * (muzAcc.bore ?? 2.2)) / dia, 0.4, 1.4);
+        glb.scale.setScalar(k);
+        glb.position.copy(muzzle).add(new THREE.Vector3(-0.002, 0, 0));
+        group.add(glb);
+        parts.push({ object: glb, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: glb.position.clone() });
+        muzzle = muzzle.clone().add(new THREE.Vector3((bb.max.x - bb.min.x) * k, 0, 0));
+      } else {
       // Dispositivo de boca propio, del diámetro exacto del cañón
       // Revólver clásico: el compensador se dibuja como un contrapeso liso de cañón (sin ranuras modernas)
       const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0);
@@ -563,6 +626,7 @@ export class WeaponAssembler {
       group.add(dev);
       parts.push({ object: dev, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: dev.position.clone() });
       muzzle = muzzle.clone().add(new THREE.Vector3(dl, 0, 0));
+      }
     } else if (spec.muzzle && muzzle && this.gen.byId.has(spec.muzzle)) {
       const accE = get(spec.muzzle);
       const acc = await this.nodes(accE, "muzzle");

@@ -367,12 +367,12 @@ export class WeaponGenerator {
     const type = spec.type, bodyId = spec.parts[0]?.from;
     if (isKit(bodyId)) return kitMuzzleOptions(this.kit, spec);
     if (type === "launcher" || type === "flamethrower" || (bodyId && INTEGRATED_MUZZLE.has(bodyId))) return [];
-    // Revólveres: solo compensador (frenos y apagallamas de fusil quedaban desproporcionados en un cañón corto)
+    // Revólveres: solo compensador y las piezas 77a de revólver (frenos y apagallamas de fusil quedaban desproporcionados en un cañón corto)
     // Bocachas de serie del modelo del pack (supresor de la APB, freno de la QB327…): siempre valen en su propia arma
     const own = serie(this.kit, bodyId ? this.byId.get(bodyId) : undefined, "bocachas");
-    if (type === "revolver") return [...own, "acc:compensator"];
+    if (type === "revolver") return [...own, "acc:compensator", ...ACCESSORIES.filter((a) => a.kind === "muzzle" && a.for?.includes("revolver")).map((a) => a.id)];
     // (escopetas sin supresor: un tubo largo en la boca de una escopeta no quedaba natural)
-    const opts = [...own, ...ACCESSORIES.filter((a) => a.kind === "muzzle" && (!a.quiet || type === "pistol")).map((a) => a.id), ...(type === "shotgun" ? [] : realSuppressors(this.kit, type))];
+    const opts = [...own, ...ACCESSORIES.filter((a) => a.kind === "muzzle" && (!a.quiet || type === "pistol") && (!a.for || a.for.includes(type))).map((a) => a.id), ...(type === "shotgun" ? [] : realSuppressors(this.kit, type))];
     // Pistolas de bolsillo: un supresor largo doblaba su longitud total y la hacía irreconocible (auditoría 22a)
     const pocket = type === "pistol" && /pocket|mini|compact|subcompact/i.test(bodyId ?? "");
     return pocket ? opts.filter((id) => id !== "acc:suppressor-l") : opts;
@@ -1581,6 +1581,8 @@ export function computeStats(spec: WeaponSpec): Stats {
   for (const p of spec.parts) apply(partMods(p.from, p.role));
   if (spec.optic) apply(partMods(spec.optic, "scope"));
   if (spec.muzzle) apply(partMods(spec.muzzle, "muzzle"));
+  // Bajo el cañón solo cuenta para las piezas propias (acc:): las del kit en armas no modulares van en tweaks.device sin stat propia (así estaban)
+  if (spec.tweaks?.device && spec.tweaks.device.id.startsWith("acc:")) apply(partMods(spec.tweaks.device.id, "device"));
   // Variaciones de pieza: guardamanos más largo = más alcance y precisión, menos manejo; culata más larga = más estable
   const tw = spec.tweaks ?? NO_TWEAKS;
   s.alcance *= 1 + (tw.front - 1) * 0.8; s.precision += (tw.front - 1) * 15; s.manejo -= (tw.front - 1) * 15;
