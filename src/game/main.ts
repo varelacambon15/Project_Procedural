@@ -39,7 +39,7 @@ import { ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type Ar
 import { armorObject, fillArmorThumbs } from "./armormodel";
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
-import { LEVELS, finishLevel, isUnlocked, levelIndex, maxStars, migrateCampaign, newCampaign, planLevel, starsOf, totalStars, type CampaignState } from "./campaign";
+import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
 import { CampaignRun } from "./campaignrun";
 import { spawnDummies, DamageNumbers, type Dummy } from "./dummies";
 import { Player } from "./player";
@@ -1043,13 +1043,15 @@ async function boot() {
   /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
   let summaryPending = false;
   const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; };
+  /** «Etapa · Nivel n» a partir del id de un nivel de campaña (para el resumen). */
+  const cpLevelLabel = (id: string) => { const at = levelPos(id); return at ? `${t(`cp.st.e${at.e}`)} · ${t("cp.lvN", { n: at.n })}` : id; };
   function showRunSummary() {
     summaryPending = false;
     const r = run; run = null; if (!r) return;
     const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
     const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
-    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), t(`cp.lv.${r.level}`)) + (r.stars?.length ? row(t("cp.sum.stars"), r.stars.map((x) => `★ ${t(`cp.st.${x}`)}`).join(" · ")) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : row(t("sum.depth"), String(hack.depth));
+    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.stars?.length ? row(t("cp.sum.stars"), r.stars.map((x) => `★ ${t(`cp.st.${x}`)}`).join(" · ")) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
       <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
@@ -1129,40 +1131,42 @@ async function boot() {
     if (summaryPending || state === "raidmenu") return;
     withLoading(t("load.dest.hall"), () => resume());
   }
-  // ---------- Campaña Hack (tarea 3): 5 niveles con cadena de objetivos, estrellas y jefe final ----------
-  /** Empieza un nivel de la campaña (si está desbloqueado). Devuelve si ha empezado. */
+  // ---------- Campaña «Into the ProcNet» (encargo 74): 5 etapas × 5 niveles generados, estrellas y jefe por etapa ----------
+  /** Empieza un nivel de la campaña (si está desbloqueado). Devuelve si ha empezado. La semilla es nueva en cada intento. */
   function startCampaign(id: string, seed = (Math.random() * 2 ** 31) | 0) {
-    return withLoading(t("load.dest.campaign", { n: levelIndex(id) + 1 }), () => {
-      const L = LEVELS.find((l) => l.id === id); if (!L || !isUnlocked(camp, id)) return false;
+    const at = levelPos(id);
+    return withLoading(t("load.dest.campaign", { e: at?.e ?? 0, n: at?.n ?? 0 }), () => {
+      if (!at || !isUnlocked(camp, id)) return false;
+      const L = generateLevel(at.e, at.n, seed); // (los objetivos, las salas y el modificador se sortean en cada intento)
       session.event("inicio", { modo: "campana", nivel: id });
       beginRun("campaign"); if (run) run.level = id;
       const cr = new CampaignRun(L, planLevel(L, seed));
       mobs.mod = L.mod; php.noRegen = L.mod === "noregen";
-      const at = raid.startCampaign(cr, seed);
-      mobs.index = L.difficulty * 5 + levelIndex(id) * 2; // (nivel de los enemigos: sube con cada nivel)
-      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-      php.reset(); waves.stop(); toast(t("cp.start", { n: levelIndex(id) + 1, name: t(`cp.lv.${id}`) }));
+      const spawn = raid.startCampaign(cr, seed);
+      mobs.index = L.difficulty * 5 + (at.e - 1) * 2 + (at.n - 1); // (nivel de los enemigos: sube con cada etapa y cada nivel)
+      player.pos.copy(spawn.pos); player.vel.set(0, 0, 0); player.yaw = spawn.yaw; player.pitch = 0;
+      php.reset(); waves.stop(); toast(t("cp.start", { e: at.e, n: at.n, name: t(`cp.st.e${at.e}`) }));
       if (L.mod) setTimeout(() => { if (raid.campaign && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
       return true;
     });
   }
-  /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; legendaria garantizada del jefe final), estrellas y desbloqueo. */
+  /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), estrellas y desbloqueo. */
   function campaignWin() {
-    const cr = raid.campaign!, id = cr.level.id, res = finishLevel(camp, id, cr.result()); camp = res.state; const R = res.rewards;
+    const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
     if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (!inv.add(it)) { const i = inv.storage.indexOf(null); if (i >= 0) { inv.storage[i] = it; inv.changed(); } } loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
-    gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * levelIndex(id)));
+    gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     lootChime(4); toast(t("cp.won", { c: credits, n: loot }));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
     R.newStars.forEach((x, i) => setTimeout(() => toast(t("cp.star", { s: t(`cp.st.${x}`) })), 1800 + i * 900));
-    if (R.unlocked) setTimeout(() => toast(t("cp.unlocked", { n: levelIndex(R.unlocked!) + 1, name: t(`cp.lv.${R.unlocked}`) })), 2400);
+    if (R.unlocked) { const nx = levelPos(R.unlocked); setTimeout(() => toast(t("cp.unlocked", { n: nx?.n ?? 0, name: t(`cp.st.e${nx?.e ?? 1}`) })), 2400); }
     if (run) { run.result = "won"; run.stars = R.newStars; }
     raidReturnT = 6;
   }
   /** Caída en un nivel de la campaña: cuenta el intento, sin botín. */
   function campaignEnd() {
-    const cr = raid.campaign; if (cr) { cr.failed = true; camp = finishLevel(camp, cr.level.id, cr.result()).state; }
+    const cr = raid.campaign; if (cr) { cr.failed = true; camp = finishLevel(camp, cr.level, cr.result()).state; }
     toast(t("cp.lost")); returnHub(false);
   }
   function startRaid() {
@@ -1320,6 +1324,8 @@ async function boot() {
     if (tg.closest("[data-hkx]")) hackEnd(true);
   });
   let modeMenu: "raid" | "survival" | "defense" | "hack" = "raid";
+  /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
+  let cpStage = 0;
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
   function openRaidMenu(mode: typeof modeMenu = modeMenu) {
     modeMenu = mode;
@@ -1337,25 +1343,40 @@ async function boot() {
       <p class="note">${t("sv.rouletteDesc")}</p><div class="actions"><button type="button" class="btn" data-surv="1" data-go="1" data-nav>${t("sv.start")}</button></div>`
       : mode === "defense" ? `<p class="note">${t("df.desc")}</p><div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
       : (() => {
-        // (la campaña sustituye al hack por sectores en el ordenador: lista de los 5 niveles con su progreso)
-        const maxAll = LEVELS.reduce((a, l) => a + maxStars(l.id), 0);
+        // (la campaña sustituye al hack por sectores en el ordenador: selector de las 5 etapas y, dentro, sus 5 niveles)
         // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
-        const focusId = (LEVELS.find((l) => isUnlocked(camp, l.id) && !camp.levels[l.id]?.done) ?? LEVELS.find((l) => isUnlocked(camp, l.id)))?.id;
-        return `<h2>${t("cp.menu.title")} · ${t("cp.stars", { n: totalStars(camp), max: maxAll })}</h2>
-          <div class="cp-levels">${LEVELS.map((l, i) => {
-            const open = isUnlocked(camp, l.id), done = camp.levels[l.id]?.done === true, stars = starsOf(camp, l.id), max = maxStars(l.id);
-            return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${l.id}" ${open ? "" : "disabled"} ${l.id === focusId ? 'data-go="1"' : ""} data-nav>
-              <b>${i + 1} · ${t(`cp.lv.${l.id}`)}</b>
-              <span class="cpstars">${"★".repeat(stars)}${"☆".repeat(Math.max(0, max - stars))}</span>
-              ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
-            </button>`;
-          }).join("")}</div>`;
+        const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
+        const sel = cpStage >= 1 && cpStage <= STAGE_COUNT ? cpStage : levelPos(focusId)?.e ?? 1, st = STAGES[sel - 1];
+        const stageMax = LEVELS_PER_STAGE * STARS_PER_LEVEL;
+        const stages = STAGES.map((s, i) => {
+          const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e);
+          return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}${e === sel ? " sel" : ""}" data-cpstage="${e}" ${open ? "" : "disabled"} data-nav>
+            <b>${e} · ${t(`cp.st.e${e}`)}</b>
+            <span>${t(`cp.sc.${s.theme}`)} · ${t("cp.stageBoss", { b: t(`dummy.${s.boss}`) })}</span>
+            <span class="cpstars">★ ${t("cp.stars", { n: stageStars(camp, e), max: stageMax })}</span>
+            ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
+          </button>`;
+        }).join("");
+        const levels = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
+          const n = k + 1, id = levelId(sel, n);
+          const open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, stars = starsOf(camp, id), max = maxStars(id);
+          return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${id}" ${open ? "" : "disabled"} ${id === focusId ? 'data-go="1"' : ""} data-nav>
+            <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: t(`dummy.${st.boss}`) }) : t("cp.lvN", { n })}</b>
+            <span class="cpstars">${"★".repeat(stars)}${"☆".repeat(Math.max(0, max - stars))}</span>
+            ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
+          </button>`;
+        }).join("");
+        return `<h2>${t("cp.menu.stages")} · ${t("cp.stars", { n: totalStars(camp), max: maxTotalStars })}</h2>
+          <div class="cp-levels">${stages}</div>
+          <h2>${t("cp.menu.levels", { name: t(`cp.st.e${sel}`) })}</h2>
+          <div class="cp-levels">${levels}</div>`;
       })();
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <section class="panel ct-list">${body}</section></div>`;
-    nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-go]")?.focus(), 0);
+    // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable)
+    nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
   }
-  function closeRaidMenu() { $("raidmenu").hidden = true; resume(); }
+  function closeRaidMenu() { $("raidmenu").hidden = true; cpStage = 0; resume(); }
   $("raidmenu").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (hack.active || dmode.active) return;
@@ -1366,8 +1387,9 @@ async function boot() {
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
+    const cs = tg.closest<HTMLElement>("[data-cpstage]"); if (cs) { cpStage = Number(cs.dataset.cpstage); return openRaidMenu(); }
     const lv = tg.closest<HTMLElement>("[data-level]");
-    if (lv) { const id = lv.dataset.level!; if (!isUnlocked(camp, id)) return; $("raidmenu").hidden = true; startCampaign(id); resume(); return; }
+    if (lv) { const id = lv.dataset.level!; if (!isUnlocked(camp, id)) return; $("raidmenu").hidden = true; cpStage = 0; startCampaign(id); resume(); return; }
     if (tg.closest("[data-go]")) { closeRaidMenu(); startRaid(); }
   });
   // Arena de oleadas: al azar al empezar; cambia un poco tras cada jefe
@@ -1385,9 +1407,9 @@ async function boot() {
   function campaignHud() {
     const el = $("cpobj"), cr = raid.campaign, show = state === "play" && raid.active && !!cr;
     el.hidden = !show; if (!show || !cr) return;
-    const h = cr.hud(), p: Record<string, string | number> = { ...h.p };
+    const h = cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
     if (typeof p.k === "string") p.k = t(`dummy.${p.k}`);
-    el.querySelector<HTMLElement>("b")!.textContent = `HACK ${levelIndex(cr.level.id) + 1}/${LEVELS.length} · ${t(`cp.lv.${cr.level.id}`)}`;
+    el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
     el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p);
     const bar = el.querySelector<HTMLElement>(".cptrack")!;
     bar.hidden = h.frac === null;

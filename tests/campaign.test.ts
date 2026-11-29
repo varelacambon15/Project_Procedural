@@ -1,32 +1,120 @@
 import { describe, expect, it } from "vitest";
-import { LEVELS, campaignDone, finishLevel, isUnlocked, migrateCampaign, newCampaign, optionalsMet, planLevel, starsOf, totalStars, validateLevels, type CampaignLevel } from "../src/game/campaign";
+import {
+  ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGES, STAGE_COUNT, STARS_PER_LEVEL, campaignDone, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars,
+  migrateCampaign, newCampaign, optionalsMet, planLevel, stageStars, starsOf, totalStars, validateLevels, type CampaignLevel,
+} from "../src/game/campaign";
+import { WAVE_MODIFIERS } from "../src/game/wavemods";
 import { SAVE_VERSION, parseSave } from "../src/game/save";
 
 const win = { completed: true, seconds: 100, damageTaken: 0, chest: true };
+const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
+/** Todos los niveles de la campaña (5 etapas × 5 niveles) para unas semillas. */
+const all = (seeds: readonly number[] = SEEDS) => seeds.flatMap((s) => STAGES.flatMap((_, i) => Array.from({ length: LEVELS_PER_STAGE }, (_, k) => generateLevel(i + 1, k + 1, s))));
+const inRoomTypes = (l: CampaignLevel) => l.objectives.filter((o) => o.type !== "extract").map((o) => o.type);
+/** Fixture de nivel con la cadena y los opcionales que queramos (para probar la lógica, no el generador). */
+const fixture = (objectives: CampaignLevel["objectives"], optionals: CampaignLevel["optionals"], id = "e1-l1", credits = 300): CampaignLevel =>
+  ({ id, theme: "datacore", rooms: 5, difficulty: 0, mod: null, objectives, optionals, reward: { credits, rarity: "rara", firstBonus: 2 } });
+const OPT = { chest: { type: "chest" as const }, time: { type: "time" as const, limit: 240 }, nodamage: { type: "nodamage" as const, max: 60 } };
 
-describe("campaña Hack: tabla de niveles (tarea 3, fase a)", () => {
-  it("la tabla del juego es válida: 5 niveles, el último con jefe y legendaria", () => {
-    expect(validateLevels(LEVELS)).toEqual([]);
-    expect(LEVELS).toHaveLength(5);
-    const last = LEVELS[4];
-    expect(last.objectives.at(-1)?.type).toBe("boss"); expect(last.reward.rarity).toBe("legendaria");
-    // al menos 5 tipos de objetivo distintos en la campaña
-    expect(new Set(LEVELS.flatMap((l) => l.objectives.map((o) => o.type))).size).toBeGreaterThanOrEqual(5);
-  });
-  it("la validación detecta tablas rotas", () => {
-    const bad = { ...LEVELS[0], id: "x", rooms: 2, objectives: [{ type: "hack" }, { type: "clear" }], reward: { credits: 0, rarity: "mítica", firstBonus: 1 } } as unknown as CampaignLevel;
-    const e = validateLevels([bad, { ...LEVELS[0], id: "x" }]);
-    expect(e.some((m) => /salas fuera/.test(m))).toBe(true);
-    expect(e.some((m) => /hack sin segundos/.test(m))).toBe(true);
-    expect(e.some((m) => /acabar en extract o boss/.test(m))).toBe(true);
-    expect(e.some((m) => /rareza/.test(m))).toBe(true);
-    expect(e.some((m) => /repetido/.test(m))).toBe(true);
+describe("campaña Into the ProcNet: tabla de etapas", () => {
+  it("5 etapas con su escenario, su jefe y sus recompensas; 25 niveles con id e{etapa}-l{n}", () => {
+    expect(STAGE_COUNT).toBe(5); expect(LEVELS_PER_STAGE).toBe(5); expect(STARS_PER_LEVEL).toBe(3);
+    expect(STAGES.map((s) => s.id)).toEqual(["e1", "e2", "e3", "e4", "e5"]);
+    expect(STAGES.map((s) => s.theme)).toEqual(["datacore", "foundry", "biolab", "labyrinth", "arena"]);
+    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "warden", "warden", "core"]);
+    expect(STAGES.filter((s) => s.bossTodo).map((s) => s.id)).toEqual(["e3", "e4"]); // (jefes provisionales)
+    expect(STAGES.map((s) => s.difficulty)).toEqual([0, 0, 1, 1, 2]);
+    // jefe de e1–e4: épica garantizada; jefe final: legendaria garantizada solo la primera vez
+    expect(STAGES.slice(0, 4).map((s) => s.bossReward.rarity)).toEqual(["epica", "epica", "epica", "epica"]);
+    expect(STAGES[4].bossReward).toEqual({ credits: 1200, rarity: "legendaria", once: true });
+    expect(STAGES.every((s) => s.reward.credits > 0 && s.reward.firstBonus === 2)).toBe(true);
+    expect(ALL_LEVEL_IDS).toHaveLength(25);
+    expect(ALL_LEVEL_IDS.slice(0, 6)).toEqual(["e1-l1", "e1-l2", "e1-l3", "e1-l4", "e1-l5", "e2-l1"]);
+    expect(ALL_LEVEL_IDS.at(-1)).toBe("e5-l5");
+    for (const id of ALL_LEVEL_IDS) expect(levelId(levelPos(id)!.e, levelPos(id)!.n)).toBe(id);
+    for (const bad of ["h1", "", "x", "e0-l1", "e6-l1", "e1-l0", "e1-l6", "e1-l1x", "e1"]) expect(levelPos(bad)).toBeNull();
   });
 });
 
-describe("campaña Hack: plan de un nivel", () => {
-  it("todos los objetivos de sala en orden, el jefe en la última sala, mismo plan con la misma semilla", () => {
-    for (const l of LEVELS) for (const seed of [1, 2, 99, 12345]) {
+describe("campaña Into the ProcNet: generador de niveles", () => {
+  it("determinista: misma etapa, nivel y semilla → mismo nivel; id y tema correctos", () => {
+    for (const [e, n] of [[1, 2], [3, 4], [5, 5], [1, 1]]) {
+      const a = generateLevel(e, n, 12345);
+      expect(generateLevel(e, n, 12345)).toEqual(a); expect(JSON.stringify(generateLevel(e, n, 12345))).toBe(JSON.stringify(a));
+      expect(a.id).toBe(`e${e}-l${n}`); expect(a.theme).toBe(STAGES[e - 1].theme);
+    }
+    expect(() => generateLevel(0, 1, 1)).toThrow(RangeError); expect(() => generateLevel(1, 6, 1)).toThrow(RangeError);
+  });
+  it("semillas distintas varían (rejugable)", () => {
+    for (let e = 1; e <= STAGE_COUNT; e++) for (let n = 1; n <= LEVELS_PER_STAGE; n++) expect(new Set(SEEDS.map((s) => JSON.stringify(generateLevel(e, n, s)))).size).toBeGreaterThan(1);
+  });
+  it("los 25 niveles × 50 semillas pasan la validación", () => {
+    for (const seed of SEEDS) { const levels = all([seed]); expect(levels).toHaveLength(25); expect(validateLevels(levels)).toEqual([]); }
+    const dup = validateLevels(all()); expect(dup).toHaveLength(25 * 49); expect(dup.every((m) => /repetido/.test(m))).toBe(true); // (juntas, solo «chocan» los ids: el id es por etapa y nivel)
+  });
+  it("niveles 1–4: 2–4 objetivos distintos del pool que acaban en extract, sin el mismo tipo dos veces seguidas", () => {
+    const pool = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive"];
+    for (const l of all()) {
+      const types = l.objectives.map((o) => o.type);
+      expect(types.filter((t, i) => t === types[i - 1])).toEqual([]); // (ninguno repetido seguido, en ningún nivel)
+      if (l.id.endsWith("-l5")) continue;
+      expect(types.at(-1)).toBe("extract"); expect(types).not.toContain("boss");
+      const inRoom = inRoomTypes(l);
+      expect(inRoom.length).toBeGreaterThanOrEqual(2); expect(inRoom.length).toBeLessThanOrEqual(4);
+      expect(new Set(inRoom).size).toBe(inRoom.length);
+      for (const t of inRoom) expect(pool).toContain(t);
+      expect(l.rooms).toBeGreaterThanOrEqual(inRoom.length); expect(l.rooms).toBeGreaterThanOrEqual(3); expect(l.rooms).toBeLessThanOrEqual(6);
+    }
+    // e1-l1 es la entrada: solo objetivos básicos y 3–4 salas
+    for (const s of SEEDS) { const l = generateLevel(1, 1, s); for (const t of inRoomTypes(l)) expect(["clear", "hack", "destroy"]).toContain(t); expect(l.rooms).toBeLessThanOrEqual(4); }
+  });
+  it("nivel 5: 1–2 objetivos cortos y el jefe de la etapa, sin extract", () => {
+    for (const s of SEEDS) for (let e = 1; e <= STAGE_COUNT; e++) {
+      const l = generateLevel(e, 5, s), types = l.objectives.map((o) => o.type), prev = types.slice(0, -1);
+      expect(types.at(-1)).toBe("boss"); expect(l.objectives.at(-1)!.boss).toBe(STAGES[e - 1].boss);
+      expect(types).not.toContain("extract"); expect(types).not.toContain("retrieve");
+      expect(prev.length).toBeGreaterThanOrEqual(1); expect(prev.length).toBeLessThanOrEqual(2); expect(new Set(prev).size).toBe(prev.length);
+      for (const o of l.objectives) {
+        if (o.type === "hack") expect(o.hold!).toBeLessThanOrEqual(18);
+        if (o.type === "destroy") { expect(o.count).toBe(2); expect(o.hp!).toBeLessThanOrEqual(1130); }
+        if (o.type === "survive") expect(o.waves!).toBeLessThanOrEqual(2);
+        if (o.type === "eliminate") expect(o.target).toBe("commander");
+      }
+      expect(l.difficulty).toBe(STAGES[e - 1].difficulty);
+      expect(l.reward.credits).toBe(STAGES[e - 1].bossReward.credits);
+    }
+    // la legendaria del jefe final no va en el nivel (se garantiza la primera vez en finishLevel): las repeticiones dan la rareza normal
+    expect(generateLevel(5, 5, 1).reward.rarity).toBe("epica"); expect(generateLevel(1, 5, 1).reward.rarity).toBe("epica");
+  });
+  it("la dificultad y el modificador crecen con la etapa y el nivel (nunca mod en el nivel del jefe)", () => {
+    const modsAt = (e: number) => SEEDS.filter((s) => Array.from({ length: 4 }, (_, k) => generateLevel(e, k + 1, s)).some((l) => l.mod !== null)).length;
+    expect(modsAt(1)).toBeLessThan(modsAt(3)); expect(modsAt(3)).toBeLessThan(modsAt(5));
+    for (const s of SEEDS) {
+      const seq = Array.from({ length: STAGE_COUNT * LEVELS_PER_STAGE }, (_, g) => generateLevel(Math.floor(g / LEVELS_PER_STAGE) + 1, (g % LEVELS_PER_STAGE) + 1, s));
+      for (let g = 1; g < seq.length; g++) expect(seq[g].difficulty).toBeGreaterThanOrEqual(seq[g - 1].difficulty);
+      expect(seq[0].difficulty).toBe(0); expect(seq.at(-1)!.difficulty).toBe(2);
+      for (const l of seq) { if (l.mod !== null) { expect(l.mod in WAVE_MODIFIERS).toBe(true); expect(l.id.endsWith("-l5")).toBe(false); } if (l.id.endsWith("-l5")) expect(l.mod).toBeNull(); }
+    }
+    // parámetros: al final de la campaña son al menos tan duros como al principio
+    const vals = (e: number, n: number, pick: (l: CampaignLevel) => number | undefined) => SEEDS.map((s) => pick(generateLevel(e, n, s))).filter((v): v is number => v !== undefined);
+    const hold = (l: CampaignLevel) => l.objectives.find((o) => o.type === "hack")?.hold, hp = (l: CampaignLevel) => l.objectives.find((o) => o.type === "destroy")?.hp;
+    expect(Math.min(...vals(5, 3, hold))).toBeGreaterThanOrEqual(Math.max(...vals(1, 2, hold)));
+    expect(Math.min(...vals(5, 3, hp))).toBeGreaterThanOrEqual(Math.max(...vals(1, 2, hp)));
+    expect(Math.min(...vals(5, 3, (l) => l.optionals.find((o) => o.type === "nodamage")?.max))).toBeGreaterThanOrEqual(Math.max(...vals(1, 2, (l) => l.optionals.find((o) => o.type === "nodamage")?.max)));
+  });
+  it("opcionales: los 3 del pool en orden sorteado con sus límites; los créditos suben con el nivel", () => {
+    for (const l of all()) {
+      expect([...l.optionals.map((o) => o.type)].sort()).toEqual(["chest", "nodamage", "time"]);
+      expect(l.optionals.find((o) => o.type === "time")!.limit!).toBeGreaterThan(0); expect(l.optionals.find((o) => o.type === "nodamage")!.max).toBeGreaterThanOrEqual(0);
+      const st = STAGES[levelPos(l.id)!.e - 1], n = levelPos(l.id)!.n;
+      if (n < 5) { expect(l.reward.credits).toBe(st.reward.credits + st.reward.creditsStep * (n - 1)); expect(l.reward.rarity).toBe(st.reward.rarity); }
+    }
+    // el orden de los opcionales varía (las estrellas cuentan por posición)
+    const orders = new Set(SEEDS.map((s) => generateLevel(2, 2, s).optionals.map((o) => o.type).join(",")));
+    expect(orders.size).toBeGreaterThan(1);
+  });
+  it("plan de un nivel: los objetivos de sala en orden, el jefe en la última sala, cofre en una sala, mismo plan con la misma semilla", () => {
+    for (const l of all(SEEDS.slice(0, 10))) for (const seed of [1, 2, 99, 12345]) {
       const p = planLevel(l, seed);
       expect(p.rooms).toHaveLength(l.rooms);
       const got = p.rooms.filter((r) => r.objective).map((r) => r.objective!.type);
@@ -35,56 +123,118 @@ describe("campaña Hack: plan de un nivel", () => {
       expect(p.chestRoom).toBeGreaterThanOrEqual(1); expect(p.chestRoom).toBeLessThanOrEqual(l.rooms);
       expect(planLevel(l, seed)).toEqual(p);
     }
-    // y cambia con la semilla (rejugable)
-    const l = LEVELS[3], plans = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => JSON.stringify(planLevel(l, s).rooms.map((r) => r.objective?.type ?? "-")) + planLevel(l, s).chestRoom));
+    const l = generateLevel(2, 3, 3), plans = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => JSON.stringify(planLevel(l, s).rooms.map((r) => r.objective?.type ?? "-")) + planLevel(l, s).chestRoom));
     expect(plans.size).toBeGreaterThan(1);
   });
 });
 
-describe("campaña Hack: progreso, estrellas y recompensas", () => {
-  it("se desbloquea en orden y la primera vez paga más", () => {
+describe("campaña Into the ProcNet: progreso, estrellas y recompensas", () => {
+  it("desbloqueo lineal: e1-l1 abierto; l(n+1) al acabar ln; e(k+1)-l1 al vencer al jefe; y la primera vez paga más", () => {
     let s = newCampaign();
-    expect(isUnlocked(s, "h1")).toBe(true); expect(isUnlocked(s, "h2")).toBe(false);
-    const fail = finishLevel(s, "h1", { ...win, completed: false });
-    expect(fail.rewards.credits).toBe(0); expect(fail.state.levels.h1.runs).toBe(1); expect(isUnlocked(fail.state, "h2")).toBe(false);
-    const a = finishLevel(fail.state, "h1", { ...win, chest: false, seconds: 999, damageTaken: 999 });
-    expect(a.rewards.firstClear).toBe(true); expect(a.rewards.unlocked).toBe("h2"); expect(a.rewards.credits).toBe(300 * 2);
-    s = a.state; expect(isUnlocked(s, "h2")).toBe(true); expect(starsOf(s, "h1")).toBe(0);
+    expect(ALL_LEVEL_IDS.filter((id) => isUnlocked(s, id))).toEqual(["e1-l1"]);
+    expect(isUnlocked(s, "h1")).toBe(false); expect(isUnlocked(s, "e9-l1")).toBe(false);
+    const L1 = generateLevel(1, 1, 7);
+    const fail = finishLevel(s, L1, { ...win, completed: false });
+    expect(fail.rewards.credits).toBe(0); expect(fail.state.levels["e1-l1"].runs).toBe(1); expect(isUnlocked(fail.state, "e1-l2")).toBe(false);
+    const a = finishLevel(fail.state, L1, { ...win, chest: false, seconds: 999, damageTaken: 999 });
+    expect(a.rewards.firstClear).toBe(true); expect(a.rewards.unlocked).toBe("e1-l2"); expect(a.rewards.credits).toBe(L1.reward.credits * 2);
+    s = a.state; expect(isUnlocked(s, "e1-l2")).toBe(true); expect(isUnlocked(s, "e1-l3")).toBe(false); expect(isUnlocked(s, "e2-l1")).toBe(false); expect(starsOf(s, "e1-l1")).toBe(0);
     // segunda vez con las tres estrellas: sin bonus de primera vez, +25 % por cada estrella nueva
-    const b = finishLevel(s, "h1", win);
-    expect(b.rewards.firstClear).toBe(false); expect(b.rewards.newStars.sort()).toEqual(["chest", "nodamage", "time"]);
-    expect(b.rewards.credits).toBe(Math.round(300 * 1.75)); expect(starsOf(b.state, "h1")).toBe(3);
+    const b = finishLevel(s, L1, win);
+    expect(b.rewards.firstClear).toBe(false); expect(b.rewards.newStars.slice().sort()).toEqual(["chest", "nodamage", "time"]);
+    expect(b.rewards.credits).toBe(Math.round(L1.reward.credits * 1.75)); expect(starsOf(b.state, "e1-l1")).toBe(3);
+    expect(b.state.levels["e1-l1"].stars.slice().sort()).toEqual(["chest", "nodamage", "time"]);
     // las estrellas ya ganadas no se vuelven a pagar
-    expect(finishLevel(b.state, "h1", win).rewards.newStars).toEqual([]);
-    expect(b.state.levels.h1.bestTime).toBe(100);
-    expect(s).not.toBe(b.state); expect(s.levels.h1.stars).toEqual([]); // (no muta el estado de entrada)
+    expect(finishLevel(b.state, L1, win).rewards.newStars).toEqual([]);
+    expect(b.state.levels["e1-l1"].bestTime).toBe(100);
+    expect(fail.state).not.toBe(b.state); expect(fail.state.levels["e1-l1"].stars.filter((x) => x).length).toBe(0); // (no muta el estado de entrada)
+    s = b.state;
+    // hasta el jefe de la etapa 1 no se abre la etapa 2
+    for (const n of [2, 3, 4]) { s = finishLevel(s, generateLevel(1, n, 7), win).state; expect(isUnlocked(s, `e1-l${n + 1}`)).toBe(true); expect(isUnlocked(s, "e2-l1")).toBe(false); }
+    const boss = finishLevel(s, generateLevel(1, 5, 7), win);
+    expect(boss.rewards.unlocked).toBe("e2-l1"); expect(isUnlocked(boss.state, "e2-l1")).toBe(true); expect(isUnlocked(boss.state, "e2-l2")).toBe(false);
+    expect(stageStars(boss.state, 1)).toBe(15); expect(stageStars(boss.state, 2)).toBe(0); expect(totalStars(boss.state)).toBe(15);
+    expect(campaignDone(boss.state)).toBe(false);
+  });
+  it("las estrellas cuentan por posición: máximo 3 aunque cambie el sorteo de opcionales", () => {
+    const a = fixture([{ type: "clear" }, { type: "extract" }], [OPT.time, OPT.chest, OPT.nodamage]);
+    let s = finishLevel(newCampaign(), a, { ...win, chest: false, damageTaken: 999 }).state; // (solo el tiempo)
+    expect(s.levels["e1-l1"].stars).toEqual(["time", null, null]); expect(starsOf(s, "e1-l1")).toBe(1);
+    // otra partida con otro sorteo: el cofre cae en el hueco 0, que ya está ocupado → no da estrella nueva
+    const b = fixture([{ type: "clear" }, { type: "extract" }], [OPT.chest, OPT.time, OPT.nodamage]);
+    const r2 = finishLevel(s, b, { ...win, seconds: 999, damageTaken: 999 }); // (solo el cofre)
+    expect(r2.rewards.newStars).toEqual([]); expect(r2.state.levels["e1-l1"].stars).toEqual(["time", null, null]);
+    const r3 = finishLevel(r2.state, b, { ...win, seconds: 999 }); // (cofre y sin daño: solo llena el hueco 2)
+    expect(r3.rewards.newStars).toEqual(["nodamage"]); expect(r3.state.levels["e1-l1"].stars).toEqual(["time", null, "nodamage"]);
+    const r4 = finishLevel(r3.state, b, win); // (a tiempo: llena el hueco 1)
+    expect(r4.rewards.newStars).toEqual(["time"]); expect(r4.state.levels["e1-l1"].stars).toEqual(["time", "time", "nodamage"]);
+    expect(starsOf(r4.state, "e1-l1")).toBe(3); expect(maxStars("e1-l1")).toBe(3); expect(maxTotalStars).toBe(75);
+    expect(finishLevel(r4.state, b, win).rewards.newStars).toEqual([]);
   });
   it("opcionales: tiempo y daño con su límite", () => {
-    const l = LEVELS[0];
+    const l = fixture([{ type: "clear" }, { type: "extract" }], [OPT.chest, OPT.time, OPT.nodamage]);
     expect(optionalsMet(l, { completed: true, seconds: 240, damageTaken: 60, chest: false }).sort()).toEqual(["nodamage", "time"]);
     expect(optionalsMet(l, { completed: true, seconds: 241, damageTaken: 61, chest: false })).toEqual([]);
     expect(optionalsMet(l, { ...win, completed: false })).toEqual([]);
   });
-  it("jefe final: legendaria garantizada solo la primera vez; campaña completa", () => {
+  it("jefes: épica garantizada en e1–e4; la legendaria del jefe final solo la primera vez; campaña completa", () => {
     let s = newCampaign();
-    for (const l of LEVELS.slice(0, 4)) s = finishLevel(s, l.id, win).state;
-    expect(campaignDone(s)).toBe(false);
-    const f = finishLevel(s, "h5", win);
+    for (const id of ALL_LEVEL_IDS.slice(0, -1)) {
+      const r = finishLevel(s, generateLevel(levelPos(id)!.e, levelPos(id)!.n, 7), win);
+      expect(r.rewards.guaranteed).toBe(false);
+      if (id.endsWith("-l5")) { expect(r.rewards.rarity).toBe("epica"); expect(r.state.finalReward).toBe(false); }
+      s = r.state;
+    }
+    expect(campaignDone(s)).toBe(false); expect(isUnlocked(s, "e5-l5")).toBe(true);
+    const f = finishLevel(s, generateLevel(5, 5, 7), win);
     expect(f.rewards.guaranteed).toBe(true); expect(f.rewards.rarity).toBe("legendaria"); expect(f.rewards.unlocked).toBeNull();
-    expect(campaignDone(f.state)).toBe(true); expect(totalStars(f.state)).toBe(15);
-    expect(finishLevel(f.state, "h5", win).rewards.guaranteed).toBe(false);
+    expect(campaignDone(f.state)).toBe(true); expect(totalStars(f.state)).toBe(75); expect(stageStars(f.state, 5)).toBe(15);
+    // (ya no se repite: la legendaria garantizada solo la primera vez; después, la rareza normal de la etapa)
+    const again = finishLevel(f.state, generateLevel(5, 5, 8), win);
+    expect(again.rewards.guaranteed).toBe(false); expect(again.rewards.rarity).toBe("epica"); expect(again.rewards.firstClear).toBe(false);
+    expect(again.rewards.newStars).toEqual([]); // (huecos ya ocupados)
+    expect(again.rewards.credits).toBe(generateLevel(5, 5, 8).reward.credits);
   });
-  it("migración suave: partidas sin campaña o con datos raros", () => {
+  it("migración: un guardado con h1..h5 pasa a e1-l1..e1-l5 sin perder nada y conserva finalReward", () => {
+    const m = migrateCampaign({ finalReward: true, levels: {
+      h1: { done: true, stars: ["chest", "time"], bestTime: 250, runs: 3 }, h2: { done: false, stars: ["time"], bestTime: null, runs: 2 },
+      h3: { done: true, stars: ["nodamage"], bestTime: 300, runs: 1 }, h4: { done: false, stars: [], bestTime: null, runs: 0 },
+      h5: { done: true, stars: ["chest", "time", "nodamage"], bestTime: 400, runs: 5 } } });
+    expect(Object.keys(m.levels).sort()).toEqual(["e1-l1", "e1-l2", "e1-l3", "e1-l4", "e1-l5"]);
+    expect(m.finalReward).toBe(true);
+    expect(m.levels["e1-l1"]).toEqual({ done: true, stars: ["chest", "time", null], bestTime: 250, runs: 3 });
+    expect(m.levels["e1-l2"]).toEqual({ done: false, stars: [null, null, null], bestTime: null, runs: 2 });
+    expect(m.levels["e1-l3"]).toEqual({ done: true, stars: [null, null, "nodamage"], bestTime: 300, runs: 1 });
+    expect(m.levels["e1-l4"]).toEqual({ done: false, stars: [null, null, null], bestTime: null, runs: 0 });
+    expect(m.levels["e1-l5"]).toEqual({ done: true, stars: ["chest", "time", "nodamage"], bestTime: 400, runs: 5 });
+    expect(starsOf(m, "e1-l1")).toBe(2); expect(starsOf(m, "e1-l2")).toBe(0); expect(totalStars(m)).toBe(6);
+    // el progreso migrado desbloquea lo que le toca (el jefe de e1 está hecho, así que e2-l1 se abre; e1-l5 queda cerrado
+    // porque en este guardado raro h4 no está hecho) y puede seguir jugando
+    expect(isUnlocked(m, "e2-l1")).toBe(true); expect(isUnlocked(m, "e2-l2")).toBe(false); expect(isUnlocked(m, "e1-l5")).toBe(false); expect(isUnlocked(m, "e1-l4")).toBe(true);
+    const next = finishLevel(m, generateLevel(2, 1, 3), win);
+    expect(next.rewards.unlocked).toBe("e2-l2"); expect(starsOf(next.state, "e1-l1")).toBe(2); expect(next.state.finalReward).toBe(true);
+    expect(campaignDone(m)).toBe(false);
+  });
+  it("migración suave: partidas sin campaña o con datos raros; ids nuevos por posición; datos raros → estado válido", () => {
     expect(migrateCampaign(undefined)).toEqual(newCampaign());
     expect(migrateCampaign("x")).toEqual(newCampaign());
-    const m = migrateCampaign({ finalReward: 1, levels: { h1: { done: true, stars: ["chest", "chest", "oro"], bestTime: -3, runs: 2.6 }, h2: { done: false, stars: ["time"] }, zz: { done: true } } });
+    const m = migrateCampaign({ finalReward: 1, levels: { h1: { done: true, stars: ["chest", "chest", "oro"], bestTime: -3, runs: 2.6 }, h2: { done: false, stars: ["time"] }, zz: { done: true }, h6: { done: true } } });
     expect(m.finalReward).toBe(false);
-    expect(m.levels.h1).toEqual({ done: true, stars: ["chest"], bestTime: null, runs: 2 });
-    expect(m.levels.h2.stars).toEqual([]); // (sin completar no hay estrellas)
-    expect(m.levels.zz).toBeUndefined();
+    expect(m.levels["e1-l1"]).toEqual({ done: true, stars: ["chest", null, null], bestTime: null, runs: 2 });
+    expect(m.levels["e1-l2"].stars).toEqual([null, null, null]); // (sin completar no hay estrellas)
+    expect(m.levels.zz).toBeUndefined(); expect(m.levels["e1-l6"]).toBeUndefined(); expect(Object.keys(m.levels).sort()).toEqual(["e1-l1", "e1-l2"]);
+    // guardado nuevo: se conserva por posición; si un nivel viene con el id viejo y el nuevo, gana el nuevo
+    const n = migrateCampaign({ levels: { "e2-l3": { done: true, stars: [null, "time", "chest"], bestTime: 200, runs: 1 }, "e9-l1": { done: true }, h3: { done: true, stars: ["chest"], bestTime: 1, runs: 1 }, "e1-l3": { done: true, stars: ["nodamage"], bestTime: 2, runs: 4 } } });
+    expect(n.levels["e2-l3"]).toEqual({ done: true, stars: [null, "time", "chest"], bestTime: 200, runs: 1 });
+    expect(n.levels["e9-l1"]).toBeUndefined(); expect(n.levels["e1-l3"]).toEqual({ done: true, stars: ["nodamage", null, null], bestTime: 2, runs: 4 });
+    // datos raros en un id nuevo
+    const r = migrateCampaign({ levels: { "e3-l1": { done: "sí", stars: ["dragon", 5, "chest"], bestTime: "x", runs: -2 } } });
+    expect(r.levels["e3-l1"]).toEqual({ done: false, stars: [null, null, null], bestTime: null, runs: 0 });
+    expect(() => totalStars(r)).not.toThrow();
   });
   it("el guardado conserva la campaña", () => {
-    const st = finishLevel(newCampaign(), "h1", win).state;
+    const L = generateLevel(4, 2, 7), st = finishLevel(newCampaign(), L, win).state;
+    expect(st.levels["e4-l2"].stars).toEqual(L.optionals.map((o) => o.type));
     const r = parseSave(JSON.stringify({ version: SAVE_VERSION, weapons: [], campaign: st }));
     expect(r.ok && migrateCampaign(r.data.campaign)).toEqual(st);
   });

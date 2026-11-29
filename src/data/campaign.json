@@ -1,57 +1,30 @@
 {
-  "_doc": "Campaña «Hack» (tarea 3): 5 niveles definidos SOLO con datos. Cada nivel es una cadena de objetivos repartida en salas (rooms = salas de combate, 3–6). Tipos de objetivo: clear (limpiar la sala), eliminate (objetivo prioritario: 'target' = tipo de enemigo), hack (mantener la posición junto a un terminal 'hold' s mientras llegan oleadas), destroy ('count' generadores con 'hp'), retrieve (recoger un núcleo y llevarlo a la salida), survive (aguantar 'waves' oleadas), boss (jefe del nivel: 'boss' = tipo), extract (llegar a la salida). Opcionales (estrellas): chest (cofre oculto), time (acabar antes de 'limit' s), nodamage (sin recibir más de 'max' de daño). 'mod' = modificador de wavemods.ts o null. 'reward': créditos y rareza mínima del botín al terminar; 'firstBonus' multiplica la primera vez. 'theme' = tema de raidgen.",
-  "levels": [
+  "_doc": "Campaña «Into the ProcNet» (encargo 74, fase 1 de PLAN_PROCNET): 5 ETAPAS (`stages`) × 5 niveles GENERADOS por `generateLevel` (src/game/campaign.ts), deterministas por semilla; la semilla es nueva en cada intento y la elige quien llama. Id del nivel: `e{etapa}-l{n}`. Niveles 1–4: cadena de 2–4 objetivos sorteados del pool (clear = limpiar la sala, eliminate = objetivo prioritario 'target', hack = mantener el terminal 'hold' s, destroy = 'count' generadores con 'hp', retrieve = llevar el núcleo a la salida, survive = aguantar 'waves' oleadas), sin repetir tipo, acabando en extract (llegar a la salida). Nivel 5: 1–2 objetivos cortos + boss con el `boss` de la etapa (sin extract). Todo escala con la etapa y el número de nivel: salas (3–6), parámetros (hold, count/hp, waves, target) y `mod` (modificador de wavemods.ts; más probable cuanto más avanzado, nunca en el nivel del jefe). `difficulty` = dificultad de la etapa (sube con la etapa). Opcionales (estrellas, 3 por posición): chest (cofre oculto), time (acabar antes de 'limit' s), nodamage (recibir como mucho 'max' de daño), con límites que también escalan. `theme` = tema de raidgen. `reward` de los niveles 1–4: créditos del nivel 1 ('credits') + 'creditsStep' por nivel, rareza del botín al terminar y 'firstBonus' (multiplica los créditos la primera vez). `bossReward` (nivel 5): créditos y rareza ('rarity'); con `once: true` esa rareza es GARANTIZADA solo la primera vez y luego sale la normal de la etapa (legendaria del jefe final de e5). `bossTodo: true` = jefe PROVISIONAL, pendiente del jefe propio de la etapa.",
+  "stages": [
     {
-      "id": "h1", "theme": "datacore", "rooms": 3, "difficulty": 0, "mod": null,
-      "objectives": [
-        { "type": "clear" },
-        { "type": "hack", "hold": 20 },
-        { "type": "extract" }
-      ],
-      "optionals": [{ "type": "chest" }, { "type": "time", "limit": 240 }, { "type": "nodamage", "max": 60 }],
-      "reward": { "credits": 300, "rarity": "rara", "firstBonus": 2 }
+      "id": "e1", "theme": "datacore", "boss": "warden", "difficulty": 0,
+      "reward": { "credits": 300, "creditsStep": 50, "rarity": "rara", "firstBonus": 2 },
+      "bossReward": { "credits": 500, "rarity": "epica" }
     },
     {
-      "id": "h2", "theme": "foundry", "rooms": 4, "difficulty": 0, "mod": null,
-      "objectives": [
-        { "type": "clear" },
-        { "type": "destroy", "count": 3, "hp": 900 },
-        { "type": "survive", "waves": 2 },
-        { "type": "extract" }
-      ],
-      "optionals": [{ "type": "chest" }, { "type": "time", "limit": 300 }, { "type": "nodamage", "max": 80 }],
-      "reward": { "credits": 420, "rarity": "rara", "firstBonus": 2 }
+      "id": "e2", "theme": "foundry", "boss": "mech", "difficulty": 0,
+      "reward": { "credits": 400, "creditsStep": 60, "rarity": "rara", "firstBonus": 2 },
+      "bossReward": { "credits": 640, "rarity": "epica" }
     },
     {
-      "id": "h3", "theme": "labyrinth", "rooms": 4, "difficulty": 1, "mod": "fast",
-      "objectives": [
-        { "type": "eliminate", "target": "commander" },
-        { "type": "retrieve" },
-        { "type": "extract" }
-      ],
-      "optionals": [{ "type": "chest" }, { "type": "time", "limit": 300 }, { "type": "nodamage", "max": 90 }],
-      "reward": { "credits": 560, "rarity": "epica", "firstBonus": 2 }
+      "id": "e3", "theme": "biolab", "boss": "warden", "bossTodo": true, "difficulty": 1,
+      "reward": { "credits": 500, "creditsStep": 70, "rarity": "epica", "firstBonus": 2 },
+      "bossReward": { "credits": 780, "rarity": "epica" }
     },
     {
-      "id": "h4", "theme": "biolab", "rooms": 5, "difficulty": 1, "mod": "tough",
-      "objectives": [
-        { "type": "hack", "hold": 30 },
-        { "type": "destroy", "count": 4, "hp": 1200 },
-        { "type": "eliminate", "target": "mech" },
-        { "type": "extract" }
-      ],
-      "optionals": [{ "type": "chest" }, { "type": "time", "limit": 420 }, { "type": "nodamage", "max": 120 }],
-      "reward": { "credits": 720, "rarity": "epica", "firstBonus": 2 }
+      "id": "e4", "theme": "labyrinth", "boss": "warden", "bossTodo": true, "difficulty": 1,
+      "reward": { "credits": 620, "creditsStep": 80, "rarity": "epica", "firstBonus": 2 },
+      "bossReward": { "credits": 940, "rarity": "epica" }
     },
     {
-      "id": "h5", "theme": "arena", "rooms": 4, "difficulty": 2, "mod": null,
-      "objectives": [
-        { "type": "clear" },
-        { "type": "hack", "hold": 25 },
-        { "type": "boss", "boss": "core" }
-      ],
-      "optionals": [{ "type": "chest" }, { "type": "time", "limit": 480 }, { "type": "nodamage", "max": 150 }],
-      "reward": { "credits": 1200, "rarity": "legendaria", "firstBonus": 2 }
+      "id": "e5", "theme": "arena", "boss": "core", "difficulty": 2,
+      "reward": { "credits": 760, "creditsStep": 100, "rarity": "epica", "firstBonus": 2 },
+      "bossReward": { "credits": 1200, "rarity": "legendaria", "once": true }
     }
   ]
 }
