@@ -121,7 +121,7 @@ export function parseSave(text: string | null): LoadResult {
   } catch { return { ok: false, error: "invalid" }; }
   if (!Array.isArray(raw.weapons)) return { ok: false, error: "invalid" };
   const weapons = raw.weapons.filter(validWeapon);
-  const bank = Array.isArray(raw.bank) ? (raw.bank as unknown[]).filter((a): a is AccItem => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device"].includes(a.kind as string)) : [];
+  const bank = Array.isArray(raw.bank) ? (raw.bank as unknown[]).filter((a): a is AccItem => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device", "light"].includes(a.kind as string)) : [];
   const shop: ShopState = isObj(raw.shop) ? { spent: Number(raw.shop.spent) || 0, history: Array.isArray(raw.shop.history) ? (raw.shop.history as Purchase[]).slice(0, 20) : [] } : { spent: 0, history: [] };
   // Escaparate (semilla, ronda, contador y vendidas) y garantía de la caja avanzada: solo si vienen y son válidos
   if (isObj(raw.shop) && isObj(raw.shop.showcase)) {

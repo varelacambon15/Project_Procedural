@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { WeaponGenerator } from "../src/weapons/generator";
+import { WeaponGenerator, computeStats } from "../src/weapons/generator";
 import { ACCESSORIES } from "../src/weapons/accessories";
+import { KIT_MODS } from "../src/weapons/kit";
 import { ACC_KINDS, accZones, accessoriesOf, attach, canDetach, canMount, detach, inBand, mountedAcc, newAcc, type AccKind } from "../src/weapons/accbank";
 import { cleanName, displayName, rename, NAME_MAX } from "../src/weapons/naming";
 import type { Manifest } from "../src/weapons/types";
@@ -82,6 +83,24 @@ describe("accesorios desmontables (banco)", () => {
       expect(acc.length).toBe(ACC_KINDS.filter((k) => mountedAcc(w, k)).length);
       for (const a of acc) expect(a.rarity).toBe(w.rarity.id);
     }
+  });
+
+  it("el device bajo el raíl de un arma no-kit aplica en las stats los mismos mods que su pieza del kit (KIT_MODS)", () => {
+    // Común (presupuesto de rareza 0) y con stats lejos de los topes: el delta son los puntos exactos de KIT_MODS
+    // afectados solo por la variación estable por semilla (±3%).
+    const w = Array.from({ length: 1000 }, (_, s) => gen.generate(s + 500, "rifle", "comun"))
+      .find((x) => x.layout !== "kit" && !x.tweaks.device && x.stats.manejo > 20 && x.stats.manejo < 80 && x.stats.precision > 20 && x.stats.precision < 80)!;
+    const base = structuredClone(w); base.tweaks = { ...base.tweaks, device: null };
+    const grip = structuredClone(base);
+    grip.tweaks = { ...grip.tweaks, device: { id: "k-device-foregrip-01", at: [0.3, 0.5] }, deviceZone: [0.3, 0.5] };
+    const a = computeStats(base), b = computeStats(grip);
+    const m = KIT_MODS["k-device-foregrip-01"]!; // { manejo: +5, precision: +2 }
+    expect(b.manejo - a.manejo).toBeGreaterThan(m.manejo! * 0.96);
+    expect(b.manejo - a.manejo).toBeLessThan(m.manejo! * 1.04);
+    expect(b.precision - a.precision).toBeGreaterThan(m.precision! * 0.96);
+    expect(b.precision - a.precision).toBeLessThan(m.precision! * 1.04);
+    // Un arma que no lleva device no cambia al recalcular
+    expect(a).toEqual(w.stats);
   });
 });
 

@@ -1589,6 +1589,8 @@ export function computeStats(spec: WeaponSpec): Stats {
   if (tw.drum) { s.cargador *= 2; s.manejo -= 8; }
   else if (tw.magLen && tw.magLen > 1) { s.cargador *= 1 + (tw.magLen - 1) * 1.6; s.manejo -= (tw.magLen - 1) * 12; }
   if (tw.nostock) { s.manejo += 14; s.precision -= 12; }
+  // Device bajo el raíl en armas no-kit: los mismos mods que su pieza equivalente del kit (empuñadura, láser, linterna)
+  if (spec.layout !== "kit" && tw.device?.id) apply(KIT_MODS[tw.device.id] ?? {});
   if (spec.layout === "body") { s.alcance *= 1 + ((tw.body ?? 1) - 1) * 0.6; s.precision += ((tw.body ?? 1) - 1) * 10; s.manejo -= ((tw.body ?? 1) - 1) * 12; }
   const L = spec.barrelLength;
   if (spec.layout === "kit") { s.alcance *= 1 + (L - 1) * 0.7; s.precision += (L - 1) * 10; s.manejo -= (L - 1) * 12; }

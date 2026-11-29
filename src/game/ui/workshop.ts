@@ -3,6 +3,7 @@
 // En modo inspección (banco de inspección de la sala) solo se ve el arma y su ficha comparada con la equipada.
 import { ACC_KINDS, accZones, attach, canDetach, canMount, detach, mountedAcc, scrapDuplicates, type AccItem, type AccKind } from "../../weapons/accbank";
 import { accessory } from "../../weapons/accessories";
+import { KIT_MODS } from "../../weapons/kit";
 import type { WeaponGenerator } from "../../weapons/generator";
 import { accName, holdName, paintName } from "../../weapons/labels";
 import { gripChoices } from "../../weapons/grip";
@@ -255,12 +256,13 @@ export class WorkshopScreen {
   }
 }
 
-/** Resumen corto de lo que hace un accesorio (PRE +4 · ALC +3). */
+/** Resumen corto de lo que hace un accesorio (PRE +4 · ALC +3). Los devices del kit usan KIT_MODS (sus mods reales). */
 function mods(id: string) {
-  const def = accessory(id); if (!def) return "";
+  const def = accessory(id);
+  const m = def?.mods ?? KIT_MODS[id]; if (!m) return "";
   const ab: Record<string, string> = { precision: "stat.short.precision", alcance: "stat.short.alcance", manejo: "stat.short.manejo", cadencia: "stat.short.cadencia", dano: "stat.short.dano", cargador: "stat.short.cargador" };
-  const parts = Object.entries(def.mods).map(([k, v]) => `<span class="${(v as number) > 0 ? "up" : "down"}">${t(ab[k])} ${(v as number) > 0 ? "+" : ""}${v}${k === "alcance" || k === "cadencia" || k === "dano" || k === "cargador" ? "%" : ""}</span>`);
-  if (def.quiet) parts.push(`<span>${t("acc.quiet")}</span>`);
-  if (def.zoom && def.zoom > 1) parts.push(`<span>${def.zoom}×</span>`);
+  const parts = Object.entries(m).map(([k, v]) => `<span class="${(v as number) > 0 ? "up" : "down"}">${t(ab[k])} ${(v as number) > 0 ? "+" : ""}${v}${k === "alcance" || k === "cadencia" || k === "dano" || k === "cargador" ? "%" : ""}</span>`);
+  if (def?.quiet) parts.push(`<span>${t("acc.quiet")}</span>`);
+  if (def?.zoom && def.zoom > 1) parts.push(`<span>${def.zoom}×</span>`);
   return parts.join(" ");
 }

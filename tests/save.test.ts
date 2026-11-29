@@ -93,6 +93,19 @@ describe("partidas guardadas", () => {
     expect((await m.importSlot("slot3", "{nope")).ok).toBe(false);
     const r = await m.load("slot3"); expect(r.ok && r.data.credits).toBe(480);
   });
+
+  it("los accesorios de la zona light del banco sobreviven a guardar y cargar", async () => {
+    const m = new SaveManager(new MemoryStorage()), g = game();
+    g.bank.push(newAcc("light", "pa-light-long", "epica"));
+    await m.save("slot1", g);
+    const r = await m.load("slot1"); expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.data.bank.find((a) => a.kind === "light")).toEqual(g.bank.find((a) => a.kind === "light"));
+    // Y el validador de carga acepta la zona light también en un guardado en crudo (sin pasar por save)
+    const raw = { ...game(), bank: [{ uid: 9, kind: "light", id: "pa-combo", rarity: "rara" }] };
+    const p = parseSave(JSON.stringify(raw));
+    expect(p.ok && p.data.bank).toEqual([{ uid: 9, kind: "light", id: "pa-combo", rarity: "rara" }]);
+    expect(p.ok && p.dropped).toBe(0);
+  });
 });
 
 describe("máquina expendedora", () => {
