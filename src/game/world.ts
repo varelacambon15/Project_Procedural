@@ -504,7 +504,7 @@ export function buildRange(scene: THREE.Scene): World {
     const hmat = (c: number, op: number) => new THREE.MeshBasicMaterial({ color: c, wireframe: true, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
     add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 2), hmat(0x7fe6ff, 0.55))).position.set(HX, 2.9, HZ);
     for (const [r, tilt, c] of [[1.8, 0.4, 0xf2c040], [2.1, -0.6, 0xa070ff]] as const) { const ring = add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 64), hmat(c, 0.8))); ring.position.set(HX, 2.9, HZ); ring.rotation.set(Math.PI / 2 + tilt, 0, 0); }
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 1.6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(HX, 2.1, HZ); mesaPrim.add(beam);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 1.6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x8f9bff, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(HX, 2.1, HZ); mesaPrim.add(beam); // tinte violeta sutil: la mesa es ahora el puesto de Into the ProcNet
     void loadSalaModel("mesa").then((m) => {
       if (!m) return; // si falla el GLB, la mesa y el estrado primitivos siguen visibles
       retire([dais, edge, table, top]);
@@ -583,11 +583,11 @@ export function buildRange(scene: THREE.Scene): World {
 
   // ---------- Puestos de modo: huecos contra las paredes laterales (tabla centralizada) ----------
   // Dos paredes × 4 huecos (5 m entre centros); la pantalla de cada uno mira al centro de la sala y el centro queda
-  // libre para la mesa. Los 4 modos activos ocupan los huecos más cercanos a la mesa (2 por pared: Incursión e
-  // Into the ProcNet al sur, Supervivencia y Defensa al norte); añadir un modo = rellenar un hueco apagado aquí.
+  // libre para la mesa. Los 3 modos activos ocupan los huecos más cercanos a la mesa (Incursión al sur;
+  // Supervivencia y Defensa al norte); añadir un modo = rellenar un hueco apagado aquí. Into the ProcNet no va en
+  // hueco: se lanza desde la mesa holográfica central (panel-atril en su borde, del lado de la entrada).
   const slots: { x: number; z: number; yaw: number; id?: Interactable["id"]; label?: string; color?: string; icon?: (g: CanvasRenderingContext2D, c: string) => void }[] = [];
   for (const [z, yaw] of [[NZ0 + 0.55, -Math.PI / 2], [NZ1 - 0.55, Math.PI / 2]] as const) for (const dx of [-7.5, -2.5, 2.5, 7.5]) slots.push({ x: HX + dx, z, yaw });
-  slots[1] = { ...slots[1], id: "hack", label: t("sign.hack"), color: "#a070ff", icon: (g, c) => { g.strokeStyle = c; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) g.strokeRect(22 + i * 22, 34 + j * 13, 16, 8); g.fillStyle = c; g.fillRect(66, 47, 16, 8); } };
   slots[2] = { ...slots[2], id: "raid", label: t("sign.raid"), color: "#3fd0d8", icon: (g, c) => { g.strokeStyle = c; for (let i = 0; i < 6; i++) { const x = 10 + i * 19; g.strokeRect(x, 36 + (i % 2) * 14, 14, 10); if (i) { g.beginPath(); g.moveTo(x - 5, 41 + ((i - 1) % 2) * 14); g.lineTo(x, 41 + (i % 2) * 14); g.stroke(); } } g.fillStyle = "#e8a040"; g.fillRect(105, 50, 14, 10); } };
   slots[5] = { ...slots[5], id: "survival", label: t("sign.survival"), color: "#ff4a6a", icon: (g, c) => { g.strokeStyle = c; for (let r = 6; r <= 22; r += 8) { g.beginPath(); g.arc(64, 54, r, 0, Math.PI * 2); g.stroke(); } g.fillStyle = c; g.fillRect(62, 52, 4, 4); } };
   slots[6] = { ...slots[6], id: "defense", label: t("sign.defense"), color: "#f2c040", icon: (g, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(64, 36); g.lineTo(76, 54); g.lineTo(64, 72); g.lineTo(52, 54); g.closePath(); g.stroke(); g.fillStyle = c; for (const [x, y] of [[30, 44], [98, 44], [30, 64], [98, 64]]) g.fillRect(x, y, 6, 6); } };
@@ -649,6 +649,36 @@ export function buildRange(scene: THREE.Scene): World {
       retire(prims); // fuera primitivas (libera geometrías y materiales propios; las compartidas se conservan)
       grp.add(clone);
     });
+  }
+
+  // ---------- Puesto de Into the ProcNet: panel-atril en el borde de la mesa holográfica ----------
+  // La entrada a la sala está en x menor: el jugador llega por la rejilla mirando a +X y se encuentra el panel nada
+  // más ver la mesa (el hueco de pared que ocupaba queda apagado, como los libres). El grupo va a modeObjs para que
+  // mergeStatic no lo fusione y el interactuable tenga un objeto propio.
+  {
+    const hackPanel = new THREE.Group();
+    hackPanel.position.set(HX - 2.75, 1.25, HZ); // borde de la mesa (radio 2,4) del lado de la puerta
+    hackPanel.rotation.y = -Math.PI / 2; // frente local +Z → mundo -X (hacia la entrada)
+    const board = new THREE.Group(); board.rotation.x = -0.32; hackPanel.add(board); // atril: la cara mira arriba y hacia la puerta
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.06, 0.08), steel); back.castShadow = true; back.receiveShadow = true; board.add(back);
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
+    const g = cv.getContext("2d")!;
+    g.fillStyle = "#0b0716"; g.fillRect(0, 0, 512, 256);
+    g.fillStyle = "#a070ff"; g.fillRect(0, 0, 512, 8);
+    g.strokeStyle = "rgba(160,112,255,.4)"; g.lineWidth = 3; g.strokeRect(10, 10, 492, 236);
+    g.fillStyle = "#c9aeff"; g.font = "bold 48px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(t("sign.hack"), 256, 78, 460); // «INTO THE PROCNET»
+    g.save(); g.translate(130, 82); g.scale(2, 2); g.strokeStyle = "#a070ff"; // icono del hack (el mismo del puesto)
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) g.strokeRect(22 + i * 22, 34 + j * 13, 16, 8);
+    g.fillStyle = "#a070ff"; g.fillRect(66, 47, 16, 8);
+    g.restore();
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; // flipY por defecto: texto derecho en el plano
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 1.0), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })); scr.position.z = 0.045; board.add(scr);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.6), steel); base.position.set(0, -0.92, 0); base.castShadow = true; hackPanel.add(base); // pie sobre el estrado (cota 0,3)
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.14), steel); post.position.set(0, -0.45, -0.1); post.castShadow = true; hackPanel.add(post);
+    scene.add(hackPanel);
+    colliders.push(new THREE.Box3(new THREE.Vector3(HX - 2.98, 0, HZ - 1.2), new THREE.Vector3(HX - 2.52, 1.9, HZ + 1.2)));
+    modeObjs.set("hack", hackPanel);
   }
 
   // ---------- Tablero de contratos (vestíbulo, entre la terminal y el almacén) ----------
@@ -812,6 +842,7 @@ export function buildRange(scene: THREE.Scene): World {
       { id: "storage", position: new THREE.Vector3(4, 0, 12.6), radius: 2.0, label: "Almacén", object: storage },
       { id: "contracts", position: new THREE.Vector3(-4, 0, 12.6), radius: 2.0, label: "Contratos", object: ctBoard },
       ...slots.filter((s) => s.id).map((pc) => ({ id: pc.id!, position: new THREE.Vector3(pc.x, 0, pc.z), radius: 2.0, label: pc.label!, object: modeObjs.get(pc.id!)! })),
+      { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 3.4, label: t("sign.hack"), object: modeObjs.get("hack")! }, // mesa holográfica central: no se puede atravesar (collider de la mesa)
     ],
     update(dt: number, data: RangeData) {
       const __g = (window as unknown as { __game?: { player?: { pos: THREE.Vector3 }; camp?: unknown; inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } } } }).__game;
