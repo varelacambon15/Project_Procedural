@@ -219,18 +219,31 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .ws #ws-card .card .stats { grid-column: 2; grid-row: 1 / span 6; align-self: start; }
 .ws #ws-card .card .fxs { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .ws .side { display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; overflow: auto; }
-.zones { display: grid; gap: 6px; }
-.zone { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px; border: 1px solid var(--t-line); background: var(--t-panel2); }
+.zones { display: grid; gap: 4px; }
+.zone { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--t-line); background: var(--t-panel2); }
 .zone.off { opacity: 0.55; border-style: dashed; }
 .zone[data-zone] { cursor: pointer; }
 .zone[data-zone]:hover, .zone[data-zone]:focus-visible { border-color: var(--sim); }
 .zone.sel { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); }
-.zone .zh { display: flex; gap: 8px; align-items: baseline; grid-column: 1 / -1; }
-.zone .zh b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--sim); }
-.zone .zh small { color: var(--t-dim); font-size: 11px; }
-.zone .zv { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.zone > b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--sim); white-space: nowrap; }
+.zone .zv { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
 .zone .acc { color: var(--t-ink); }
 .zone .empty, .zone .why { color: var(--t-dim); font-size: 11px; }
+/* Ranuras alrededor del visor (30j, estilo Gunsmith): botones fijos en las esquinas y una línea fina por ranura
+   desde el botón hasta su montura proyectada en el arma. El SVG no captura el ratón (el giro es del canvas). */
+.slotlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.slotlines line { stroke: var(--t-line2); stroke-width: 1; }
+.slotbtns { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.slotbtn { pointer-events: auto; position: absolute; display: grid; gap: 1px; justify-items: start; padding: 5px 10px 6px; border: 1px solid var(--t-line); background: var(--t-panel2); cursor: pointer; text-align: left; transition: border-color .1s, opacity .1s; }
+.slotbtn .zn { font-family: var(--display); font-size: 14px; color: var(--sim); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.slotbtn .zst { font-size: 10px; color: var(--t-dim); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slotbtn:hover:not(:disabled), .slotbtn:focus-visible { border-color: var(--sim); }
+.slotbtn.sel { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); }
+.slotbtn.off { opacity: 0.45; border-style: dashed; }
+#ws-slot-optic { left: 12px; top: 44px; } /* (bajo la fila de etiquetas, sin tocarla) */
+#ws-slot-muzzle { right: 12px; top: 44px; justify-items: end; text-align: right; }
+#ws-slot-device { left: 12px; bottom: 12px; }
+#ws-slot-light { right: 12px; bottom: 12px; justify-items: end; text-align: right; }
 .mods { display: inline-flex; gap: 8px; font-size: 11px; color: var(--t-dim); }
 .bankhead { display: grid; gap: 6px; }
 .bank { display: grid; gap: 4px; max-height: 32vh; overflow: auto; padding-right: 2px; }

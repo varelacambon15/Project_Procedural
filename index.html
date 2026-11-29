@@ -59,7 +59,15 @@
       <header class="termbar"><span class="sim">SIM//</span><h1 id="ws-title"></h1><span class="credits" id="ws-credits"></span><button type="button" class="btn ghost sm" data-close="1" data-i18n="ui.back"></button></header>
       <div class="ws">
         <section class="panel wl"><h2 data-i18n="ui.yourWeapons"></h2><div class="tiles list" id="ws-list"></div></section>
-        <section class="panel view"><div class="viewport big" id="ws-view"><div class="tags" id="ws-tags"></div></div><div id="ws-card"></div></section>
+        <section class="panel view"><div class="viewport big" id="ws-view"><div class="tags" id="ws-tags"></div>
+          <svg class="slotlines" id="ws-slotlines" aria-hidden="true"><line id="ws-line-optic"/><line id="ws-line-muzzle"/><line id="ws-line-device"/><line id="ws-line-light"/></svg>
+          <div class="slotbtns" id="ws-slotlayer" hidden>
+            <button type="button" class="slotbtn" id="ws-slot-optic" data-slot="optic"><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-muzzle" data-slot="muzzle"><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-device" data-slot="device"><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-light" data-slot="light"><span class="zn"></span><span class="zst"></span></button>
+          </div>
+        </div><div id="ws-card"></div></section>
         <section class="panel side" id="ws-side"></section>
       </div>
       <footer class="foot" id="ws-foot"></footer>

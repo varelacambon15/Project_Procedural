@@ -12,7 +12,7 @@ import type { RarityId, WeaponSpec } from "../../weapons/types";
 import { RARITIES } from "../../weapons/generator";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
-import { $, keyHint, tileHTML, weaponCard, type ModelView, type Thumbnails } from "./common";
+import { $, keyHint, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
 import { RETICLE_COLORS, isReticleColor, isReticleId, reticleFor, reticleSvg, type ReticleColor } from "../reticles";
 import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reticlecustom";
 
@@ -54,9 +54,17 @@ export class WorkshopScreen {
   private bankSort: "rarity" | "kind" = "rarity";
   /** Spec del arma cuando empezó a moverse el deslizador de agarre (una entrada de deshacer por edición). */
   private holdBase: WeaponSpec | null = null;
+  /** Ranuras alrededor del visor (30j): botones fijos y su línea hasta la montura, creados una sola vez. */
+  private slotBtns: Record<AccKind, HTMLButtonElement>;
+  private slotLines: Record<AccKind, SVGLineElement>;
+  /** Zonas que tiene el arma mostrada (lo que el arma admite), para activar o atenuar cada botón. */
+  private slotZones: Record<AccKind, boolean> = { optic: false, muzzle: false, device: false, light: false };
 
   constructor(private inv: Inventory, private gen: WeaponGenerator, private view: ModelView, private thumbs: Thumbnails, private hooks: WorkshopHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
+    this.slotBtns = { optic: $<HTMLButtonElement>("ws-slot-optic"), muzzle: $<HTMLButtonElement>("ws-slot-muzzle"), device: $<HTMLButtonElement>("ws-slot-device"), light: $<HTMLButtonElement>("ws-slot-light") };
+    const svgLine = (id: string) => document.getElementById(id) as unknown as SVGLineElement;
+    this.slotLines = { optic: svgLine("ws-line-optic"), muzzle: svgLine("ws-line-muzzle"), device: svgLine("ws-line-device"), light: svgLine("ws-line-light") };
     // Agarre libre: la posición de la mano de apoyo se guarda al mover el deslizador
     this.el.addEventListener("input", (e) => {
       const r = e.target as HTMLInputElement; if (!r.dataset.holdat || !this.sel?.spec.hold) return;
@@ -76,11 +84,12 @@ export class WorkshopScreen {
     this.isOpen = true; this.el.hidden = false; this.pending = null; this.showBefore = false; this.holdBase = null;
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
     this.view.attach($("ws-view")); this.view.zoom = 1;
+    this.view.onSlots = (p) => this.drawSlots(p);
     this.render();
   }
   close() {
     this.pending = null; this.showBefore = false; this.holdBase = null;
-    this.isOpen = false; this.el.hidden = true; this.hooks.close();
+    this.isOpen = false; this.el.hidden = true; this.view.onSlots = null; this.hooks.close();
   }
   /** Ⓑ / Esc: con candidato lo descarta (queda todo como estaba); sin candidato cierra. */
   back() { if (this.pending) { this.pending = null; this.showBefore = false; this.view.autoSpin = true; this.render(); return; } this.close(); }
@@ -106,18 +115,21 @@ export class WorkshopScreen {
     void this.view.show(this.shown);
     // Lado derecho: zonas, banco, acciones
     $("ws-side").innerHTML = !s ? "" : this.inspect ? `${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })}<div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>` : this.side(s);
+    this.slotButtons(s);
+    this.drawSlots(this.view.slots);
     $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) :
       keyHint("Enter", "Ⓐ", this.pending ? t("ui.confirm") : t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("Esc", "Ⓑ", this.pending ? t("ui.cancel") : t("ui.back"));
   }
 
   private side(s: WeaponSpec) {
     const zones = accZones(this.gen, s), p = this.pending;
+    // Filas compactas: elegir la ranura (alrededor del visor o aquí) filtra el banco; Desmontar sigue a la vista
     const zoneRows = ACC_KINDS.map((k) => {
       const has = zones.includes(k), id = mountedAcc(s, k);
       const det = id ? canDetach(this.gen, s, k) : null;
       return `<div class="zone ${has ? "" : "off"} ${has && this.bankKind === k ? "sel" : ""}" ${has ? `data-zone="${k}" tabindex="0" data-nav` : ""}>
-        <div class="zh"><b>${t(`zone.${k}`)}</b><small>${t(`socket.${k}`)}</small></div>
-        <div class="zv">${!has ? `<span class="why">${t(k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`)}</span>` : id ? `<span class="acc">${accName(id)}</span><span class="mods">${mods(id)}</span>` : `<span class="empty">${t("ui.emptyZone")}</span>`}</div>
+        <b>${t(`zone.${k}`)}</b>
+        <span class="zv">${!has ? `<span class="why">${t(k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`)}</span>` : id ? `<span class="acc">${accName(id)}</span><span class="mods">${mods(id)}</span>` : `<span class="empty">${t("ui.emptyZone")}</span>`}</span>
         ${id ? `<button type="button" class="btn ghost sm" data-detach="${k}" ${det!.ok && !p ? "" : "disabled"} title="${det!.ok ? "" : t(det!.reason!)}">${t("ui.detach")}</button>` : ""}
       </div>`;
     }).join("");
@@ -154,6 +166,36 @@ export class WorkshopScreen {
       ${this.reticleHTML(s, !!p)}
       <h2>${t("ui.finish")} <small>${paintName(s.paint)}</small></h2>
       <div class="swatches">${paints().map((pt, i) => `<button type="button" class="swatch ${pt.id === s.paint.id ? "on" : ""}" title="${paintName(pt)}" data-paint="${i}" ${p ? "disabled" : ""} style="background:${pt.color ? `rgb(${pt.color.map((c) => Math.round(c * 255)).join(",")})` : "linear-gradient(135deg,#555,#222)"}"></button>`).join("")}</div>`;
+  }
+
+  /** Botones de ranura alrededor del visor (30j): fijos en las esquinas; sin montura en el arma, atenuados y sin línea. */
+  private slotButtons(s?: WeaponSpec | null) {
+    const zones = s && !this.inspect ? accZones(this.gen, s) : [];
+    $("ws-slotlayer").hidden = !zones.length;
+    for (const k of ACC_KINDS) {
+      const b = this.slotBtns[k], has = zones.includes(k);
+      this.slotZones[k] = has;
+      const id = s ? mountedAcc(s, k) : null;
+      b.disabled = !has;
+      b.classList.toggle("off", !has);
+      b.classList.toggle("sel", has && this.bankKind === k);
+      b.title = s ? t(has ? `socket.${k}` : k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`) : "";
+      (b.querySelector(".zn") as HTMLElement).textContent = t(`zone.${k}`);
+      (b.querySelector(".zst") as HTMLElement).textContent = !has ? "" : id ? accName(id) : t("ui.emptyZone");
+    }
+  }
+  /** Conectores botón→montura sobre el visor: cada frame solo se actualizan los atributos x/y (nada de DOM nuevo). */
+  private drawSlots(pts: SlotPoints) {
+    for (const k of ACC_KINDS) {
+      const line = this.slotLines[k], p = pts[k];
+      if (!p || !this.slotZones[k]) { line.style.display = "none"; continue; }
+      const b = this.slotBtns[k];
+      line.style.display = "";
+      line.setAttribute("x1", `${b.offsetLeft + b.offsetWidth / 2}`);
+      line.setAttribute("y1", `${b.offsetTop + b.offsetHeight / 2}`);
+      line.setAttribute("x2", p.x.toFixed(1));
+      line.setAttribute("y2", p.y.toFixed(1));
+    }
   }
 
   /** Muestra en la línea de ayuda por qué un accesorio no encaja (al pasar por encima o con el foco). */
@@ -262,6 +304,9 @@ export class WorkshopScreen {
     // Clic en una ranura (óptica, boca, accesorio, luz): se enseña solo lo que va ahí; elegir una pieza la equipa
     const zn = target.closest<HTMLElement>("[data-zone]");
     if (zn && !target.closest("[data-detach]") && !this.pending) { this.bankKind = zn.dataset.zone as AccKind; this.render(); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
+    // Botones de ranura alrededor del visor (30j): el mismo filtro que las filas de zona
+    const sb = target.closest<HTMLElement>("[data-slot]");
+    if (sb && !this.pending) { this.bankKind = sb.dataset.slot as AccKind; this.render(); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
     const bk = target.closest<HTMLElement>("[data-bk]"); if (bk) { this.bankKind = bk.dataset.bk as AccKind | "all"; this.render(); this.el.querySelector<HTMLElement>(`[data-bk="${this.bankKind}"]`)?.focus({ preventScroll: true }); return; }
     const sw = target.closest<HTMLElement>("[data-paint]");
     if (sw && !this.pending) return this.stage(t("ui.paintLabel", { p: paintName(paints()[Number(sw.dataset.paint)]) }), (spec) => repaint(this.gen, spec, paints()[Number(sw.dataset.paint)]));

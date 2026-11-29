@@ -7,7 +7,7 @@ import { GADGET_RARITY, type GadgetSpec } from "../gadgets";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { TYPE_INFO } from "../../weapons/generator";
-import type { WeaponAssembler } from "../../weapons/assembler";
+import type { WeaponAssembler, WeaponMounts } from "../../weapons/assembler";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
 import { archName, calName, holdName, damageText, effectCost, effectDesc, effectName, modeName, rarityName, typeName } from "../../weapons/labels";
 import { displayName } from "../../weapons/naming";
@@ -136,6 +136,10 @@ export class Thumbnails {
  */
 /** Firma de una spec (su JSON): si no cambia, el modelo no se reensambla (encargo 30i). */
 export const specSignature = (s: WeaponSpec) => JSON.stringify(s);
+/** Punto proyectado de una montura del arma, en píxeles relativos al visor. */
+export interface SlotPoint { x: number; y: number }
+/** Última proyección de las monturas de las 4 ranuras de accesorio (solo las que el arma tiene). */
+export type SlotPoints = Partial<Record<"optic" | "muzzle" | "device" | "light", SlotPoint>>;
 export class ModelView {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -151,6 +155,13 @@ export class ModelView {
   private legRim: THREE.DirectionalLight | null = null; private sparks: THREE.Points | null = null; private sparkT = 0; private box = new THREE.Box3();
   /** Volver al encuadre de 3/4 en el próximo modelo (al elegir otra arma). */
   resetYaw = false;
+  /** Monturas de las ranuras del arma mostrada (coordenadas locales del grupo; las fija `show`). */
+  private mounts: WeaponMounts | null = null;
+  /** Última proyección de las monturas (px relativos al visor; la refresca `update`). */
+  slots: SlotPoints = {};
+  /** Callback con los puntos proyectados de las ranuras (una vez por frame, tras renderizar). */
+  onSlots: ((p: SlotPoints) => void) | null = null;
+  private prj = new THREE.Vector3();
   constructor(private asm: WeaponAssembler) {}
   private ensure() {
     if (this.renderer) return this.renderer;
@@ -177,7 +188,7 @@ export class ModelView {
   zoomBy(f: number) { this.zoom = THREE.MathUtils.clamp(this.zoom * f, 0.45, 1.6); }
   async show(spec: WeaponSpec | null) {
     const my = ++this.token;
-    if (!spec) { this.lastSig = null; if (this.model) this.scene.remove(this.model); this.model = null; return; }
+    if (!spec) { this.lastSig = null; if (this.model) this.scene.remove(this.model); this.model = null; this.mounts = null; return; }
     const sig = specSignature(spec);
     // Memorización por firma: la misma spec (ordenar, filtrar, cambiar el foco) no vuelve a ensamblar el modelo
     if (sig === this.lastSig && this.model) {
@@ -189,7 +200,7 @@ export class ModelView {
     if (this.model) this.scene.remove(this.model);
     this.model = built.group; this.scene.add(built.group); this.dist = built.length * 1.7 + 0.08;
     this.box.setFromObject(built.group);
-    this.lastSig = sig;
+    this.lastSig = sig; this.mounts = built.mounts ?? null;
     if (this.legRim) this.legRim.intensity = spec.rarity.id === "legendaria" ? 2.2 : 0;
     if (this.resetYaw) { this.yaw = -0.2; this.spinT = 0; this.resetYaw = false; }
   }
@@ -219,6 +230,20 @@ export class ModelView {
     const d = this.dist * this.zoom;
     this.camera.position.set(Math.sin(yaw) * Math.cos(this.pitch) * d, Math.sin(this.pitch) * d, Math.cos(yaw) * Math.cos(this.pitch) * d); this.camera.lookAt(0, 0, 0);
     this.renderer.render(this.scene, this.camera);
+    // Proyección de las monturas de las ranuras a píxeles del visor (30j): los conectores del taller las siguen al
+    // girar y ampliar. Tras renderizar: las matrices de cámara están al día. Solo atributos, nada de DOM nuevo.
+    const pts: SlotPoints = {};
+    if (this.model && this.mounts) {
+      for (const k of ["optic", "muzzle", "device", "light"] as const) {
+        const m = this.mounts[k]; if (!m) continue;
+        const p = this.prj.copy(m); this.model.localToWorld(p).applyMatrix4(this.camera.matrixWorldInverse);
+        if (p.z >= -0.001) continue; // detrás de la cámara: sin punto
+        p.applyMatrix4(this.camera.projectionMatrix); // (Vector3.applyMatrix4 ya divide por w: queda NDC)
+        pts[k] = { x: (p.x * 0.5 + 0.5) * r.width, y: (0.5 - p.y * 0.5) * r.height };
+      }
+    }
+    this.slots = pts;
+    this.onSlots?.(pts);
   }
 }
 

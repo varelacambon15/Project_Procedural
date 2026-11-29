@@ -77,6 +77,9 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
 }
 
 export interface AssembledPart { object: THREE.Object3D; role: PartRole; from: AssetEntry; explode: THREE.Vector3; base: THREE.Vector3 }
+/** Punto de anclaje de cada ranura de accesorio (óptica, boca, bajo el cañón y módulo), en coordenadas del grupo;
+ *  null si el arma no tiene esa montura. El taller une cada botón de ranura con su punto proyectado. */
+export interface WeaponMounts { optic: THREE.Vector3 | null; muzzle: THREE.Vector3 | null; device: THREE.Vector3 | null; light: THREE.Vector3 | null }
 export interface AssembledWeapon {
   group: THREE.Group; parts: AssembledPart[]; length: number;
   /** Alto del arma montada (m, sin girar). */ height?: number;
@@ -92,6 +95,8 @@ export interface AssembledWeapon {
   handles: { grip: THREE.Vector3; support: THREE.Vector3; magwell: THREE.Vector3; charge: THREE.Vector3;
     /** Punto de la mano de apoyo para cada soporte del perfil de agarre (05-E); null si el arma no lo tiene. */
     anchors: Record<Support, THREE.Vector3 | null> };
+  /** Monturas de las 4 ranuras de accesorio (coordenadas del grupo, ya centrado); null si el arma no tiene esa zona. */
+  mounts: WeaponMounts;
 }
 
 const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -188,6 +193,8 @@ export class WeaponAssembler {
       group.add(object); parts.push({ object, role, from, explode: new THREE.Vector3(...explode), base: object.position.clone() });
     };
     let muzzle: THREE.Vector3 | null = null;
+    // Monturas de las 4 ranuras de accesorio (30j): se van fijando según el arma; al final se centran como la boca
+    const mounts: WeaponMounts = { optic: null, muzzle: null, device: null, light: null };
     // Raíles del pack del usuario en coordenadas del arma montada (miras de hierro y ópticas): raíl_superior del cajón o
     // del cuerpo y raíl_frontal del guardamanos que lleve
     let railTop: THREE.Vector3 | null = null, railFront: THREE.Vector3 | null = null;
@@ -211,6 +218,9 @@ export class WeaponAssembler {
         const node = nodes[i];
         node.position.set(...pl.pos); node.scale.x = pl.stretch;
         if (KIT_FLIP.has(pl.part.id)) node.rotation.y = Math.PI;
+        // Monturas del kit: el origen de cada pieza es su punto de unión (socket)
+        if (pl.role === "device") mounts.device = v3(pl.pos);
+        if (pl.role === "muzzle") mounts.muzzle = v3(pl.pos); // (socket de boca, antes de alargarlo el supresor)
         if (pl.role === "magazine") {
           // (tope de alto del cargador: un cargador de 200 mm en una pistola desentona —auditoría 22a—; igual que la silueta)
           const ky = magScaleCap(spec.type, pl.part.bounds.max[1] - pl.part.bounds.min[1], spec.tweaks?.magLen ?? 1);
@@ -240,6 +250,13 @@ export class WeaponAssembler {
       const kd = spec.tweaks?.device ? this.gen.kit.byId.get(spec.tweaks.device.id) : null;
       if (kd && spec.tweaks?.device) { const dev = await this.kitNode(kd); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(spec.tweaks.device.at[0], spec.tweaks.device.at[1] + 0.002, 0); add(dev, "device", { id: kd.id, label: kitLabel(kd.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
       if (mz) { muzzle = v3(mz); muzzleDiameter = spec.type === "shotgun" ? 0.026 : spec.type === "pistol" ? 0.014 : 0.018; }
+      if (opticAt) mounts.optic = v3(opticAt); // socket de la mira del kit (con o sin óptica montada)
+      // Sin dispositivo montado: la montura es el primer socket Device libre (del guardamanos o del cajón)
+      if (!mounts.device) {
+        const host = placements.find((pl) => pl.part.sockets.Device?.length);
+        if (host) { const s = host.part.sockets.Device[0]; mounts.device = new THREE.Vector3(host.pos[0] + s[0] * host.stretch, host.pos[1] + s[1], host.pos[2] + s[2]); }
+      }
+      if (!mounts.muzzle && mz) mounts.muzzle = v3(mz);
       if (opticAt && spec.optic && !isKit(spec.optic)) { opticTarget = v3(opticAt); opticLength = spec.type === "pistol" ? 0.05 : 0.1; }
     } else if (spec.layout === "proc-long" && spec.tweaks?.long) {
       // Arma larga generada por código: malla del diseño, pieza a pieza con su rol (cajón, culata, cargador, corredera…)
@@ -436,6 +453,8 @@ export class WeaponAssembler {
       if (railTop && bodyE.pack === "kit39") { opticTarget = railTop.clone(); opticLength ||= 0.1; }
     }
     let sight: number | null = sightKit, zoom = isKit(spec.optic) ? accessory(spec.optic)?.zoom ?? 1 : 1;
+    // Montura de la óptica en armas despiezadas o enteras: el socket o raíl donde se apoya (antes del elevador)
+    if (!mounts.optic && opticTarget) mounts.optic = opticTarget.clone();
 
     // Mira: la propia del arma o una de otra arma/accesorio, apoyada en el socket "optic" o en la parte superior.
     const optAcc = accessory(spec.optic);
@@ -539,6 +558,8 @@ export class WeaponAssembler {
     // se limita por clase para que un supresor de pistola no salga con el grosor de una lata.
     const BORE_MAX: Record<string, number> = { pistol: 0.013, revolver: 0.014, smg: 0.015, rifle: 0.017, bullpup: 0.017, sniper: 0.018, lmg: 0.018, shotgun: 0.022 };
     muzzleDiameter = Math.min(muzzleDiameter, BORE_MAX[spec.type] ?? 0.02);
+    // Ancla de la ranura de boca: la boca del cañón (antes de que el accesorio la alargue)
+    if (!mounts.muzzle && muzzle) mounts.muzzle = muzzle.clone();
     const muzAcc = accessory(spec.muzzle);
     if (isKit(spec.muzzle) && muzzle && spec.layout !== "kit") {
       // Supresor real en la boca, escalado al calibre (diámetro de la boca)
@@ -717,10 +738,24 @@ export class WeaponAssembler {
       }
       add(node, "accessory", { id: lt.id, label: lt.id, pack: kp ? "kit" : "proc" } as AssetEntry, [0.5, 0, 1]);
     }
+    // Monturas de las ranuras sin pieza montada aún (30j): el punto donde se colgaría el accesorio.
+    // Con pieza montada, el centro de su caja (el botón del taller apunta a lo que se ve).
+    group.updateMatrixWorld(true);
+    if (!mounts.device) {
+      const dev = [...parts].reverse().find((p) => p.role === "device");
+      if (dev) { const b = new THREE.Box3().setFromObject(dev.object); if (!b.isEmpty()) mounts.device = b.getCenter(new THREE.Vector3()); }
+    }
+    if (!mounts.device) { const at = spec.tweaks?.deviceZone ?? spec.tweaks?.device?.at; if (at) mounts.device = new THREE.Vector3(at[0], at[1], 0); }
+    if (!mounts.light) {
+      const lamp = parts.find((p) => p.role === "accessory");
+      if (lamp) { const b = new THREE.Box3().setFromObject(lamp.object); if (!b.isEmpty()) mounts.light = b.getCenter(new THREE.Vector3()); }
+    }
+    if (!mounts.light) { const at = spec.tweaks?.light?.at ?? spec.tweaks?.lightZone?.at; if (at) mounts.light = new THREE.Vector3(at[0], at[1], 0); }
     const size = BASE_SIZE[spec.parts[0]?.from ?? ""] ?? 1;
     if (size !== 1) {
       for (const p of parts) { p.object.position.multiplyScalar(size); p.object.scale.multiplyScalar(size); }
       muzzle?.multiplyScalar(size); if (sight !== null) sight *= size; if (ironRearX !== null) ironRearX *= size;
+      for (const k of ["optic", "muzzle", "device", "light"] as const) mounts[k]?.multiplyScalar(size);
       group.updateMatrixWorld(true);
     }
     // Centrar y guardar posiciones base para el despiece.
@@ -800,10 +835,11 @@ export class WeaponAssembler {
     center.z = 0; // el eje del arma (cañón, mira) está en z = 0: así al apuntar la mira queda centrada
     const length = box.max.x - box.min.x;
     for (const p of parts) { p.object.position.sub(center); p.base.copy(p.object.position); p.explode.multiplyScalar(length * 0.18); }
+    for (const k of ["optic", "muzzle", "device", "light"] as const) mounts[k]?.sub(center);
     const muzzleOut = (muzzle ?? new THREE.Vector3(box.max.x, center.y, 0)).clone().sub(center);
     group.updateMatrixWorld(true);
     const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group));
-    return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, zoom, handles };
+    return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, zoom, handles, mounts };
   }
 
   /** Estima dónde agarran las manos: empuñadura (junta o detrás del cargador), guardamanos, pozo y palanca. */
