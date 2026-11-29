@@ -129,7 +129,20 @@ export class Raid {
     for (const st of this.states) st.coreFight?.dispose();
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
-    this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } });
+    // (las baldosas del suelo usan map + emissiveMap; si solo se libera `map`, queda una textura por incursión)
+    const freed = new Set<THREE.Texture>();
+    this.group.traverse((o) => {
+      const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1);
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) {
+        const slots = m as unknown as Record<string, THREE.Texture | null>;
+        for (const key of ["map", "emissiveMap", "roughnessMap", "metalnessMap", "normalMap", "alphaMap", "aoMap", "lightMap"] as const) {
+          const tex = slots[key]; if (tex && !freed.has(tex)) { freed.add(tex); tex.dispose(); }
+        }
+        m.dispose();
+      }
+    });
     this.scene.remove(this.group); this.group = new THREE.Group();
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;

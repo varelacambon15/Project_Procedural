@@ -1,4 +1,11 @@
-# Lista de pendientes (22/11/2026, noche)
+# Lista de pendientes (22/11/2026, noche; prioridades actualizadas 29/11)
+
+## ★ ORDEN ACTUAL (29/11/2026, decidido con el usuario)
+1. Brazos v2 en ADS (68d) · 2. ProcNet 5×5 (74) · 3. Sala de mando (75a/75b) · 4. **Pantallas de carga** (78) ·
+5. Accesorios nuevos (77a/77b) · 6. **Taller estilo Gunsmith** (punto 30) · 7. **Lanzadores bajo el cañón** (punto 17) ·
+8. IA de enemigos fase 1 · 9. Voces en el juego · 10. Miras nativas (63). Después: resto de ProcNet (objetivos,
+escenarios, jefes), IA fases 2-3, brazos al 100 %, y el resto de la lista.
+Objetivo intermedio: ProcNet jugable de principio a fin + brazos bien (≈4-5 semanas).
 Escala de trabajo: S = una tanda corta (≤0,5 % del mes de Go); M = 1–3 tandas (0,5–2 %); L = 3–8 tandas (2–6 %); XL = muchas fases. Quién: Yo (director, mis tokens), Go (ejecutores), Tú (decisión o prueba). Ritmo objetivo de Go: ~10–12 % del mes por semana; semanal se reinicia el lunes 01:00 (Madrid).
 
 ## ★ PRIORIDAD (28/11, del usuario): brazos y manos en primera persona
@@ -35,7 +42,7 @@ Ruleta de armas; 6 legendarias nuevas con contador (22 firmas); taller estilo Gu
 ## 4. Armas, accesorios y efectos
 16. Módulos: catálogo, exclusividad con lanzadores, cargador rápido y ampliado, selector de disparo (T recorre modos), telémetro, láser, estabilizador. L (3 tandas).
 17. Lanzadores bajo el cañón (lanzagranadas, masterkey, lanzabolas), legendarios, con recarga propia. L.
-18. Accesorios nuevos (~11: bocas de revólver, pistola y escopeta, chokes, bípode) y quitar los duplicados de «Bajo el cañón». M.
+18. Accesorios nuevos (~11: bocas de revólver, pistola y escopeta, chokes, bípode) y quitar los duplicados de «Bajo el cañón». M. **En cola (29/11): encargos 77a (Blender) y 77b (integración).**
 19. Variedad real de ópticas (hoy 5 perfiles de estadísticas) y montura de raíl instalable (más adelante). M.
 20. Efectos de arma: ~38 efectos A/B/L nuevos + las 4 legendarias que faltan (Tediore ×3 y cargador creciente; esta familia es mecánica nueva). L–XL.
 21. Armas donantes y accesorios de los duplicados (M4A1, AK15, AR-15 Hera; LAM y silenciador del MK23; supresor y holográfica del SMGSUPP). M.

@@ -64,6 +64,7 @@ import { TextDialog } from "./ui/dialog";
 import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type SaveData, type SlotId } from "./save";
 import { platformStorage } from "./storage";
 import { preloadEnemyModels } from "./enemymodels";
+import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 
 const ASSETS = "./weapons/";
@@ -71,6 +72,8 @@ const ASSETS = "./weapons/";
 const LOW_CREDITS_BOT = 50;
 void installPixelFont();
 setLang(getLang());
+/** Pantalla de carga del encargo 78 (se crea sola; no hace falta un contenedor en index.html). */
+const loading = new LoadingScreen();
 
 // ---------- Render ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundidad logarítmica: caro en Android; las calcomanías usan polygonOffset, ver decal())
@@ -624,7 +627,8 @@ async function boot() {
   document.addEventListener("pointerlockchange", () => { if (!input.locked && state === "play") openStart(); });
 
   // ---------- Partida: nueva, guardar, cargar ----------
-  function newGame() {
+  function newGame() { withLoading(t("load.dest.hall"), newGameNow); }
+  function newGameNow() {
     rouletteCancel();
     if (raid.active) raid.end();
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
@@ -910,10 +914,54 @@ async function boot() {
     document.body.classList.toggle("in-menu", state !== "play");
   }
 
+  // ---------- Pantalla de carga (encargo 78) ----------
+  /** Fases que se hacen con la pantalla visible: modelos del destino, shaders de la escena ya montada y un dibujo
+   *  fuera de pantalla para subir buffers/texturas sin presentar el mundo todavía. */
+  function loadingPhases(): LoadStep[] {
+    return [
+      { label: t("load.phase.assets"), run: async () => {
+        try { await preloadEnemyModels(); } catch { /* si un GLB falla, queda el modelo procedural */ }
+      } },
+      { label: t("load.phase.shaders"), run: async () => {
+        try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
+        try {
+          // Un fotograma real en un target tiny: compila los materiales del destino y sube su geometría a GPU,
+          // pero no se ve (la pantalla de carga sigue tapando el lienzo).
+          const rt = new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true });
+          const prev = renderer.getRenderTarget();
+          renderer.setRenderTarget(rt);
+          renderer.render(scene, camera);
+          renderer.setRenderTarget(prev);
+          rt.dispose();
+        } catch { /* sin target fuera de pantalla: el juego sigue funcionando */ }
+      } },
+    ];
+  }
+  let loadFailed = false;
+  /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases. */
+  function withLoading<T>(destination: string, work: () => T): T {
+    loading.start(destination);
+    let out: T;
+    try { out = work(); }
+    catch (e) { void loadFailure(e); return undefined as T; }
+    void loading.complete(loadingPhases()).then((ok) => { if (!ok) void loadFailure(); });
+    return out;
+  }
+  /** Si algo falla: el error se lee en la pantalla, se limpia el modo a medias y se vuelve al hall (nunca negro). */
+  async function loadFailure(e?: unknown) {
+    if (loadFailed) return;
+    loadFailed = true;
+    if (e !== undefined) loading.fail(e);
+    if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
+    loading.close();
+    try { waves.stop(); if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    loadFailed = false;
+  }
+
   // ---------- Oleadas de prueba y vida del jugador ----------
   const php = new PlayerHealth();
   let waveHurt = false;
-  preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos)
+  void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveStart: (_i, mod) => { php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); },
     onWaveEnd: (i, last, reward) => {
@@ -992,8 +1040,11 @@ async function boot() {
   // ---------- Resumen al acabar una incursión o un hack ----------
   type Run = { mode: "raid" | "hack" | "campaign"; level?: string; stars?: string[]; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
+  /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
+  let summaryPending = false;
   const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; };
   function showRunSummary() {
+    summaryPending = false;
     const r = run; run = null; if (!r) return;
     const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
@@ -1007,7 +1058,8 @@ async function boot() {
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
   }
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { $("raidmenu").hidden = true; resume(); } });
+  // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
   function returnHub(won: boolean) {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
@@ -1017,7 +1069,7 @@ async function boot() {
     player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
     loot.forEach((p, i) => { p.root.position.set(pc.x - 4.5, 1.1, pc.z - 2 + i * 0.9); p.vel.set(0, 0, 0); p.resting = false; });
     php.reset(); autosave();
-    if (summary) setTimeout(showRunSummary, 400);
+    if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
   /** Al hall, junto al ordenador de modos (sin tocar la incursión). */
   function toHall() {
@@ -1053,12 +1105,15 @@ async function boot() {
   /** Al cargar otra partida las armas prestadas ya no existen: se descarta sin devolver nada. */
   function rouletteCancel() { roulette.active = false; roulette.uids.clear(); }
   function startSurvival() {
-    session.event("inicio", { modo: "supervivencia" });
-    if (raid.active) return;
-    const at = world.survivalAt; sfx.reset();
-    player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-    php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo"));
-    if (survOpt.roulette) rouletteStart();
+    withLoading(t("load.dest.survival"), () => {
+      session.event("inicio", { modo: "supervivencia" });
+      if (raid.active) return;
+      const at = world.survivalAt; sfx.reset();
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+      // La arena se monta ahora, con la pantalla visible, en vez de aparecer en el primer fotograma jugable.
+      php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo"));
+      if (survOpt.roulette) rouletteStart();
+    });
   }
   function leaveSurvival() {
     const n = waves.index + 1; waves.stop(); sfx.reset(); php.reset(); toHall(); autosave();
@@ -1070,22 +1125,26 @@ async function boot() {
     else if (dmode.active) defenseEnd();
     else if (raid.active) { toast(t("rd.left2")); if (run) run.result = "left"; returnHub(false); }
     else if (waves.active) leaveSurvival();
-    resume();
+    // Si hay resumen pendiente, su botón «Aceptar» es el que encadena la carga (muerte → resumen → hall).
+    if (summaryPending || state === "raidmenu") return;
+    withLoading(t("load.dest.hall"), () => resume());
   }
   // ---------- Campaña Hack (tarea 3): 5 niveles con cadena de objetivos, estrellas y jefe final ----------
   /** Empieza un nivel de la campaña (si está desbloqueado). Devuelve si ha empezado. */
   function startCampaign(id: string, seed = (Math.random() * 2 ** 31) | 0) {
-    const L = LEVELS.find((l) => l.id === id); if (!L || !isUnlocked(camp, id)) return false;
-    session.event("inicio", { modo: "campana", nivel: id });
-    beginRun("campaign"); if (run) run.level = id;
-    const cr = new CampaignRun(L, planLevel(L, seed));
-    mobs.mod = L.mod; php.noRegen = L.mod === "noregen";
-    const at = raid.startCampaign(cr, seed);
-    mobs.index = L.difficulty * 5 + levelIndex(id) * 2; // (nivel de los enemigos: sube con cada nivel)
-    player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-    php.reset(); waves.stop(); toast(t("cp.start", { n: levelIndex(id) + 1, name: t(`cp.lv.${id}`) }));
-    if (L.mod) setTimeout(() => { if (raid.campaign && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
-    return true;
+    return withLoading(t("load.dest.campaign", { n: levelIndex(id) + 1 }), () => {
+      const L = LEVELS.find((l) => l.id === id); if (!L || !isUnlocked(camp, id)) return false;
+      session.event("inicio", { modo: "campana", nivel: id });
+      beginRun("campaign"); if (run) run.level = id;
+      const cr = new CampaignRun(L, planLevel(L, seed));
+      mobs.mod = L.mod; php.noRegen = L.mod === "noregen";
+      const at = raid.startCampaign(cr, seed);
+      mobs.index = L.difficulty * 5 + levelIndex(id) * 2; // (nivel de los enemigos: sube con cada nivel)
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+      php.reset(); waves.stop(); toast(t("cp.start", { n: levelIndex(id) + 1, name: t(`cp.lv.${id}`) }));
+      if (L.mod) setTimeout(() => { if (raid.campaign && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
+      return true;
+    });
   }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; legendaria garantizada del jefe final), estrellas y desbloqueo. */
   function campaignWin() {
@@ -1107,13 +1166,15 @@ async function boot() {
     toast(t("cp.lost")); returnHub(false);
   }
   function startRaid() {
-    session.event("inicio", { modo: "incursion" });
-    beginRun("raid");
-    mobs.mod = null; php.noRegen = false;
-    const at = raid.start((Math.random() * 2 ** 31) | 0, raidOpt);
-    mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
-    player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-    php.reset(); waves.stop(); toast(t("rd.go"));
+    withLoading(t("load.dest.raid"), () => {
+      session.event("inicio", { modo: "incursion" });
+      beginRun("raid");
+      mobs.mod = null; php.noRegen = false;
+      const at = raid.start((Math.random() * 2 ** 31) | 0, raidOpt);
+      mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+      php.reset(); waves.stop(); toast(t("rd.go"));
+    });
   }
   // ---------- Defensa del núcleo: construir entre oleadas en las plataformas y aguantar con el núcleo en pie ----------
   const defense = new DefenseFx(scene, {
@@ -1123,22 +1184,24 @@ async function boot() {
   });
   let waveTerm: THREE.Group | null = null;
   function startDefense() {
-    session.event("inicio", { modo: "defensa" });
-    const seed = (Math.random() * 2 ** 31) | 0, at = raid.startNode(seed, "fight", [], 0, Math.floor(Math.random() * 5), true), room = raid.map!.rooms[1];
-    Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
-    defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })));
-    mobs.core = { pos: defense.core.pos, targets: (k) => !HUNTERS.has(k), hit: (dmg) => { if (defense.hitCore(dmg)) defenseEnd(); } };
-    player.pos.copy(defense.core.pos).add(new THREE.Vector3(0, 0, 4)); player.vel.set(0, 0, 0); player.yaw = 0; player.pitch = 0; void at;
-    // Terminal junto al núcleo: E para adelantar la oleada
-    if (waveTerm) scene.remove(waveTerm);
-    waveTerm = new THREE.Group(); waveTerm.position.copy(defense.core.pos).add(new THREE.Vector3(3.2, 0, 1.5)); waveTerm.rotation.y = -0.6;
-    { const st = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5 }), gl = new THREE.MeshStandardMaterial({ color: 0xff4a3a, emissive: 0xff4a3a, emissiveIntensity: 1.4 });
-      const ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.45), st); ped.position.y = 0.5; waveTerm.add(ped);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.55), st); top.position.y = 1.04; top.rotation.x = -0.35; waveTerm.add(top);
-      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), gl); btn.position.set(0, 1.09, 0.02); btn.rotation.x = -0.35; waveTerm.add(btn);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.02), gl); strip.position.set(0, 0.95, 0.24); waveTerm.add(strip); }
-    scene.add(waveTerm);
-    php.reset(); waves.stop(); toast(t("df.go", { s: BUILD_TIME }));
+    withLoading(t("load.dest.defense"), () => {
+      session.event("inicio", { modo: "defensa" });
+      const seed = (Math.random() * 2 ** 31) | 0, at = raid.startNode(seed, "fight", [], 0, Math.floor(Math.random() * 5), true), room = raid.map!.rooms[1];
+      Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
+      defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })));
+      mobs.core = { pos: defense.core.pos, targets: (k) => !HUNTERS.has(k), hit: (dmg) => { if (defense.hitCore(dmg)) defenseEnd(); } };
+      player.pos.copy(defense.core.pos).add(new THREE.Vector3(0, 0, 4)); player.vel.set(0, 0, 0); player.yaw = 0; player.pitch = 0; void at;
+      // Terminal junto al núcleo: E para adelantar la oleada
+      if (waveTerm) scene.remove(waveTerm);
+      waveTerm = new THREE.Group(); waveTerm.position.copy(defense.core.pos).add(new THREE.Vector3(3.2, 0, 1.5)); waveTerm.rotation.y = -0.6;
+      { const st = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5 }), gl = new THREE.MeshStandardMaterial({ color: 0xff4a3a, emissive: 0xff4a3a, emissiveIntensity: 1.4 });
+        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.45), st); ped.position.y = 0.5; waveTerm.add(ped);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.55), st); top.position.y = 1.04; top.rotation.x = -0.35; waveTerm.add(top);
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), gl); btn.position.set(0, 1.09, 0.02); btn.rotation.x = -0.35; waveTerm.add(btn);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.02), gl); strip.position.set(0, 0.95, 0.24); waveTerm.add(strip); }
+      scene.add(waveTerm);
+      php.reset(); waves.stop(); toast(t("df.go", { s: BUILD_TIME }));
+    });
   }
   function defenseTick(dt: number, f: { interact: boolean; holdUse?: boolean; reload: boolean }) {
     defense.update(dt, dmode.phase === "wave");
@@ -1203,15 +1266,17 @@ async function boot() {
   }
   function hackSector() {
     $("raidmenu").hidden = true; resume();
-    hack.extractable = false;
-    const at = raid.start((hack.seed + hack.depth * 7919) >>> 0, { rooms: HACK_ROOMS, difficulty: Math.min(2, Math.floor((hack.depth - 1) / 2)) as 0 | 1 | 2 });
-    mobs.index = hack.depth * 3;
-    // Regla del sector (desde el 2): enemigos rápidos, duros, letales o sin regeneración; más datos a cambio
-    const mods = ["fast", "tough", "lethal", "noregen"] as const;
-    mobs.mod = hack.depth >= 2 ? mods[Math.floor(Math.random() * mods.length)] : null; php.noRegen = mobs.mod === "noregen";
-    player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-    toast(t("hk.sector", { n: hack.depth }));
-    if (mobs.mod) setTimeout(() => { if (hack.active && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
+    withLoading(t("load.dest.hack", { n: hack.depth }), () => {
+      hack.extractable = false;
+      const at = raid.start((hack.seed + hack.depth * 7919) >>> 0, { rooms: HACK_ROOMS, difficulty: Math.min(2, Math.floor((hack.depth - 1) / 2)) as 0 | 1 | 2 });
+      mobs.index = hack.depth * 3;
+      // Regla del sector (desde el 2): enemigos rápidos, duros, letales o sin regeneración; más datos a cambio
+      const mods = ["fast", "tough", "lethal", "noregen"] as const;
+      mobs.mod = hack.depth >= 2 ? mods[Math.floor(Math.random() * mods.length)] : null; php.noRegen = mobs.mod === "noregen";
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+      toast(t("hk.sector", { n: hack.depth }));
+      if (mobs.mod) setTimeout(() => { if (hack.active && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
+    });
   }
   function hackRoom() { const n = roomData(); hack.data += n; lootChime(1); toast(t("hk.roomData", { n })); }
   function hackPanel(body: string) {
@@ -1533,6 +1598,11 @@ async function boot() {
     const edges = input.padEdges();
     if (session.active && edges[8]) session.mark(); // botón Atrás del mando = marca
     const f = input.read(dt, edges);
+    // Cargando: la pantalla tapa el mundo y no se acepta ninguna acción (ni siquiera pausa).
+    if (loading.active) {
+      for (const k of Object.keys(f) as (keyof typeof f)[]) if (typeof f[k] === "boolean") (f as unknown as Record<string, boolean>)[k] = false;
+      f.moveX = f.moveZ = f.lookX = f.lookY = 0;
+    }
     // Muriendo: sin control (la animación de muerte manda)
     if (deathFx.active) { f.moveX = f.moveZ = f.lookX = f.lookY = 0; f.fire = f.aim = f.jump = f.reload = f.interact = f.swap = f.sprint = f.crouch = false; f.grenade = f.gadget = f.super = f.kick = f.inspect = f.holdUse = f.useHeld = false; f.inventory = false; }
     if (debug.fire) f.fire = true;
@@ -1762,7 +1832,7 @@ async function boot() {
     scene.remove(warm);
   }, 1500);
   frame();
-  (window as unknown as Record<string, unknown>).__game = { hallBot, deathFx, hallProps,
+  (window as unknown as Record<string, unknown>).__game = { hallBot, deathFx, hallProps, loading,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

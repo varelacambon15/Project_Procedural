@@ -126,8 +126,11 @@ function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
 /** Copia del GLB (materiales compartidos: `Dummy` los clona luego con su plano de recorte). */
 function cloneBase(b: THREE.Group) { const c = b.clone(true); c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === "" && o.parent) m.name = o.parent.name; }); return c; }
 
-/** Precarga de los modelos (al arrancar el juego). Los del jefe final aún no tienen GLB: se piden al aparecer. */
-export function preloadEnemyModels() { for (const s of [...MODEL_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES]) void loadBase(s); } // (el jefe ya tiene GLB: sin medio segundo de reserva)
+/** Precarga de los modelos (al arrancar el juego). Devuelve una promesa para que la pantalla de carga pueda
+ *  esperar a que todos los GLB estén listos antes de destapar el destino. */
+export function preloadEnemyModels(): Promise<void> {
+  return Promise.all([...MODEL_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES].map((s) => loadBase(s))).then(() => undefined);
+}
 /** Modelo ya cargado o, si aún no ha llegado (o no hay GLB), el procedural. */
 export function enemyModelNow(s: ModelShape): EnemyModel {
   const b = ready.get(s);
