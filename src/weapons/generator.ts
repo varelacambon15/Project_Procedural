@@ -231,19 +231,16 @@ const INTEGRATED_MUZZLE = new Set(["w-usp45", "w-vss", "w-minigun"]);
  * óptica se ven y se apuntan por ella o por las miras de hierro de la era, como hoy) y refresh() desmonta la que
  * llevaran de partidas anteriores. Lista auditada a la vista (render lateral de cada cuerpo, anexo del encargo 84
  * y tools/audit-double-optic.mjs): los demás sospechosos son asas de transporte y alzas de silueta (AK, FAMAS,
- * AA-12, P90…) y se quedan. No hay variantes sin mira en raw/ ni en el manifiesto: la alternativa
- * (extraer la mira del GLB) quedó aparcada con el encargo 48.
+ * AA-12, P90…) y se quedan.
+ * Encargo 86: la lista queda VACÍA. Los cuerpos con mira de serie usan las versiones sin mira de
+ * raw/sin_miras (tools/sinmiras86.mjs; estado «limpia» en su informe_total.json): siempre llevan ese cuerpo, la
+ * mira del modelo no se usa, y sin óptica montan nuestras miras de hierro. Los que siguen con mira fundida
+ * (necesitan Blender) no estaban en esta lista: iban desbloqueados por tener solo alzas de silueta y siguen así
+ * hasta su limpieza en Blender (la lista de pendientes, en el informe del encargo 86 y .delegaciones/LISTA_PENDIENTES.md).
  */
-export const BAKED_SCOPE = new Set<string>([
-  "z-sniperrifle-01", // visor con soportes sobre el cajón (HW-33X, la queja del 29/11)
-  "a-sniper", // visor telescópico grande con soportes
-  "q-sniperrifle-1", "q-sniperrifle-3", "q-sniperrifle-4", "q-sniperrifle-6", // visor con soportes (familia quaternius)
-  "w-l115", // visor grande (AWM)
-  "w-vss", // PSO-1 en montura lateral (Vintorez)
-  "z-assaultrifle-03", // AUG: óptica integrada en el asa
-  "q-assaultrifle2-4", // punto rojo compacto sobre el cajón
-  "w-xm8", // módulo de mira integrado del XM8 (una óptica montada chocaba con él)
-]);
+export const BAKED_SCOPE = new Set<string>([]);
+// (los ids de mira de serie de instrumentos que replican esta lista —tools/audit-double-optic.mjs, tests— deben
+//  mantenerse sincronizados: hoy, vacía)
 
 // ---------- Acabados ----------
 /** Acabados: sistema único de materiales (ver finish.ts). */

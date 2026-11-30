@@ -15,10 +15,10 @@ const JSON_OUT = arg("json", "docs/capturas/doble_mira/audit.json");
 const { chromium } = require("playwright");
 
 /** Cuerpos con la mira de serie fundida en la malla (auditados a la vista, encargo 84). Debe coincidir con
- *  BAKED_SCOPE en src/weapons/generator.ts; si difiere, la auditoría avisa. */
-const FUNDIDAS = new Set([
-  "z-sniperrifle-01", "a-sniper", "q-sniperrifle-1", "q-sniperrifle-3", "q-sniperrifle-4", "q-sniperrifle-6",
-  "w-l115", "w-vss", "z-assaultrifle-03", "q-assaultrifle2-4", "w-xm8",
+ *  BAKED_SCOPE en src/weapons/generator.ts; si difiere, la auditoría avisa. Desde el encargo 86 queda VACÍA:
+ *  los cuerpos con mira de serie usan las versiones sin mira de raw/sin_miras (tools/sinmiras86.mjs). */
+const FUNDIDAS = new Set<string>([
+  // (vacía desde el 86: ver BAKED_SCOPE en src/weapons/generator.ts)
 ]);
 
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });

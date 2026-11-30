@@ -1,6 +1,6 @@
-// Una sola mira por arma (encargo 84): con una óptica montada, la mira de serie del modelo no se ve; los cuerpos
-// con esa mira fundida en la malla (BAKED_SCOPE: visor propio del modelo sin pieza que ocultar) no admiten ópticas
-// y refresh() desmonta la que llevaran de partidas anteriores.
+// Una sola mira por arma (encargos 84 y 86): con una óptica montada, la mira de serie del modelo no se ve; desde
+// el 86 los cuerpos con mira de serie usan las versiones sin mira de raw/sin_miras (BAKED_SCOPE vacía), vuelven a
+// admitir ópticas y, sin óptica, montan nuestras miras de hierro. refresh() conserva la óptica de partidas antiguas.
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -30,34 +30,44 @@ const ctx = new Proxy({}, { get: () => () => ({ data: new Uint8ClampedArray(4) }
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
 
-describe("una sola mira por arma (encargo 84)", () => {
-  it("los cuerpos con la mira fundida están dados de alta y no admiten ópticas: opticOptions vacío y nada montado", () => {
-    // La lista del test es la auditada a la vista (capturas laterales de cada cuerpo, tools/audit-double-optic.mjs)
+/** La lista del encargo 84: cuerpos que hoy llevan su versión sin mira de raw/sin_miras. */
+const ANTIGUAS = new Set(["z-sniperrifle-01", "a-sniper", "q-sniperrifle-1", "q-sniperrifle-3", "q-sniperrifle-4", "q-sniperrifle-6", "w-l115", "w-vss", "z-assaultrifle-03", "q-assaultrifle2-4", "w-xm8"]);
+
+describe("una sola mira por arma (encargos 84 y 86)", () => {
+  it("los cuerpos con mira de serie usan su versión sin mira (sin_miras) y vuelven a admitir ópticas", () => {
+    // Encargo 86: BAKED_SCOPE queda vacía (las miras fundidas se quitaron en raw/sin_miras); los cuerpos de la
+    // lista del 84 admiten ópticas de nuevo y, montada una, refresh ya no la desmonta.
     for (const id of ["z-sniperrifle-01", "a-sniper", "q-sniperrifle-1", "q-sniperrifle-3", "q-sniperrifle-4", "q-sniperrifle-6", "w-l115", "w-vss", "z-assaultrifle-03", "q-assaultrifle2-4", "w-xm8"])
-      expect(BAKED_SCOPE.has(id), id).toBe(true);
+      expect(BAKED_SCOPE.has(id), id).toBe(false);
     let seen = 0;
     for (let s = 0; s < 4000; s++) {
       const w = gen.generate(s * 41 + 3);
-      if (!BAKED_SCOPE.has(w.parts[0].from)) continue;
+      if (!ANTIGUAS.has(w.parts[0].from)) continue;
       seen++;
-      expect(gen.opticOptions(w), w.parts[0].from).toEqual([]);
-      expect(w.optic, w.name).toBeNull();
+      expect(gen.opticOptions(w).length, w.parts[0].from).toBeGreaterThan(0);
+      // Con una óptica montada (como una partida antigua), refresh la conserva: el cuerpo ya no tiene mira de serie
+      const conOptica = structuredClone(w);
+      conOptica.optic = gen.opticOptions(conOptica)[0];
+      const refrescada = gen.refresh(conOptica);
+      expect(refrescada.optic, w.parts[0].from).not.toBeNull();
     }
     expect(seen).toBeGreaterThan(10);
   });
 
-  it("refresh desmonta la óptica de una partida antigua sobre un cuerpo con mira fundida", () => {
-    let fixed = 0;
-    for (let s = 0; s < 2000 && fixed < 5; s++) {
-      const w = gen.generate(s * 23 + 5);
-      if (!BAKED_SCOPE.has(w.parts[0].from)) continue;
-      w.optic = "acc:scope6"; // (como una partida anterior a la regla)
-      gen.refresh(w);
-      expect(w.optic, w.name).toBeNull();
-      fixed++;
+  it("sin óptica, los cuerpos antes bloqueados montan miras de hierro (o línea de mira propia si el modelo es tan bajo-poly que el barrido no encuentra raíl)", async () => {
+    const asm = new WeaponAssembler(gen, "./weapons/");
+    let ok = 0;
+    for (let s = 0; s < 4000 && ok < 3; s++) {
+      const w = gen.generate(s * 61 + 5);
+      if (!ANTIGUAS.has(w.parts[0].from) || w.optic || w.layout === "kit") continue;
+      const built = await asm.assemble(w);
+      const irons = built.parts.filter((p) => p.role === "scope" && p.from.pack === "iron");
+      // Con hierros montados o, como en el resto de cuerpos low-poly (q-assaultrifle-2…), apuntando por el lomo
+      expect(irons.length > 0 || built.sightY != null, `${w.name} (${w.parts[0].from})`).toBe(true);
+      ok++;
     }
-    expect(fixed).toBeGreaterThan(0);
-  });
+    expect(ok).toBeGreaterThan(0);
+  }, 300000);
 
   it("con óptica montada la mira de serie del cuerpo queda oculta (pieza kit39); sin óptica se ve", async () => {
     const asm = new WeaponAssembler(gen, "./weapons/");
