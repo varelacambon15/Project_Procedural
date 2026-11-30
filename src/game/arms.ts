@@ -1192,7 +1192,7 @@ export class HandV2 {
       const off = outV.clone().multiplyScalar(v[0]).addScaledVector(fwd, v[1]).addScaledVector(lat, v[2]);
       const rot = new THREE.Quaternion().setFromAxisAngle(yawAxis, v[3]);
       const m = new THREE.Matrix4().compose(pivot.clone().add(off), rot, new THREE.Vector3(1, 1, 1)).multiply(back);
-      const pen = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) * (o.wide ? 3e4 : 9e4) + v[3] * v[3] * 40;
+      const pen = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] * (o.thumbSide && !o.wide ? 0.4 : 1)) * (o.wide ? 3e4 : 9e4) + v[3] * v[3] * 40;
       if (pen >= best.cost) return;
       const r = bestPoses(solid, jobs, m.elements, best.cost - pen, skip);
       if (r.pick.length === jobs.length) best = { cost: r.cost + pen, pick: r.pick, v, off, rot };
@@ -1201,6 +1201,8 @@ export class HandV2 {
     if (o.seed) tryAt(o.seed.v, 3);
     if (o.wide) for (const a of [0.012, 0.024, 0.036]) for (const b of [0, -0.016, 0.016]) for (const l of [0, -0.016, 0.016]) for (const y of [0, 0.35, -0.35]) { tryAt([a, b, l, y], 5); yield; }
     else for (const a of [0, 0.007, 0.014]) for (const b of [0, -0.01, -0.02, 0.01]) for (const y of [0, 0.25, 0.5]) if (a || b || y) { tryAt([a, b, 0, y], 3); yield; }
+    // (armas cortas: también más arriba o más abajo en la empuñadura, para que el pulgar vaya hacia delante)
+    if (o.thumbSide && !o.wide) for (const l of [0.012, -0.012]) for (const a of [0, 0.007]) for (const b of [0, -0.012]) for (const y of [0, 0.25]) { tryAt([a, b, l, y], 3); yield; }
     best.cost = Infinity; tryAt(best.v);
     for (const st of [1, 0.5]) for (let it = 0; it < 2; it++) for (const [d, s] of [[0, 0.005], [1, 0.006], [2, 0.006], [3, 0.14]] as const) for (const sg of [1, -1]) {
       const v = best.v.slice(); v[d] += s * st * sg; tryAt(v); yield;

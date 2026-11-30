@@ -15,7 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { gripTraits, type Support, type SupportSegment } from "./grip";
+import { ensureGrip, gripTraits, type Support, type SupportSegment } from "./grip";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -300,7 +300,9 @@ export class WeaponAssembler {
       }
     } else if (spec.layout === "modular-pistol" && spec.tweaks?.pistol) {
       // Pistola modular generada por código: la malla sale del diseño (pistolmesh), pieza a pieza con su rol
+      const hadStock = !!spec.tweaks.pstock;
       this.gen.ensureDesign(spec); // (partidas antiguas: diseño al formato actual)
+      if (hadStock && !spec.tweaks.pstock) ensureGrip(spec); // (pierde la culata: el agarre de culata ya no vale)
       const tw = spec.tweaks!, built = buildPistol(tw.pistol!, { legendary: spec.rarity.id === "legendaria" });
       for (const p of built.parts) add(p.object, p.role, { id: `pp-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, PP_EXPLODE[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = tw.pistol!.barrel.d;
