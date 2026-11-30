@@ -109,7 +109,7 @@ export class PhysicsLayer {
       // (el empuje de la muerte es una velocidad, ~1–3 m/s: el ragdoll la reparte en impulso según cada masa)
       const kick = parts.push.clone().setLength(Math.max(1.2, parts.push.length()));
       kick.y += 0.12;
-      this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY)));
+      this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY), d.launch));
     }
     const n = ph.update(dt, () => { for (const r of this.rags.values()) { r.guard(); r.limitCones(); r.settle(); } });
     for (const [d, r] of this.rags) {

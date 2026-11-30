@@ -290,8 +290,8 @@ export class GrenadeFx {
       if (!d.alive) continue;
       // Primero la explosión (algo de daño, con línea de visión); quien sobreviva queda suspendido
       const c = d.center, dmg = segmentBlocked(at, c) ? 0 : falloff(g, Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)));
-      if (dmg > 0) this.hooks.onHit(d, c, dmg, null);
-      if (d.alive) applyStasis(d, at, r);
+      if (dmg > 0) { this.hooks.onHit(d, c, dmg, null); if (!d.alive) d.push(c.clone().sub(at).setY(0).normalize(), 1.4); }
+      if (d.alive) applyStasis(d, at, r); // (vivo: congelado; muerto: despedido)
     }
     const { pos, quat } = this.hooks.listener();
     // Onda de distorsión (TimeStop): crece de 0,35 a r en 1 s, más visible al inicio

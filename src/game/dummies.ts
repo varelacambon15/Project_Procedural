@@ -155,7 +155,7 @@ export class Dummy {
   /** Estasis (súper): congelado sin temblar y recibe más daño mientras dura. */
   holdT = 0; vulnT = 0; vuln = 1;
   /** Gravedad cero (súper): flota indefenso a cierta altura mientras dura. */ liftT = 0; liftH = 0;
-  /** Estasis (granada de tiempo, timegrenade.ts): flota girando despacio y sin actuar; al expirar cae con gravedad. */
+  /** Estasis (granada de tiempo, timegrenade.ts): flota congelado y sin actuar; al expirar cae con gravedad. */
   stasisB: StasisBody | null = null;
   /** Cuánto cuelga el cuerpo suelto en el aire (0 = pose normal, 1 = ingrávido), cuánto cae y el golpe al aterrizar (1 → 0). */
   private looseW = 0; private dropW = 0; private landW = 0; private looseT = Math.random() * 9;
@@ -290,7 +290,16 @@ export class Dummy {
   lift(sec: number, h: number) { this.liftT = Math.max(this.liftT, sec); this.liftH = h * (0.85 + Math.random() * 0.3); }
   /** Arrastra al enemigo por el suelo hacia un punto (vórtice), sin pasarse. */
   drag(to: THREE.Vector3, dist: number) { const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
-  push(dir: THREE.Vector3, amount: number) { this.pushV.addScaledVector(dir, amount * 6); }
+  push(dir: THREE.Vector3, amount: number) {
+    // Si el mismo golpe lo acaba de matar, sale volando: lo recoge el ragdoll (m/s; los grandes pesan más)
+    if (!this.alive) {
+      if (this.deadT === 0) { const v = Math.min(9, amount * 4.5) / Math.max(1, this.kind.scale ?? 1) * (this.kind.boss ? 0.5 : 1); this.launch = dir.clone().multiplyScalar(v).setY(v * 0.6); }
+      return;
+    }
+    this.pushV.addScaledVector(dir, amount * 6);
+  }
+  /** Velocidad con la que sale despedido el cuerpo (explosiones, súper y golpes que matan); null si muere de un disparo. */
+  launch: THREE.Vector3 | null = null;
   private path: { a: THREE.Vector3; b: THREE.Vector3; speed: number; t: number } | null = null;
   private onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void;
 
@@ -1052,14 +1061,10 @@ export class Dummy {
 
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
-    // Estasis: sube suave, flota girando despacio y cae con gravedad (la física es pura, en timegrenade.ts)
+    // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
     if (this.stasisB && this.alive) {
       const landed = stasisTick(this.stasisB, dt, this.flyY ? this.flyY : 0);
       this.group.position.y = this.stasisB.y;
-      if (this.stasisB.t > 0) {
-        this.group.rotation.y += dt * 0.85; // (gira despacio mientras flota)
-        this.group.rotation.z = Math.sin(this.stasisB.t * 1.6) * 0.12; // (y se balancea un poco)
-      } else this.group.rotation.z *= Math.max(0, 1 - dt * 8);
       if (landed) {
         // Aterrizaje: daño de caída (≈15 % de la vida máxima; los jefes, a lo sumo 1) y un aturdimiento breve
         this.stasisB = null; this.landW = this.flyY ? 0 : 1;
@@ -1120,15 +1125,16 @@ export class Dummy {
         this.bobY = -drop * 0.85;
       } else if (!this.ragdolled) { this.legs.forEach((l) => (l.rotation.x *= 0.85)); this.knees.forEach((k) => (k.rotation.x *= 0.85)); this.bobY *= 0.85; }
     }
-    if (this.kind.shape && this.kind.shape !== "humanoid") { this.walkT += dt * (1 + moving * 4); this.animRobot(dt, moving, toTarget); }
+    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + moving * 4); this.animRobot(dt, moving, toTarget); } }
     this.buffT = Math.max(0, this.buffT - dt); this.slowT = Math.max(0, this.slowT - dt);
-    // Cuerpo suelto mientras flota (estasis o gravedad cero); al caer, los brazos se quedan arriba
-    const air = this.alive && (this.stasisB !== null || this.liftT > 0), drop = air && this.stasisB !== null && this.stasisB.t <= 0;
+    // Granada de tiempo: congelado en el gesto que tuviera. Cuerpo suelto, al caer de la estasis o en gravedad cero
+    const frozen = this.alive && this.stasisB !== null && this.stasisB.t > 0;
+    const drop = this.alive && this.stasisB !== null && !frozen, air = drop || (this.alive && this.liftT > 0);
     this.looseT += dt; this.landW = this.alive ? Math.max(0, this.landW - dt / STASIS.stun) : 0;
-    this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
+    this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (drop ? 10 : air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
-    this.animStyle(dt, moving);
-    if (this.model && this.alive) this.animModel(dt, moving);
+    if (!frozen) this.animStyle(dt, moving);
+    if (this.model && this.alive && !frozen) this.animModel(dt, moving);
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);
@@ -1202,7 +1208,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; }
+      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }

@@ -1963,7 +1963,7 @@ export class Gun {
     if (fxOnly) return;
     for (const d of this.hooks.dummies()) if (d !== except && d.alive && d.center.distanceTo(at) < 2.2) {
       this.applyHit(d, "body", d.center, dmg, element === "explosive" ? null : element, false, false);
-      d.push(d.center.clone().sub(at).setY(0).normalize(), 0.35); // empuje corto
+      d.push(d.center.clone().sub(at).setY(0).normalize(), d.alive ? 0.35 : 1.1); // empuje corto (si muere, sale despedido)
     }
   }
 

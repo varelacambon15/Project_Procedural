@@ -81,7 +81,7 @@ export class GadgetFx {
   private burst(at: THREE.Vector3, r: number, c: number) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), add(c, 0.6)); m.position.copy(at); m.scale.setScalar(r * 0.3); m.userData.r = r; this.scene.add(m); this.fx.push({ m, t: 0, life: 0.35 }); }
   private explode(at: THREE.Vector3, r: number, dmg: number, c: number) {
     this.burst(at, r, c); this.hooks.sound("boom");
-    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd < r) this.hooks.onHit(d, d.center, dmg * (1 - 0.6 * dd / r), "explosive"); }
+    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd < r) { const c = d.center; this.hooks.onHit(d, c, dmg * (1 - 0.6 * dd / r), "explosive"); d.push(c.sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
   }
 
   /** Usa el equipamiento; devuelve false si no se pudo (p. ej. el gancho sin nada a lo que engancharse). */

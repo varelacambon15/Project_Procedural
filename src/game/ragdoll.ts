@@ -67,7 +67,7 @@ export class Ragdoll {
    * `kick` es el cambio de velocidad heredado de la muerte (m/s; se reparte en impulsos según la masa de cada pieza)
    * y `groundAt(x, z, maxY)` da la altura del suelo bajo un punto, para que el ragdoll nazca sin clavarlo.
    */
-  constructor(private ph: Physics, private scene: THREE.Scene, parts: HumanoidParts, kick: THREE.Vector3, hitPoint: THREE.Vector3 | null, groundAt?: (x: number, z: number, maxY: number) => number) {
+  constructor(private ph: Physics, private scene: THREE.Scene, parts: HumanoidParts, kick: THREE.Vector3, hitPoint: THREE.Vector3 | null, groundAt?: (x: number, z: number, maxY: number) => number, launch: THREE.Vector3 | null = null) {
     if (parts.hingeAxis) this.hingeAxis.copy(parts.hingeAxis);
     const objs = new Map<SegId, THREE.Object3D[]>();
     objs.set("torso", [parts.body]);
@@ -129,7 +129,7 @@ export class Ragdoll {
     // Impulso inicial en m/s (escalado por masa aquí abajo: si no, las piezas ligeras salían disparadas):
     // el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
     //  los shooters, en vez de doblarse en vertical sobre las piernas
-    const v0 = kick.clone(); if (v0.length() > KICK_MAX) v0.setLength(KICK_MAX);
+    const v0 = kick.clone(); if (launch) v0.setScalar(0); if (v0.length() > KICK_MAX) v0.setLength(KICK_MAX);
     const t = this.segs.get("torso");
     // (un poco por encima de su centro: empujar muy alto hacía girar al torso como una peonza y el muñeco estallaba;
     //  con masa real, 0,22 m de brazo eran ~15 rad/s de giro)
@@ -142,6 +142,16 @@ export class Ragdoll {
     const feet = lows.length ? lows : (["thighL", "thighR"] as const).filter((id) => this.segs.has(id));
     const back = v0.clone().setY(0).normalize().multiplyScalar(-0.12 * v0.length());
     for (const id of feet) { const s = this.segs.get(id); if (s) this.ph.applyImpulse(s.body, plain(back.clone().multiplyScalar(s.body.mass()))); }
+    // Despedido por una explosión, una súper o un golpe: el cuerpo entero sale a la vez y volteando (la cabeza se adelanta
+    // a los pies), con cada extremidad algo a su aire; empujar solo el torso lo frenarían las demás piezas
+    if (launch && t) {
+      const sp = launch.length(), w = new THREE.Vector3(0, 1, 0).cross(launch).setLength(Math.min(4.5, 1.8 + sp * 0.35)), c = v(t.body.translation());
+      for (const [id, s] of this.segs) {
+        const k = id === "torso" ? 0 : 0.22 * sp, j = () => (Math.random() - 0.5) * k;
+        const vel = w.clone().cross(v(s.body.translation()).sub(c)).add(launch).add(new THREE.Vector3(j(), j(), j()));
+        this.ph.applyImpulse(s.body, plain(vel.multiplyScalar(s.body.mass()))); s.body.setAngvel(plain(w), true);
+      }
+    }
     // Red de seguridad: ninguna pieza debe nacer girando como una peonza
     for (const s of this.segs.values()) {
       const av = s.body.angvel(), w = Math.hypot(av.x, av.y, av.z);
