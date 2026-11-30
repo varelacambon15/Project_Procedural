@@ -22,6 +22,9 @@ import {
   solveArm2,
   solveArmV2,
   supportWithdrawal,
+  supportHandPoints,
+  supportGripCurl,
+  aimConePenetration,
   reachBack,
   SUPPORT_REACH,
   wristAngles,
@@ -29,6 +32,7 @@ import {
 } from "../src/game/arms";
 import { VM_BACK } from "../src/game/vmfit";
 import { VM_FOV } from "../src/game/anim";
+import { handgunSupportAnchor, sampleSupportSegment, supportParameter, type SupportSegment } from "../src/weapons/grip";
 
 const S = new THREE.Vector3(0.22, -0.4, 0.04); // hombro derecho v2 (espacio de cámara)
 const POLE = new THREE.Vector3(0.55, -0.9, 1).normalize();
@@ -389,5 +393,48 @@ describe("arms v2: mano de apoyo que sigue agarrando al apuntar (encargo 68e)", 
     expect(q.pos.x).toBe(far.pos.x); expect(q.pos.y).toBe(far.pos.y); // (solo se mueve a lo largo del arma)
     const near = pose(new THREE.Vector3(-0.05, -0.2, -0.3));
     expect(reachBack(near, sh)).toBe(near); // (a alcance: intacta)
+  });
+});
+
+describe("agarres por anclajes paramétricos (encargo 88)", () => {
+  const segment: SupportSegment = {
+    start: [0, -0.05, 0], end: [0.5, -0.05, 0], boreY: 0,
+    samples: Array.from({ length: 5 }, (_, i) => ({ t: i / 4, center: [i * 0.125, -0.025, 0], bottom: -0.05, top: 0, width: 0.04, height: 0.05 })),
+  };
+  it("cada clase queda dentro del segmento y bajo el cañón, con palma arriba y dedos al lado derecho", () => {
+    for (const type of ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"]) {
+      const t = supportParameter(type, "front")!;
+      const at = sampleSupportSegment(segment, t).at;
+      expect(at[0], type).toBeGreaterThanOrEqual(segment.start[0]); expect(at[0], type).toBeLessThanOrEqual(segment.end[0]);
+      const s = measureGripSection(barPts(0.04, 0.05, 0.04, at[0], -0.025), new THREE.Vector3(...at), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))!;
+      const frame = buildGripFrame(s, -1), back = new THREE.Vector3(0, 1, 0).applyQuaternion(frame.orient), fingers = new THREE.Vector3(0, 0, -1).applyQuaternion(frame.orient);
+      expect(frame.pos.y, type).toBeLessThan(segment.boreY);
+      expect(back.y, type).toBeLessThan(-0.95); expect(fingers.z, type).toBeGreaterThan(0.95);
+    }
+    expect(supportParameter("shotgun", "pump")).toBeNull(); // el bombeo conserva el centro real de su corredera
+  });
+
+  it("en ADS ningún punto de la caja del guante entra en el cono; una mano alta sí lo detecta", () => {
+    const s = measureGripSection(barPts(0.04, 0.05, 0.04, 0, -0.025), new THREE.Vector3(0, -0.05, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))!;
+    const frame = buildGripFrame(s, -1), orient = Q_ADS.clone().multiply(frame.orient);
+    const rotated = frame.pos.clone().applyQuaternion(Q_ADS), anchor = new THREE.Vector3(0, -0.11, -0.38);
+    const p = { pos: rotated.add(anchor.clone().sub(rotated)), orient, curl: { fingers: CURL, thumb: 0.4 } };
+    for (const aspect of [960 / 470, 1280 / 720]) expect(aimConePenetration(supportHandPoints(p), aspect)).toBeLessThan(0);
+    const bad = { pos: new THREE.Vector3(0, 0, -0.38), orient: Q_ADS.clone(), curl: { fingers: CURL, thumb: 0.4 } };
+    expect(aimConePenetration(supportHandPoints(bad))).toBeGreaterThan(0);
+  });
+
+  it("pistola y revólver: toda la mano de apoyo queda bajo la corredera y a la izquierda de la de disparo", () => {
+    const slideTop = 0.03;
+    // La orientación exacta se construye como en gun.ts (dedos y dorso).
+    const fingers = new THREE.Vector3(0.72, -0.18, 0.67), back = new THREE.Vector3(-0.18, 0.22, -0.96);
+    const z = fingers.clone().normalize().negate(), y = back.clone().sub(z.clone().multiplyScalar(back.dot(z))).normalize(), x = new THREE.Vector3().crossVectors(y, z);
+    const orient = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    for (const r of [new THREE.Vector3(0, -0.01, 0), new THREE.Vector3(0.01, -0.08, 0.01)]) {
+      const at = new THREE.Vector3(...handgunSupportAnchor([r.x, r.y, r.z], slideTop));
+      const p = { pos: at, orient: orient.clone(), curl: { fingers: CURL, thumb: 0.4 } };
+      expect(at.z).toBeLessThan(r.z); expect(at.y).toBeLessThan(r.y);
+      for (const q of supportHandPoints(p)) expect(q.y).toBeLessThan(slideTop);
+    }
   });
 });

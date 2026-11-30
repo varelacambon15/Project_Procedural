@@ -3,7 +3,7 @@
 // Al generar el arma se elige una variante entre las compatibles y se guarda en el arma (y en la partida); si un
 // cambio en el taller la deja sin soporte (p. ej. se quita la empuñadura vertical), se reasigna otra compatible.
 // Solo lógica (sin Three.js): la posición de cada soporte la calcula el ensamblador (assembler.handles).
-import type { WeaponSpec } from "./types";
+import type { WeaponSpec, WeaponType } from "./types";
 
 /** Dónde va la mano de apoyo: ninguna (a una mano), en la propia empuñadura (dos manos), guardamanos, empuñadura
  * delantera, cargador, bajo el armazón, corredera de bombeo o cañón. */
@@ -11,6 +11,53 @@ export type Support = "none" | "grip" | "front" | "vgrip" | "mag" | "frame" | "p
 /** Postura: cadera (armas cortas), al hombro (culata) o pegada al pecho (bullpup). */
 export type Stance = "hip" | "shoulder" | "chest";
 export interface GripProfile { variant: string; hip: Support; ads: Support; stance: Stance; /** Agarre libre: posición de la mano de apoyo a lo largo del arma (0 = junto a la empuñadura, 1 = cerca de la boca). */ at?: number; /** Elegido por el jugador en el banco (se respeta aunque no sea el de serie). */ chosen?: boolean }
+
+/** Segmento inferior del guardamanos y sus cinco secciones (coordenadas del arma, +X boca, +Y arriba, +Z derecha). */
+export type SupportVec = [number, number, number];
+export interface SupportSection {
+  t: number; center: SupportVec; bottom: number; top: number; width: number; height: number;
+}
+export interface SupportSegment {
+  start: SupportVec; end: SupportVec; boreY: number; samples: SupportSection[];
+}
+
+/** Posición de apoyo sobre el segmento: una sola tabla por clase, válida también para modelos aún no creados. */
+export function supportParameter(type: WeaponType | string | undefined, support: Support | undefined, customAt = 0.5): number | null {
+  if (support === "custom") return Math.min(1, Math.max(0, customAt));
+  if (support !== "front" && support !== "frame") return null;
+  switch (type) {
+    case "smg": return 0.1;
+    case "bullpup": return 0.8;
+    case "sniper": return 0.7;
+    case "lmg": return 0.5;
+    case "shotgun": return 0.6; // las de bombeo usan el centro real de su corredera (`pump`)
+    case "rifle": return 0.62;
+    default: return 0.6;
+  }
+}
+
+/** Interpola posición y sección en cualquier `t`; no extrapola fuera del guardamanos. */
+export function sampleSupportSegment(segment: SupportSegment, t: number): { at: SupportVec; section: SupportSection } {
+  const u = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+  const s = segment.samples;
+  let i = 0; while (i + 1 < s.length - 1 && s[i + 1].t < u) i++;
+  const a = s[i], b = s[Math.min(i + 1, s.length - 1)];
+  const f = a === b ? 0 : Math.min(1, Math.max(0, (u - a.t) / (b.t - a.t || 1)));
+  const lerp = (x: number, y: number) => x + (y - x) * f;
+  const section: SupportSection = {
+    t: u,
+    center: [lerp(a.center[0], b.center[0]), lerp(a.center[1], b.center[1]), lerp(a.center[2], b.center[2])],
+    bottom: lerp(a.bottom, b.bottom), top: lerp(a.top, b.top), width: lerp(a.width, b.width), height: lerp(a.height, b.height),
+  };
+  return { at: [section.center[0], section.bottom, section.center[2]], section };
+}
+
+/** Agarre a dos manos de armas cortas: la izquierda envuelve a la derecha, nunca por encima de la corredera. */
+export const HANDGUN_SUPPORT_OFFSET: SupportVec = [-0.018, -0.032, -0.028];
+export function handgunSupportAnchor(right: SupportVec, slideTop: number): SupportVec {
+  // 6,6 cm bajo el lomo: con la orientación de `gun.ts`, también la esquina superior de los dedos queda bajo la corredera.
+  return [right[0] + HANDGUN_SUPPORT_OFFSET[0], Math.min(right[1] + HANDGUN_SUPPORT_OFFSET[1], slideTop - 0.066), right[2] + HANDGUN_SUPPORT_OFFSET[2]];
+}
 
 const P = (variant: string, hip: Support, ads: Support, stance: Stance): GripProfile => ({ variant, hip, ads, stance });
 const handgun = (s: Pick<WeaponSpec, "type">) => s.type === "pistol" || s.type === "revolver";

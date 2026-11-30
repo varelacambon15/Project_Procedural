@@ -15,7 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { gripTraits, type Support } from "./grip";
+import { gripTraits, type Support, type SupportSegment } from "./grip";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -91,7 +91,9 @@ export interface AssembledWeapon {
    *  pozo del cargador y palanca de carga. Los usan los brazos (IK) y las animaciones de recarga. */
   handles: { grip: THREE.Vector3; support: THREE.Vector3; magwell: THREE.Vector3; charge: THREE.Vector3;
     /** Punto de la mano de apoyo para cada soporte del perfil de agarre (05-E); null si el arma no lo tiene. */
-    anchors: Record<Support, THREE.Vector3 | null> };
+    anchors: Record<Support, THREE.Vector3 | null>;
+    /** Cara inferior del guardamanos y cinco secciones para el agarre paramétrico (88). */
+    supportSegment: SupportSegment | null };
 }
 
 const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -879,12 +881,12 @@ export class WeaponAssembler {
     for (const p of parts) { p.object.position.sub(center); p.base.copy(p.object.position); p.explode.multiplyScalar(length * 0.18); }
     const muzzleOut = (muzzle ?? new THREE.Vector3(box.max.x, center.y, 0)).clone().sub(center);
     group.updateMatrixWorld(true);
-    const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group));
+    const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group), muzzleOut);
     return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, zoom, handles };
   }
 
   /** Estima dónde agarran las manos: empuñadura (junta o detrás del cargador), guardamanos, pozo y palanca. */
-  private handles(spec: WeaponSpec, parts: AssembledPart[], box: THREE.Box3) {
+  private handles(spec: WeaponSpec, parts: AssembledPart[], box: THREE.Box3, muzzle: THREE.Vector3) {
     const L = box.max.x - box.min.x, H = box.max.y - box.min.y;
     const part = (role: PartRole) => parts.find((p) => p.role === role);
     /** Caja de la pieza, o null si no aporta malla (caja vacía) o algún extremo no es finito: sus cuentas daban NaN. */
@@ -983,7 +985,8 @@ export class WeaponAssembler {
       const a = anchors[k];
       if (a && ![a.x, a.y, a.z].every(Number.isFinite)) anchors[k] = null;
     }
-    return { grip, support, magwell, charge, anchors };
+    const supportSegment = buildSupportSegment(parts, grip, magBox, muzzle);
+    return { grip, support, magwell, charge, anchors, supportSegment };
   }
 }
 
@@ -1038,6 +1041,48 @@ function colBottom(parts: AssembledPart[], x: number): number | null {
   }
   return Number.isFinite(lo) ? lo : null;
 }
+
+/**
+ * Segmento de apoyo del encargo 88: del frente del brocal a 2 cm de la boca, siguiendo la cara inferior real.
+ * Se mide una sola vez al ensamblar; las cinco rodajas conservan centro, ancho y alto para que las manos no dependan
+ * de nombres de piezas ni de ajustes por modelo. Los anclajes antiguos se conservan para recargas y otros sistemas.
+ */
+function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox: THREE.Box3 | null, muzzle: THREE.Vector3): SupportSegment | null {
+  const roles = new Set<PartRole>(["front", "pump", "frame", "body", "receiver", "barrel", "slide"]);
+  const pts: THREE.Vector3[] = [], v = new THREE.Vector3();
+  for (const p of parts) {
+    if (!roles.has(p.role)) continue;
+    p.object.updateMatrixWorld(true);
+    p.object.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const pos = m.geometry.attributes.position; if (!pos) return;
+      const step = Math.max(1, Math.ceil(pos.count / 1800));
+      for (let i = 0; i < pos.count; i += step) pts.push(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).clone());
+    });
+  }
+  if (pts.length < 6) return null;
+  const x1 = muzzle.x - 0.02;
+  let x0 = magBox ? magBox.max.x + 0.006 : grip.x + Math.min(0.06, Math.max(0.025, (x1 - grip.x) * 0.15));
+  // Armas muy cortas o cargador adelantado: conserva un tramo útil sin inventar una línea fuera del arma.
+  if (x1 - x0 < 0.025) x0 = Math.min(x0, grip.x + Math.max(0.01, (x1 - grip.x) * 0.2));
+  if (!(x1 > x0 + 0.012) || ![x0, x1, muzzle.y].every(Number.isFinite)) return null;
+  const samples = Array.from({ length: 5 }, (_, i) => {
+    const t = i / 4, x = x0 + (x1 - x0) * t;
+    let half = Math.min(0.025, Math.max(0.008, (x1 - x0) / 16));
+    let slice = pts.filter((p) => Math.abs(p.x - x) <= half);
+    while (slice.length < 6 && half < 0.05) { half += 0.008; slice = pts.filter((p) => Math.abs(p.x - x) <= half); }
+    if (slice.length < 6) slice = [...pts].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).slice(0, 12);
+    let top = -Infinity, bottom = Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of slice) { top = Math.max(top, p.y); bottom = Math.min(bottom, p.y); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    // La boca marca el eje del cañón incluso en una malla degenerada: la palma debe poder quedar por debajo.
+    bottom = Math.min(bottom, muzzle.y - 0.004); top = Math.max(top, bottom + 0.006);
+    return { t, center: [x, (top + bottom) / 2, (z0 + z1) / 2] as [number, number, number], bottom, top,
+      width: Math.max(0.006, z1 - z0), height: Math.max(0.006, top - bottom) };
+  });
+  const a = samples[0], b = samples[4];
+  return { start: [a.center[0], a.bottom, a.center[2]], end: [b.center[0], b.bottom, b.center[2]], boreY: muzzle.y, samples };
+}
+
 /** Hasta dónde llega por delante el cuerpo grueso del arma (columnas con al menos el 55 % del alto del cajón). */
 function thickEnd(parts: AssembledPart[], box: THREE.Box3, gx: number): number | null {
   const N = 48, L = box.max.x - box.min.x, lo = new Array<number>(N).fill(Infinity), hi = new Array<number>(N).fill(-Infinity), v = new THREE.Vector3();

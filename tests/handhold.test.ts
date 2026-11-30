@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { WeaponAssembler } from "../src/weapons/assembler";
-import { gripChoices } from "../src/weapons/grip";
+import { gripChoices, sampleSupportSegment, supportParameter } from "../src/weapons/grip";
 import type { Manifest, WeaponType } from "../src/weapons/types";
 import type { Support } from "../src/weapons/grip";
 
@@ -83,5 +83,33 @@ describe("mano de apoyo (encargo 30)", () => {
     expect(bad).toBe(0);
     expect(missing).toBe(0);
   }, 900000);
+});
+
+describe("segmento de apoyo por geometría (encargo 88)", () => {
+  it("armas reales de cada clase: cinco secciones finitas y el apoyo paramétrico queda dentro y bajo el eje del cañón", async () => {
+    const asm = new WeaponAssembler(gen, "./weapons/");
+    for (const type of CLASSES) {
+      let checked = 0;
+      for (let s = 0; s < 12 && checked < 5; s++) {
+        const w = gen.generate(s * 17 + 9, type);
+        let a;
+        try { a = await asm.assemble(w); } catch { continue; }
+        const seg = a.handles.supportSegment;
+        expect(seg, `${type} ${w.id}`).not.toBeNull();
+        expect(seg!.samples, type).toHaveLength(5);
+        for (const section of seg!.samples) {
+          expect([...section.center, section.bottom, section.top, section.width, section.height].every(Number.isFinite), type).toBe(true);
+          expect(section.width, type).toBeGreaterThan(0); expect(section.height, type).toBeGreaterThan(0);
+        }
+        const t = supportParameter(type, "front")!;
+        const at = sampleSupportSegment(seg!, t).at;
+        expect(at[0], type).toBeGreaterThanOrEqual(seg!.start[0] - 1e-6);
+        expect(at[0], type).toBeLessThanOrEqual(seg!.end[0] + 1e-6);
+        expect(at[1], `${type} ${w.id}`).toBeLessThan(seg!.boreY);
+        checked++;
+      }
+      expect(checked, type).toBeGreaterThanOrEqual(4);
+    }
+  }, 300000);
 });
 
