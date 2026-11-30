@@ -1181,7 +1181,7 @@ export class HandV2 {
       }
       const ts = o.thumbSide;
       jobs.push({ poses, want, radius: 0.0088 * scale, contact: 0.8, stray: 4,
-        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (_x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 1.6 + Math.max(0, z * ts * 1000 - 24) * 2.5) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
+        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
     }
     // Movimiento de la mano: hacia fuera de la palma, a lo largo de los dedos, de lado a lado y girando alrededor del
     // agarre (los dedos hacia dentro: la horquilla del pulgar pasa detrás de la empuñadura)

@@ -1409,7 +1409,8 @@ export class Gun {
   /** Dirección del antebrazo de las armas cortas: la de reposo (cámara) se lleva al marco del arma en cadera y sigue al
    *  arma cuando se mueve (recargas, inspección): si se quedaba fija, al tumbar el revólver la manga tapaba la vista. */
   /** Agrandado actual del arma al apuntar (las manos lo siguen para no quedar pequeñas en la empuñadura). */
-  private adsBigNow() { return 1 + ((this.anim.p.adsBig ?? 1) - 1) * ease(this.aimT); }
+  /** Las manos siguen el agrandado solo en parte: con el 100 % el dorso era el triple de ancho que la corredera y tapaba la vista. */
+  private adsHandNow() { return 1 + ((this.anim.p.adsBig ?? 1) * ADS_HAND - 1) * ease(this.aimT); }
   private handgunFore(rest: THREE.Vector3, hq: THREE.Quaternion): THREE.Vector3 {
     const h = this.hipSol; if (!h) return rest.clone();
     const hipQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(h.rot[0], h.rot[1], h.rot[2]));
@@ -1910,7 +1911,7 @@ export class Gun {
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right.straight = 0.35;
     // (tarea 13: el antebrazo derecho baja en diagonal hacia la esquina inferior derecha, como en las referencias; si
     //  venía hacia la cámara se veía la manga cortada como un bloque)
-    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };
+    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsHandNow() };
     // (el francotirador ya no encoge la mano al apuntar: con el 70 % los dedos no llegaban a la empuñadura)
     // (el pulgar del modelo, aun cerrado, salía hacia fuera a 45°: con su giro pasa por delante y rodea la empuñadura;
     //  con el agarre por geometría el giro lo busca el ajuste, que ya lo pone en oposición al otro lado)
@@ -2089,7 +2090,7 @@ export class Gun {
     //  conserva `supportWithdrawal` solo para recargas/gestos y para el respaldo sin segmento, nunca baja este ancla)
     // (tarea 13: pistolas y revólveres a dos manos: el antebrazo izquierdo, en espejo del derecho, baja hacia la esquina
     //  inferior izquierda, más fino; antes era un bloque de manga junto a la pistola)
-    if (leftPose && (tipo === "pistol" || tipo === "revolver")) leftPose = { ...leftPose, fore: this.handgunFore(new THREE.Vector3(-HG_FORE.x, HG_FORE.y, HG_FORE.z), hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };
+    if (leftPose && (tipo === "pistol" || tipo === "revolver")) leftPose = { ...leftPose, fore: this.handgunFore(new THREE.Vector3(-HG_FORE.x, HG_FORE.y, HG_FORE.z), hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsHandNow() };
     // (mano izquierda: el pulgar rodea lo que agarra en proporción a lo cerrada que está la mano; abierta, no se mete)
     if (leftPose && leftPose.thumbTurn === undefined) {
       const avg = leftPose.curl.fingers.reduce((a, f) => a + f, 0) / 4;
@@ -2114,7 +2115,7 @@ export class Gun {
     if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < 2.5) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
     if (this.clearWait >= 20) {
       if (this.clearJob) { /* (en marcha) */ }
-      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + 0.042 }), trigger: onTrig }); this.clearWait = 0; }
+      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + (tipo === "revolver" ? 0.034 : 0.044) }), trigger: onTrig }); this.clearWait = 0; }
       else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : undefined }, kind === "wrap"); this.clearWait = 0; }
     }
   }
@@ -2362,6 +2363,8 @@ export class Gun {
 
 // ---------- Agarres de las manos (05-E / 08) ----------
 /** Puños en guardia: dirección de los nudillos y del antebrazo (lado derecho; el izquierdo, en espejo). */
+/** Mano respecto al arma al apuntar con arma corta. */
+const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
 const FIST_DIR = [0.1, 0.35, -0.93] as const, FIST_FORE = [0.32, -0.72, 0.6] as const;
 type HandKind = "under" | "wrap" | "vgrip" | "grab";
