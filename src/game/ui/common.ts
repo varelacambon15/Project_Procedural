@@ -2,6 +2,7 @@
 // direcciones (mando y teclado). Estética de terminal de la simulación (ver menus.css).
 import { overPenalty } from "../progress";
 import { GRENADE_RARITY, type GrenadeSpec } from "../grenades";
+import { STASIS } from "../timegrenade";
 import { ARMOR_RARITY, type ArmorSpec } from "../armor";
 import { GADGET_RARITY, type GadgetSpec } from "../gadgets";
 import * as THREE from "three";
@@ -352,7 +353,7 @@ export function grenadeCard(g: GrenadeSpec, title = "", cmp: GrenadeSpec | null 
     <span class="nm">${t(`gr.${g.kind}`)}</span><span class="meta">${t(`gr.desc.${g.kind}`)}</span>
     <div class="nadebig"><img data-nadethumb="${g.kind}:${g.rarity}" alt=""></div>
     <div class="big"><strong>${g.damage}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 1 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
-    <div class="stats">${bar("gr.k.radius", g.radius, 10, `${g.radius} m`, cmp ? g.radius - cmp.radius : null)}${bar("gr.k.charges", g.charges, 4, `${g.charges}`, cmp ? g.charges - cmp.charges : null)}${bar("gr.k.recharge", 30 - g.recharge, 30, `${g.recharge} s`, cmp ? cmp.recharge - g.recharge : null)}</div>
+    <div class="stats">${bar("gr.k.radius", g.radius, 10, `${g.radius} m`, cmp ? g.radius - cmp.radius : null)}${bar("gr.k.charges", g.charges, 4, `${g.charges}`, cmp ? g.charges - cmp.charges : null)}${bar("gr.k.recharge", 30 - g.recharge, 30, `${g.recharge} s`, cmp ? cmp.recharge - g.recharge : null)}${g.kind === "time" ? bar("gr.k.stasis", STASIS.dur, 5, `${STASIS.dur} s`, null) : ""}</div>
   </div>`;
 }
 /** Loseta de granada con el formato de las de armas. */

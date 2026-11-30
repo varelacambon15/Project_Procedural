@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { chargeLevel, flankPoint, pounceState, turnToward } from "./enemyai";
 import { segmentBlocked } from "./projblock";
+import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
 
 export type Element = "fuego" | "electrico" | "explosive" | null;
@@ -154,6 +155,15 @@ export class Dummy {
   /** Estasis (súper): congelado sin temblar y recibe más daño mientras dura. */
   holdT = 0; vulnT = 0; vuln = 1;
   /** Gravedad cero (súper): flota indefenso a cierta altura mientras dura. */ liftT = 0; liftH = 0;
+  /** Estasis (granada de tiempo, timegrenade.ts): flota girando despacio y sin actuar; al expirar cae con gravedad. */
+  stasisB: StasisBody | null = null;
+  /** Cuánto cuelga el cuerpo suelto en el aire (0 = pose normal, 1 = ingrávido), cuánto cae y el golpe al aterrizar (1 → 0). */
+  private looseW = 0; private dropW = 0; private landW = 0; private looseT = Math.random() * 9;
+  suspend(sec: number, h: number) {
+    const b = this.stasisB ?? (this.stasisB = { y: 0, target: 0, t: 0, fallV: 0, falling: false });
+    b.y = this.group.position.y; b.target = this.flyY ? b.y : b.y + h; b.t = Math.max(b.t, sec); b.fallV = 0; b.falling = false;
+    this.liftT = 0;
+  }
   // ---------- Respuesta a los impactos ----------
   /** Inclinación del cuerpo por los impactos (muelle amortiguado): x = hacia atrás, z = de lado. */
   private flinch = new THREE.Vector2(); private flinchV = new THREE.Vector2();
@@ -757,6 +767,22 @@ export class Dummy {
     // Cabeza: mira al jugador mientras le persigue; el cabezazo de los impactos la echa hacia atrás
     const rel = this.chase ? Math.atan2(Math.sin(this.aimYaw - this.group.rotation.y), Math.cos(this.aimYaw - this.group.rotation.y)) : 0;
     rot("mov_cabeza", this.headKick * 0.8, Math.max(-0.8, Math.min(0.8, rel * 0.8)), 0);
+    // Ingravidez: cada extremidad cuelga y se mece a su ritmo; al caer suben por inercia, y al aterrizar dobla las rodillas
+    if (this.looseW > 0 || this.landW > 0) {
+      const t = this.looseT, u = this.looseW, d = this.dropW, f = this.landW * this.landW;
+      const mix = (name: string, dx: number, dz: number, crouch: number) => {
+        const o = rig.get(name), r = o?.userData.rest as { r: THREE.Euler } | undefined;
+        if (!o || !r) return;
+        o.rotation.x += (r.r.x + dx - o.rotation.x) * u; o.rotation.y += (r.r.y - o.rotation.y) * u; o.rotation.z += (r.r.z + dz - o.rotation.z) * u + crouch * f;
+      };
+      const s = (w: number, ph: number, k: number) => Math.sin(t * w + ph) * k;
+      mix("mov_muslo_izq", s(0.9, 0.4, 0.1), 0.35 + s(1.1, 0, 0.22) + 0.35 * d, 0.55); mix("mov_muslo_der", s(0.8, 2, 0.1), 0.05 + s(1.3, 1.9, 0.22) + 0.5 * d, 0.35);
+      mix("mov_espinilla_izq", 0, -0.85 + s(1.4, 0.8, 0.2) + 0.3 * d, -0.8); mix("mov_espinilla_der", 0, -0.55 + s(1.2, 2.7, 0.25) + 0.2 * d, -0.65);
+      mix("mov_brazo_izq", s(0.7, 1, 0.18) - 0.3, 0.75 + s(1, 2.2, 0.28) + 1.3 * d, -0.3); mix("mov_brazo_der", s(0.8, 3, 0.18) + 0.3, 0.5 + s(1.2, 0.6, 0.28) + 1.4 * d, -0.3);
+      mix("mov_antebrazo_izq", 0, 0.6 + s(1.5, 1.4, 0.2), 0); mix("mov_antebrazo_der", 0, 0.75 + s(1.3, 3.1, 0.2), 0);
+      mix("mov_cabeza", s(0.8, 0.9, 0.12), 0.3 + s(0.9, 0, 0.15) - 0.55 * d, -0.3);
+      this.pose.lean += (-0.32 + s(0.8, 1.5, 0.12) + 0.5 * d) * u + 0.22 * f; this.pose.roll += s(0.6, 0.3, 0.14) * u; this.pose.dip += 0.17 * f;
+    }
     glow(a * 1.5); // (el visor aviva al atacar, como las luces de los robots)
   }
   private buildRobot(shape: Shape) {
@@ -990,8 +1016,8 @@ export class Dummy {
   /** Esferas y fragmentos que orbitan (lanzador y fallo de código). */ private orbsK: THREE.Object3D[] = [];
   /** Animación de los robots: rotores, pasos de la araña, bola que rueda, torreta que apunta, luz que parpadea. */
   private animRobot(dt: number, moving: number, toTarget: number) {
-    for (const r of this.rotors) r.rotation.y += dt * 40;
-    if (this.flyY && this.alive && this.liftT <= 0) this.group.position.y = this.flyY + Math.sin(this.walkT * 0.7) * 0.18;
+    for (const r of this.rotors) r.rotation.y += dt * (40 - 36 * this.looseW); // (en estasis se frenan)
+    if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) this.group.position.y = this.flyY + Math.sin(this.walkT * 0.7) * 0.18;
     // Patas en trípode alterno: cada pata avanza levantada y apoya hacia atrás; el cuerpo se balancea un poco
     for (const l of this.spiderLegs) { const p = this.walkT * 2.6 + l.ph; l.g.rotation.y = l.g.userData.y0 + Math.sin(p) * 0.4 * moving; l.g.rotation.z = Math.max(0, Math.cos(p)) * 0.25 * moving * l.side; }
     if (this.spiderLegs.length) this.body.position.y += Math.abs(Math.sin(this.walkT * 2.6)) * 0.03 * moving;
@@ -1022,13 +1048,31 @@ export class Dummy {
     if (el === "electrico") this.stunT = Math.max(this.stunT, 0.3);
   }
 
-  private die() { for (const m of this.marks) m.removeFromParent(); this.marks = []; this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; }
+  private die() { for (const m of this.marks) m.removeFromParent(); this.marks = []; this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null; }
 
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
+    // Estasis: sube suave, flota girando despacio y cae con gravedad (la física es pura, en timegrenade.ts)
+    if (this.stasisB && this.alive) {
+      const landed = stasisTick(this.stasisB, dt, this.flyY ? this.flyY : 0);
+      this.group.position.y = this.stasisB.y;
+      if (this.stasisB.t > 0) {
+        this.group.rotation.y += dt * 0.85; // (gira despacio mientras flota)
+        this.group.rotation.z = Math.sin(this.stasisB.t * 1.6) * 0.12; // (y se balancea un poco)
+      } else this.group.rotation.z *= Math.max(0, 1 - dt * 8);
+      if (landed) {
+        // Aterrizaje: daño de caída (≈15 % de la vida máxima; los jefes, a lo sumo 1) y un aturdimiento breve
+        this.stasisB = null; this.landW = this.flyY ? 0 : 1;
+        if (!this.flyY) {
+          const max = this.layers.reduce((a, l) => a + l.max, 0), dmg = fallDamage(max, !!this.kind.boss);
+          if (dmg > 0) this.damage(dmg, null, false, this.center);
+          this.stunT = Math.max(this.stunT, STASIS.stun);
+        }
+      }
+    }
     if (this.liftT > 0 && this.alive) { this.liftT -= dt; const y = this.group.position.y; this.group.position.y = y + (this.liftH - y) * Math.min(1, dt * 3); this.group.rotation.z = Math.sin(this.liftT * 2) * 0.25; }
-    else if (this.group.position.y > 0 && !(this.flyY && this.alive)) { this.group.position.y = Math.max(0, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === 0) this.group.rotation.z = 0; }
-    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || (this.group.position.y > 0.05 && !this.flyY);
+    else if (!this.stasisB && this.group.position.y > 0 && !(this.flyY && this.alive)) { this.group.position.y = Math.max(0, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === 0) this.group.rotation.z = 0; }
+    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
@@ -1078,6 +1122,11 @@ export class Dummy {
     }
     if (this.kind.shape && this.kind.shape !== "humanoid") { this.walkT += dt * (1 + moving * 4); this.animRobot(dt, moving, toTarget); }
     this.buffT = Math.max(0, this.buffT - dt); this.slowT = Math.max(0, this.slowT - dt);
+    // Cuerpo suelto mientras flota (estasis o gravedad cero); al caer, los brazos se quedan arriba
+    const air = this.alive && (this.stasisB !== null || this.liftT > 0), drop = air && this.stasisB !== null && this.stasisB.t <= 0;
+    this.looseT += dt; this.landW = this.alive ? Math.max(0, this.landW - dt / STASIS.stun) : 0;
+    this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
+    this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
     this.animStyle(dt, moving);
     if (this.model && this.alive) this.animModel(dt, moving);
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
@@ -1153,7 +1202,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); }
+      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
@@ -1165,7 +1214,7 @@ export class Dummy {
     if (hpW > this.lagW || !this.alive && this.deadT > 1) this.lagW = hpW;
     if (this.lagHold > 0) this.lagHold -= dt; else this.lagW += (hpW - this.lagW) * Math.min(1, dt * 6);
     b.querySelector<HTMLElement>(".lag")!.style.width = `${Math.max(hpW, this.lagW)}%`;
-    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0);
+    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB);
     if (this.kind.boss) {
       // Barra del jefe arriba, solo durante el combate con él (se oculta 12 s después del último golpe)
       this.engagedT = Math.max(0, this.engagedT - dt);

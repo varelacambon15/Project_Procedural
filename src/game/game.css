@@ -33,6 +33,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 .hpbar.status-fire .hptrack { box-shadow: 0 0 6px #f07a2a; }
 .hpbar.status-shock .hptrack { box-shadow: 0 0 6px #5cc8f0; }
 .hpbar.status-frozen .hptrack { box-shadow: 0 0 8px #bfeaff; background: #20384a; }
+.hpbar.status-stasis .hptrack { box-shadow: 0 0 8px #7fe8f8; background: #16323e; }
 .hpbar.status-acid .hptrack { box-shadow: 0 0 6px #9bd23c; }
 .hpbar.status-rad .hptrack { box-shadow: 0 0 6px #d8e04a; }
 /* Vida del jefe: arriba en el centro, solo mientras se combate con él */

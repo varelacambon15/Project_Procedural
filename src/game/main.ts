@@ -12,7 +12,7 @@ import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
 import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
-import { grenadeObject, loadGrenadeModel } from "./grenademodel";
+import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { audio, initSounds, loadSamples, out, playSample, sample, soundManifest, startMusic } from "./audio";
 import showcaseWeapon from "../data/showcase-weapon.json";
@@ -336,6 +336,8 @@ async function boot() {
   const nades = new GrenadeFx(scene, {
     dummies: () => dummies,
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
+    // Oyente de los sonidos posicionales de la granada de tiempo: la cámara, con su orientación
+    listener: () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) }),
   });
   // Súper: se carga con bajas (y algo con el tiempo); V / cruceta arriba / ✦ lo invoca con su animación en primera persona
   const meter = new SuperMeter();
@@ -1571,7 +1573,7 @@ async function boot() {
   }
   function dropNade(g: GrenadeSpec, at: THREE.Vector3, byPlayer = false) {
     const grp = new THREE.Group(), col = new THREE.Color(GRENADE_RARITY[g.rarity].color);
-    const body = new THREE.Group(); grp.add(body); void loadGrenadeModel().then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
+    const body = new THREE.Group(); grp.add(body); void (g.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
     grp.position.copy(at).setY(0.2); scene.add(grp); nadeDrops.push({ g, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
     lootChime(LEVEL[g.rarity] ?? 0);

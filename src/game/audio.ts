@@ -90,17 +90,70 @@ export function sample(file: string | null | undefined): AudioBuffer | null {
   if (!buffers.has(file)) { void loadSamples([file]); return null; }
   return buffers.get(file) ?? null;
 }
+export interface SampleHandle {
+  g: GainNode; src: AudioBufferSourceNode;
+  /** Mueve la fuente en el mundo (sonidos posicionales que siguen a la granada o al enemigo). */
+  place?: (pos: Vec3, listener: Vec3, quat: Quat) => void;
+}
+/** Punto y orientación del oyente (la cámara): para el audio 3D. */
+export interface Vec3 { x: number; y: number; z: number }
+export interface Quat { x: number; y: number; z: number; w: number }
+
+/** Coordenadas de `pos` relativas al oyente y giradas a su espacio (WebAudio escucha hacia -Z). */
+function listenerSpace(pos: Vec3, l: Vec3, q: Quat): Vec3 {
+  const dx = pos.x - l.x, dy = pos.y - l.y, dz = pos.z - l.z;
+  const qx = -q.x, qy = -q.y, qz = -q.z, qw = q.w; // conjugado: del mundo al espacio del oyente
+  const tx = 2 * (qy * dz - qz * dy), ty = 2 * (qz * dx - qx * dz), tz = 2 * (qx * dy - qy * dx);
+  return { x: dx + qw * tx + (qy * tz - qz * ty), y: dy + qw * ty + (qz * tx - qx * tz), z: dz + qw * tz + (qx * ty - qy * tx) };
+}
+
 /**
  * Reproduce una muestra con ganancia y tono, al momento `when` (segundos del contexto; 0 = ya). Devuelve su nodo de
  * ganancia (para cortarla con un fundido) o null.
  */
-export function playSample(buf: AudioBuffer | null, gain: number, rate = 1, when = 0): { g: GainNode; src: AudioBufferSourceNode } | null {
+export function playSample(buf: AudioBuffer | null, gain: number, rate = 1, when = 0): SampleHandle | null {
   if (!buf) return null;
   try {
     const a = audio(), src = a.createBufferSource(), g = a.createGain();
     src.buffer = buf; src.playbackRate.value = rate; g.gain.value = gain;
     src.connect(g); g.connect(out()); src.start(Math.max(a.currentTime, when));
     return { g, src };
+  } catch { return null; }
+}
+
+/** Opciones de `playSampleAt`: recorte y fundidos (en segundos) para usar un trozo de un mp3 largo. */
+export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number }
+
+/**
+ * Igual que `playSample` pero posicional: un PannerNode atenúa por distancia y reparte izquierda/derecha según la
+ * posición respecto a `listener` (la cámara). Se pasa la posición ya en el espacio del oyente, así que el oyente de
+ * WebAudio se queda en el origen mirando a -Z. Con `dur` se recorta la muestra y se le pone fundido al acabar.
+ */
+export function playSampleAt(buf: AudioBuffer | null, gain: number, pos: Vec3, listener: Vec3, quat: Quat, opts: SampleAtOpts = {}): SampleHandle | null {
+  if (!buf) return null;
+  try {
+    const a = audio(), src = a.createBufferSource(), g = a.createGain(), p = a.createPanner();
+    const rate = opts.rate ?? 1, fadeIn = opts.fadeIn ?? 0.02;
+    src.buffer = buf; src.playbackRate.value = rate;
+    p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 3; p.rolloffFactor = 0.7; p.maxDistance = 80;
+    const place = (pp: Vec3, ll: Vec3, qq: Quat) => {
+      const v = listenerSpace(pp, ll, qq);
+      p.positionX.value = v.x; p.positionY.value = v.y; p.positionZ.value = v.z;
+    };
+    place(pos, listener, quat);
+    src.connect(g); g.connect(p); p.connect(out());
+    const t0 = Math.max(a.currentTime, opts.when ?? 0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + fadeIn);
+    if (opts.dur != null) {
+      const fo = Math.min(opts.fadeOut ?? 0.15, opts.dur * 0.5);
+      g.gain.setValueAtTime(Math.max(0.0002, gain), t0 + Math.max(fadeIn, opts.dur - fo));
+      g.gain.linearRampToValueAtTime(0, t0 + opts.dur);
+      src.start(t0, opts.offset ?? 0, opts.dur);
+    } else {
+      src.start(t0, opts.offset ?? 0);
+    }
+    return { g, src, place };
   } catch { return null; }
 }
 /** Corta un sonido con un fundido corto (disparos automáticos: no se solapan las colas). */

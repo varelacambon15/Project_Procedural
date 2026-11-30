@@ -4,32 +4,154 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import { GRENADE_KINDS, falloff, type GrenadeSpec } from "./grenades";
-import { audio, playSample, sample, soundManifest } from "./audio";
-import { grenadeObject, loadGrenadeModel } from "./grenademodel";
+import { segmentBlocked } from "./projblock";
+import { applyStasis, STASIS } from "./timegrenade";
+import { audio, loadSamples, out, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
+import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 
-interface Flying { mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean }
+interface Flying { mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
 interface Blast { mesh: THREE.Mesh; t: number; dur: number; r: number }
 interface Pull { at: THREE.Vector3; t: number; g: GrenadeSpec }
+/** Onda de distorsión del pack (negra): esfera que crece al parar el tiempo y se encoge al reanudarlo. */
+interface Shock { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t: number; dur: number; r0: number; r1: number; a0: number; a1: number }
+/** Campo de estasis: cúpula tenue, anillo del radio y motas oscuras que suben mientras dura. */
+interface Field {
+  at: THREE.Vector3; t: number; r: number;
+  dome: THREE.Mesh; ring: THREE.Mesh;
+  motes: THREE.Points; my: Float32Array; mv: Float32Array;
+  loop: SampleHandle | null; released: boolean;
+}
 
 export interface GrenadeHooks {
   dummies(): Dummy[];
   onHit(d: Dummy, point: THREE.Vector3, dmg: number, element: Element): void;
+  /** Cámara (posición y orientación) para colocar los sonidos posicionales de la granada de tiempo. */
+  listener(): { pos: THREE.Vector3; quat: THREE.Quaternion };
 }
 
 const geo = new THREE.SphereGeometry(0.07, 10, 8), blastGeo = new THREE.SphereGeometry(1, 16, 12);
+const shockGeo = new THREE.SphereGeometry(1, 28, 18), domeGeo = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+/**
+ * Sonidos de la granada de tiempo, copiados del aporte `Armas Kermet/TimeGrenade` (mp3 del pack, 2009):
+ * lanzar = HandTime (zumbido grave que en el pack acompañaba a la mano), cuenta = Timer (4 s de pitidos y tics, que
+ * es también la mecha del pack), explosión = TimeExplosion, bucle = Ineffect2 (zumbido lento del tiempo parado) y
+ * final = TimeTravel (barrido de rebobinado, que el pack usaba al retroceder el tiempo).
+ */
+const TIME_SFX = {
+  lanzar: "efectos/granada_tiempo_lanzar.mp3",
+  cuenta: "efectos/granada_tiempo_cuenta.mp3",
+  explosion: "efectos/granada_tiempo.mp3",
+  bucle: "efectos/granada_tiempo_bucle.mp3",
+  final: "efectos/granada_tiempo_final.mp3",
+};
+/** Negro del DUDV del pack, con un borde frío muy tenue para que se lea la silueta. */
+const timeRingGeo = new THREE.RingGeometry(0.95, 1, 64);
+const TIME_RIM = 0x2fc8dc;
+/** Color cian brillante para el borde fresnel de la cúpula (estilo pack TimeStop/TimeRev). */
+const DOME_RIM = 0x00faff;
+
+const SHOCK_VERT = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+// Ruido de valor 3D barato: reproduce el aspecto del sprite DUDV (burbuja negra ondulada) sin texturas ni luces.
+const SHOCK_FRAG = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+uniform float uTime; uniform float uAlpha; uniform vec3 uRim;
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void main() {
+  vec3 n = normalize(vN), v = normalize(vV);
+  float fres = pow(1.0 - abs(dot(n, v)), 2.0);
+  float wob = noise(vP * 1.7 + vec3(0.0, uTime * 0.9, uTime * 0.4));
+  float band = smoothstep(0.32, 0.9, wob);
+  float a = uAlpha * (0.14 + 0.95 * fres) * (0.55 + 0.45 * band);
+  if (a < 0.004) discard;
+  vec3 col = mix(vec3(0.004, 0.008, 0.01), uRim, clamp(fres * band * 2.4, 0.0, 1.0));
+  gl_FragColor = vec4(col, a);
+}`;
+
+// Cúpula de estasis: fresnel cian fuerte + ruido de bandas (estilo TimeRev del pack), sin luces reales.
+const DOME_VERT = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const DOME_FRAG = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+uniform float uTime; uniform float uAlpha; uniform vec3 uRim;
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void main() {
+  vec3 n = normalize(vN), v = normalize(vV);
+  float fres = pow(1.0 - abs(dot(n, v)), 2.5);
+  float wob = noise(vP * 1.5 + vec3(0.0, uTime * 0.7, uTime * 0.3));
+  float band = smoothstep(0.25, 0.85, wob);
+  float a = uAlpha * (0.24 + 0.76 * fres) * (0.55 + 0.45 * band);
+  if (a < 0.005) discard;
+  vec3 col = mix(vec3(0.0, 0.02, 0.03), uRim, clamp(fres * (0.35 + band * 1.3) + (band > 0.96 ? 0.12 : 0.0), 0.0, 1.0));
+  gl_FragColor = vec4(col, a);
+}`;
+
+function distortionMat(alpha: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: SHOCK_VERT, fragmentShader: SHOCK_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: alpha }, uRim: { value: new THREE.Color(TIME_RIM) } },
+  });
+}
+
+function domeMat(alpha: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: alpha }, uRim: { value: new THREE.Color(DOME_RIM) } },
+  });
+}
+/** Punto blando para las motas (canvas 32×32; una sola textura para todas las granadas). */
+let moteTex: THREE.Texture | null = null;
+function softDot(): THREE.Texture {
+  if (!moteTex) {
+    const c = document.createElement("canvas"); c.width = c.height = 32;
+    const g = c.getContext("2d")!;
+    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.45, "rgba(255,255,255,0.4)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); moteTex = new THREE.CanvasTexture(c);
+  }
+  return moteTex;
+}
 
 export class GrenadeFx {
   private flying: Flying[] = []; private blasts: Blast[] = []; private pulls: Pull[] = [];
+  private shocks: Shock[] = []; private fields: Field[] = [];
   private model: THREE.Group | null = null;
-  constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) { void loadGrenadeModel().then((m) => (this.model = m)); }
+  constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) {
+    void loadGrenadeModel().then((m) => (this.model = m)); void loadTimeGrenadeModel(); // (la de tiempo lleva GLB propio)
+    void loadSamples(Object.values(TIME_SFX)); // (mp3 del aporte TimeGrenade, servidos desde assets/sonidos)
+  }
 
   /** Lanza desde `from` en la dirección de la mirada (algo hacia arriba), a unos 13 m/s. */
   throw(g: GrenadeSpec, from: THREE.Vector3, dir: THREE.Vector3) {
     const m = grenadeObject(this.model, g.kind, g.rarity, 0.13);
     m.position.copy(from); this.scene.add(m);
     const v = dir.clone().normalize().multiplyScalar(13).add(new THREE.Vector3(0, 3.5, 0));
-    this.flying.push({ mesh: m, v, t: g.fuse, g, stuck: null, stuckOff: new THREE.Vector3() });
-    const l = soundManifest?.efectos.lanzar_granada; if (l?.length) playSample(sample(l[0]), 0.5);
+    const f: Flying = { mesh: m, v, t: g.fuse, g, stuck: null, stuckOff: new THREE.Vector3() };
+    if (g.kind === "time") {
+      // La de tiempo tiene sus propios sonidos del pack: lanzar y cuenta (el Timer del pack dura 4 s; aquí la mecha 1,6)
+      const { pos, quat } = this.hooks.listener();
+      playSampleAt(sample(TIME_SFX.lanzar), 0.5, from, pos, quat, { dur: 0.55, fadeOut: 0.4 });
+      f.snd = playSampleAt(sample(TIME_SFX.cuenta), 0.45, from, pos, quat, { dur: Math.max(0.4, g.fuse), fadeOut: 0.14 });
+    } else {
+      const l = soundManifest?.efectos.lanzar_granada; if (l?.length) playSample(sample(l[0]), 0.5);
+    }
+    this.flying.push(f);
   }
 
   update(dt: number) {
@@ -55,6 +177,8 @@ export class GrenadeFx {
           const c = d.center; if (c.distanceTo(f.mesh.position) < 0.7 * (d.kind.scale ?? 1)) { f.stuck = d; f.stuckOff.copy(f.mesh.position).sub(d.group.position); f.t = Math.min(f.t, f.g.fuse); break; }
         }
       }
+      // La cuenta de la de tiempo sigue a la granada mientras vuela
+      if (f.snd) { const { pos, quat } = this.hooks.listener(); f.snd.place?.(f.mesh.position, pos, quat); }
       if (f.t <= 0) { this.scene.remove(f.mesh); this.flying.splice(this.flying.indexOf(f), 1); this.detonate(f.g, f.mesh.position.clone(), f.mini); }
     }
     // Singularidad: atrae durante 1 s y estalla
@@ -73,9 +197,56 @@ export class GrenadeFx {
       (b.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - k);
       if (k >= 1) { this.scene.remove(b.mesh); this.blasts.splice(this.blasts.indexOf(b), 1); }
     }
+    // Ondas de distorsión: la que para el tiempo (crece) y la que lo reanuda (se encoge)
+    for (const s of [...this.shocks]) {
+      s.t += dt; const k = Math.min(1, s.t / s.dur), e = 1 - (1 - k) * (1 - k);
+      s.mesh.scale.setScalar(Math.max(0.04, s.r0 + (s.r1 - s.r0) * e));
+      s.mat.uniforms.uTime.value = s.t;
+      s.mat.uniforms.uAlpha.value = s.a0 + (s.a1 - s.a0) * k;
+      if (k >= 1) { this.scene.remove(s.mesh); this.shocks.splice(this.shocks.indexOf(s), 1); }
+    }
+    // Campo de estasis: cúpula y motas se apagan al soltar; al llegar a los 3 s suena el final y el tiempo se reanuda
+    for (const f of [...this.fields]) {
+      f.t += dt;
+      const { pos, quat } = this.hooks.listener();
+      f.loop?.place?.(f.at, pos, quat);
+      const fade = f.t > STASIS.dur ? Math.max(0, 1 - (f.t - STASIS.dur) / 0.55) : 1;
+      const dm = f.dome.material as THREE.ShaderMaterial;
+      dm.uniforms.uTime.value = f.t; dm.uniforms.uAlpha.value = (0.85 + 0.08 * Math.sin(f.t * 3)) * Math.min(1, f.t * 4) * fade;
+      (f.ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * fade;
+      // Motas: suben despacio y el grupo gira muy lento (el «remolino» del TimeRev del pack)
+      const p = f.motes.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < f.my.length; i++) {
+        f.my[i] += f.mv[i] * dt;
+        if (f.my[i] > 2.9) f.my[i] = 0.1;
+        p.setY(i, f.my[i]);
+      }
+      p.needsUpdate = true;
+      f.motes.rotation.y += dt * 0.07;
+      (f.motes.material as THREE.PointsMaterial).opacity = 0.7 * fade;
+      if (!f.released && f.t >= STASIS.dur) {
+        f.released = true;
+        // Final: barrido del pack (TimeTravel) y la contracción TimeStart (más visible)
+        playSampleAt(sample(TIME_SFX.final), 0.42, f.at, pos, quat, { dur: 1.3, fadeOut: 0.9 });
+        this.shock(f.at, f.r, 0.2, 0.9, 0.7, 0.7);
+      }
+      if (f.t >= STASIS.dur + 0.6) {
+        this.scene.remove(f.dome, f.ring, f.motes);
+        f.motes.geometry.dispose(); (f.motes.material as THREE.PointsMaterial).dispose();
+        this.fields.splice(this.fields.indexOf(f), 1);
+      }
+    }
+  }
+
+  /** Añade una onda de distorsión negra (esfera) de `r0` a `r1` metros con la opacidad de `a0` a `a1`. */
+  private shock(at: THREE.Vector3, r0: number, r1: number, dur: number, a0: number, a1: number) {
+    const mat = distortionMat(a0), mesh = new THREE.Mesh(shockGeo, mat);
+    mesh.position.copy(at); mesh.scale.setScalar(Math.max(0.04, r0)); this.scene.add(mesh);
+    this.shocks.push({ mesh, mat, t: 0, dur, r0, r1, a0, a1 });
   }
 
   private detonate(g: GrenadeSpec, at: THREE.Vector3, mini = false) {
+    if (g.kind === "time") { this.timeBlast(g, at); return; }
     if (g.kind === "singularity" && !mini) { this.pulls.push({ at, t: 1, g }); this.flash(at, g.radius * 0.6, 0x9a6aff, 1); return; }
     this.explode(g, at, mini ? 0.45 : 1);
     if (g.kind === "cluster" && !mini) {
@@ -105,5 +276,60 @@ export class GrenadeFx {
   private flash(at: THREE.Vector3, r: number, color: number, dur: number) {
     const m = new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.position.copy(at); m.scale.setScalar(0.1); this.scene.add(m); this.blasts.push({ mesh: m, t: 0, dur, r });
+  }
+
+  /**
+   * Granada de tiempo: algo de daño al estallar y suspende en el aire a los enemigos del radio con línea de visión (timegrenade.ts
+   * decide quién sube, quién queda parado y quién se ralentiza). Visual como el pack: burbuja negra de distorsión que
+   * crece al parar el tiempo (TimeStop), cúpula tenue con motas negras que suben (TimeRev) y, al soltar, la burbuja
+   * que se encoge (TimeStart). Sin luces nuevas; 3 mallas y un Points por granada.
+   */
+  private timeBlast(g: GrenadeSpec, at: THREE.Vector3) {
+    const r = g.radius;
+    for (const d of this.hooks.dummies()) {
+      if (!d.alive) continue;
+      // Primero la explosión (algo de daño, con línea de visión); quien sobreviva queda suspendido
+      const c = d.center, dmg = segmentBlocked(at, c) ? 0 : falloff(g, Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)));
+      if (dmg > 0) this.hooks.onHit(d, c, dmg, null);
+      if (d.alive) applyStasis(d, at, r);
+    }
+    const { pos, quat } = this.hooks.listener();
+    // Onda de distorsión (TimeStop): crece de 0,35 a r en 1 s, más visible al inicio
+    this.shock(at, 0.35, r * 1.15, 1, 1, 0);
+    // Cúpula de estasis (TimeRev): oscurece por dentro (la escena es muy clara: sumar luz no se vería) con borde cian
+    const dome = new THREE.Mesh(domeGeo, domeMat(0));
+    dome.position.copy(at).setY(Math.max(0.02, at.y)); dome.scale.setScalar(r); this.scene.add(dome);
+    // Anillo del radio más grueso y visible (borde fresnel del pack)
+    const ring = new THREE.Mesh(timeRingGeo, new THREE.MeshBasicMaterial({ color: 0x00faff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(0.08); ring.scale.setScalar(r); this.scene.add(ring);
+    // Motas oscuras que suben (TimeRev: partículas lentas hacia arriba)
+    const N = 90, base = new Float32Array(N * 3), my = new Float32Array(N), mv = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * r * 0.95;
+      base[i * 3] = Math.cos(a) * rr; base[i * 3 + 1] = 0.15 + Math.random() * 0.5; base[i * 3 + 2] = Math.sin(a) * rr;
+      my[i] = base[i * 3 + 1]; mv[i] = 0.3 + Math.random() * 0.5;
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute("position", new THREE.BufferAttribute(base, 3));
+    const motes = new THREE.Points(geom, new THREE.PointsMaterial({ color: 0x0a4650, size: 0.3, map: softDot(), transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }));
+    motes.position.set(at.x, 0, at.z); this.scene.add(motes);
+    // Sonidos del pack: explosión + bucle de estasis (posicionales al punto de la granada)
+    if (!playSampleAt(sample(TIME_SFX.explosion), 0.7, at, pos, quat, { dur: 2.15, fadeOut: 0.35 })) this.synthStasis();
+    const loop = playSampleAt(sample(TIME_SFX.bucle), 0.34, at, pos, quat, { dur: STASIS.dur + 0.55, fadeIn: 0.25, fadeOut: 0.75 });
+    this.fields.push({ at: at.clone(), t: 0, r, dome, ring, motes, my, mv, loop, released: false });
+  }
+
+  /** Si el mp3 no está (sin red o sin decodificador), una firma sintética parecida al estasis del pack. */
+  private synthStasis() {
+    try {
+      const a = audio(), t0 = a.currentTime;
+      for (const [f0, f1, vol, len] of [[1800, 300, 0.12, 0.9], [1130, 190, 0.07, 0.8]] as const) {
+        const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+        o.type = "sine"; lp.type = "lowpass"; lp.frequency.value = 6000;
+        o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + len);
+        g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+        o.connect(lp); lp.connect(g); g.connect(out()); o.start(t0); o.stop(t0 + len + 0.05);
+      }
+    } catch { /* sin audio */ }
   }
 }
