@@ -203,7 +203,8 @@ export class Gun {
   private lastShot: ReturnType<typeof playSample> = null; private lastShotT = 0;
   private reloadSnd: RecargaVariante | null = null; private reloadDone = 0;
   /** (encargo 68) Anclajes de mano con su sección medida y cierres ajustados: una vez por arma, no por fotograma. */
-  /** Agarres resueltos contra el volumen del arma (91e), por mano y estado (cadera/apuntando, índice dentro/fuera). */
+  /** Agarres resueltos contra el volumen del arma (91e), por arma (`uid`), mano y estado (cadera/apuntando, índice
+   *  dentro/fuera); (92b) se conservan al cambiar de arma para no repetir la búsqueda al volver a ella. */
   private gripClear = new Map<string, { hand: unknown; res: GripResolved }>(); private gripTris: Tri[] | null = null; private clearWait = 0; private clearJob: Generator<void, void> | null = null; private clearApplied: { R: GripResolved | null; L: GripResolved | null } = { R: null, L: null };
   private gripGeo: GeoAnchor[] | null = null; private gripFits = new Map<string, { hand: unknown; fit: GripFit }>(); private gripWait = new Map<string, number>();
   /** (encargo 68) Secciones medidas a demanda en el punto real de la mano de apoyo (caché por posición, 1 cm). */
@@ -405,9 +406,10 @@ export class Gun {
 
   /** Compila los shaders de un objeto en segundo plano (lo pone main.ts con renderer.compileAsync). */
   prewarm: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
-  forget(uid: number) { this.cache.delete(uid); }
+  forget(uid: number) { this.cache.delete(uid); const pre = `${uid}:`; for (const k of this.gripClear.keys()) if (k.startsWith(pre)) this.gripClear.delete(k); }
   modelFor(item: Item, rebuild = false): Promise<AssembledWeapon> {
-    if (rebuild || !this.cache.has(item.uid)) this.cache.set(item.uid, this.asm.assemble(item.spec));
+    if (rebuild) this.forget(item.uid);
+    if (!this.cache.has(item.uid)) this.cache.set(item.uid, this.asm.assemble(item.spec));
     return this.cache.get(item.uid)!;
   }
 
@@ -504,7 +506,7 @@ export class Gun {
     }
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
-    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripClear.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
+    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
     // Rendimiento: dentro de cada pieza (que se anima entera) se fusionan sus mallas por material
@@ -1664,14 +1666,19 @@ export class Gun {
     let tris: Tri[] = this.gripTris;
     const rh = this.arms.rightHand;
     if (other && rh instanceof HandV2) { rh.skin.updateMatrixWorld(true); tris = [...tris, ...objectTris(rh.skin, inv, (q) => q.distanceToSquared(c) < 0.04)]; }
-    const seed = this.gripClear.get(key.replace(/^(.)(.)/, (_s, a, b) => a + (1 - Number(b))));
+    const seed = this.gripClear.get(key.replace(/^(.*:.)(.)/, (_s, a, b) => a + (1 - Number(b))));
     // (el marco de la mano se lee ya; el resto, a trozos en los fotogramas siguientes)
     const solid = new GripSolid(c, 0.1, tris, true);
     const search = hand.resolveGrip(solid, invH, pivot, p.curl, p.thumbTurn ?? 0, { ...o, seed: seed?.hand === hand ? seed.res : undefined });
     search.next();
     this.clearJob = (function* (clear: Map<string, { hand: unknown; res: GripResolved }>): Generator<void, void> {
       yield* solid.work;
-      for (;;) { const r = search.next(); if (r.done) { clear.set(key, { hand, res: r.value }); return; } yield; }
+      for (;;) { const r = search.next(); if (r.done) {
+        clear.set(key, { hand, res: r.value });
+        // (tope de memoria: la caché guarda unas pocas entradas por arma; se va la más antigua)
+        if (clear.size > 240) for (const k of clear.keys()) if (k !== key) { clear.delete(k); break; }
+        return;
+      } yield; }
     })(this.gripClear);
   }
   private updateHands(dt: number) {
@@ -2037,11 +2044,14 @@ export class Gun {
       right = { ...right, open: Math.max(right.open ?? 0, THREE.MathUtils.clamp(-roll / 0.6, 0, 1)) };
     }
     // (91e) Ningún dedo atraviesa: los cierres (y unos milímetros de la mano) resueltos contra el volumen real.
+    // (92b) La caché es por arma (`uid` de la pieza), mano y estado: volver a un arma no repite la búsqueda. Se invalida
+    // al cambiar de piezas (`forget`) o de mano (el valor guarda la mano con la que se resolvió).
     const adsKey = this.aimT > 0.5 ? 1 : 0;
-    const keyR = `R${adsKey}${onTrig ? 1 : 0}`, keyL = `L${adsKey}${kind === "wrap" ? "w" : ""}`;
+    const wid = `${this.item?.uid ?? 0}:`;
+    const keyR = `${wid}R${adsKey}${onTrig ? 1 : 0}`, keyL = `${wid}L${adsKey}${kind === "wrap" ? "w" : ""}`;
     const rightIn = right, leftIn = leftPose;
     const cleared = (p: HandPose, key: string, hand: unknown): HandPose => {
-      const c = this.gripClear.get(key) ?? this.gripClear.get(key.replace(/^(.)./, `$1${1 - adsKey}`));
+      const c = this.gripClear.get(key) ?? this.gripClear.get(key.replace(/^(.*:.)(.)/, (_s, a) => a + (1 - adsKey)));
       if (!c || c.hand !== hand) return p;
       const w = c.res.phal.map((a) => a.slice());
       if (hand === this.arms.rightHand) this.clearApplied.R = c.res; else this.clearApplied.L = c.res;
