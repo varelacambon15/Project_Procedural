@@ -5,18 +5,18 @@
 import { computeStats, powerScore, type WeaponGenerator } from "./generator";
 import { accessory } from "./accessories";
 import { fits, swap, type PartItem } from "./workshop";
-import type { RarityId, WeaponSpec } from "./types";
+import type { WeaponSpec } from "./types";
 import { isLight } from "./lights";
 import { isModule, moduleFit } from "./modules";
 
 /** Zonas: 1 mira, 2 boca, 3 bajo el cañón (empuñaduras, bípodes…), 4 módulo (interno, linterna o láser). */
 export type AccKind = "optic" | "muzzle" | "device" | "light";
 export const ACC_KINDS: AccKind[] = ["optic", "muzzle", "device", "light"];
-/** Accesorio del banco: su identificador de pieza y la rareza del arma de la que salió. */
-export interface AccItem { uid: number; kind: AccKind; id: string; rarity: RarityId }
+/** Accesorio del banco: su identificador de pieza (sin rareza: una sola versión por accesorio, 83c). */
+export interface AccItem { uid: number; kind: AccKind; id: string }
 
 let nextUid = 1;
-export const newAcc = (kind: AccKind, id: string, rarity: RarityId): AccItem => ({ uid: nextUid++, kind, id, rarity });
+export const newAcc = (kind: AccKind, id: string): AccItem => ({ uid: nextUid++, kind, id });
 export const setAccUid = (n: number) => { nextUid = Math.max(nextUid, n); };
 
 /** Margen de la banda de poder (el mismo ±5% que comprueban los tests del generador). */
@@ -135,7 +135,7 @@ export function canDetach(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): F
 export function detach(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): AccItem | null {
   const id = mountedAcc(w, kind); if (!id || !canDetach(gen, w, kind).ok) return null;
   mountRaw(gen, w, null, kind);
-  return newAcc(kind, id, w.rarity.id);
+  return newAcc(kind, id);
 }
 
 /**
@@ -146,23 +146,22 @@ export function attach(gen: WeaponGenerator, w: WeaponSpec, a: AccItem): AccItem
   const f = canMount(gen, w, a); if (!f.ok) throw new Error(f.reason);
   const old = mountedAcc(w, a.kind);
   mountRaw(gen, w, a);
-  return old ? newAcc(a.kind, old, w.rarity.id) : null;
+  return old ? newAcc(a.kind, old) : null;
 }
 
 /** Al desguazar un arma, sus accesorios pasan al banco. */
 export function accessoriesOf(w: WeaponSpec): AccItem[] {
-  return ACC_KINDS.map((k) => mountedAcc(w, k)).flatMap((id, i) => (id ? [newAcc(ACC_KINDS[i], id, w.rarity.id)] : []));
+  return ACC_KINDS.map((k) => mountedAcc(w, k)).flatMap((id, i) => (id ? [newAcc(ACC_KINDS[i], id)] : []));
 }
 
-/** Créditos por accesorio al desguazar duplicados (pocos, pero algo): por rareza. */
-export const ACC_SCRAP: Record<RarityId, number> = { comun: 2, poco: 4, rara: 10, epica: 25, legendaria: 60 };
+/** Créditos fijos por accesorio al desguazar duplicados (pocos, pero algo): 8 por pieza, sin rareza (83c). */
+export const ACC_SCRAP = 8;
 
-/** Desguaza los duplicados del banco: de cada pieza y rareza se conserva una (la más antigua) y el resto se paga en créditos. */
+/** Desguaza los duplicados del banco: de cada pieza se conserva una (la más antigua) y el resto se paga a 8 créditos. */
 export function scrapDuplicates(bank: AccItem[]): { bank: AccItem[]; removed: number; credits: number } {
   const seen = new Set<string>(); const keep: AccItem[] = []; let credits = 0, removed = 0;
   for (const a of [...bank].sort((x, y) => x.uid - y.uid)) {
-    const k = `${a.id}|${a.rarity}`;
-    if (seen.has(k)) { credits += ACC_SCRAP[a.rarity] ?? 0; removed++; } else { seen.add(k); keep.push(a); }
+    if (seen.has(a.id)) { credits += ACC_SCRAP; removed++; } else { seen.add(a.id); keep.push(a); }
   }
   // (se respeta el orden original del banco)
   const kept = new Set(keep.map((a) => a.uid));

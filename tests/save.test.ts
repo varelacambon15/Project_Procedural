@@ -14,7 +14,7 @@ const game = (): SaveData => {
   return {
     version: SAVE_VERSION, savedAt: "", name: "Partida 1", playSeconds: 321, credits: 480,
     weapons: [{ spec: a, ammo: 3, area: "equip", index: 0 }, { spec: b, ammo: b.stats.cargador, area: "pack", index: 4 }],
-    active: 0, bank: [newAcc("optic", "acc:reddot", "rara")], shop: { spent: 220, history: [] },
+    active: 0, bank: [newAcc("optic", "acc:reddot")], shop: { spent: 220, history: [] },
     settings: { fov: 90, sensitivity: 1.3 }, lang: "es", pixelLevel: 48,
   };
 };
@@ -96,15 +96,31 @@ describe("partidas guardadas", () => {
 
   it("los accesorios de la zona light del banco sobreviven a guardar y cargar", async () => {
     const m = new SaveManager(new MemoryStorage()), g = game();
-    g.bank.push(newAcc("light", "pa-light-long", "epica"));
+    g.bank.push(newAcc("light", "pa-light-long"));
     await m.save("slot1", g);
     const r = await m.load("slot1"); expect(r.ok).toBe(true); if (!r.ok) return;
     expect(r.data.bank.find((a) => a.kind === "light")).toEqual(g.bank.find((a) => a.kind === "light"));
     // Y el validador de carga acepta la zona light también en un guardado en crudo (sin pasar por save)
     const raw = { ...game(), bank: [{ uid: 9, kind: "light", id: "pa-combo", rarity: "rara" }] };
     const p = parseSave(JSON.stringify(raw));
-    expect(p.ok && p.data.bank).toEqual([{ uid: 9, kind: "light", id: "pa-combo", rarity: "rara" }]);
+    expect(p.ok && p.data.bank).toEqual([{ uid: 9, kind: "light", id: "pa-combo" }]); // (el rarity viejo se descarta al cargar, 83c)
     expect(p.ok && p.dropped).toBe(0);
+  });
+
+  it("un banco antiguo con rarezas carga con TODAS sus piezas y sin rarity; los iguales se apilan por id (83c)", () => {
+    const raw = { ...game(), bank: [
+      { uid: 1, kind: "optic", id: "acc:reddot", rarity: "comun" },
+      { uid: 2, kind: "optic", id: "acc:reddot", rarity: "legendaria" }, // misma pieza que uid 1: se apila «×2» en pantalla
+      { uid: 3, kind: "muzzle", id: "acc:brake", rarity: "rara" },
+      { uid: 4, kind: "device", id: "k-att-foregrip-west-01", rarity: "epica" },
+    ] };
+    const p = parseSave(JSON.stringify(raw));
+    expect(p.ok).toBe(true); if (!p.ok) return;
+    expect(p.dropped).toBe(0);
+    expect(p.data.bank.map((a) => [a.uid, a.kind, a.id])).toEqual([
+      [1, "optic", "acc:reddot"], [2, "optic", "acc:reddot"], [3, "muzzle", "acc:brake"], [4, "device", "k-att-foregrip-west-01"],
+    ]);
+    expect(p.data.bank.every((a) => !("rarity" in a))).toBe(true);
   });
 });
 

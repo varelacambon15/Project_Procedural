@@ -9,16 +9,13 @@ import type { WeaponGenerator } from "../../weapons/generator";
 import { accName, holdName, paintName } from "../../weapons/labels";
 import { gripChoices } from "../../weapons/grip";
 import { paints, repaint } from "../../weapons/workshop";
-import type { RarityId, WeaponSpec } from "../../weapons/types";
-import { RARITIES } from "../../weapons/generator";
+import type { WeaponSpec } from "../../weapons/types";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
 import { $, keyHint, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
 import { RETICLE_COLORS, isReticleColor, isReticleId, reticleFor, reticleSvg, type ReticleColor } from "../reticles";
 import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reticlecustom";
 
-const ORDER = RARITIES.map((r) => r.id);
-const color = (r: RarityId) => RARITIES.find((x) => x.id === r)!.color;
 export interface Pending { spec: WeaponSpec; bank: AccItem[]; label: string }
 /** Entrada del deshacer: el arma, su spec previa y el banco previo. */
 export interface UndoEntry { uid: number; spec: WeaponSpec; bank: AccItem[]; label: string }
@@ -52,7 +49,7 @@ export class WorkshopScreen {
   private showBefore = false;
   private undo = new UndoStack();
   private bankKind: AccKind | "all" = "all";
-  private bankSort: "rarity" | "kind" = "rarity";
+  private bankSort: "zone" | "name" = "zone";
   /** Spec del arma cuando empezó a moverse el deslizador de agarre (una entrada de deshacer por edición). */
   private holdBase: WeaponSpec | null = null;
   /** Ranuras alrededor del visor (30j): botones fijos y su línea hasta la montura, creados una sola vez. */
@@ -135,16 +132,16 @@ export class WorkshopScreen {
       </div>`;
     }).join("");
     const list = this.inv.bank.filter((a) => this.bankKind === "all" || a.kind === this.bankKind)
-      .sort((a, b) => this.bankSort === "rarity" ? ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity) || a.kind.localeCompare(b.kind) : a.kind.localeCompare(b.kind) || ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity));
-    // Los iguales (misma pieza y rareza) se apilan: «×3»
-    const count = new Map<string, number>(); for (const a of list) { const k = `${a.id}|${a.rarity}`; count.set(k, (count.get(k) ?? 0) + 1); }
+      .sort((a, b) => this.bankSort === "zone" ? a.kind.localeCompare(b.kind) || accName(a.id).localeCompare(accName(b.id)) : accName(a.id).localeCompare(accName(b.id)) || a.kind.localeCompare(b.kind));
+    // Los iguales (misma pieza; ya sin rareza) se apilan: «×3»
+    const count = new Map<string, number>(); for (const a of list) { count.set(a.id, (count.get(a.id) ?? 0) + 1); }
     const seen = new Set<string>();
-    const stacks = list.filter((a) => { const k = `${a.id}|${a.rarity}`; if (seen.has(k)) return false; seen.add(k); return true; });
+    const stacks = list.filter((a) => { if (seen.has(a.id)) return false; seen.add(a.id); return true; });
     // Las piezas que encajan primero (dentro de cada grupo se mantiene el orden elegido)
     const bank = stacks.map((a) => ({ a, f: canMount(this.gen, s, a) })).sort((x, y) => Number(y.f.ok) - Number(x.f.ok)).map(({ a, f }) => {
       const why = f.ok ? "" : t(f.reason!) + (f.reason === "acc.wrongType" && accessory(a.id)?.for?.length ? ` — ${t("acc.onlyFor")}: ${accessory(a.id)!.for!.map((x) => t(`type.${x}`)).join(", ")}` : "");
-      return `<button type="button" class="bankitem ${f.ok ? "fit" : "nofit"}" data-acc="${a.uid}" data-why="${why}" style="--c:${color(a.rarity)}" ${p ? "disabled" : ""}>
-        <span class="dot"></span><span class="an">${accName(a.id)}${(count.get(`${a.id}|${a.rarity}`) ?? 1) > 1 ? ` <b class="cnt">×${count.get(`${a.id}|${a.rarity}`)}</b>` : ""}</span><span class="ak">${t(`zone.${a.kind}`)}</span>
+      return `<button type="button" class="bankitem ${f.ok ? "fit" : "nofit"}" data-acc="${a.uid}" data-why="${why}" style="--c:var(--t-dim)" ${p ? "disabled" : ""}>
+        <span class="dot"></span><span class="an">${accName(a.id)}${(count.get(a.id) ?? 1) > 1 ? ` <b class="cnt">×${count.get(a.id)}</b>` : ""}</span><span class="ak">${t(`zone.${a.kind}`)}</span>
         <span class="mods">${mods(a.id)}</span><span class="ok">${f.ok ? "✓" : "✕"}</span></button>`;
     }).join("") || `<p class="note">${t(this.inv.bank.length ? "ui.bankNoMatch" : "ui.bankEmpty")}</p>`;
     return `
@@ -152,7 +149,7 @@ export class WorkshopScreen {
       <div class="zones">${zoneRows}</div>
       <div class="bankhead"><h2>${t("ui.bank")} <small>${this.inv.bank.length}</small></h2>
         <div class="chips">${(["all", ...ACC_KINDS] as const).map((k) => `<button type="button" class="chip ${this.bankKind === k ? "on" : ""}" data-bk="${k}">${k === "all" ? t("ui.all") : t(`zone.${k}`)}</button>`).join("")}
-        <button type="button" class="cyc" data-act="bsort"><span>${t("ui.sortBy")}</span><b>${t(this.bankSort === "rarity" ? "sort.rarity" : "sort.zone")}</b></button>
+        <button type="button" class="cyc" data-act="bsort"><span>${t("ui.sortBy")}</span><b>${t(this.bankSort === "zone" ? "sort.zone" : "sort.name")}</b></button>
         <button type="button" class="chip" data-act="dupes" ${p ? "disabled" : ""}>${t("ui.dupes")}</button></div></div>
       <div class="bank">${bank}</div>
       <p class="why" id="ws-why">${p ? "" : t("ui.bankHelp")}</p>
@@ -343,7 +340,7 @@ export class WorkshopScreen {
     else if (a === "undo") this.doUndo();
     else if (a === "ab" && this.pending) { this.showBefore = !this.showBefore; this.render(); }
     else if (a === "dupes" && !this.pending) this.dupes();
-    else if (a === "bsort") { this.bankSort = this.bankSort === "rarity" ? "kind" : "rarity"; this.render(); }
+    else if (a === "bsort") { this.bankSort = this.bankSort === "zone" ? "name" : "zone"; this.render(); }
     else if (a === "rename" && this.sel && !this.pending) this.hooks.rename(this.sel);
   }
   key(code: string) {
@@ -382,6 +379,7 @@ function mods(id: string) {
       const n = Math.round(v); if (!n) return;
       parts.push(`<span class="${(n > 0) === goodUp ? "up" : "down"}">${t(label)} ${n > 0 ? "+" : ""}${n}%</span>`);
     };
+    delta("stat.short.dano", (internal.dmgMult - 1) * 100);
     delta("stat.short.recoil", (internal.recoilMult * internal.recoilVMult - 1) * 100, false);
     delta("stat.short.spread", (internal.spreadMult - 1) * 100, false);
     delta("stat.short.ads", (internal.adsMult - 1) * 100);

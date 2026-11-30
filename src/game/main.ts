@@ -531,7 +531,7 @@ async function boot() {
       else if (a === "modules") { inv.supersOwned = [...SUPER_IDS]; toast(t("set.dev.modulesDone")); }
       else if (a === "raid") { inv.raidsDone = 0; toast(t("set.dev.raidDone")); }
       else if (a === "acc") {
-        // Para probar: una pieza legendaria de cada accesorio que el generador puede ofrecer (ópticas, bocas, bajo el cañón y módulos)
+        // Para probar: una pieza de cada accesorio que el generador puede ofrecer (ópticas, bocas, bajo el cañón y módulos)
         const found = new Map<string, AccKind>();
         for (const type of gen.types) for (let sd = 1; sd <= 30; sd++) {
           try { const w = gen.generate(sd * 17 + 3, type); for (const id of gen.opticOptions(w)) found.set(id, "optic"); for (const id of gen.muzzleOptions(w)) found.set(id, "muzzle"); } catch { /* arma sin opciones */ }
@@ -541,7 +541,7 @@ async function boot() {
         for (const m of MODULES) found.set(m.id, "light");
         for (const d of gen.kit.options("Device", "any")) if (!lights.has(d.id)) found.set(d.id, "device");
         let n = 0;
-        for (const [id, kind] of found) { if (id.startsWith("iron:")) continue; if (!inv.bank.some((b) => b.id === id && b.rarity === "legendaria")) { inv.bank.push(newAcc(kind, id, "legendaria")); n++; } }
+        for (const [id, kind] of found) { if (id.startsWith("iron:")) continue; if (!inv.bank.some((b) => b.id === id)) { inv.bank.push(newAcc(kind, id)); n++; } }
         toast(t("set.dev.accDone", { n }));
       }
       else if (a === "gear") {
@@ -1639,8 +1639,8 @@ async function boot() {
     // Los módulos internos van directos al banco de accesorios (no tienen modelo 3D que soltar al suelo).
     if (Math.random() < 0.1) {
       const m = MODULES[Math.floor(Math.random() * MODULES.length)];
-      inv.bank.push(newAcc("light", m.id, rarity));
-      toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: accName(m.id) })); lootChime(LEVEL[rarity] ?? 0); autosave(); return;
+      inv.bank.push(newAcc("light", m.id));
+      toast(t("ui.lootAcc", { n: accName(m.id) })); lootChime(LEVEL[rarity] ?? 0); autosave(); return;
     }
     const spec = rollWeapon(rarity);
     pickups.spawn(makeItem(spec), at.clone().setY(1.1), new THREE.Vector3(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2), { compile: true, expires: LOOT.expireSeconds });

@@ -23,7 +23,7 @@ describe("accesorios desmontables (banco)", () => {
       expect(inBand(gen, w)).toBe(true);
       for (const [kind, id] of pool) {
         if (!canMount(gen, w, { kind, id }).ok) continue;
-        const c = structuredClone(w); attach(gen, c, newAcc(kind, id, "comun")); mounts++;
+        const c = structuredClone(w); attach(gen, c, newAcc(kind, id)); mounts++;
         expect(inBand(gen, c)).toBe(true);
         expect(mountedAcc(c, kind)).toBe(id);
       }
@@ -50,7 +50,7 @@ describe("accesorios desmontables (banco)", () => {
     const w = many(400).find((x) => x.muzzle && accZones(gen, x).includes("muzzle") && pool.some(([k, id]) => k === "muzzle" && id !== x.muzzle && canMount(gen, x, { kind: k, id }).ok))!;
     const other = pool.find(([k, id]) => k === "muzzle" && id !== w.muzzle && canMount(gen, w, { kind: k, id }).ok)!;
     const old = w.muzzle;
-    const back = attach(gen, w, newAcc("muzzle", other[1], "rara"));
+    const back = attach(gen, w, newAcc("muzzle", other[1]));
     expect(back?.id).toBe(old); expect(w.muzzle).toBe(other[1]);
     expect(canMount(gen, w, { kind: "muzzle", id: other[1] })).toEqual({ ok: false, reason: "acc.same" });
   });
@@ -77,11 +77,11 @@ describe("accesorios desmontables (banco)", () => {
     expect(n).toBeGreaterThan(150);
   });
 
-  it("al desguazar, los accesorios montados pasan al banco con la rareza del arma", () => {
+  it("al desguazar, los accesorios montados pasan al banco (sin rareza: una sola versión por accesorio, 83c)", () => {
     for (const w of many(100)) {
       const acc = accessoriesOf(w);
       expect(acc.length).toBe(ACC_KINDS.filter((k) => mountedAcc(w, k)).length);
-      for (const a of acc) expect(a.rarity).toBe(w.rarity.id);
+      for (const a of acc) expect(a.id).toBe(mountedAcc(w, a.kind));
     }
   });
 

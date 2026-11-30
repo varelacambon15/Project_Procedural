@@ -2,7 +2,7 @@
 // almacenamiento abstracto (storage.ts). Las armas se guardan como datos (su descripción completa), nunca como mallas.
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
 import { RARITIES } from "../weapons/generator";
-import type { AccItem } from "../weapons/accbank";
+import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
 import type { RarityId, WeaponSpec } from "../weapons/types";
 import type { Purchase, ShopState } from "./shop";
 import type { SaveStorage } from "./storage";
@@ -135,7 +135,15 @@ export function parseSave(text: string | null): LoadResult {
   } catch { return { ok: false, error: "invalid" }; }
   if (!Array.isArray(raw.weapons)) return { ok: false, error: "invalid" };
   const weapons = raw.weapons.filter(validWeapon);
-  const bank = Array.isArray(raw.bank) ? (raw.bank as unknown[]).filter((a): a is AccItem => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device", "light"].includes(a.kind as string)) : [];
+  // Banco: solo id y kind válidos. El `rarity` de las partidas antiguas se descarta aquí (los accesorios ya no tienen
+  // rareza, 83c) sin perder ninguna pieza: los iguales se apilan por id en el taller. uid guardado si es válido;
+  // si no viene o no sirve, uno nuevo.
+  // (los uid nuevos empiezan detrás del mayor guardado: nunca chocan)
+  if (Array.isArray(raw.bank)) setAccUid(1 + (raw.bank as unknown[]).reduce<number>((m, a) => { const u = isObj(a) ? Number(a.uid) : 0; return Number.isInteger(u) ? Math.max(m, u) : m; }, 0));
+  const bank = Array.isArray(raw.bank)
+    ? (raw.bank as unknown[]).filter((a): a is { uid?: unknown; kind: AccKind; id: string } => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device", "light"].includes(a.kind as string))
+      .map((a) => { const uid = Number(a.uid); return Number.isInteger(uid) && uid > 0 ? { uid, kind: a.kind as AccKind, id: a.id } : newAcc(a.kind as AccKind, a.id); })
+    : [];
   const shop: ShopState = isObj(raw.shop) ? { spent: Number(raw.shop.spent) || 0, history: Array.isArray(raw.shop.history) ? (raw.shop.history as Purchase[]).slice(0, 20) : [] } : { spent: 0, history: [] };
   // Escaparate (semilla, ronda, contador y vendidas) y garantía de la caja avanzada: solo si vienen y son válidos
   if (isObj(raw.shop) && isObj(raw.shop.showcase)) {

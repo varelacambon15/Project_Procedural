@@ -20,7 +20,7 @@ const pick = () => Array.from({ length: 600 }, (_, s) => gen.generate(s + 11))
 describe("candidato del taller (vista previa)", () => {
   it("elegir un accesorio crea un candidato sin tocar la spec ni el banco; cancelar los deja idénticos", () => {
     const w = pick(), other = ACCESSORIES.find((a) => a.kind === "muzzle" && a.id !== w.muzzle && canMount(gen, w, { kind: "muzzle", id: a.id }).ok)!;
-    const bank: AccItem[] = [newAcc("muzzle", other.id, w.rarity.id)];
+    const bank: AccItem[] = [newAcc("muzzle", other.id)];
     const specBefore = structuredClone(w), bankBefore = structuredClone(bank);
     const r = stageCandidate(w, bank, "montar la prueba", (spec, bk) => {
       const i = bk.findIndex((x) => x.id === other.id);
@@ -43,7 +43,7 @@ describe("candidato del taller (vista previa)", () => {
   it("si el cambio no es válido, no se crea candidato y tampoco toca nada", () => {
     const w = pick();
     const specBefore = structuredClone(w);
-    const r = stageCandidate(w, [], "montar lo mismo", (spec) => { attach(gen, spec, newAcc("muzzle", w.muzzle!, w.rarity.id)); });
+    const r = stageCandidate(w, [], "montar lo mismo", (spec) => { attach(gen, spec, newAcc("muzzle", w.muzzle!)); });
     expect(r).toEqual({ ok: false, error: "acc.same" });
     expect(structuredClone(w)).toEqual(specBefore);
   });
@@ -54,7 +54,7 @@ describe("deshacer global LIFO", () => {
     const stack = new UndoStack();
     const A0 = { name: "A0" } as WeaponSpec, B0 = { name: "B0" } as WeaponSpec;
     const banco0: AccItem[] = [];
-    const banco1 = [newAcc("muzzle", "acc:brake", "comun")]; // el cambio de A desmontó una pieza al banco
+    const banco1 = [newAcc("muzzle", "acc:brake")]; // el cambio de A desmontó una pieza al banco
     stack.push({ uid: 1, spec: A0, bank: banco0, label: "cambio A" });
     stack.push({ uid: 2, spec: B0, bank: banco1, label: "cambio B" });
     const u1 = stack.pop();

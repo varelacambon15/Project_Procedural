@@ -30,7 +30,7 @@ const withArch = (type: BaseType, arch: string): WeaponSpec => {
   for (let i = 0; i < 500; i++) { const w = weapon(type, 9100 + i * 11); if (w.archetype === arch) return w; }
   throw new Error(`No hay ${type} con variante ${arch}`);
 };
-const mounted = (w: WeaponSpec, id: string) => { attach(gen, w, newAcc("light", id, "comun")); return w; };
+const mounted = (w: WeaponSpec, id: string) => { attach(gen, w, newAcc("light", id)); return w; };
 
 describe("módulos internos", () => {
   it("todas las armas de cada tipo tienen ranura Módulo, tengan o no raíl lateral", () => {
@@ -44,7 +44,7 @@ describe("módulos internos", () => {
     const w = noRail();
     expect(canMount(gen, w, { kind: "light", id: "pa-light-long" })).toEqual({ ok: false, reason: "acc.noRail" });
     expect(isLight("mod-stabilizer")).toBe(false);
-    attach(gen, w, newAcc("light", "mod-stabilizer", "comun"));
+    attach(gen, w, newAcc("light", "mod-stabilizer"));
     expect(mountedAcc(w, "light")).toBe("mod-stabilizer");
     expect(detach(gen, w, "light")?.id).toBe("mod-stabilizer");
     expect(w.tweaks.lightZone).toBeFalsy();
@@ -60,7 +60,7 @@ describe("módulos internos", () => {
         // Los selectores y piezas con modo solo se ofrecen en las armas compatibles (83b).
         if (moduleFit(w, m.id)) { expect(fit.ok).toBe(false); continue; }
         expect(fit, `${type} · ${m.id}`).toEqual({ ok: true });
-        attach(gen, c, newAcc("light", m.id, "comun"));
+        attach(gen, c, newAcc("light", m.id));
         expect(mountedAcc(c, "light")).toBe(m.id);
         // Las piezas antiguas y las de control siguen dentro de la banda; los selectores no pasan por ella (83b).
         if (!m.mode) expect(inBand(gen, c)).toBe(true);
@@ -70,7 +70,7 @@ describe("módulos internos", () => {
 
   it("aplica sus deltas de estadísticas y de duración de recarga de forma determinista", () => {
     const base = weapon("rifle", 77);
-    const changed = (id: string) => { const w = structuredClone(base); attach(gen, w, newAcc("light", id, "comun")); return w; };
+    const changed = (id: string) => { const w = structuredClone(base); attach(gen, w, newAcc("light", id)); return w; };
     const ext = changed("mod-mag-ext"), fast = changed("mod-mag-fast"), stab = changed("mod-stabilizer"), range = changed("mod-rangefinder");
     expect(ext.stats.cargador).toBeGreaterThan(base.stats.cargador);
     expect(ext.stats.manejo).toBeLessThan(base.stats.manejo);
@@ -87,11 +87,11 @@ describe("módulos internos", () => {
   });
 
   it("guardar y cargar conserva un módulo montado y otro en el banco sin cambiar el formato", async () => {
-    const w = noRail(); attach(gen, w, newAcc("light", "mod-stabilizer", "comun"));
+    const w = noRail(); attach(gen, w, newAcc("light", "mod-stabilizer"));
     const data: SaveData = {
       version: SAVE_VERSION, savedAt: "", name: "Módulos", playSeconds: 0, credits: 0,
       weapons: [{ spec: w, ammo: w.stats.cargador, area: "equip", index: 0 }], active: 0,
-      bank: [newAcc("light", "mod-mag-fast", "rara")], shop: { spent: 0, history: [] }, settings: {}, lang: "es", pixelLevel: 64,
+      bank: [newAcc("light", "mod-mag-fast")], shop: { spent: 0, history: [] }, settings: {}, lang: "es", pixelLevel: 64,
     };
     const saves = new SaveManager(new MemoryStorage()); await saves.save("slot1", data);
     const r = await saves.load("slot1"); expect(r.ok).toBe(true); if (!r.ok) return;
@@ -122,7 +122,7 @@ describe("selectores de disparo (83b)", () => {
     for (const [type, base, id, mode] of cases) {
       const w = withMode(type, base);
       expect(effectiveFireMode(w)).toBe(base);
-      attach(gen, w, newAcc("light", id, "comun"));
+      attach(gen, w, newAcc("light", id));
       expect(mountedAcc(w, "light")).toBe(id);
       expect(effectiveFireMode(w)).toBe(mode);
       if (mode === "burst") expect(effectiveBurst(w)).toBe(3);
@@ -207,8 +207,8 @@ describe("piezas internas de control (83b)", () => {
 
   it("una sola ranura: montar otro módulo devuelve el anterior y restaura el modo del arma", () => {
     const w = withMode("rifle", "auto");
-    attach(gen, w, newAcc("light", "mod-select-semi", "comun")); // (la linterna de serie, si la hubiera, se devuelve)
-    const back = attach(gen, w, newAcc("light", "mod-recoil-damp", "comun"));
+    attach(gen, w, newAcc("light", "mod-select-semi")); // (la linterna de serie, si la hubiera, se devuelve)
+    const back = attach(gen, w, newAcc("light", "mod-recoil-damp"));
     expect(back?.id).toBe("mod-select-semi");
     expect(mountedAcc(w, "light")).toBe("mod-recoil-damp");
     expect(effectiveFireMode(w)).toBe("auto");
