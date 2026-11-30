@@ -13,7 +13,8 @@ import { accessory, isIron } from "../weapons/accessories";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
-import { Arms, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
+import { GripSolid, objectTris, type Tri } from "./gripclear";
+import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
@@ -202,6 +203,8 @@ export class Gun {
   private lastShot: ReturnType<typeof playSample> = null; private lastShotT = 0;
   private reloadSnd: RecargaVariante | null = null; private reloadDone = 0;
   /** (encargo 68) Anclajes de mano con su sección medida y cierres ajustados: una vez por arma, no por fotograma. */
+  /** Agarres resueltos contra el volumen del arma (91e), por mano y estado (cadera/apuntando, índice dentro/fuera). */
+  private gripClear = new Map<string, { hand: unknown; res: GripResolved }>(); private gripTris: Tri[] | null = null; private clearWait = 0; private clearJob: Generator<void, void> | null = null; private clearApplied: { R: GripResolved | null; L: GripResolved | null } = { R: null, L: null };
   private gripGeo: GeoAnchor[] | null = null; private gripFits = new Map<string, { hand: unknown; fit: GripFit }>(); private gripWait = new Map<string, number>();
   /** (encargo 68) Secciones medidas a demanda en el punto real de la mano de apoyo (caché por posición, 1 cm). */
   private geoDyn = new Map<string, GripSection | null>();
@@ -501,7 +504,7 @@ export class Gun {
     }
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
-    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
+    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripClear.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
     // Rendimiento: dentro de cada pieza (que se anima entera) se fusionan sus mallas por material
@@ -1645,6 +1648,31 @@ export class Gun {
       thumbPhal: fit.thumbPhal.map((x) => x * loose),
     };
   }
+  /** Resuelve el agarre de una mano quieta contra el volumen del arma (y de la otra mano si se toca con ella). */
+  private clearGrip(m: AssembledWeapon, key: string, side: 1 | -1, p: HandPose, o: { free?: number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; along?: boolean; trigger?: boolean }, other = false) {
+    const hand = side > 0 ? this.arms.rightHand : this.arms.leftHand;
+    if (!(hand instanceof HandV2)) return;
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert();
+    this.gripTris ??= m.parts.flatMap((q) => objectTris(q.object, inv));
+    // (si ya lleva el ajuste de otro estado, se deshace: el movimiento se busca desde el marco original)
+    const pivot = this.camera.localToWorld(p.pos.clone()).applyMatrix4(inv);
+    const on = side > 0 ? this.clearApplied.R : this.clearApplied.L, invH = inv.clone();
+    if (on) invH.premultiply(new THREE.Matrix4().compose(pivot.clone().add(on.offset), on.rot, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z)).invert());
+    const c = hand.fingers[1][0].getWorldPosition(new THREE.Vector3()).applyMatrix4(invH);
+    let tris: Tri[] = this.gripTris;
+    const rh = this.arms.rightHand;
+    if (other && rh instanceof HandV2) { rh.skin.updateMatrixWorld(true); tris = [...tris, ...objectTris(rh.skin, inv, (q) => q.distanceToSquared(c) < 0.04)]; }
+    const seed = this.gripClear.get(key.replace(/^(.)(.)/, (_s, a, b) => a + (1 - Number(b))));
+    // (el marco de la mano se lee ya; el resto, a trozos en los fotogramas siguientes)
+    const solid = new GripSolid(c, 0.1, tris, true);
+    const search = hand.resolveGrip(solid, invH, pivot, p.curl, p.thumbTurn ?? 0, { ...o, seed: seed?.hand === hand ? seed.res : undefined });
+    search.next();
+    this.clearJob = (function* (clear: Map<string, { hand: unknown; res: GripResolved }>): Generator<void, void> {
+      yield* solid.work;
+      for (;;) { const r = search.next(); if (r.done) { clear.set(key, { hand, res: r.value }); return; } yield; }
+    })(this.gripClear);
+  }
   private updateHands(dt: number) {
     const m = this.model!; const h = m.handles;
     // La cámara primero: si no, el arma se calculaba con la rotación de la cámara del fotograma anterior y las manos
@@ -1883,10 +1911,7 @@ export class Gun {
     // (tarea 13: el antebrazo derecho baja en diagonal hacia la esquina inferior derecha, como en las referencias; si
     //  venía hacia la cámara se veía la manga cortada como un bloque)
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };
-    // (89) Francotirador: al apuntar la culata apoya en la mejilla y la empuñadura queda pegadísima a la cámara (la
-    //  palma llega a cruzar el plano cercano y la mano sale ENORME tapando media pantalla, Spindle 762). La mano se
-    //  encoge con el apuntado: sigue en la empuñadura (la palma no se mueve), solo menos dominante en el encuadre.
-    if (tipo === "sniper") right = { ...right, handScale: 1 - 0.3 * ease(this.aimT) };
+    // (el francotirador ya no encoge la mano al apuntar: con el 70 % los dedos no llegaban a la empuñadura)
     // (el pulgar del modelo, aun cerrado, salía hacia fuera a 45°: con su giro pasa por delante y rodea la empuñadura;
     //  con el agarre por geometría el giro lo busca el ajuste, que ya lo pone en oposición al otro lado)
     if (reach <= 0.3 && right.curl.thumbPhal === undefined) right.thumbTurn = 0.75;
@@ -1964,13 +1989,13 @@ export class Gun {
       // (sin reescribir leftLocal: guardar el candidato hacía que cada fotograma retrocediera desde el anterior)
       // Solo el candidato definitivo encola su ajuste por falanges; las pruebas ADS no ensucian la caché.
       leftPose = { ...(geoPose(-1, bestAt, loose, true, true, true) ?? best), support: true };
-    } else if (left && this.leftLocal) leftPose = geoPose(-1, this.leftLocal, loose, leftRest) ?? pose(this.leftLocal, L, loose);
+    } else if (left && this.leftLocal) { const g = geoPose(-1, this.leftLocal, loose, leftRest); leftPose = g ? { ...g, anchored: leftRest } : pose(this.leftLocal, L, loose); }
     if (leftPose && kind === "wrap" && handgun && this.drawIn <= 0 && this.inspectIn === null) {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
       const hp = V(...handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y));
       // (91) Referencias: dedos adelante-arriba cubriendo los de la derecha, palma contra la cacha izquierda y pulgares paralelos.
-      hp.add(V(-0.01, 0, 0.004));
-      const orient = gq.clone().multiply(handBasis(V(0.75, 0.45, 0.45), V(-0.5, 0.2, -0.8)));
+      hp.add(V(-0.012, -0.004, -0.014));
+      const orient = gq.clone().multiply(handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
       // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
       for (let i = 0; i < 8; i++) {
         leftPose = { pos: toCam(hp), orient, curl: { fingers: [1.2, 1.25, 1.3, 1.35], thumb: 0.45 }, thumbTurn: 0.9, straight: 1, support: true };
@@ -2010,6 +2035,23 @@ export class Gun {
       const roll = sampleVec(this.keyed.track.gun, this.keyed.t, [0, 0, 0, 0, 0, 0] as Gun6)[5];
       right = { ...right, open: Math.max(right.open ?? 0, THREE.MathUtils.clamp(-roll / 0.6, 0, 1)) };
     }
+    // (91e) Ningún dedo atraviesa: los cierres (y unos milímetros de la mano) resueltos contra el volumen real.
+    const adsKey = this.aimT > 0.5 ? 1 : 0;
+    const keyR = `R${adsKey}${onTrig ? 1 : 0}`, keyL = `L${adsKey}${kind === "wrap" ? "w" : ""}`;
+    const rightIn = right, leftIn = leftPose;
+    const cleared = (p: HandPose, key: string, hand: unknown): HandPose => {
+      const c = this.gripClear.get(key) ?? this.gripClear.get(key.replace(/^(.)./, `$1${1 - adsKey}`));
+      if (!c || c.hand !== hand) return p;
+      const w = c.res.phal.map((a) => a.slice());
+      if (hand === this.arms.rightHand) this.clearApplied.R = c.res; else this.clearApplied.L = c.res;
+      if (p === rightIn && onTrig) w[0] = [w[0][0] + 0.06 * this.trigT, w[0][1] + 0.1 * this.trigT, w[0][2], w[0][3]];
+      return { ...p, pos: p.pos.clone().add(c.res.offset.clone().applyQuaternion(gq)), orient: gq.clone().multiply(c.res.rot).multiply(gq.clone().invert()).multiply(p.orient), curl: { ...p.curl, phal: w, thumbPhal: c.res.thumbPhal } };
+    };
+    this.clearApplied = { R: null, L: null };
+    const steady = right.anchored && reach <= 0.02 && !this.keyed && !this.gesture.kind && !this.superPose && this.reloadT <= 0 && this.drawIn <= 0 && this.inspectIn === null
+      && sp < 0.02 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
+    if (right.anchored && reach <= 0.02) right = cleared(right, keyR, this.arms.rightHand);
+    if (leftPose && (leftPose.support || (leftRest && this.reloadT <= 0))) leftPose = cleared(leftPose, keyL, this.arms.leftHand);
     if (this.keyed?.track.left) leftPose = this.keyedLeft(this.keyed, leftPose, m, toCam, hq, sup);
     // Gesto de equipamiento/granada (encargo 34): capa sobre la mano libre. La recarga no se cancela ni se toca: si la
     // izquierda está recargando, el gesto lo hace la derecha; el arma y sus piezas no cambian.
@@ -2057,7 +2099,7 @@ export class Gun {
     const gesturingR = !!(gk && gc && !this.superPose && this.gesture.side === 1);
     const gesturingL = !!(gk && gc && !this.superPose && this.gesture.side !== 1 && this.reloadT <= 0);
     if (gesturingR) right = { ...right, anchored: false };
-    if (leftPose) leftPose = { ...leftPose, anchored: !!leftPose.support && !gesturingL };
+    if (leftPose) leftPose = { ...leftPose, anchored: (!!leftPose.support || !!leftPose.anchored) && !gesturingL };
     this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(leftPose)), dt, shoulder, ads: k });
     // (encargo 68) Cierres por falanges: una vez por anclaje y mano, con la mano ya puesta en su marco. El resultado
     // se cachea por arma (solo se recalcula si cambia el anclaje o se sustituye la mano), no cuesta en cada fotograma.
@@ -2066,6 +2108,14 @@ export class Gun {
       const n = (this.gripWait.get(j.key) ?? 0) + 1; this.gripWait.set(j.key, n);
       if (this.drawIn > 0 || n < 6) continue;
       this.gripFits.set(j.key, { hand: j.hand, fit: j.hand.fitGrip((w) => sectionDistAt(j.section, j.delta, m.group.worldToLocal(w.clone()))) });
+    }
+    // (91e) Una mano por fotograma, con todo quieto y los cierres de partida ya medidos; la izquierda, tras la derecha.
+    this.clearWait = steady && !fits.length ? this.clearWait + 1 : 0;
+    if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < 2.5) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
+    if (this.clearWait >= 20) {
+      if (this.clearJob) { /* (en marcha) */ }
+      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + 0.042 }), trigger: onTrig }); this.clearWait = 0; }
+      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : undefined }, kind === "wrap"); this.clearWait = 0; }
     }
   }
 

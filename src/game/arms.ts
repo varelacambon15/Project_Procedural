@@ -6,6 +6,7 @@
 // La interfaz es de manos: posición, orientación y cierre de cada mano, en el espacio de la cámara
 // (-Z hacia delante, +Y arriba). Marco local de la mano: dedos hacia -Z, dorso hacia +Y, muñeca hacia +Z.
 import * as THREE from "three";
+import { bestPoses, type ChainJob, type ChainPose, type GripSolid } from "./gripclear";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -292,6 +293,10 @@ export interface GripFit {
   /** Giro de oposición del pulgar (unidades de `HandPose.thumbTurn`). */
   thumbTurn: number;
 }
+
+/** Agarre resuelto contra el volumen (91e): ángulos de los dedos y del pulgar (el cuarto, separación de la palma) y
+ *  desplazamiento de la mano en el espacio del arma. */
+export interface GripResolved { phal: number[][]; thumbPhal: number[]; offset: THREE.Vector3; /** Giro de la mano sobre el centro de la palma (espacio del arma). */ rot: THREE.Quaternion; /** Los mismos, en el marco de la mano (fuera, dedos, lado, giro). */ v: number[]; cost: number }
 
 /** Cierre del apoyo 88: conserva el ajuste a la malla, pero ningún dedo puede quedar extendido como una bandeja.
  *  (89: suelos más altos —el ajuste llega a menudo saturado y la mano se veía medio abierta—; `loose` solo afloja
@@ -964,7 +969,7 @@ export async function armV2Ready() { v2ready = await loadV2Templates(); return v
 const FINGER_W = [0.45, 0.35, 0.2], FINGER_TOTAL = 2.6, FINGER_MAX = [1.6, 1.75, 1.2];
 
 /** Mano v2 sobre el esqueleto: los dedos reciben los mismos cierres que la v1 (encargo 68 hará el agarre real). */
-class HandV2 {
+export class HandV2 {
   /** Pivotes [dedo 0-3][falange 0-2] (índice … meñique). */
   readonly fingers: THREE.Bone[][] = [];
   /** Pivotes del pulgar (3 falanges). */
@@ -980,16 +985,20 @@ class HandV2 {
     for (const name of ["index", "middle", "ring", "pinky"]) this.fingers.push([1, 2, 3].map((k) => bones[`${name}_${k}`]));
     this.thumb = [1, 2, 3].map((k) => bones[`thumb_${k}`]);
     for (const b of [...this.fingers.flat(), ...this.thumb]) this.rest.set(b, b.quaternion.clone());
-    this.curPhal = this.fingers.map((ch, f) => ch.map((_, k) => Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])));
-    this.curThumbPhal = this.thumb.map(() => 0);
+    this.curPhal = this.fingers.map((ch, f) => [...ch.map((_, k) => Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])), 0]);
+    this.curThumbPhal = [0, 0, 0, 0];
   }
+  /** Malla de la mano y su antebrazo (para que la otra mano la rodee). */
+  get skin(): THREE.Object3D { return this.scene; }
   private poseFinger(ch: THREE.Bone[], ang: number[]) {
     for (let k = 0; k < 3; k++) ch[k].quaternion.copy(this.rest.get(ch[k])!).multiply(qx(ang[k])); // (positivo sobre X local = hacia la palma)
+    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(ang[3])).multiply(qx(ang[0])); // (91e: abre o cierra el dedo en el plano de la palma)
   }
   /** Pulgar: oposición (Z local; en la izquierda el giro se invierte) y flexión de las falanges (X local). */
   private poseThumb(c: number, turn: number, swing: number, phal?: number[]) {
     const opp = phal ? phal[0] : (c * 1.15 + turn * 0.8) * this.side;
     this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!).multiply(qz(opp));
+    if (phal?.[3]) this.thumb[0].quaternion.multiply(qx(phal[3])); // (91e: separación de la palma, para rodear por fuera)
     this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx((phal?.[1] ?? c * 0.85) + swing * 0.45));
     this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(phal?.[2] ?? c * 0.5));
   }
@@ -999,14 +1008,14 @@ class HandV2 {
     this.cur.thumb += (p.curl.thumb - this.cur.thumb) * k;
     for (let f = 0; f < 4; f++) {
       const ch = this.fingers[f];
-      for (let j = 0; j < 3; j++) {
-        const tgt = p.curl.phal?.[f]?.[j] ?? Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[j], FINGER_MAX[j]);
+      for (let j = 0; j < 4; j++) {
+        const tgt = p.curl.phal?.[f]?.[j] ?? (j === 3 ? 0 : Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[j], FINGER_MAX[j]));
         this.curPhal[f][j] += (tgt - this.curPhal[f][j]) * k;
       }
       this.poseFinger(ch, this.curPhal[f]);
     }
-    for (let j = 0; j < 3; j++) {
-      const tgt = p.curl.thumbPhal?.[j];
+    for (let j = 0; j < 4; j++) {
+      const tgt = p.curl.thumbPhal?.[j] ?? (j === 3 ? 0 : undefined);
       if (tgt !== undefined) this.curThumbPhal[j] += (tgt - this.curThumbPhal[j]) * k;
     }
     this.poseThumb(this.cur.thumb, p.thumbTurn ?? 0, p.thumbSwing ?? 0, p.curl.thumbPhal ? this.curThumbPhal : undefined);
@@ -1103,6 +1112,101 @@ class HandV2 {
     }
     for (let k = 0; k < 3; k++) this.thumb[k].quaternion.copy(savedT[k]);
     return { phal, thumbPhal, thumbTurn };
+  }
+  /** Ángulos por falange de un cierre (los mismos que aplica `setCurl`). */
+  private wantOf(c: Curl, f: number): number[] {
+    return [0, 1, 2].map((j) => c.phal?.[f]?.[j] ?? Math.min(c.fingers[f] * FINGER_TOTAL * FINGER_W[j], FINGER_MAX[j]));
+  }
+  /** Muestras del eje de un dedo tal como está puesto, en el espacio de `toM` (matriz de la mano; sin tocar la escena). */
+  private chainPts(ch: THREE.Bone[], toM: THREE.Matrix4, thumb: boolean): number[] {
+    const q = ch[0].quaternion.clone(), p = [ch[0].position.clone()];
+    p.push(ch[1].position.clone().applyQuaternion(q).add(p[0]));
+    p.push(ch[2].position.clone().applyQuaternion(q.multiply(ch[1].quaternion)).add(p[1]));
+    for (const v of p) v.applyMatrix4(toM);
+    const d = p[2].clone().sub(p[1]), out: number[] = [];
+    const add = (a: THREE.Vector3, b: THREE.Vector3, ts: number[]) => { for (const t of ts) out.push(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); };
+    add(p[0], p[1], thumb ? [0.55, 0.8] : [0.35, 0.6, 0.85]);
+    add(p[1], p[2], [0.1, 0.4, 0.7]);
+    add(p[2], p[2].clone().add(d), [0.05, 0.28, 0.5]);
+    return out;
+  }
+  /**
+   * Agarre sin atravesar (91e): con la mano ya puesta, busca para cada dedo el cierre más parecido al pedido que rodea
+   * `solid` (el arma y, si la hay, la otra mano; espacio de `inv`: +X boca, +Z derecha) sin meterse dentro, moviendo y
+   * girando la mano lo justo. `pivot` es el centro de la palma; `free`, dedos que no tienen que apoyarse (índice recto
+   * fuera del gatillo, que se alinea con el cañón); se calcula a trozos (un `yield` por tanteo) para no frenar el juego; `thumbSide`, lado por el que debe acabar el pulgar (−1 izquierda).
+   */
+  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; seed?: GripResolved } = {}): Generator<void, GripResolved> {
+    const bone = this.fingers[0][0].parent!;
+    bone.updateWorldMatrix(true, true);
+    const toM = inv.clone().multiply(bone.matrixWorld), scale = toM.getMaxScaleOnAxis();
+    const axis = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).transformDirection(toM);
+    const outV = axis(0, 0, -1), fwd = axis(0, 1, 0), lat = axis(1, 0, 0);
+    const jobs: ChainJob[] = [];
+    // Palma: no se hunde, ni se separa sin necesidad
+    const palm: number[] = [];
+    for (const x of [-0.022, 0, 0.022]) for (const y of [0.03, 0.055, 0.08]) palm.push(...new THREE.Vector3(x, y, 0).applyMatrix4(toM).toArray());
+    jobs.push({ poses: [{ ang: [], pts: palm }], want: [], radius: 0.0095 * scale, contact: 0.12, stray: 0 });
+    for (let f = 0; f < 4; f++) {
+      const ch = this.fingers[f], poses: ChainPose[] = [];
+      const loose = !!o.free?.includes(f);
+      // Índice recto: hacia la boca (la empuñadura va inclinada y, siguiendo la mano, apuntaba al suelo)
+      const splay = loose ? THREE.MathUtils.clamp(Math.atan2(-lat.x, fwd.x), -0.38, 0.38) : 0;
+      const want = [...(loose ? [0.12, 0.12, 0.1] : o.seed?.phal[f] ?? this.wantOf(curl, f)).slice(0, 3), splay];
+      for (let a = loose ? -0.15 : 0; a <= (loose ? 0.6 : 1.6); a += loose ? 0.09 : 0.12) {
+        const held = ch.map((b) => b.quaternion.clone());
+        for (let b = 0; b <= (loose ? 0.5 : 1.75); b += 0.14) for (const r of [0.35, 0.6, 0.9]) for (const q of loose ? [splay, splay * 0.5] : [0]) {
+        const ang = [a, b, Math.min(b * r, 1.2), q];
+        this.poseFinger(ch, ang);
+        poses.push({ ang, pts: this.chainPts(ch, toM, false) });
+        }
+        ch.forEach((b, k) => b.quaternion.copy(held[k])); // (la mano se ve: nunca se deja a medias entre fotogramas)
+        yield;
+      }
+      jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : 0.5, stray: loose ? (o.along ? 4 : 12) : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
+        bias: o.wide ? (_x, y) => Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
+    }
+    {
+      const ch = this.thumb, poses: ChainPose[] = [];
+      const tp = o.seed?.thumbPhal ?? curl.thumbPhal, want = [tp?.[0] ?? (curl.thumb * 1.15 + thumbTurn * 0.8) * this.side, tp?.[1] ?? curl.thumb * 0.85, tp?.[2] ?? curl.thumb * 0.5, tp?.[3] ?? 0];
+      for (let t = -0.6; t <= 1.5; t += 0.15) {
+        const held = ch.map((b) => b.quaternion.clone());
+        for (const abd of [-0.6, -0.4, -0.2, 0, 0.2, 0.4]) for (const a of [-0.2, 0, 0.25, 0.5, 0.8]) for (const b of [0, 0.3, 0.6, 0.9]) {
+        const ang = [t * this.side, a, b, abd];
+        this.poseThumb(0, 0, 0, ang);
+        poses.push({ ang, pts: this.chainPts(ch, toM, true) });
+        }
+        ch.forEach((b, k) => b.quaternion.copy(held[k]));
+        yield;
+      }
+      const ts = o.thumbSide;
+      jobs.push({ poses, want, radius: 0.0088 * scale, contact: 0.8, stray: 4,
+        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (_x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 1.6 + Math.max(0, z * ts * 1000 - 24) * 2.5) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
+    }
+    // Movimiento de la mano: hacia fuera de la palma, a lo largo de los dedos, de lado a lado y girando alrededor del
+    // agarre (los dedos hacia dentro: la horquilla del pulgar pasa detrás de la empuñadura)
+    const yawAxis = new THREE.Vector3().crossVectors(fwd, outV.clone().negate()).normalize();
+    const back = new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+    let best = { cost: Infinity, pick: [] as ChainPose[], v: [0, 0, 0, 0], off: new THREE.Vector3(), rot: new THREE.Quaternion() };
+    const tryAt = (v: number[], skip = 1) => {
+      const off = outV.clone().multiplyScalar(v[0]).addScaledVector(fwd, v[1]).addScaledVector(lat, v[2]);
+      const rot = new THREE.Quaternion().setFromAxisAngle(yawAxis, v[3]);
+      const m = new THREE.Matrix4().compose(pivot.clone().add(off), rot, new THREE.Vector3(1, 1, 1)).multiply(back);
+      const pen = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) * (o.wide ? 3e4 : 9e4) + v[3] * v[3] * 40;
+      if (pen >= best.cost) return;
+      const r = bestPoses(solid, jobs, m.elements, best.cost - pen, skip);
+      if (r.pick.length === jobs.length) best = { cost: r.cost + pen, pick: r.pick, v, off, rot };
+    };
+    tryAt([0, 0, 0, 0], 3);
+    if (o.seed) tryAt(o.seed.v, 3);
+    if (o.wide) for (const a of [0.012, 0.024, 0.036]) for (const b of [0, -0.016, 0.016]) for (const l of [0, -0.016, 0.016]) for (const y of [0, 0.35, -0.35]) { tryAt([a, b, l, y], 5); yield; }
+    else for (const a of [0, 0.007, 0.014]) for (const b of [0, -0.01, -0.02, 0.01]) for (const y of [0, 0.25, 0.5]) if (a || b || y) { tryAt([a, b, 0, y], 3); yield; }
+    best.cost = Infinity; tryAt(best.v);
+    for (const st of [1, 0.5]) for (let it = 0; it < 2; it++) for (const [d, s] of [[0, 0.005], [1, 0.006], [2, 0.006], [3, 0.14]] as const) for (const sg of [1, -1]) {
+      const v = best.v.slice(); v[d] += s * st * sg; tryAt(v); yield;
+    }
+    const pick = best.pick.slice(1);
+    return { phal: pick.slice(0, 4).map((p) => p.ang), thumbPhal: pick[4].ang, offset: best.off, rot: best.rot, v: best.v, cost: best.cost };
   }
   /** Puntas de las falanges del pulgar (cabezas de los huesos y punta extrapolada de la distal). */
   private thumbTips(out: THREE.Vector3[]) {
