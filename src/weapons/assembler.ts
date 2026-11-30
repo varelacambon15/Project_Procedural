@@ -34,7 +34,7 @@ function markMesh(stamps: Stamp[], name: string): THREE.Mesh {
   m.name = name; // applyFinish necesita el nombre para escoger el material del acabado común
   return m;
 }
-import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX } from "./procparts";
+import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX, type ProcStock } from "./procparts";
 
 /** Detalla el guardamanos liso del kit (se leía como una cuña sin terminar). Trabaja en coordenadas de la pieza. */
 function dressHandguard(node: THREE.Object3D) {
@@ -412,7 +412,7 @@ export class WeaponAssembler {
           if (twb.cutRear != null) m.geometry = clipX(m.geometry, twb.cutRear, "above");
         });
         add(body, "body", bodyE, [0, 0, 0]);
-        if (twb.pstock) add(buildStock(twb.pstock), "stock", { id: `proc-stock-${twb.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
+        if (twb.pstock) add(buildStock(pistolStockAt(spec, twb.pstock, prof)), "stock", { id: `proc-stock-${twb.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
         if (bodyE.sockets.muzzle) { const m = bodyE.sockets.muzzle; muzzle = new THREE.Vector3(stretchAll(m.pos[0], bodyZoneUsed), m.pos[1], m.pos[2]); muzzleDiameter = m.diameter ?? 0.03; }
         { const a = bodyE.anchors?.["raíl_superior"], b = bodyE.anchors?.["raíl_frontal"];
           if (a) railTop = new THREE.Vector3(stretchAll(a[0], bodyZoneUsed), a[1], 0);
@@ -908,6 +908,11 @@ export class WeaponAssembler {
       const b = boxOf(whole.object);
       if (b) { const w = b.max.x - b.min.x, hh = b.max.y - b.min.y; grip = new THREE.Vector3(b.min.x + w * 0.13, b.min.y + hh * 0.3, 0); }
     } else if (gp) { const b = boxOf(gp.object); if (b) grip = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * 0.35, 0); }
+    else if (spec.type === "pistol" && spec.layout === "body" && part("body") && boxOf(part("body")!.object)) {
+      // (91d) Pistola de una pieza: la empuñadura se mide en su propio cuerpo (con culata, la caja entera la bajaba y la echaba atrás)
+      const b = boxOf(part("body")!.object)!;
+      grip = new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * 0.18, b.min.y + (b.max.y - b.min.y) * 0.36, 0);
+    }
     else if (handgun && magBox) grip = new THREE.Vector3((magBox.min.x + magBox.max.x) / 2, magBox.max.y - (magBox.max.y - magBox.min.y) * 0.3, 0);
     // Cargador en la empuñadura (MP7, Uzi, MP9…: subfusil con el cargador en la mitad trasera): se agarra el cargador
     else if (magBox && spec.type === "smg" && (magBox.min.x + magBox.max.x) / 2 < box.min.x + L * 0.5) grip = new THREE.Vector3((magBox.min.x + magBox.max.x) / 2, magBox.max.y - (magBox.max.y - magBox.min.y) * 0.25, 0);
@@ -1002,6 +1007,14 @@ const KIT_EXPLODE: Partial<Record<string, [number, number, number]>> = {
  * del arma, lo que cuelga por debajo del cajón. El tramo colgante más trasero que no es la culata es la empuñadura
  * (en una MP7 o una Uzi, empuñadura y cargador son el mismo tramo). La mano va arriba de ese tramo, bajo el cajón.
  */
+/** (91d) Culata de una pistola de una pieza: detrás de la corredera, por encima de la mano (antes salía del centro de la
+ *  empuñadura y atravesaba la muñeca). Vale también para las armas ya guardadas. */
+function pistolStockAt(spec: WeaponSpec, s: ProcStock, prof: { x0: number; x1: number; top: (number | null)[]; bot: (number | null)[] } | null | undefined): ProcStock {
+  if (spec.type !== "pistol" || !prof) return s;
+  const k = Math.min(prof.top.length - 1, Math.floor(prof.top.length * 0.06)), t = prof.top[k], b = prof.bot[k];
+  if (t == null || b == null || t - b < 0.07) return s; // (solo si la trasera es la propia empuñadura)
+  return { ...s, at: [prof.x0 + (prof.x1 - prof.x0) * 0.1, Math.max(s.at[1], t + 0.003)] };
+}
 function gripFromShape(parts: AssembledPart[], box: THREE.Box3): THREE.Vector3 | null {
   const body = parts.find((p) => p.role === "body"); if (!body) return null;
   const N = 48, L = box.max.x - box.min.x, minY = new Array<number>(N).fill(Infinity), v = new THREE.Vector3();

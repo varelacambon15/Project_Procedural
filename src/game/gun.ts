@@ -1486,7 +1486,9 @@ export class Gun {
     // en vez de medir una nube de vértices alrededor de un punto al aire.
     const at = bestD <= 0.03 ? anchor.clone() : bestP.clone();
     const ref = new THREE.Vector3(0.3, 0.95, 0).normalize();
-    const pp = best.flat().filter((p) => p.distanceTo(at) <= 0.12);
+    // (91d) Pistola de una pieza: solo la empuñadura; con la corredera dentro el eje salía a 45° y la muñeca quedaba arriba
+    const onePiece = this.spec?.type === "pistol" && this.spec.layout === "body";
+    const pp = best.flat().filter((p) => p.distanceTo(at) <= 0.12 && (!onePiece || (p.y <= at.y + 0.02 && Math.abs(p.x - at.x) <= 0.05)));
     let axis = ref.clone();
     if (pp.length >= 6) {
       const c = pp.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pp.length);
@@ -2002,9 +2004,11 @@ export class Gun {
     // Tarea 13: acción con pista de poses clave: la mano izquierda va de pose en pose (anclas del arma o puntos fijos de
     // la cámara); su reposo es la pose de agarre de siempre, así entra y sale sin saltos
     // Recarga de pistola: el codo derecho se abre mientras el arma está arriba, para que el antebrazo no tape el cargador
+    // (91d) En cadera el antebrazo derecho entra por la derecha, no desde debajo del arma: se ve la mano, no la muñeca de espaldas
+    right = { ...right, open: (shortGun ? (this.spec?.hold?.stance === "shoulder" ? 0.6 : 0.8) : tipo === "lmg" ? 1 : 0.6) * (1 - ease(this.aimT) * (shortGun ? 0 : 1)) };
     if (tipo === "pistol" && this.keyed?.action === "reload" && this.keyed.track.gun) {
       const roll = sampleVec(this.keyed.track.gun, this.keyed.t, [0, 0, 0, 0, 0, 0] as Gun6)[5];
-      right = { ...right, open: THREE.MathUtils.clamp(-roll / 0.6, 0, 1) };
+      right = { ...right, open: Math.max(right.open ?? 0, THREE.MathUtils.clamp(-roll / 0.6, 0, 1)) };
     }
     if (this.keyed?.track.left) leftPose = this.keyedLeft(this.keyed, leftPose, m, toCam, hq, sup);
     // Gesto de equipamiento/granada (encargo 34): capa sobre la mano libre. La recarga no se cancela ni se toca: si la
