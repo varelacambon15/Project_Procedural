@@ -366,6 +366,8 @@ export class WorkshopScreen {
 /** Resumen corto de lo que hace un accesorio (PRE +4 · ALC +3). Los devices del kit usan KIT_MODS (sus mods reales). */
 function mods(id: string) {
   const internal = moduleDef(id), def = accessory(id);
+  // Módulos de información (83d-B): no cambian estadísticas; muestran su etiqueta fija.
+  if (internal?.info) return `<span>${t(`acc.${internal.id}.t`)}</span>`;
   const m = internal?.mods ?? def?.mods ?? KIT_MODS[id]; if (!m) return "";
   const ab: Record<string, string> = { precision: "stat.short.precision", alcance: "stat.short.alcance", manejo: "stat.short.manejo", cadencia: "stat.short.cadencia", dano: "stat.short.dano", cargador: "stat.short.cargador" };
   const parts = Object.entries(m).map(([k, v]) => `<span class="${(v as number) > 0 ? "up" : "down"}">${t(ab[k])} ${(v as number) > 0 ? "+" : ""}${v}${k === "alcance" || k === "cadencia" || k === "dano" || k === "cargador" ? "%" : ""}</span>`);

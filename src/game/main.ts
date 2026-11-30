@@ -46,7 +46,9 @@ import { spawnDummies, DamageNumbers, type Dummy } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
 import { VM_FOV } from "./anim";
-import { VM_BACK } from "./vmfit";
+import { VM_BACK, projectPoint } from "./vmfit";
+import { ammoLevel, FlankAlert, HeartbeatSensor, isInfoModule, MARK_HOLD, relAngleDeg, TargetMarker } from "../weapons/infomodules";
+import { ModuleHud } from "./ui/modulehud";
 import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } from "./reticles";
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
 import { Inventory, makeItem, type Item } from "./inventory";
@@ -240,6 +242,8 @@ async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();
   const gen = new WeaponGenerator(manifest);
   const asm = new WeaponAssembler(gen, ASSETS);
+  /** Pitido corto sintetizado (máquina de la sala y alerta de flanco del módulo). */
+  const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(out()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)
   const hallProps = new HallProps(scene, world.colliders, world.shootables, {
     assemble: (spec) => asm.assemble(spec),
@@ -251,7 +255,7 @@ async function boot() {
     droneShot: () => hallBot.defendDrone(),
     say: (text) => { toast(text); try { const ss = window.speechSynthesis; if (ss && settings.botVoice !== false) { const u = new SpeechSynthesisUtterance(text.includes(": ") ? text.slice(text.indexOf(": ") + 2) : text); u.lang = getLang() === "es" ? "es-ES" : "en-US"; u.pitch = 1.9; u.rate = 1.3; u.volume = settings.volume; ss.speak(u); } } catch { /* sin voz */ } },
     coffee: () => { if (inv.gadget) gpouch.charges = inv.gadget.charges; },
-    beep: (f, len) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(out()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } },
+    beep,
   });
   const HALL_PROP = new Set(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture"]);
   asm.preloadKit(); asm.asyncAO = true;
@@ -929,6 +933,81 @@ async function boot() {
     document.body.classList.toggle("in-menu", state !== "play");
   }
 
+  // ---------- Módulos de información (83d-B) ----------
+  // Lógica en src/weapons/infomodules.ts (pura) y dibujo en ui/modulehud.ts; aquí solo el enganche.
+  const modHud = new ModuleHud(); document.body.appendChild(modHud.el);
+  const heart = new HeartbeatSensor(), tmark = new TargetMarker(), flank = new FlankAlert();
+  const _modV = new THREE.Vector3(), _modV2 = new THREE.Vector3(), _modF = new THREE.Vector3();
+  const aimRay = new THREE.Raycaster();
+  let lastInfoMod: string | null = null;
+  /** Módulo de información montado en el arma (o null). */
+  const infoModId = (): string | null => { const id = gun.item?.spec.tweaks?.light?.id; return isInfoModule(id) ? id : null; };
+  /** Enemigo bajo la retícula al apuntar: el más centrado en pantalla con línea de visión directa (id o null). */
+  function aimedEnemy(): string | null {
+    if (!gun.item || gun.aimT < 0.35) return null;
+    const eye = camera.getWorldPosition(_modV);
+    camera.getWorldDirection(_modF);
+    aimRay.set(eye, _modF); aimRay.far = 150;
+    // (por proyección y no por rayo exacto: el balanceo al apuntar no debe cambiarle de objetivo cada frame)
+    const wall = aimRay.intersectObjects(world.shootables, true)[0];
+    const wallDist = wall ? wall.distance : 150; // (lo que queda detrás de una pared no se marca)
+    let best: Dummy | null = null, bestScore = 1e9;
+    const lim = Math.min(innerWidth, innerHeight) * 0.14;
+    for (const d of dummies) {
+      if (!d.alive) continue;
+      const c = d.center, dist = c.distanceTo(eye);
+      if (dist > wallDist + 0.5) continue;
+      _modV2.copy(c).project(camera);
+      if (_modV2.z >= 1) continue;
+      const off = Math.hypot((_modV2.x * 0.5 + 0.5) * innerWidth - innerWidth / 2, (-_modV2.y * 0.5 + 0.5) * innerHeight - innerHeight / 2);
+      if (off > lim) continue;
+      const score = off + dist * 1.2; // (primero el centrado; a igual centrado, el cercano tapa al de detrás)
+      if (score < bestScore) { bestScore = score; best = d; }
+    }
+    return best ? best.id : null;
+  }
+  /** Posición de mundo proyectada a píxeles de pantalla (null si queda detrás de la cámara). */
+  function toScreen(p: THREE.Vector3, cam: THREE.Camera): { x: number; y: number } | null {
+    _modV.copy(p).project(cam);
+    return _modV.z < 1 ? { x: (_modV.x * 0.5 + 0.5) * innerWidth, y: (-_modV.y * 0.5 + 0.5) * innerHeight } : null;
+  }
+  function moduleHudTick(dt: number) {
+    const mod = infoModId();
+    if (mod !== lastInfoMod) { modHud.setModule(mod); heart.reset(); tmark.reset(); flank.reset(); lastInfoMod = mod; }
+    if (state !== "play" || !mod) { modHud.setVisible(false); return; }
+    modHud.setVisible(true);
+    const now = performance.now() / 1000;
+    if (mod === "mod-heartbeat") {
+      camera.getWorldDirection(_modF);
+      const targets = dummies.map((d) => ({ id: d.id, x: d.group.position.x, z: d.group.position.z, alive: d.alive }));
+      modHud.drawHeart(heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), heart.phase(now));
+    } else if (mod === "mod-targetmark") {
+      const aimed = aimedEnemy();
+      const st = tmark.update(dt, aimed);
+      const watched = st.locked ? st.id : aimed; // (el corchete sigue al marcado, o al que se está adquiriendo)
+      const d = watched ? dummies.find((x) => x.id === watched && x.alive) : undefined;
+      modHud.drawMark(d ? toScreen(d.center, camera) : null, { progress: st.progress, locked: st.locked, k: st.left / MARK_HOLD });
+    } else if (mod === "mod-ammogauge") {
+      const it = gun.item!;
+      const anchor = gun.hudAnchor;
+      let pos: { x: number; y: number } | null = null;
+      if (anchor) {
+        vmCam.updateWorldMatrix(true, false);
+        const l = vmCam.worldToLocal(_modV.copy(anchor));
+        const uv = projectPoint([l.x, l.y, l.z], VM_FOV, camera.aspect);
+        pos = uv ? { x: uv[0] * innerWidth, y: uv[1] * innerHeight } : null;
+      }
+      modHud.drawAmmo(pos, it.ammo, it.spec.stats.cargador, ammoLevel(it.ammo, it.spec.stats.cargador));
+    } else if (mod === "mod-flankalert") {
+      modHud.drawFlank(flank.update(dt));
+    }
+  }
+  /** El daño desde fuera del frente ±70° (alerta de flanco) dispara pitido y flecha. */
+  function flankCheck(from: THREE.Vector3) {
+    camera.getWorldDirection(_modF);
+    if (flank.notify(relAngleDeg(player.pos.x, player.pos.z, _modF.x, _modF.z, from.x, from.z))) beep(1450, 0.09);
+  }
+
   // ---------- Pantalla de carga (encargo 78) ----------
   /** Fases que se hacen con la pantalla visible: modelos del destino, shaders de la escena ya montada y un dibujo
    *  fuera de pantalla para subir buffers/texturas sin presentar el mundo todavía. */
@@ -986,22 +1065,24 @@ async function boot() {
       if ((i + 1) % BOSS_EVERY === 0 && arena.layout) { arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos); toast(t("ui.arenaShift")); } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
     onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
-    onPlayerHit: (dmg, kind) => {
+    onPlayerHit: (dmg, kind, from) => {
       waveHurt = true;
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
-      hurtPlayer(dmg, kind);
+      hurtPlayer(dmg, kind, from);
       $("dmgflash").classList.remove("on"); void $("dmgflash").offsetWidth; $("dmgflash").classList.add("on");
     },
   });
   waves.playerLevel = () => inv.progress.level;
   /** Kamikaze que llega al jugador: explota (también daña a los suyos) y desaparece sin dar recompensa. */
   function selfDestruct(d: Dummy) { const at = d.center; d.damage(1e9, null, false, at); gun.explode(at, 140, "explosive", d); if (settings.screenShake) shake = Math.min(0.8, shake + 0.35); }
-  /** Daño al jugador: Égida y resistencia del árbol; Segundo aliento salva una vez por oleada. */
-  function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee") {
+  /** Daño al jugador: Égida y resistencia del árbol; Segundo aliento salva una vez por oleada.
+   *  `from` = origen del daño (módulo de alerta de flanco, 83d-B): si llega de fuera del frente ±70°, avisa. */
+  function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
     if (deathFx.active) return;
     if (sfx.decoyPos) return;
     if (sfx.shieldsPlayer(player.pos)) return;
+    if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
@@ -1870,6 +1951,7 @@ async function boot() {
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);
     if (state === "shop") shop.update(dt);
     hud();
+    moduleHudTick(dt);
     // Detrás del inventario, el taller y la máquina la sala apenas se ve: se redibuja 1 de cada 4 fotogramas
     // (el inicio y la pausa la mantienen viva). Así abrir un menú no cuesta más que jugar.
     frameNo++; fpsTick();

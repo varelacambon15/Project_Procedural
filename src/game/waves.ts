@@ -17,7 +17,8 @@ export interface WaveEvents {
   /** Empieza una oleada (con su modificador, si lo lleva). */
   onWaveStart?(index: number, mod: WaveModifier | null): void;
   onAllDone(): void;
-  onPlayerHit(dmg: number, kind?: "melee" | "orb" | "explosive"): void;
+  /** Daño al jugador; `from` es el origen (posición del atacante o del proyectil) para los avisos por flancos (83d-B). */
+  onPlayerHit(dmg: number, kind?: "melee" | "orb" | "explosive", from?: THREE.Vector3): void;
   /** Un kamikaze ha llegado al jugador y explota (efecto y daño a los de alrededor). */
   onSelfDestruct?(d: Dummy): void;
   /** Explosión enemiga (bomba, misil) en `at` con radio `r`: solo el efecto; el daño al jugador ya lo pone `Waves`. */
@@ -98,7 +99,7 @@ export class Waves {
   /** Oleadas infinitas: después de las de diseño se generan más, cada vez con más enemigos y algo más duros. */
   get total() { return Infinity; }
   /** Daño al jugador desde fuera (jefe núcleo): usa el mismo aviso, sonido y resistencia que el resto de golpes. */
-  hitPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "orb") { if (dmg > 0) this.ev.onPlayerHit(dmg, kind); }
+  hitPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "orb", from?: THREE.Vector3) { if (dmg > 0) this.ev.onPlayerHit(dmg, kind, from); }
 
   start() { if (this.active) return; this.active = true; this.index = -1; this.ended = false; this.next(); }
   stop() {
@@ -145,7 +146,7 @@ export class Waves {
     // (lanzador: se para lejos y dispara esferas; jefe: golpea de cerca y además lanza ráfagas de esferas cada pocos s)
     const toCore = !!this.core && this.core.targets(kind);
     (d as unknown as { toCore: boolean }).toCore = toCore;
-    const hitP = (x: number, k?: "melee" | "orb" | "explosive") => { if (toCore && this.core) this.core.hit(x); else this.ev.onPlayerHit(x, k); };
+    const hitP = (x: number, k?: "melee" | "orb" | "explosive") => { if (toCore && this.core) this.core.hit(x); else this.ev.onPlayerHit(x, k, d.group.position); };
     const foe = () => this.decoy?.() ?? (toCore && this.core ? this.core.pos : null) ?? this.player();
     // (el reparador va a por el aliado más herido y se queda cerca; si no hay ninguno, flota a distancia del jugador)
     const target = kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
@@ -278,7 +279,7 @@ export class Waves {
       const hit = hitT !== null;
       const coreHit = o.core && this.core && p.distanceTo(this.core.pos.clone().setY(1.2)) < 1.4;
       if (coreHit) this.core!.hit(o.dmg);
-      else if (hit) this.ev.onPlayerHit(o.dmg, "orb");
+      else if (hit) this.ev.onPlayerHit(o.dmg, "orb", _vp.copy(p).sub(o.v)) /* de dónde venía: al final del paso puede haber rebasado al jugador */;
       if (hit || coreHit || o.t <= 0 || p.y < 0) { this.scene.remove(o.mesh); this.orbs.splice(this.orbs.indexOf(o), 1); }
     }
     this.updatePuffs(dt);
@@ -317,7 +318,7 @@ export class Waves {
       this.strikes.splice(this.strikes.indexOf(s), 1);
       this.ev.onBlast?.(s.at.clone().setY(0.3), s.r);
       const pl = this.decoy?.() ?? this.player(), hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
-      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive");
+      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", s.at);
     }
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }

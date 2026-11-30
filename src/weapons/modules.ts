@@ -5,7 +5,8 @@ import type { FireMode, Stats, WeaponSpec } from "./types";
 export type ModuleId =
   | "mod-mag-ext" | "mod-mag-fast" | "mod-stabilizer" | "mod-rangefinder"
   | "mod-select-auto" | "mod-select-semi" | "mod-select-burst"
-  | "mod-bolt-light" | "mod-recoil-damp" | "mod-hair-trigger" | "mod-quickdraw";
+  | "mod-bolt-light" | "mod-recoil-damp" | "mod-hair-trigger" | "mod-quickdraw"
+  | "mod-heartbeat" | "mod-targetmark" | "mod-ammogauge" | "mod-flankalert";
 
 export interface WeaponModuleDef {
   id: ModuleId;
@@ -26,6 +27,8 @@ export interface WeaponModuleDef {
   burstRate: number;
   /** Modos de disparo del arma que admiten el módulo (si falta, cualquiera que admita cambiar de modo). */
   modes?: FireMode[];
+  /** Módulo de información (83d-B): no cambia el disparo, solo añade una pantallita al HUD. */
+  info?: true;
 }
 
 const BASE = { reloadMult: 1, dmgMult: 1, recoilMult: 1, recoilVMult: 1, spreadMult: 1, adsMult: 1, equipMult: 1, burstRate: 1 };
@@ -44,6 +47,11 @@ export const MODULES: WeaponModuleDef[] = [
   { ...BASE, id: "mod-recoil-damp", mods: {}, recoilVMult: 0.88, dmgMult: 0.96 },
   { ...BASE, id: "mod-hair-trigger", mods: {}, spreadMult: 0.65, spreadGap: 0.6, modes: ["auto", "semi", "burst"] },
   { ...BASE, id: "mod-quickdraw", mods: { manejo: -4 }, adsMult: 1.2, equipMult: 1 / 1.4 },
+  // Módulos de información (83d-B): no cambian el disparo; su lógica vive en infomodules.ts y el HUD en ui/modulehud.ts.
+  { ...BASE, id: "mod-heartbeat", mods: {}, info: true },
+  { ...BASE, id: "mod-targetmark", mods: {}, info: true },
+  { ...BASE, id: "mod-ammogauge", mods: {}, info: true },
+  { ...BASE, id: "mod-flankalert", mods: {}, info: true },
 ];
 
 export const moduleDef = (id: string | null | undefined) => MODULES.find((m) => m.id === id) ?? null;

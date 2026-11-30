@@ -307,6 +307,16 @@ export class Gun {
     g.fillStyle = "#ff8a1a"; g.fillText(String(n).padStart(6, "0"), 64, 26);
     c.tex.needsUpdate = true;
   }
+  // ---------- Módulos de información (83d-B) ----------
+  private anchorV = new THREE.Vector3();
+  /** Punto del arma para el HUD del contador digital de munición: el costado del cajón, junto a la mano (en mundo).
+   *  Null si no hay arma visible, así el HUD se esconde al guardarla (el módulo va en la ranura del arma). */
+  get hudAnchor(): THREE.Vector3 | null {
+    const m = this.model;
+    if (!m || this.hidden || !this.viewmodel.visible) return null;
+    this.viewmodel.updateWorldMatrix(true, true);
+    return this.anchorV.set(m.handles.grip.x + 0.09, m.handles.grip.y + 0.02, m.handles.grip.z - 0.02).applyMatrix4(m.group.matrixWorld);
+  }
   /** Largo del láser hasta el primer obstáculo (raycast cada fotograma) y punto de impacto. */
   private updateDevice(dt = 0) {
     const d0 = this.devFx;
