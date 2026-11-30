@@ -733,7 +733,13 @@ export class WeaponAssembler {
     const legendary = brassDetail(spec.rarity.id);
     // (nunca una pieza grande como el accesorio de boca: parecería un juguete; solo gatillo o palanca)
     const hl = legendary ? parts.find((p) => p.role === "trigger") ?? parts.find((p) => p.role === "charging") : undefined;
-    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id);
+    // Encargo 85: los accesorios montados toman el acabado del arma (carcasa primary, detalle metal, lente intacta):
+    // óptica montada del banco/kit, piezas de boca, bajo el cañón (device), linterna/láser y piezas acc:.
+    // Las piezas del árbol del kit (sus miras y bocas propias, «de serie») y los raíles siguen en su slot de siempre.
+    const accSlot = (p: AssembledPart) =>
+      p.role === "device" || p.role === "accessory" ||
+      (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
+    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p));
 
     // Variación leve del largo de las armas enteras
     // (el largo de las armas enteras ya se varió por zonas)
@@ -784,6 +790,8 @@ export class WeaponAssembler {
         if (Number.isFinite(bottom) && bottom - lb.max.y > 0.0005) node.position.y += Math.min(0.045, bottom - lb.max.y + 0.0015);
       }
       add(node, "accessory", { id: lt.id, label: lt.id, pack: kp ? "kit" : "proc" } as AssetEntry, [0.5, 0, 1]);
+      // (la linterna/láser se añade después del pase de acabado: se repinta aquí como accesorio montado, encargo 85)
+      applyFinish(node, "accessory", spec.paint, legendary, false, spec.era, spec.rarity.id, true);
     }
     const size = BASE_SIZE[spec.parts[0]?.from ?? ""] ?? 1;
     if (size !== 1) {
