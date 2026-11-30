@@ -373,6 +373,18 @@ function mods(id: string) {
     const v = Math.round((internal.reloadMult - 1) * 100);
     parts.push(`<span class="${v > 0 ? "down" : "up"}">${t("stat.short.reload")} ${v > 0 ? "+" : ""}${v}%</span>`);
   }
+  if (internal) {
+    // Modo que impone un selector y sus multiplicadores (los de tiempo se enseñan como velocidad).
+    if (internal.mode) parts.push(`<span class="up">${t(`mode.${internal.mode}`)}${internal.burst ? ` ×${internal.burst}` : ""}</span>`);
+    const delta = (label: string, v: number, goodUp = true) => {
+      const n = Math.round(v); if (!n) return;
+      parts.push(`<span class="${(n > 0) === goodUp ? "up" : "down"}">${t(label)} ${n > 0 ? "+" : ""}${n}%</span>`);
+    };
+    delta("stat.short.recoil", (internal.recoilMult * internal.recoilVMult - 1) * 100, false);
+    delta("stat.short.spread", (internal.spreadMult - 1) * 100, false);
+    delta("stat.short.ads", (internal.adsMult - 1) * 100);
+    delta("stat.short.draw", (1 / internal.equipMult - 1) * 100);
+  }
   if (def?.quiet) parts.push(`<span>${t("acc.quiet")}</span>`);
   if (def?.zoom && def.zoom > 1) parts.push(`<span>${def.zoom}×</span>`);
   return parts.join(" ");

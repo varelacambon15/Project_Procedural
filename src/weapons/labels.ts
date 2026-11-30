@@ -5,6 +5,7 @@ import { effectDef } from "./effects";
 import { PELLETS } from "./generator";
 import type { Effect, Paint, WeaponSpec } from "./types";
 import { isKit, kitLabel } from "./kit";
+import { effectiveBurst, effectiveFireMode } from "./modules";
 
 export const rarityName = (s: WeaponSpec) => t(`rarity.${s.rarity.id}`);
 export const typeName = (type: string) => t(`type.${type}`);
@@ -13,7 +14,7 @@ export const calName = (s: WeaponSpec) => (s.tweaks?.pistol?.cyl ? t(`cal.${s.tw
 /** Agarre del arma (perfil 05-E). */
 export const holdName = (s: WeaponSpec) => (s.hold ? t(`hold.${s.hold.variant}`) : "");
 export const archName = (s: WeaponSpec) => (s.modeShift ? t(`shift.${s.modeShift}`) : t(`arch.${s.archetype}`));
-export const modeName = (s: WeaponSpec) => t(`mode.${s.fireMode}`) + (s.fireMode === "burst" ? ` ×${s.burst}` : "");
+export const modeName = (s: WeaponSpec) => { const m = effectiveFireMode(s); return t(`mode.${m}`) + (m === "burst" ? ` ×${effectiveBurst(s)}` : ""); };
 /** Nombre de un efecto: los escritos a mano por su clave; las recetas por su nombre propio (B y L) o por plantilla (A). */
 export function effectName(e: Effect): string {
   const d = effectDef(e.id); const r = d?.recipe;

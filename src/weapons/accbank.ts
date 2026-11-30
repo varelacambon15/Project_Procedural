@@ -7,7 +7,7 @@ import { accessory } from "./accessories";
 import { fits, swap, type PartItem } from "./workshop";
 import type { RarityId, WeaponSpec } from "./types";
 import { isLight } from "./lights";
-import { isModule } from "./modules";
+import { isModule, moduleFit } from "./modules";
 
 /** Zonas: 1 mira, 2 boca, 3 bajo el cañón (empuñaduras, bípodes…), 4 módulo (interno, linterna o láser). */
 export type AccKind = "optic" | "muzzle" | "device" | "light";
@@ -66,6 +66,9 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
     return { ok: false, reason: `acc.noZone.${a.kind}` };
   }
   if (mountedAcc(w, a.kind) === a.id) return { ok: false, reason: "acc.same" };
+  // Módulos internos: cada uno exige un tipo de arma y un modo de disparo (los selectores, que el modo cambie).
+  const modBad = moduleFit(w, a.id);
+  if (modBad) return { ok: false, reason: modBad };
   if (!fitsZone(gen, w, a)) {
     const def = accessory(a.id);
     if (a.kind === "optic" && def?.for && !def.for.includes(w.type)) return { ok: false, reason: "acc.wrongType" };
@@ -78,6 +81,8 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
   // Banda de poder: se prueba sobre una copia
   const trial = structuredClone(w); ensureBandRef(gen, trial); w.bandRef = trial.bandRef;
   mountRaw(gen, trial, a);
+  // Los módulos internos llevan su propio equilibrio cerrado por diseño (83b): no pasan por la banda de accesorios.
+  if (isModule(a.id)) return { ok: true };
   if (!inBand(gen, trial)) return { ok: false, reason: "acc.band" };
   return { ok: true };
 }
@@ -117,7 +122,10 @@ function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
 
 /** ¿Se puede desmontar? (no si no hay nada o si el arma quedaría por debajo de su banda de poder). */
 export function canDetach(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): Fit {
-  if (!mountedAcc(w, kind)) return { ok: false, reason: "acc.empty" };
+  const id = mountedAcc(w, kind);
+  if (!id) return { ok: false, reason: "acc.empty" };
+  // Un módulo interno siempre se puede quitar: el arma recupera su modo y su equilibrio originales.
+  if (isModule(id)) return { ok: true };
   const trial = structuredClone(w); ensureBandRef(gen, trial); w.bandRef = trial.bandRef;
   mountRaw(gen, trial, null, kind);
   return inBand(gen, trial) ? { ok: true } : { ok: false, reason: "acc.bandLow" };

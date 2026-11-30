@@ -4,7 +4,7 @@
 import data from "../data/effects.json";
 import type { Effect, WeaponSpec } from "./types";
 import { RECIPE_DEFS, TRADEOFF_MAX, type Recipe, type RStat } from "./recipes";
-import { moduleReloadMult } from "./modules";
+import { moduleAdsMult, moduleBurstRate, moduleEquipMult, moduleReloadMult, moduleShotMults } from "./modules";
 
 export type Tier = "A" | "B" | "L";
 export type El = "fuego" | "electrico" | "explosive";
@@ -88,7 +88,7 @@ export function recipeStatMods(effects: Pick<Effect, "id">[]) {
 }
 
 /** Lo que cambia un disparo. */
-export interface ShotMods { dmg: number; pellets: number; recoil: number; pierce: number; critMult: number; forceCrit: boolean; spread: number; element: El | null }
+export interface ShotMods { dmg: number; pellets: number; recoil: number; recoilV: number; pierce: number; critMult: number; forceCrit: boolean; spread: number; element: El | null }
 
 /**
  * Estado y lógica de los efectos de UN arma. `T` es el tipo de enemigo y `V` el de posición (opacos para este módulo).
@@ -164,8 +164,8 @@ export class EffectRunner<T, V> {
   }
   /** Balas que gasta cada disparo (racimo: varias; furia: ninguna). */
   ammoPerShot() { if (this.furyT > 0) return 0; return Math.max(1, Math.round(this.tradeoff("ammoPerShot")) || 1); }
-  /** Velocidad al apuntar (contrapartida de algunos cargadores grandes). */
-  adsMult() { return 1 - this.tradeoff("ads") / 100; }
+  /** Velocidad al apuntar (contrapartida de algunos cargadores grandes y el amortiguador de retroceso). */
+  adsMult() { return (1 - this.tradeoff("ads") / 100) * moduleAdsMult(this.spec.tweaks?.light?.id); }
   /** Calor por disparo (0 si el arma no se sobrecalienta). */
   heatPerShot() { return this.tradeoff("heat") ? 0.045 : 0; }
   /** Fuego automático forzado (modo furia). */
@@ -217,7 +217,10 @@ export class EffectRunner<T, V> {
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador (antes de disparar). */
   shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
-    const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
+    const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, recoilV: 1, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
+    // Módulos internos de la ranura Módulo (selectores y piezas de control).
+    const sm = moduleShotMults(this.spec.tweaks?.light?.id);
+    m.dmg *= sm.dmg; m.recoil *= sm.recoil; m.recoilV = sm.recoilV; m.spread *= sm.spread;
     if (this.has("doble")) { m.pellets *= 2; m.recoil *= 1.4; }
     if (c.fullMag && this.has("opening")) m.dmg *= 1 + this.val("opening") / 100;
     if (this.killclipT > 0) m.dmg *= 1 + P("killclip", "bonus", 35) / 100;
@@ -348,4 +351,8 @@ export class EffectRunner<T, V> {
   }
   /** Sacar el arma más rápido (quickdraw). */
   equipFast() { return this.has("quickdraw"); }
+  /** Multiplicador del tiempo de sacar/guardar el arma (asa de desenfunde). */
+  equipMult() { return moduleEquipMult(this.spec.tweaks?.light?.id); }
+  /** Cadencia dentro de la ráfaga (selector de ráfaga). */
+  burstRate() { return moduleBurstRate(this.spec.tweaks?.light?.id); }
 }

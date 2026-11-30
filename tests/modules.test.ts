@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator, type BaseType } from "../src/weapons/generator";
-import { MODULES, moduleReloadMult } from "../src/weapons/modules";
+import { MODULES, canSwitchMode, effectiveBurst, effectiveFireMode, moduleAdsMult, moduleDef, moduleEquipMult, moduleFit, moduleReloadMult, moduleShotMults } from "../src/weapons/modules";
 import { accZones, attach, canMount, detach, inBand, mountedAcc, newAcc } from "../src/weapons/accbank";
 import { isLight } from "../src/weapons/lights";
 import { EffectRunner } from "../src/weapons/effects";
 import { SAVE_VERSION, SaveManager, type SaveData } from "../src/game/save";
 import { MemoryStorage } from "../src/game/storage";
 import { hasKey } from "../src/i18n";
-import type { Manifest, WeaponSpec } from "../src/weapons/types";
+import type { FireMode, Manifest, WeaponSpec } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
 const types: BaseType[] = [...gen.types, ...(gen.byType.has("launcher") ? ["launcher" as const] : [])];
@@ -20,6 +20,17 @@ const noRail = (): WeaponSpec => {
   }
   throw new Error("No se encontró un arma sin raíl lateral");
 };
+/** Primera arma de un tipo con un modo de disparo (semilla fija, sin modo raro: rareza común). */
+const withMode = (type: BaseType, mode: FireMode): WeaponSpec => {
+  for (let i = 0; i < 500; i++) { const w = weapon(type, 9000 + i * 13); if (w.fireMode === mode) return w; }
+  throw new Error(`No hay ${type} en modo ${mode}`);
+};
+/** Primera arma de un tipo y variante concreta. */
+const withArch = (type: BaseType, arch: string): WeaponSpec => {
+  for (let i = 0; i < 500; i++) { const w = weapon(type, 9100 + i * 11); if (w.archetype === arch) return w; }
+  throw new Error(`No hay ${type} con variante ${arch}`);
+};
+const mounted = (w: WeaponSpec, id: string) => { attach(gen, w, newAcc("light", id, "comun")); return w; };
 
 describe("módulos internos", () => {
   it("todas las armas de cada tipo tienen ranura Módulo, tengan o no raíl lateral", () => {
@@ -40,15 +51,19 @@ describe("módulos internos", () => {
     expect(canMount(gen, w, { kind: "light", id: "pa-light-long" })).toEqual({ ok: false, reason: "acc.noRail" });
   });
 
-  it("cada módulo se puede montar en cualquier tipo y deja el arma dentro de su banda de poder", () => {
+  it("cada módulo se monta donde lo admiten y deja el arma dentro de su banda de poder", () => {
     for (const [ti, type] of types.entries()) {
       const w = gen.generate(1200 + ti * 59, type); // también rarezas con presupuesto y efectos
       for (const m of MODULES) {
         const c = structuredClone(w);
-        expect(canMount(gen, c, { kind: "light", id: m.id })).toEqual({ ok: true });
+        const fit = canMount(gen, c, { kind: "light", id: m.id });
+        // Los selectores y piezas con modo solo se ofrecen en las armas compatibles (83b).
+        if (moduleFit(w, m.id)) { expect(fit.ok).toBe(false); continue; }
+        expect(fit, `${type} · ${m.id}`).toEqual({ ok: true });
         attach(gen, c, newAcc("light", m.id, "comun"));
         expect(mountedAcc(c, "light")).toBe(m.id);
-        expect(inBand(gen, c)).toBe(true);
+        // Las piezas antiguas y las de control siguen dentro de la banda; los selectores no pasan por ella (83b).
+        if (!m.mode) expect(inBand(gen, c)).toBe(true);
       }
     }
   });
@@ -93,5 +108,105 @@ describe("módulos internos", () => {
     }
     expect(hasKey("es", "acc.noRail")).toBe(true);
     expect(hasKey("en", "acc.noRail")).toBe(true);
+  });
+});
+
+describe("selectores de disparo (83b)", () => {
+  it("cambian el modo efectivo y lo revierten al quitarlos", () => {
+    const cases: [BaseType, FireMode, string, FireMode][] = [
+      ["rifle", "auto", "mod-select-semi", "semi"],
+      ["rifle", "semi", "mod-select-auto", "auto"],
+      ["rifle", "auto", "mod-select-burst", "burst"],
+    ];
+    for (const [type, base, id, mode] of cases) {
+      const w = withMode(type, base);
+      expect(effectiveFireMode(w)).toBe(base);
+      attach(gen, w, newAcc("light", id, "comun"));
+      expect(mountedAcc(w, "light")).toBe(id);
+      expect(effectiveFireMode(w)).toBe(mode);
+      if (mode === "burst") expect(effectiveBurst(w)).toBe(3);
+      expect(detach(gen, w, "light")?.id).toBe(id);
+      expect(effectiveFireMode(w)).toBe(base);
+    }
+  });
+
+  it("no se ofrecen en cerrojo, bombeo, basculante, revólver ni armas de un disparo", () => {
+    const hosts: WeaponSpec[] = [
+      withMode("sniper", "bolt"), withMode("shotgun", "pump"), withArch("shotgun", "double"),
+      weapon("revolver", 30), ...(gen.byType.has("launcher") ? [weapon("launcher", 31)] : []),
+    ];
+    for (const w of hosts) {
+      expect(canSwitchMode(w)).toBe(false);
+      for (const id of ["mod-select-auto", "mod-select-semi", "mod-select-burst", "mod-bolt-light", "mod-hair-trigger"]) {
+        expect(canMount(gen, w, { kind: "light", id })).toEqual({ ok: false, reason: "acc.modeNoFit" });
+      }
+    }
+  });
+
+  it("solo se ofrecen si cambian algo: el selector del mismo modo sobra", () => {
+    expect(canMount(gen, withMode("rifle", "auto"), { kind: "light", id: "mod-select-auto" })).toEqual({ ok: false, reason: "acc.modeSame" });
+    expect(canMount(gen, withMode("rifle", "semi"), { kind: "light", id: "mod-select-semi" })).toEqual({ ok: false, reason: "acc.modeSame" });
+    expect(canMount(gen, withMode("rifle", "burst"), { kind: "light", id: "mod-select-burst" })).toEqual({ ok: false, reason: "acc.modeSame" });
+  });
+
+  it("cada selector aplica su equilibrio (retroceso, daño, dispersión y cadencia de ráfaga)", () => {
+    expect(moduleShotMults("mod-select-auto").recoil).toBeCloseTo(1.15);
+    expect(moduleDef("mod-select-auto")!.mods.dano ?? NaN).toBeCloseTo(-8);
+    expect(moduleShotMults("mod-select-semi").recoil).toBeCloseTo(0.85);
+    expect(moduleDef("mod-select-semi")!.mods.dano ?? NaN).toBeCloseTo(10);
+    expect(moduleShotMults("mod-select-burst").spread).toBeCloseTo(0.9);
+    expect(moduleDef("mod-select-burst")!.burstRate).toBeCloseTo(1.08);
+    expect(moduleDef("mod-select-burst")!.burst).toBe(3);
+  });
+});
+
+describe("piezas internas de control (83b)", () => {
+  it("cerrojo ligero: +cadencia y +retroceso, solo en automáticas y semiautomáticas", () => {
+    const auto = withMode("rifle", "auto");
+    const c = mounted(structuredClone(auto), "mod-bolt-light");
+    expect(c.stats.cadencia).toBeGreaterThan(auto.stats.cadencia);
+    expect(moduleShotMults("mod-bolt-light").recoil).toBeGreaterThan(1);
+    expect(canMount(gen, withMode("rifle", "burst"), { kind: "light", id: "mod-bolt-light" })).toEqual({ ok: false, reason: "acc.modeNoFit" });
+  });
+
+  it("amortiguador de retroceso: −12 % vertical y −5 % de velocidad de apuntado", () => {
+    const base = weapon("smg", 12), w = mounted(structuredClone(base), "mod-recoil-damp");
+    expect(moduleShotMults("mod-recoil-damp").recoilV).toBeCloseTo(0.88);
+    const ref = new EffectRunner<string, number>(base), fx = new EffectRunner<string, number>(w);
+    const c = { fullMag: true, ammoFrac: 1, aiming: false, nearCount: 0, pellets: 1 };
+    expect(fx.shot(c).recoilV).toBeCloseTo(0.88);
+    expect(fx.shot(c).recoil).toBeCloseTo(ref.shot(c).recoil); // el horizontal no cambia
+    expect(moduleAdsMult("mod-recoil-damp")).toBeCloseTo(0.95);
+    expect(fx.adsMult()).toBeCloseTo(ref.adsMult() * 0.95);
+  });
+
+  it("gatillo de pelo: +12 % de cadencia, solo en semiautomático", () => {
+    const semi = withMode("rifle", "semi");
+    expect(mounted(structuredClone(semi), "mod-hair-trigger").stats.cadencia).toBeGreaterThan(semi.stats.cadencia);
+    expect(canMount(gen, withMode("rifle", "auto"), { kind: "light", id: "mod-hair-trigger" })).toEqual({ ok: false, reason: "acc.modeNoFit" });
+  });
+
+  it("asa de desenfunde: +30 % al sacar y guardar, −4 de estabilidad", () => {
+    const base = weapon("rifle", 21), w = mounted(structuredClone(base), "mod-quickdraw");
+    expect(w.stats.manejo).toBeLessThan(base.stats.manejo);
+    expect(moduleEquipMult("mod-quickdraw")).toBeCloseTo(1 / 1.3);
+    expect(new EffectRunner<string, number>(w).equipMult()).toBeCloseTo(1 / 1.3);
+  });
+
+  it("una sola ranura: montar otro módulo devuelve el anterior y restaura el modo del arma", () => {
+    const w = withMode("rifle", "auto");
+    attach(gen, w, newAcc("light", "mod-select-semi", "comun")); // (la linterna de serie, si la hubiera, se devuelve)
+    const back = attach(gen, w, newAcc("light", "mod-recoil-damp", "comun"));
+    expect(back?.id).toBe("mod-select-semi");
+    expect(mountedAcc(w, "light")).toBe("mod-recoil-damp");
+    expect(effectiveFireMode(w)).toBe("auto");
+  });
+
+  it("los siete módulos nuevos tienen nombre y descripción en español e inglés", () => {
+    const ids = ["mod-select-auto", "mod-select-semi", "mod-select-burst", "mod-bolt-light", "mod-recoil-damp", "mod-hair-trigger", "mod-quickdraw"];
+    for (const lang of ["es", "en"] as const) {
+      for (const id of ids) expect(hasKey(lang, `acc.${id}`) && hasKey(lang, `acc.${id}.d`)).toBe(true);
+      for (const k of ["acc.modeNoFit", "acc.modeSame", "stat.short.recoil", "stat.short.spread", "stat.short.ads", "stat.short.draw"]) expect(hasKey(lang, k)).toBe(true);
+    }
   });
 });

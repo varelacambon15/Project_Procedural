@@ -6,6 +6,7 @@ import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import type { WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
+import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
 const FIT_ENABLED = false;
 import { EffectRunner, type FxAction } from "../weapons/effects";
@@ -403,7 +404,7 @@ export class Gun {
   async equip(item: Item | null, rebuild = false) {
     if (this.model && item !== this.item && !rebuild) {
       this.pending = { item, rebuild };
-      if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1);
+      if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1);
       this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
       return;
     }
@@ -417,7 +418,7 @@ export class Gun {
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4)); }
-    this.equipDur = item && this.fx?.equipFast() ? 0.22 : item ? drawTime(item.spec.type, item.spec.stats.manejo) : 0.4;
+    this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(item.spec.type, item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
     this.equipT = this.equipDur;
     // Vaciar la mano del todo (no solo el modelo conocido): si dos cargas se cruzaban, quedaban dos armas apiladas
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
@@ -712,15 +713,16 @@ export class Gun {
 
     // Disparo según el modo
     if (s && it && !busy) {
-      const mode = this.fx?.autoFire() ? "auto" : s.fireMode; // modo furia: automático un rato
+      const mode = this.fx?.autoFire() ? "auto" : effectiveFireMode(s); // modo furia: automático un rato
+      const burstRate = s.stats.cadencia * 1.6 * (this.fx?.burstRate() ?? 1);
       const pressed = c.fire && !this.triggerHeld;
       if (this.burstLeft > 0) {
         this.burstTimer -= dt;
-        if (this.burstTimer <= 0 && it.ammo > 0) { this.fire(c.moving); this.burstLeft--; this.burstTimer = 60 / (s.stats.cadencia * 1.6); if (!this.burstLeft) this.cooldown = 0.28; }
+        if (this.burstTimer <= 0 && it.ammo > 0) { this.fire(c.moving); this.burstLeft--; this.burstTimer = 60 / burstRate; if (!this.burstLeft) this.cooldown = 0.28; }
         if (it.ammo <= 0) this.burstLeft = 0;
       } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire : pressed)) {
         if (it.ammo > 0) {
-          if (mode === "burst") { this.burstLeft = (s.burst || 3) - 1; this.burstTimer = 60 / (s.stats.cadencia * 1.6); }
+          if (mode === "burst") { this.burstLeft = (effectiveBurst(s) || 3) - 1; this.burstTimer = 60 / burstRate; }
           this.fire(c.moving);
         } else if (pressed) { this.sfx("empty", s?.type); this.startReload(); }
       }
@@ -1823,7 +1825,7 @@ export class Gun {
     // Patrón de retroceso propio del arma: subida dominante + deriva lateral determinista (con un poco de ruido)
     const pat = recoilPattern(s.statSeed), i = Math.min(this.sprayIndex++, pat.length - 1);
     const lateral = accessory(s.muzzle)?.id === "acc:compensator" || accessory(s.muzzle)?.id === "acc:brake" ? 0.55 : 1;
-    this.recoil += rp.vertical * kickPower * pat[i][0];
+    this.recoil += rp.vertical * kickPower * mods.recoilV * pat[i][0];
     this.recoilYaw += rp.horizontal * kickPower * (pat[i][1] * lateral + (Math.random() - 0.5) * 0.3);
     this.sprayT = 0;
     this.anim.shot(Math.min(1.4, kickPower / rp.power));
