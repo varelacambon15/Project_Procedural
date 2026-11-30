@@ -46,9 +46,9 @@ describe("física: piezas puras (tarea 1)", () => {
     for (const j of SKELETON) { if (/fore|shin/.test(j.child)) expect(j.kind).toBe("hinge"); else { expect(j.kind).toBe("sphere"); expect(j.cone).toBeGreaterThan(0); } }
   });
 
-  it("interruptor: sin fijar sigue al modo desarrollador", () => {
-    expect(physicsEnabled({ dev: false })).toBe(false); expect(physicsEnabled({ dev: true })).toBe(true);
-    expect(physicsEnabled({ dev: true, physics: false })).toBe(false); expect(physicsEnabled({ dev: false, physics: true })).toBe(true);
+  it("interruptor: sin fijar, encendida (decisión del 30/11); el ajuste manda", () => {
+    expect(physicsEnabled({})).toBe(true);
+    expect(physicsEnabled({ physics: false })).toBe(false); expect(physicsEnabled({ physics: true })).toBe(true);
   });
 });
 

@@ -1723,14 +1723,14 @@ async function boot() {
     // (al esprintar, el equipo suena cada poco; al empezar, enseguida)
     if (player.sprinting && ground) { sprintGearT -= dt; if (sprintGearT <= 0) { playKey("sprint_equipo", 0.22); sprintGearT = 1.3 + Math.random() * 0.4; } } else sprintGearT = 0.15;
   }
-  // ---------- Tarea 1: física con Rapier (prototipo; solo si está activa: por defecto, en modo desarrollador) ----------
+  // ---------- Tarea 1: física con Rapier (encendida por defecto; `settings.physics = false` la apaga) ----------
   let phys: PhysicsLayer | null = null, physLoading = false;
   function physicsTick(dt: number) {
-    if (!phys && !physLoading && (settings.physics ?? settings.dev)) {
+    if (!phys && !physLoading && settings.physics !== false) {
       physLoading = true;
       // (carga perezosa: Rapier y la capa solo se descargan al activar la física)
       void import("./physworld").then(({ PhysicsLayer }) => {
-        phys = new PhysicsLayer(scene, world.shootables, camera);
+        phys = new PhysicsLayer(scene, world.shootables, camera, settings.dev); // (los objetos sueltos de prueba, solo en desarrollo)
         // Explosiones: se engancha a las de las armas y las granadas sin tocar su código (envolviendo el método)
         const gx = gun.explode.bind(gun);
         gun.explode = (at, dmg, el, except, color, fxOnly) => { phys?.explode(at, 5, 6); return gx(at, dmg, el, except, color, fxOnly); };
@@ -1738,7 +1738,7 @@ async function boot() {
         const ng = nx.explode.bind(nades);
         nx.explode = (g, at, scale) => { phys?.explode(at, g.radius * 1.3, 7 * scale); return ng(g, at, scale); };
         (window as unknown as Record<string, unknown>).__phys = phys;
-      });
+      }).catch((e) => console.warn("física no disponible", e)); // (sin ella, las muertes de siempre)
     }
     phys?.update(dt, [...dummies, ...waves.list, ...mobs.list]);
   }

@@ -1,13 +1,16 @@
 // Capa de física del juego (tarea 1, prototipo). Solo existe si la física está activa (`settings.physics`; sin fijar,
-// sigue al modo desarrollador): carga Rapier en segundo plano, convierte en ragdoll a los humanoides que mueren,
-// empuja con las explosiones y pone unos objetos sueltos de prueba en el campo de tiro. Desactivada no se crea y el
+// encendida): carga Rapier en segundo plano, convierte en ragdoll a los humanoides que mueren,
+// empuja con las explosiones y pone (en modo desarrollador) unos objetos sueltos de prueba en el campo de tiro. Desactivada no se crea y el
 // juego no descarga Rapier.
 import * as THREE from "three";
 import { Physics, type Body } from "./physics";
 import { Ragdoll } from "./ragdoll";
 import type { Dummy } from "./dummies";
 
-export const physicsEnabled = (s: { physics?: boolean; dev: boolean }) => s.physics ?? s.dev;
+export const physicsEnabled = (s: { physics?: boolean }) => s.physics ?? true;
+
+/** Tiempo por fotograma para crear ragdolls (ms; al menos uno siempre). */
+const CREATE_MS = 4;
 
 interface Prop { mesh: THREE.Mesh; body: Body }
 /** Caja estáticas registrada de la escena (para que los ragdolls no atraviesen suelo, plataformas ni coberturas). */
@@ -17,15 +20,18 @@ export class PhysicsLayer {
   ph: Physics | null = null;
   private rags = new Map<Dummy, Ragdoll>();
   private props: Prop[] = [];
+  private skipped = new WeakSet<Dummy>();
+  private maxRags = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 6 : 24;
   private statics = new Map<THREE.Object3D, StaticRec>();
   private syncT = 0;
   /** Medidas para el informe: ms por paso, cuerpos y ragdolls activos. */
   readonly stats = { stepMs: 0, bodies: 0, ragdolls: 0, loadMs: 0 };
-  constructor(private scene: THREE.Scene, private shootables: THREE.Object3D[], private camera: THREE.Camera) {
+  constructor(private scene: THREE.Scene, private shootables: THREE.Object3D[], private camera: THREE.Camera, props = false) {
     void Physics.load().then((R) => {
       this.ph = new Physics(R); this.ph.addGround(0); this.stats.loadMs = Physics.loadMs;
-      this.spawnProps(); this.syncStatics();
-    });
+      if (props) this.spawnProps();
+      this.syncStatics();
+    }).catch((e) => console.warn("Rapier no ha cargado", e)); // (sin física: las muertes de siempre)
   }
 
   /** 6 cajas y 3 barriles junto al campo de tiro: reaccionan a las balas y a las explosiones. */
@@ -102,9 +108,15 @@ export class PhysicsLayer {
     this.syncT -= dt;
     if (this.syncT <= 0) { this.syncT = 0.5; this.syncStatics(); }
     // Nuevos muertos humanoides → ragdoll (con el empuje del disparo o la explosión que los mató)
+    // (crear uno cuesta ~1 ms: los de una misma explosión se reparten en pocos fotogramas; y en táctil hay un tope a la
+    //  vez, a partir del cual se usa la caída de siempre)
+    const t0 = performance.now();
     for (const d of all) {
-      if (d.alive || d.ragdolled || this.rags.has(d)) continue;
+      if (d.alive) { this.skipped.delete(d); continue; }
+      if (d.ragdolled || this.rags.has(d) || this.skipped.has(d)) continue;
+      if (performance.now() - t0 > CREATE_MS) break;
       const parts = d.ragdollParts(); if (!parts) continue;
+      if (this.rags.size >= this.maxRags) { this.skipped.add(d); continue; }
       d.ragdolled = true;
       // (el empuje de la muerte es una velocidad, ~1–3 m/s: el ragdoll la reparte en impulso según cada masa)
       const kick = parts.push.clone().setLength(Math.max(1.2, parts.push.length()));

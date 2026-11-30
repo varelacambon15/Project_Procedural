@@ -124,7 +124,7 @@ export class Ragdoll {
         s.pivot.position.y += lift;
       }
     }
-    this.scene.updateMatrixWorld(true);
+    for (const s of this.segs.values()) s.pivot.updateMatrixWorld(true); // (solo sus piezas: la escena entera costaba ~1 ms por muerto)
     for (const j of plan.joints) this.join(j);
     // Impulso inicial en m/s (escalado por masa aquí abajo: si no, las piezas ligeras salían disparadas):
     // el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
