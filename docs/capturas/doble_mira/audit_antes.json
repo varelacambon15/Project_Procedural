@@ -1,0 +1,3398 @@
+{
+ "rows": [
+  {
+   "body": "q-revolver-1",
+   "type": "revolver",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.043
+  },
+  {
+   "body": "q-revolver-2",
+   "type": "revolver",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-revolver-3",
+   "type": "revolver",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-revolver-4",
+   "type": "revolver",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.076
+  },
+  {
+   "body": "q-revolver-5",
+   "type": "revolver",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-submachinegun-2",
+   "type": "smg",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-submachinegun-3",
+   "type": "smg",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-submachinegun-5",
+   "type": "smg",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-assaultrifle-2",
+   "type": "rifle",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.072
+  },
+  {
+   "body": "q-assaultrifle-3",
+   "type": "rifle",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-assaultrifle-4",
+   "type": "rifle",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-assaultrifle-5",
+   "type": "rifle",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.073
+  },
+  {
+   "body": "q-assaultrifle2-1",
+   "type": "rifle",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-assaultrifle2-2",
+   "type": "rifle",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-assaultrifle2-3",
+   "type": "rifle",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.036
+  },
+  {
+   "body": "q-assaultrifle2-4",
+   "type": "rifle",
+   "pack": "quaternius",
+   "fundida": true,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 4,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-shotgun-1",
+   "type": "shotgun",
+   "pack": "quaternius",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-shotgun-2",
+   "type": "shotgun",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-shotgun-3",
+   "type": "shotgun",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-shotgun-4",
+   "type": "shotgun",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-sniperrifle-1",
+   "type": "sniper",
+   "pack": "quaternius",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-sniperrifle-2",
+   "type": "sniper",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-sniperrifle-3",
+   "type": "sniper",
+   "pack": "quaternius",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 4,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-sniperrifle-4",
+   "type": "sniper",
+   "pack": "quaternius",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "q-sniperrifle-5",
+   "type": "sniper",
+   "pack": "quaternius",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "q-sniperrifle-6",
+   "type": "sniper",
+   "pack": "quaternius",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "a-pistol",
+   "type": "pistol",
+   "pack": "asimov",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "a-compact",
+   "type": "pistol",
+   "pack": "asimov",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.047
+  },
+  {
+   "body": "a-smg",
+   "type": "smg",
+   "pack": "asimov",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "a-rifle",
+   "type": "rifle",
+   "pack": "asimov",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "a-sniper",
+   "type": "sniper",
+   "pack": "asimov",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 4,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "a-shotgun",
+   "type": "shotgun",
+   "pack": "asimov",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "a-launcher",
+   "type": "launcher",
+   "pack": "asimov",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "m-m1911",
+   "type": "pistol",
+   "pack": "misc",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "m-deagle",
+   "type": "pistol",
+   "pack": "misc",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "m-m1911t",
+   "type": "pistol",
+   "pack": "misc",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "m-m4a1",
+   "type": "rifle",
+   "pack": "misc",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.036
+  },
+  {
+   "body": "m-mp5",
+   "type": "smg",
+   "pack": "misc",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "m-mp7",
+   "type": "smg",
+   "pack": "misc",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-vss",
+   "type": "sniper",
+   "pack": "modern",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-l115",
+   "type": "sniper",
+   "pack": "modern",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 4,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-barrett",
+   "type": "sniper",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-m249",
+   "type": "lmg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-m60",
+   "type": "lmg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-sten",
+   "type": "smg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-ppsh",
+   "type": "smg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-m1911",
+   "type": "pistol",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-garand",
+   "type": "rifle",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-luger",
+   "type": "pistol",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-xm8",
+   "type": "rifle",
+   "pack": "modern",
+   "fundida": true,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-scarh",
+   "type": "rifle",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-m16a4",
+   "type": "rifle",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-g36",
+   "type": "rifle",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-ak47",
+   "type": "rifle",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-aa12",
+   "type": "shotgun",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.096
+  },
+  {
+   "body": "w-uzi",
+   "type": "smg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-p90",
+   "type": "smg",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.095
+  },
+  {
+   "body": "w-mp5k",
+   "type": "smg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-vector",
+   "type": "smg",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-f2000",
+   "type": "bullpup",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-famas",
+   "type": "bullpup",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.096
+  },
+  {
+   "body": "w-spas12",
+   "type": "shotgun",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-sawedoff",
+   "type": "shotgun",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-glock17",
+   "type": "pistol",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.049
+  },
+  {
+   "body": "w-revolver",
+   "type": "revolver",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "w-deagle",
+   "type": "pistol",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "w-usp45",
+   "type": "pistol",
+   "pack": "modern",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-boltaction-rifles-a-long",
+   "type": "sniper",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-boltaction-rifles-a-medium",
+   "type": "sniper",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-boltaction-rifles-a-short",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-boltaction-rifles-b-long",
+   "type": "sniper",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-boltaction-rifles-b-medium",
+   "type": "sniper",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-boltaction-rifles-b-short",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-lever-rifles-long",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-lever-rifles-medium",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-lever-rifles-short",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-rifles-long",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-rifles-medium",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-rifles-short",
+   "type": "rifle",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-carabine-shotgun-long",
+   "type": "shotgun",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-carabine-shotgun-short",
+   "type": "shotgun",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-hunter-shotgun-complete",
+   "type": "shotgun",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.03
+  },
+  {
+   "body": "v-hunter-shotgun-mini",
+   "type": "shotgun",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-lever-shotgun",
+   "type": "shotgun",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-pump-shotgun-long",
+   "type": "shotgun",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-pump-shotgun-short",
+   "type": "shotgun",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-semiautomati-schotgun",
+   "type": "shotgun",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-hunter-shotgun-sawoff",
+   "type": "shotgun",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-m3gg",
+   "type": "smg",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.048
+  },
+  {
+   "body": "v-m3gg-drum",
+   "type": "smg",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-ppsh",
+   "type": "smg",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-ppsh-drum",
+   "type": "smg",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-msr-c96-long",
+   "type": "pistol",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-msr-c96-medium",
+   "type": "pistol",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-msr-c96-short",
+   "type": "pistol",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-a-long",
+   "type": "revolver",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-revolver-a-medium",
+   "type": "revolver",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-a-short",
+   "type": "revolver",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-b-long",
+   "type": "revolver",
+   "pack": "wp2",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "v-revolver-b-medium",
+   "type": "revolver",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "v-revolver-b-short",
+   "type": "revolver",
+   "pack": "wp2",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-assaultrifle-01",
+   "type": "rifle",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-assaultrifle-02",
+   "type": "rifle",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-assaultrifle-03",
+   "type": "bullpup",
+   "pack": "zsky",
+   "fundida": true,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "z-submachinegun-01",
+   "type": "smg",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-submachinegun-02",
+   "type": "smg",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-submachinegun-03",
+   "type": "smg",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-submachinegun-04",
+   "type": "smg",
+   "pack": "zsky",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.049
+  },
+  {
+   "body": "z-submachinegun-05",
+   "type": "smg",
+   "pack": "zsky",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.087
+  },
+  {
+   "body": "z-shotgun-01",
+   "type": "shotgun",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-shotgun-02",
+   "type": "shotgun",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-shotgun-03",
+   "type": "shotgun",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-sniperrifle-01",
+   "type": "sniper",
+   "pack": "zsky",
+   "fundida": true,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "z-sniperrifle-02",
+   "type": "sniper",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-pistol-01",
+   "type": "pistol",
+   "pack": "zsky",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.041
+  },
+  {
+   "body": "z-pistol-02",
+   "type": "pistol",
+   "pack": "zsky",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "z-pistol-03",
+   "type": "pistol",
+   "pack": "zsky",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.043
+  },
+  {
+   "body": "z-revolver-01",
+   "type": "revolver",
+   "pack": "zsky",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.073
+  },
+  {
+   "body": "z-revolver-02",
+   "type": "revolver",
+   "pack": "zsky",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.048
+  },
+  {
+   "body": "p-rifle-1",
+   "type": "sniper",
+   "pack": "pmw",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "p-rifle-2",
+   "type": "sniper",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-rifle-3",
+   "type": "sniper",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-1",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-2",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-3",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-4",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-5",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-6",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-machine-gun-7",
+   "type": "rifle",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-submachine-gun-1",
+   "type": "smg",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-submachine-gun-2",
+   "type": "smg",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-submachine-gun-3",
+   "type": "smg",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-submachine-gun-4",
+   "type": "smg",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-submachine-gun-5",
+   "type": "smg",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-shotgun-1",
+   "type": "shotgun",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-shotgun-2",
+   "type": "shotgun",
+   "pack": "pmw",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "p-shotgun-3",
+   "type": "shotgun",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-pistol-1",
+   "type": "pistol",
+   "pack": "pmw",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "p-pistol-2",
+   "type": "pistol",
+   "pack": "pmw",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "p-pistol-3",
+   "type": "pistol",
+   "pack": "pmw",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.036
+  },
+  {
+   "body": "u-fusil-a",
+   "type": "rifle",
+   "pack": "modern",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "u-bullpup-b",
+   "type": "bullpup",
+   "pack": "pulidas",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-ak12",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-ar70",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-arx-160",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-lev-12",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-mgp7",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-mp9",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-rev-h",
+   "type": "revolver",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-smg-w",
+   "type": "smg",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-smg45",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-tar-21",
+   "type": "bullpup",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.033
+  },
+  {
+   "body": "x-zc57",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-fusil-1",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.046
+  },
+  {
+   "body": "x-fusil-2",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-fusil-3",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-fusil-4",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-fusil-5",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-fusil-6",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.036
+  },
+  {
+   "body": "x-fusil-7",
+   "type": "bullpup",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-pistol-1",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-pistol-2",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-pistol-3",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-pistol-4",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-pistol-5",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-pistol-6",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-shotgun-1",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-shotgun-2",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-sniper-0",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.104
+  },
+  {
+   "body": "x-sniper-1",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.061
+  },
+  {
+   "body": "x-sniper-2",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-1",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-10",
+   "type": "smg",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-subfusil-2",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-3",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-4",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-5",
+   "type": "smg",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-subfusil-6",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-7",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-8",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-subfusil-9",
+   "type": "smg",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p3-gl-18s",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p3-m4a4",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p3-toz-106",
+   "type": "shotgun",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p3-rev-45lc",
+   "type": "revolver",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p4-mk23",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p4-hk45",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p4-cz75",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-m9",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-cp33",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p4-apb",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-welrod",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p4-nagant",
+   "type": "revolver",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-qb327",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-lp4prminiqb",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-lp4prminiqb",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-smg-s",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-lp4prcajasmg",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-lp4prcajasmg",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-m249",
+   "type": "lmg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-lvoa-c",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-mosin",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-ssg69",
+   "type": "sniper",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p4-sr25",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-m200",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-m24",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-vector",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.034
+  },
+  {
+   "body": "x-p4-jng90",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-g36c",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.035
+  },
+  {
+   "body": "x-p4-evo3",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-m2",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p4-m82",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-scope-lp4tem82",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-scope-lp4tem82",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.042
+  },
+  {
+   "body": "x-p2-rb-454",
+   "type": "revolver",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p2-sg-226",
+   "type": "pistol",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p2-vk-45",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p2-rd-556",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p2-dv-762",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.032
+  },
+  {
+   "body": "x-p2-ls-556",
+   "type": "lmg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p2-sr-1216",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-mg338",
+   "type": "lmg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.041
+  },
+  {
+   "body": "x-p5-rpd",
+   "type": "lmg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-mg4hk",
+   "type": "lmg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 3,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.054
+  },
+  {
+   "body": "x-p5-lpm1",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": 0.074
+  },
+  {
+   "body": "x-p5-lpm4",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-vsv",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-duplet",
+   "type": "sniper",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 25,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-magnum",
+   "type": "revolver",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-sr410",
+   "type": "shotgun",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 19,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p5-esc1",
+   "type": "shotgun",
+   "pack": "kit39",
+   "error": "sin muestra en 600 semillas"
+  },
+  {
+   "body": "x-p6-automag44",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p6-mauser",
+   "type": "pistol",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 14,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "rail",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p6-mp412rex",
+   "type": "revolver",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 16,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p6-gseries",
+   "type": "smg",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 28,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 2,
+   "detail": [
+    {
+     "id": "riser",
+     "pack": "proc",
+     "own": false
+    },
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  },
+  {
+   "body": "x-p6-fx05",
+   "type": "rifle",
+   "pack": "kit39",
+   "fundida": false,
+   "opticOpts": 37,
+   "optic": "k-att-reddot-east",
+   "opticShown": true,
+   "devices": 1,
+   "detail": [
+    {
+     "id": "k-att-reddot-east",
+     "pack": "kit",
+     "own": false
+    }
+   ],
+   "review": null
+  }
+ ]
+}
