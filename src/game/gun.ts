@@ -1784,6 +1784,10 @@ export class Gun {
     // (tarea 13: el antebrazo derecho baja en diagonal hacia la esquina inferior derecha, como en las referencias; si
     //  venía hacia la cámara se veía la manga cortada como un bloque)
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };
+    // (89) Francotirador: al apuntar la culata apoya en la mejilla y la empuñadura queda pegadísima a la cámara (la
+    //  palma llega a cruzar el plano cercano y la mano sale ENORME tapando media pantalla, Spindle 762). La mano se
+    //  encoge con el apuntado: sigue en la empuñadura (la palma no se mueve), solo menos dominante en el encuadre.
+    if (tipo === "sniper") right = { ...right, handScale: 1 - 0.3 * ease(this.aimT) };
     // (el pulgar del modelo, aun cerrado, salía hacia fuera a 45°: con su giro pasa por delante y rodea la empuñadura;
     //  con el agarre por geometría el giro lo busca el ajuste, que ya lo pone en oposición al otro lado)
     if (reach <= 0.3 && right.curl.thumbPhal === undefined) right.thumbTurn = 0.75;
@@ -1837,7 +1841,21 @@ export class Gun {
     };
     let leftPose: HandPose | null = null;
     if (left && this.leftLocal && underLeft) {
-      let bestAt = this.leftLocal.clone(), best = geoPose(-1, bestAt, loose, true, true, false) ?? pose(bestAt, L, loose);
+      // (89) El puño de la mano de apoyo cae ~2 cm por delante del tramo medido (la masa de dedos va hacia delante
+      // y el índice y el corazón quedaban al aire, pasada la cabeza del guardamanos): el ancla se recorre ese tramo
+      // hacia atrás SOLO en los soportes del segmento (la bomba es una pieza corta y se queda donde está) y SOLO si
+      // el punto deslizado tiene malla (en armas de tramo fino, deslizar dejaba el puño al aire tras el guardamanos).
+      const slideBack = sNow === "front" || sNow === "frame" ? 0.02 : 0;
+      const shifted = this.leftLocal.clone(); shifted.x -= slideBack;
+      const qc = (v: number) => Math.round(v * 100);
+      const slideId = `under@${qc(shifted.x)},${qc(shifted.y)},${qc(shifted.z)}`;
+      let slideSec = this.geoDyn.get(slideId);
+      if (slideSec === undefined) { slideSec = slideBack ? this.supportSectionAt(m, shifted) : null; this.geoDyn.set(slideId, slideSec); }
+      // (que HAYA sección no basta: en tramos finos la malla puede quedar a 4-5 cm del ancla; el deslizamiento solo
+      //  vale si el ancla queda a ≤2 cm de la superficie de su sección — pegada a la pieza, no al aire)
+      const slideOk = !!slideBack && !!slideSec && sectionDistAt(slideSec, new THREE.Vector3(), shifted) <= 0.02;
+      let bestAt = this.leftLocal.clone(); if (slideOk) bestAt.x -= slideBack;
+      let best = geoPose(-1, bestAt, loose, true, true, false) ?? pose(bestAt, L, loose);
       const initialSight = sightPenalty(best);
       let score = initialSight; // (el alcance lo resuelve solveArmV2 acercando el hombro: retroceder aquí arrastraba la mano a t = 0)
       const seg = h.supportSegment!, t0 = THREE.MathUtils.clamp((bestAt.x - seg.start[0]) / (seg.end[0] - seg.start[0] || 1), 0, 1);
@@ -1850,7 +1868,7 @@ export class Gun {
         const seen = new Set<string>();
         for (const o of options) {
           const id = `${o.t.toFixed(2)}:${o.drop}`; if (seen.has(id)) continue; seen.add(id);
-          const q = V(...sampleSupportSegment(seg, o.t).at); q.y -= o.drop * (k > 0.35 ? k : 1);
+          const q = V(...sampleSupportSegment(seg, o.t).at); q.y -= o.drop * (k > 0.35 ? k : 1); if (slideOk) q.x -= slideBack;
           const p = geoPose(-1, q, loose, true, true, false) ?? { ...pose(q, L, loose), support: true };
           const s = sightPenalty(p);
           if (s < score) { score = s; best = p; bestAt = q; }

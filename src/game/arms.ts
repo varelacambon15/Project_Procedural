@@ -242,9 +242,11 @@ export interface GripFit {
   thumbTurn: number;
 }
 
-/** Cierre del apoyo 88: conserva el ajuste a la malla, pero ningún dedo puede quedar extendido como una bandeja. */
+/** Cierre del apoyo 88: conserva el ajuste a la malla, pero ningún dedo puede quedar extendido como una bandeja.
+ *  (89: suelos más altos —el ajuste llega a menudo saturado y la mano se veía medio abierta—; `loose` solo afloja
+ *  al esprintar.) */
 export function supportGripCurl(fit: GripFit, style: Curl, sp: number): Curl {
-  const loose = 1 - 0.12 * sp, floor = [1.0, 0.45, 0.3];
+  const loose = 1 - 0.12 * sp, floor = [1.3, 0.9, 0.6];
   return {
     fingers: style.fingers, thumb: style.thumb,
     phal: fit.phal.map((a) => a?.map((x, k) => Math.max(x * loose, floor[k] ?? 0))),
@@ -1139,9 +1141,10 @@ export function solveArmV2(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose,
   const anchoredSupport = side < 0 && p.support === true;
   if (anchoredSupport) {
     // Nunca recortar la palma fuera del guardamanos. Si un anclaje fijo queda lejos, se acerca el hombro
-    // por la línea hombro→muñeca; para `front`/`frame` normalmente gun.ts ya ha bajado `t` y no hace falta.
+    // por la línea hombro→muñeca, pero solo hasta un brazo doblado (`SUPPORT_REACH_ANCHOR`, encargo 89): a la
+    // distancia de brazo casi recto el codo salía a 164° y el hombro se adelantaba a la vista.
     const toWrist = wristTarget.clone().sub(shoulder), d = toWrist.length();
-    if (d > SUPPORT_REACH) shoulder.addScaledVector(toWrist.divideScalar(d), d - SUPPORT_REACH);
+    if (d > SUPPORT_REACH_ANCHOR) shoulder.addScaledVector(toWrist.divideScalar(d), d - SUPPORT_REACH_ANCHOR);
   }
   const poleDir = anchoredSupport ? ARM_V2.poleSupportL.clone() : pole.clone().normalize().applyQuaternion(qHand);
   if (a > 0 && !anchoredSupport) poleDir.lerp(new THREE.Vector3(ARM_V2.poleAdsL.x * sx, ARM_V2.poleAdsL.y, ARM_V2.poleAdsL.z), a).normalize();
@@ -1264,6 +1267,10 @@ export function supportWithdrawal(p: HandPose, shoulder: THREE.Vector3, pole: TH
 
 /** Alcance cómodo hasta la muñeca (sin llegar al tope de estiramiento: el codo no se queda recto del todo). */
 export const SUPPORT_REACH = (ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore) * 0.99;
+/** Alcance del apoyo anclado (89): se acerca el hombro hasta un brazo DOBLADO (~120° de codo), no hasta el brazo
+ *  casi recto (0,99·(a+b) daba 164°: hombro adelantado y brazo de poste en fusil, escopeta, francotirador y LMG).
+ *  La mano sigue clavada a su anclaje (el IK llega al objetivo); solo cambia hasta dónde se adelanta el hombro. */
+export const SUPPORT_REACH_ANCHOR = (ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore) * 0.87;
 /** Desliza la mano hacia la cámara (+Z) lo justo para que la muñeca quede a `SUPPORT_REACH` del hombro. */
 export function reachBack(p: HandPose, shoulder: THREE.Vector3): HandPose {
   const off = new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(p.orient); // (muñeca detrás de la palma)
