@@ -74,7 +74,8 @@ describe("módulos internos", () => {
     const ext = changed("mod-mag-ext"), fast = changed("mod-mag-fast"), stab = changed("mod-stabilizer"), range = changed("mod-rangefinder");
     expect(ext.stats.cargador).toBeGreaterThan(base.stats.cargador);
     expect(ext.stats.manejo).toBeLessThan(base.stats.manejo);
-    expect(fast.stats.cargador).toBeLessThan(base.stats.cargador);
+    // Cargador rápido (83d-A): solo recarga, el cargador no cambia.
+    expect(fast.stats.cargador).toBe(base.stats.cargador);
     expect(stab.stats.precision).toBeGreaterThan(base.stats.precision);
     expect(stab.stats.manejo).toBeLessThan(base.stats.manejo);
     expect(range.stats.alcance).toBeGreaterThan(base.stats.alcance);
@@ -169,28 +170,39 @@ describe("piezas internas de control (83b)", () => {
     expect(canMount(gen, withMode("rifle", "burst"), { kind: "light", id: "mod-bolt-light" })).toEqual({ ok: false, reason: "acc.modeNoFit" });
   });
 
-  it("amortiguador de retroceso: −12 % vertical y −5 % de velocidad de apuntado", () => {
+  it("amortiguador de retroceso: −12 % vertical y −4 % de daño, sin pega de apuntado", () => {
     const base = weapon("smg", 12), w = mounted(structuredClone(base), "mod-recoil-damp");
     expect(moduleShotMults("mod-recoil-damp").recoilV).toBeCloseTo(0.88);
     const ref = new EffectRunner<string, number>(base), fx = new EffectRunner<string, number>(w);
     const c = { fullMag: true, ammoFrac: 1, aiming: false, nearCount: 0, pellets: 1 };
     expect(fx.shot(c).recoilV).toBeCloseTo(0.88);
     expect(fx.shot(c).recoil).toBeCloseTo(ref.shot(c).recoil); // el horizontal no cambia
-    expect(moduleAdsMult("mod-recoil-damp")).toBeCloseTo(0.95);
-    expect(fx.adsMult()).toBeCloseTo(ref.adsMult() * 0.95);
+    expect(fx.shot(c).dmg).toBeCloseTo(ref.shot(c).dmg * 0.96);
+    expect(moduleAdsMult("mod-recoil-damp")).toBeCloseTo(1);
+    expect(fx.adsMult()).toBeCloseTo(ref.adsMult()); // el apuntado no cambia (83d-A)
   });
 
-  it("gatillo de pelo: +12 % de cadencia, solo en semiautomático", () => {
-    const semi = withMode("rifle", "semi");
-    expect(mounted(structuredClone(semi), "mod-hair-trigger").stats.cadencia).toBeGreaterThan(semi.stats.cadencia);
-    expect(canMount(gen, withMode("rifle", "auto"), { kind: "light", id: "mod-hair-trigger" })).toEqual({ ok: false, reason: "acc.modeNoFit" });
+  it("gatillo de pelo: el primer disparo tras 0,6 s sin disparar lleva −35 % de dispersión; auto, semi y ráfaga", () => {
+    const c = { fullMag: true, ammoFrac: 1, aiming: false, nearCount: 0, pellets: 1 };
+    const ref = new EffectRunner<string, number>(withMode("rifle", "semi"));
+    const fx = new EffectRunner<string, number>(mounted(structuredClone(withMode("rifle", "semi")), "mod-hair-trigger"));
+    expect(fx.shot({ ...c, sinceShot: 0.7 }).spread).toBeCloseTo(ref.shot(c).spread * 0.65);
+    expect(fx.shot({ ...c, sinceShot: 0.5 }).spread).toBeCloseTo(ref.shot(c).spread); // aún caliente: sin bonus
+    expect(moduleShotMults("mod-hair-trigger", 0.6).spread).toBeCloseTo(0.65);
+    expect(moduleShotMults("mod-hair-trigger", 0.59).spread).toBe(1);
+    expect(moduleShotMults("mod-hair-trigger").spread).toBe(1); // sin dato de tiempo no hay bonus
+    expect(moduleShotMults("mod-hair-trigger", 0.6).dmg).toBeCloseTo(1);
+    expect(canMount(gen, withMode("rifle", "auto"), { kind: "light", id: "mod-hair-trigger" })).toEqual({ ok: true });
+    expect(canMount(gen, withMode("rifle", "burst"), { kind: "light", id: "mod-hair-trigger" })).toEqual({ ok: true });
   });
 
-  it("asa de desenfunde: +30 % al sacar y guardar, −4 de estabilidad", () => {
+  it("asa de desenfunde: +40 % al sacar y guardar, +20 % al apuntar, −4 de estabilidad", () => {
     const base = weapon("rifle", 21), w = mounted(structuredClone(base), "mod-quickdraw");
     expect(w.stats.manejo).toBeLessThan(base.stats.manejo);
-    expect(moduleEquipMult("mod-quickdraw")).toBeCloseTo(1 / 1.3);
-    expect(new EffectRunner<string, number>(w).equipMult()).toBeCloseTo(1 / 1.3);
+    expect(moduleEquipMult("mod-quickdraw")).toBeCloseTo(1 / 1.4);
+    expect(new EffectRunner<string, number>(w).equipMult()).toBeCloseTo(1 / 1.4);
+    expect(moduleAdsMult("mod-quickdraw")).toBeCloseTo(1.2);
+    expect(new EffectRunner<string, number>(w).adsMult()).toBeCloseTo(new EffectRunner<string, number>(base).adsMult() * 1.2);
   });
 
   it("una sola ranura: montar otro módulo devuelve el anterior y restaura el modo del arma", () => {

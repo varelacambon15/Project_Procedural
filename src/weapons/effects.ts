@@ -214,12 +214,12 @@ export class EffectRunner<T, V> {
     return m;
   }
 
-  /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador (antes de disparar). */
-  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number }): ShotMods {
+  /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */
+  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
     const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, recoilV: 1, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
     // Módulos internos de la ranura Módulo (selectores y piezas de control).
-    const sm = moduleShotMults(this.spec.tweaks?.light?.id);
+    const sm = moduleShotMults(this.spec.tweaks?.light?.id, c.sinceShot);
     m.dmg *= sm.dmg; m.recoil *= sm.recoil; m.recoilV = sm.recoilV; m.spread *= sm.spread;
     if (this.has("doble")) { m.pellets *= 2; m.recoil *= 1.4; }
     if (c.fullMag && this.has("opening")) m.dmg *= 1 + this.val("opening") / 100;

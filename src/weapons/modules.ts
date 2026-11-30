@@ -18,6 +18,8 @@ export interface WeaponModuleDef {
   burst?: number;
   /** Multiplicadores del disparo (1 = sin cambio): daño, retroceso en ambos ejes, retroceso vertical y dispersión. */
   dmgMult: number; recoilMult: number; recoilVMult: number; spreadMult: number;
+  /** Segundos sin disparar para que el módulo aplique su spreadMult solo al primer disparo (gatillo de pelo). */
+  spreadGap?: number;
   /** Velocidad al apuntar (1 = sin cambio; >1 = más rápido) y multiplicador del tiempo de sacar/guardar (<1 = más rápido). */
   adsMult: number; equipMult: number;
   /** Cadencia dentro de la ráfaga (1 = sin cambio). */
@@ -30,7 +32,7 @@ const BASE = { reloadMult: 1, dmgMult: 1, recoilMult: 1, recoilVMult: 1, spreadM
 
 export const MODULES: WeaponModuleDef[] = [
   { ...BASE, id: "mod-mag-ext", mods: { cargador: 20, manejo: -4 }, reloadMult: 1.08 },
-  { ...BASE, id: "mod-mag-fast", mods: { cargador: -10 }, reloadMult: 0.82 },
+  { ...BASE, id: "mod-mag-fast", mods: {}, reloadMult: 0.82 },
   { ...BASE, id: "mod-stabilizer", mods: { precision: 5, manejo: -4 } },
   { ...BASE, id: "mod-rangefinder", mods: { alcance: 8, cadencia: -2 } },
   // Selectores de disparo: el módulo fija el modo; al quitarlo el arma vuelve al suyo.
@@ -39,9 +41,9 @@ export const MODULES: WeaponModuleDef[] = [
   { ...BASE, id: "mod-select-burst", mods: {}, mode: "burst", burst: 3, spreadMult: 0.9, burstRate: 1.08 },
   // Piezas internas.
   { ...BASE, id: "mod-bolt-light", mods: { cadencia: 10 }, recoilMult: 1.1, modes: ["auto", "semi"] },
-  { ...BASE, id: "mod-recoil-damp", mods: {}, recoilVMult: 0.88, adsMult: 0.95 },
-  { ...BASE, id: "mod-hair-trigger", mods: { cadencia: 12 }, modes: ["semi"] },
-  { ...BASE, id: "mod-quickdraw", mods: { manejo: -4 }, equipMult: 1 / 1.3 },
+  { ...BASE, id: "mod-recoil-damp", mods: {}, recoilVMult: 0.88, dmgMult: 0.96 },
+  { ...BASE, id: "mod-hair-trigger", mods: {}, spreadMult: 0.65, spreadGap: 0.6, modes: ["auto", "semi", "burst"] },
+  { ...BASE, id: "mod-quickdraw", mods: { manejo: -4 }, adsMult: 1.2, equipMult: 1 / 1.4 },
 ];
 
 export const moduleDef = (id: string | null | undefined) => MODULES.find((m) => m.id === id) ?? null;
@@ -77,10 +79,15 @@ export function moduleFit(w: ModeHost, id: string): string | null {
 }
 
 export interface ModuleShotMults { dmg: number; recoil: number; recoilV: number; spread: number }
-/** Multiplicadores que aplica el módulo al siguiente disparo. */
-export function moduleShotMults(id: string | null | undefined): ModuleShotMults {
+/**
+ * Multiplicadores que aplica el módulo al siguiente disparo.
+ * `sinceShot` = segundos desde el disparo anterior: si el módulo exige pausa (spreadGap) y no se llega,
+ * la dispersión no cambia (gatillo de pelo: solo el primer disparo tras ≥0,6 s sin disparar).
+ */
+export function moduleShotMults(id: string | null | undefined, sinceShot?: number): ModuleShotMults {
   const m = moduleDef(id);
-  return { dmg: m?.dmgMult ?? 1, recoil: m?.recoilMult ?? 1, recoilV: m?.recoilVMult ?? 1, spread: m?.spreadMult ?? 1 };
+  const gapOk = !m?.spreadGap || (sinceShot !== undefined && sinceShot >= m.spreadGap);
+  return { dmg: m?.dmgMult ?? 1, recoil: m?.recoilMult ?? 1, recoilV: m?.recoilVMult ?? 1, spread: gapOk ? m?.spreadMult ?? 1 : 1 };
 }
 /** Multiplicador de velocidad al apuntar (>1 = más rápido). */
 export const moduleAdsMult = (id: string | null | undefined) => moduleDef(id)?.adsMult ?? 1;
