@@ -1089,6 +1089,12 @@ function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox
     if (c && c.z1 - c.z0 >= need) { last = k; gap = 0; } else if ((gap += dx) > 0.03) break;
   }
   const x1 = Math.max(Math.min(xMax, x0 + Math.max(0.1, dx * 4)), x0 + dx * last);
+  // (91b) Si el tramo empieza bajo el cajón (más bajo que el guardamanos), arranca tras el escalón: ahí la mano apoya en plano.
+  const used = cols.slice(0, last + 1).filter((c) => !!c).map((c) => c!.bottom).sort((a, b) => b - a);
+  const level = used[Math.floor(used.length * 0.4)] ?? -Infinity;
+  let step = 0;
+  while (step < last && (!cols[step] || cols[step]!.bottom < level - 0.012)) step++;
+  if (step > 0 && x1 - (x0 + dx * step) >= 0.11) x0 += dx * step;
   const samples = Array.from({ length: 5 }, (_, i) => {
     const t = i / 4, x = x0 + (x1 - x0) * t;
     let c = cut(x);

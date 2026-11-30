@@ -1633,7 +1633,8 @@ export class Gun {
     // (90) Las tres falanges en el tope significan que la bisección nunca encontró contacto: no es un puño válido.
     // Ese dedo vuelve al cierre del estilo GRIPS; solo se conserva el ajuste geométrico cuando realmente toca.
     const usable: GripFit = { ...fit, phal: fit.phal.map((a) => a && a.every((x, k) => x >= GRIP_MAX_ANG[k] - 0.06) ? undefined : a) };
-    if (support) return supportGripCurl(usable, style, sp);
+    // (91b) Pulgar de apoyo tumbado por el costado hacia la boca, igual en todas las armas.
+    if (support) return { ...supportGripCurl(usable, style, sp), thumbPhal: [-0.62, 0.35, 0.3] };
     const loose = 1 - 0.12 * sp, floor = side > 0 ? [0.28, 0.36, 0.24] : [0.24, 0.32, 0.22];
     return {
       fingers: style.fingers, thumb: style.thumb,
@@ -1663,9 +1664,9 @@ export class Gun {
       if (!s || s === "none") return null;
       const t = supportParameter(this.spec?.type, s, hold?.at);
       if (t !== null && h.supportSegment && (!handgun || twoHanded)) {
-        // (91) La mano entera cabe en el guardamanos (4 cm a cada lado) y nunca a más de 28 cm de la empuñadura
+        // (91) La mano entera cabe en el guardamanos (4 cm por detrás; 7,5 por delante, que el índice sale en diagonal) y nunca a más de 28 cm de la empuñadura
         const sg = h.supportSegment, x0 = sg.start[0], x1 = sg.end[0], len = x1 - x0 || 1;
-        const lo = Math.min(x0 + 0.04, (x0 + x1) / 2), hi = Math.max(lo, Math.min(x1 - 0.04, h.grip.x + (s === "custom" ? 0.45 : this.spec?.type === "lmg" ? 0.36 : 0.28)));
+        const lo = Math.min(x0 + 0.04, (x0 + x1) / 2), hi = Math.max(lo, Math.min(x1 - 0.075, h.grip.x + (s === "custom" ? 0.45 : this.spec?.type === "lmg" ? 0.36 : 0.28)));
         return V(...sampleSupportSegment(sg, (THREE.MathUtils.clamp(x0 + len * t, lo, hi) - x0) / len).at);
       }
       if (s === "custom") { // respaldo sin segmento: agarre libre entre la empuñadura y la boca
@@ -1872,6 +1873,8 @@ export class Gun {
     const rightGeo = reach <= 0.02 ? geoPose(1, h.grip, rightStyle) : null;
     // (90) En el agarre medido manda la mano; el antebrazo y el hombro son los que ceden.
     let right = rightGeo ? { ...rightGeo, anchored: true } : pose(rightAt, R, rightStyle);
+    // (91b) Pulgar de disparo por la izquierda, sobre los dedos: el ajuste libre lo escondía y la mano parecía una pinza.
+    if (rightGeo && right.curl.thumbPhal) right.curl = { ...right.curl, thumbPhal: shortGun ? [0.35, 0.5, 0.4] : [0.6, 0.55, 0.45] };
     // (tarea 13: muñeca casi recta pero sin seguir del todo el eje de la mano: con 1 el antebrazo venía hacia la cámara y
     //  se veía como un bloque enorme abajo a la derecha)
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right.straight = 0.35;
@@ -2354,7 +2357,7 @@ function supportKind(s: string | undefined, type: string | undefined): HandKind 
 // `GRIPS`, que queda como estilo (mano abierta, pinza, puño de recarga) y como respaldo si un anclaje no tiene malla.
 /** Normal de la cara donde apoya la palma (de la malla hacia la palma). */
 const GRIP_PALM: Record<GeoAnchor["kind"], THREE.Vector3> = {
-  grip: new THREE.Vector3(-0.2, 0.2, 0.95),       // empuñadura: cara trasera/lateral derecha
+  grip: new THREE.Vector3(-0.42, 0.15, 0.87),       // empuñadura: cara trasera/lateral derecha
   support: new THREE.Vector3(-0.55, 0.05, -0.82),  // guardamanos: cara inferior/lateral izquierda
   front: new THREE.Vector3(-0.55, 0.05, -0.82),
   frame: new THREE.Vector3(-0.55, 0.05, -0.82),
@@ -2378,7 +2381,7 @@ const GRIP_AXIS: Record<GeoAnchor["kind"], THREE.Vector3> = {
 };
 /** Piezas que pueden rodear cada anclaje (se miden todas juntas: la sección es la del conjunto). */
 /** Mano de apoyo en armas largas (91): giro hacia el costado izquierdo y diagonal hacia la boca. */
-const SUPPORT_ROLL = 0.45, SUPPORT_YAW = 1.0, SUPPORT_PITCH = 0.5;
+const SUPPORT_ROLL = 0.8, SUPPORT_YAW = 0.88, SUPPORT_PITCH = 0.45;
 const GRIP_ROLES: Record<GeoAnchor["kind"], PartRole[]> = {
   grip: ["grip", "frame", "body", "receiver"],
   support: ["front", "pump", "body", "receiver", "frame"],

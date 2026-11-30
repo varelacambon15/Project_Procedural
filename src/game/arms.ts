@@ -297,7 +297,7 @@ export interface GripFit {
  *  (89: suelos más altos —el ajuste llega a menudo saturado y la mano se veía medio abierta—; `loose` solo afloja
  *  al esprintar.) */
 export function supportGripCurl(fit: GripFit, style: Curl, sp: number): Curl {
-  const loose = 1 - 0.12 * sp, floor = [0.35, 0.45, 0.3];
+  const loose = 1 - 0.12 * sp, floor = [0.5, 0.7, 0.45];
   return {
     fingers: style.fingers, thumb: style.thumb,
     phal: fit.phal.map((a) => a?.map((x, k) => Math.max(x * loose, floor[k] ?? 0))),
