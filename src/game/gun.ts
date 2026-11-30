@@ -2001,6 +2001,11 @@ export class Gun {
     if (leftPose && pathCurl) leftPose = { ...leftPose, curl: pathCurl }; // dedos de la mano de apoyo según el recorrido (recarga real)
     // Tarea 13: acción con pista de poses clave: la mano izquierda va de pose en pose (anclas del arma o puntos fijos de
     // la cámara); su reposo es la pose de agarre de siempre, así entra y sale sin saltos
+    // Recarga de pistola: el codo derecho se abre mientras el arma está arriba, para que el antebrazo no tape el cargador
+    if (tipo === "pistol" && this.keyed?.action === "reload" && this.keyed.track.gun) {
+      const roll = sampleVec(this.keyed.track.gun, this.keyed.t, [0, 0, 0, 0, 0, 0] as Gun6)[5];
+      right = { ...right, open: THREE.MathUtils.clamp(-roll / 0.6, 0, 1) };
+    }
     if (this.keyed?.track.left) leftPose = this.keyedLeft(this.keyed, leftPose, m, toCam, hq, sup);
     // Gesto de equipamiento/granada (encargo 34): capa sobre la mano libre. La recarga no se cancela ni se toca: si la
     // izquierda está recargando, el gesto lo hace la derecha; el arma y sus piezas no cambian.
