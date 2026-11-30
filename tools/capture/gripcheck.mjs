@@ -67,14 +67,51 @@ const MEASURE = (sz) => {
   cam.updateMatrixWorld(true); vm.updateMatrixWorld(true); m.group.updateMatrixWorld(true);
   const toW = (p) => m.group.worldToLocal(p.clone());
   const cm = (v) => Math.round(v * 1000) / 10;
-  // Malla del arma muestreada (sistema del arma): para las distancias punta→malla
-  const pts = [];
+  // Triángulos próximos a los anclajes (15 cm): distancias punto↔SUPERFICIE, nunca a vértices sueltos.
+  const tris = [], anchors = [m.handles.grip, m.handles.support, ...Object.values(m.handles.anchors)].filter(Boolean);
+  const va = new V3(), vb = new V3(), vc = new V3();
   m.group.traverse((o) => {
     if (!o.isMesh || !o.visible) return; const pos = o.geometry.attributes.position; if (!pos) return;
-    const stride = pos.count > 160000 ? 2 : 1; const t = new V3();
-    for (let i = 0; i < pos.count; i += stride) { t.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const w = toW(t); pts.push([w.x, w.y, w.z]); }
+    const idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    const at = (i, out) => out.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld);
+    for (let i = 0; i + 2 < n; i += 3) {
+      at(i, va); at(i + 1, vb); at(i + 2, vc);
+      const a = toW(va.clone()), b = toW(vb.clone()), c = toW(vc.clone());
+      const mid = a.clone().add(b).add(c).multiplyScalar(1 / 3), r = Math.max(mid.distanceTo(a), mid.distanceTo(b), mid.distanceTo(c));
+      if (!anchors.some((p) => mid.distanceTo(p) <= 0.15 + r)) continue;
+      tris.push([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, mid.x, mid.y, mid.z, r]);
+    }
   });
-  const meshDist = (w) => { let best = Infinity; for (const q of pts) { const dx = w.x - q[0], dy = w.y - q[1], dz = w.z - q[2], d = dx * dx + dy * dy + dz * dz; if (d < best) best = d; } return Math.sqrt(best); };
+  // Closest Point on Triangle (Ericson), con escalares para no reservar vectores por triángulo y consulta.
+  const pointTri2 = (p, t) => {
+    const ax = t[0], ay = t[1], az = t[2], abx = t[3] - ax, aby = t[4] - ay, abz = t[5] - az, acx = t[6] - ax, acy = t[7] - ay, acz = t[8] - az;
+    const apx = p.x - ax, apy = p.y - ay, apz = p.z - az, d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+    let x = ax, y = ay, z = az;
+    if (!(d1 <= 0 && d2 <= 0)) {
+      const bpx = p.x - t[3], bpy = p.y - t[4], bpz = p.z - t[5], d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+      if (d3 >= 0 && d4 <= d3) { x = t[3]; y = t[4]; z = t[5]; }
+      else {
+        const vc0 = d1 * d4 - d3 * d2;
+        if (vc0 <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); x = ax + abx * v; y = ay + aby * v; z = az + abz * v; }
+        else {
+          const cpx = p.x - t[6], cpy = p.y - t[7], cpz = p.z - t[8], d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+          if (d6 >= 0 && d5 <= d6) { x = t[6]; y = t[7]; z = t[8]; }
+          else {
+            const vb0 = d5 * d2 - d1 * d6;
+            if (vb0 <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); x = ax + acx * w; y = ay + acy * w; z = az + acz * w; }
+            else {
+              const va0 = d3 * d6 - d5 * d4;
+              if (va0 <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); x = t[3] + (t[6] - t[3]) * w; y = t[4] + (t[7] - t[4]) * w; z = t[5] + (t[8] - t[5]) * w; }
+              else { const den = 1 / (va0 + vb0 + vc0), v = vb0 * den, w = vc0 * den; x = ax + abx * v + acx * w; y = ay + aby * v + acy * w; z = az + abz * v + acz * w; }
+            }
+          }
+        }
+      }
+    }
+    const dx = p.x - x, dy = p.y - y, dz = p.z - z; return dx * dx + dy * dy + dz * dz;
+  };
+  const meshDist = (w) => { let best = Infinity; for (const t of tris) { const dx = w.x - t[9], dy = w.y - t[10], dz = w.z - t[11], rr = Math.sqrt(best) + t[12]; if (dx * dx + dy * dy + dz * dz > rr * rr) continue; best = Math.min(best, pointTri2(w, t)); } return Math.sqrt(best); };
+  const tipDist = (w) => Math.max(0, meshDist(w) - 0.008); // radio aproximado de la yema: 0,8 cm
   // Manos (v2: huesos; v1: grupos procedurales)
   const hands = { r: gun.arms.rightHand, l: gun.arms.leftHand };
   const isBone = !!hands.r?.fingers?.[0]?.[0]?.isBone;
@@ -126,9 +163,17 @@ const MEASURE = (sz) => {
   const palmRw = toW(palmR);
   const tipsR = [0, 1, 2, 3].map((f) => toW(tipOf(hands.r, f)));
   const thR = toW(thumbTip(hands.r));
-  const dPalmR = cm(palmRw.distanceTo(h.grip));
-  const tipsRcm = tipsR.map((t) => cm(meshDist(t)));
-  const thRcm = cm(meshDist(thR));
+  const dPalmR = cm(Math.max(0, meshDist(palmRw) - 0.0115)); // del centro de palma a su superficie y de ahí al arma
+  const tipsRcm = tipsR.map((t) => cm(tipDist(t)));
+  const thRcm = cm(tipDist(thR));
+  // Marco pedido por la sección frente al marco real de la mano (misma palma/dirección que la sonda 90).
+  const frameR = gun.geoJob(m, 1, h.grip)?.frame ?? null;
+  const knR = hands.r.fingers.map((ch) => toW(wp(ch[0]))), wristRw = toW(wp(B.R.hand));
+  const centerR = knR.reduce((a, p) => a.add(p), new V3()).multiplyScalar(1 / 4);
+  const realDirR = centerR.clone().sub(wristRw).normalize();
+  const wantDirR = frameR ? new V3(0, 0, -1).applyQuaternion(frameR.orient) : null;
+  const dirRdeg = wantDirR ? Math.round(Math.acos(Math.max(-1, Math.min(1, wantDirR.dot(realDirR)))) * 1800 / Math.PI) / 10 : null;
+  const posRcm = frameR ? cm(palmRw.distanceTo(frameR.pos)) : null;
   // Encuadre de la mano derecha en pantalla (fracción del alto; para detectar manos «enormes» en primer plano)
   const pr = (p) => { const v = p.clone().project(vm); return [0.5 + v.x / 2, 0.5 - v.y / 2]; };
   const spanPts = isBone ? [...hands.r.fingers.map((ch) => wp(ch[0])), wp(B.R.hand)] : [wp(hands.r.g)];
@@ -152,15 +197,16 @@ const MEASURE = (sz) => {
   const palmLw = toW(palmOf(hands.l, B.L));
   const tipsL = [0, 1, 2, 3].map((f) => toW(tipOf(hands.l, f)));
   const thL = toW(thumbTip(hands.l));
-  const tipsLcm = tipsL.map((t2) => cm(meshDist(t2)));
-  const thLcm = cm(meshDist(thL));
+  const tipsLcm = tipsL.map((t2) => cm(tipDist(t2)));
+  const thLcm = cm(tipDist(thL));
   const elbowL = B ? deg(wp(B.L.fore), wp(B.L.upper ?? B.L.root), wp(B.L.hand)) : null;
   const handScaleR = isBone ? B.R.hand.scale.x : hands.r.g.scale.x;
   return {
     pose: gun.aimT > 0.5 ? "ads" : "hip", hold: hold ? `${hold.variant}/${hold.hip}>${hold.ads}${hold.at != null ? "@" + (+hold.at).toFixed(2) : ""}` : null,
-    palmR_grip_cm: dPalmR, tipsR_cm: tipsRcm, thumbR_cm: thRcm, fingersR: tipsRcm.filter((d) => d < 1).length,
+    palmR_grip_cm: dPalmR, palmR_anchor_cm: cm(palmRw.distanceTo(h.grip)), tipsR_cm: tipsRcm, thumbR_cm: thRcm, fingersR: tipsRcm.filter((d) => d < 1).length,
+    wantDir_realDir_deg: dirRdeg, wantPos_realPalm_cm: posRcm,
     supportKind: tSrc, target: target ? [+target.x.toFixed(3), +target.y.toFixed(3), +target.z.toFixed(3)] : null,
-    palmL_target_cm: target ? cm(palmLw.distanceTo(target)) : null,
+    palmL_target_cm: target ? cm(palmLw.distanceTo(target)) : null, palmL_surface_cm: cm(Math.max(0, meshDist(palmLw) - 0.0115)),
     palmL_bore_cm: cm(m.muzzle.y - palmLw.y), // (positivo = palma bajo el eje del cañón)
     tipsL_cm: tipsLcm, thumbL_cm: thLcm, fingersL: tipsLcm.filter((d) => d < 1).length,
     elbowL_deg: elbowL === null ? null : Math.round(elbowL),
@@ -189,26 +235,6 @@ for (const spec of SPECS) {
     }, { aim: pose === "ads", steps: STEPS });
     const mm = await page.evaluate(MEASURE, { W, H });
     if (DEBUG) {
-      const dbg = await page.evaluate(() => {
-        const g = window.__game, gun = g.gun, m = gun.model;
-        const V3 = gun.camera.position.constructor;
-        const pts = [];
-        m.group.traverse((o) => { if (!o.isMesh || !o.visible) return; const pos = o.geometry.attributes.position; if (!pos) return; const t = new V3(); for (let i = 0; i < pos.count; i += 2) { t.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const w = m.group.worldToLocal(t.clone()); pts.push(w); } });
-        const md = (w) => { let b = Infinity; for (const q of pts) { const d = w.distanceToSquared(q); if (d < b) b = d; } return Math.round(Math.sqrt(b) * 1000) / 10; };
-        const hb = (hand) => { let b = hand.fingers[0][0]; while (b && b.name !== "hand") b = b.parent; return b; };
-        const out = { n: pts.length, grip: md(m.handles.grip.clone()) };
-        for (const [k, hand] of [["r", gun.arms.rightHand], ["l", gun.arms.leftHand]]) {
-          out[k] = hand.fingers.map((ch) => {
-            const a = ch[1].getWorldPosition(new V3()), b = ch[2].getWorldPosition(new V3());
-            const d = b.clone().sub(a), len = d.length() || 0.02;
-            const tip = b.add(d.normalize().multiplyScalar(len * 0.79));
-            const w = m.group.worldToLocal(tip.clone());
-            return [md(w), +len.toFixed(3)];
-          });
-        }
-        return out;
-      });
-      console.log("  [dbg]", JSON.stringify(dbg));
       const fits = await page.evaluate(() => {
         const gun = window.__game.gun;
         const gf = gun.gripFits;
@@ -221,7 +247,7 @@ for (const spec of SPECS) {
     row.poses[pose] = mm;
     await mkdir(OUT, { recursive: true });
     await page.screenshot({ path: path.join(OUT, `${spec.type}_${slug}_${pose}.png`) });
-    console.log(`${spec.type} ${spec.name} [${pose}] palmaR ${mm?.palmR_grip_cm} cm dedosR ${mm?.fingersR}/4 | apoyo ${mm?.supportKind} palmaL ${mm?.palmL_target_cm ?? "—"} cm dedosL ${mm?.fingersL}/4 bajoCañón ${mm?.palmL_bore_cm} codo ${mm?.elbowL_deg ?? "—"}° spanR ${mm?.spanR_pct}%`);
+    console.log(`${spec.type} ${spec.name} [${pose}] palmaR↔sup ${mm?.palmR_grip_cm} cm dedosR ${mm?.fingersR}/4 dir ${mm?.wantDir_realDir_deg ?? "—"}° palma ${mm?.wantPos_realPalm_cm ?? "—"} cm | apoyo ${mm?.supportKind} palmaL ${mm?.palmL_target_cm ?? "—"} cm dedosL ${mm?.fingersL}/4 codo ${mm?.elbowL_deg ?? "—"}°`);
   }
   results.push(row);
 }

@@ -1049,31 +1049,51 @@ function colBottom(parts: AssembledPart[], x: number): number | null {
  */
 function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox: THREE.Box3 | null, muzzle: THREE.Vector3): SupportSegment | null {
   const roles = new Set<PartRole>(["front", "pump", "frame", "body", "receiver", "barrel", "slide"]);
-  const pts: THREE.Vector3[] = [], v = new THREE.Vector3();
+  const tris: THREE.Vector3[][] = [];
   for (const p of parts) {
     if (!roles.has(p.role)) continue;
     p.object.updateMatrixWorld(true);
     p.object.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
-      const pos = m.geometry.attributes.position; if (!pos) return;
-      const step = Math.max(1, Math.ceil(pos.count / 1800));
-      for (let i = 0; i < pos.count; i += step) pts.push(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).clone());
+      const pos = m.geometry.attributes.position, idx = m.geometry.index; if (!pos) return;
+      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld);
+      for (let t = 0, n = idx ? idx.count : pos.count; t + 2 < n; t += 3) tris.push([at(t), at(t + 1), at(t + 2)]);
     });
   }
-  if (pts.length < 6) return null;
-  const x1 = muzzle.x - 0.02;
-  let x0 = magBox ? magBox.max.x + 0.006 : grip.x + Math.min(0.06, Math.max(0.025, (x1 - grip.x) * 0.15));
+  if (tris.length < 2) return null;
+  const xMax = muzzle.x - 0.02;
+  // (91) Un cargador tubular o que llega muy adelante corre bajo el guardamanos: no marca dónde empieza
+  const boxMag = magBox && magBox.max.x - grip.x < 0.3 && magBox.max.x - magBox.min.x < 0.22 ? magBox : null;
+  let x0 = boxMag ? boxMag.max.x + 0.006 : magBox ? grip.x + Math.min(0.14, (xMax - grip.x) * 0.3) : grip.x + Math.min(0.06, Math.max(0.025, (xMax - grip.x) * 0.15));
   // Armas muy cortas o cargador adelantado: conserva un tramo útil sin inventar una línea fuera del arma.
-  if (x1 - x0 < 0.025) x0 = Math.min(x0, grip.x + Math.max(0.01, (x1 - grip.x) * 0.2));
-  if (!(x1 > x0 + 0.012) || ![x0, x1, muzzle.y].every(Number.isFinite)) return null;
+  if (xMax - x0 < 0.025) x0 = Math.min(x0, grip.x + Math.max(0.01, (xMax - grip.x) * 0.2));
+  if (!(xMax > x0 + 0.012) || ![x0, xMax, muzzle.y].every(Number.isFinite)) return null;
+  // Corte exacto por triángulos (los guardamanos rectos solo tienen vértices en sus extremos)
+  const cut = (x: number) => {
+    let top = -Infinity, bottom = Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const tr of tris) for (let e = 0; e < 3; e++) {
+      const a = tr[e], b = tr[(e + 1) % 3], da = a.x - x, db = b.x - x;
+      if ((da > 0) === (db > 0)) continue;
+      const k = da / (da - db), y = a.y + (b.y - a.y) * k, z = a.z + (b.z - a.z) * k;
+      top = Math.max(top, y); bottom = Math.min(bottom, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    }
+    return top > bottom && z1 > z0 ? { top, bottom, z0, z1 } : null;
+  };
+  // (91) El tramo acaba donde acaba el guardamanos: donde el arma deja de ser ancha (el cañón desnudo no se agarra).
+  const N = 48, dx = (xMax - x0) / N, cols = Array.from({ length: N + 1 }, (_, k) => cut(x0 + dx * k));
+  const widths = cols.slice(0, Math.max(3, Math.floor(N * 0.35))).filter((c) => !!c).map((c) => c!.z1 - c!.z0).sort((a, b) => a - b);
+  const ref = widths[widths.length >> 1] ?? 0, need = Math.min(0.042, Math.max(0.02, ref * 0.7));
+  let last = 0, gap = 0;
+  for (let k = 0; k <= N; k++) {
+    const c = cols[k];
+    if (c && c.z1 - c.z0 >= need) { last = k; gap = 0; } else if ((gap += dx) > 0.03) break;
+  }
+  const x1 = Math.max(Math.min(xMax, x0 + Math.max(0.1, dx * 4)), x0 + dx * last);
   const samples = Array.from({ length: 5 }, (_, i) => {
     const t = i / 4, x = x0 + (x1 - x0) * t;
-    let half = Math.min(0.025, Math.max(0.008, (x1 - x0) / 16));
-    let slice = pts.filter((p) => Math.abs(p.x - x) <= half);
-    while (slice.length < 6 && half < 0.05) { half += 0.008; slice = pts.filter((p) => Math.abs(p.x - x) <= half); }
-    if (slice.length < 6) slice = [...pts].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).slice(0, 12);
-    let top = -Infinity, bottom = Infinity, z0 = Infinity, z1 = -Infinity;
-    for (const p of slice) { top = Math.max(top, p.y); bottom = Math.min(bottom, p.y); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    let c = cut(x);
+    for (let d = 0.002; !c && d < 0.06; d += 0.002) c = cut(x - d) ?? cut(x + d);
+    let { top, bottom, z0, z1 } = c ?? { top: muzzle.y + 0.01, bottom: muzzle.y - 0.01, z0: muzzle.z - 0.01, z1: muzzle.z + 0.01 };
     // La boca marca el eje del cañón incluso en una malla degenerada: la palma debe poder quedar por debajo.
     bottom = Math.min(bottom, muzzle.y - 0.004); top = Math.max(top, bottom + 0.006);
     return { t, center: [x, (top + bottom) / 2, (z0 + z1) / 2] as [number, number, number], bottom, top,

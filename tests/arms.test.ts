@@ -27,6 +27,7 @@ import {
   aimConePenetration,
   reachBack,
   SUPPORT_REACH,
+  SUPPORT_REACH_ANCHOR,
   wristAngles,
   type Curl,
 } from "../src/game/arms";
@@ -436,5 +437,53 @@ describe("agarres por anclajes paramétricos (encargo 88)", () => {
       expect(at.z).toBeLessThan(r.z); expect(at.y).toBeLessThan(r.y);
       for (const q of supportHandPoints(p)) expect(q.y).toBeLessThan(slideTop);
     }
+  });
+});
+
+describe("apoyo 88b: la mano final rodea el guardamanos y no sale del segmento", () => {
+  const segment: SupportSegment = {
+    start: [0, -0.05, 0], end: [0.5, -0.05, 0], boreY: 0,
+    samples: Array.from({ length: 5 }, (_, i) => ({ t: i / 4, center: [i * 0.125, -0.025, 0], bottom: -0.05, top: 0, width: 0.04, height: 0.05 })),
+  };
+  const cases = [
+    { name: "fusil", type: "rifle", support: "front" as const, z: -0.68 },
+    { name: "escopeta de bombeo", type: "shotgun", support: "pump" as const, z: -0.65 },
+    { name: "francotirador", type: "sniper", support: "front" as const, z: -0.72 },
+  ];
+  for (const c of cases) it(`${c.name}: alcance < 1,5 cm, dedos cerrados y palma bajo la cara inferior`, () => {
+    // La bomba conserva el centro real de su corredera; las otras clases usan su parámetro de apoyo.
+    const t = c.support === "pump" ? 0.5 : supportParameter(c.type, c.support)!;
+    const { at, section: sc } = sampleSupportSegment(segment, t);
+    const s = measureGripSection(barPts(0.04, sc.height, sc.width, at[0], sc.center[1]), new THREE.Vector3(...at), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))!;
+    const frame = buildGripFrame(s, -1), fit = {
+      phal: [[0, 0, 0], [0.2, 0.1, 0], [1.1, 0.2, 0.1], [0.8, 0, 0]], thumbPhal: [0, 0, 0], thumbTurn: 0,
+    };
+    for (const sp of [0, 1]) {
+      const curl = supportGripCurl(fit, { fingers: CURL, thumb: 0.4 }, sp);
+      for (const a of curl.phal!) {
+        // (91) La base de los dedos apoya ya en la cara inferior: el suelo de la proximal baja de 1,0 a 0,3 (referencias del usuario).
+        expect(a![0], `${c.name}: falange proximal`).toBeGreaterThanOrEqual(0.3);
+        for (const x of a!) expect(x, `${c.name}: ningún dedo recto`).toBeGreaterThan(0);
+      }
+    }
+    const orient = Q_ADS.clone().multiply(frame.orient), pos = new THREE.Vector3(0.04, -0.1, c.z);
+    const translation = pos.clone().sub(frame.pos.clone().applyQuaternion(Q_ADS));
+    const p = { pos, orient, curl: supportGripCurl(fit, { fingers: CURL, thumb: 0.4 }, 0), support: true };
+    const rest = glbHandRestQ("../assets/equipo3d/brazo_v2_L.glb");
+    const sol = solveArmV2(ARM_V2.shoulderL, -1, p, ARM_V2.poleL, 0, rest);
+    const wristTarget = pos.clone().add(new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(orient));
+    expect(sol.wrist.distanceTo(wristTarget), `${c.name}: IK no recorta la muñeca`).toBeLessThan(0.001);
+    expect(sol.shoulder.distanceTo(sol.wrist)).toBeLessThanOrEqual(SUPPORT_REACH_ANCHOR + 0.001);
+    const actualQ = sol.W_f.clone().multiply(sol.handRel).multiply(rest.clone().invert());
+    const actualPalm = sol.wrist.clone().sub(new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(actualQ));
+    const anchorCam = new THREE.Vector3(...at).applyQuaternion(Q_ADS).add(translation);
+    expect(actualPalm.distanceTo(anchorCam), `${c.name}: palma final → punto del segmento`).toBeLessThan(0.015);
+    const inv = Q_ADS.clone().invert(), localPalm = actualPalm.clone().sub(translation).applyQuaternion(inv);
+    expect(localPalm.y).toBeLessThan(segment.boreY);
+    expect(at[1] - localPalm.y, `${c.name}: contacto con cara inferior`).toBeGreaterThan(0);
+    expect(at[1] - localPalm.y, `${c.name}: menos de 2 cm de la cara inferior`).toBeLessThan(0.02);
+    const localQ = inv.multiply(actualQ), fingers = new THREE.Vector3(0, 0, -1).applyQuaternion(localQ), back = new THREE.Vector3(0, 1, 0).applyQuaternion(localQ);
+    expect(fingers.z, `${c.name}: dedos al lado derecho`).toBeGreaterThan(0.85);
+    expect(-back.y, `${c.name}: palma hacia arriba`).toBeGreaterThan(0.85);
   });
 });

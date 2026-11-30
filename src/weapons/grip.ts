@@ -53,7 +53,7 @@ export function sampleSupportSegment(segment: SupportSegment, t: number): { at: 
 }
 
 /** Agarre a dos manos de armas cortas: la izquierda envuelve a la derecha, nunca por encima de la corredera. */
-export const HANDGUN_SUPPORT_OFFSET: SupportVec = [-0.018, -0.032, -0.028];
+export const HANDGUN_SUPPORT_OFFSET: SupportVec = [0.016, -0.02, -0.05];
 export function handgunSupportAnchor(right: SupportVec, slideTop: number): SupportVec {
   // 6,6 cm bajo el lomo: con la orientación de `gun.ts`, también la esquina superior de los dedos queda bajo la corredera.
   return [right[0] + HANDGUN_SUPPORT_OFFSET[0], Math.min(right[1] + HANDGUN_SUPPORT_OFFSET[1], slideTop - 0.066), right[2] + HANDGUN_SUPPORT_OFFSET[2]];

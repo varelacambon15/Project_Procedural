@@ -41,7 +41,7 @@ export interface Curl {
   phal?: (number[] | undefined)[];
   thumbPhal?: number[];
 }
-export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean }
+export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean }
 export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3; /** Factor de apuntado 0..1 (1 = ADS cerrado): los brazos v2 bajan y abren el hombro y sacan el codo hacia abajo. */ ads?: number }
 
 /** IK de dos huesos: devuelve la posición del codo. */
@@ -117,7 +117,7 @@ function convexHull(pts: [number, number][]): [number, number][] {
  * incluía el cajón entero y la sección salía de 20 cm. Devuelve null si la rodaja casi no tiene malla (la mano
  * usará su estilo de siempre).
  */
-export function measureGripSection(pts: readonly THREE.Vector3[], anchor: THREE.Vector3, axis: THREE.Vector3, palmHint: THREE.Vector3, half = 0.015, radius = 0.06): GripSection | null {
+export function measureGripSection(pts: readonly THREE.Vector3[], anchor: THREE.Vector3, axis: THREE.Vector3, palmHint: THREE.Vector3, half = 0.015, radius = 0.06, boundsCenter = false): GripSection | null {
   const ax = axis.clone().normalize();
   const slice: THREE.Vector3[] = [];
   for (const p of pts) {
@@ -128,7 +128,7 @@ export function measureGripSection(pts: readonly THREE.Vector3[], anchor: THREE.
     slice.push(p);
   }
   if (slice.length < 6) return null;
-  const center = slice.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(slice.length);
+  let center = slice.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(slice.length);
   // PCA 2D en el plano perpendicular al eje: el eje principal es el de mayor ancho
   let minor = new THREE.Vector3().crossVectors(ax, Y);
   if (minor.lengthSq() < 1e-8) minor = new THREE.Vector3(1, 0, 0).cross(ax);
@@ -143,6 +143,16 @@ export function measureGripSection(pts: readonly THREE.Vector3[], anchor: THREE.
   const n = slice.length;
   major.applyAxisAngle(ax, 0.5 * Math.atan2(2 * sxy / n, (sxx - syy) / n)).normalize();
   minor.crossVectors(ax, major).normalize();
+  if (boundsCenter) {
+    // En la empuñadura (90) manda el centro geométrico de la rodaja, no la densidad de triángulos: una pieza anexa
+    // muy teselada no desplaza la palma fuera de la empuñadura.
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, a0 = Infinity, a1 = -Infinity;
+    for (const p of slice) {
+      const d = p.clone().sub(center), u = d.dot(major), v = d.dot(minor), a = d.dot(ax);
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); a0 = Math.min(a0, a); a1 = Math.max(a1, a);
+    }
+    center = center.clone().addScaledVector(major, (u0 + u1) / 2).addScaledVector(minor, (v0 + v1) / 2).addScaledVector(ax, (a0 + a1) / 2);
+  }
   const hull: [number, number][] = [];
   let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
   for (const p of slice) {
@@ -232,6 +242,47 @@ export function buildGripFrame(s: GripSection, side: 1 | -1, palmHalf = PALM_HAL
   };
 }
 
+/** Mano de disparo asentada en su empuñadura (91): la base de los dedos dobla justo en la cara delantera y la horquilla
+ *  del pulgar queda detrás; centrada en la sección iba ~3 cm adelantada y la espalda de la empuñadura se veía vacía. */
+export function seatGripHand(s: GripSection, frame: { pos: THREE.Vector3; orient: THREE.Quaternion }) {
+  const a = new THREE.Vector3(0, 0, -1).applyQuaternion(frame.orient);
+  let front = -Infinity, back = Infinity;
+  for (const [u, v] of s.hull) {
+    const d = new THREE.Vector3().addScaledVector(s.major, u).addScaledVector(s.minor, v).dot(a);
+    front = Math.max(front, d); back = Math.min(back, d);
+  }
+  // (cachas finas de revólver: retrocede menos, o el índice no llega al gatillo)
+  const want = front - Math.min(SEAT_BACK, 0.012 + 0.6 * (front - back)), now = frame.pos.clone().sub(s.center).dot(a);
+  if (want < now) frame.pos.addScaledVector(a, Math.max(-0.045, want - now));
+}
+/** Retroceso del centro de la palma respecto a la cara delantera de la empuñadura (m). */
+const SEAT_BACK = 0.048;
+
+/** Del centro de la palma a la base de los dedos (m): eje sobre el que bascula la mano de apoyo. */
+const SUPPORT_KNUCKLE = 0.035;
+/** Mano de apoyo bajo un guardamanos horizontal (91, referencias del usuario): la palma abraza la esquina inferior
+ *  IZQUIERDA (`roll`: 0 = palma justo debajo, π/2 = en el costado izquierdo) y la mano va en diagonal hacia la boca
+ *  (`yaw`: 0 = perpendicular al arma, π/2 = dedos hacia delante), con los dedos cerrando por debajo hacia la derecha y
+ *  el pulgar por el costado izquierdo. Espacio del arma: +X boca, +Y arriba, +Z derecha. */
+export function buildSupportFrame(s: GripSection, roll: number, yaw: number, pitch = 0, palmHalf = PALM_HALF): { pos: THREE.Vector3; orient: THREE.Quaternion } {
+  const y = new THREE.Vector3(0, -Math.cos(roll), -Math.sin(roll));           // dorso: hacia abajo y a la izquierda
+  const across = new THREE.Vector3(0, -Math.sin(roll), Math.cos(roll));       // por debajo, de izquierda a derecha
+  const fwd = new THREE.Vector3(1, 0, 0);
+  const fingers = across.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(fwd, Math.sin(yaw));
+  const z = fingers.clone().negate(), x = new THREE.Vector3().crossVectors(y, z);
+  // Plano de apoyo de la palma: el punto más saliente de la sección en la dirección del dorso (nunca entra en la malla)
+  let proj = -Infinity, lo = Infinity, hi = -Infinity;
+  const pts = s.hull.map(([u, v]) => new THREE.Vector3().addScaledVector(s.major, u).addScaledVector(s.minor, v));
+  for (const p of pts) proj = Math.max(proj, p.dot(y));
+  for (const p of pts) if (p.dot(y) >= proj - 0.006) { const a = p.dot(across); lo = Math.min(lo, a); hi = Math.max(hi, a); }
+  // La base de los dedos es la que apoya; `pitch` baja la muñeca (la mano sube hacia los nudillos) sin despegarlos
+  const base = s.center.clone().addScaledVector(y, proj + palmHalf + PALM_GAP).addScaledVector(across, (lo + hi) / 2);
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), pitch);
+  x.applyQuaternion(q); y.applyQuaternion(q); z.applyQuaternion(q);
+  const pos = base.addScaledVector(fingers, SUPPORT_KNUCKLE).addScaledVector(z, SUPPORT_KNUCKLE);
+  return { pos, orient: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)) };
+}
+
 /** Cierre ajustado por geometría: ángulos por falange de los cuatro dedos y del pulgar (encargo 68). */
 export interface GripFit {
   /** Ángulos (rad, positivo = hacia la palma) por falange de índice…meñique; `undefined` = no se tocó el dedo. */
@@ -246,7 +297,7 @@ export interface GripFit {
  *  (89: suelos más altos —el ajuste llega a menudo saturado y la mano se veía medio abierta—; `loose` solo afloja
  *  al esprintar.) */
 export function supportGripCurl(fit: GripFit, style: Curl, sp: number): Curl {
-  const loose = 1 - 0.12 * sp, floor = [1.3, 0.9, 0.6];
+  const loose = 1 - 0.12 * sp, floor = [0.35, 0.45, 0.3];
   return {
     fingers: style.fingers, thumb: style.thumb,
     phal: fit.phal.map((a) => a?.map((x, k) => Math.max(x * loose, floor[k] ?? 0))),
@@ -324,6 +375,7 @@ const watchFace = new THREE.MeshStandardMaterial({ color: 0x101214, emissive: 0x
 const patchMat = new THREE.MeshStandardMaterial({ map: pixTex(8, 8, (g) => { g.fillStyle = "#2b3038"; g.fillRect(0, 0, 8, 8); g.fillStyle = "#e07a2a"; g.fillRect(1, 1, 6, 1); g.fillRect(1, 3, 4, 1); g.fillRect(1, 5, 5, 1); g.strokeStyle = "#1a1d22"; g.strokeRect(0.5, 0.5, 7, 7); }), roughness: 0.9 });
 
 const Y = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
 const cyl = (rTop: number, rBot: number, mat: THREE.Material, seg = 10) => new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 1, seg, 1), mat);
 
 /** Tramo de brazo: un grupo orientado de A a B; el cuerpo se escala al largo y los adornos van en metros. */
@@ -835,19 +887,50 @@ export function wristAngles(rel: THREE.Quaternion): { flex: number; dev: number;
   return { flex: theta * swing.x / len, dev: theta * swing.z / len, twist };
 }
 
-/** Limita la muñeca a sus ángulos (la flexión/desviación que sobra se queda fuera; el giro no se toca). */
+/** Limita una muñeca a sus ángulos (la flexión/desviación que sobra se queda fuera; el giro no se toca). */
 export function clampWrist(rel: THREE.Quaternion): THREE.Quaternion {
+  return clampWristTo(rel, WRIST_FLEX, WRIST_DEV);
+}
+
+/** Lo mismo con topes propios (encargo 90: el antebrazo de una mano anclada se recorta con los de siempre). */
+export function clampWristTo(rel: THREE.Quaternion, flexMax: number, devMax: number): THREE.Quaternion {
   const { flex, dev, twist } = wristAngles(rel);
-  const f = THREE.MathUtils.clamp(flex, -WRIST_FLEX, WRIST_FLEX);
-  const d = THREE.MathUtils.clamp(dev, -WRIST_DEV, WRIST_DEV);
+  const f = THREE.MathUtils.clamp(flex, -flexMax, flexMax);
+  const d = THREE.MathUtils.clamp(dev, -devMax, devMax);
   const len = Math.hypot(f, d);
   const swing = len < 1e-9 ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(f / len, 0, d / len), len);
   return new THREE.Quaternion().setFromAxisAngle(Y, twist).multiply(swing);
 }
 
+/** Flexión que puede llegar a pasar la muñeca de una mano anclada cuando la zona próxima de la cámara se lo exige (encargo 90). */
+export const WRIST_FLEX_RELAX = THREE.MathUtils.degToRad(75);
+
 /** Marco del hueso: +Y a lo largo del hueso (hacia el hijo) y +X = eje de codo (normal al plano de flexión). */
 function boneFrame(bend: THREE.Vector3, along: THREE.Vector3): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bend, along, new THREE.Vector3().crossVectors(bend, along)));
+}
+
+/** Marco de un antebrazo que apunta a `f` con cualquier eje de codo perpendicular (los ángulos de muñeca no dependen del giro sobre su eje). */
+function forearmFrame(f: THREE.Vector3): THREE.Quaternion {
+  const u = f.clone().normalize();
+  let bend = new THREE.Vector3().crossVectors(Math.abs(u.y) < 0.9 ? Y : X_AXIS, u);
+  if (bend.lengthSq() < 1e-8) bend.crossVectors(X_AXIS, u);
+  return boneFrame(bend.normalize(), u);
+}
+
+/**
+ * Dirección del antebrazo (codo→muñeca) más cercana a `f` cuya muñeca respecto a la mano cabe en sus límites: se recorta
+ * el ANTEBRAZO, no la mano (encargo 90). `W_h` es el marco pedido para el hueso `hand`; la muñeca de la dirección
+ * devuelta es la de `f` con flexión/desviación recortadas (el giro no se toca).
+ */
+export function forearmWithinWrist(f: THREE.Vector3, W_h: THREE.Quaternion, flexMax = WRIST_FLEX, devMax = WRIST_DEV): THREE.Vector3 {
+  const rel = forearmFrame(f).invert().multiply(W_h);
+  return Y.clone().applyQuaternion(W_h.clone().multiply(clampWristTo(rel, flexMax, devMax).invert()));
+}
+
+/** Ángulos de muñeca de un antebrazo que apunta a `f` respecto a la mano `W_h` (solo dependen de hacia dónde apunta). */
+export function forearmWristAngles(f: THREE.Vector3, W_h: THREE.Quaternion): { flex: number; dev: number; twist: number } {
+  return wristAngles(forearmFrame(f).invert().multiply(W_h));
 }
 
 const ARM_V2_URL = { right: "./equipo3d/brazo_v2_R.glb", left: "./equipo3d/brazo_v2_L.glb" } as const;
@@ -1045,6 +1128,8 @@ class ArmV2 {
   private readonly twistRestP = new THREE.Vector3();
   private readonly handRestP = new THREE.Vector3();
   private first = true;
+  /** Mezcla temporal entre el IK de siempre y la mano anclada (90): entrar en una recarga/gesto no da un salto. */
+  private anchorBlend = 0;
   /** (encargo 68e) Retirada condicional de la mano de apoyo al apuntar, suavizada (solo lado izquierdo). */
   private withdraw = 0;
   constructor(parent: THREE.Object3D, readonly side: 1 | -1, tpl: THREE.Group) {
@@ -1092,8 +1177,17 @@ class ArmV2 {
       if (this.withdraw > 1e-4) pose = { ...p, pos: p.pos.clone().add(new THREE.Vector3(0, -this.withdraw, 0)) };
       else this.withdraw = 0;
     }
-    // Posiciones y marcos del brazo (IK real, límite de muñeca, hombro/polo de ADS y zona próxima): `solveArmV2`
-    const s = solveArmV2(shoulder, this.side, pose, pole, ads, this.handRestQ);
+    // Posiciones y marcos del brazo (IK real, límite de muñeca, hombro/polo de ADS y zona próxima): `solveArmV2`.
+    // El anclaje entra y sale mezclado; ya asentado, la mano anclada conserva exactamente el marco pedido.
+    const anchorTarget = pose.anchored ? 1 : 0;
+    this.anchorBlend += (anchorTarget - this.anchorBlend) * kw;
+    if (Math.abs(this.anchorBlend - anchorTarget) < 1e-4) this.anchorBlend = anchorTarget;
+    let s: ArmV2Sol;
+    if (this.anchorBlend === 0) s = solveArmV2(shoulder, this.side, { ...pose, anchored: false }, pole, ads, this.handRestQ);
+    else if (this.anchorBlend === 1) s = solveArmV2Anchored(shoulder, this.side, pose, pole, ads, this.handRestQ);
+    else s = blendArmV2(
+      solveArmV2(shoulder, this.side, { ...pose, anchored: false }, pole, ads, this.handRestQ),
+      solveArmV2Anchored(shoulder, this.side, pose, pole, ads, this.handRestQ), this.anchorBlend);
     // Muñeca dentro de sus límites; el giro de la mano sobre el eje del antebrazo se reparte 50/50 con `fore_twist`
     const half = new THREE.Quaternion().setFromAxisAngle(Y, s.ang.twist / 2);
     const twistWorld = s.W_f.clone().multiply(this.twistRestQ).multiply(half);
@@ -1101,7 +1195,7 @@ class ArmV2 {
     this.b.upper.quaternion.copy(this.rootRestQ).invert().multiply(s.W_u);
     this.b.fore.quaternion.copy(s.W_u).invert().multiply(s.W_f);
     this.b.fore_twist.quaternion.copy(this.twistRestQ).multiply(half);
-    this.b.hand.quaternion.copy(twistWorld).invert().multiply(s.W_f.clone().multiply(clampWrist(s.rel)));
+    this.b.hand.quaternion.copy(twistWorld).invert().multiply(s.W_f.clone().multiply(s.handRel));
     // Estiramiento ≤ 4 %: las articulaciones se separan lo justo (los huesos no pasan de un 4 %)
     this.b.fore.position.copy(this.foreRestP).multiplyScalar(s.stretch);
     this.b.fore_twist.position.copy(this.twistRestP).multiplyScalar(s.stretch);
@@ -1113,7 +1207,7 @@ class ArmV2 {
 
 /** Solución de un brazo v2 para una mano, en el espacio de la cámara. */
 export interface ArmV2Sol {
-  /** Hombro (el de reposo, desplazado por el factor de apuntado). */
+  /** Hombro (el de reposo, desplazado por el factor de apuntado; en la mano anclada, el que conserva el largo del brazo). */
   shoulder: THREE.Vector3;
   /** Muñeca alcanzada y codo. */
   wrist: THREE.Vector3; elbow: THREE.Vector3; stretch: number;
@@ -1121,6 +1215,9 @@ export interface ArmV2Sol {
   W_f: THREE.Quaternion; W_u: THREE.Quaternion;
   /** Mano respecto al antebrazo y sus ángulos (flexión, desviación, giro). */
   rel: THREE.Quaternion; ang: { flex: number; dev: number; twist: number };
+  /** Mano respecto al antebrazo TAL COMO SE APLICA al hueso: recortada a los límites en el camino de siempre (cede la
+   *  mano), exacta en la mano anclada (cede el antebrazo, encargo 90). */
+  handRel: THREE.Quaternion;
 }
 
 /**
@@ -1128,9 +1225,10 @@ export interface ArmV2Sol {
  * sobre el eje hombro-muñeca) y, con el factor de apuntado `ads` (0..1), el hombro baja y se abre y el polo del codo
  * pasa al espacio de la cámara. Si el antebrazo cruza la zona próxima de la cámara dentro del encuadre, el codo se
  * adelanta hasta `ARM_CLEAR_Z` (encargo 68d: nada del brazo a menos de near + 3 cm). `handRestQ` es el marco del hueso
- * `hand` en reposo (leído del GLB).
+ * `hand` en reposo (leído del GLB). Con `p.anchored` (encargo 90) manda `solveArmV2Anchored`: la mano exacta.
  */
 export function solveArmV2(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose, pole: THREE.Vector3, ads: number, handRestQ: THREE.Quaternion): ArmV2Sol {
+  if (p.anchored) return solveArmV2Anchored(shoulderIn, side, p, pole, ads, handRestQ);
   const qHand = p.orient; // la orientación de la mano la dicta el agarre actual (GRIPS/handBasis)
   const a = THREE.MathUtils.clamp(ads, 0, 1), sx = -side; // (sx = 1 en la izquierda: los datos de ADS son los del hombro izquierdo; el derecho va en espejo)
   const shoulder = shoulderIn.clone().addScaledVector(ARM_V2.adsShoulderL, a * sx);
@@ -1228,7 +1326,158 @@ export function solveArmV2(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose,
     }
   }
   clearNear(); // (el giro del codo por la muñeca pudo devolverlo detrás de la cámara: la zona próxima manda)
-  return { shoulder, wrist: sol.wrist, elbow: sol.elbow, stretch: sol.stretch, ...fr };
+  return { shoulder, wrist: sol.wrist, elbow: sol.elbow, stretch: sol.stretch, ...fr, handRel: clampWrist(fr.rel) };
+}
+
+/** Radio del brazo superior (m): la manga es más ancha cerca del hombro; cuenta en la prueba de encuadre de su corte. */
+export const SLEEVE_R = 0.06;
+/** Lo que sobresale el borde cortado de la manga tras el hueso `root` (m, medido en el GLB: la manga nace 3 cm tras el hombro). */
+export const SLEEVE_OVERHANG = 0.03;
+
+/**
+ * True si el brazo superior `elbow`→`shoulder` no enseña su extremo cortado: nada de él en la zona próxima de la cámara
+ * dentro del encuadre (donde la manga se ve gigante) y el corte tras la cámara o fuera de cuadro con margen (el
+ * encuadre más ancho de las pruebas, 2,4). Es la misma regla de `forearmNearView` aplicada al brazo superior.
+ */
+export function upperArmHidden(elbow: THREE.Vector3, shoulder: THREE.Vector3): boolean {
+  const tan = Math.tan(THREE.MathUtils.degToRad(VM_FOV / 2));
+  const aspect = 2.4;
+  for (let i = 0; i <= 8; i++) {
+    const q = elbow.clone().lerp(shoulder, i / 8);
+    const d = VM_BACK - q.z;
+    if (d < 0.02) break; // (a partir de aquí el brazo va por detrás de la cámara)
+    if (d > ARM_CLEAR_DEPTH) continue;
+    if (Math.abs(q.x) <= d * tan * aspect + SLEEVE_R && Math.abs(q.y) <= d * tan + SLEEVE_R) return false;
+  }
+  const end = shoulder.clone().addScaledVector(shoulder.clone().sub(elbow).normalize(), SLEEVE_OVERHANG);
+  const d = VM_BACK - end.z;
+  if (d < 0.02) return true;
+  return Math.abs(end.x) > d * tan * aspect + SLEEVE_R * 1.5 || Math.abs(end.y) > d * tan + SLEEVE_R * 1.5;
+}
+
+/**
+ * Dirección del hombro desde el codo para una mano anclada (encargo 90): hacia el hombro nominal; si desde ahí se vería
+ * el corte de la manga, se va bajando hacia la vertical (lo mínimo, y sin saltos) hasta que quede fuera del encuadre.
+ */
+export function anchoredShoulderDir(elbow: THREE.Vector3, nominal: THREE.Vector3): THREE.Vector3 {
+  const dir0 = nominal.clone().sub(elbow);
+  if (dir0.lengthSq() < 1e-6) dir0.set(0, -1, 0);
+  dir0.normalize();
+  const down = new THREE.Vector3(0, -1, 0);
+  const ok = (dir: THREE.Vector3) => upperArmHidden(elbow, elbow.clone().addScaledVector(dir, ARM_V2_LENGTHS.upper));
+  if (ok(dir0)) return dir0;
+  const c = THREE.MathUtils.clamp(dir0.dot(down), -1, 1);
+  const perp = down.clone().addScaledVector(dir0, -c);
+  if (perp.lengthSq() < 1e-8) return ok(down) ? down : dir0.clone().negate(); // (el nominal ya es la vertical)
+  perp.normalize();
+  const th = Math.acos(c);
+  const at = (t: number) => dir0.clone().multiplyScalar(Math.cos(th * t)).addScaledVector(perp, Math.sin(th * t)).normalize();
+  if (!ok(at(1))) return down;
+  let lo = 0, hi = 1; // (mínimo descenso que esconde el corte, por bisección)
+  for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (ok(at(m))) hi = m; else lo = m; }
+  return at(hi);
+}
+
+/**
+ * Brazo de una mano ANCLADA al arma (encargo 90): la posición y la orientación de la mano son exactas (la muñeca, donde
+ * la pose la pone; el hueso `hand`, con el marco pedido). Lo que cede es el antebrazo: su dirección es la del IK de
+ * siempre (hombro nominal, acercado si el ancla queda lejos, polo de siempre) recortada a los límites de muñeca
+ * RESPECTO A LA MANO con `forearmWithinWrist`; el codo queda a un antebrazo de la muñeca y el hombro a un brazo del
+ * codo, en dirección al nominal (`anchoredShoulderDir`: el corte de la manga nunca a la vista). Zona próxima: si ese
+ * antebrazo cruzara delante de la cámara, la dirección se lleva al conjunto {z ≥ lo que deja el codo en
+ * `ARM_CLEAR_Z`} ∩ {muñeca dentro de límites} por proyecciones alternas; si no se cortan, manda la zona próxima y la
+ * muñeca pasa de su límite lo mínimo (hasta `WRIST_FLEX_RELAX` y lo que haga falta): la mano nunca sale de su agarre.
+ */
+export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: HandPose, pole: THREE.Vector3, ads: number, handRestQ: THREE.Quaternion): ArmV2Sol {
+  const qHand = p.orient;
+  const a = THREE.MathUtils.clamp(ads, 0, 1), sx = -side;
+  const shoulder0 = shoulderIn.clone().addScaledVector(ARM_V2.adsShoulderL, a * sx);
+  const wrist = p.pos.clone().add(new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(qHand));
+  const W_hDes = qHand.clone().multiply(handRestQ);
+  const anchoredSupport = side < 0 && p.support === true;
+  // Punto de partida: el hombro nominal, acercado por la línea hombro→muñeca hasta un brazo doblado (regla del 89 para
+  // el apoyo; en la mano anclada, para las dos: con el hombro libre ya no hace falta estirar el brazo)
+  const shIK = shoulder0.clone();
+  const toWrist = wrist.clone().sub(shIK), d = toWrist.length();
+  if (d > SUPPORT_REACH_ANCHOR) shIK.addScaledVector(toWrist.divideScalar(d), d - SUPPORT_REACH_ANCHOR);
+  const poleDir = anchoredSupport ? ARM_V2.poleSupportL.clone() : pole.clone().normalize().applyQuaternion(qHand);
+  if (a > 0 && !anchoredSupport) poleDir.lerp(new THREE.Vector3(ARM_V2.poleAdsL.x * sx, ARM_V2.poleAdsL.y, ARM_V2.poleAdsL.z), a).normalize();
+  if (poleDir.y > -0.2) poleDir.y = -0.2;
+  poleDir.normalize();
+  const ik = solveTwoBone(shIK, wrist, ARM_V2_LENGTHS.upper, ARM_V2_LENGTHS.fore, poleDir);
+  const fIk = wrist.clone().sub(ik);
+  if (fIk.lengthSq() < 1e-8) fIk.set(0, 1, 0); else fIk.normalize();
+  // El antebrazo cede: su dirección, recortada a los límites de muñeca respecto a la mano
+  let f = forearmWithinWrist(fIk, W_hDes);
+  if (wrist.z < ARM_CLEAR_Z) {
+    const fz = (wrist.z - ARM_CLEAR_Z) / ARM_V2_LENGTHS.fore; // (codo con z ≤ ARM_CLEAR_Z ⇔ f.z ≥ fz)
+    // (90c) Solo se toca si ese antebrazo SE VE de cerca: uno que sale del encuadre por abajo o por el lado puede venir
+    // hacia atrás con la muñeca natural. Antes se aplastaba siempre contra el plano y la muñeca se doblaba ~90°.
+    const seen = (d: THREE.Vector3) => forearmNearView(wrist.clone().addScaledVector(d, -ARM_V2_LENGTHS.fore), wrist);
+    if (f.z < fz && seen(f)) {
+      const free = f;
+      let v = f;
+      for (let i = 0; i < 16; i++) { v = forearmWithinWrist(capProjection(v, fz), W_hDes); } // (proyecciones alternas: zona próxima ∩ muñeca)
+      f = capProjection(v, fz); // (la zona próxima manda: si no se cortan, la muñeca pasa de su límite lo mínimo)
+      // El giro MÍNIMO desde el natural que lo saca de la vista (bisección: sin saltos)
+      const c = THREE.MathUtils.clamp(free.dot(f), -1, 1), th = Math.acos(c);
+      if (th > 1e-3) {
+        const perp = f.clone().addScaledVector(free, -c).normalize();
+        const at = (k: number) => free.clone().multiplyScalar(Math.cos(th * k)).addScaledVector(perp, Math.sin(th * k)).normalize();
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (seen(at(m))) lo = m; else hi = m; }
+        f = at(hi);
+      }
+    }
+  }
+  const elbow = wrist.clone().addScaledVector(f, -ARM_V2_LENGTHS.fore);
+  const dir = anchoredShoulderDir(elbow, shIK);
+  const shoulder = elbow.clone().addScaledVector(dir, ARM_V2_LENGTHS.upper);
+  const u = dir.clone().negate();
+  let bend = new THREE.Vector3().crossVectors(u, f);
+  if (bend.lengthSq() < 1e-6) bend.crossVectors(poleDir, f);
+  if (bend.lengthSq() < 1e-6) bend.set(1, 0, 0);
+  bend.normalize();
+  const W_f = boneFrame(bend, f), W_u = boneFrame(bend, u);
+  const rel = W_f.clone().invert().multiply(W_hDes);
+  return { shoulder, wrist, elbow, stretch: 1, W_f, W_u, rel, ang: wristAngles(rel), handRel: rel };
+}
+
+/** Punto más cercano a `v` (unitario) en el casquete esférico {z ≥ fz}. */
+function capProjection(v: THREE.Vector3, fz: number): THREE.Vector3 {
+  if (v.z >= fz) return v.clone();
+  const b = Math.hypot(v.x, v.y);
+  const h = b < 1e-6 ? X_AXIS.clone() : new THREE.Vector3(v.x / b, v.y / b, 0);
+  const s = Math.sqrt(Math.max(0, 1 - fz * fz));
+  return new THREE.Vector3(h.x * s, h.y * s, fz);
+}
+
+/**
+ * Mezcla de dos soluciones del mismo brazo (mano anclada ↔ camino de siempre, encargo 90): posiciones interpoladas y
+ * marcos reconstruidos desde ellas (la cadena de huesos es coherente en todo el tramo), la mano con la rotación
+ * interpolada respecto al antebrazo. Sin saltos al pasar de una a otra.
+ */
+export function blendArmV2(sN: ArmV2Sol, sA: ArmV2Sol, w: number): ArmV2Sol {
+  if (w <= 0) return sN;
+  if (w >= 1) return sA;
+  const t = THREE.MathUtils.clamp(w, 0, 1);
+  const shoulder = sN.shoulder.clone().lerp(sA.shoulder, t), elbow = sN.elbow.clone().lerp(sA.elbow, t), wrist = sN.wrist.clone().lerp(sA.wrist, t);
+  const handWorld = sN.W_f.clone().multiply(sN.handRel).slerp(sA.W_f.clone().multiply(sA.handRel), t);
+  return armV2FromPoints(shoulder, elbow, wrist, handWorld, THREE.MathUtils.lerp(sN.stretch, sA.stretch, t), sA.W_f);
+}
+
+/** Solución coherente para una cadena de huesos dada (hombro, codo, muñeca) y el marco pedido para el hueso `hand`. */
+function armV2FromPoints(shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3, handWorld: THREE.Quaternion, stretch: number, ref: THREE.Quaternion): ArmV2Sol {
+  const u = elbow.clone().sub(shoulder), f = wrist.clone().sub(elbow);
+  if (u.lengthSq() < 1e-8) u.copy(Y).negate(); else u.normalize();
+  if (f.lengthSq() < 1e-8) f.copy(Y); else f.normalize();
+  let bend = new THREE.Vector3().crossVectors(u, f);
+  if (bend.lengthSq() < 1e-6) bend = new THREE.Vector3(0, 1, 0).applyQuaternion(ref).cross(f);
+  if (bend.lengthSq() < 1e-6) bend.set(1, 0, 0);
+  bend.normalize();
+  const W_f = boneFrame(bend, f), W_u = boneFrame(bend, u);
+  const rel = W_f.clone().invert().multiply(handWorld);
+  return { shoulder, wrist, elbow, stretch, W_f, W_u, rel, ang: wristAngles(rel), handRel: rel };
 }
 
 /**
