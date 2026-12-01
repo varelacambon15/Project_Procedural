@@ -15,7 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { gripTraits, type Support } from "./grip";
+import { ensureGrip, gripTraits, type Support, type SupportSegment } from "./grip";
 import { isModule } from "./modules";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
@@ -35,7 +35,7 @@ function markMesh(stamps: Stamp[], name: string): THREE.Mesh {
   m.name = name; // applyFinish necesita el nombre para escoger el material del acabado común
   return m;
 }
-import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX } from "./procparts";
+import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX, type ProcStock } from "./procparts";
 
 /** Detalla el guardamanos liso del kit (se leía como una cuña sin terminar). Trabaja en coordenadas de la pieza. */
 function dressHandguard(node: THREE.Object3D) {
@@ -95,7 +95,9 @@ export interface AssembledWeapon {
    *  pozo del cargador y palanca de carga. Los usan los brazos (IK) y las animaciones de recarga. */
   handles: { grip: THREE.Vector3; support: THREE.Vector3; magwell: THREE.Vector3; charge: THREE.Vector3;
     /** Punto de la mano de apoyo para cada soporte del perfil de agarre (05-E); null si el arma no lo tiene. */
-    anchors: Record<Support, THREE.Vector3 | null> };
+    anchors: Record<Support, THREE.Vector3 | null>;
+    /** Cara inferior del guardamanos y cinco secciones para el agarre paramétrico (88). */
+    supportSegment: SupportSegment | null };
   /** Monturas de las 4 ranuras de accesorio (coordenadas del grupo, ya centrado); null si el arma no tiene esa zona. */
   mounts: WeaponMounts;
 }
@@ -168,6 +170,38 @@ export class WeaponAssembler {
       c.name = m.name; c.castShadow = true; c.receiveShadow = true;
       g.add(c);
     });
+    return g;
+  }
+
+  /**
+   * Pieza de accesorio propia (77a, GLB en assets/weapons/misc/acc): origen en su punto de montaje, con el acabado
+   * común y conservando la jerarquía de nodos (los pivotes mov_* se despliegan después). Null si la pieza no existe
+   * o le falta su GLB: en ese caso el taller no la ofrece y nunca se monta una pieza invisible.
+   */
+  private async accGlb(id: string): Promise<THREE.Group | null> {
+    const def = accessory(id);
+    if (!def?.glb) return null;
+    const key = "acc-glb:" + def.glb;
+    if (!this.cache.has(key)) {
+      // Si el archivo falta o no carga, la pieza no se monta (nunca invisible) y el arma se construye sin ella
+      this.cache.set(key, this.fetchModel(this.baseUrl + "weapons/misc/acc/" + def.glb).catch(() => null as unknown as THREE.Group));
+    }
+    const scene = await this.cache.get(key)!;
+    if (!scene) return null;
+    const clone = scene.clone(true);
+    clone.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true;
+      m.material = Array.isArray(m.material) ? m.material.map(finish) : finish(m.material);
+    });
+    return clone;
+  }
+
+  /** Bípode plegable propio con las patas desplegadas (−90° sobre la Z local de cada pivote mov_pata_*). */
+  private async bipodNode(id: string): Promise<THREE.Group | null> {
+    const g = await this.accGlb(id);
+    if (g) for (const n of ["mov_pata_L", "mov_pata_R"]) { const p = g.getObjectByName(n); if (p) p.rotation.z -= Math.PI / 2; }
     return g;
   }
 
@@ -250,6 +284,14 @@ export class WeaponAssembler {
       if (spec.tweaks?.pfront) add(buildFront(spec.tweaks.pfront).group, "front", { id: `proc-front-${spec.tweaks.pfront.kind}`, label: "Handguard", pack: "proc" } as AssetEntry, [1.1, 0.2, 0]);
       const kd = spec.tweaks?.device ? this.gen.kit.byId.get(spec.tweaks.device.id) : null;
       if (kd && spec.tweaks?.device) { const dev = await this.kitNode(kd); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(spec.tweaks.device.at[0], spec.tweaks.device.at[1] + 0.002, 0); add(dev, "device", { id: kd.id, label: kitLabel(kd.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
+      else if (spec.tweaks?.device?.id.startsWith("acc:")) {
+        // Bípode propio (77b): en el primer socket Device libre del árbol (sin contar la pieza de dispositivo del kit, si la hubiera)
+        const dev = await this.bipodNode(spec.tweaks.device.id);
+        const free = kitPlacements(this.gen.kit, { ...spec, parts: spec.parts.filter((p) => p.role !== "device") });
+        const host = free.placements.find((pl) => pl.part.sockets.Device?.length);
+        const s = host?.part.sockets.Device![0];
+        if (dev && host && s) { dev.position.set(host.pos[0] + s[0] * host.stretch, host.pos[1] + s[1] + 0.002, host.pos[2] + s[2]); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+      }
       if (mz) { muzzle = v3(mz); muzzleDiameter = spec.type === "shotgun" ? 0.026 : spec.type === "pistol" ? 0.014 : 0.018; }
       if (opticAt) mounts.optic = v3(opticAt); // socket de la mira del kit (con o sin óptica montada)
       // Sin dispositivo montado: la montura es el primer socket Device libre (del guardamanos o del cajón)
@@ -268,9 +310,17 @@ export class WeaponAssembler {
       muzzle = built.muzzle.clone(); muzzleDiameter = spec.tweaks.long.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
       sightKit = built.sightY; // (sus miras propias quedan muy cerca del ojo: estas armas apuntan con zoom)
+      // Bípode propio (77b): bajo el guardamanos, en su cara inferior, hacia su punta
+      if (spec.tweaks.device?.id.startsWith("acc:")) {
+        const dev = await this.bipodNode(spec.tweaks.device.id);
+        const fr = built.parts.find((p) => p.role === "front") ?? built.parts.find((p) => p.role === "barrel");
+        if (dev && fr) { const b = new THREE.Box3().setFromObject(fr.object); dev.position.set(b.min.x + (b.max.x - b.min.x) * 0.8, b.min.y + 0.002, 0); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1, 0]); }
+      }
     } else if (spec.layout === "modular-pistol" && spec.tweaks?.pistol) {
       // Pistola modular generada por código: la malla sale del diseño (pistolmesh), pieza a pieza con su rol
+      const hadStock = !!spec.tweaks.pstock;
       this.gen.ensureDesign(spec); // (partidas antiguas: diseño al formato actual)
+      if (hadStock && !spec.tweaks.pstock) ensureGrip(spec); // (pierde la culata: el agarre de culata ya no vale)
       const tw = spec.tweaks!, built = buildPistol(tw.pistol!, { legendary: spec.rarity.id === "legendaria" });
       for (const p of built.parts) add(p.object, p.role, { id: `pp-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, PP_EXPLODE[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = tw.pistol!.barrel.d;
@@ -389,7 +439,7 @@ export class WeaponAssembler {
           if (twb.cutRear != null) m.geometry = clipX(m.geometry, twb.cutRear, "above");
         });
         add(body, "body", bodyE, [0, 0, 0]);
-        if (twb.pstock) add(buildStock(twb.pstock), "stock", { id: `proc-stock-${twb.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
+        if (twb.pstock) add(buildStock(pistolStockAt(spec, twb.pstock, prof)), "stock", { id: `proc-stock-${twb.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
         if (bodyE.sockets.muzzle) { const m = bodyE.sockets.muzzle; muzzle = new THREE.Vector3(stretchAll(m.pos[0], bodyZoneUsed), m.pos[1], m.pos[2]); muzzleDiameter = m.diameter ?? 0.03; }
         { const a = bodyE.anchors?.["raíl_superior"], b = bodyE.anchors?.["raíl_frontal"];
           if (a) railTop = new THREE.Vector3(stretchAll(a[0], bodyZoneUsed), a[1], 0);
@@ -449,6 +499,11 @@ export class WeaponAssembler {
       if (tw2.device) {
         const kp = this.gen.kit.byId.get(tw2.device.id);
         if (kp) { const dev = await this.kitNode(kp); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(tw2.device.at[0], tw2.device.at[1] + 0.002, 0); add(dev, "device", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
+        else {
+          // Bípode propio (77b): mismo ancla bajo el guardamanos que la pieza del kit
+          const dev = await this.bipodNode(tw2.device.id);
+          if (dev) { dev.position.set(tw2.device.at[0], tw2.device.at[1] + 0.002, 0); add(dev, "device", { id: tw2.device.id, label: tw2.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+        }
       }
       // Bípode del pack del usuario: origen en su cara superior, patas desplegadas hacia −Y (tamaño real)
       if (tw2.bipod) {
@@ -498,12 +553,16 @@ export class WeaponAssembler {
         const d = (railTop.y + ironSet.riser.min + ironSet.rear.h) - (railFront.y + ironSet.riser.min + ironSet.front.h);
         return d > 0 ? [ironSet.riser.min, Math.min(0.1, ironSet.riser.min + d)] : [Math.min(0.1, ironSet.riser.min - d), ironSet.riser.min];
       })();
-      // Si el cajón o la culata asoman por encima de la línea de mira justo detrás del alza (donde va el ojo), se suben
-      // los dos alzadores lo mismo (la línea sigue paralela al cañón): si no, al apuntar el ojo quedaba dentro del arma
+      // Si el cajón, la culata o una tapa asoman por encima de la línea de mira en el tramo que va del ojo a la boca, al
+      // apuntar tapan la vista (nota del usuario: la tapa del cajón de la 799A ocupaba media pantalla): se suben los dos
+      // alzadores lo mismo (la línea sigue paralela al cañón) hasta dejar la línea 4 mm por encima de lo más alto de esa
+      // franja. Antes solo se miraban 22 cm detrás del alza —donde va el ojo—; las tapas, asas y visores de delante
+      // quedaban fuera y podían tapar el punto de mira.
       {
-        const x1 = railTop.x + ironSet.rear.lens[0], x0 = x1 - 0.22; let top = -Infinity; const v = new THREE.Vector3(); // (hasta 22 cm detrás: cajones altos en bullpups)
+        const xr = railTop.x + ironSet.rear.lens[0], x0 = xr - 0.22, x1 = Math.max(xr, muzzle?.x ?? xr);
+        let top = -Infinity; const v = new THREE.Vector3(); // (22 cm detrás: cajones altos en bullpups)
         group.updateMatrixWorld(true);
-        for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle") p.object.traverse((o) => {
+        for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle" && p.role !== "magazine") p.object.traverse((o) => {
           const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position;
           for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; }
         });
@@ -585,6 +644,18 @@ export class WeaponAssembler {
         muzzle = muzzle.clone().add(new THREE.Vector3(kp.bounds.max[0] * k, 0, 0));
       }
     } else if (muzAcc && muzzle && !isKit(spec.muzzle)) {
+      // Pieza 77a con GLB propio: origen en su punto de montaje (la boca), escalada al ánima
+      const glb = muzAcc.glb ? await this.accGlb(muzAcc.id) : null;
+      if (glb && muzzle) {
+        const bb = new THREE.Box3().setFromObject(glb);
+        const dia = Math.max(0.001, bb.max.y - bb.min.y);
+        const k = THREE.MathUtils.clamp((muzzleDiameter * (muzAcc.bore ?? 2.2)) / dia, 0.4, 1.4);
+        glb.scale.setScalar(k);
+        glb.position.copy(muzzle).add(new THREE.Vector3(-0.002, 0, 0));
+        group.add(glb);
+        parts.push({ object: glb, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: glb.position.clone() });
+        muzzle = muzzle.clone().add(new THREE.Vector3((bb.max.x - bb.min.x) * k, 0, 0));
+      } else {
       // Dispositivo de boca propio, del diámetro exacto del cañón
       // Revólver clásico: el compensador se dibuja como un contrapeso liso de cañón (sin ranuras modernas)
       const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0);
@@ -592,6 +663,7 @@ export class WeaponAssembler {
       group.add(dev);
       parts.push({ object: dev, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: dev.position.clone() });
       muzzle = muzzle.clone().add(new THREE.Vector3(dl, 0, 0));
+      }
     } else if (spec.muzzle && muzzle && this.gen.byId.has(spec.muzzle)) {
       const accE = get(spec.muzzle);
       const acc = await this.nodes(accE, "muzzle");
@@ -810,6 +882,7 @@ export class WeaponAssembler {
     // Sin ninguna mira (pistolas, revólveres y armas cuyo modelo no trae alza): se apunta por el lomo, como con las
     // miras integradas de una pistola: alza en la parte trasera de la corredera/cajón y punto cerca de la boca; la línea
     // de mira pasa por lo más alto del lomo delantero. Antes se apuntaba «estilo Black» (arma a un lado, sin alinear).
+    let bodyLine = false; // (la línea no sale de unas miras del modelo sino del lomo: ver el ajuste de más abajo)
     if (!spec.optic && ironRearX === null && sight !== null && !ownSight) {
       // (miras propias del modelo como piezas —pistolas procedurales—: se apunta por ellas, el ojo detrás de la trasera)
       group.updateMatrixWorld(true);
@@ -817,7 +890,7 @@ export class WeaponAssembler {
       if (own.length) { const ob = new THREE.Box3(); for (const p of own) ob.expandByObject(p.object); if (!ob.isEmpty() && ob.max.x - ob.min.x > 0.04) { ironRearX = ob.min.x; sight = ob.max.y - 0.0015; } }
       // (pistolas modulares: traen la altura de sus miras pero no la posición del alza: va en la parte trasera)
       // (y armas largas generadas por código con su altura de mira pero sin alza: el alza a un tercio del cajón)
-      if (ironRearX === null) { const hg = spec.type === "pistol" || spec.type === "revolver"; const bb = new THREE.Box3(); for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle" && p.role !== "stock") bb.union(new THREE.Box3().setFromObject(p.object)); if (!bb.isEmpty()) ironRearX = bb.min.x + (bb.max.x - bb.min.x) * (hg ? 0.12 : 0.35); }
+      if (ironRearX === null) { const hg = spec.type === "pistol" || spec.type === "revolver"; const bb = new THREE.Box3(); for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle" && p.role !== "stock") bb.union(new THREE.Box3().setFromObject(p.object)); if (!bb.isEmpty()) { ironRearX = bb.min.x + (bb.max.x - bb.min.x) * (hg ? 0.12 : 0.35); bodyLine = true; } }
     }
     if (!spec.optic && ironRearX === null && sight === null) {
       group.updateMatrixWorld(true);
@@ -827,15 +900,23 @@ export class WeaponAssembler {
         const topAt = (x0: number, x1: number) => { let top = -Infinity; for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle" && p.role !== "stock") p.object.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x >= x0 && v.x <= x1 && Math.abs(v.z) < 0.015 && v.y > top) top = v.y; } }); return top; };
         const handgun = spec.type === "pistol" || spec.type === "revolver";
         const xr = bb.min.x + L * (handgun ? 0.12 : 0.35), yf = topAt(bb.max.x - L * 0.2, bb.max.x - L * 0.02), yr = topAt(xr - L * 0.06, xr + L * 0.06);
-        if (Number.isFinite(yf) && Number.isFinite(yr)) { sight = Math.max(yf, Math.min(yr, yf + 0.012)) + 0.001; ironRearX = xr; }
+        if (Number.isFinite(yf) && Number.isFinite(yr)) { sight = Math.max(yf, Math.min(yr, yf + 0.012)) + 0.001; ironRearX = xr; bodyLine = true; }
       }
     }
-    // (líneas de mira deducidas: si el cajón asoma por encima justo detrás del alza, donde va el ojo, la línea sube; si
-    // no, al apuntar el ojo quedaba dentro del arma —p. ej. la M60—)
+    // (Si una pieza asoma por encima de la línea entre el ojo y la boca —el cajón justo detrás del alza, pero también
+    //  tapas y asas de delante—, al apuntar tapa la vista. En las líneas deducidas del lomo se sube por encima de lo más
+    //  alto de TODA la franja; con miras propias del modelo solo se mira el tramo detrás del alza, donde va el ojo, para
+    //  no desalinear esas miras.)
+    //  Margen: 11 mm en las líneas del lomo (el círculo de mira mide ~11 mm a la distancia del ojo: con 4 mm la tapa del
+    //  cajón seguía dentro —nota del usuario, 799A—); 4 mm si hay miras propias. En armas cortas y escopetas no se toca
+    //  (nota del usuario: las cortas llevan la mira en la corredera y en las escopetas el apuntado se queda como está).
     if (!spec.optic && ironRearX !== null && sight !== null && !ownSight) {
-      group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity; const x1 = ironRearX, x0 = x1 - 0.2;
+      const lift = bodyLine && !handgunT && spec.type !== "shotgun";
+      const margin = lift ? 0.011 : 0.004;
+      group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity;
+      const x0 = ironRearX - 0.2, x1 = lift ? Math.max(ironRearX, muzzle?.x ?? box.max.x) : ironRearX;
       for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle" && p.role !== "magazine") p.object.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; } });
-      if (Number.isFinite(top) && top + 0.004 > sight) sight = top + 0.004;
+      if (Number.isFinite(top) && top + margin > sight) sight = top + margin;
     }
     // Miras de hierro: la línea de mira pasa por la punta del punto de mira (la pieza de mira más adelantada), que es la
     // que marca el blanco; si el alza y el punto no están a la misma altura, manda el punto (hasta 2,5 cm de diferencia)
@@ -859,12 +940,12 @@ export class WeaponAssembler {
     for (const k of ["optic", "muzzle", "device", "light"] as const) mounts[k]?.sub(center);
     const muzzleOut = (muzzle ?? new THREE.Vector3(box.max.x, center.y, 0)).clone().sub(center);
     group.updateMatrixWorld(true);
-    const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group));
+    const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group), muzzleOut);
     return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, zoom, handles, mounts };
   }
 
   /** Estima dónde agarran las manos: empuñadura (junta o detrás del cargador), guardamanos, pozo y palanca. */
-  private handles(spec: WeaponSpec, parts: AssembledPart[], box: THREE.Box3) {
+  private handles(spec: WeaponSpec, parts: AssembledPart[], box: THREE.Box3, muzzle: THREE.Vector3) {
     const L = box.max.x - box.min.x, H = box.max.y - box.min.y;
     const part = (role: PartRole) => parts.find((p) => p.role === role);
     /** Caja de la pieza, o null si no aporta malla (caja vacía) o algún extremo no es finito: sus cuentas daban NaN. */
@@ -886,6 +967,11 @@ export class WeaponAssembler {
       const b = boxOf(whole.object);
       if (b) { const w = b.max.x - b.min.x, hh = b.max.y - b.min.y; grip = new THREE.Vector3(b.min.x + w * 0.13, b.min.y + hh * 0.3, 0); }
     } else if (gp) { const b = boxOf(gp.object); if (b) grip = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * 0.35, 0); }
+    else if (spec.type === "pistol" && spec.layout === "body" && part("body") && boxOf(part("body")!.object)) {
+      // (91d) Pistola de una pieza: la empuñadura se mide en su propio cuerpo (con culata, la caja entera la bajaba y la echaba atrás)
+      const b = boxOf(part("body")!.object)!;
+      grip = new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * 0.18, b.min.y + (b.max.y - b.min.y) * 0.36, 0);
+    }
     else if (handgun && magBox) grip = new THREE.Vector3((magBox.min.x + magBox.max.x) / 2, magBox.max.y - (magBox.max.y - magBox.min.y) * 0.3, 0);
     // Cargador en la empuñadura (MP7, Uzi, MP9…: subfusil con el cargador en la mitad trasera): se agarra el cargador
     else if (magBox && spec.type === "smg" && (magBox.min.x + magBox.max.x) / 2 < box.min.x + L * 0.5) grip = new THREE.Vector3((magBox.min.x + magBox.max.x) / 2, magBox.max.y - (magBox.max.y - magBox.min.y) * 0.25, 0);
@@ -963,7 +1049,8 @@ export class WeaponAssembler {
       const a = anchors[k];
       if (a && ![a.x, a.y, a.z].every(Number.isFinite)) anchors[k] = null;
     }
-    return { grip, support, magwell, charge, anchors };
+    const supportSegment = buildSupportSegment(parts, grip, magBox, muzzle);
+    return { grip, support, magwell, charge, anchors, supportSegment };
   }
 }
 
@@ -979,6 +1066,14 @@ const KIT_EXPLODE: Partial<Record<string, [number, number, number]>> = {
  * del arma, lo que cuelga por debajo del cajón. El tramo colgante más trasero que no es la culata es la empuñadura
  * (en una MP7 o una Uzi, empuñadura y cargador son el mismo tramo). La mano va arriba de ese tramo, bajo el cajón.
  */
+/** (91d) Culata de una pistola de una pieza: detrás de la corredera, por encima de la mano (antes salía del centro de la
+ *  empuñadura y atravesaba la muñeca). Vale también para las armas ya guardadas. */
+function pistolStockAt(spec: WeaponSpec, s: ProcStock, prof: { x0: number; x1: number; top: (number | null)[]; bot: (number | null)[] } | null | undefined): ProcStock {
+  if (spec.type !== "pistol" || !prof) return s;
+  const k = Math.min(prof.top.length - 1, Math.floor(prof.top.length * 0.06)), t = prof.top[k], b = prof.bot[k];
+  if (t == null || b == null || t - b < 0.07) return s; // (solo si la trasera es la propia empuñadura)
+  return { ...s, at: [prof.x0 + (prof.x1 - prof.x0) * 0.1, Math.max(s.at[1], t + 0.003)] };
+}
 function gripFromShape(parts: AssembledPart[], box: THREE.Box3): THREE.Vector3 | null {
   const body = parts.find((p) => p.role === "body"); if (!body) return null;
   const N = 48, L = box.max.x - box.min.x, minY = new Array<number>(N).fill(Infinity), v = new THREE.Vector3();
@@ -1018,6 +1113,74 @@ function colBottom(parts: AssembledPart[], x: number): number | null {
   }
   return Number.isFinite(lo) ? lo : null;
 }
+
+/**
+ * Segmento de apoyo del encargo 88: del frente del brocal a 2 cm de la boca, siguiendo la cara inferior real.
+ * Se mide una sola vez al ensamblar; las cinco rodajas conservan centro, ancho y alto para que las manos no dependan
+ * de nombres de piezas ni de ajustes por modelo. Los anclajes antiguos se conservan para recargas y otros sistemas.
+ */
+function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox: THREE.Box3 | null, muzzle: THREE.Vector3): SupportSegment | null {
+  const roles = new Set<PartRole>(["front", "pump", "frame", "body", "receiver", "barrel", "slide"]);
+  const tris: THREE.Vector3[][] = [];
+  for (const p of parts) {
+    if (!roles.has(p.role)) continue;
+    p.object.updateMatrixWorld(true);
+    p.object.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const pos = m.geometry.attributes.position, idx = m.geometry.index; if (!pos) return;
+      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld);
+      for (let t = 0, n = idx ? idx.count : pos.count; t + 2 < n; t += 3) tris.push([at(t), at(t + 1), at(t + 2)]);
+    });
+  }
+  if (tris.length < 2) return null;
+  const xMax = muzzle.x - 0.02;
+  // (91) Un cargador tubular o que llega muy adelante corre bajo el guardamanos: no marca dónde empieza
+  const boxMag = magBox && magBox.max.x - grip.x < 0.3 && magBox.max.x - magBox.min.x < 0.22 ? magBox : null;
+  let x0 = boxMag ? boxMag.max.x + 0.006 : magBox ? grip.x + Math.min(0.14, (xMax - grip.x) * 0.3) : grip.x + Math.min(0.06, Math.max(0.025, (xMax - grip.x) * 0.15));
+  // Armas muy cortas o cargador adelantado: conserva un tramo útil sin inventar una línea fuera del arma.
+  if (xMax - x0 < 0.025) x0 = Math.min(x0, grip.x + Math.max(0.01, (xMax - grip.x) * 0.2));
+  if (!(xMax > x0 + 0.012) || ![x0, xMax, muzzle.y].every(Number.isFinite)) return null;
+  // Corte exacto por triángulos (los guardamanos rectos solo tienen vértices en sus extremos)
+  const cut = (x: number) => {
+    let top = -Infinity, bottom = Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const tr of tris) for (let e = 0; e < 3; e++) {
+      const a = tr[e], b = tr[(e + 1) % 3], da = a.x - x, db = b.x - x;
+      if ((da > 0) === (db > 0)) continue;
+      const k = da / (da - db), y = a.y + (b.y - a.y) * k, z = a.z + (b.z - a.z) * k;
+      top = Math.max(top, y); bottom = Math.min(bottom, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    }
+    return top > bottom && z1 > z0 ? { top, bottom, z0, z1 } : null;
+  };
+  // (91) El tramo acaba donde acaba el guardamanos: donde el arma deja de ser ancha (el cañón desnudo no se agarra).
+  const N = 48, dx = (xMax - x0) / N, cols = Array.from({ length: N + 1 }, (_, k) => cut(x0 + dx * k));
+  const widths = cols.slice(0, Math.max(3, Math.floor(N * 0.35))).filter((c) => !!c).map((c) => c!.z1 - c!.z0).sort((a, b) => a - b);
+  const ref = widths[widths.length >> 1] ?? 0, need = Math.min(0.042, Math.max(0.02, ref * 0.7));
+  let last = 0, gap = 0;
+  for (let k = 0; k <= N; k++) {
+    const c = cols[k];
+    if (c && c.z1 - c.z0 >= need) { last = k; gap = 0; } else if ((gap += dx) > 0.03) break;
+  }
+  const x1 = Math.max(Math.min(xMax, x0 + Math.max(0.1, dx * 4)), x0 + dx * last);
+  // (91b) Si el tramo empieza bajo el cajón (más bajo que el guardamanos), arranca tras el escalón: ahí la mano apoya en plano.
+  const used = cols.slice(0, last + 1).filter((c) => !!c).map((c) => c!.bottom).sort((a, b) => b - a);
+  const level = used[Math.floor(used.length * 0.4)] ?? -Infinity;
+  let step = 0;
+  while (step < last && (!cols[step] || cols[step]!.bottom < level - 0.012)) step++;
+  if (step > 0 && x1 - (x0 + dx * step) >= 0.11) x0 += dx * step;
+  const samples = Array.from({ length: 5 }, (_, i) => {
+    const t = i / 4, x = x0 + (x1 - x0) * t;
+    let c = cut(x);
+    for (let d = 0.002; !c && d < 0.06; d += 0.002) c = cut(x - d) ?? cut(x + d);
+    let { top, bottom, z0, z1 } = c ?? { top: muzzle.y + 0.01, bottom: muzzle.y - 0.01, z0: muzzle.z - 0.01, z1: muzzle.z + 0.01 };
+    // La boca marca el eje del cañón incluso en una malla degenerada: la palma debe poder quedar por debajo.
+    bottom = Math.min(bottom, muzzle.y - 0.004); top = Math.max(top, bottom + 0.006);
+    return { t, center: [x, (top + bottom) / 2, (z0 + z1) / 2] as [number, number, number], bottom, top,
+      width: Math.max(0.006, z1 - z0), height: Math.max(0.006, top - bottom) };
+  });
+  const a = samples[0], b = samples[4];
+  return { start: [a.center[0], a.bottom, a.center[2]], end: [b.center[0], b.bottom, b.center[2]], boreY: muzzle.y, samples };
+}
+
 /** Hasta dónde llega por delante el cuerpo grueso del arma (columnas con al menos el 55 % del alto del cajón). */
 function thickEnd(parts: AssembledPart[], box: THREE.Box3, gx: number): number | null {
   const N = 48, L = box.max.x - box.min.x, lo = new Array<number>(N).fill(Infinity), hi = new Array<number>(N).fill(-Infinity), v = new THREE.Vector3();

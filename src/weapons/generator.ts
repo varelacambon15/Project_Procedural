@@ -353,6 +353,7 @@ export class WeaponGenerator {
     if (spec.tweaks?.long) { const id = longKey(spec.tweaks.long); if (!this.byId.has(id)) this.byId.set(id, longEntry(id, spec.tweaks.long)); return; }
     if (!spec.tweaks?.pistol) return;
     const d = (spec.tweaks.pistol = upgradeDesign(spec.tweaks.pistol)); // partidas guardadas con el diseño antiguo
+    if (spec.tweaks.pstock && noStockPistol(d)) spec.tweaks.pstock = null; // (91g: las guardadas también la pierden)
     const id = designKey(d); if (!this.byId.has(id)) this.byId.set(id, designEntry(id, d));
   }
 
@@ -388,12 +389,12 @@ export class WeaponGenerator {
     const type = spec.type, bodyId = spec.parts[0]?.from;
     if (isKit(bodyId)) return kitMuzzleOptions(this.kit, spec);
     if (type === "launcher" || type === "flamethrower" || (bodyId && INTEGRATED_MUZZLE.has(bodyId))) return [];
-    // Revólveres: solo compensador (frenos y apagallamas de fusil quedaban desproporcionados en un cañón corto)
+    // Revólveres: solo compensador y las piezas 77a de revólver (frenos y apagallamas de fusil quedaban desproporcionados en un cañón corto)
     // Bocachas de serie del modelo del pack (supresor de la APB, freno de la QB327…): siempre valen en su propia arma
     const own = serie(this.kit, bodyId ? this.byId.get(bodyId) : undefined, "bocachas");
-    if (type === "revolver") return [...own, "acc:compensator"];
+    if (type === "revolver") return [...own, "acc:compensator", ...ACCESSORIES.filter((a) => a.kind === "muzzle" && a.for?.includes("revolver")).map((a) => a.id)];
     // (escopetas sin supresor: un tubo largo en la boca de una escopeta no quedaba natural)
-    const opts = [...own, ...ACCESSORIES.filter((a) => a.kind === "muzzle" && (!a.quiet || type === "pistol")).map((a) => a.id), ...(type === "shotgun" ? [] : realSuppressors(this.kit, type))];
+    const opts = [...own, ...ACCESSORIES.filter((a) => a.kind === "muzzle" && (!a.quiet || type === "pistol") && (!a.for || a.for.includes(type))).map((a) => a.id), ...(type === "shotgun" ? [] : realSuppressors(this.kit, type))];
     // Pistolas de bolsillo: un supresor largo doblaba su longitud total y la hacía irreconocible (auditoría 22a)
     const pocket = type === "pistol" && /pocket|mini|compact|subcompact/i.test(bodyId ?? "");
     return pocket ? opts.filter((id) => id !== "acc:suppressor-l") : opts;
@@ -823,7 +824,7 @@ export class WeaponGenerator {
       for (const m of ops) { if (!mutationAllowed(m.id, era, d)) continue; const before = seen(d); m.run(d, r, amp); if (seen(d) !== before) ch.push(m.id); }
       const tw: Tweaks = { ...NO_TWEAKS, pistol: d };
       // Culata de hombro (~12 %; en carbinas, más): en el armazón (modernas) o en el talón de la empuñadura (clásicas)
-      if (wantStock) { tw.pstock = pistolStock(r, d); ch.push(`stock-${tw.pstock.kind}`); }
+      if (wantStock) { const st = pistolStock(r, d); if (!noStockPistol(d)) { tw.pstock = st; ch.push(`stock-${st.kind}`); } }
       // Accesorio real bajo el raíl del armazón (linterna o láser), si lo hay y la era lo admite
       if (d.frame.rail && era !== "classic" && d.mag.kind !== "front" && (!d.frame.vgrip || d.frame.vgrip === "none") && r() < 0.3) {
         const fx = d.frame.full ? d.slide.len + d.barrel.ext : d.slide.len * d.frame.dust;
@@ -1367,6 +1368,9 @@ export class WeaponGenerator {
 
 /** Culata por código a medida del tipo de arma y de la junta. */
 /** Culata de pistola o revólver: modernas en la trasera del armazón; clásicas y rústicas en el talón de la empuñadura. */
+/** Pistolas de bolsillo: sin culata de hombro (a ese tamaño tapaba la vista al apuntar y estorbaba a la mano, 91g). */
+function noStockPistol(d: PistolDesign) { return d.family === "auto" && d.arch === "pocket"; }
+
 function pistolStock(r: Rng, d: PistolDesign): import("./procparts").ProcStock {
   const heel = d.era === "classic" || d.era === "rustic" || d.family === "frontmag" || d.family === "revolver";
   // Solo culatas macizas: las de varilla (tubo, esqueleto, plegable) quedaban finas y mal unidas en un arma corta
@@ -1493,7 +1497,9 @@ const WHOLE_OUT = new Set<string>([
 ]);
 const RETIRED = new Set<string>(["x-k-valdern-s", "x-k-tidal-12", "x-k-anvil-50", "x-k-orsini-6", /* (no se despiezan bien: cajón en punta o frente en escalón) */ "w-m60", /* (modelo descentrado: todo el arma fuera del eje, apuntaba de lado) */
   // Muy poco detalle (una sola pieza y < 750 triángulos) o no encajan en primera persona (decisión del usuario)
-  "z-shotgun-01", "z-shotgun-02", "z-shotgun-03", "z-pistol-02", "w-sawedoff", "q-shotgun-2", "q-shotgun-4", "w-garand",
+  "z-shotgun-01", "z-shotgun-02", "z-shotgun-03", "z-pistol-02",
+  "z-pistol-01", // («Kestrel 57»: pistola con culata fija que tapa el centro al apuntar; decisión del usuario)
+  "w-sawedoff", "q-shotgun-2", "q-shotgun-4", "w-garand",
   "w-sten", "q-assaultrifle2-1",
   "p-machine-gun-2", // como fusil quedaba un cajón de ametralladora tosco con culata de caja
   "u-fusil-a", "u-bullpup-b", // ARX y TAR-21 antiguos: sustituidos por las versiones limpias del kit (x-arx-160, x-tar-21)
@@ -1626,6 +1632,8 @@ export function computeStats(spec: WeaponSpec): Stats {
   for (const p of spec.parts) apply(partMods(p.from, p.role));
   if (spec.optic) apply(partMods(spec.optic, "scope"));
   if (spec.muzzle) apply(partMods(spec.muzzle, "muzzle"));
+  // Bajo el cañón solo cuenta para las piezas propias (acc:): las del kit en armas no modulares van en tweaks.device sin stat propia (así estaban)
+  if (spec.tweaks?.device && spec.tweaks.device.id.startsWith("acc:")) apply(partMods(spec.tweaks.device.id, "device"));
   // Variaciones de pieza: guardamanos más largo = más alcance y precisión, menos manejo; culata más larga = más estable
   const tw = spec.tweaks ?? NO_TWEAKS;
   s.alcance *= 1 + (tw.front - 1) * 0.8; s.precision += (tw.front - 1) * 15; s.manejo -= (tw.front - 1) * 15;

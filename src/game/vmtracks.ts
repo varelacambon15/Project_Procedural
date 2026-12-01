@@ -20,10 +20,10 @@ const POUCH: LeftKey = { at: "cam", off: [-0.2, -0.46, -0.32], hand: "grab" };
 const pistolGun: Key<Gun6>[] = [
   { t: 0, v: Z },
   { t: 0.1, v: [0.004, -0.008, 0, -0.05, 0, 0.03], e: "o" },              // anticipación: cae un poco
-  { t: 0.26, v: [-0.05, 0.025, 0.015, 0.32, -0.12, -0.55], e: "o" },      // sube hacia el centro, lomo a la derecha:
-  { t: 0.6, v: [-0.054, 0.028, 0.015, 0.34, -0.13, -0.58], e: "io" },     //   el brocal mira a la mano izquierda (pausa)
-  { t: 0.68, v: [-0.05, 0.04, 0.012, 0.42, -0.12, -0.55], e: "s" },       // palmada: sacudida arriba
-  { t: 0.76, v: [-0.045, 0.026, 0.015, 0.3, -0.1, -0.48], e: "o" },
+  { t: 0.26, v: [-0.03, 0.045, -0.1, 0.24, 0.05, -0.6], e: "o" },      // sube hacia el centro, lomo a la derecha:
+  { t: 0.6, v: [-0.034, 0.048, -0.1, 0.26, 0.05, -0.63], e: "io" },     //   el brocal mira a la mano izquierda (pausa)
+  { t: 0.68, v: [-0.03, 0.06, -0.1, 0.33, 0.05, -0.6], e: "s" },       // palmada: sacudida arriba
+  { t: 0.76, v: [-0.026, 0.04, -0.08, 0.22, 0.03, -0.5], e: "o" },
   { t: 0.94, v: [0.002, -0.006, 0, -0.03, 0, -0.02], e: "io" },           // baja a cadera (~0,4 s) y se pasa un poco
   { t: 1, v: Z, e: "o" },
 ];
@@ -54,7 +54,7 @@ const pistolMagTac: Key<MagKey>[] = [
 // En vacío: el cargador viejo se suelta (cae) en vez de guardarse, y al encajar el nuevo la palmada suelta la corredera
 // bloqueada (palanca de retenida, como en MW2019): cierre seco y sacudida mayor. La izquierda no pasa por encima del
 // arma (con la cámara tan cerca, su antebrazo tapaba media pantalla).
-const pistolGunEmpty: Key<Gun6>[] = pistolGun.map((k) => (k.t === 0.68 ? { ...k, v: [-0.05, 0.05, 0.01, 0.5, -0.12, -0.55] as Gun6 } : k));
+const pistolGunEmpty: Key<Gun6>[] = pistolGun.map((k) => (k.t === 0.68 ? { ...k, v: [-0.03, 0.068, -0.1, 0.4, 0.05, -0.6] as Gun6 } : k));
 const pistolLeftEmpty = pistolLeftTac;
 const pistolMagEmpty: Key<MagKey>[] = pistolMagTac;
 const pistolSlideEmpty: Key<number>[] = [{ t: 0, v: 1 }, { t: 0.69, v: 1 }, { t: 0.71, v: 0, e: "s" }, { t: 1, v: 0 }];

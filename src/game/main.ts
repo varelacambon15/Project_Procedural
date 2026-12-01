@@ -22,6 +22,7 @@ import { accName, archName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
 import { MODULES } from "../weapons/modules";
+import { ACCESSORIES } from "../weapons/accessories";
 import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_GAP, START_CREDITS, coreWave, killReward, sellValue, waveReward } from "./defense";
 import { DefenseFx, type Pad } from "./defensefx";
 import { rng as seedRng } from "./raidgen";
@@ -542,6 +543,8 @@ async function boot() {
         for (const id of lights) found.set(id, "light");
         for (const m of MODULES) found.set(m.id, "light");
         for (const d of gen.kit.options("Device", "any")) if (!lights.has(d.id)) found.set(d.id, "device");
+        // Piezas propias bajo el cañón (bípode 77b)
+        for (const a of ACCESSORIES) if (a.kind === "device") found.set(a.id, "device");
         let n = 0;
         for (const [id, kind] of found) { if (id.startsWith("iron:")) continue; if (!inv.bank.some((b) => b.id === id)) { inv.bank.push(newAcc(kind, id)); n++; } }
         toast(t("set.dev.accDone", { n }));

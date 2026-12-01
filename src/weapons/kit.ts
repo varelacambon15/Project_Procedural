@@ -4,6 +4,7 @@
 // nombre si es del mismo calibre o de calibre universal. Todo es lógica pura: el ensamblador 3D solo coloca.
 import type { PartPick, PartRole, Stats, WeaponSpec, WeaponType } from "./types";
 import type { Rng } from "./rng";
+import { ACCESSORIES } from "./accessories";
 
 export type Caliber = "556" | "9mm" | "12ga" | "any";
 export type V3 = [number, number, number];
@@ -143,13 +144,15 @@ export function kitPlacements(kit: KitIndex, spec: Pick<WeaponSpec, "parts" | "o
 }
 
 /** ¿Admite el arma un dispositivo de boca? (cañón con socket de boca, o el de 5.56 de extremo liso). */
-export function kitMuzzleOptions(kit: KitIndex, spec: Pick<WeaponSpec, "parts">): string[] {
+export function kitMuzzleOptions(kit: KitIndex, spec: Pick<WeaponSpec, "parts" | "type">): string[] {
   const barrel = kit.byId.get(spec.parts.find((p) => p.role === "barrel")?.from ?? "");
   if (!barrel) return [];
   if (!barrel.sockets.Muzzle && barrel.caliber !== "556") return [];
   // Escopeta con tubo de 8 cartuchos: el tubo llega a la boca y no deja sitio
   if (spec.parts.some((p) => p.from === "k-magazine-12ga-8shell")) return [];
-  return [...kit.options("Muzzle", barrel.caliber).filter((p) => !p.id.startsWith("k-att-")).map((p) => p.id), ...(barrel.caliber === "9mm" ? [] : realSuppressors(kit, "rifle"))];
+  // Piezas propias 77a (chokes, cañón de brecha…): por clase, igual que en las armas no modulares
+  const acc = ACCESSORIES.filter((a) => a.kind === "muzzle" && a.for?.includes(spec.type)).map((a) => a.id);
+  return [...kit.options("Muzzle", barrel.caliber).filter((p) => !p.id.startsWith("k-att-")).map((p) => p.id), ...(barrel.caliber === "9mm" ? [] : realSuppressors(kit, "rifle")), ...acc];
 }
 /** Miras: del kit o propias, si la plataforma o la corredera tienen raíl. */
 export function kitOpticOptions(kit: KitIndex, spec: Pick<WeaponSpec, "parts" | "type">, procedural: string[]): string[] {

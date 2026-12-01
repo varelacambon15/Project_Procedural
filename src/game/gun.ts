@@ -1,10 +1,10 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
 import * as THREE from "three";
-import type { Support } from "../weapons/grip";
+import { handgunSupportAnchor, sampleSupportSegment, supportParameter, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
-import type { WeaponType } from "../weapons/types";
+import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
@@ -14,7 +14,8 @@ import { accessory, isIron } from "../weapons/accessories";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
-import { Arms, handBasis, type Curl, type HandPose } from "./arms";
+import { GripSolid, objectTris, type Tri } from "./gripclear";
+import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
@@ -162,6 +163,12 @@ export class Gun {
    * cancela y la mano que actúa es la que queda libre).
    */
   gadgetGesture(kind: GestureKind) { this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); }
+  /** (ARMS_V2) El esqueleto real no usa `fore`, `girth`, `flare` ni `straight`: se limpian antes de mandar la pose. */
+  private v2Clean(p: HandPose | null): HandPose | null {
+    if (!ARMS_V2 || !p) return p;
+    const { fore: _fore, girth: _girth, flare: _flare, straight: _straight, ...rest } = p;
+    return { ...rest, orient: p.orient.clone(), pos: p.pos.clone(), curl: { ...p.curl, fingers: [...p.curl.fingers] as Curl["fingers"] } };
+  }
   /** Mezcla la mano izquierda con el gesto del casco (si está en curso). */
   private helmetLeft(base: HandPose | null): HandPose | null {
     const t = this.helmetT; if (t < 0) return base;
@@ -196,7 +203,13 @@ export class Gun {
   /** Sonido del último disparo (se corta con un fundido si llega otro en cadencia alta) y pasos de recarga sonados. */
   private lastShot: ReturnType<typeof playSample> = null; private lastShotT = 0;
   private reloadSnd: RecargaVariante | null = null; private reloadDone = 0;
-  /** Cierre de cada dedo de la mano derecha ajustado a la empuñadura de esta arma (se calcula al equiparla). */ private fitCurl: number[] | null = null; private fitWait = 0;
+  /** (encargo 68) Anclajes de mano con su sección medida y cierres ajustados: una vez por arma, no por fotograma. */
+  /** Agarres resueltos contra el volumen del arma (91e), por arma (`uid`), mano y estado (cadera/apuntando, índice
+   *  dentro/fuera); (92b) se conservan al cambiar de arma para no repetir la búsqueda al volver a ella. */
+  private gripClear = new Map<string, { hand: unknown; res: GripResolved }>(); private gripTris: Tri[] | null = null; private clearWait = 0; private clearJob: Generator<void, void> | null = null; private clearApplied: { R: GripResolved | null; L: GripResolved | null } = { R: null, L: null };
+  private gripGeo: GeoAnchor[] | null = null; private gripFits = new Map<string, { hand: unknown; fit: GripFit }>(); private gripWait = new Map<string, number>();
+  /** (encargo 68) Secciones medidas a demanda en el punto real de la mano de apoyo (caché por posición, 1 cm). */
+  private geoDyn = new Map<string, GripSection | null>();
   /** Recarga táctica (quedaban balas en el cargador): sin montar el arma. */ private tacReload = false;
   private inspectT = 0;
   /** Progresos efectivos de esta capa (incluyen poseOverride, para capturas): recarga, sacar e inspeccionar. */
@@ -404,9 +417,10 @@ export class Gun {
 
   /** Compila los shaders de un objeto en segundo plano (lo pone main.ts con renderer.compileAsync). */
   prewarm: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
-  forget(uid: number) { this.cache.delete(uid); }
+  forget(uid: number) { this.cache.delete(uid); const pre = `${uid}:`; for (const k of this.gripClear.keys()) if (k.startsWith(pre)) this.gripClear.delete(k); }
   modelFor(item: Item, rebuild = false): Promise<AssembledWeapon> {
-    if (rebuild || !this.cache.has(item.uid)) this.cache.set(item.uid, this.asm.assemble(item.spec));
+    if (rebuild) this.forget(item.uid);
+    if (!this.cache.has(item.uid)) this.cache.set(item.uid, this.asm.assemble(item.spec));
     return this.cache.get(item.uid)!;
   }
 
@@ -503,9 +517,9 @@ export class Gun {
     }
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
-    this.model = m; this.fitCurl = null; this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
+    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
-    if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]); this.fitWait = 12;
+    if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
     // Rendimiento: dentro de cada pieza (que se anima entera) se fusionan sus mallas por material
     if (!m.group.userData.merged) { for (const p of m.parts) mergeStatic(p.object); m.group.userData.merged = true; }
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
@@ -846,7 +860,7 @@ export class Gun {
     if (this.model) this.updateHands(dt); else if (fists) this.updateFists(dt);
     // Invocación de un súper: las manos siguen la línea de tiempo y el arma baja fuera de la vista
     this.arms.override = this.superPose ? { right: this.superPose.right, left: this.superPose.left } : null;
-    if (this.superPose) { this.arms.update({ right: this.superPose.right, left: this.superPose.left, dt }); this.arms.visible = !this.hidden; }
+    if (this.superPose) { this.arms.update({ right: this.v2Clean(this.superPose.right)!, left: this.v2Clean(this.superPose.left), dt }); this.arms.visible = !this.hidden; }
     this.viewmodel.position.y = this.superPose ? -0.75 * this.superPose.lower : 0;
 
     // Efectos
@@ -1203,13 +1217,13 @@ export class Gun {
       // Dedos en puño (falanges cerradas) y pulgar cruzado sobre ellos; nudillos arriba y al frente.
       // (nudillos hacia delante, algo arriba y hacia dentro; puño bien cerrado y muñeca casi recta)
       const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.72, 0.4, -0.57), hitting ? ext : 0); // (al golpear, el puño gira hacia el centro y se ven los dedos cerrados: de punta, la muñequera lo tapaba)
-      return { pos, orient: handBasis(fingersDir, back), curl: { fingers: [1.75, 1.75, 1.75, 1.75], thumb: 0.55 }, thumbTurn: 0.75, thumbSwing: 1.2, girth: 0.84, handScale: 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
+      return { pos, orient: handBasis(fingersDir, back), curl: { fingers: [1.75, 1.75, 1.75, 1.75], thumb: 0.55 }, thumbTurn: 0.75, thumbSwing: 1.2, girth: 0.84, handScale: ARMS_V2 ? 1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
     const left = gk && gc && this.gesture.side === -1 ? this.gestureHand(fl, -1, gc, gk) : fl;
     const right = gk && gc && this.gesture.side === 1 ? this.gestureHand(fr, 1, gc, gk) : fr;
-    this.arms.update({ right, left: this.helmetLeft(left), dt, shoulder: new THREE.Vector3(0, 0, -0.06 * ext) });
+    this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(left)), dt, shoulder: new THREE.Vector3(0, 0, -0.06 * ext) });
   }
   /** El cargador vacío cae al suelo (copia del real, con física simple como los casquillos). */
   private dropMag() {
@@ -1409,7 +1423,8 @@ export class Gun {
   /** Dirección del antebrazo de las armas cortas: la de reposo (cámara) se lleva al marco del arma en cadera y sigue al
    *  arma cuando se mueve (recargas, inspección): si se quedaba fija, al tumbar el revólver la manga tapaba la vista. */
   /** Agrandado actual del arma al apuntar (las manos lo siguen para no quedar pequeñas en la empuñadura). */
-  private adsBigNow() { return 1 + ((this.anim.p.adsBig ?? 1) - 1) * ease(this.aimT); }
+  /** Las manos siguen el agrandado solo en parte: con el 100 % el dorso era el triple de ancho que la corredera y tapaba la vista. */
+  private adsHandNow() { return 1 + ((this.anim.p.adsBig ?? 1) * ADS_HAND - 1) * ease(this.aimT); }
   private handgunFore(rest: THREE.Vector3, hq: THREE.Quaternion): THREE.Vector3 {
     const h = this.hipSol; if (!h) return rest.clone();
     const hipQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(h.rot[0], h.rot[1], h.rot[2]));
@@ -1419,6 +1434,264 @@ export class Gun {
     //  apuntaban a la cámara y se veían las mangas como bloques)
     const ads = new THREE.Vector3(Math.sign(rest.x) * 0.85, -0.45, 0.28).normalize();
     return hip.lerp(ads, ease(Math.min(1, Math.max(0, this.aimT)))).normalize();
+  }
+  // ---------- Agarre por geometría (encargo 68): la sección real de la malla por anclaje ----------
+  /** Piezas que pueden rodear un anclaje (se miden todas: la sección es la del conjunto, no la de una pieza suelta). */
+  private gripParts(m: AssembledWeapon, roles: PartRole[]): AssembledPart[] {
+    const out: AssembledPart[] = [];
+    for (const r of roles) for (const p of m.parts) if (p.role === r && !out.includes(p)) out.push(p);
+    return out;
+  }
+  /** Vértices y centroides de las piezas, en coordenadas del arma (una vez por anclaje, nunca por fotograma). */
+  private gripPoints(m: AssembledWeapon, parts: AssembledPart[]): THREE.Vector3[] {
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert();
+    const pts: THREE.Vector3[] = [];
+    for (const part of parts) part.object.traverse((o) => {
+      const mm = o as THREE.Mesh; if (!mm.isMesh) return;
+      const pos = mm.geometry.attributes.position, idx = mm.geometry.index;
+      const n = idx ? idx.count : pos.count;
+      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mm.matrixWorld).applyMatrix4(inv);
+      for (let t = 0; t + 2 < n; t += 3) {
+        const a = at(t), b = at(t + 1), c = at(t + 2);
+        pts.push(a, b, c, a.clone().add(b).add(c).divideScalar(3)); // (centroides: en caras grandes, solo los vértices dejaban la superficie lejos)
+      }
+    });
+    return pts;
+  }
+  /** Triángulos por componente de malla, en coordenadas del arma (solo se usa al medir la empuñadura, una vez por arma). */
+  private gripMeshes(m: AssembledWeapon, parts: AssembledPart[]): [THREE.Vector3, THREE.Vector3, THREE.Vector3][][] {
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert(), out: [THREE.Vector3, THREE.Vector3, THREE.Vector3][][] = [];
+    for (const part of parts) part.object.traverse((o) => {
+      const mm = o as THREE.Mesh; if (!mm.isMesh || !mm.visible) return;
+      const pos = mm.geometry.attributes.position, idx = mm.geometry.index, n = idx ? idx.count : pos.count;
+      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mm.matrixWorld).applyMatrix4(inv);
+      const tris: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
+      for (let t = 0; t + 2 < n; t += 3) tris.push([at(t), at(t + 1), at(t + 2)]);
+      if (tris.length) out.push(tris);
+    });
+    return out;
+  }
+  /** Puntos exactos donde los triángulos cortan tres planos perpendiculares al eje (-half, centro, +half). */
+  private gripSlice(tris: readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3][], at: THREE.Vector3, axis: THREE.Vector3, half = 0.015): THREE.Vector3[] {
+    const out: THREE.Vector3[] = [];
+    for (const off of [-half, 0, half]) for (const tr of tris) {
+      const d = tr.map((p) => p.clone().sub(at).dot(axis) - off);
+      for (let e = 0; e < 3; e++) {
+        const i = (e + 1) % 3, a = tr[e], b = tr[i], da = d[e], db = d[i];
+        if (Math.abs(da) < 1e-8) out.push(a.clone());
+        if ((da <= 0 && db >= 0) || (da >= 0 && db <= 0)) {
+          const den = da - db;
+          if (Math.abs(den) > 1e-10) out.push(a.clone().lerp(b, THREE.MathUtils.clamp(da / den, 0, 1)));
+        }
+      }
+    }
+    return out;
+  }
+  /** Empuñadura (90): componente que contiene el ancla, eje PCA solo si es plausible y rodaja cortada por triángulos. */
+  private measuredGripSection(m: AssembledWeapon, parts: AssembledPart[], anchor: THREE.Vector3): GripSection | null {
+    const meshes = this.gripMeshes(m, parts);
+    let best: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] | null = null, bestP = new THREE.Vector3(), bestD = Infinity;
+    const tri = new THREE.Triangle(), q = new THREE.Vector3();
+    for (const tris of meshes) for (const tv of tris) {
+      tri.set(tv[0], tv[1], tv[2]).closestPointToPoint(anchor, q);
+      const d = q.distanceTo(anchor);
+      if (d < bestD) { bestD = d; best = tris; bestP.copy(q); }
+    }
+    if (!best) return null;
+    // Si el ancla quedó a más de 3 cm de malla, la rodaja se baja a la superficie vertical más próxima (bajo el cajón),
+    // en vez de medir una nube de vértices alrededor de un punto al aire.
+    const at = bestD <= 0.03 ? anchor.clone() : bestP.clone();
+    const ref = new THREE.Vector3(0.3, 0.95, 0).normalize();
+    // (91d) Pistola de una pieza: solo la empuñadura; con la corredera dentro el eje salía a 45° y la muñeca quedaba arriba
+    const onePiece = this.spec?.type === "pistol" && this.spec.layout === "body";
+    const pp = best.flat().filter((p) => p.distanceTo(at) <= 0.12 && (!onePiece || (p.y <= at.y + 0.02 && Math.abs(p.x - at.x) <= 0.05)));
+    let axis = ref.clone();
+    if (pp.length >= 6) {
+      const c = pp.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pp.length);
+      let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+      for (const p of pp) { const v = p.clone().sub(c); xx += v.x * v.x; yy += v.y * v.y; zz += v.z * v.z; xy += v.x * v.y; xz += v.x * v.z; yz += v.y * v.z; }
+      const v = ref.clone();
+      for (let i = 0; i < 10; i++) {
+        const w = new THREE.Vector3(xx * v.x + xy * v.y + xz * v.z, xy * v.x + yy * v.y + yz * v.z, xz * v.x + yz * v.y + zz * v.z);
+        if (w.lengthSq() < 1e-12) break;
+        v.copy(w.normalize());
+      }
+      // Un eje casi horizontal es el cajón/culata ganando al PCA, no una empuñadura: vuelve a la inclinación de referencia.
+      if (v.dot(ref) >= Math.cos(THREE.MathUtils.degToRad(30))) axis = v;
+    }
+    let pts = this.gripSlice(best, at, axis);
+    let section = measureGripSection(pts, at, axis, GRIP_PALM.grip, 0.015, 0.055, true);
+    if (!section) return null;
+    // Una mano abarca como mucho 6 cm por delante-detrás y 5 cm de ancho. Se recorta la rodaja alrededor del centro de
+    // la componente (no del arma entera) y se vuelve a medir, así `contact` queda centrado en la empuñadura resultante.
+    pts = pts.filter((p) => { const d = p.clone().sub(section!.center); return Math.abs(d.dot(section!.major)) <= 0.0295 && Math.abs(d.dot(section!.minor)) <= 0.0245; });
+    section = measureGripSection(pts, at, axis, GRIP_PALM.grip, 0.015, 0.055, true) ?? section;
+    if (section.width > 0.06 || section.depth > 0.05) {
+      // Respaldo para rodajas con muy pocos cortes: recorta su contorno convexo ya medido, sin devolver nunca una
+      // sección mayor que la mano por haber fallado la segunda estimación.
+      const clipped = section.hull.map(([u, v]) => section!.center.clone().addScaledVector(section!.major, THREE.MathUtils.clamp(u, -0.0295, 0.0295)).addScaledVector(section!.minor, THREE.MathUtils.clamp(v, -0.0245, 0.0245)));
+      section = measureGripSection(clipped, section.center, axis, GRIP_PALM.grip, 0.015, 0.055, true) ?? section;
+    }
+    return section;
+  }
+  /** Sección alrededor de un punto con el eje y la cara de la palma de su tipo de anclaje (empuñadura por su inclinación). */
+  private gripSectionAt(m: AssembledWeapon, kind: GeoAnchor["kind"], at: THREE.Vector3, pca: boolean): GripSection | null {
+    const parts = this.gripParts(m, GRIP_ROLES[kind]);
+    if (kind === "grip") return this.measuredGripSection(m, parts, at);
+    const pts = this.gripPoints(m, parts);
+    let axis = GRIP_AXIS[kind].clone();
+    // Eje de agarre = eje largo real de la PIEZA del agarre (su inclinación), no del arma entera
+    const pp = pca ? this.gripPoints(m, this.gripParts(m, [GRIP_ROLES[kind][0]])) : [];
+    if (pp.length >= 6) {
+      const c = pp.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pp.length);
+      let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+      for (const p of pp) {
+        const q = p.clone().sub(c);
+        xx += q.x * q.x; yy += q.y * q.y; zz += q.z * q.z; xy += q.x * q.y; xz += q.x * q.z; yz += q.y * q.z;
+      }
+      let v = axis.clone();
+      for (let i = 0; i < 8; i++) {
+        const w = new THREE.Vector3(xx * v.x + xy * v.y + xz * v.z, xy * v.x + yy * v.y + yz * v.z, xz * v.x + yz * v.y + zz * v.z);
+        if (w.lengthSq() < 1e-12) break;
+        v = w.normalize();
+      }
+      if (v.dot(axis) < 0) v.negate();
+      axis = v;
+    }
+    return measureGripSection(pts, at, axis, GRIP_PALM[kind]);
+  }
+  /** Sección horizontal del segmento 88: palma BAJO el guardamanos, pulgar al frente y dedos hacia el lado derecho. */
+  private supportSectionAt(m: AssembledWeapon, at: THREE.Vector3): GripSection | null {
+    // (91) Corte exacto por triángulos, solo los 6 cm de abajo (lo que abarca la mano; nada de miras ni lomos altos)
+    const ax = new THREE.Vector3(1, 0, 0), from = at.clone(); from.y += 0.03;
+    let pts = this.gripSlice(this.gripMeshes(m, this.gripParts(m, GRIP_ROLES.front)).flat(), from, ax).filter((p) => Math.hypot(p.y - from.y, p.z - from.z) <= 0.075);
+    const low = pts.reduce((b, p) => Math.min(b, p.y), Infinity);
+    pts = pts.filter((p) => p.y <= low + 0.06);
+    const measured = measureGripSection(pts, from, ax, new THREE.Vector3(0, -1, 0), 0.02, 0.1, true);
+    if (measured) return measured;
+    const seg = m.handles.supportSegment; if (!seg) return null;
+    const t = THREE.MathUtils.clamp((at.x - seg.start[0]) / (seg.end[0] - seg.start[0] || 1), 0, 1);
+    const s = sampleSupportSegment(seg, t).section, w = Math.min(0.12, s.width), h = Math.min(0.12, s.height);
+    // Respaldo con la sección muestreada al ensamblar (mallas muy finas o una corrección ADS entre dos rodajas).
+    const center = new THREE.Vector3(at.x, at.y + h / 2, at.z), axis = new THREE.Vector3(1, 0, 0);
+    const major = new THREE.Vector3(0, 0, 1), minor = new THREE.Vector3(0, -1, 0);
+    return { center, axis, major, minor, width: w, depth: h, palm: new THREE.Vector3(0, -1, 0),
+      contact: at.clone(), hull: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], half: 0.015 };
+  }
+  /** Mide UNA vez por arma la sección de la malla alrededor de cada anclaje de mano (rodaja de ±1,5 cm). */
+  private gripGeoFor(m: AssembledWeapon): GeoAnchor[] {
+    if (this.gripGeo) return this.gripGeo;
+    const h = m.handles;
+    const defs: { kind: GeoAnchor["kind"]; at: THREE.Vector3; pca?: boolean }[] = [
+      { kind: "grip", at: h.grip, pca: true },
+      { kind: "support", at: h.support },
+      ...(h.anchors.front ? [{ kind: "front" as const, at: h.anchors.front }] : []),
+      ...(h.anchors.vgrip ? [{ kind: "vgrip" as const, at: h.anchors.vgrip }] : []),
+      ...(h.anchors.mag ? [{ kind: "mag" as const, at: h.anchors.mag, pca: true }] : []),
+      ...(h.anchors.frame ? [{ kind: "frame" as const, at: h.anchors.frame }] : []),
+      ...(h.anchors.pump ? [{ kind: "pump" as const, at: h.anchors.pump }] : []),
+      { kind: "magwell", at: h.magwell },
+      { kind: "charge", at: h.charge },
+    ];
+    this.gripGeo = defs.map((d) => ({ kind: d.kind, at: d.at.clone(), section: this.gripSectionAt(m, d.kind, d.at, !!d.pca) }));
+    return this.gripGeo;
+  }
+  /**
+   * Mano sobre su anclaje (agarre por geometría): el más cercano (≤ 4 cm), su marco construido desde la sección y el
+   * trabajo de ajuste de dedos pendiente de esa mano. Null si el punto no está sobre ningún anclaje con malla.
+   * `dynamic` mide la sección en el punto real de la mano (la de apoyo no cae sobre el anclaje del modelo: va algo
+   * atrás, a un brazo cómodo) y la guarda en caché por posición cuantizada (1 cm): una vez por sitio, no por fotograma.
+   */
+  private geoJob(m: AssembledWeapon, side: 1 | -1, at: THREE.Vector3, dynamic = false, ads = 0, under = false): FitJob | null {
+    if (under && side < 0) {
+      const q = (v: number) => Math.round(v * 100), id = `under@${q(at.x)},${q(at.y)},${q(at.z)}`;
+      const cached = this.geoDyn.get(id);
+      const section = cached === undefined ? this.supportSectionAt(m, at) : cached;
+      this.geoDyn.set(id, section);
+      if (!section) return null;
+      const frame = buildSupportFrame(section, SUPPORT_ROLL, SUPPORT_YAW, SUPPORT_PITCH);
+      return { key: `-1:${id}`, hand: this.arms.leftHand, section, delta: new THREE.Vector3(), frame };
+    }
+    let best: GeoAnchor | null = null, bestD = 0.04, near: GeoAnchor | null = null, nearD = Infinity;
+    for (const a of this.gripGeoFor(m)) {
+      // (la empuñadura es de la mano de disparo; la de apoyo la envuelve por fuera —`wrap`—, no se mide sobre ella)
+      if (side < 0 && a.kind === "grip") continue;
+      const d = a.at.distanceTo(at);
+      if (d < nearD) { near = a; nearD = d; }
+      if (d < bestD && a.section) { best = a; bestD = d; }
+    }
+    let section = best?.section ?? null, key = best ? `${side}:${best.kind}` : "";
+    if (!section && dynamic && near) {
+      // (sección en el punto real: se mide una vez por sitio; la cara y el eje son los de su tipo de anclaje)
+      const q = (v: number) => Math.round(v * 100);
+      const k = `${near.kind}@${q(at.x)},${q(at.y)},${q(at.z)}`;
+      const cached = this.geoDyn.get(k);
+      section = cached === undefined ? this.gripSectionAt(m, near.kind, at, near.kind === "grip" || near.kind === "mag") : cached;
+      this.geoDyn.set(k, section);
+      key = `${side}:${k}`;
+    }
+    if (!section) return null;
+    const delta = at.clone().sub(best?.at ?? at); // (piezas que viajan con su anclaje: el cargador al recargar, la bomba)
+    // (encargo 68d: la mano de apoyo sobre el guardamanos, la bomba o la armadura lleva los dedos por encima y la muñeca
+    //  abajo —colgando de la muñeca, el antebrazo cruzaba la mira al apuntar—; la sección dinámica es siempre la de esa
+    //  mano en su reposo, aunque el anclaje más cercano sea otro (el del cerrojo, 5 cm más atrás); el resto, como siempre.
+    //  Al apuntar esa mano gira sobre el arma hacia abajo y la coge por debajo: con el arma pegada a la cara, en el
+    //  costado tapaba la mira)
+    const support = side < 0 && (dynamic || HANDGUARD.has(best?.kind ?? near?.kind ?? ""));
+    // (91) En una empuñadura vertical la mano no gira al apuntar: giraba 90° y se quedaba detrás del agarre.
+    if (/vgrip|mag/.test(best?.kind ?? near?.kind ?? "")) ads = 0;
+    if (support) key += `~${Math.round(THREE.MathUtils.clamp(ads, 0, 1) * 10)}`; // (el cierre de los dedos se reajusta por cada 10 % de giro, no cada fotograma)
+    const frame = buildGripFrame(section, side, PALM_HALF, support, support ? THREE.MathUtils.degToRad(90) * THREE.MathUtils.clamp(ads, 0, 1) : 0);
+    if (side > 0 && (best?.kind ?? near?.kind) === "grip") seatGripHand(section, frame);
+    frame.pos.add(delta);
+    return { key, hand: side > 0 ? this.arms.rightHand : this.arms.leftHand, section, delta, frame };
+  }
+  /** Cierre del ajuste por geometría sobre el estilo de `GRIPS`: ángulos por falange (el índice lo manda el gatillo). */
+  private geoCurl(fit: GripFit, style: Curl, side: 1 | -1, sp: number, support = false): Curl {
+    // (90) Las tres falanges en el tope significan que la bisección nunca encontró contacto: no es un puño válido.
+    // Ese dedo vuelve al cierre del estilo GRIPS; solo se conserva el ajuste geométrico cuando realmente toca.
+    const usable: GripFit = { ...fit, phal: fit.phal.map((a) => a && a.every((x, k) => x >= GRIP_MAX_ANG[k] - 0.06) ? undefined : a) };
+    // (91b) Pulgar de apoyo tumbado por el costado hacia la boca, igual en todas las armas.
+    if (support) return { ...supportGripCurl(usable, style, sp), thumbPhal: [-0.62, 0.35, 0.3] };
+    const loose = 1 - 0.12 * sp, floor = side > 0 ? [0.28, 0.36, 0.24] : [0.24, 0.32, 0.22];
+    return {
+      fingers: style.fingers, thumb: style.thumb,
+      // Un contacto plano no puede dejar un dedo recto como una púa; conserva el ajuste y añade un cierre mínimo.
+      phal: usable.phal.map((a, f) => (side > 0 && f === 0 ? undefined : a?.map((x, k) => Math.max(x, floor[k] ?? 0) * loose))),
+      thumbPhal: fit.thumbPhal.map((x) => x * loose),
+    };
+  }
+  /** Resuelve el agarre de una mano quieta contra el volumen del arma (y de la otra mano si se toca con ella). */
+  private clearGrip(m: AssembledWeapon, key: string, side: 1 | -1, p: HandPose, o: { free?: number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; along?: boolean; trigger?: boolean }, other = false) {
+    const hand = side > 0 ? this.arms.rightHand : this.arms.leftHand;
+    if (!(hand instanceof HandV2)) return;
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert();
+    this.gripTris ??= m.parts.flatMap((q) => objectTris(q.object, inv));
+    // (si ya lleva el ajuste de otro estado, se deshace: el movimiento se busca desde el marco original)
+    const pivot = this.camera.localToWorld(p.pos.clone()).applyMatrix4(inv);
+    const on = side > 0 ? this.clearApplied.R : this.clearApplied.L, invH = inv.clone();
+    if (on) invH.premultiply(new THREE.Matrix4().compose(pivot.clone().add(on.offset), on.rot, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z)).invert());
+    const c = hand.fingers[1][0].getWorldPosition(new THREE.Vector3()).applyMatrix4(invH);
+    let tris: Tri[] = this.gripTris;
+    const rh = this.arms.rightHand;
+    if (other && rh instanceof HandV2) { rh.skin.updateMatrixWorld(true); tris = [...tris, ...objectTris(rh.skin, inv, (q) => q.distanceToSquared(c) < 0.04)]; }
+    const seed = this.gripClear.get(key.replace(/^(.*:.)(.)/, (_s, a, b) => a + (1 - Number(b))));
+    // (el marco de la mano se lee ya; el resto, a trozos en los fotogramas siguientes)
+    const solid = new GripSolid(c, 0.1, tris, true);
+    const search = hand.resolveGrip(solid, invH, pivot, p.curl, p.thumbTurn ?? 0, { ...o, seed: seed?.hand === hand ? seed.res : undefined });
+    search.next();
+    this.clearJob = (function* (clear: Map<string, { hand: unknown; res: GripResolved }>): Generator<void, void> {
+      yield* solid.work;
+      for (;;) { const r = search.next(); if (r.done) {
+        clear.set(key, { hand, res: r.value });
+        // (tope de memoria: la caché guarda unas pocas entradas por arma; se va la más antigua)
+        if (clear.size > 240) for (const k of clear.keys()) if (k !== key) { clear.delete(k); break; }
+        return;
+      } yield; }
+    })(this.gripClear);
   }
   private updateHands(dt: number) {
     const m = this.model!; const h = m.handles;
@@ -1439,7 +1712,14 @@ export class Gun {
     const twoHanded = !hold ? true : hold.stance !== "hip";
     const at = (s: Support | undefined) => {
       if (!s || s === "none") return null;
-      if (s === "custom") { // agarre libre: a lo largo del arma, entre la empuñadura y la boca, a la altura del guardamanos
+      const t = supportParameter(this.spec?.type, s, hold?.at);
+      if (t !== null && h.supportSegment && (!handgun || twoHanded)) {
+        // (91) La mano entera cabe en el guardamanos (4 cm por detrás; 7,5 por delante, que el índice sale en diagonal) y nunca a más de 28 cm de la empuñadura
+        const sg = h.supportSegment, x0 = sg.start[0], x1 = sg.end[0], len = x1 - x0 || 1;
+        const lo = Math.min(x0 + 0.04, (x0 + x1) / 2), hi = Math.max(lo, Math.min(x1 - 0.075, h.grip.x + (s === "custom" ? 0.45 : this.spec?.type === "lmg" ? 0.36 : 0.28)));
+        return V(...sampleSupportSegment(sg, (THREE.MathUtils.clamp(x0 + len * t, lo, hi) - x0) / len).at);
+      }
+      if (s === "custom") { // respaldo sin segmento: agarre libre entre la empuñadura y la boca
         const f = Math.min(1, Math.max(0, hold?.at ?? 0.5)), x0 = h.grip.x + 0.07, x1 = Math.min(m.muzzle.x - 0.04, h.grip.x + 0.42);
         return new THREE.Vector3(x0 + (x1 - x0) * f, (A.front ?? h.support).y, 0);
       }
@@ -1455,8 +1735,11 @@ export class Gun {
     // si el jugador eligió otro agarre en el banco, se respeta
     const handgun = this.spec?.type === "pistol" || this.spec?.type === "revolver";
     // (variedad: cada pistola trae su agarre de serie, a una o a dos manos; ya no se fuerza a una mano)
-    const hipS: Support | undefined = hold?.hip;
-    const hipP = at(hipS ?? "front"), adsP = at(hold?.ads ?? "front");
+    // (91) Empuñadura vertical fuera del alcance cómodo (junto a la boca): la mano coge el guardamanos, no el aire detrás.
+    const vFar = fin(A.vgrip) && !!h.supportSegment && A.vgrip.x - h.grip.x > 0.4;
+    const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && vFar ? "front" : s;
+    const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
+    const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
     let base: THREE.Vector3 | null = hipP && adsP ? hipP.lerp(adsP, k) : adsP ? (k < 0.03 ? null : rest.clone().lerp(adsP, k)) : hipP ? (k > 0.97 ? null : hipP.lerp(rest, k)) : null;
     if (!hold && !base) base = h.support.clone();
     // La mano de apoyo no se estira más allá de un brazo cómodo (en armas largas se iba a la punta del guardamanos)
@@ -1464,12 +1747,11 @@ export class Gun {
     const sReach = this.spec?.type === "bullpup" ? Math.min(0.17, Math.max(0.06, (m.muzzle.x - h.grip.x) * 0.4)) : this.spec?.type === "smg" ? Math.min(0.24, Math.max(0.06, (m.muzzle.x - h.grip.x) * 0.5)) : Math.min(0.22, Math.max(0.06, (m.muzzle.x - h.grip.x) * 0.4)); // (tarea 13: a ~20 cm de la empuñadura, a media altura del guardamanos; más lejos la mano acababa en la punta y el antebrazo cruzaba la pantalla)
     // (tarea 13: salvo en la empuñadura vertical o el cargador, que son piezas concretas: recortarla dejaba la mano
     //  7 cm por detrás de la empuñadura vertical, agarrando el aire)
-    const sNow = (k > 0.5 ? hold?.ads : hipS) ?? "front";
-    if (base && sNow !== "vgrip" && sNow !== "mag" && base.x - h.grip.x > sReach) base.x = h.grip.x + sReach;
-    // …y nunca pegada a la empuñadura cuando agarra el guardamanos (en armas por código el guardamanos empezaba junto a
-    // la empuñadura y la mano izquierda quedaba encima de la derecha, como con una pistola)
-    const sup0 = (k > 0.5 ? hold?.ads : hipS) ?? "front";
-    if (base && (sup0 === "front" || sup0 === "pump" || sup0 === "frame") && this.spec?.type !== "pistol" && this.spec?.type !== "revolver") {
+    const sNow = (k > 0.5 ? adsS : hipS) ?? "front";
+    // Con segmento 88 la distancia la fija `t`; los topes de alcance antiguos solo quedan como respaldo sin malla.
+    if (!h.supportSegment && base && sNow !== "vgrip" && sNow !== "mag" && base.x - h.grip.x > sReach) base.x = h.grip.x + sReach;
+    // …y el mínimo junto a la empuñadura también es solo respaldo: en el segmento, t = 0 ya es el frente del brocal.
+    if (!h.supportSegment && base && (sNow === "front" || sNow === "pump" || sNow === "frame") && !handgun) {
       const sMin = Math.min(sReach, this.spec?.type === "bullpup" ? 0.1 : this.spec?.type === "smg" ? Math.max(0.14, (m.muzzle.x - h.grip.x) * 0.35) : Math.max(0.16, (m.muzzle.x - h.grip.x) * 0.26));
       if (base.x - h.grip.x < sMin) base.x = h.grip.x + sMin;
     }
@@ -1611,43 +1893,50 @@ export class Gun {
     // Agarre de cada mano (marco del arma en primera persona: -Z boca, +Y arriba, +X derecha)
     const hq = camQ.clone().multiply(this.holder.getWorldQuaternion(new THREE.Quaternion())); void orient;
     const kind: HandKind = ph ? (style === "shells" ? (ph.id === "rack" ? "under" : "grab") : ph.id === "rack" || ph.id === "settle" ? "grab" : "grab")
-      : supportKind(left && base && left.equals(base) ? (k > 0.5 ? hold?.ads : hold?.hip) : undefined, this.spec?.type);
+      : supportKind(left && base && left.equals(base) ? (k > 0.5 ? adsS : hipS) : undefined, this.spec?.type);
     const pose = (at: THREE.Vector3, g: HandGrip, curl: Curl): HandPose => ({ pos: toCam(at).add(g.off.clone().applyQuaternion(hq)), orient: hq.clone().multiply(g.q), curl });
-    // Índice siempre en el gatillo (sin disciplina de gatillo); al disparar aprieta un poco más
     const R = this.spec?.type === "pistol" || this.spec?.type === "revolver" ? GRIPS.rightHandgun : GRIPS.right, sp = this.sprintT;
-    // Dedos que rodean la empuñadura de verdad: unos fotogramas después de equipar (la mano ya está en su sitio) se busca
-    // el cierre de cada dedo que apoya sus falanges en la superficie de la empuñadura (antes era fijo y en armas de
-    // empuñadura fina los dedos quedaban flotando)
-    if (!this.fitCurl && this.fitWait > 0 && --this.fitWait === 0) {
-      const pts: THREE.Vector3[] = [];
-      m.group.updateMatrixWorld(true);
-      for (const p of m.parts) if (p.role === "grip" || p.role === "frame" || p.role === "body" || p.role === "receiver") p.object.traverse((o) => {
-        const mm = o as THREE.Mesh; if (!mm.isMesh) return; const pos = mm.geometry.attributes.position;
-        // (vértices y puntos dentro de cada triángulo: en caras grandes, solo con los vértices el dedo parecía lejos)
-        const idx = mm.geometry.index, n = idx ? idx.count : pos.count, at = (k: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(k) : k).applyMatrix4(mm.matrixWorld);
-        for (let t = 0; t + 2 < n; t += 3) {
-          const a = at(t), b = at(t + 1), c = at(t + 2); pts.push(a, b, c);
-          for (const [u, w] of [[1 / 3, 1 / 3], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]]) pts.push(a.clone().multiplyScalar(1 - u - w).addScaledVector(b, u).addScaledVector(c, w));
-        }
-      });
-      if (pts.length) this.fitCurl = this.arms.rightHand.fitCurls((q) => { let d = Infinity; for (const x of pts) { const e = x.distanceToSquared(q); if (e < d) d = e; } return Math.sqrt(d); });
-    }
-    const fc = this.fitCurl;
     const trig = 0.85 + 0.25 * this.trigT - 0.1 * sp;
-    // (armas cortas: el índice va cerrado sobre el gatillo y el pulgar pegado al armazón; recto, el índice se veía
-    //  larguísimo y el pulgar asomaba hacia arriba —«dedos deformes y demasiado largos»—)
+    // (armas cortas: el índice va cerrado sobre el gatillo y el pulgar pegado al armazón; validado por el usuario)
     const shortGun = this.spec?.type === "pistol" || this.spec?.type === "revolver";
-    let right = pose(rightAt, R, reach > 0.3 ? { fingers: [0.5, 0.55, 0.6, 0.65], thumb: 0.55 } : { fingers: [fc ? Math.max(shortGun ? 1.5 : 0.85, fc[0] - 0.12) + 0.15 * this.trigT - 0.1 * sp : trig, Math.max(1.7, fc?.[1] ?? 1.02) - 0.1 * sp, Math.max(1.7, fc?.[2] ?? 1.06) - 0.1 * sp, Math.max(1.7, fc?.[3] ?? 1.1) - 0.1 * sp], thumb: (shortGun ? 0.55 : fc ? Math.min(0.62, fc[4]) : 0.62) - 0.15 * sp });
+    // Índice de la mano del gatillo: sobre el gatillo al disparar/apuntar y recto sobre el armazón cuando no se dispara.
+    const onTrig = shortGun || this.onTrigT > 0 || this.aimT > 0.3 || this.trigT > 0.05 || this.reloadT > 0;
+    // (90) Fuera del gatillo el índice va recto, siguiendo el eje del agarre hacia la boca (+X del arma).
+    const idx = onTrig ? Math.max(shortGun ? 1.5 : 0.85, trig) + 0.15 * this.trigT - 0.1 * sp : 0;
+    const rightStyle: Curl = reach > 0.3 ? { fingers: [0.5, 0.55, 0.6, 0.65], thumb: 0.55 }
+      : { fingers: [idx, Math.max(1.7, 1.02) - 0.1 * sp, Math.max(1.7, 1.06) - 0.1 * sp, Math.max(1.7, 1.1) - 0.1 * sp], thumb: (shortGun ? 0.55 : 0.62) - 0.15 * sp };
+    // (encargo 68) Agarre por geometría: cada mano RODEA la sección real de la malla medida alrededor de su anclaje
+    // (palma a ras de la cara correcta y falanges cerradas hasta tocar). `GRIPS` queda como estilo y respaldo.
+    const gq = camQ.clone().multiply(m.group.getWorldQuaternion(new THREE.Quaternion()));
+    const fits: FitJob[] = [];
+    const geoPose = (side: 1 | -1, at: THREE.Vector3, style: Curl, dynamic = false, under = false, queue = true): HandPose | null => {
+      const job = this.geoJob(m, side, at, dynamic, k, under);
+      if (!job) return null;
+      const cached = this.gripFits.get(job.key);
+      const fit = cached && cached.hand === job.hand ? cached.fit : null;
+      if (!fit && queue) fits.push(job);
+      return {
+        pos: toCam(job.frame.pos), orient: gq.clone().multiply(job.frame.orient),
+        curl: fit ? this.geoCurl(fit, style, side, sp, under) : style, thumbTurn: fit?.thumbTurn, support: under || undefined,
+      };
+    };
+    const rightGeo = reach <= 0.02 ? geoPose(1, h.grip, rightStyle) : null;
+    // (90) En el agarre medido manda la mano; el antebrazo y el hombro son los que ceden.
+    let right = rightGeo ? { ...rightGeo, anchored: true } : pose(rightAt, R, rightStyle);
+    // (91b) Pulgar de disparo por la izquierda, sobre los dedos: el ajuste libre lo escondía y la mano parecía una pinza.
+    if (rightGeo && right.curl.thumbPhal) right.curl = { ...right.curl, thumbPhal: shortGun ? [0.35, 0.5, 0.4] : [0.6, 0.55, 0.45] };
     // (tarea 13: muñeca casi recta pero sin seguir del todo el eje de la mano: con 1 el antebrazo venía hacia la cámara y
     //  se veía como un bloque enorme abajo a la derecha)
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right.straight = 0.35;
     // (tarea 13: el antebrazo derecho baja en diagonal hacia la esquina inferior derecha, como en las referencias; si
     //  venía hacia la cámara se veía la manga cortada como un bloque)
-    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };
-    // (el pulgar del modelo, aun cerrado, salía hacia fuera a 45°: con su giro pasa por delante y rodea la empuñadura)
-    if (reach <= 0.3) right.thumbTurn = 0.75;
+    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsHandNow() };
+    // (el francotirador ya no encoge la mano al apuntar: con el 70 % los dedos no llegaban a la empuñadura)
+    // (el pulgar del modelo, aun cerrado, salía hacia fuera a 45°: con su giro pasa por delante y rodea la empuñadura;
+    //  con el agarre por geometría el giro lo busca el ajuste, que ya lo pone en oposición al otro lado)
+    if (reach <= 0.3 && right.curl.thumbPhal === undefined) right.thumbTurn = 0.75;
     // (tarea 13, validado por el usuario en el revólver: el pulgar girado hacia dentro rodea la empuñadura sin asomar)
-    if (reach <= 0.3 && this.spec?.type !== "pistol") right.thumbSwing = 1.2;
+    if (reach <= 0.3 && this.spec?.type !== "pistol" && right.curl.thumbPhal === undefined) right.thumbSwing = 1.2;
     // (revólver: el pulgar plegado junto al martillo; recto salía hacia la izquierda como un dedo «asomando»)
     const L = GRIPS[kind], lc = L.curl;
     const loose: Curl = { fingers: lc.fingers.map((f) => f - 0.2 * sp) as Curl["fingers"], thumb: lc.thumb - 0.15 * sp };
@@ -1682,17 +1971,59 @@ export class Gun {
     else this.leftLocal = null;
     // Pistola a dos manos: agarre en C. La izquierda se coloca respecto a la derecha según el reposo de la referencia
     // (`gripAt`: dirección y diferencia entre dedos), con la muñeca recta para que no parezca un palo cruzado
-    let leftPose = left && this.leftLocal ? pose(this.leftLocal, L, loose) : null;
-    if (leftPose && kind === "wrap" && (this.spec?.type === "pistol" || this.spec?.type === "revolver") && this.drawIn <= 0 && this.inspectIn === null) {
-      const go = gdat ? gdat.offset : ([-0.034, -0.016, -0.006] as [number, number, number]);
-      leftPose = {
-        pos: right.pos.clone().add(new THREE.Vector3(go[0], go[1], go[2]).applyQuaternion(hq)),
-        orient: hq.clone().multiply(rx(-0.2).multiply(handBasis(V(0.7, 0.2, -0.68), V(-0.55, 0.15, -0.82)))),
-        // (tarea 13: los cuatro dedos cerrados sobre la mano derecha; el índice de la referencia quedaba estirado, «asomando»)
-        curl: { fingers: (gdat ? gdat.curl.fingers : [1.05, 1.15, 1.2, 1.25]).map((f) => Math.max(1.3, f)) as Curl["fingers"], thumb: 0.35 }, thumbTurn: 0.9, straight: 1,
-      };
+    // (encargo 68: la mano de apoyo también RODEA lo que agarra —guardamanos, empuñadura vertical, cargador,
+    //  bomba— cuando está en su anclaje; en los recorridos de recarga manda la pista y el estilo de `GRIPS`)
+    // (la de apoyo no cae sobre el anclaje del modelo: va algo atrás, a un brazo cómodo; en reposo se mide la sección
+    //  en su punto real —una vez por sitio—, durante recargas e inspección se deja el estilo de `GRIPS` de siempre)
+    const leftRest = !ph && this.cycleT <= 0 && !this.keyed?.track.left && !pathOrient && this.drawIn <= 0 && this.inspectIn === null;
+    const underLeft = leftRest && !!h.supportSegment && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
+    const sightPenalty = (p: HandPose) => {
+      const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
+      const bore = Math.max(0, palm.y - m.muzzle.y - 0.001);
+      const cone = k > 0.35 ? Math.max(0, aimConePenetration(supportHandPoints(p)) + 0.002) : 0;
+      return bore * 8 + cone;
+    };
+    let leftPose: HandPose | null = null;
+    if (left && this.leftLocal && underLeft) {
+      let bestAt = this.leftLocal.clone();
+      let best = geoPose(-1, bestAt, loose, true, true, false) ?? pose(bestAt, L, loose);
+      const initialSight = sightPenalty(best);
+      let score = initialSight; // (el alcance lo resuelve solveArmV2 acercando el hombro: retroceder aquí arrastraba la mano a t = 0)
+      const seg = h.supportSegment!, t0 = THREE.MathUtils.clamp((bestAt.x - seg.start[0]) / (seg.end[0] - seg.start[0] || 1), 0, 1);
+      if (score > 0) {
+        const options: { t: number; drop: number }[] = [];
+        // Bajar la palma solo resuelve la mira, nunca el alcance: para eso se retrocede dentro del segmento.
+        if (initialSight > 0) for (const d of [0.008, 0.016, 0.024, 0.036, 0.05, 0.065]) options.push({ t: t0, drop: d });
+        const drops = initialSight > 0 && k > 0.35 ? [0, 0.016, 0.036, 0.065] : [0];
+        if (sNow !== "pump") for (let i = 1; i <= Math.ceil(t0 / 0.05); i++) for (const d of drops) options.push({ t: Math.max(0, t0 - i * 0.05), drop: d });
+        const seen = new Set<string>();
+        for (const o of options) {
+          const id = `${o.t.toFixed(2)}:${o.drop}`; if (seen.has(id)) continue; seen.add(id);
+          const q = V(...sampleSupportSegment(seg, o.t).at); q.y -= o.drop * (k > 0.35 ? k : 1);
+          const p = geoPose(-1, q, loose, true, true, false) ?? { ...pose(q, L, loose), support: true };
+          const s = sightPenalty(p);
+          if (s < score) { score = s; best = p; bestAt = q; }
+          if (s <= 0) { best = p; bestAt = q; break; }
+        }
+      }
+      // (sin reescribir leftLocal: guardar el candidato hacía que cada fotograma retrocediera desde el anterior)
+      // Solo el candidato definitivo encola su ajuste por falanges; las pruebas ADS no ensucian la caché.
+      leftPose = { ...(geoPose(-1, bestAt, loose, true, true, true) ?? best), support: true };
+    } else if (left && this.leftLocal) { const g = geoPose(-1, this.leftLocal, loose, leftRest); leftPose = g ? { ...g, anchored: leftRest } : pose(this.leftLocal, L, loose); }
+    if (leftPose && kind === "wrap" && handgun && this.drawIn <= 0 && this.inspectIn === null) {
+      const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
+      const hp = V(...handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y));
+      // (91) Referencias: dedos adelante-arriba cubriendo los de la derecha, palma contra la cacha izquierda y pulgares paralelos.
+      hp.add(V(-0.012, -0.004, -0.014));
+      const orient = gq.clone().multiply(handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
+      // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
+      for (let i = 0; i < 8; i++) {
+        leftPose = { pos: toCam(hp), orient, curl: { fingers: [1.2, 1.25, 1.3, 1.35], thumb: 0.45 }, thumbTurn: 0.9, straight: 1, support: true };
+        if (sightPenalty(leftPose) <= 0) break;
+        hp.y -= 0.008; hp.z -= 0.002;
+      }
     }
-    else if (leftPose) leftPose.straight = tipo === "sniper" ? 0.55 : tipo === "lmg" || tipo === "bullpup" ? 0.32 : 0.4; // (armas largas: el antebrazo de apoyo baja en diagonal desde el borde, sin cruzar la pantalla; francotirador: más recto de muñeca, en escorzo)
+    else if (leftPose && !leftPose.support) leftPose.straight = tipo === "sniper" ? 0.55 : tipo === "lmg" || tipo === "bullpup" ? 0.32 : 0.4; // respaldo v1: el apoyo 88 usa el polo IK, no giros por clase
     // Orientación de muñeca de las referencias (giro respecto al reposo de la secuencia) sobre una base «que agarra»:
     // los dedos apuntan a lo que la mano manipula (cargador, empuñadura, corredera) y el dorso mira arriba/cámara, así
     // el puño del guante no queda de frente (el «disco» negro) y el antebrazo baja hacia el borde inferior de la vista.
@@ -1717,6 +2048,33 @@ export class Gun {
     if (leftPose && pathCurl) leftPose = { ...leftPose, curl: pathCurl }; // dedos de la mano de apoyo según el recorrido (recarga real)
     // Tarea 13: acción con pista de poses clave: la mano izquierda va de pose en pose (anclas del arma o puntos fijos de
     // la cámara); su reposo es la pose de agarre de siempre, así entra y sale sin saltos
+    // Recarga de pistola: el codo derecho se abre mientras el arma está arriba, para que el antebrazo no tape el cargador
+    // (91d) En cadera el antebrazo derecho entra por la derecha, no desde debajo del arma: se ve la mano, no la muñeca de espaldas
+    right = { ...right, open: (shortGun ? (this.spec?.hold?.stance === "shoulder" ? 0.6 : 0.8) : tipo === "lmg" ? 1 : 0.6) * (1 - ease(this.aimT) * (shortGun ? 0 : 1)) };
+    if (tipo === "pistol" && this.keyed?.action === "reload" && this.keyed.track.gun) {
+      const roll = sampleVec(this.keyed.track.gun, this.keyed.t, [0, 0, 0, 0, 0, 0] as Gun6)[5];
+      right = { ...right, open: Math.max(right.open ?? 0, THREE.MathUtils.clamp(-roll / 0.6, 0, 1)) };
+    }
+    // (91e) Ningún dedo atraviesa: los cierres (y unos milímetros de la mano) resueltos contra el volumen real.
+    // (92b) La caché es por arma (`uid` de la pieza), mano y estado: volver a un arma no repite la búsqueda. Se invalida
+    // al cambiar de piezas (`forget`) o de mano (el valor guarda la mano con la que se resolvió).
+    const adsKey = this.aimT > 0.5 ? 1 : 0;
+    const wid = `${this.item?.uid ?? 0}:`;
+    const keyR = `${wid}R${adsKey}${onTrig ? 1 : 0}`, keyL = `${wid}L${adsKey}${kind === "wrap" ? "w" : ""}`;
+    const rightIn = right, leftIn = leftPose;
+    const cleared = (p: HandPose, key: string, hand: unknown): HandPose => {
+      const c = this.gripClear.get(key) ?? this.gripClear.get(key.replace(/^(.*:.)(.)/, (_s, a) => a + (1 - adsKey)));
+      if (!c || c.hand !== hand) return p;
+      const w = c.res.phal.map((a) => a.slice());
+      if (hand === this.arms.rightHand) this.clearApplied.R = c.res; else this.clearApplied.L = c.res;
+      if (p === rightIn && onTrig) w[0] = [w[0][0] + 0.06 * this.trigT, w[0][1] + 0.1 * this.trigT, w[0][2], w[0][3]];
+      return { ...p, pos: p.pos.clone().add(c.res.offset.clone().applyQuaternion(gq)), orient: gq.clone().multiply(c.res.rot).multiply(gq.clone().invert()).multiply(p.orient), curl: { ...p.curl, phal: w, thumbPhal: c.res.thumbPhal } };
+    };
+    this.clearApplied = { R: null, L: null };
+    const steady = right.anchored && reach <= 0.02 && !this.keyed && !this.gesture.kind && !this.superPose && this.reloadT <= 0 && this.drawIn <= 0 && this.inspectIn === null
+      && sp < 0.02 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
+    if (right.anchored && reach <= 0.02) right = cleared(right, keyR, this.arms.rightHand);
+    if (leftPose && (leftPose.support || (leftRest && this.reloadT <= 0))) leftPose = cleared(leftPose, keyL, this.arms.leftHand);
     if (this.keyed?.track.left) leftPose = this.keyedLeft(this.keyed, leftPose, m, toCam, hq, sup);
     // Gesto de equipamiento/granada (encargo 34): capa sobre la mano libre. La recarga no se cancela ni se toca: si la
     // izquierda está recargando, el gesto lo hace la derecha; el arma y sus piezas no cambian.
@@ -1732,7 +2090,7 @@ export class Gun {
     // Cerrojos, ametralladoras y bullpup: la mano de apoyo suele quedar baja en cadera; el codo se abre hacia fuera para
     // que el antebrazo salga en diagonal por el borde inferior (como en las referencias), no como un poste vertical.
     // (francotirador: menos apertura; el antebrazo cae más hacia el borde inferior, no cruza la pantalla)
-    if (leftPose && (tipo === "sniper" || tipo === "lmg" || tipo === "bullpup")) leftPose = { ...leftPose, flare: tipo === "sniper" ? 0.5 : 1, girth: tipo === "sniper" ? 0.78 : undefined };
+    if (leftPose && !leftPose.support && (tipo === "sniper" || tipo === "lmg" || tipo === "bullpup")) leftPose = { ...leftPose, flare: tipo === "sniper" ? 0.5 : 1, girth: tipo === "sniper" ? 0.78 : undefined };
     // Francotirador: la mano de apoyo recarga por el lado de la cámara; al ir al cargador y al volver se acerca por el
     // mismo rayo de vista (escala alrededor de la cámara: la posición en pantalla no cambia) para que no quede pequeña
     // y tapada por el cajón del arma (el modelo es grande y la mano iba muy atrás).
@@ -1750,15 +2108,38 @@ export class Gun {
     if (leftPose && !leftPose.fore && tipo !== "pistol" && tipo !== "revolver") {
       leftPose = { ...leftPose, fore: kind === "vgrip" ? new THREE.Vector3(-0.42, -0.88, 0.2) : new THREE.Vector3(-0.55, -0.78, 0.3), girth: leftPose.girth ?? 0.86 };
     }
+    // (88: el apoyo paramétrico ya resolvió la mira deslizándose por el segmento y lleva `support`; `arms.ts`
+    //  conserva `supportWithdrawal` solo para recargas/gestos y para el respaldo sin segmento, nunca baja este ancla)
     // (tarea 13: pistolas y revólveres a dos manos: el antebrazo izquierdo, en espejo del derecho, baja hacia la esquina
     //  inferior izquierda, más fino; antes era un bloque de manga junto a la pistola)
-    if (leftPose && (tipo === "pistol" || tipo === "revolver")) leftPose = { ...leftPose, fore: this.handgunFore(new THREE.Vector3(-HG_FORE.x, HG_FORE.y, HG_FORE.z), hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsBigNow() };
+    if (leftPose && (tipo === "pistol" || tipo === "revolver")) leftPose = { ...leftPose, fore: this.handgunFore(new THREE.Vector3(-HG_FORE.x, HG_FORE.y, HG_FORE.z), hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsHandNow() };
     // (mano izquierda: el pulgar rodea lo que agarra en proporción a lo cerrada que está la mano; abierta, no se mete)
     if (leftPose && leftPose.thumbTurn === undefined) {
       const avg = leftPose.curl.fingers.reduce((a, f) => a + f, 0) / 4;
       leftPose = { ...leftPose, thumbTurn: 0.7 * Math.min(1, Math.max(0, (avg - 0.4) / 0.6)) };
     }
-    this.arms.update({ right, left: this.helmetLeft(leftPose), dt, shoulder });
+    // (90) Solo los apoyos que siguen en el arma van anclados; un gesto los despega y devuelve el IK de siempre.
+    const gesturingR = !!(gk && gc && !this.superPose && this.gesture.side === 1);
+    const gesturingL = !!(gk && gc && !this.superPose && this.gesture.side !== 1 && this.reloadT <= 0);
+    if (gesturingR) right = { ...right, anchored: false };
+    if (leftPose) leftPose = { ...leftPose, anchored: (!!leftPose.support || !!leftPose.anchored) && !gesturingL };
+    this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(leftPose)), dt, shoulder, ads: k });
+    // (encargo 68) Cierres por falanges: una vez por anclaje y mano, con la mano ya puesta en su marco. El resultado
+    // se cachea por arma (solo se recalcula si cambia el anclaje o se sustituye la mano), no cuesta en cada fotograma.
+    // (91) Con la mano quieta en su sitio: al sacar el arma aún venía de camino y el pulgar se ajustaba en el aire.
+    for (const j of fits) {
+      const n = (this.gripWait.get(j.key) ?? 0) + 1; this.gripWait.set(j.key, n);
+      if (this.drawIn > 0 || n < 6) continue;
+      this.gripFits.set(j.key, { hand: j.hand, fit: j.hand.fitGrip((w) => sectionDistAt(j.section, j.delta, m.group.worldToLocal(w.clone()))) });
+    }
+    // (91e) Una mano por fotograma, con todo quieto y los cierres de partida ya medidos; la izquierda, tras la derecha.
+    this.clearWait = steady && !fits.length ? this.clearWait + 1 : 0;
+    if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < 2.5) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
+    if (this.clearWait >= 20) {
+      if (this.clearJob) { /* (en marcha) */ }
+      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + (tipo === "revolver" ? 0.034 : 0.044) }), trigger: onTrig }); this.clearWait = 0; }
+      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : undefined }, kind === "wrap"); this.clearWait = 0; }
+    }
   }
 
   /**
@@ -2004,6 +2385,8 @@ export class Gun {
 
 // ---------- Agarres de las manos (05-E / 08) ----------
 /** Puños en guardia: dirección de los nudillos y del antebrazo (lado derecho; el izquierdo, en espejo). */
+/** Mano respecto al arma al apuntar con arma corta. */
+const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
 const FIST_DIR = [0.1, 0.35, -0.93] as const, FIST_FORE = [0.32, -0.72, 0.6] as const;
 type HandKind = "under" | "wrap" | "vgrip" | "grab";
@@ -2038,13 +2421,72 @@ const GRIPS: Record<HandKind | "right" | "rightHandgun", HandGrip> = {
   wrap: { q: rx(-0.25).multiply(handBasis(V(0.45, -0.25, -0.86), V(-0.9, -0.15, 0.1))), off: V(-0.026, -0.022, -0.004), curl: C(1.3, 0.5) },
   // Empuñadura vertical o cargador: mano cerrada alrededor, dorso a la izquierda
   // (tarea 13: dorso hacia la cámara y algo arriba: la mano se ve rodeando la empuñadura desde la izquierda)
-  vgrip: { q: handBasis(V(0.75, -0.25, -0.62), V(-0.6, 0.45, 0.66)), off: V(-0.024, 0.004, 0.018), curl: C(1.5, 0.85) },
+  // (28/11, nota del usuario «agarra del revés»: con el dorso a la cámara y los dedos a la derecha, el pulgar de la
+  //  mano izquierda quedaba abajo. Ahora palma hacia la empuñadura, dedos hacia delante rodeándola y pulgar arriba)
+  vgrip: { q: handBasis(V(0.3, -0.2, -0.93), V(-0.88, 0.25, 0.4)), off: V(-0.024, 0.004, 0.018), curl: C(1.35, 0.8) },
   // Coger el cargador o la palanca: mano semiabierta que llega desde la izquierda
   grab: { q: handBasis(V(0.45, -0.25, -0.85), V(-0.85, 0.3, 0.2)), off: V(-0.02, 0, 0), curl: C(0.55, 0.35) },
 };
 function supportKind(s: string | undefined, type: string | undefined): HandKind {
   if (s === "grip") return "wrap";
+  if (s === "frame" && (type === "pistol" || type === "revolver")) return "wrap"; // (91) armazón corto: a dos manos, como las referencias
   if (s === "vgrip" || s === "mag") return "vgrip";
   if (s === "front" || s === "pump" || s === "frame") return "under";
   return type === "pistol" || type === "revolver" ? "wrap" : "under";
+}
+
+// ---------- (encargo 68) Caras de la palma y ejes de agarre por anclaje ----------
+// PISTAS para medir la sección real de la malla (coordenadas del arma: +X boca, +Y arriba, +Z derecha); la pose de la
+// mano la construye `buildGripFrame` a partir de la malla, no de aquí. Las caras salen de los agarres validados de
+// `GRIPS`, que queda como estilo (mano abierta, pinza, puño de recarga) y como respaldo si un anclaje no tiene malla.
+/** Normal de la cara donde apoya la palma (de la malla hacia la palma). */
+const GRIP_PALM: Record<GeoAnchor["kind"], THREE.Vector3> = {
+  grip: new THREE.Vector3(-0.42, 0.15, 0.87),       // empuñadura: cara trasera/lateral derecha
+  support: new THREE.Vector3(-0.55, 0.05, -0.82),  // guardamanos: cara inferior/lateral izquierda
+  front: new THREE.Vector3(-0.55, 0.05, -0.82),
+  frame: new THREE.Vector3(-0.55, 0.05, -0.82),
+  pump: new THREE.Vector3(-0.55, 0.05, -0.82),
+  vgrip: new THREE.Vector3(-0.4, 0.25, -0.88),     // empuñadura vertical o cargador: costado izquierdo
+  mag: new THREE.Vector3(-0.4, 0.25, -0.88),
+  magwell: new THREE.Vector3(-0.4, 0.25, -0.88),
+  charge: new THREE.Vector3(-0.2, 0.3, -0.85),     // corredera/bomba: mano que llega desde la izquierda
+};
+/** Eje de agarre, orientado hacia el índice (el de la empuñadura sale de su propia inclinación por PCA). */
+const GRIP_AXIS: Record<GeoAnchor["kind"], THREE.Vector3> = {
+  grip: new THREE.Vector3(0, 1, 0),
+  support: new THREE.Vector3(1, 0, 0), // (eje del cañón)
+  front: new THREE.Vector3(1, 0, 0),
+  frame: new THREE.Vector3(1, 0, 0),
+  pump: new THREE.Vector3(1, 0, 0),
+  vgrip: new THREE.Vector3(0, 1, 0),
+  mag: new THREE.Vector3(0, 1, 0),
+  magwell: new THREE.Vector3(0, 1, 0),
+  charge: new THREE.Vector3(1, 0, 0),
+};
+/** Piezas que pueden rodear cada anclaje (se miden todas juntas: la sección es la del conjunto). */
+/** Mano de apoyo en armas largas (91): giro hacia el costado izquierdo y diagonal hacia la boca. */
+const SUPPORT_ROLL = 0.8, SUPPORT_YAW = 0.88, SUPPORT_PITCH = 0.45;
+const GRIP_ROLES: Record<GeoAnchor["kind"], PartRole[]> = {
+  grip: ["grip", "frame", "body", "receiver"],
+  support: ["front", "pump", "body", "receiver", "frame"],
+  front: ["front", "pump", "body", "receiver", "frame"],
+  frame: ["frame", "body", "receiver"],
+  pump: ["pump", "front", "body", "receiver"],
+  vgrip: ["device", "front", "body", "receiver"],
+  mag: ["magazine", "body", "receiver"],
+  magwell: ["magazine", "body", "receiver", "frame"],
+  charge: ["charging", "slide", "body", "receiver", "frame", "device"],
+};
+/** Anclajes horizontales de la mano de apoyo (guardamanos, bomba, armadura): la mano va por el costado izquierdo con los
+ *  dedos por encima y la muñeca abajo (encargo 68d). */
+const HANDGUARD = new Set<string>(["support", "front", "frame", "pump"]);
+/** Anclaje de mano con la sección real de la malla medida alrededor (coordenadas del arma). */
+interface GeoAnchor {
+  kind: "grip" | "support" | "front" | "vgrip" | "mag" | "frame" | "pump" | "magwell" | "charge";
+  at: THREE.Vector3; section: GripSection | null;
+}
+/** Trabajo de ajuste de una mano sobre su anclaje: se resuelve tras poner la mano en su marco (una vez por anclaje). */
+interface FitJob {
+  key: string; hand: Arms["rightHand"]; section: GripSection;
+  delta: THREE.Vector3; frame: { pos: THREE.Vector3; orient: THREE.Quaternion };
 }

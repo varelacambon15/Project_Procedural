@@ -3,6 +3,7 @@
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
 import { RARITIES } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
+import { isLight } from "../weapons/lights";
 import type { RarityId, WeaponSpec } from "../weapons/types";
 import type { Purchase, ShopState } from "./shop";
 import type { SaveStorage } from "./storage";
@@ -144,6 +145,8 @@ export function parseSave(text: string | null): LoadResult {
     ? (raw.bank as unknown[]).filter((a): a is { uid?: unknown; kind: AccKind; id: string } => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device", "light"].includes(a.kind as string))
       .map((a) => { const uid = Number(a.uid); return Number.isInteger(uid) && uid > 0 ? { uid, kind: a.kind as AccKind, id: a.id } : newAcc(a.kind as AccKind, a.id); })
     : [];
+  // 77b: las linternas y láseres ya no se montan bajo el cañón; las armas guardadas que lleven una se reparan al cargar
+  migrateDeviceLights(weapons, bank);
   const shop: ShopState = isObj(raw.shop) ? { spent: Number(raw.shop.spent) || 0, history: Array.isArray(raw.shop.history) ? (raw.shop.history as Purchase[]).slice(0, 20) : [] } : { spent: 0, history: [] };
   // Escaparate (semilla, ronda, contador y vendidas) y garantía de la caja avanzada: solo si vienen y son válidos
   if (isObj(raw.shop) && isObj(raw.shop.showcase)) {
@@ -178,8 +181,39 @@ export function parseSave(text: string | null): LoadResult {
   return { ok: true, data, dropped: raw.weapons.length - weapons.length + ((raw.bank as unknown[] | undefined)?.length ?? 0) - bank.length };
 }
 
-const ORDER = RARITIES.map((r) => r.id);
-export interface SlotSummary { slot: SlotId; empty: boolean; error?: LoadError; name?: string; savedAt?: string; credits?: number; weapons?: number; best?: RarityId; playSeconds?: number }
+/**
+ * 77b: las linternas y láseres ya no se montan bajo el cañón (ranura 3). Al cargar, cada arma guardada que lleve una
+ * la conserva movida a su ranura de accesorio (4) si está libre, o la pieza vuelve al banco (con uid nuevo, por encima
+ * de los del banco guardado). Como la pieza movida puede cambiar las estadísticas (piezas del kit con mod propio), la
+ * banda de poder se reancla (bandRef a null: se recalcula al primer montaje). Devuelve cuántas armas reparó.
+ */
+export function migrateDeviceLights(weapons: SavedWeapon[], bank: AccItem[]): number {
+  let uid = Math.max(0, ...bank.map((a) => a.uid)) + 1;
+  let fixed = 0;
+  for (const w of weapons) {
+    const s = w.spec, t = s.tweaks;
+    if (!t) continue;
+    // Pieza de dispositivo del kit en `parts` (armas modulares antiguas)
+    const i = s.parts.findIndex((p) => p.role === "device" && isLight(p.from));
+    const dev = i >= 0 ? s.parts[i].from : t.device?.id && isLight(t.device.id) ? t.device.id : null;
+    if (!dev) continue;
+    if (!t.light?.id) {
+      const at = i >= 0 ? ([0, 0] as [number, number]) : t.device!.at;
+      // La misma convención que refresh(): armas cortas en el costado del armazón, largas bajo el guardamanos
+      const side = s.type === "pistol" || s.type === "revolver";
+      s.tweaks = { ...t, device: i >= 0 ? t.device : null, light: { id: dev, at, side }, lightZone: { at, side } };
+    } else {
+      bank.push({ uid: uid++, kind: "light", id: dev });
+      s.tweaks = { ...t, device: null };
+    }
+    if (i >= 0) s.parts.splice(i, 1);
+    s.bandRef = undefined;
+    fixed++;
+  }
+  return fixed;
+}
+
+const ORDER = RARITIES.map((r) => r.id);export interface SlotSummary { slot: SlotId; empty: boolean; error?: LoadError; name?: string; savedAt?: string; credits?: number; weapons?: number; best?: RarityId; playSeconds?: number }
 export function summarize(slot: SlotId, d: SaveData): SlotSummary {
   const best = d.weapons.reduce<RarityId | undefined>((b, w) => (!b || ORDER.indexOf(w.spec.rarity.id) > ORDER.indexOf(b) ? w.spec.rarity.id : b), undefined);
   return { slot, empty: false, name: d.name, savedAt: d.savedAt, credits: d.credits, weapons: d.weapons.length, best, playSeconds: d.playSeconds };

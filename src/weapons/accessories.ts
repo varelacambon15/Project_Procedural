@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { Stats } from "./types";
 
-export interface AccessoryDef { id: string; kind: "muzzle" | "optic"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[] }
+export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean }
 
 // Unos accesorios son mejora pura; otros tienen un pequeño compromiso (las miras de aumento pesan algo más).
 export const ACCESSORIES: AccessoryDef[] = [
@@ -12,6 +12,21 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:compensator", kind: "muzzle", mods: { manejo: 6, precision: 2 } },
   { id: "acc:brake", kind: "muzzle", mods: { manejo: 8, precision: 1 } },
   { id: "acc:flashhider", kind: "muzzle", mods: { precision: 3, manejo: 2 } },
+  // Piezas 77a (encargo 77b): modelos GLB propios, a una clase por pieza y dentro de la banda ±5 %.
+  // (el freno «+ruido» y el apagallamas «−destello» son de presentación: sin stat equivalente; el bípode
+  // «menos oscilación y retroceso apuntando parado/agachado» es condicional: lo aplica el 68d en gun.ts)
+  { id: "acc:comp-vent", kind: "muzzle", mods: { manejo: 5, precision: 2 }, for: ["revolver"], glb: "rev_compensador_ventilado.glb", bore: 2.2 },
+  { id: "acc:brake-short", kind: "muzzle", mods: { manejo: 6, precision: 1 }, for: ["revolver"], glb: "rev_freno_corto.glb", bore: 2.2 },
+  { id: "acc:flashhider-c", kind: "muzzle", mods: { precision: 2, manejo: 2 }, for: ["revolver"], glb: "rev_apagallamas_compacto.glb", bore: 1.8 },
+  { id: "acc:weight", kind: "muzzle", mods: { precision: 4, alcance: 2, manejo: -4 }, for: ["revolver"], glb: "rev_contrapeso.glb", bore: 2.6 },
+  { id: "acc:comp-slide", kind: "muzzle", mods: { manejo: 4, precision: 2 }, for: ["pistol"], glb: "pis_compensador_corredera.glb", bore: 2 },
+  { id: "acc:brake-mini", kind: "muzzle", mods: { manejo: 5, precision: 1 }, for: ["pistol"], glb: "pis_freno_mini.glb", bore: 2 },
+  // Chokes: cambian la dispersión de cadera y el patrón vía estadísticas; la dispersión de escopeta AL APUNTAR no se toca (regla del usuario)
+  { id: "acc:choke-full", kind: "muzzle", mods: { precision: 6, alcance: -3 }, for: ["shotgun"], glb: "esc_choke_cerrado.glb", bore: 1.3 },
+  { id: "acc:choke-mod", kind: "muzzle", mods: { precision: 3, alcance: -1 }, for: ["shotgun"], glb: "esc_choke_mejorado.glb", bore: 1.3 },
+  { id: "acc:choke-cyl", kind: "muzzle", mods: { precision: -4, alcance: 3 }, for: ["shotgun"], glb: "esc_choke_cilindro.glb", bore: 1.3 },
+  { id: "acc:breach", kind: "muzzle", mods: { manejo: 6, precision: 1 }, for: ["shotgun"], glb: "esc_canon_brecha.glb", bore: 1.3 },
+  { id: "acc:bipod-fold", kind: "device", mods: { precision: 6, alcance: 2, manejo: -5 }, for: ["lmg", "sniper", "rifle"], glb: "bipode_plegable.glb", deploy: true },
   { id: "acc:reddot", kind: "optic", mods: { precision: 4 }, zoom: 1.25 },
   { id: "acc:holo", kind: "optic", mods: { precision: 5, alcance: 3 }, zoom: 1.35, for: ["rifle", "bullpup", "lmg", "smg", "shotgun", "sniper"] },
   { id: "acc:acog", kind: "optic", mods: { precision: 8, alcance: 12, manejo: -3 }, zoom: 3, for: ["rifle", "bullpup", "lmg", "smg", "sniper"] },

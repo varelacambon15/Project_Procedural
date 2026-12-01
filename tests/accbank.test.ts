@@ -11,7 +11,7 @@ const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapo
 const many = (n: number) => Array.from({ length: n }, (_, s) => gen.generate(s * 41 + 3));
 // Todos los accesorios que pueden existir (los que llevan las armas al generarse)
 const pool: [AccKind, string][] = [
-  ...ACCESSORIES.map((a) => [a.kind === "optic" ? "optic" : "muzzle", a.id] as [AccKind, string]),
+  ...ACCESSORIES.map((a) => [a.kind === "optic" ? "optic" : a.kind === "device" ? "device" : "muzzle", a.id] as [AccKind, string]),
   ...gen.kit.parts.filter((p) => p.slot === "Device").map((p) => ["device", p.id] as [AccKind, string]),
   ...gen.kit.parts.filter((p) => p.id.startsWith("k-att-") || p.id.startsWith("k-muzzledevice")).map((p) => [/suppressor|muzzledevice/.test(p.id) ? "muzzle" : "optic", p.id] as [AccKind, string]),
 ];
