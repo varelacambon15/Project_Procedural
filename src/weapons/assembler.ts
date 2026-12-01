@@ -337,6 +337,7 @@ export class WeaponAssembler {
           return { donor, k, node, sv, zone };
         };
         if (tw.pstock && !tw.nostock) add(buildStock(tw.pstock), "stock", { id: `proc-stock-${tw.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
+        else if (bodyE.noStock) { /* sin ranura de culata */ }
         else if (!tw.nostock) {
           const st = await attach("stock", "rear", "stockFace", [-1.2, 0, 0]);
           if (tw.fold) {
@@ -360,8 +361,14 @@ export class WeaponAssembler {
           add(pf.barrel, "barrel", { id: "proc-barrel", label: "Barrel", pack: "proc" } as AssetEntry, [1.6, 0, 0]);
           muzzle = pf.muzzle; muzzleDiameter = tw.pfront.d;
         } else fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]);
-        await attach("grip", "grip", "gripFace", [0, -1, 0]);
+        if (spec.parts.some((p) => p.role === "grip")) await attach("grip", "grip", "gripFace", [0, -1, 0]);
         { const a = bodyE.anchors?.["raíl_superior"]; if (a) railTop = new THREE.Vector3(a[0], a[1], 0); }
+        // Arma corta: la corredera (propia o ajena) puede tapar el raíl del armazón; la mira se apoya en lo más alto de verdad
+        if (railTop && fr && (spec.type === "pistol" || spec.type === "revolver")) {
+          fr.node.updateMatrixWorld(true); let top = -Infinity; const v = new THREE.Vector3(), x = railTop.x;
+          fr.node.traverse((o) => { const q = (o as THREE.Mesh).geometry?.attributes?.position; if (!q) return; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q as THREE.BufferAttribute, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.x - x) < 0.02 && v.y > top) top = v.y; } });
+          if (top > railTop.y - 0.004) railTop.y = top;
+        }
         if (fr?.donor.anchors?.["raíl_frontal"]) { const a = fr.donor.anchors["raíl_frontal"]; railFront = new THREE.Vector3(stretchX(a[0], fr.zone), a[1], 0).multiply(fr.sv).add(fr.node.position).setZ(0); }
         if (fr && fr.donor.sockets.muzzle) {
           const m = fr.donor.sockets.muzzle;
@@ -446,7 +453,11 @@ export class WeaponAssembler {
       // Bípode del pack del usuario: origen en su cara superior, patas desplegadas hacia −Y (tamaño real)
       if (tw2.bipod) {
         const kp = this.gen.kit.byId.get(tw2.bipod.id);
-        if (kp) { const bp = await this.kitNode(kp); bp.position.set(tw2.bipod.at[0], tw2.bipod.at[1] + 0.002, 0); add(bp, "device", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0.6, -1.2, 0]); }
+        if (kp) { const bp = await this.kitNode(kp); let by = tw2.bipod.at[1];
+          // Se apoya en lo más bajo que hay de verdad sobre él (la silueta medida puede contar otra pieza y lo dejaba colgando)
+          const rc = new THREE.Raycaster(new THREE.Vector3(tw2.bipod.at[0], by - 0.2, 0), new THREE.Vector3(0, 1, 0)); group.updateMatrixWorld(true);
+          const hit = rc.intersectObject(group, true)[0]; if (hit && Math.abs(hit.point.y - by) > 0.004) by = hit.point.y;
+          if (hit) { bp.position.set(tw2.bipod.at[0], by + 0.002, 0); add(bp, "device", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0.6, -1.2, 0]); } }
       }
       if (bodyE.sockets.optic) { opticTarget = v3(bodyE.sockets.optic.pos); opticLength = bodyE.sockets.optic.size?.[0] ?? 0; }
       else if (bodyE.sockets.rail) { opticTarget = v3(bodyE.sockets.rail.pos); opticLength = bodyE.sockets.rail.length ?? 0.1; }

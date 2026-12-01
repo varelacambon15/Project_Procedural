@@ -22,6 +22,10 @@ export interface AssetEntry {
   /** Armas despiezadas: juntas de unión (cajón: rear/front/grip; piezas: stockFace/frontFace/gripFace). */
   joints?: Record<"rear" | "front" | "grip" | "stockFace" | "frontFace" | "gripFace", Socket>;
   modular?: boolean;
+  /** Despiezada sin empuñadura suelta: la lleva la culata (solo se cambia por otra culata con empuñadura). */
+  noGrip?: boolean;
+  /** Despiezada sin ranura de culata (pistolas, revólveres y alguna corta). */
+  noStock?: boolean;
   /** Piezas aprobadas para usarse sueltas (revisión visual); el generador solo usa estas. */
   approved?: string[];
   /** Si está en cuarentena, el motivo. */

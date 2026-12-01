@@ -42,7 +42,10 @@ export function magScaleCap(type: WeaponType, naturalH: number, want: number): n
  */
 const PART_OUT = new Set<string>([
   "x-shotgun-1:grip", "x-subfusil-9:front", "x-subfusil-2:stock", "x-subfusil-5:front",
+  "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
 ]);
+/** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
+const BASE_OUT = new Set<string>(["x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338"]);
 export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${role}`);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -53,8 +56,23 @@ export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${
 export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = {
   rear: [0.75, 1.35], front: [0.78, 1.3], grip: [0.72, 1.35],
 };
+/** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
+const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
 export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "front" | "grip"): boolean {
   const [lo, hi] = JOINT_RANGE[joint];
+  // Armas cortas: cañón/corredera y empuñadura solo entre armas del mismo tipo
+  const hg = (w: AssetEntry) => w.type === "pistol" || w.type === "revolver";
+  if ((hg(recv) || hg(donor)) && recv.type !== donor.type) return false;
+  // (corredera entera o solo cañón: no se mezclan entre sí; las empuñaduras de arma corta van a medida del armazón y del cargador: no se prestan)
+  if (hg(recv) && joint === "front" && slideFront(recv) !== slideFront(donor)) return false;
+  if (hg(recv) && joint === "grip") return recv.id === donor.id;
+  if (joint === "rear" && (recv.noStock || donor.noStock)) return recv.id === donor.id;
+  // Culata con empuñadura incorporada solo en cajones sin empuñadura propia, y al revés; la de bullpup (con el cargador
+  // dentro) solo entre bullpups
+  if (joint === "rear" && (!!recv.noGrip !== !!donor.noGrip || (recv.type === "bullpup") !== (donor.type === "bullpup"))) return false;
+  if (joint === "grip" && (recv.noGrip || donor.noGrip)) return recv.id === donor.id;
+  // (corredera sobre armazón: la sección se adapta a la junta y admite más diferencia que un guardamanos)
+  if (hg(recv) && joint === "front") return within(jointScale(recv, donor, joint), 0.7, recv.type === "revolver" ? 1.25 : 1.42);
   return within(jointScale(recv, donor, joint), lo, hi);
 }
 
@@ -270,6 +288,8 @@ function weighted<T>(r: Rng, arr: T[], w: (x: T) => number): T {
 // (pistolas del kit: todas llevan culata —la usan para alejarse de su base—, así que su cuota se mantiene baja para que las pistolas con culata sean ~15 %)
 const KIT_SHARE: Partial<Record<WeaponType, number>> = { rifle: 0.3, pistol: 0.04, shotgun: 0.4 };
 /** Parte de las pistolas que son modulares generadas por código (el resto: kit y modelos enteros). */
+/** Parecido máximo con su base de una pistola o revólver despiezado con cañón ajeno. */
+const SHORT_MIX_MAX = 0.975;
 const PROC_PISTOL_SHARE = 0.65;
 /** Parte de los revólveres generados por código (el resto: modelos enteros). */
 const PROC_REVOLVER_SHARE = 0.65;
@@ -397,11 +417,13 @@ export class WeaponGenerator {
       // a su base: auditoría 22a). Un revólver recortado (cañón corto) cambia poco la silueta: se le admite hasta 0,92,
       // el margen que la propia banda permite por arriba, pero nunca una copia.
       const snub = w.type === "revolver" && w.layout === "body" && (w.tweaks.body ?? 1) < 0.8 && sim <= SNUB_MAX_SIMILARITY;
+      // Arma corta despiezada: con corredera o cañón ajenos la silueta cambia poco, pero ya es una mezcla de piezas
+      const shortMix = (w.type === "pistol" || w.type === "revolver") && w.layout === "modular-long" && sim <= SHORT_MIX_MAX && w.parts.some((p) => p.role === "front" && p.from !== w.parts[0].from);
       // No repetir la silueta de la semilla anterior. Se exige misma base: entre bases distintas la repetición es
       // de silueta, no un clon, y recortaría la variedad sin necesidad.
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
-      if ((sim <= SIMILARITY_RANGE[1] || snub) && !twin) return k ? { ...w, seed } : w;
+      if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }
     return { ...best!, seed };
@@ -447,7 +469,9 @@ export class WeaponGenerator {
       layout = "modular-pistol"; ppEra = o.e;
       parts.push({ role: "frame", from: `pp-${o.a.id}-${o.e}` });
     } else {
-      const bodies = pool.filter((w) => w.parts.some((p) => p.role === "body" || p.role === "receiver"));
+      const all = pool.filter((w) => w.parts.some((p) => p.role === "body" || p.role === "receiver"));
+      // Ninguna arma entera (decisión del usuario): solo bases despiezadas, que siempre salen con piezas mezcladas
+      const bodies = all.some((w) => w.modular && mixable(w)) ? all.filter((w) => w.modular && mixable(w) && !BASE_OUT.has(w.id)) : all;
       if (!bodies.length) throw new Error(`No bodies of type ${type}`);
       let candidates = bodies;
       let base = weighted(r, candidates, (x) => (PACK_WEIGHT[x.pack] ?? 1) * (x.modular ? 2 : 1));
@@ -455,8 +479,9 @@ export class WeaponGenerator {
       // Arma larga despiezada: si el cajón no admite ninguna pieza ajena (arma genérica), se elige otro.
       // Sin pozo de cargador no se despieza: el banco anuncia ranura de cargador en toda arma modular y el
       // ensamblador no puede montar un cargador donde no hay socket (rifles de palanca con depósito tubular).
-      while (base.modular && base.sockets.magazine) {
+      while (base.modular && mixable(base)) {
         tweaks = rollTweaks(r);
+        if (base.type === "pistol" || base.type === "revolver") tweaks = { ...tweaks, stock: 1, front: 0.9 + r() * 0.22, grip: 1, gripAngle: 0 };
         chosen = this.mixLong(r, base, type, tweaks);
         if (chosen) break;
         const rest = candidates.filter((x) => x !== base);
@@ -464,10 +489,12 @@ export class WeaponGenerator {
         candidates = rest;
         base = weighted(r, candidates, (x) => (PACK_WEIGHT[x.pack] ?? 1) * (x.modular ? 2 : 1));
       }
-      if (base.modular && base.sockets.magazine && chosen) {
+      if (base.modular && mixable(base) && chosen) {
         layout = "modular-long";
         parts.push({ role: "receiver", from: base.id });
-        parts.push({ role: "stock", from: chosen.stock.id }, { role: "grip", from: chosen.grip.id }, { role: "front", from: chosen.front.id });
+        if (!base.noStock) parts.push({ role: "stock", from: chosen.stock.id });
+        if (!base.noGrip) parts.push({ role: "grip", from: chosen.grip.id });
+        parts.push({ role: "front", from: chosen.front.id });
       } else { parts.push({ role: "body", from: base.id }); tweaks = { ...NO_TWEAKS, body: 0.97 + r() * 0.06 }; }
       if (base.sockets.magazine) {
         // Cargador de otra arma de la familia solo si aún no se han cambiado 2 piezas
@@ -476,7 +503,7 @@ export class WeaponGenerator {
         // (forma parecida y también alto parecido: un cargador de caja de ametralladora en un AK quedaba gigante)
         const magH = (w: AssetEntry) => { const pb = w.partBounds?.magazine; return pb ? pb.max[1] - pb.min[1] : 0; };
         const hRatio = (w: AssetEntry) => (magH(base) > 0 ? magH(w) / magH(base) : 1);
-        const mags = this.manifest.weapons.filter((w) => w.type === base.type && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
+        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => w.type === base.type && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
         parts.push({ role: "magazine", from: (swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : base).id });
       }
@@ -600,10 +627,11 @@ export class WeaponGenerator {
    * si no hay ninguna combinación, null.
    */
   private mixLong(r: Rng, base: AssetEntry, type: BaseType, tweaks: Tweaks, more = false): { stock: AssetEntry; front: AssetEntry; grip: AssetEntry } | null {
+        const hg = type === "pistol" || type === "revolver";
         // Una base y poco más: 1-2 piezas de la misma familia (se adaptan a la junta: pieceScale)
         // (los modelos del usuario, u-…, prestan culata, empuñadura y cargador, pero no el guardamanos: en cuña quedaba
         // como un pico pegado en otros fusiles; sí reciben piezas de otros)
-        const donors = (role: PartRole, ok: (w: AssetEntry) => boolean) => this.manifest.weapons.filter((w) => w.modular && !w.excluded && !RETIRED.has(w.id) && partAllowed(w.id, role) && (!w.id.startsWith("u-") || role !== "front") && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && ok(w) && w.parts.some((p) => p.role === role) && (!w.approved || w.approved.includes(role)) && !w.quarantine);
+        const donors = (role: PartRole, ok: (w: AssetEntry) => boolean) => this.manifest.weapons.filter((w) => w.modular && !w.excluded && !RETIRED.has(w.id) && partAllowed(w.id, role) && (!w.id.startsWith("u-") || role !== "front") && w.pack === base.pack && (hg || sameEra(w, base)) && w.id !== base.id && ok(w) && w.parts.some((p) => p.role === role) && (!w.approved || w.approved.includes(role)) && !w.quarantine);
         const cls = (t: WeaponType) => (t === "smg" ? "compact" : "long");
         const fit = (joint: "rear" | "front" | "grip") => (w: AssetEntry) => jointOk(base, w, joint);
         const libOk = (joint: "rear" | "front" | "grip") => (w: AssetEntry) => !w.donor || within(jointScale(base, w, joint), 0.82, 1.22);
@@ -625,7 +653,7 @@ export class WeaponGenerator {
           // (en el kit del usuario la variedad viene de sus piezas: se cambian más a menudo)
           const kp = base.pack === "kit39" ? 0.75 : 0.5;
           // (guardamanos y culata primero: son las que más cambian la silueta; la empuñadura, menos a menudo)
-          const c = { stock: r() < kp + 0.1 ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < kp - 0.35 ? choose(grips) : base };
+          const c = { stock: r() < kp + 0.1 ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
         }
@@ -890,7 +918,7 @@ export class WeaponGenerator {
       const gate = amp > 1.4 ? { nostock: rare.nostock, hgStock: type === "pistol" || type === "revolver" ? rare.hgStock : true, front: true } : rare;
       const { tw, barrelLength: bl } = this.rollOps(r, type, layout, parts, tw0, barrelLength, swaps.length, amp, gate, era);
       if (layout === "modular-long" && base) {
-        const get = (role: string) => this.byId.get(parts.find((p) => p.role === role)!.from)!;
+        const get = (role: string) => this.byId.get(parts.find((p) => p.role === role)?.from ?? base.id)!;
         if (!longGunOk(base, get("stock"), get("front"), get("grip"), type, tw)) continue;
       }
       if (tw.pstock || tw.pfront) {
@@ -940,14 +968,16 @@ export class WeaponGenerator {
     };
     const base = layout === "kit" ? null : this.byId.get(parts[0].from)!;
     const ops: { id: string; run: () => void }[] = [];
-    if (layout === "modular-long") {
+    if (layout === "modular-long" && (type === "pistol" || type === "revolver")) {
+      ops.push({ id: "front", run: () => (tw.front = Math.max(0.82, Math.min(1.25, away(0.84, 1.18)))) }); // (la empuñadura no cambia de tamaño: la base del cargador se despegaba)
+    } else if (layout === "modular-long") {
       ops.push({ id: "front", run: () => (tw.front = away(0.72, 1.22)) }); // (hasta 1,45 salían cañones finísimos y larguísimos: «un palo con una mira»)
       ops.push({ id: "stock", run: () => (tw.stock = away(0.72, 1.32)) });
       ops.push({ id: "stockH", run: () => (tw.stockH = away(0.88, 1.12, 0.06)) });
       ops.push({ id: "grip", run: () => { tw.grip = away(0.9, 1.14, 0.06); tw.gripAngle = (r() < 0.5 ? -1 : 1) * (0.05 + r() * 0.06); } });
       // Sin culata solo en armas cortas (subfusiles y escopetas de menos de ~75 cm): en una larga se ve raro
       const len = base ? base.bounds.max[0] - base.bounds.min[0] : 1;
-      if ((type === "smg" || type === "shotgun") && len < 0.75) if (rare.nostock) ops.push({ id: "nostock", run: () => (tw.nostock = true) });
+      if ((type === "smg" || type === "shotgun") && len < 0.75) if (rare.nostock && !base?.noStock && !base?.noGrip) ops.push({ id: "nostock", run: () => (tw.nostock = true) });
       const J = base?.joints;
       const thick = base ? (base.bounds.max[2] - base.bounds.min[2]) * 0.7 : 0.03;
       if (J) {
@@ -956,7 +986,7 @@ export class WeaponGenerator {
         const st = this.byId.get(parts.find((p) => p.role === "stock")?.from ?? "")?.partBounds?.stock;
         // (no en el kit del usuario: sus culatas reales plegadas quedaban como una placa colgando delante)
         if (type === "smg" && st && st.max[1] - st.min[1] < 0.07 && base?.pack !== "kit39") ops.push({ id: "fold", run: () => (tw.fold = true) });
-        ops.push({ id: "pstock", run: () => (tw.pstock = procStock(r, type, [J.rear.pos[0], J.rear.pos[1]], J.rear.size?.[0] ?? 0.05, thick)) });
+        if (!base?.noStock && !base?.noGrip) ops.push({ id: "pstock", run: () => (tw.pstock = procStock(r, type, [J.rear.pos[0], J.rear.pos[1]], J.rear.size?.[0] ?? 0.05, thick)) });
         ops.push({ id: "pfront", run: () => (tw.pfront = procFront(r, type, [J.front.pos[0], J.front.pos[1]], J.front.size?.[0] ?? 0.05, thick)) });
       }
     } else if (layout === "body") {
@@ -1078,8 +1108,13 @@ export class WeaponGenerator {
     const bodyH = base ? base.bounds.max[1] - base.bounds.min[1] : 0.2;
     const drumFits = bodyH >= 0.14 && (base?.sockets.magazine?.size?.[1] ?? 0) >= 0.07;
     // (en pistolas y revólveres el alargado se limita: con mag-ext los cargadores salían de 240 mm, auditoría 22a)
-    if (magBelow && type !== "shotgun") ops.push({ id: "mag", run: () => { if (drumFits && ["smg", "rifle", "lmg", "bullpup"].includes(type) && (r() < 0.35 || !straight)) tw.drum = true; else tw.magLen = type === "pistol" || type === "revolver" ? 1.06 + r() * 0.12 : 1.22 + r() * 0.24; } });
-    if (layout !== "kit") { ops.push({ id: "rail", run: () => (tw.rail = [0, 0, 0]) }); ops.push({ id: "device", run: () => (tw.device = { id: "", at: [0, 0] }) }); }
+    // (cargador del que solo asoma la base: alargarlo la despegaba de la empuñadura)
+    const magPb = magOf?.partBounds?.magazine, magStub = !!magPb && layout === "modular-long" && magPb.max[1] - magPb.min[1] < 0.035;
+    if (magBelow && !magStub && type !== "shotgun") ops.push({ id: "mag", run: () => { if (drumFits && ["smg", "rifle", "lmg", "bullpup"].includes(type) && (r() < 0.35 || !straight)) tw.drum = true; else tw.magLen = type === "pistol" || type === "revolver" ? 1.06 + r() * 0.12 : 1.22 + r() * 0.24; } });
+    // (sin raíl añadido en las armas cortas de corredera despiezada: quedaba en el aire sobre el punto de mira)
+    const slideGun = layout === "modular-long" && (type === "pistol" || (type === "revolver" && !!base && slideFront(base)));
+    if (slideGun) ops.push({ id: "device", run: () => (tw.device = { id: "", at: [0, 0] }) });
+    else if (layout !== "kit") { ops.push({ id: "rail", run: () => (tw.rail = [0, 0, 0]) }); ops.push({ id: "device", run: () => (tw.device = { id: "", at: [0, 0] }) }); }
     // Escopetas del kit: linterna o láser (ahora en la ranura de accesorio, en el costado)
     else if (type === "shotgun") ops.push({ id: "device", run: () => (tw.device = { id: "", at: [0, 0] }) });
     // Ranura 4: linterna o láser en el costado del guardamanos (armas largas)
@@ -1115,7 +1150,9 @@ export class WeaponGenerator {
         if (wantRail) {
           const x0 = z0 + (z1 - z0) * 0.04, x1 = z0 + (z1 - z0) * (0.45 + r() * 0.2);
           const tops = sp.filter((p) => p[0] >= x0 && p[0] <= x1).map((p) => p[2]);
-          if (tops.length && x1 - x0 > 0.03) tw.rail = [x0, x1, Math.max(...tops)];
+          // (con un punto de mira o un asa en ese tramo el raíl quedaba en el aire)
+          const med = [...tops].sort((p, q) => p - q)[tops.length >> 1];
+          if (tops.length && x1 - x0 > 0.03 && (layout !== "modular-long" || Math.max(...tops) - med < 0.006)) tw.rail = [x0, x1, Math.max(...tops)];
         }
         if (wantDev) {
           // Bajo el cañón (ranura 3): empuñaduras y similares; las linternas y láseres van a la ranura 4. Las armas cortas
@@ -1299,7 +1336,8 @@ export class WeaponGenerator {
       }
       // (el parche va en el flanco del cajón, en su tercio alto: con el centro de la sección caía por debajo del arma
       // y se leía como un fragmento suelto —auditoría 22a, fragmentos de rifle 3 y pistol 5—)
-      if (r() < 0.5) { const s = sect(recv, 0.3, 0.42); if (s) { out.patches!.push([s.x0 + 0.02, s.y + s.h * 0.22, thick * 0.55 + 0.002]); any = true; } }
+      // (en los revólveres despiezados tapaba el tambor)
+      if (r() < 0.5) { const s = sect(recv, 0.3, 0.42); if (s && !(type === "revolver" && layout === "modular-long")) { out.patches!.push([s.x0 + 0.02, s.y + s.h * 0.22, thick * 0.55 + 0.002]); any = true; } }
     }
     return any ? out : null;
   }
@@ -1453,7 +1491,7 @@ const WHOLE_OUT = new Set<string>([
   // (smg 30, 41 y 44 de la auditoría 22a). El resto de la familia sigue prestando piezas.
   "x-subfusil-9",
 ]);
-const RETIRED = new Set<string>(["w-m60", /* (modelo descentrado: todo el arma fuera del eje, apuntaba de lado) */
+const RETIRED = new Set<string>(["x-k-valdern-s", "x-k-tidal-12", "x-k-anvil-50", "x-k-orsini-6", /* (no se despiezan bien: cajón en punta o frente en escalón) */ "w-m60", /* (modelo descentrado: todo el arma fuera del eje, apuntaba de lado) */
   // Muy poco detalle (una sola pieza y < 750 triángulos) o no encajan en primera persona (decisión del usuario)
   "z-shotgun-01", "z-shotgun-02", "z-shotgun-03", "z-pistol-02", "w-sawedoff", "q-shotgun-2", "q-shotgun-4", "w-garand",
   "w-sten", "q-assaultrifle2-1",
@@ -1493,6 +1531,8 @@ export function pieceScale(recv: AssetEntry, donor: AssetEntry, role: "stock" | 
   const mild = THREE_clamp(k, 0.88, 1.14);
   return role === "grip" ? [k * tw.grip, mild * tw.grip, sz] : [mild, k * hk, sz];
 }
+/** Se monta por piezas: con pozo de cargador o, en los packs del usuario, también con depósito tubular. */
+export const mixable = (w: AssetEntry) => !!w.sockets.magazine || w.pack === "kit39";
 const THREE_clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Silueta vertical (y la anchura de la empuñadura) de una pieza ajena colocada en el cajón, comparada con la original. */
@@ -1542,10 +1582,14 @@ export function longGunOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry
   const J = recv.joints;
   const stockLen = pS ? pS.len : zoneLen((stock.joints.stockFace.pos[0] - stock.bounds.min[0]) * pieceScale(recv, stock, "stock", tw)[0], tw.stock);
   const frontLen = pF ? pF.len + pF.barrel : zoneLen((front.bounds.max[0] - front.joints.frontFace.pos[0]) * pieceScale(recv, front, "front", tw)[0], tw.front, 0.6);
+  if (recv.noStock) {
+    const hg = type === "pistol" || type === "revolver", total = J.front.pos[0] - J.rear.pos[0] + frontLen;
+    return within(total / (TYPE_LENGTH[type] ?? 0.9), hg ? 0.7 : 0.6, hg ? 1.4 : 1.2) && frontLen > 0.02;
+  }
   const len = (J.front.pos[0] - J.rear.pos[0]) + stockLen + frontLen;
   const target = TYPE_LENGTH[type] ?? 0.9;
   // Longitud total del tipo y proporciones: ni culatas enanas ni guardamanos desmesurados
-  return within(len / target, 0.85, 1.18) && within(stockLen / len, 0.14, 0.42) && within(frontLen / len, 0.18, 0.55);
+  return within(len / target, 0.85, 1.18) && within(stockLen / len, type === "bullpup" ? 0.1 : 0.14, 0.42) && within(frontLen / len, 0.18, 0.55);
 }
 
 /** Variaciones leves de las piezas (deterministas por semilla). */

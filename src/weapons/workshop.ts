@@ -24,7 +24,7 @@ export function slotsOf(gen: WeaponGenerator, w: WeaponSpec): Slot[] {
   }
   if (w.layout === "modular-pistol") return ["slide", "frame", "barrel", "muzzle"];
   if (w.layout === "modular-long") {
-    const out: Slot[] = ["stock", "grip", "front", "magazine"];
+    const out: Slot[] = (["stock", "grip", "front", "magazine"] as Slot[]).filter((s) => w.parts.some((p) => p.role === s));
     if (gen.opticOptions(w).length) out.push("scope");
     if (gen.muzzleOptions(w).length) out.push("muzzle");
     return out;
@@ -75,7 +75,7 @@ export function fits(gen: WeaponGenerator, w: WeaponSpec, slot: Slot, part: Part
     // Misma familia, junta compatible y la puerta de calidad del conjunto
     const recv = gen.byId.get(w.parts[0].from)!;
     if (w.layout !== "modular-long" || !src.modular || src.quarantine) return false;
-    const cur = (role: string) => gen.byId.get(w.parts.find((p) => p.role === role)!.from)!;
+    const cur = (role: string) => gen.byId.get(w.parts.find((p) => p.role === role)?.from ?? recv.id)!;
     const next = { stock: cur("stock"), grip: cur("grip"), front: cur("front"), [slot]: src };
     return longGunOk(recv, next.stock, next.front, next.grip, w.type, w.tweaks);
   }

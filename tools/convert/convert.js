@@ -217,15 +217,25 @@ function bakeAO(meshes, rays = 24, maxDist = 0.035, strength = 0.75) {
   };
   const dirs = Array.from({ length: rays }, (_, i) => { const z = 1 - (i + 0.5) / rays, r = Math.sqrt(1 - z * z), a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, z); });
   const q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), p = new THREE.Vector3(), d = new THREE.Vector3();
+  // (vértices repetidos: mismo punto y misma normal dan el mismo valor; se calcula una vez)
+  const memo = new Map();
+  // Triángulo fuera de la esfera de búsqueda o entero por debajo del plano del vértice: ningún rayo puede tocarlo a tiempo
+  const far = (o, x, y, z, n) => {
+    for (let a = 0; a < 3; a++) { const c = a === 0 ? x : a === 1 ? y : z, lo = Math.min(tri[o + a], tri[o + 3 + a], tri[o + 6 + a]), hi = Math.max(tri[o + a], tri[o + 3 + a], tri[o + 6 + a]); if (lo > c + maxDist || hi < c - maxDist) return true; }
+    for (let k = 0; k < 9; k += 3) if ((tri[o + k] - x) * n.x + (tri[o + k + 1] - y) * n.y + (tri[o + k + 2] - z) * n.z > 0) return false;
+    return true;
+  };
   for (const m of meshes) {
     const g = m.geometry; if (!g.attributes.normal) g.computeVertexNormals();
     const pos = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i); n.fromBufferAttribute(nor, i).normalize(); q.setFromUnitVectors(Z, n);
+      const mk = [p.x, p.y, p.z, n.x, n.y, n.z].map((v) => v.toFixed(5)).join(), seen = memo.get(mk);
+      if (seen !== undefined) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = seen; continue; }
       const ox = p.x + n.x * 0.0006, oy = p.y + n.y * 0.0006, oz = p.z + n.z * 0.0006;
       // Triángulos candidatos: celdas vecinas (radio de búsqueda = tamaño de celda)
       const cx = Math.floor(ox / C), cy = Math.floor(oy / C), cz = Math.floor(oz / C), cand = new Set();
-      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++) { const c = cells.get(key(x, y, z)); if (c) for (const t of c) cand.add(t); }
+      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++) { const c = cells.get(key(x, y, z)); if (c) for (const t of c) if (!far(t * 9, ox, oy, oz, n)) cand.add(t); }
       let hit = 0;
       for (const dir of dirs) {
         d.copy(dir).applyQuaternion(q);
@@ -234,7 +244,7 @@ function bakeAO(meshes, rays = 24, maxDist = 0.035, strength = 0.75) {
         if (best <= maxDist) hit += 1 - (best / maxDist) * 0.5;
       }
       const ao = 1 - strength * Math.min(1, (hit / rays) * 1.6);
-      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = ao;
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = ao; memo.set(mk, ao);
     }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   }
@@ -679,21 +689,24 @@ async function convertKit39(job) {
       mk("cargador", "magazine"), mk("tambor", "magazine"), mk("mira", "scope")].filter(Boolean);
     return finish(job.id, job.type, parts, { pack: job.pack, action: job.action, anchors: named() });
   }
-  const parts = [mk(body, "receiver"), mk("culata", "stock"), mk("guardamanos_canon", "front"), mk("agarre", "front"), mk("empunadura", "grip"), mk("cargador", "magazine"), mk("mira", "scope")].filter(Boolean);
+  const hand = job.type === "pistol" || job.type === "revolver"; // (armas cortas: sin ranura de culata; cañón y empuñadura intercambiables)
+  const parts = [mk(body, "receiver"), mk("culata", hand ? "receiver" : "stock"), mk("guardamanos_canon", "front"), mk("agarre", "front"), mk("empunadura", "grip"), mk("cargador", "magazine"), mk("tambor", "magazine"), mk("inserto", "receiver"), mk("mira", "scope")].filter(Boolean);
+  const noStock = hand || !meshes.has("culata");
   const sec = job.sections ?? {}, at = (n) => anchors.get(n)?.toArray().map((v, i) => (i === 2 ? 0 : v));
-  const fb = parts.find((p) => p.role === "front").mesh.geometry.boundingBox, gb = parts.find((p) => p.role === "grip").mesh.geometry.boundingBox;
+  const fb = parts.find((p) => p.role === "front").mesh.geometry.boundingBox, gb = parts.find((p) => p.role === "grip")?.mesh.geometry.boundingBox;
   // Sin sección en el manifest (pack 4): se mide la cara de la pieza junto a su ancla
   const measured = (role, anchor, def) => {
     const g = parts.find((p) => p.role === role)?.mesh.geometry, a = anchors.get(anchor); if (!g || !a) return def;
     const f = face(g.attributes.position.array, 0, a.x, TARGET_LENGTH[job.type] * 0.012); return f && f.size[0] > 0.01 ? f.size[0] : def;
   };
   const joints = {
-    rear: { pos: at("cara_culata"), size: [sec.culata?.alto ? sec.culata.alto * k : measured("stock", "cara_culata", 0.06 * k), 0] },
+    rear: noStock ? { pos: [all.reduce((m, x) => Math.min(m, x.geometry.boundingBox.min.x), 9), 0, 0], size: [0, 0] } : { pos: at("cara_culata"), size: [sec.culata?.alto ? sec.culata.alto * k : measured("stock", "cara_culata", 0.06 * k), 0] },
     front: { pos: at("cara_guardamanos"), size: [Math.min(fb.max.y - fb.min.y, sec.guardamanos_canon?.alto ? sec.guardamanos_canon.alto * k : measured("front", "cara_guardamanos", 0.05 * k)), 0] },
-    grip: { pos: [(gb.min.x + gb.max.x) / 2, at("cara_empunadura")[1], 0], size: [gb.max.x - gb.min.x, 0] },
+    // (sin empuñadura suelta: va en la culata, que solo se cambia por otra que también la lleve)
+    grip: gb ? { pos: [(gb.min.x + gb.max.x) / 2, at("cara_empunadura")[1], 0], size: [gb.max.x - gb.min.x, 0] } : { pos: at("cara_empunadura") ?? at("cara_guardamanos"), size: [0, 0] },
   };
   joints.stockFace = joints.rear; joints.frontFace = joints.front; joints.gripFace = joints.grip;
-  return finish(job.id, job.type, parts, { pack: job.pack, action: job.action, anchors: named(), joints: roundSockets({ joints }).joints, modular: true });
+  return finish(job.id, job.type, parts, { pack: job.pack, action: job.action, anchors: named(), joints: roundSockets({ joints }).joints, modular: true, ...(gb ? {} : { noGrip: true }), ...(noStock ? { noStock: true } : {}) });
 }
 /**
  * Pieza suelta de la biblioteca del kit (culata, guardamanos o empuñadura): "donante" modular del pack kit39. La pieza

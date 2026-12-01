@@ -47,7 +47,7 @@ if (args[0] === "--tree") {
   const only = args[0];
   const manifest = { convention: "metros; +X hacia la boca; +Y arriba; una malla por pieza con nombre de rol", weapons: [] };
   for (const job of JOBS) {
-    if (only && !job.id.includes(only) && job.pack !== only) continue;
+    if (only && !only.split(",").some((o) => job.id.includes(o)) && job.pack !== only) continue; // (varios filtros separados por comas)
     const j = { ...job };
     for (const k of ["obj", "mtl", "fbx", "glb"]) if (j[k]) j[k] = "/" + j[k];
     const out = await page.evaluate((jj) => window.convertJob(jj), j);

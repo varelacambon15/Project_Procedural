@@ -199,15 +199,15 @@ const attJobs = Object.entries(ATT).flatMap(([name, slot]) => ["East", "West"].m
   // Packs con las mismas convenciones (raw/pack3 y raw/pack4) entran en el mismo pack del juego: comparten piezas.
   // (Su catálogo puede no traer las piezas: se leen del manifest de cada arma.)
   const KIT = "raw/kit39", read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
-  const cat = [["raw/kit39", "x-"], ["raw/pack2", "x-p2-"], ["raw/pack3", "x-p3-"], ["raw/pack4", "x-p4-"], ["raw/pack5", "x-p5-"], ["raw/pack6", "x-p6-"]].flatMap(([dir, pre]) =>
+  const cat = [["raw/kit39", "x-"], ["raw/pack2", "x-p2-"], ["raw/pack3", "x-p3-"], ["raw/pack4", "x-p4-"], ["raw/pack5", "x-p5-"], ["raw/pack6", "x-p6-"], ["raw/pack19_kermet/juego", "x-k-"]].flatMap(([dir, pre]) =>
     read(`${dir}/catalogo.json`).map((w) => { const m = read(`${dir}/${w.nombre}/manifest.json`); return { ...w, dir, pre, piezas: w.piezas ?? m.piezas, era_sugerida: m.era_sugerida ?? w.era_sugerida }; }));
   const ERA = { "clásica": "classic", moderna: "modern", "rústica": "rustic", "sci-fi": "scifi", "sci-fi realista": "scifi" };
   const typeOf = (w) => (w.chasis === "bullpup" && w.tipo_juego === "rifle" ? "bullpup" : w.tipo_juego);
   // Largo real relativo dentro del tipo (mediana = 1), acotado: variedad sin salirse de la escala del juego
-  const med = {}; for (const t of new Set(cat.map(typeOf))) { const ls = cat.filter((w) => typeOf(w) === t).map((w) => w.largo_m).sort((a, b) => a - b); med[t] = ls[Math.floor(ls.length / 2)]; }
+  const med = {}; for (const t of new Set(cat.map(typeOf))) { const ls = cat.filter((w) => typeOf(w) === t && w.pre !== "x-k-").map((w) => w.largo_m).sort((a, b) => a - b); med[t] = ls[Math.floor(ls.length / 2)]; }
   for (const w of cat) {
-    const type = typeOf(w), modular = w.chasis === "convencional" && !!w.piezas.culata && !!w.piezas.empunadura && ["rifle", "smg", "sniper", "shotgun"].includes(type);
-    ALL.push({ kind: "kit39", pack: "kit39", id: w.pre + w.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label: w.nombre, type, modular, action: w.accion, stock: w.accesorios_de_serie ?? undefined, era: ERA[w.era_sugerida] ?? undefined,
+    const type = typeOf(w), modular = !!w.piezas.guardamanos_canon; // (todas por piezas: ninguna arma entera; sin culata o sin empuñadura suelta, esa ranura no existe)
+    ALL.push({ kind: "kit39", pack: "kit39", id: w.pre + w.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label: w.etiqueta ?? w.nombre, type, modular, action: w.accion, stock: w.accesorios_de_serie ?? undefined, era: ERA[w.era_sugerida] ?? undefined,
       glb: `${w.dir}/${w.nombre}/${w.nombre}_ensamblada.glb`, sections: Object.fromEntries(Object.entries(w.piezas).map(([k, v]) => [k, v.seccion_union_m ?? {}])),
       lengthMul: Math.min(1.15, Math.max(0.87, w.largo_m / med[type])) });
   }
