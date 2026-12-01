@@ -40,6 +40,8 @@ Conocido y sin arreglar: varilla bajo el cañón (whisper-6 con morava-52), helv
 
 **1. Armas en mano** (Opus alto, grande). «En `opus/brazos`: revisa en primera persona (cadera, apuntando, recarga) una muestra de cada familia, incluidas las `x-k-*` cuando el usuario autorice unir `opus/campana`. Arregla agarres que falten, la muñeca derecha de Drover al recargar, recargas raras, los NaN de geometría vistos en PP-armas y la animación de lanzar granada. Poses simples. Pasan tsc, gripclear, arms, grip, gunplay, anim, vmfit.»
 
+Mano de apoyo rota en `opus/campana` (visto por el usuario en albion-m): en cadera, 35 de 86 bases largas (17 subfusiles, 7 fusiles, 9 de precisión, 1 bullpup, 1 ametralladora) salen con la muñeca doblada ~77° y los dedos hacia abajo. Medido con `hojas/mano.mjs` (una semilla por base). En 8 de las antiguas miradas en `opus/brazos` no se ve ese doblez; pero x-subfusil-2 y x-ar70 salieron con una manga tapando la pantalla (`docs/capturas/pack95/mano_brazos.jpg`), causa sin mirar (puede ser un gesto a medias).
+
 **2. IA de enemigos y voces** (Opus alto, grande). «Flanqueo, uso de cobertura y granadas según `PLAN_ENEMIGOS.md` y `PLAN_COMBATE_Y_CAMPANA.md`; avisos por radio en inglés con el banco del encargo 76 (`assets/sonidos/voces/`, `tools/voces`). Prueba con simulación y en partida nueva; mide el coste por fotograma.»
 
 **3. Hall 79/80** (Opus medio, medio). «Encargos 79 y 80: mobiliario y rediseño, holograma de la IA con voz. Sin luces reales nuevas, dentro del presupuesto de triángulos.»
@@ -59,8 +61,5 @@ Conocido y sin arreglar: varilla bajo el cañón (whisper-6 con morava-52), helv
 
 ## Tests (01/12, en `opus/campana`)
 `tsc` limpio. Pasan: grip, workshop, workshopflow, pack7, pistols, kit, compat, handhold, polish22b.
-Fallan 3 pruebas, sin tocar sus valores (el usuario decide si se actualizan):
-- `pack6`: espera que `x-p6-mauser` salga como base; está retirada porque no encaja.
-- `generator`, «una base y poco más»: pide culata aparte en toda arma larga; las bullpup y sin culata nuevas no la llevan. Al dejar de fallar ahí puede aparecer otra comprobación (p. ej. mismo `pack` en todas las piezas).
-- `generator`, «reconocible pero nuevo»: 94,6 % en banda en vez de 95 %, por el margen propio de las armas cortas (`SHORT_MIX_MAX`).
+Con permiso del usuario se actualizaron tres pruebas (01/12) y pasan: `pack6` no busca x-p6-mauser; `generator` admite cuerpos sin culata o sin empuñadura suelta (el usuario: «no todas tienen que tener culata»); pistolas y revólveres usan su margen propio. De `generator` se relanzó solo «armas largas despiezadas»; el resto ya pasaba.
 Vitest también recorre las copias de `.claude/worktrees/`: añade `--exclude ".claude/**"` y tarda bastante menos.

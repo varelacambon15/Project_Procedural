@@ -71,7 +71,8 @@ describe("pack 6 (x-p6-*)", () => {
   it("generate() puede producirlas como base y salen en el banco", () => {
     // Búsqueda de semillas (como la hoja de contacto del banco): generate() devuelve un arma con esa base.
     // Bucle síncrono acotado: los timeouts de vitest no interrumpen código síncrono.
-    const missing = new Set(IDS), found = new Map<string, WeaponSpec>();
+    // x-p6-mauser no sale como base (BASE_OUT: sus piezas no encajan con otras), así que no se busca
+    const missing = new Set(IDS.filter((id) => id !== "x-p6-mauser")), found = new Map<string, WeaponSpec>();
     for (let s = 1; s <= 15000 && missing.size; s++) {
       for (const t of new Set([...missing].map((id) => gen.byId.get(id)!.type))) {
         const w = gen.generate(s, t as never);

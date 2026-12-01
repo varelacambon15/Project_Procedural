@@ -138,7 +138,10 @@ describe("armas largas despiezadas", () => {
       if (w.layout !== "modular-long") continue;
       total++;
       const get = (role: string) => gen.byId.get(w.parts.find((p) => p.role === role)!.from)!;
-      const [r, s, g, f] = ["receiver", "stock", "grip", "front"].map(get);
+      // Hay cuerpos sin culata o sin empuñadura sueltas (decisión del usuario: no todas llevan culata); solo esos pueden no traerlas
+      const r = get("receiver"), f = get("front");
+      const opt = (role: "stock" | "grip", none?: boolean) => { if (none) { expect(w.parts.some((p) => p.role === role)).toBe(false); return r; } return get(role); };
+      const s = opt("stock", r.noStock), g = opt("grip", r.noGrip);
       for (const x of [s, g, f]) expect(x.pack).toBe(r.pack);
       expect(w.lineage!.swaps.length).toBeGreaterThanOrEqual(1);
       expect(w.lineage!.swaps.length).toBeLessThanOrEqual(2);
@@ -154,10 +157,13 @@ describe("armas largas despiezadas", () => {
     const ADD = ["rail", "device", "drum", "mag-ext", "rib", "lug", "shield", "bipod", "ladder", "handle", "jacket", "cheek"];
     const sim = (w: WeaponSpec) => w.lineage!.similarity;
     const band = ws.filter((w) => sim(w) >= 0.7 && sim(w) <= 0.9).length;
-    const exception = ws.filter((w) => sim(w) > 0.9 && sim(w) <= 0.95 && w.lineage!.changes.filter((c) => ADD.includes(c)).length >= 3).length;
+    // Pistolas y revólveres tienen margen propio (hasta 0,975: frente y cargador ajenos apenas cambian la silueta)
+    const short = (w: WeaponSpec) => w.type === "pistol" || w.type === "revolver";
+    const shortMix = ws.filter((w) => short(w) && sim(w) > 0.9 && sim(w) <= 0.975 && w.parts.find((p) => p.role === "front")?.from !== w.parts[0].from).length;
+    const exception = ws.filter((w) => !short(w) && sim(w) > 0.9 && sim(w) <= 0.95 && w.lineage!.changes.filter((c) => ADD.includes(c)).length >= 3).length;
     expect(band / ws.length).toBeGreaterThan(0.85);
     expect(exception / ws.length).toBeLessThanOrEqual(0.1);
-    expect((band + exception) / ws.length).toBeGreaterThan(0.95);
+    expect((band + exception + shortMix) / ws.length).toBeGreaterThan(0.95);
   });
 
   it("la métrica es coherente: un arma sin cambios se parece ~100 % a su base", () => {
