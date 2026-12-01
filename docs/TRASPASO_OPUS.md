@@ -5,7 +5,7 @@ Lee antes `CLAUDE.md`. Aquí va lo que no está allí. La memoria de la cuenta a
 ## Ramas (todas locales en este PC; `push` y unir, solo preguntando)
 | Carpeta | Rama | Estado |
 |---|---|---|
-| `C:\Github\Project_Procedural-ccr-9154dbc6-lqpjb5` | `opus/campana` | Principal: pack de armas, ProcNet por etapas, sala de mando, soldados, módulos 83, granada de tiempo 94, ragdoll. Sin unir con las otras. |
+| `C:\Github\Project_Procedural-ccr-9154dbc6-lqpjb5` | `opus/campana` | Principal: pack de armas, ProcNet por etapas, sala de mando, soldados, módulos 83, granada de tiempo 94, ragdoll y, desde el 01/12, opus/brazos. Falta unir armas-notas. |
 | `C:\Github\PP-brazos` | `opus/brazos` | 16 commits propios: mano y agarres 88–92b, recarga de pistolas 91c, accesorios 77b. **El ejecutable de `release/` no los lleva.** |
 | `C:\Github\PP-armas` | `opus/armas-notas` | 8 commits propios: doble mira 84, carcasas 85, cuerpos sin mira 86. |
 
