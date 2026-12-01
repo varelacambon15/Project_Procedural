@@ -1538,6 +1538,9 @@ export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: H
       }
     }
   }
+  // Codo derecho siempre por debajo de la mano: con empuñaduras muy inclinadas o altas el límite de muñeca lo subía y la
+  // manga cruzaba la mira o tapaba la pantalla. La muñeca cede lo justo (queda escondida tras el arma).
+  if (side > 0) f = elbowBelow(f);
   const elbow = wrist.clone().addScaledVector(f, -ARM_V2_LENGTHS.fore);
   const dir = anchoredShoulderDir(elbow, shIK);
   const shoulder = elbow.clone().addScaledVector(dir, ARM_V2_LENGTHS.upper);
@@ -1549,6 +1552,15 @@ export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: H
   const W_f = boneFrame(bend, f), W_u = boneFrame(bend, u);
   const rel = W_f.clone().invert().multiply(W_hDes);
   return { shoulder, wrist, elbow, stretch: 1, W_f, W_u, rel, ang: wristAngles(rel), handRel: rel };
+}
+
+/** Componente vertical mínima del antebrazo derecho (el codo queda al menos a un 45 % de su largo bajo la muñeca). */
+export const ELBOW_DROP = 0.45;
+/** `f` (antebrazo, codo→muñeca, unitario) con el codo por debajo de la muñeca al menos `ELBOW_DROP`. */
+export function elbowBelow(f: THREE.Vector3): THREE.Vector3 {
+  if (f.y >= ELBOW_DROP) return f;
+  const h = Math.hypot(f.x, f.z), k = Math.sqrt(1 - ELBOW_DROP * ELBOW_DROP);
+  return h < 1e-6 ? new THREE.Vector3(0, ELBOW_DROP, -k) : new THREE.Vector3((f.x / h) * k, ELBOW_DROP, (f.z / h) * k);
 }
 
 /** Punto más cercano a `v` (unitario) en el casquete esférico {z ≥ fz}. */
