@@ -95,6 +95,20 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      3. hacer ajustes pequeños y reversibles, con valores en un solo sitio para afinarlos.
      Te enseño vídeos o capturas antes de cambios grandes de sensación.
 
+4e. **Inventario (pedido el 02/12):** está bien, pero se puede mejorar cómo funciona.
+   - **Primero, auditoría de lo que hay:** recorrer el inventario, el almacén, el banco de accesorios, el equipamiento y las armaduras con ratón, teclado, mando y táctil, y apuntar fricciones: pulsaciones de más, acciones escondidas, información que falta.
+   - **Mejoras candidatas** (se aplican las que la auditoría confirme):
+     - comparación con el arma equipada al pasar por encima (flechas y colores con las clases `up`/`down` que ya existen);
+     - ordenar y filtrar por tipo, rareza, nivel, poder o lo más reciente;
+     - marca de «nuevo» en lo recién conseguido;
+     - **bloquear como favorito** para que no se desguace ni se venda por error;
+     - selección múltiple para desguazar, vender o mover al almacén;
+     - mover con una pulsación entre mochila, almacén y equipo (con arrastrar y soltar con ratón);
+     - botones del mando visibles en cada acción y atajos coherentes con el taller;
+     - avisos claros cuando la mochila está llena, con opción de desguazar lo peor;
+     - ficha del objeto más legible: efectos, accesorios montados y valor de desguace.
+   - **Reglas:** sin migraciones (partidas desechables), textos en ES y EN, tests de la lógica pura y capturas a 960×470 y 1280×720.
+
    Los demás puntos (gancho, forja, efectos de arma, mechas, modos nuevos, poses reales de todas las clases) son grandes o necesitan decisiones de diseño tuyas, así que se quedan en la lista larga.
 
 5. **Bloque 8:** fusionar ramas, tests por fichero, ejecutable y prueba completa. **Se te preguntará antes.** El ejecutable arranca y llega al menú, pero nunca se ha jugado una partida con él.
