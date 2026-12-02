@@ -229,6 +229,15 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .zone .zv { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
 .zone .acc { color: var(--t-ink); }
 .zone .empty, .zone .why { color: var(--t-dim); font-size: 11px; }
+/* Ajuste fino por copia (tanda 4): deslizador bajo la ranura elegida, con el valor y lo que mueve en verde/rojo. */
+.tune { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--t-line); background: var(--t-panel2); }
+.tune h3 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sim); }
+.tune h3 small { font-family: inherit; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--t-ink); }
+.tune .tunefx { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--t-dim); }
+.tune .tunefx .up { color: var(--ok); } .tune .tunefx .down { color: var(--bad); }
+.tune .btn { justify-self: start; }
+.tune .why { font-size: 11px; }
+.bankitem .tn { color: var(--sim); font-size: 10px; }
 /* Ranuras alrededor del visor (30j, estilo Gunsmith): botones fijos en las esquinas y una línea fina por ranura
    desde el botón hasta su montura proyectada en el arma. El SVG no captura el ratón (el giro es del canvas). */
 .slotlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }

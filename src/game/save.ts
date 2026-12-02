@@ -3,6 +3,7 @@
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
 import { RARITIES } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
+import { cleanTune, tuneRow } from "../weapons/acctune";
 import { isLight } from "../weapons/lights";
 import type { RarityId, WeaponSpec } from "../weapons/types";
 import type { Purchase, ShopState } from "./shop";
@@ -137,14 +138,18 @@ export function parseSave(text: string | null): LoadResult {
   } catch { return { ok: false, error: "invalid" }; }
   if (!Array.isArray(raw.weapons)) return { ok: false, error: "invalid" };
   const weapons = raw.weapons.filter(validWeapon);
+  // Ajuste fino de los accesorios montados: se valida igual que el del banco (las partidas antiguas no lo traen)
+  for (const w of weapons) sanitizeMountedTune(w.spec);
   // Banco: solo id y kind válidos. El `rarity` de las partidas antiguas se descarta aquí (los accesorios ya no tienen
   // rareza, 83c) sin perder ninguna pieza: los iguales se apilan por id en el taller. uid guardado si es válido;
   // si no viene o no sirve, uno nuevo.
   // (los uid nuevos empiezan detrás del mayor guardado: nunca chocan)
   if (Array.isArray(raw.bank)) setAccUid(1 + (raw.bank as unknown[]).reduce<number>((m, a) => { const u = isObj(a) ? Number(a.uid) : 0; return Number.isInteger(u) ? Math.max(m, u) : m; }, 0));
   const bank = Array.isArray(raw.bank)
-    ? (raw.bank as unknown[]).filter((a): a is { uid?: unknown; kind: AccKind; id: string } => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device", "light"].includes(a.kind as string))
-      .map((a) => { const uid = Number(a.uid); return Number.isInteger(uid) && uid > 0 ? { uid, kind: a.kind as AccKind, id: a.id } : newAcc(a.kind as AccKind, a.id); })
+    ? (raw.bank as unknown[]).filter((a): a is { uid?: unknown; kind: AccKind; id: string; tune?: unknown } => isObj(a) && typeof a.id === "string" && ["optic", "muzzle", "device", "light"].includes(a.kind as string))
+      // El ajuste fino es de cada copia: número recortado a [−1, 1] y redondeado a 0,25 (las partidas viejas, sin
+      // `tune`, cargan neutras: se omite el campo, que vale 0 igual que si no estuviera).
+      .map((a) => { const uid = Number(a.uid), tune = tuneRow(a.kind as AccKind, a.id) ? cleanTune(a.tune) : 0; const it = Number.isInteger(uid) && uid > 0 ? { uid, kind: a.kind as AccKind, id: a.id } : newAcc(a.kind as AccKind, a.id); if (tune) it.tune = tune; return it; })
     : [];
   // 77b: las linternas y láseres ya no se montan bajo el cañón; las armas guardadas que lleven una se reparan al cargar
   migrateDeviceLights(weapons, bank);
@@ -181,6 +186,16 @@ export function parseSave(text: string | null): LoadResult {
     records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)) } : undefined,
   };
   return { ok: true, data, dropped: raw.weapons.length - weapons.length + ((raw.bank as unknown[] | undefined)?.length ?? 0) - bank.length };
+}
+
+/**
+ * Ajuste fino de los accesorios montados en un arma guardada (tanda 4): solo números válidos, recortados a [−1, 1]
+ * y redondeados a 0,25; lo que no sirva se descarta. Sin la clave no hay ajuste (neutro), como en las partidas viejas.
+ */
+export function sanitizeMountedTune(s: WeaponSpec) {
+  const raw = (s as unknown as Raw).accTune, out: Partial<Record<AccKind, number>> = {};
+  if (isObj(raw)) for (const k of ["optic", "muzzle", "device"] as AccKind[]) { const t = cleanTune(raw[k]); if (t) out[k] = t; }
+  s.accTune = Object.keys(out).length ? out : undefined;
 }
 
 /**

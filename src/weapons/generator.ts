@@ -14,6 +14,7 @@ import { ensureGrip } from "./grip";
 import { recipeStatMods } from "./effects";
 import { isLight, PROC_LIGHTS } from "./lights";
 import { moduleDef } from "./modules";
+import { tuneMods } from "./acctune";
 import { NO_TWEAKS, type AssetEntry, type IronSet, type Effect, type FireMode, type Manifest, type Paint, type PartPick, type PartRole, type Addon, type Rarity, type RarityId, type Stats, type StatKey, type Tweaks, type WeaponSpec, type WeaponType } from "./types";
 
 export type BaseType = Exclude<WeaponType, "accessory">;
@@ -1676,6 +1677,15 @@ export function computeStats(spec: WeaponSpec): Stats {
   // Device bajo el raíl en armas no-kit: los mismos mods que su pieza equivalente del kit (empuñadura, láser, linterna)
   if (spec.layout !== "kit" && tw.device?.id) apply(KIT_MODS[tw.device.id] ?? {});
   const internal = moduleDef(tw.light?.id); if (internal) apply(internal.mods);
+  // Ajuste fino de los accesorios montados (tanda 4): va DESPUÉS de los mods del accesorio y en porcentaje sobre la
+  // estadística ya calculada. Es de cada copia (spec.accTune) y solo cuenta mientras el accesorio está montado.
+  const tune = spec.accTune;
+  if (tune) {
+    const dev = tw.device?.id || (spec.layout === "kit" ? spec.parts.find((p) => p.role === "device")?.from : null);
+    const ids = { optic: spec.optic && spec.optic !== spec.parts[0]?.from ? spec.optic : null, muzzle: spec.muzzle, device: dev ?? null };
+    for (const kind of ["optic", "muzzle", "device"] as const)
+      for (const [k, pct] of Object.entries(tuneMods(kind, ids[kind], tune[kind] ?? 0)) as [StatKey, number][]) s[k] *= 1 + pct / 100;
+  }
   if (spec.layout === "body") { s.alcance *= 1 + ((tw.body ?? 1) - 1) * 0.6; s.precision += ((tw.body ?? 1) - 1) * 10; s.manejo -= ((tw.body ?? 1) - 1) * 12; }
   const L = spec.barrelLength;
   if (spec.layout === "kit") { s.alcance *= 1 + (L - 1) * 0.7; s.precision += (L - 1) * 10; s.manejo -= (L - 1) * 12; }

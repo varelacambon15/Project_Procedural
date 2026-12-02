@@ -8,20 +8,26 @@ import { fits, swap, type PartItem } from "./workshop";
 import type { WeaponSpec } from "./types";
 import { isLight } from "./lights";
 import { isModule, moduleFit } from "./modules";
+import { TUNE_MAX, TUNE_STEP, cleanTune, tuneRow } from "./acctune";
 
 /** Zonas: 1 mira, 2 boca, 3 bajo el cañón (empuñaduras, bípodes…), 4 módulo (interno, linterna o láser). */
 export type AccKind = "optic" | "muzzle" | "device" | "light";
 export const ACC_KINDS: AccKind[] = ["optic", "muzzle", "device", "light"];
-/** Accesorio del banco: su identificador de pieza (sin rareza: una sola versión por accesorio, 83c). */
-export interface AccItem { uid: number; kind: AccKind; id: string }
+/** Accesorio del banco: su identificador de pieza (sin rareza: una sola versión por accesorio, 83c) y su ajuste
+ *  fino propio (`tune`: −1 a 1 en pasos de 0,25; si falta, 0). El ajuste es de la copia, no del tipo de accesorio. */
+export interface AccItem { uid: number; kind: AccKind; id: string; tune?: number }
 
 let nextUid = 1;
-export const newAcc = (kind: AccKind, id: string): AccItem => ({ uid: nextUid++, kind, id });
+export const newAcc = (kind: AccKind, id: string, tune?: number): AccItem => {
+  const a: AccItem = { uid: nextUid++, kind, id }, t = cleanTune(tune);
+  if (t && tuneRow(kind, id)) a.tune = t;   // (la ranura de módulo no admite ajuste)
+  return a;
+};
 export const setAccUid = (n: number) => { nextUid = Math.max(nextUid, n); };
 
 /** Margen de la banda de poder (el mismo ±5% que comprueban los tests del generador). */
 export const BAND = 0.05;
-const flatPower = (w: WeaponSpec) => powerScore(computeStats({ ...w, rarity: { ...w.rarity, budget: 0 } }), w.type);
+const flatPower = (w: WeaponSpec) => powerScore(computeStats({ ...w, accTune: undefined, rarity: { ...w.rarity, budget: 0 } }), w.type);
 /** Fija la referencia de la banda (poder sin rareza del arma tal como es ahora) si aún no la tiene. */
 export function ensureBandRef(_gen: WeaponGenerator, w: WeaponSpec) { if (w.bandRef == null) w.bandRef = flatPower(w); return w.bandRef; }
 /** Relación de poder del arma respecto a su referencia (1 + presupuesto de su rareza, ±5%). */
@@ -40,6 +46,40 @@ export function mountedAcc(w: WeaponSpec, kind: AccKind): string | null {
   if (w.tweaks.device?.id?.startsWith("acc:")) return w.tweaks.device.id;
   if (w.layout === "kit") return w.parts.find((p) => p.role === "device")?.from ?? null;
   return w.tweaks.device?.id || null;
+}
+
+/** Ajuste con el que está montado el accesorio de una zona (0 si la zona está vacía o su copia es neutra). */
+export function mountedTune(w: WeaponSpec, kind: AccKind): number {
+  return mountedAcc(w, kind) ? cleanTune(w.accTune?.[kind]) : 0;
+}
+/** Pone el ajuste de la zona montada SIN recalcular (para el arrastre del deslizador): el llamador recalcula. */
+export function setTuneValue(w: WeaponSpec, kind: AccKind, tune: number) {
+  const map = { ...(w.accTune ?? {}) }, t = cleanTune(tune);
+  if (t) map[kind] = t; else delete map[kind];
+  w.accTune = Object.keys(map).length ? map : undefined;
+}
+/** Pone el ajuste de la zona montada y recalcula el arma (lo que hace el taller al soltar el deslizador). */
+export function setMountedTune(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind, tune: number) {
+  setTuneValue(w, kind, tune); gen.refresh(w);
+}
+/**
+ * Mayor |ajuste| (múltiplo de 0,25) con el que el accesorio montado en `kind` deja el arma dentro de su banda de
+ * poder en LOS DOS sentidos (si solo cupiera un signo, se toma 0: el deslizador es simétrico). 0 si la zona no se
+ * ajusta (luz), está vacía o ni el primer paso cabe. Puro: no cambia las estadísticas del arma recibida.
+ */
+export function maxTune(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): number {
+  const id = mountedAcc(w, kind);
+  if (!id || !tuneRow(kind, id)) return 0;
+  ensureBandRef(gen, w);
+  for (let k = Math.round(TUNE_MAX / TUNE_STEP); k >= 1; k--) {
+    const t = k * TUNE_STEP;
+    const fits = [t, -t].every((v) => {
+      const c = structuredClone(w); setTuneValue(c, kind, v); c.stats = computeStats(c);
+      return inBand(gen, c);
+    });
+    if (fits) return t;
+  }
+  return 0;
 }
 
 /** Zonas de accesorio que tiene el arma (aunque estén vacías). */
@@ -62,7 +102,7 @@ function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
 export interface Fit { ok: boolean; reason?: string; params?: Record<string, string | number> }
 
 /** ¿Se puede montar este accesorio? Si no, el motivo (clave de i18n) para avisar con claridad. */
-export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id">): Fit {
+export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id"> & { tune?: number }): Fit {
   if (!accZones(gen, w).includes(a.kind)) {
     if (a.kind === "optic" && w.optic === w.parts[0].from) return { ok: false, reason: "acc.noIntegrated" };
     return { ok: false, reason: `acc.noZone.${a.kind}` };
@@ -85,6 +125,12 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
   mountRaw(gen, trial, a);
   // Los módulos internos llevan su propio equilibrio cerrado por diseño (83b): no pasan por la banda de accesorios.
   if (isModule(a.id)) return { ok: true };
+  // El ajuste que traiga la copia (o el que ya hubiera en la zona) se recorta al que cabe en ESTA arma: montarlo
+  // nunca la saca de su banda (si no cupiera ni el neutro, se rechaza como siempre).
+  if (mountedTune(trial, a.kind)) {
+    const m = maxTune(gen, trial, a.kind), t = Math.max(-m, Math.min(m, mountedTune(trial, a.kind)));
+    if (t !== mountedTune(trial, a.kind)) { setTuneValue(trial, a.kind, t); trial.stats = computeStats(trial); }
+  }
   if (!inBand(gen, trial)) return { ok: false, reason: "acc.band" };
   return { ok: true };
 }
@@ -106,7 +152,10 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
   return gen.kit.options("Device", "any").some((d) => d.id === a.id) && ((long && w.type !== "shotgun") || !/foregrip/.test(a.id));
 }
 
-function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id"> | null, kind: AccKind = a!.kind) {
+function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: (Pick<AccItem, "kind" | "id"> & { tune?: number }) | null, kind: AccKind = a!.kind) {
+  // El ajuste es de la copia montada: se escribe (o se borra, al desmontar) antes de recalcular las estadísticas.
+  // Las zonas sin ajuste (luz/módulo) nunca lo guardan.
+  setTuneValue(w, kind, a && tuneRow(kind, a.id) ? a.tune ?? 0 : 0);
   if (kind === "light") {
     const old = w.tweaks.light;
     const z = w.tweaks.lightZone ?? (old && !isModule(old.id) ? { at: old.at, side: old.side } : null);
@@ -154,27 +203,34 @@ export function canDetach(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): F
   return inBand(gen, trial) ? { ok: true } : { ok: false, reason: "acc.bandLow" };
 }
 
-/** Desmonta el accesorio de una zona y lo devuelve para el banco (null si no se puede: ver canDetach). */
+/** Desmonta el accesorio de una zona y lo devuelve para el banco con SU ajuste (null si no se puede: ver canDetach). */
 export function detach(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): AccItem | null {
   const id = mountedAcc(w, kind); if (!id || !canDetach(gen, w, kind).ok) return null;
+  const tune = mountedTune(w, kind);
   mountRaw(gen, w, null, kind);
-  return newAcc(kind, id);
+  return newAcc(kind, id, tune);
 }
 
 /**
- * Monta un accesorio del banco. Un accesorio por zona: si ya había uno, se desmonta y se devuelve (va al banco).
+ * Monta un accesorio del banco (con el ajuste de esa copia, recortado a lo que cabe en el arma). Un accesorio por
+ * zona: si ya había uno, se desmonta y se devuelve con su ajuste (va al banco).
  * Lanza un error si no encaja (usa canMount antes para mostrar el motivo).
  */
 export function attach(gen: WeaponGenerator, w: WeaponSpec, a: AccItem): AccItem | null {
   const f = canMount(gen, w, a); if (!f.ok) throw new Error(f.reason);
-  const old = mountedAcc(w, a.kind);
+  const old = mountedAcc(w, a.kind), oldTune = mountedTune(w, a.kind);
   mountRaw(gen, w, a);
-  return old ? newAcc(a.kind, old) : null;
+  // Mismo recorte que canMount: el ajuste de la copia nunca saca el arma de su banda.
+  if (mountedTune(w, a.kind)) {
+    const m = maxTune(gen, w, a.kind), t = Math.max(-m, Math.min(m, mountedTune(w, a.kind)));
+    if (t !== mountedTune(w, a.kind)) setMountedTune(gen, w, a.kind, t);
+  }
+  return old ? newAcc(a.kind, old, oldTune) : null;
 }
 
-/** Al desguazar un arma, sus accesorios pasan al banco. */
+/** Al desguazar un arma, sus accesorios (con su ajuste) pasan al banco. */
 export function accessoriesOf(w: WeaponSpec): AccItem[] {
-  return ACC_KINDS.map((k) => mountedAcc(w, k)).flatMap((id, i) => (id ? [newAcc(ACC_KINDS[i], id)] : []));
+  return ACC_KINDS.flatMap((k) => { const id = mountedAcc(w, k); return id ? [newAcc(k, id, mountedTune(w, k))] : []; });
 }
 
 /** Créditos fijos por accesorio al desguazar duplicados (pocos, pero algo): 8 por pieza, sin rareza (83c). */

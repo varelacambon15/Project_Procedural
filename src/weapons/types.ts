@@ -119,6 +119,9 @@ export interface WeaponSpec {
   hold?: import("./grip").GripProfile | null;
   /** Poder sin rareza del arma tal como salió (referencia de su banda de poder al montar y desmontar accesorios). */
   bandRef?: number;
+  /** Ajuste fino de cada accesorio montado, por zona (de −1 a 1 en pasos de 0,25; sin la clave = neutro). Es de la
+   *  copia montada: al desmontarla viaja con ella al banco (tanda 4 de la auditoría del taller). */
+  accTune?: Partial<Record<"optic" | "muzzle" | "device" | "light", number>>;
 }
 
 /**

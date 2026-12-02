@@ -1,15 +1,16 @@
 // Taller de armas: vista 3D grande (giro y zoom), zonas de accesorio del arma, banco de accesorios desmontados con
 // compatibilidad clara, vista previa con estadísticas antes/después, confirmar/cancelar, deshacer y acabado.
 // En modo inspección (banco de inspección de la sala) solo se ve el arma y su ficha comparada con la equipada.
-import { ACC_KINDS, accZones, attach, canDetach, canMount, detach, mountedAcc, scrapDuplicates, type AccItem, type AccKind } from "../../weapons/accbank";
+import { ACC_KINDS, accZones, attach, canDetach, canMount, detach, maxTune, mountedAcc, mountedTune, scrapDuplicates, setMountedTune, setTuneValue, type AccItem, type AccKind } from "../../weapons/accbank";
+import { TUNE_MODS, TUNE_STEP, tuneRow, type TuneRow } from "../../weapons/acctune";
 import { accessory } from "../../weapons/accessories";
 import { KIT_MODS } from "../../weapons/kit";
 import { moduleDef } from "../../weapons/modules";
-import type { WeaponGenerator } from "../../weapons/generator";
+import { computeStats, type WeaponGenerator } from "../../weapons/generator";
 import { accName, holdName, paintName } from "../../weapons/labels";
 import { gripChoices } from "../../weapons/grip";
 import { paints, repaint } from "../../weapons/workshop";
-import type { WeaponSpec } from "../../weapons/types";
+import type { StatKey, WeaponSpec } from "../../weapons/types";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
 import { $, keyHint, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
@@ -52,6 +53,9 @@ export class WorkshopScreen {
   private bankSort: "zone" | "name" = "zone";
   /** Spec del arma cuando empezó a moverse el deslizador de agarre (una entrada de deshacer por edición). */
   private holdBase: WeaponSpec | null = null;
+  /** Spec al empezar a mover el deslizador de ajuste fino, y si esa edición ya entró en el deshacer. */
+  private tuneBase: WeaponSpec | null = null;
+  private tuneDirty = false;
   /** Ranuras alrededor del visor (30j): botones fijos y su línea hasta la montura, creados una sola vez. */
   private slotBtns: Record<AccKind, HTMLButtonElement>;
   private slotLines: Record<AccKind, SVGLineElement>;
@@ -65,14 +69,19 @@ export class WorkshopScreen {
     this.slotLines = { optic: svgLine("ws-line-optic"), muzzle: svgLine("ws-line-muzzle"), device: svgLine("ws-line-device"), light: svgLine("ws-line-light") };
     // Agarre libre: la posición de la mano de apoyo se guarda al mover el deslizador
     this.el.addEventListener("input", (e) => {
-      const r = e.target as HTMLInputElement; if (!r.dataset.holdat || !this.sel?.spec.hold) return;
+      const r = e.target as HTMLInputElement;
+      if (r.dataset.tune) { this.tuneInput(r); return; }
+      if (!r.dataset.holdat || !this.sel?.spec.hold) return;
       this.sel.spec.hold = { ...this.sel.spec.hold, at: Number(r.value) / 100 };
     });
     // Al soltar el deslizador: entra en el deshacer y avisa (changed + render), una entrada por edición
-    this.el.addEventListener("change", () => this.holdAtDone());
+    this.el.addEventListener("change", () => { this.tuneDone(); this.holdAtDone(); });
+    // El ajuste fino también se cierra al perder el foco (los pasos de teclado/mando no emiten `change`)
+    this.el.addEventListener("focusout", (e) => { if ((e.target as HTMLElement).dataset.tune) this.tuneDone(); });
     this.el.addEventListener("focusin", (e) => {
       const r = e.target as HTMLElement;
       if (r.dataset.holdat && this.sel) this.holdBase = structuredClone(this.sel.spec);
+      if (r.dataset.tune && this.sel) this.tuneBase = structuredClone(this.sel.spec);
       this.explain(r);
     });
     this.el.addEventListener("mouseover", (e) => this.explain(e.target as HTMLElement));
@@ -80,13 +89,14 @@ export class WorkshopScreen {
 
   open() {
     this.isOpen = true; this.el.hidden = false; this.pending = null; this.showBefore = false; this.holdBase = null;
+    this.tuneBase = null; this.tuneDirty = false;
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.view.onSlots = (p) => this.drawSlots(p);
     this.render();
   }
   close() {
-    this.pending = null; this.showBefore = false; this.holdBase = null;
+    this.pending = null; this.showBefore = false; this.holdBase = null; this.tuneBase = null; this.tuneDirty = false;
     this.isOpen = false; this.el.hidden = true; this.view.onSlots = null; this.hooks.close();
   }
   /** Ⓑ / Esc: con candidato lo descarta (queda todo como estaba); sin candidato cierra. */
@@ -97,6 +107,7 @@ export class WorkshopScreen {
   render() {
     if (!this.isOpen) return;
     const it = this.sel, s = it?.spec;
+    if (s) this.clampTune(s);
     this.el.classList.toggle("inspect", this.inspect);
     $("ws-title").textContent = t(this.inspect ? "ui.inspect" : "ui.workbench");
     $("ws-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
@@ -133,20 +144,22 @@ export class WorkshopScreen {
     }).join("");
     const list = this.inv.bank.filter((a) => this.bankKind === "all" || a.kind === this.bankKind)
       .sort((a, b) => this.bankSort === "zone" ? a.kind.localeCompare(b.kind) || accName(a.id).localeCompare(accName(b.id)) : accName(a.id).localeCompare(accName(b.id)) || a.kind.localeCompare(b.kind));
-    // Los iguales (misma pieza; ya sin rareza) se apilan: «×3»
-    const count = new Map<string, number>(); for (const a of list) { count.set(a.id, (count.get(a.id) ?? 0) + 1); }
+    // Los iguales con el MISMO ajuste se apilan: «×3» (dos copias con ajustes distintos son piezas distintas)
+    const keyOf = (a: AccItem) => `${a.id}|${a.tune ?? 0}`;
+    const count = new Map<string, number>(); for (const a of list) { const k = keyOf(a); count.set(k, (count.get(k) ?? 0) + 1); }
     const seen = new Set<string>();
-    const stacks = list.filter((a) => { if (seen.has(a.id)) return false; seen.add(a.id); return true; });
+    const stacks = list.filter((a) => { const k = keyOf(a); if (seen.has(k)) return false; seen.add(k); return true; });
     // Las piezas que encajan primero (dentro de cada grupo se mantiene el orden elegido)
     const bank = stacks.map((a) => ({ a, f: canMount(this.gen, s, a) })).sort((x, y) => Number(y.f.ok) - Number(x.f.ok)).map(({ a, f }) => {
       const why = f.ok ? "" : t(f.reason!) + (f.reason === "acc.wrongType" && accessory(a.id)?.for?.length ? ` — ${t("acc.onlyFor")}: ${accessory(a.id)!.for!.map((x) => t(`type.${x}`)).join(", ")}` : "");
       return `<button type="button" class="bankitem ${f.ok ? "fit" : "nofit"}" data-acc="${a.uid}" data-why="${why}" style="--c:var(--t-dim)" ${p ? "disabled" : ""}>
-        <span class="dot"></span><span class="an">${accName(a.id)}${(count.get(a.id) ?? 1) > 1 ? ` <b class="cnt">×${count.get(a.id)}</b>` : ""}</span><span class="ak">${t(`zone.${a.kind}`)}</span>
+        <span class="dot"></span><span class="an">${accName(a.id)}${a.tune ? ` <span class="tn">${tuneText(a.tune)}</span>` : ""}${(count.get(keyOf(a)) ?? 1) > 1 ? ` <b class="cnt">×${count.get(keyOf(a))}</b>` : ""}</span><span class="ak">${t(`zone.${a.kind}`)}</span>
         <span class="mods">${mods(a.id)}</span><span class="ok">${f.ok ? "✓" : "✕"}</span></button>`;
     }).join("") || `<p class="note">${t(this.inv.bank.length ? "ui.bankNoMatch" : "ui.bankEmpty")}</p>`;
     return `
       <h2>${t("ui.accessories")}</h2>
       <div class="zones">${zoneRows}</div>
+      ${this.tuneHTML(s)}
       <div class="bankhead"><h2>${t("ui.bank")} <small>${this.inv.bank.length}</small></h2>
         <div class="chips">${(["all", ...ACC_KINDS] as const).map((k) => `<button type="button" class="chip ${this.bankKind === k ? "on" : ""}" data-bk="${k}">${k === "all" ? t("ui.all") : t(`zone.${k}`)}</button>`).join("")}
         <button type="button" class="cyc" data-act="bsort"><span>${t("ui.sortBy")}</span><b>${t(this.bankSort === "zone" ? "sort.zone" : "sort.name")}</b></button>
@@ -253,6 +266,75 @@ export class WorkshopScreen {
     it.spec = spec; this.thumbs.forget(it.uid); this.hooks.changed(it);
     return it;
   }
+  /**
+   * Un guardado (o un cambio hecho por otra vía) podría traer un ajuste mayor del que cabe en esta arma: al pintar
+   * el taller se recorta a su máximo, para que lo que se ve y lo que se guarda nunca saque el arma de banda.
+   */
+  private clampTune(s: WeaponSpec) {
+    for (const k of ACC_KINDS) {
+      const t = mountedTune(s, k); if (!t) continue;
+      const m = maxTune(this.gen, s, k), c = Math.max(-m, Math.min(m, t));
+      if (c !== t) setMountedTune(this.gen, s, k, c);
+    }
+  }
+  /**
+   * Ajuste fino del accesorio montado en la ranura elegida (tanda 4): un deslizador por copia con su nombre, su valor
+   * y las dos estadísticas que mueve. El recorrido se limita al mayor |t| que deja el arma en su banda de poder.
+   */
+  private tuneHTML(s: WeaponSpec): string {
+    const k = this.bankKind;
+    if (this.inspect || k === "all") return "";
+    const id = mountedAcc(s, k); if (!id) return "";
+    const row = tuneRow(k, id); if (!row) return "";   // (la ranura de módulo no tiene ajuste)
+    const m = maxTune(this.gen, s, k), tune = mountedTune(s, k);
+    const busy = !!this.pending || m === 0;
+    return `<div class="tune" data-tunebox>
+      <h3>${t(`tune.${row}`)} <small>${tuneText(tune)}</small></h3>
+      <input type="range" data-tune="1" data-nav min="${-m}" max="${m}" step="${TUNE_STEP}" value="${tune}" aria-label="${t(`tune.${row}`)}" ${busy ? "disabled" : ""}>
+      <div class="tunefx">${tuneFxHTML(row, tune)}</div>
+      ${m === 0 ? `<p class="why">${t("ui.tuneNone")}</p>` : ""}
+      <button type="button" class="btn ghost sm" data-act="tune0" ${busy || !tune ? "disabled" : ""}>${t("ui.tuneReset")}</button>
+    </div>`;
+  }
+  /** Señal del deslizador de ajuste: aplica en vivo y apunta UNA entrada de deshacer por edición (al primer paso). */
+  private tuneInput(r: HTMLInputElement) {
+    const it = this.sel, k = this.bankKind;
+    if (!it || this.inspect || this.pending || k === "all") return;
+    const id = mountedAcc(it.spec, k), row = id ? tuneRow(k, id) : null; if (!id || !row) return;
+    if (!this.tuneDirty) {
+      this.pushUndo(it.uid, this.tuneBase ?? structuredClone(it.spec), t("ui.tuneLabel", { n: accName(id) }));
+      this.tuneDirty = true;
+      const ub = this.el.querySelector<HTMLButtonElement>('[data-act="undo"]'); if (ub) ub.disabled = false;
+    }
+    const m = Math.abs(Number(r.max) || 0), tune = Math.max(-m, Math.min(m, Number(r.value)));
+    setTuneValue(it.spec, k, tune); it.spec.stats = computeStats(it.spec);
+    // Cifras del ajuste y ficha de estadísticas en sitio (mientras se arrastra no se reconstruye el deslizador)
+    const box = this.el.querySelector<HTMLElement>("[data-tunebox]");
+    if (box) {
+      const cur = mountedTune(it.spec, k);
+      const val = box.querySelector("small"); if (val) val.textContent = tuneText(cur);
+      const fx = box.querySelector<HTMLElement>(".tunefx"); if (fx) fx.innerHTML = tuneFxHTML(row, cur);
+      const zero = box.querySelector<HTMLButtonElement>('[data-act="tune0"]'); if (zero) zero.disabled = !cur;
+    }
+    $("ws-card").innerHTML = weaponCard(it.spec, null, "", { wide: true });
+  }
+  /** Fin de la edición del ajuste (soltar el deslizador o perder el foco): avisa para guardar, sin reensamblar. */
+  private tuneDone() {
+    const dirty = this.tuneDirty, it = this.sel;
+    this.tuneDirty = false; this.tuneBase = null;
+    if (dirty && it) this.hooks.changed(it);
+  }
+  /** Vuelve a 0 el ajuste de la ranura elegida (una entrada de deshacer, como el propio deslizador). */
+  private resetTune() {
+    const it = this.sel, k = this.bankKind;
+    if (!it || this.inspect || this.pending || k === "all") return;
+    const id = mountedAcc(it.spec, k); if (!id || !tuneRow(k, id) || !mountedTune(it.spec, k)) return;
+    const prev = structuredClone(it.spec);
+    setMountedTune(this.gen, it.spec, k, 0);
+    this.pushUndo(it.uid, prev, t("ui.tuneLabel", { n: accName(id) }));
+    this.hooks.changed(it); this.render();
+    this.el.querySelector<HTMLInputElement>("[data-tune]")?.focus({ preventScroll: true });
+  }
   /** Al soltar el deslizador de agarre libre: una entrada de deshacer por edición y el aviso (changed + render). */
   private holdAtDone() {
     const it = this.sel, base = this.holdBase; this.holdBase = null;
@@ -340,6 +422,7 @@ export class WorkshopScreen {
     else if (a === "undo") this.doUndo();
     else if (a === "ab" && this.pending) { this.showBefore = !this.showBefore; this.render(); }
     else if (a === "dupes" && !this.pending) this.dupes();
+    else if (a === "tune0") this.resetTune();
     else if (a === "bsort") { this.bankSort = this.bankSort === "zone" ? "name" : "zone"; this.render(); }
     else if (a === "rename" && this.sel && !this.pending) this.hooks.rename(this.sel);
   }
@@ -360,6 +443,16 @@ export class WorkshopScreen {
   }
 }
 
+/** Ajuste legible: «0», «+0.25», «-0.5» (pasos de 0,25; el valor 0 es el neutro). */
+function tuneText(tune: number) { return (tune > 0 ? "+" : "") + String(+tune.toFixed(2)); }
+/** Las dos estadísticas que mueve el ajuste, con flecha, signo y color (`up`/`down`) para el valor actual. */
+function tuneFxHTML(row: TuneRow, tune: number) {
+  return (Object.entries(TUNE_MODS[row]) as [StatKey, number][]).map(([k, v]) => {
+    const pct = Math.round(v * tune * 100) / 100;
+    const cls = pct > 0 ? "up" : pct < 0 ? "down" : "";
+    return `<span class="${cls}">${cls ? (pct > 0 ? "▲" : "▼") : "·"} ${t(`stat.short.${k}`)} ${pct > 0 ? "+" : ""}${pct}%</span>`;
+  }).join("");
+}
 /** Resumen corto de lo que hace un accesorio (PRE +4 · ALC +3). Los devices del kit usan KIT_MODS (sus mods reales). */
 function mods(id: string) {
   const internal = moduleDef(id), def = accessory(id);
