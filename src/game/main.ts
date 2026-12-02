@@ -303,7 +303,8 @@ async function boot() {
   const contractText = (c: Contract) => t(`ct.${c.kind}`, { n: c.goal, w: c.weapon ? t(`type.${c.weapon}`) : t("ct.any"), d: c.dist ?? 0 });
   /** La baja la hace una granada o un súper (no cuenta para el contador del arma). */ let notGun = false;
   const gun = new Gun(camera, scene, asm, world.shootables, {
-    dummies: () => dummies,
+    // (02/12: Raycaster no hereda la visibilidad del padre; los blancos ocultos quedan fuera también de los impactos)
+    dummies: () => dummies.filter((d) => d.group.visible),
     lunge: (dir, dist) => player.lunge(dir, dist),
     onHit(d, zone, point, dmg, element, crit) {
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec?.type === "bullpup" ? "rifle" : gun.spec?.type ?? null) : null });
@@ -1880,7 +1881,7 @@ async function boot() {
       input.assist = 1;
       if (input.device === "pad") {
         const fwd = camera.getWorldDirection(new THREE.Vector3());
-        for (const d of dummies) { if (!d.alive) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
+        for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
       }
       player.update(dt, f, gun.aimT > 0.5, (1 - gun.aimT * (1 - 1 / Math.max(1.5, gun.zoom))) * (1 + (settings.adsSens - 1) * gun.aimT));
       moveSounds(dt);

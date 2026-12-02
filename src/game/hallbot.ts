@@ -49,7 +49,7 @@ export class HallBot {
   private cv = document.createElement("canvas");
   private ctx = this.cv.getContext("2d")!;
   private tex: THREE.CanvasTexture;
-  private time = 0; private blinkT = 2.5; private blink = 0; private doubleBlink = false;
+  private time = 0; private drawT = 0; private blinkT = 2.5; private blink = 0; private doubleBlink = false;
   private talkT = 0; private sub = ""; private subT = 0;
   private idleT = 25; private lastLine: Record<string, number> = {}; private greetCd = 0; private wasIn = false;
   private look = new THREE.Vector2(); private gaze = new THREE.Vector2(); private saccade = new THREE.Vector2(); private saccT = 1;
@@ -150,7 +150,10 @@ export class HallBot {
     for (const key of ["eye", "brow", "browY", "smile", "open", "happyEyes", "cheeks"] as const) this.face[key] = lerp(this.face[key], f[key], k);
     for (let i = 0; i < 3; i++) this.face.color[i] = lerp(this.face.color[i], f.color[i], k);
     this.talkT = Math.max(0, this.talkT - dt); this.subT = Math.max(0, this.subT - dt);
-    this.draw();
+    // (02/12: el lienzo solo se redibuja y sube a GPU dentro del hall, como máximo a 15 Hz)
+    this.drawT += dt;
+    if (!inHall) this.drawT = 1 / 15;
+    else if (this.drawT >= 1 / 15) { this.drawT %= 1 / 15; this.draw(); }
   }
 
   /** Saludo con tu nombre (o uno genérico si no hay nombre). */
