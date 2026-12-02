@@ -405,6 +405,10 @@ export class Gun {
 
   get spec() { return this.item?.spec ?? null; }
   get reloading() { return this.reloadT > 0; }
+  /** (02/12) Plano cercano de la cámara del arma: al apuntar con miras de hierro sube a 12 cm y deja de dibujarse el
+   *  alza, que queda a ~9,5 cm de la cámara y tapaba el blanco (anillos y alzas gruesas: en 1 de cada 5 armas, más del 60 %
+   *  del centro). El punto de mira, más lejos, sigue visible; como el desenfoque del alza en un tirador real. */
+  get vmNear(): number { return this.sight === "irons" && this.model ? THREE.MathUtils.lerp(0.02, 0.12, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95)) : 0.02; }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
   crossKick = 0;
   /** Dispersión actual en grados (la usa también la retícula). */
