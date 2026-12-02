@@ -1,0 +1,118 @@
+# Estado del trabajo — 02/12/2026
+
+Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido nada.
+
+## ✅ Hecho
+
+| Qué | Commit |
+|---|---|
+| **Música (plan):** banda sonora variada por modo y situación (22 pistas en dos familias, luz y sombra) y las etiquetas para generarla | `2f407d3` |
+| **Música (director):** 20 pistas nuevas. Cambia por sitio (título, carga, hall, campo, sala de mando, incursión, ProcNet, jefe, defensa), por modo y por intensidad (calma, alerta, combate). Las capas se enlazan sin cortes y hay remates para subir de nivel, victoria, derrota, legendaria y nivel superado. La radio del hall silencia la música | `a51562e` |
+| **Controles:** la acción de linterna/láser pasa a llamarse «Activar módulo» (T / cruceta arriba) | `6cf57e3` |
+| **Encargos escritos:** 30k (ajuste fino) y 93 (lanzadores bajo el cañón, con tu diseño: ranura Módulo + bloquea bajo el cañón + botón de módulo) | `6cf57e3` |
+| **Hall:** relleno aprobado (comprable donde toca; pieza central = simulación estilo Coded Arms) | `497bfe0` |
+| **Taller, tanda 4:** ajuste fino por copia de accesorio (distancia ocular, ajuste de boca, cierre del choke, posición) | `ee68969` |
+| **Taller, tanda 5:** configuraciones con nombre (guardar, aplicar con plan previo y deshacer, sobrescribir, borrar; máx. 12). Incluye un arreglo: la barra espaciadora ya escribe espacios en los campos de texto | `cb8ba15` |
+
+## 🔄 En marcha ahora (agentes trabajando)
+
+- **Kit del hangar (80b):** hechas las paredes A y B y el pilar. Faltan la viga del techo, el suelo y el contenedor. Las fotos salen muy claras por la luz de estudio; la paleta es la correcta y se comprobará dentro del juego.
+- **Lanzadores, código (93b):** datos, montaje (ocupa Módulo y bloquea bajo el cañón), munición, recarga, alternancia con el botón de módulo y guardado. Usa una pieza provisional hasta que lleguen los modelos.
+
+## ⏳ Pendiente, en orden
+
+1. **Modelos de los lanzadores (93a):** lanzagranadas, escopeta auxiliar y lanzabolas en Blender. Empieza cuando acabe el kit del hangar (un agente de Blender a la vez).
+2. **Montar el hall (80c):** colocar el kit, medir los fps y revisar el aspecto real. Después, el relleno del hall.
+3. **Bloque 6:**
+   - miras nativas (63);
+   - modo ascensor (81): sistema nuevo, necesita diseño antes de repartirlo;
+   - armadura (22b).
+4. **Bloque 7, pulido:**
+   - **Granada de tiempo:** sonido sin escuchar, lente apenas visible, y el dron y los robots se quedan dentro de la cúpula.
+   - El tirón al morir la primera vez en el móvil.
+   - **Detalles de armas conocidos:**
+     - varilla bajo el cañón (whisper-6 con morava-52);
+     - helvet-5 con el frente de escopeta inclinado;
+     - kestrel-9 con el alza muy grande al apuntar;
+     - mpk con un cargador de 3.400 triángulos;
+     - el cañón de la sako;
+     - el bípode apoyado, sin volver a revisar;
+     - el pulgar izquierdo del ML-308.
+   - **Mano derecha muy alta al apuntar** (puede tapar la mira) en 8 armas: x-pistol-1, x-p3-gl-18s, x-k-whisper-6, x-k-judge-44, x-p2-vk-45, x-mp9, x-subfusil-2 y x-subfusil-1.
+   - El punto 16 de la lista: los módulos que faltan del catálogo aprobado.
+   - El test `save-migration`, que ya fallaba antes (espera 12 tipos de granada y hay 11).
+4b. **Añadido de la lista larga (factible en esta ronda, antes del bloque 8):**
+   - **Recarga de escopetas de doble cañón** (M): abrir báscula, cambiar los dos cartuchos y cerrar, con poses simples.
+   - **Tiempos de recarga por clase** (S): calibrarlos con los sonidos que ya están conectados (lo que quedaba del encargo 24).
+   - **Diseño de armas flojas** (M): la SPAS-12 sin variación, la GB3 y la 3KB feas, y pulir Basilisk y K79-RB.
+   - **Accesorios de las armas donantes** (M): la LAM y el silenciador del MK23, y el supresor y la holográfica del SMGSUPP, como accesorios sueltos, sin armas enteras.
+   - **Variedad real de ópticas** (M): hoy solo hay 5 perfiles de estadísticas; que cada óptica se note (aumento, campo de visión, peso).
+   - **Calibrar la tienda y las cápsulas** (M): con la simulación económica y sin cambiar la munición de reserva.
+
+   ✅ El test `save-migration` ya espera 12 tipos de granada, como pediste, y pasa. La reclasificación estaba hecha.
+
+4c. **Auditoría de agarres, posición y encaje de piezas (pedida el 02/12):**
+   - **Muestra amplia por familia**, incluidas las `x-k-*`, a 960×470 y 1280×720: cadera, apuntando y recarga.
+   - **Agarres y posición:** se mide y se mira:
+     - mano de apoyo en el guardamanos o la empuñadura;
+     - mano derecha en el pistolete, sin tapar la mira;
+     - codos;
+     - encuadre;
+     - arma demasiado grande o demasiado cerca.
+   - **Encaje entre piezas:** se busca en cada arma:
+     - huecos o solapes entre cuerpo, cañón, guardamanos, culata y cargador;
+     - escalas que no casan, como un cajón enorme con un cañón fino;
+     - raíles que flotan;
+     - miras que no apoyan en el raíl;
+     - accesorios que atraviesan la malla.
+   - **Salida:** hoja de capturas y lista priorizada. Primero se arreglan las reglas generales de montaje y encaje, que afectan a todas las armas, y después los casos sueltos. Lo que no encaje se omite (regla: ninguna arma entera).
+   - **Incluye** las 8 armas con la mano derecha alta y los detalles de armas del bloque 7.
+
+   Los demás puntos (gancho, forja, efectos de arma, mechas, modos nuevos, poses reales de todas las clases) son grandes o necesitan decisiones de diseño tuyas, así que se quedan en la lista larga.
+
+5. **Bloque 8:** fusionar ramas, tests por fichero, ejecutable y prueba completa. **Se te preguntará antes.** El ejecutable arranca y llega al menú, pero nunca se ha jugado una partida con él.
+
+### Ya hecho de bloques anteriores (antes de hoy)
+- **Bloque 1, armas en mano:**
+  - agarres y empuñadura vertical;
+  - granada con preparación;
+  - miras de hierro y visores de tubo;
+  - recarga de ametralladoras y bullpups;
+  - puños;
+  - fuera x-fusil-2 y albion-m como base.
+- **Bloque 2, IA de escuadra y voces:** flancos, coberturas, granadas telegrafiadas y avisos por radio en inglés.
+- **Bloque 3, hall:**
+  - diagnóstico (80a);
+  - almacén y colocación libre (79b);
+  - holograma de la IA con voz;
+  - rendimiento: de 3.842 a 926 llamadas de dibujo.
+- **Miras fundidas:** se unió `opus/armas-notas` (84–86), con miras centradas.
+- **Calidad gráfica en 4 niveles** y enemigos fundidos en una malla: de 3.787 a 1.938 llamadas de dibujo en combate.
+
+### Lista larga (fuera de este traspaso; está en `.delegaciones/LISTA_PENDIENTES.md`)
+Son ideas y sistemas grandes, sin orden fijado para después de esta ronda:
+- gancho para quedar colgado;
+- forja digital;
+- unos 38 efectos de arma y las legendarias que faltan, incluida la de esferas que se sobrecalienta;
+- fichas de súper y Spirit Nova;
+- calibrar la tienda y las cápsulas;
+- variedad real de ópticas;
+- armas donantes;
+- poses reales de manos para todas las clases;
+- reclasificar 5 equipamientos como granadas;
+- conectar los 70 sonidos (encargo 24);
+- personajes con esqueleto y mechas;
+- modelado de calidad para enemigos, props y brazos;
+- modos nuevos (cacería con clon, asalto a jefes, desafío diario).
+
+## 🅿️ Aparcado o esperando por ti
+
+- **Música del hall con referencia (H2/H3):** aparcada por decisión tuya. Quedan unos 1.800 créditos en ElevenLabs.
+- **Escuchar las pistas nuevas:** el análisis de tempo no es fiable en algunas (D1, I1); tu oído decide.
+- **Test `save-migration`:** ya fallaba antes (espera 12 tipos de granada y hay 11). No es de estas tandas; queda para el pulido.
+
+## ❌ Descartado o para el futuro (decisiones tuyas)
+
+- **Lanzagranadas y lanzallamas como arma propia:** futuro. Ahora solo van como accesorio bajo el cañón.
+- **Migrar de motor:** no por ahora. three.js sirve; solo tendría sentido para una secuela o consolas.
+- **Munición de reserva:** se queda como está.
