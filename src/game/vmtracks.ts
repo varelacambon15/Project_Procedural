@@ -116,15 +116,16 @@ const revolverCyl: Key<number>[] = [{ t: 0, v: 0 }, { t: 0.18, v: 0 }, { t: 0.24
 
 // ---------------------------------------------------------------- Largas con cargador (subfusil, fusil, bullpup,
 // ametralladora, francotirador). Una plantilla; la clase solo ajusta amplitudes.
-function longMag(k: { roll: number; lift: number; pitch: number }, empty: boolean): Track {
+function longMag(k: { roll: number; lift: number; pitch: number; dx?: number }, empty: boolean): Track {
+  const dx = k.dx ?? 0; // (02/12: desplazamiento extra a la izquierda: trae el brocal al centro de la vista)
   const S = (t: number) => (empty ? t * 0.82 : t); // (en vacío, todo un poco antes para dejar sitio a montar)
   const gun: Key<Gun6>[] = [
     { t: 0, v: Z },
     { t: S(0.09), v: [0.004, -0.01, 0.004, -0.03, 0, 0.04], e: "o" },
-    { t: S(0.22), v: [-0.02, k.lift, 0, k.pitch, 0.1, -k.roll], e: "io" },
-    { t: S(0.62), v: [-0.022, k.lift + 0.004, 0, k.pitch + 0.02, 0.11, -k.roll - 0.03], e: "io" },
-    { t: S(0.7), v: [-0.02, k.lift + 0.02, -0.004, k.pitch + 0.08, 0.1, -k.roll + 0.04], e: "s" },   // golpe al encajar
-    { t: S(0.78), v: [-0.016, k.lift * 0.7, 0, k.pitch * 0.8, 0.08, -k.roll * 0.7], e: "o" },
+    { t: S(0.22), v: [-0.02 - dx, k.lift, 0, k.pitch, 0.1, -k.roll], e: "io" },
+    { t: S(0.62), v: [-0.022 - dx, k.lift + 0.004, 0, k.pitch + 0.02, 0.11, -k.roll - 0.03], e: "io" },
+    { t: S(0.7), v: [-0.02 - dx, k.lift + 0.02, -0.004, k.pitch + 0.08, 0.1, -k.roll + 0.04], e: "s" },   // golpe al encajar
+    { t: S(0.78), v: [-0.016 - dx * 0.7, k.lift * 0.7, 0, k.pitch * 0.8, 0.08, -k.roll * 0.7], e: "o" },
   ];
   if (empty) gun.push(
     { t: 0.77, v: [-0.012, k.lift * 0.6, 0, k.pitch * 0.6, 0.1, -k.roll * 0.85], e: "io" },
@@ -194,11 +195,11 @@ const longDraw: Track = {
   left: [{ t: 0, v: POUCH }, { t: 0.3, v: POUCH }, { t: 0.85, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
 };
 
-const LONG: Record<string, { roll: number; lift: number; pitch: number }> = {
+const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: number }> = {
   smg: { roll: 0.42, lift: 0.025, pitch: 0.14 },
   rifle: { roll: 0.38, lift: 0.025, pitch: 0.12 },
-  bullpup: { roll: 0.3, lift: 0.015, pitch: 0.1 },
-  lmg: { roll: 0.22, lift: 0.012, pitch: 0.08 },
+  bullpup: { roll: 0.45, lift: 0.08, pitch: 0.18, dx: 0.05 }, // (02/12: con 0,3 el brocal, tras la empuñadura, quedaba bajo el borde y la mano izquierda no se veía)
+  lmg: { roll: 0.4, lift: 0.08, pitch: 0.15, dx: 0.05 }, // (02/12: con 0,22 el brocal y la mano izquierda quedaban fuera de cuadro)
   sniper: { roll: 0.3, lift: 0.018, pitch: 0.1 },
 };
 
