@@ -50,7 +50,7 @@ export class WaveArena {
 
   private fit(p: Piece) { const c = p.c, x = p.g.position.x, z = p.g.position.z; p.box.min.set(x - c.w / 2, 0, z - c.d / 2); p.box.max.set(x + c.w / 2, c.h, z + c.d / 2); }
   /** Quita la colisión enseguida (la pieza que se hunde ya no estorba). */
-  private drop(p: Piece) { const i = this.colliders.indexOf(p.box); if (i >= 0) this.colliders.splice(i, 1); }
+  private drop(p: Piece) { const i = this.colliders.indexOf(p.box); if (i >= 0) this.colliders.splice(i, 1); p.g.traverse((o) => { o.userData.noBlock = true; }); } // (02/12: la pieza que se hunde tampoco para balas)
   private remove(p: Piece) {
     this.drop(p); this.scene.remove(p.g); this.pieces.delete(p.c.id);
     p.g.traverse((o) => { const i = this.shootables.indexOf(o); if (i >= 0) this.shootables.splice(i, 1); if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
@@ -59,7 +59,7 @@ export class WaveArena {
   /** Malla de cada tipo de cobertura (estilo de simulación: volúmenes limpios y franjas de acento). */
   private build(c: ArenaCover) {
     const g = new THREE.Group(), M = this.mats;
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; geo.computeBoundingBox(); const bb = geo.boundingBox!; if (bb.max.y - bb.min.y <= 0.12) m.userData.noBlock = true; g.add(m); return m; }; // (02/12: franjas y placas finas no paran las balas)
     const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
     if (c.kind === "crate") { add(B(c.w, c.h, c.d), M.crate, 0, c.h / 2, 0); add(B(c.w + 0.03, 0.08, c.d + 0.03), this.accent, 0, c.h * 0.72, 0); add(B(c.w * 0.8, 0.04, c.d * 0.8), M.dark, 0, c.h + 0.02, 0); }
     else if (c.kind === "wall") { add(B(c.w, c.h, c.d), M.wall, 0, c.h / 2, 0); add(B(c.w + 0.03, 0.1, c.d + 0.03), this.accent, 0, c.h - 0.05, 0); add(B(c.w + 0.02, 0.18, c.d + 0.02), M.dark, 0, 0.09, 0); }

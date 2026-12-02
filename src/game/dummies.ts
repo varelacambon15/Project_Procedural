@@ -142,6 +142,8 @@ export class Dummy {
   alive = true;
   /** Invulnerable (núcleo cerrado): el impacto rebota sin daño ni número de daño (el dibujo hace chispas). */
   invulnerable = false;
+  /** En pleno salto de fase (fallo de código): las balas lo atraviesan. */
+  get intangible() { return this.phaseT > 0; }
   /** Pétalos del núcleo abiertos (0..1); lo mueve quien dibuja el jefe. */
   openK = 0;
   /** Altura de vuelo propia (si no, la del tipo): el núcleo baja de 3,2 a 2,4 m al abrirse. */

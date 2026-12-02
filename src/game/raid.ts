@@ -276,6 +276,7 @@ export class Raid {
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
       if (collide) { const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b); }
+      else if (Math.min(w, h, d) <= 0.12) m.userData.noBlock = true; // (02/12: molduras, franjas, LED y barandillas sin colisión no paran las balas: «paredes invisibles»)
       this.hooks.shootables.push(m); return m;
     };
     const plane = (w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, up = true) => {
