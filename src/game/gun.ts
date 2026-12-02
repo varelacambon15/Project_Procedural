@@ -1740,7 +1740,7 @@ export class Gun {
     const handgun = this.spec?.type === "pistol" || this.spec?.type === "revolver";
     // (variedad: cada pistola trae su agarre de serie, a una o a dos manos; ya no se fuerza a una mano)
     // (91) Empuñadura vertical fuera del alcance cómodo (junto a la boca): la mano coge el guardamanos, no el aire detrás.
-    const vFar = fin(A.vgrip) && !!h.supportSegment && A.vgrip.x - h.grip.x > 0.4;
+    const vFar = fin(A.vgrip) && !!h.supportSegment && A.vgrip.x - h.grip.x > 0.52; // (02/12: a 0,4 una de cada tres empuñaduras verticales quedaba sin agarrar; nota del usuario «la mano tiene que agarrar la empuñadura vertical»)
     const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && vFar ? "front" : s;
     const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
     const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
@@ -2155,7 +2155,6 @@ export class Gun {
     // Puntos de la mano en el espacio de la cámara (espejados para la derecha): no dependen de dónde esté el arma, así
     // el gesto se ve igual con cualquier arma. La cadera queda al borde inferior (la mano baja y vuelve a asomar).
     const hip = new THREE.Vector3(0.16 * side, -0.27, -0.55);
-    const back = new THREE.Vector3(0.2 * side, 0, -0.42), fwd = new THREE.Vector3(0.04 * side, -0.1, -0.72);
     const softBack = new THREE.Vector3(0.2 * side, -0.14, -0.45), softFwd = new THREE.Vector3(0.03 * side, -0.26, -0.62);
     const pos = p.pos.clone();
     if (kind === "activate") {
@@ -2163,8 +2162,21 @@ export class Gun {
       pos.add(new THREE.Vector3(0, -0.02 * hit, -0.05 * hit)); // (toque corto hacia delante y abajo)
       rot.set(-0.55 * out - 0.25 * hit, 0, 0.12 * side * out);
     } else if (kind === "throw") {
-      pos.lerp(back, out).lerp(fwd, hit); // (brazo atrás y adelante)
-      rot.set(0.5 * out - 0.95 * hit, 0.18 * side * out, 0);
+      // (02/12: antes el final quedaba a 72 cm, fuera del alcance: el brazo subía recto como un palo y se quedaba ahí
+      //  con el puño cerrado. Ahora: preparación alta junto a la cabeza con la muñeca echada atrás, lanzamiento
+      //  adelante y abajo con el brazo aún doblado, y la mano se abre al soltar)
+      //  (la preparación va arriba y atrás, casi fuera de cuadro, con los nudillos hacia la cámara; la suelta cruza por
+      //  delante con la palma abajo. Orientaciones en el espacio de la cámara: igual con cualquier arma)
+      const wind = new THREE.Vector3(0.22 * side, 0.03, -0.36), rel = new THREE.Vector3(0.09 * side, -0.05, -0.4);
+      pos.lerp(wind, out).lerp(rel, hit);
+      const qWind = handBasis(new THREE.Vector3(-0.25 * side, 0.85, -0.45), new THREE.Vector3(0.45 * side, 0.1, 0.9));
+      const qRel = handBasis(new THREE.Vector3(-0.15 * side, -0.25, -0.95), new THREE.Vector3(0.1 * side, 1, 0.1));
+      const orient = p.orient.clone().slerp(qWind, 0.6 * out).slerp(qRel, 0.75 * hit);
+      const open = THREE.MathUtils.smoothstep(hit, 0.55, 0.9);
+      const g = c.grip * (1 - open);
+      const curl: Curl = { fingers: p.curl.fingers.map((f) => f + (1.2 - f) * g) as Curl["fingers"], thumb: p.curl.thumb + (0.85 - p.curl.thumb) * g };
+      if (open > 0) curl.fingers = curl.fingers.map((f) => f * (1 - 0.7 * open)) as Curl["fingers"];
+      return { ...p, pos, orient, curl, support: false }; // (sin `support`: con él la IK acercaba el hombro a la muñeca y asomaba el corte de la manga)
     } else {
       pos.lerp(softBack, out).lerp(softFwd, hit); // (corto y por debajo)
       rot.set(0.3 * out - 0.45 * hit, 0.14 * side * out, 0);
@@ -2174,7 +2186,7 @@ export class Gun {
       fingers: p.curl.fingers.map((f) => f + (1.2 - f) * grip) as Curl["fingers"],
       thumb: p.curl.thumb + (0.85 - p.curl.thumb) * grip,
     };
-    return { ...p, pos, orient: p.orient.clone().multiply(new THREE.Quaternion().setFromEuler(rot)), curl };
+    return { ...p, pos, orient: p.orient.clone().multiply(new THREE.Quaternion().setFromEuler(rot)), curl, support: false };
   }
 
   private fire(moving: number, echo = false) {
