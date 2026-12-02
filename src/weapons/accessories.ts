@@ -166,7 +166,7 @@ export function buildOptic(id: string, rail: number, L: number): { group: THREE.
     const obj = tube(R * (long ? 1.55 : 1.3), len * 0.24, inner, len * 0.26, 24, true); obj.position.y = 0.03 + R; g.add(obj);
     const eye = tube(R * 1.25, len * 0.16, inner, -len * 0.48, 24, true); eye.position.y = 0.03 + R; g.add(eye);
     for (const [x, r1] of [[-len * 0.32, R * 1.25], [len * 0.26, R * (long ? 1.55 : 1.3)]] as const) { const st = new THREE.Mesh(new THREE.RingGeometry(R * 0.98, r1, 24), inner); st.rotation.y = Math.PI / 2; st.position.set(x, 0.03 + R, 0); g.add(st); } // (escalones entre tubos)
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R * 0.55, R * 1.1, 12), steel); turret.position.set(0, 0.03 + R * 2, 0); g.add(turret);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R * 0.55, R * 1.1, 12), steel); turret.position.set(0, 0.03 + R * 2.5, 0); g.add(turret); // (02/12: apoyada encima del tubo; centrada en su borde asomaba dentro y tapaba la parte alta al apuntar)
     const lens = new THREE.Mesh(new THREE.CircleGeometry(R * (long ? 1.45 : 1.2), 24), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(len * 0.5 + 0.001, 0.03 + R, 0); g.add(lens);
     h = 0.03 + R;
   }

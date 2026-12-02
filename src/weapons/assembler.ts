@@ -268,6 +268,7 @@ export class WeaponAssembler {
           node.updateMatrixWorld(true);
           const lens = node.children.find((c) => /lens/i.test(c.name)) ?? node;
           const b = new THREE.Box3().setFromObject(lens); sightKit = (b.min.y + b.max.y) / 2;
+          if (pl.part.lens) sightKit = node.localToWorld(new THREE.Vector3(...pl.part.lens)).y; // (centro de la abertura, ver LENS_Y_FIX)
         }
         if (pl.role === "sight" && !/front/.test(pl.part.id)) { node.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(node); ownRearX = (bx.min.x + bx.max.x) / 2; }
         if (pl.role === "sight" && /front/.test(pl.part.id)) { node.updateMatrixWorld(true); frontSightTop = new THREE.Box3().setFromObject(node).max.y; }

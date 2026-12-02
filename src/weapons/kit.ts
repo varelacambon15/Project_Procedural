@@ -54,7 +54,7 @@ export function realOptics(kit: KitIndex, type: WeaponType): string[] {
   const ok: Record<string, WeaponType[] | null> = {
     reddot: null, reflex: null, holographic: ["rifle", "smg", "shotgun", "lmg", "bullpup"], magnified: ["rifle", "smg", "lmg", "bullpup"], scope: ["rifle", "sniper", "bullpup"],
   };
-  return kit.parts.filter((p) => p.id.startsWith("k-att-") && p.slot === "Sights_Rear").filter((p) => { const k = p.id.split("-")[2]; const t = ok[k]; return t === null ? true : !!t?.includes(type); })
+  return kit.parts.filter((p) => p.id.startsWith("k-att-") && p.slot === "Sights_Rear" && !KIT_RETIRED.has(p.id)).filter((p) => { const k = p.id.split("-")[2]; const t = ok[k]; return t === null ? true : !!t?.includes(type); })
     .filter((p) => type !== "pistol" && type !== "revolver" || /reddot|reflex/.test(p.id)).map((p) => p.id);
 }
 export const realSuppressors = (kit: KitIndex, type: WeaponType) => (type === "pistol" || type === "revolver" ? [] : kit.parts.filter((p) => /^k-att-(suppressor|brake|compensator|flashhider)/.test(p.id) && (p.id.startsWith("k-att-suppressor") || p.slot === "Muzzle")).map((p) => p.id));
@@ -70,7 +70,9 @@ export function kitLabel(id: string): string {
 
 export class KitIndex {
   readonly byId = new Map<string, KitPart>();
-  constructor(readonly parts: KitPart[] = []) { for (const p of parts) this.byId.set(p.id, p); }
+  constructor(readonly parts: KitPart[] = []) {
+    for (const p of parts) { this.byId.set(p.id, p); const y = LENS_Y_FIX[p.id]; if (y !== undefined) p.lens = [p.lens?.[0] ?? y[1], y[0], 0]; }
+  }
   get size() { return this.parts.length; }
   /** Tipos de arma que se pueden montar con el kit. */
   types(): WeaponType[] { return [...new Set(this.parts.filter((p) => p.slot === "Platform").map((p) => KIT_PLATFORM_TYPE[p.id]).filter(Boolean))]; }
@@ -84,7 +86,21 @@ export class KitIndex {
 
 /** Piezas del kit que no se eligen al generar (siguen siendo la referencia "de serie" de la plataforma). */
 // (el guardamanos liso k-handguard-556-01 ya no: se viste con raíl y ranuras al montarlo, ver assembler.ts)
-const KIT_RETIRED = new Set<string>([]);
+const KIT_RETIRED = new Set<string>([
+  "k-att-reddot-lp5prmg338", // (02/12: sacada de la MG338 con su raíl inclinado: queda girada ~11° y con dientes de raíl sueltos)
+]);
+
+/**
+ * (02/12) Altura de puntería de las miras de ventana cuyo cristal no está en el centro de la abertura: el ojo se ponía
+ * por debajo y la ventana salía subida al apuntar (en dos, el punto caía sobre la carcasa). Medido con rayos a lo largo
+ * del eje (z = 0): centro del tramo por el que se ve a través. [altura (m), X del cristal si la pieza no traía `lens`].
+ */
+export const LENS_Y_FIX: Record<string, [number, number]> = {
+  "k-att-holographic-east": [0.0343, -0.0056], // (cristal a 13,2 mm; abertura 25,8–42,8)
+  "k-att-reflex-west": [0.0233, -0.0048], // (13,7; abertura 15,3–31,3)
+  "k-att-reddot-lp4prcajasmg": [0.04, 0], // (33,5; abertura 28–52)
+  "k-att-reddot-lp5mikitholo": [0.0393, 0], // (34,4; abertura 30,5–48)
+};
 
 /** Pieza colocada: dónde va (metros, coordenadas del arma) y cuánto se estira a lo largo. */
 export interface Placement { part: KitPart; role: PartRole | "sight"; pos: V3; stretch: number }

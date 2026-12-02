@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
-import { kitPlacements, KIT_ROLE } from "../src/weapons/kit";
+import { kitPlacements, KIT_ROLE, LENS_Y_FIX, realOptics } from "../src/weapons/kit";
 import { fits, newPart, slotsOf, swap } from "../src/weapons/workshop";
 import type { Manifest } from "../src/weapons/types";
 
@@ -51,5 +51,17 @@ describe("kit modular por sockets", () => {
     expect(old?.from.startsWith("k-magazine-556")).toBe(true);
     expect(w.stats.cargador).toBeGreaterThan(5);
     expect(Object.values(KIT_ROLE)).toContain("magazine");
+  });
+});
+
+describe("miras del kit alineadas (02/12)", () => {
+  it("la altura de puntería corregida va al centro de la abertura", () => {
+    for (const [id, [y]] of Object.entries(LENS_Y_FIX)) expect(gen.kit.byId.get(id)?.lens?.[1]).toBe(y);
+    expect(gen.kit.byId.get("k-att-holographic-east")!.lens![1]).toBeGreaterThan(0.03); // (antes 13 mm: sobre la carcasa)
+  });
+  it("la mira torcida de la MG338 no sale al generar", () => {
+    for (const t of ["rifle", "shotgun", "smg", "sniper", "lmg", "pistol"] as const) expect(realOptics(gen.kit, t)).not.toContain("k-att-reddot-lp5prmg338");
+    const all = (["rifle", "shotgun", "smg", "sniper", "lmg"] as const).flatMap((t) => Array.from({ length: 150 }, (_, s) => gen.generate(s, t).optic));
+    expect(all).not.toContain("k-att-reddot-lp5prmg338");
   });
 });
