@@ -1212,14 +1212,14 @@ export class Gun {
       // se balancean alternos. El dorso mira arriba, afuera y hacia la cámara (así se ven los nudillos, no la muñeca).
       // (tarea 13, referencia del usuario: guardia relajada estilo Apex/Source, puños bajos y separados, cerca de la
       //  cámara, con las palmas mirándose y el pulgar arriba; el antebrazo baja en diagonal a cada esquina)
-      const base = new THREE.Vector3(side * 0.18, -0.105 + breathe - 0.3 * (1 - raise) + (side > 0 ? 0.006 : 0), -0.32); // (02/12: a 0,135 quedaba en la frontera entre dos soluciones del codo y al correr saltaba; desde 0,17 es estable)
+      const base = new THREE.Vector3(side * 0.18, -0.1 + breathe - 0.3 * (1 - raise) + (side > 0 ? 0.006 : 0), -0.3); // (02/12: a 0,135 quedaba en la frontera entre dos soluciones del codo y al correr saltaba; desde 0,17 es estable)
       // (02/12, nota del usuario «al correr la animación se vuelve loca»: el vaivén acercaba el puño a la cámara y,
       //  a menos de ~27 cm, el codo saltaba entre dos soluciones de la IK. Ahora el puño solo va hacia delante y
       //  arriba/abajo desde la guardia, sin acercarse a la cámara.)
       const swing = Math.sin(tm * 9 + (side > 0 ? 0 : Math.PI));
       base.y += (-0.03 + 0.02 * swing) * sp; base.x += side * 0.01 * swing * sp;
       const hitting = this.punchT > 0 && side === this.punchSide;
-      let pos = base, back = new THREE.Vector3(-side * 0.3, 0.9, 0.3); // dorso hacia fuera y arriba: nudillos al frente, como en la referencia (de frente se veían los dedos «mirando a la cámara»)
+      let pos = base, back = new THREE.Vector3(side * 0.95, 0.25, 0.15); // (02/12, nota «los puños se ven mal»: dorso hacia fuera y palmas enfrentadas, como en Apex; con el dorso arriba solo se veía un bulto) // dorso hacia fuera y arriba: nudillos al frente, como en la referencia (de frente se veían los dedos «mirando a la cámara»)
       if (hitting) {
         // Recto al centro de la pantalla con giro de muñeca; el fuerte, más largo
         // (tarea 13: más cerca y algo más bajo: al fondo del centro el antebrazo se veía de punta, como un tubo, y tapaba el puño)
@@ -1230,7 +1230,7 @@ export class Gun {
       // Dedos en puño (falanges cerradas) y pulgar cruzado sobre ellos; nudillos arriba y al frente.
       // (nudillos hacia delante, algo arriba y hacia dentro; puño bien cerrado y muñeca casi recta)
       const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.72, 0.4, -0.57), hitting ? ext : 0); // (al golpear, el puño gira hacia el centro y se ven los dedos cerrados: de punta, la muñequera lo tapaba)
-      return { pos, orient: handBasis(fingersDir, back), curl: { fingers: [1.75, 1.75, 1.75, 1.75], thumb: 0.55 }, thumbTurn: 0.75, thumbSwing: 1.2, girth: 0.84, handScale: ARMS_V2 ? 1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
+      return { pos, orient: handBasis(fingersDir, back), curl: FIST_CURL, thumbTurn: 0.75, thumbSwing: 1.2, girth: 0.84, handScale: ARMS_V2 ? 1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
@@ -2416,7 +2416,10 @@ export class Gun {
 /** Mano respecto al arma al apuntar con arma corta. */
 const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
-const FIST_DIR = [0.1, 0.35, -0.93] as const, FIST_FORE = [0.32, -0.72, 0.6] as const;
+/** Puño (02/12): cierre por falange como uno real (nudillo ~85°, falange media ~100°, punta ~57°); con 1,75 en las tres
+ *  los dedos se metían en la palma y el puño se leía como un bulto. */
+const FIST_CURL: Curl = { fingers: [1.5, 1.5, 1.5, 1.5], thumb: 0.6, phal: [[1.45, 1.7, 1.0], [1.5, 1.75, 1.0], [1.55, 1.75, 1.0], [1.6, 1.75, 1.0]] };
+const FIST_DIR = [0.15, 0.3, -0.94] as const, FIST_FORE = [0.32, -0.72, 0.6] as const;
 type HandKind = "under" | "wrap" | "vgrip" | "grab";
 /** Cierres de la mano izquierda que usan las pistas de poses clave. */
 const SHAPES: Record<HandShape, Curl> = {

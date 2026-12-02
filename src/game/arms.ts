@@ -1282,7 +1282,9 @@ class ArmV2 {
       // flotando a palmo y medio del arma con el brazo estirado
       // El apoyo 88 no sale del segmento: gun.ts baja `t` hasta un punto alcanzable y solveArmV2 acerca
       // el hombro solo como respaldo (bombeo y otros anclajes que no se pueden desplazar).
-      if (!p.support) p = reachBack(p, shoulder);
+      // (02/12: tampoco la mano ANCLADA a una pieza —empuñadura vertical—: la resuelve `solveArmV2Anchored` adelantando el
+      //  hombro; deslizarla la despegaba 10-30 cm de su agarre en cadera)
+      if (!p.support && !p.anchored) p = reachBack(p, shoulder);
       pose = p;
       const target = p.support ? 0 : supportWithdrawal(p, shoulder, pole, ads, this.handRestQ);
       this.withdraw += (target - this.withdraw) * kw;
