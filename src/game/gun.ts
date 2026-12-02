@@ -408,6 +408,7 @@ export class Gun {
   /** (02/12) Plano cercano de la cámara del arma: al apuntar con miras de hierro sube a 12 cm y deja de dibujarse el
    *  alza, que queda a ~9,5 cm de la cámara y tapaba el blanco (anillos y alzas gruesas: en 1 de cada 5 armas, más del 60 %
    *  del centro). El punto de mira, más lejos, sigue visible; como el desenfoque del alza en un tirador real. */
+  private rearIron: THREE.Object3D | null = null;
   get vmNear(): number { return this.sight === "irons" && this.model ? THREE.MathUtils.lerp(0.02, 0.12, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95)) : 0.02; }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
   crossKick = 0;
@@ -452,7 +453,7 @@ export class Gun {
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
     this.model = null; this.mag = null; this.moving = {};
     for (const c of [...this.anchor.children]) this.anchor.remove(c);
-    this.vmLocal = []; this.vmPts = []; this.vmScaled = []; this.vmScale = 1;
+    this.vmLocal = []; this.vmPts = []; this.vmScaled = []; this.vmScale = 1; this.rearIron = null;
     if (!item) return;
     this.anim.setClass(item.spec.type, item.spec.hold?.stance);
     // Tipo de mira y aumentos (solo dependen del arma: se fijan ya, antes de cargar el modelo)
@@ -478,6 +479,7 @@ export class Gun {
     // (también pistolas, revólveres y armas sin alza: el ensamblador les da una línea de mira por el lomo)
     if (!item.spec.optic && this.sight === "iron" && m.sightX !== undefined) { this.sight = "irons"; this.zoom = 1.1; }
     if (this.item !== item || seq !== this.equipSeq) return;
+    m.group.traverse((o) => { if (o.userData.ironRear === "mirilla") this.rearIron = o; });
     m.group.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
       mesh.castShadow = false; mesh.renderOrder = 10;
@@ -737,6 +739,9 @@ export class Gun {
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
     const adsSpeed = adsRate(adsTime(s?.type ?? "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
     this.aimT += ((c.aim && canAim ? 1 : 0) - this.aimT) * Math.min(1, dt * adsSpeed);
+    // (02/12: alza de mirilla —diópter, anillo—: a 13–17 cm del ojo su disco tapaba el blanco; al apuntar del todo se
+    //  oculta, como el desenfoque real, y el punto de mira manda)
+    if (this.rearIron) this.rearIron.visible = this.aimT < 0.85;
     if (c.aim || c.fire) this.inspectT = 0;
 
     // Disparo según el modo

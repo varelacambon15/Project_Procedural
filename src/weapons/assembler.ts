@@ -571,6 +571,7 @@ export class WeaponAssembler {
       }
       const rear = await this.ironNode(ironSet.rear.file, ar, ironSet.riser.glb), front = await this.ironNode(ironSet.front.file, af, ironSet.riser.glb);
       rear.position.copy(railTop); front.position.copy(railFront); ironRearX = railTop.x + ironSet.rear.lens[0];
+      rear.userData.ironRear = ironSet.subtype; // (02/12: el visor oculta el alza de mirilla al apuntar del todo, ver gun.ts)
       const from = { id: spec.optic ?? `iron:${ironSet.id}`, label: ironSet.name, pack: "iron" } as AssetEntry;
       add(rear, "scope", from, [0, 1.4, 0]); add(front, "scope", from, [0.6, 1.2, 0]);
       sight = railTop.y + ar + ironSet.rear.h; // (centro_lente: a altura_linea_cabeza sobre la base de la cabeza) zoom = optAcc?.zoom ?? 1.1;

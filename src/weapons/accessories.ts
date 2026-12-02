@@ -62,8 +62,8 @@ const glass = () => new THREE.MeshPhysicalMaterial({ name: "Glass", color: 0x2a4
 const redDot = () => new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
 /** Cilindro tumbado a lo largo de +X, empezando en x=0. */
-function tube(r: number, len: number, mat: THREE.Material, x0 = 0, seg = 16) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), mat);
+function tube(r: number, len: number, mat: THREE.Material, x0 = 0, seg = 16, open = false) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg, 1, open), mat);
   m.rotation.z = -Math.PI / 2; m.position.x = x0 + len / 2; return m;
 }
 
@@ -160,9 +160,12 @@ export function buildOptic(id: string, rail: number, L: number): { group: THREE.
     const len = compact ? Math.min(Math.max(0.09, L * 0.13), rail * 1.6 + 0.05) : Math.min(Math.max(0.14, L * (long ? 0.36 : 0.18)), rail * 1.6 + 0.08);
     const R = long ? 0.017 : compact ? 0.013 : 0.016;
     for (const x of [-len * 0.25, len * 0.22]) { const ring = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.03, 0.026), steel); ring.position.set(x, 0.015, 0); g.add(ring); }
-    const main = tube(R, len * 0.62, steel, -len * 0.31, 20); main.position.y = 0.03 + R; g.add(main);
-    const obj = tube(R * (long ? 1.55 : 1.3), len * 0.24, steel, len * 0.26, 24); obj.position.y = 0.03 + R; g.add(obj);
-    const eye = tube(R * 1.25, len * 0.16, steel, -len * 0.48, 24); eye.position.y = 0.03 + R; g.add(eye);
+    // (02/12: tubos abiertos y por dentro visibles: cerrados, al apuntar se veía la tapa trasera como un disco negro)
+    const inner = steel.clone(); inner.side = THREE.DoubleSide;
+    const main = tube(R, len * 0.62, inner, -len * 0.31, 20, true); main.position.y = 0.03 + R; g.add(main);
+    const obj = tube(R * (long ? 1.55 : 1.3), len * 0.24, inner, len * 0.26, 24, true); obj.position.y = 0.03 + R; g.add(obj);
+    const eye = tube(R * 1.25, len * 0.16, inner, -len * 0.48, 24, true); eye.position.y = 0.03 + R; g.add(eye);
+    for (const [x, r1] of [[-len * 0.32, R * 1.25], [len * 0.26, R * (long ? 1.55 : 1.3)]] as const) { const st = new THREE.Mesh(new THREE.RingGeometry(R * 0.98, r1, 24), inner); st.rotation.y = Math.PI / 2; st.position.set(x, 0.03 + R, 0); g.add(st); } // (escalones entre tubos)
     const turret = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R * 0.55, R * 1.1, 12), steel); turret.position.set(0, 0.03 + R * 2, 0); g.add(turret);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(R * (long ? 1.45 : 1.2), 24), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(len * 0.5 + 0.001, 0.03 + R, 0); g.add(lens);
     h = 0.03 + R;
