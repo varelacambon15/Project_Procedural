@@ -43,7 +43,10 @@ Capturas del hall actual en `docs/capturas/hall_80a/` (6 puntos, 960×470 y 1280
 
 Recomiendo el **A**. Es el que más pega con el estilo «Blender de calidad» que te gustó y el que mejor esconde la repetición con desgaste y suciedad.
 
-## Plan si lo apruebas
+## Decisión (02/12/2026)
+El usuario eligió **«hangar militar futurista usado»**: el A con toques del B (tiras emisivas finas, paneles lisos con juntas, pantallitas). La distribución por zonas se mantiene tal cual.
+
+## Plan
 1. **80b:** kit modular en Blender (paneles, suelo con juntas, columnas, vigas, bandejas de cable, señalética, desgaste), con ≤3.000 triángulos por pieza y sin luces reales.
 2. **80c:** montar la distribución y mover los puntos. Medir fps antes y después.
 3. **79:** almacén y modo colocación (rejilla de 0,25 m y 15°, verde/rojo), modelos de radio, TV y MP3, reproductores, y la IA holograma con voz grabada.
