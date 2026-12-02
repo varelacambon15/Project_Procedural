@@ -274,7 +274,7 @@
       "gripAnchor": true
     },
     "smg": {
-      "frame": {"aim": [0.03, 0.05], "bulk": 0.26, "depthMax": 0.36, "grip": [0.72, 1.0], "muzzle": [0.53, 0.53], "depth": 0.26},
+      "frame": {"aim": [0.03, 0.05], "bulk": 0.26, "depthMax": 0.5, "grip": [0.7, 0.9], "muzzle": [0.55, 0.56], "depth": 0.36},
       "hip": [0.187, -0.201, 0.06], "hipYaw": 0.209, "hipPitch": 0.069,
       "hipScale": 1.3, "hipMaxH": 0.55,
       "adsHip": [0.14, -0.14],
@@ -299,7 +299,7 @@
       "rest": [0, 0, 0]
     },
     "rifle": {
-      "frame": {"bulk": 0.22, "depthMax": 0.36, "grip": [0.72, 1.0], "muzzle": [0.53, 0.53], "depth": 0.26},
+      "frame": {"bulk": 0.24, "depthMax": 0.58, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.4},
       "cycle": {
         "part": "charging",
         "travel": 0.01,
@@ -334,7 +334,7 @@
       "rest": [0, 0, 0]
     },
     "shotgun": {
-      "frame": {"aim": [0.015, 0.05], "bulk": 0.24, "depthMax": 0.36, "grip": [0.72, 1.0], "muzzle": [0.53, 0.53], "depth": 0.26},
+      "frame": {"aim": [0.015, 0.05], "bulk": 0.24, "depthMax": 0.58, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.4},
       "kick": {
         "k": 220,
         "zeta": 0.6,
@@ -398,7 +398,7 @@
       "rest": [0, 0, 0]
     },
     "sniper": {
-      "frame": {"bulk": 0.24, "depthMax": 0.36, "grip": [0.72, 1.0], "muzzle": [0.53, 0.53], "depth": 0.26},
+      "frame": {"bulk": 0.24, "depthMax": 0.6, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.42},
       "hip": [0.15, -0.13, 0.08], "hipYaw": 0.185, "hipPitch": 0.045,
       "hipScale": 0.82, "adsHip": [0.14, -0.14],
       "kick": {

@@ -1207,6 +1207,12 @@ export class HandV2 {
     for (const st of [1, 0.5]) for (let it = 0; it < 2; it++) for (const [d, s] of [[0, 0.005], [1, 0.006], [2, 0.006], [3, 0.14]] as const) for (const sg of [1, -1]) {
       const v = best.v.slice(); v[d] += s * st * sg; tryAt(v); yield;
     }
+    // (02/12: si ninguna postura entra —la ametralladora EA-6—, la mano se queda con su cierre nominal; antes
+    //  `pick[4]` no existía y el juego se rompía al equiparla)
+    if (best.pick.length < jobs.length) {
+      const tp = curl.thumbPhal;
+      return { phal: [0, 1, 2, 3].map((f) => [...this.wantOf(curl, f).slice(0, 3), 0]), thumbPhal: [tp?.[0] ?? (curl.thumb * 1.15 + thumbTurn * 0.8) * this.side, tp?.[1] ?? curl.thumb * 0.85, tp?.[2] ?? curl.thumb * 0.5, tp?.[3] ?? 0], offset: new THREE.Vector3(), rot: new THREE.Quaternion(), v: [0, 0, 0, 0], cost: Infinity };
+    }
     const pick = best.pick.slice(1);
     return { phal: pick.slice(0, 4).map((p) => p.ang), thumbPhal: pick[4].ang, offset: best.off, rot: best.rot, v: best.v, cost: best.cost };
   }

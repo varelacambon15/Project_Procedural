@@ -1185,9 +1185,16 @@ export class WeaponGenerator {
           // separado del arma), en su cara inferior
           // raíl_inferior del modelo (si el guardamanos es el suyo): su posición relativa a lo largo del guardamanos
           const tRail = railT(base, parts, "raíl_inferior");
-          for (const t of [...(tRail !== null ? [tRail] : []), t0, t0 + 0.12, t0 - 0.1, t0 + 0.22, 0.25, 0.15]) {
+          // (02/12, nota del usuario «la mano tiene que agarrar la empuñadura vertical»: en francotiradores y fusiles
+          //  largos el agarre salía a 45 cm de la empuñadura y el brazo izquierdo, de 57 cm, no llegaba desde la cadera.
+          //  Como en un arma real, a 12-32 cm de la empuñadura; se prueba también el punto a 28 cm.)
+          const gz = long ? byRole.get("grip") : undefined, gsp = gz ? spans([gz]) : [];
+          const gripX = gsp.length ? (Math.min(...gsp.map((p) => p[0])) + Math.max(...gsp.map((p) => p[0]))) / 2 : null;
+          const tReach = gripX !== null && z1 > z0 ? [(gripX + 0.28 - z0) / (z1 - z0), (gripX + 0.2 - z0) / (z1 - z0)].filter((t) => t > 0 && t < 1) : [];
+          for (const t of [...(tRail !== null ? [tRail] : []), t0, t0 + 0.12, t0 - 0.1, t0 + 0.22, 0.25, 0.15, ...tReach]) {
             const x = z0 + (z1 - z0) * t; const col = at(x);
             if (!col.length || (layout === "modular-long" && !thick(x))) continue;
+            if (gripX !== null && (x - gripX > 0.32 || x - gripX < 0.12)) continue;
             const lo = Math.min(...col.map((p) => p[1])), hiY = Math.max(...col.map((p) => p[2]));
             if (hiY - lo > maxH) continue;
             const ownDev = serie(this.kit, base, "agarres");

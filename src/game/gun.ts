@@ -1749,7 +1749,7 @@ export class Gun {
     const handgun = this.spec?.type === "pistol" || this.spec?.type === "revolver";
     // (variedad: cada pistola trae su agarre de serie, a una o a dos manos; ya no se fuerza a una mano)
     // (91) Empuñadura vertical fuera del alcance cómodo (junto a la boca): la mano coge el guardamanos, no el aire detrás.
-    const vFar = fin(A.vgrip) && !!h.supportSegment && A.vgrip.x - h.grip.x > 0.52; // (02/12: a 0,4 una de cada tres empuñaduras verticales quedaba sin agarrar; nota del usuario «la mano tiene que agarrar la empuñadura vertical»)
+    const vFar = fin(A.vgrip) && !!h.supportSegment && A.vgrip.x - h.grip.x > 0.38; // (02/12 tarde: el generador ya los pone a ≤32 cm; más lejos —armas guardadas antes— el brazo de 57 cm no llega desde la cadera y la mano coge el guardamanos) (02/12: a 0,4 una de cada tres empuñaduras verticales quedaba sin agarrar; nota del usuario «la mano tiene que agarrar la empuñadura vertical»)
     const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && vFar ? "front" : s;
     const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
     const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
