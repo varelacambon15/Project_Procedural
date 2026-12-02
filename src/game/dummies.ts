@@ -2,12 +2,15 @@
 // números de daño y reaparición. De momento solo tienen vida; las capas están preparadas como lista
 // para añadir escudo o armadura más adelante.
 import * as THREE from "three";
+import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { chargeLevel, flankPoint, pounceState, turnToward } from "./enemyai";
 import { segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
+/** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
+const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento"]);
 let dummyNum = 0;
 
 export type Element = "fuego" | "electrico" | "explosive" | null;
@@ -248,7 +251,7 @@ export class Dummy {
     piece.traverse((o) => { o.visible = false; this.severed.push(o); });
     // (y lo que lleva encima: casco o visor sobre la cabeza)
     if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
-    const color = ((hit.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex();
+    const color = (hit.userData.debris as number | undefined) ?? ((hit.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex(); // (fundidas: color del traje)
     const c = this.group.worldToLocal(hit.getWorldPosition(new THREE.Vector3()));
     // La pieza arrancada sale volando entera (girando, con gravedad) en la dirección del impacto
     const away = this.group.worldToLocal(at.clone()).sub(c).negate().setY(0).normalize();
@@ -382,6 +385,7 @@ export class Dummy {
       }
       m.material = cache.get(src)!;
     });
+    this.fuseSegments();
     for (const m of cache.values()) if ((m as THREE.MeshStandardMaterial).emissive) this.mats.push(m as THREE.MeshStandardMaterial);
     if (this.blink) this.blink = (cache.get(this.blink) as THREE.MeshStandardMaterial) ?? this.blink;
     this.glowSkip = new Set(this.mats.filter((m) => m.emissiveIntensity > 1)); this.baseEm = this.mats.map((m) => m.emissive.clone());
@@ -526,6 +530,45 @@ export class Dummy {
     return g;
   }
 
+  /**
+   * (02/12, rendimiento) Humanoides de GLB: en cada segmento, las piezas de traje, chaleco, oscuro y acento se funden
+   * en una sola malla con color, rugosidad y metalicidad por vértice (mismo aspecto, 1 llamada en vez de 4, también en
+   * sombras). Sigue colgando del mismo nodo `mov_*`: ragdoll, animación y desmembramiento no cambian. El visor se queda.
+   * Robots de GLB: igual con las piezas del cuerpo que cuelgan del mismo nodo.
+   */
+  private fuseSegments() {
+    const md = this.model; if (!md?.fromGlb) return;
+    const pivots = new Set(md.rig.values());
+    // (robots: solo las piezas del cuerpo —las de cabeza y extremidades se arrancan sueltas—, sin luces ni pivotes)
+    const ok = (m: THREE.Mesh) => {
+      const mt = m.material as THREE.MeshStandardMaterial;
+      if (md.humanoid) return FUSE.has(mt.name);
+      const z = m.userData.zone, own = m.parent !== md.root && m.parent!.name !== "Scene"; // (patas y cabezas: cada una de su nodo)
+      return !!mt.isMeshStandardMaterial && !mt.map && !mt.transparent && (z === "body" || z === "head" || (z === "limb" && own)) && !/luz|lente/.test(mt.name)
+        && (mt.emissive.getHex() === 0 || mt.emissiveIntensity === 0) && (!pivots.has(m) || /_\d+$/.test(m.name));
+    };
+    const groups = new Map<string, THREE.Mesh[]>();
+    md.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.children.length || m.userData.noHit || !m.parent) return;
+      // (tiras del visor: piezas finas que brillan; su sombra no se aprecia y costaba 8 llamadas por soldado)
+      if (md.humanoid && (m.material as THREE.Material).name === "mat_visor") { m.castShadow = false; return; }
+      if (!ok(m)) return;
+      const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
+    });
+    let mat: VertexPbrMaterial | null = null;
+    for (const ms of groups.values()) {
+      if (ms.length < 2) continue;
+      mat ??= Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] });
+      const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
+      const f = mergeByVertexPbr(ms, mat); if (!f) continue;
+      const gone = new Set<THREE.Object3D>(ms);
+      for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
+      f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
+    }
+    if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
+  }
+
   /** Colores del humanoide de GLB por tipo (encargo 72): traje, acento y visor; oscuro y chaleco, del `look`. */
   private tintMaterial(c: THREE.Material) {
     const sm = c as THREE.MeshStandardMaterial, T = HUMANOID_TINT[this.kind.key];
@@ -610,6 +653,7 @@ export class Dummy {
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
+    if (late) this.fuseSegments();
   }
   /** Generador de la campaña: base, columna con aletas de radiador, núcleo que late (cabeza) y antena. */
   private buildPylon() {
