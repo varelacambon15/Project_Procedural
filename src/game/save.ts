@@ -9,6 +9,7 @@ import type { Purchase, ShopState } from "./shop";
 import type { SaveStorage } from "./storage";
 import { GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import type { GadgetSpec } from "./gadgets";
+import { sanitizePlaced, type PlacedFurniture } from "./furnplace";
 
 export const SAVE_VERSION = 4;
 export const SLOTS = ["slot1", "slot2", "slot3"] as const;
@@ -32,7 +33,7 @@ export interface SaveData {
   /** Contratos diarios y semanales (opcional: partidas antiguas no lo tienen). */
   contracts?: import("./contracts").ContractState;
   /** Granadas y la equipada (opcional). */
-  grenades?: import("./grenades").GrenadeSpec[]; grenadeActive?: number; gadgets?: import("./gadgets").GadgetSpec[]; gadgetActive?: number; furniture?: string[]; superId?: string;
+  grenades?: import("./grenades").GrenadeSpec[]; grenadeActive?: number; gadgets?: import("./gadgets").GadgetSpec[]; gadgetActive?: number; furniture?: string[]; placed?: PlacedFurniture[]; superId?: string;
   /** Nivel, experiencia y habilidades (opcional: las partidas antiguas empiezan al nivel de su mejor arma). */
   progress?: import("./progress").ProgressState;
   /** Súperes desbloqueados con módulos e incursiones completadas (opcional). */ supersOwned?: string[]; raidsDone?: number;
@@ -165,6 +166,7 @@ export function parseSave(text: string | null): LoadResult {
     gadgets: Array.isArray(raw.gadgets) ? (raw.gadgets as SaveData["gadgets"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, 8) : undefined,
     gadgetActive: typeof raw.gadgetActive === "number" ? raw.gadgetActive : -1,
     furniture: Array.isArray(raw.furniture) ? (raw.furniture as unknown[]).filter((x): x is string => typeof x === "string") : undefined,
+    placed: Array.isArray(raw.placed) ? sanitizePlaced(raw.placed) : undefined,
     superId: typeof raw.superId === "string" ? raw.superId : undefined,
     contracts: isObj(raw.contracts) && Array.isArray((raw.contracts as Raw).list) ? (raw.contracts as unknown as SaveData["contracts"]) : undefined,
     // (nivel, súperes, incursiones, retículas y armaduras: se añadieron al formato pero no se copiaban al cargar, así que

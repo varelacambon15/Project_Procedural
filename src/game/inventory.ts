@@ -1,6 +1,7 @@
 // Inventario: 2 ranuras equipadas + mochila + almacén (solo se usa en su puesto), créditos y banco de accesorios desmontados (sin límite de ranuras).
 import type { WeaponSpec } from "../weapons/types";
 import type { AccItem } from "../weapons/accbank";
+import type { PlacedFurniture } from "./furnplace";
 
 export interface Item { uid: number; spec: WeaponSpec; ammo: number }
 export type Area = "equip" | "pack" | "storage";
@@ -23,6 +24,8 @@ export class Inventory {
   gadgets: import("./gadgets").GadgetSpec[] = [];
   gadgetActive = -1;
   /** Mobiliario del hall comprado en la tienda de mobiliario (ids de `FURNITURE`). */ furniture: string[] = [];
+  /** Muebles de suelo colocados en el hall (los comprados sin entrada aquí están en el almacén). */
+  placed: PlacedFurniture[] = [];
   get gadget() { return this.gadgets[this.gadgetActive] ?? null; }
   /** Súper elegido en la pestaña Habilidades. */ superId: import("./supers").SuperId = "shockwave";
   /** Súperes desbloqueados con módulos (y modo desarrollador: todos). */ supersOwned: import("./supers").SuperId[] = []; devUnlock = false;
@@ -81,5 +84,5 @@ export class Inventory {
   /** Todas, también las del almacén. */
   get all(): Item[] { return [...this.equip, ...this.pack, ...this.storage].filter((x): x is Item => !!x); }
   /** Vacía todo (nueva partida o carga). */
-  clear() { this.equip.fill(null); this.pack.fill(null); this.storage.fill(null); this.bank = []; this.credits = 0; this.active = 0; this.grenades = []; this.grenadeActive = -1; this.gadgets = []; this.gadgetActive = -1; this.furniture = []; this.progress = { level: 1, xp: 0, skills: {} }; this.supersOwned = []; this.raidsDone = 0; this.records = { survival: 0, defense: 0 }; this.reticles = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] }; this.armors = []; this.worn = { head: null, torso: null, legs: null }; }
+  clear() { this.equip.fill(null); this.pack.fill(null); this.storage.fill(null); this.bank = []; this.credits = 0; this.active = 0; this.grenades = []; this.grenadeActive = -1; this.gadgets = []; this.gadgetActive = -1; this.furniture = []; this.placed = []; this.progress = { level: 1, xp: 0, skills: {} }; this.supersOwned = []; this.raidsDone = 0; this.records = { survival: 0, defense: 0 }; this.reticles = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] }; this.armors = []; this.worn = { head: null, torso: null, legs: null }; }
 }

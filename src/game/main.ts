@@ -1,6 +1,8 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
 import { DeathFx } from "./deathfx";
 import { FURNITURE, HallProps, type FurnCat, type HallPropId } from "./hallprops";
+import { FurnMode, storedFurniture } from "./furnmode";
+import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
 import { Post } from "./post";
 import { SessionRecorder, type SessionIO } from "./session";
@@ -229,7 +231,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); post.setSize(inne
 addEventListener("resize", resize); resize();
 
 // ---------- Estado ----------
-type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "raidmenu" | "furniture";
+type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "raidmenu" | "furniture" | "furnmode";
 let state: State = "title";
 let inGame = false; // hay una partida empezada (nueva o cargada)
 const input = new Input(renderer.domElement);
@@ -301,6 +303,16 @@ async function boot() {
     beep,
   });
   const HALL_PROP = new Set(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture"]);
+  // Modo de colocación libre del mobiliario (fantasma + rejilla); el inventario guarda las poses en `inv.placed`.
+  const furnMode = new FurnMode(scene, camera, {
+    placed: () => inv.placed,
+    setPlaced: (p) => { inv.placed = p; hallProps.apply(new Set(inv.furniture), inv.placed); },
+    owned: () => new Set(inv.furniture),
+    ghost: (id) => hallProps.makeGhost(id),
+    toast: (s) => toast(s),
+    save: () => autosave(),
+    beep,
+  });
   asm.preloadKit(); asm.asyncAO = true;
 
   // Números de daño (tecla N) y nivel de pixelado (tecla P): atajos en la sala; también en Ajustes. Se guardan.
@@ -626,34 +638,55 @@ async function boot() {
       <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
-  // ---------- Tienda de mobiliario (terminal del hall): se compra lo que aparece en el hall ----------
+  // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
   let furnCat: FurnCat | "all" = "all";
+  let furnTab: "buy" | "store" = "buy";
   function openFurniture() {
     state = "furniture"; input.unlock();
     const el = $("furniture"); el.hidden = false; const lvl = inv.progress.level, own = new Set(inv.furniture);
     const cats: (FurnCat | "all")[] = ["all", "fun", "util", "life", "decor"];
+    const store = storedFurniture(own, inv.placed);
+    const tabs = `<div class="seg"><button type="button" class="chip ${furnTab === "buy" ? "on" : ""}" data-ftab="buy">${t("fs.tab.buy")}</button>
+      <button type="button" class="chip ${furnTab === "store" ? "on" : ""}" data-ftab="store">${t("fs.tab.store")} (${store.length})</button></div>`;
     const row = (f: (typeof FURNITURE)[number]) => {
       const have = own.has(f.id), locked = lvl < f.level, poor = inv.credits < f.price;
       const btn = have ? `<span class="fs-own">${t("fs.owned")}</span>` : locked ? `<span class="fs-lock">${t("fs.level", { n: f.level })}</span>`
         : `<button type="button" class="btn sm" data-buyfurn="${f.id}" ${poor ? "disabled" : ""}>${t("shop.buy", { c: f.price })}</button>`;
       return `<div class="fs-row${have ? " own" : ""}${locked ? " locked" : ""}"><span class="fs-ico">${FURN_ICON[f.cat]}</span><span class="fs-what"><b>${t(`fs.n.${f.id}`)}</b><small>${t(`fs.d.${f.id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span>${btn}</div>`;
     };
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
-      <section class="panel fs-list"><div class="seg">${cats.map((c) => `<button type="button" class="chip ${c === furnCat ? "on" : ""}" data-fcat="${c}">${t(`fs.cat.${c}`)}</button>`).join("")}</div>
+    const buy = `<div class="seg">${cats.map((c) => `<button type="button" class="chip ${c === furnCat ? "on" : ""}" data-fcat="${c}">${t(`fs.cat.${c}`)}</button>`).join("")}</div>
       <p class="note">${t("fs.note", { n: own.size, of: FURNITURE.length })}</p>
-      ${FURNITURE.filter((f) => furnCat === "all" || f.cat === furnCat).map(row).join("")}</section></div>`;
+      ${FURNITURE.filter((f) => furnCat === "all" || f.cat === furnCat).map(row).join("")}`;
+    const storeRow = (id: string) => {
+      const f = FURNITURE.find((x) => x.id === id)!;
+      return `<div class="fs-row"><span class="fs-ico">${FURN_ICON[f.cat]}</span><span class="fs-what"><b>${t(`fs.n.${id}`)}</b><small>${t(`fs.d.${id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span><button type="button" class="btn sm" data-placefurn="${id}">${t("fs.place")}</button></div>`;
+    };
+    const storeBody = store.length
+      ? `<p class="note">${t("fs.storeNote", { n: store.length })}</p>${store.map(storeRow).join("")}`
+      : `<p class="note">${t("fs.storeEmpty")}</p>`;
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
+      <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
   function closeFurniture() { $("furniture").hidden = true; resume(); }
+  function startPlacing(id: string) {
+    $("furniture").hidden = true; resume(); state = "furnmode"; furnMode.start(id);
+  }
+  function stopPlacing() {
+    if (!furnMode.active) return;
+    furnMode.stop(); state = "play"; input.lock();
+  }
   $("furniture").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (tg.closest("[data-close]")) return closeFurniture();
+    const tab = tg.closest<HTMLElement>("[data-ftab]"); if (tab) { furnTab = tab.dataset.ftab as "buy" | "store"; return openFurniture(); }
     const c = tg.closest<HTMLElement>("[data-fcat]"); if (c) { furnCat = c.dataset.fcat as FurnCat | "all"; return openFurniture(); }
+    const p = tg.closest<HTMLElement>("[data-placefurn]"); if (p) return startPlacing(p.dataset.placefurn!);
     const b = tg.closest<HTMLElement>("[data-buyfurn]");
     if (b) {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
-      inv.credits -= f.price; inv.furniture.push(f.id); hallProps.apply(new Set(inv.furniture)); creditsHud(); autosave();
-      toast(t("fs.bought", { n: t(`fs.n.${f.id}`) }));
+      inv.credits -= f.price; inv.furniture.push(f.id); hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
+      toast(t(isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
       if (inv.furniture.length >= FURNITURE.length) hallBot.event("furnitureFull"); // (mobiliario completo)
       else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited"); openFurniture();
     }
@@ -688,7 +721,7 @@ async function boot() {
     if (raid.active) raid.end();
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
     // Se empieza sin nada: puños y 0 créditos. El primer dinero sale de golpear o disparar a los muñecos de práctica.
-    inv.gadgets = [makeGadget(Date.now() & 0xffff, "turret", "comun")]; inv.gadgetActive = 0; hallProps.apply(new Set(inv.furniture)); // (equipamiento inicial: una mini torreta)
+    inv.gadgets = [makeGadget(Date.now() & 0xffff, "turret", "comun")]; inv.gadgetActive = 0; hallProps.apply(new Set(inv.furniture), inv.placed); // (equipamiento inicial: una mini torreta)
     inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true;
     applyPerks(); inv.changed(); php.reset();
     toast(t("ui.practiceTip"));
@@ -709,7 +742,7 @@ async function boot() {
     const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
       .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, weapons, active: inv.active, bank: inv.bank, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
   function apply(d: SaveData) {
     rouletteCancel();
@@ -729,7 +762,7 @@ async function boot() {
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date());
     inv.armors = d.armors ?? []; inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1);
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
-    inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); hallProps.apply(new Set(inv.furniture));
+    inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets?.length ? d.gadgets : [makeGadget(4242, "turret", "comun")]; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : 0; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (partidas anteriores: una mini torreta de regalo)
     if (d.superId === "chrono") d.superId = "timestop";
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
@@ -1721,6 +1754,7 @@ async function boot() {
     if (dialog.isOpen) return dialog.cancel();
     if (state === "contracts") closeContracts();
     if (state === "furniture") closeFurniture();
+    else if (state === "furnmode") stopPlacing();
     else if (state === "raidmenu") closeRaidMenu();
     else if (state === "inventory") invScreen.close();
     else if (state === "workbench") bench.back();
@@ -1819,7 +1853,7 @@ async function boot() {
     if (debug.aim) f.aim = true;
     const pad = input.pad();
     const menu = state !== "play";
-    cursor.show(menu); gun.hidden = menu || deathFx.active;
+    cursor.show(menu && state !== "furnmode"); gun.hidden = menu || deathFx.active;
 
     if (state === "play") {
       if (f.pause) { input.unlock(); openStart(); }
@@ -1920,6 +1954,13 @@ async function boot() {
       if (sp) camera.fov += sp.fov;
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego
+    } else if (state === "furnmode") {
+      // (79b) Modo colocación: se anda y se mira, pero sin arma ni disparos; el ratón coloca el fantasma.
+      $("prompt").hidden = true; $("pickcard").hidden = true;
+      player.update(dt, { ...f, fire: false, aim: false, jump: false, crouch: false }, false, 1); moveSounds(dt);
+      gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false }); // (oculta brazos y arma)
+      furnMode.tick({ ...f, fire: input.device === "pad" ? false : f.fire }, edges, pad); // (con mando, los gatillos giran y A coloca)
+      if (!furnMode.active) { state = "play"; input.lock(); }
     } else {
       $("prompt").hidden = true; $("pickcard").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
@@ -2018,7 +2059,7 @@ async function boot() {
     frameNo++; fpsTick();
     // Sombras: solo en el complejo (la luz que las proyecta no llega a la incursión), cada 1–3 fotogramas según la calidad
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !raid.active && shadowFrame(gfx, frameNo); // (cada cuántos, según la calidad)
-    if (!debug.noDraw && (state === "play" || state === "title" || state === "pause" || frameNo % 4 === 0)) draw(dt);
+    if (!debug.noDraw && (state === "play" || state === "furnmode" || state === "title" || state === "pause" || frameNo % 4 === 0)) draw(dt);
     if (manualDt === undefined) requestAnimationFrame(loop);
   }
   player.applyCamera(camera, 0);
@@ -2045,7 +2086,7 @@ async function boot() {
     scene.remove(warm);
   }, 1500);
   frame();
-  (window as unknown as Record<string, unknown>).__game = { hallBot, deathFx, hallProps, loading,
+  (window as unknown as Record<string, unknown>).__game = { hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

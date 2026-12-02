@@ -12,6 +12,7 @@ import { audio, out, setMusicOn } from "./audio";
 import { settings } from "./settings";
 import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
+import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
 
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
 /** Objetos de la tienda de mobiliario (el armero es gratis y no se vende). */
@@ -28,7 +29,10 @@ export const FURNITURE: { id: Exclude<FurnId, "rack" | "shop">; price: number; l
   { id: "tv", price: 700, level: 3, cat: "fun" }, { id: "arcade", price: 900, level: 5, cat: "fun" },
   { id: "drones", price: 900, level: 3, cat: "life" }, { id: "aquarium", price: 1200, level: 4, cat: "life" }, { id: "roomba", price: 1100, level: 4, cat: "life" },
 ];
-interface FItem { group: THREE.Group; boxes: THREE.Box3[]; shoot: THREE.Object3D[]; props: HallProp[]; on: boolean }
+interface FItem {
+  group: THREE.Group; boxes: THREE.Box3[]; boxLocal: THREE.Box3[]; boxSrc: THREE.Object3D[]; boxWorld: THREE.Box3[];
+  shoot: THREE.Object3D[]; props: HallProp[]; propLocal: THREE.Vector3[]; on: boolean;
+}
 export interface HallProp { id: HallPropId; position: THREE.Vector3; radius: number; label: string; object: THREE.Object3D }
 export interface HallHooks {
   assemble(spec: WeaponSpec): Promise<{ group: THREE.Object3D }>;
@@ -67,15 +71,18 @@ export class HallProps {
   constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], shootables: THREE.Object3D[], private hooks: HallHooks) {
     // Cada objeto se construye en su propio grupo (con sus colisiones, blancos y puntos de uso) y solo se añade al hall
     // si está comprado en la tienda de mobiliario (`apply`); el armero es gratis.
-    let into: THREE.Object3D = scene, cBoxes: THREE.Box3[] = [], cShoot: THREE.Object3D[] = [], cProps: HallProp[] = this.props;
-    const begin = (id: FurnId) => { const it: FItem = { group: new THREE.Group(), boxes: [], shoot: [], props: [], on: false }; this.items.set(id, it); into = it.group; cBoxes = it.boxes; cShoot = it.shoot; cProps = it.props; };
+    let into: THREE.Object3D = scene, cMeshes: THREE.Object3D[] = [], cWorld: THREE.Box3[] = [], cShoot: THREE.Object3D[] = [], cProps: HallProp[] = this.props;
+    const begin = (id: FurnId) => {
+      const it: FItem = { group: new THREE.Group(), boxes: [], boxLocal: [], boxSrc: [], boxWorld: [], shoot: [], props: [], propLocal: [], on: false };
+      this.items.set(id, it); into = it.group; cMeshes = it.boxSrc; cWorld = it.boxWorld; cShoot = it.shoot; cProps = it.props;
+    };
     const steel = new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.6, roughness: 0.4 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 0.8 });
     const glowC = new THREE.MeshBasicMaterial({ color: 0x7fe6ff }), glowA = new THREE.MeshBasicMaterial({ color: 0xffb040 });
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent?: THREE.Object3D, collide = false) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; (parent ?? into).add(b);
-      if (collide) { b.updateWorldMatrix(true, false); cBoxes.push(new THREE.Box3().setFromObject(b)); }
+      if (collide) cMeshes.push(b);
       return b;
     };
     const canvasPlane = (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
@@ -115,7 +122,7 @@ export class HallProps {
       });
       front.position.set(-0.1, 1.25, 0.46); v.add(front);
       box(0.18, 0.5, 0.04, 0.5, 1.3, 0.46, glowA, v); box(0.8, 0.18, 0.06, -0.1, 0.32, 0.46, dark, v);
-      cBoxes.push(new THREE.Box3(new THREE.Vector3(-8.7, 0, 0), new THREE.Vector3(-7.3, 2.1, 1)));
+      cWorld.push(new THREE.Box3(new THREE.Vector3(-8.7, 0, 0), new THREE.Vector3(-7.3, 2.1, 1)));
       cProps.push({ id: "vending", position: new THREE.Vector3(-8, 0, 1.4), radius: 2, label: "vending", object: v });
       begin("cooler");
       // Fuente de agua
@@ -123,7 +130,7 @@ export class HallProps {
       box(0.5, 1.0, 0.45, 0, 0.5, 0, new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.6 }), w);
       const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.5, 18), new THREE.MeshStandardMaterial({ color: 0x7fc8ff, transparent: true, opacity: 0.55, roughness: 0.1 }));
       jug.position.y = 1.27; w.add(jug);
-      cBoxes.push(new THREE.Box3(new THREE.Vector3(-6.1, 0, 0), new THREE.Vector3(-5.5, 1.5, 0.6)));
+      cWorld.push(new THREE.Box3(new THREE.Vector3(-6.1, 0, 0), new THREE.Vector3(-5.5, 1.5, 0.6)));
       cProps.push({ id: "cooler", position: new THREE.Vector3(-5.8, 0, 1.2), radius: 1.6, label: "cooler", object: w });
       begin("board");
       // Tablón de anuncios
@@ -145,7 +152,7 @@ export class HallProps {
       this.radioCv.width = 192; this.radioCv.height = 64; this.radioTex = new THREE.CanvasTexture(this.radioCv); this.radioTex.colorSpace = THREE.SRGBColorSpace;
       const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1), new THREE.MeshBasicMaterial({ map: this.radioTex, toneMapped: false })); disp.position.set(0.17, 1.1, 0.152); r.add(disp);
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6), steel); ant.position.set(0.32, 1.5, -0.08); ant.rotation.z = -0.4; r.add(ant);
-      cBoxes.push(new THREE.Box3(new THREE.Vector3(7.3, 0, 0.2), new THREE.Vector3(8.7, 1.25, 0.9)));
+      cWorld.push(new THREE.Box3(new THREE.Vector3(7.3, 0, 0.2), new THREE.Vector3(8.7, 1.25, 0.9)));
       cProps.push({ id: "radio", position: new THREE.Vector3(8, 0, 1.5), radius: 2, label: "radio", object: r });
       this.drawRadio();
     }
@@ -159,30 +166,30 @@ export class HallProps {
       sack.position.y = -5.3; sack.castShadow = true; p.add(sack);
       for (const y of [-4.75, -5.85]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.08, 20), dark); band.position.y = y; p.add(band); }
       sack.userData.onShot = () => this.hitBag(1); cShoot.push(sack);
-      cBoxes.push(new THREE.Box3(new THREE.Vector3(-18.35, 1.3, 24.15), new THREE.Vector3(-17.65, 2.7, 24.85)));
+      cWorld.push(new THREE.Box3(new THREE.Vector3(-18.35, 1.3, 24.15), new THREE.Vector3(-17.65, 2.7, 24.85)));
     }
 
     // ---------- Decoración: bancos, macetas, cajas y carteles ----------
     begin("benches");
-    for (const x of [-4.5, 4.5]) {
+    for (const x of [-1.3, 1.3]) { // (79b: los dos bancos juntos, como un conjunto colocable)
       const g = new THREE.Group(); g.position.set(x, 0, 22.5); into.add(g);
       box(2.4, 0.08, 0.5, 0, 0.46, 0, wood, g); box(2.4, 0.4, 0.06, 0, 0.75, -0.24, wood, g);
       for (const s of [-1, 1]) box(0.06, 0.46, 0.45, s * 1.05, 0.23, 0, steel, g);
-      cBoxes.push(new THREE.Box3(new THREE.Vector3(x - 1.2, 0, 22.2), new THREE.Vector3(x + 1.2, 0.5, 22.8)));
+      cWorld.push(new THREE.Box3(new THREE.Vector3(x - 1.2, 0, 22.2), new THREE.Vector3(x + 1.2, 0.5, 22.8)));
     }
     begin("plants");
-    for (const [x, z] of [[-22.6, 1.6], [22.6, 1.6], [-22.6, 26.6], [22.6, 26.6], [-14, 1.2], [14, 1.2]]) {
+    for (const [x, z] of [[-1.5, -0.6], [-0.5, -0.75], [0.55, -0.6], [1.5, -0.7], [-0.9, 0.6], [0.9, 0.65]]) { // (79b: macetero agrupado)
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.6, 14), new THREE.MeshStandardMaterial({ color: 0x5a5f66, roughness: 0.7 })); pot.position.set(x, 0.3, z); pot.castShadow = true; into.add(pot);
       const leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a42, roughness: 0.8 });
       for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9 + (i % 3) * 0.25, 5), leaf); const a = (i / 7) * Math.PI * 2; l.position.set(x + Math.cos(a) * 0.1, 0.95, z + Math.sin(a) * 0.1); l.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); into.add(l); }
-      cBoxes.push(new THREE.Box3(new THREE.Vector3(x - 0.35, 0, z - 0.35), new THREE.Vector3(x + 0.35, 0.6, z + 0.35)));
+      cWorld.push(new THREE.Box3(new THREE.Vector3(x - 0.35, 0, z - 0.35), new THREE.Vector3(x + 0.35, 0.6, z + 0.35)));
     }
     {
       begin("crates");
       const crate = new THREE.MeshStandardMaterial({ color: 0x55606a, roughness: 0.75 }), strap = new THREE.MeshStandardMaterial({ color: 0xd08a2a, roughness: 0.6 });
       for (const [x, y, z, s] of [[19.6, 0.45, 25.4, 0.9], [20.6, 0.45, 25.6, 0.9], [20.1, 1.25, 25.5, 0.7], [18.6, 0.35, 26.2, 0.7]] as const) {
         box(s, s, s, x, y, z, crate); box(s + 0.01, 0.08, s + 0.01, x, y, z, strap);
-        cBoxes.push(new THREE.Box3(new THREE.Vector3(x - s / 2, y - s / 2, z - s / 2), new THREE.Vector3(x + s / 2, y + s / 2, z + s / 2)));
+        cWorld.push(new THREE.Box3(new THREE.Vector3(x - s / 2, y - s / 2, z - s / 2), new THREE.Vector3(x + s / 2, y + s / 2, z + s / 2)));
       }
     }
     const poster = (title: string, sub: string, col: string, x: number, z: number, ry: number) => {
@@ -210,29 +217,72 @@ export class HallProps {
       for (let k = 0; k < 4; k++) { const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.01, 10), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.4 })); const a = (k * Math.PI) / 2; rotor.position.set(Math.cos(a) * 0.3, 0.04, Math.sin(a) * 0.3); g.add(rotor); }
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7fe6ff })); eye.position.set(0, 0, 0.2); g.add(eye);
       const brush = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.4), steel); brush.position.set(0, -0.3, 0); g.add(brush);
-      g.position.set(-10 + i * 10, 1.4, 18 - i * 4); into.add(g);
+      g.position.set((i - 1) * 0.6, 1.4, 18); into.add(g); // (79b: salen juntos de su base y luego vuelan por el hall)
       body.userData.onShot = () => this.droneHit(d); cShoot.push(body);
       const d = { g, eye, target: this.randomSpot(), flee: 0, vel: new THREE.Vector3(), phase: Math.random() * 6 };
       this.drones.push(d);
     }
-      this.buildExtras(begin, () => into, (b) => cBoxes.push(b), (o) => cShoot.push(o), (p) => cProps.push(p), { steel, dark, wood, box, canvasPlane });
+      this.buildExtras(begin, () => into, (b) => cWorld.push(b), (o) => cShoot.push(o), (p) => cProps.push(p), { steel, dark, wood, box, canvasPlane });
+    // Huellas de colisión y puntos de uso en coordenadas locales del grupo (el grupo aún está en el origen).
+    for (const [id, it] of this.items) {
+      // (79b) Los muebles de suelo se modelaron en coordenadas del hall: se centran en su grupo para que la pose
+      //  guardada sea el centro de su huella.
+      if (isFloorFurniture(id)) {
+        it.group.updateMatrixWorld(true);
+        const c = new THREE.Box3().setFromObject(it.group).getCenter(new THREE.Vector3()); c.y = 0;
+        for (const ch of it.group.children) ch.position.sub(c);
+        for (const b of it.boxWorld) b.translate(c.clone().negate());
+        for (const pr of it.props) pr.position.sub(c);
+      }
+      it.group.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(it.group.matrixWorld).invert();
+      it.boxLocal = it.boxSrc.map((m) => new THREE.Box3().setFromObject(m).applyMatrix4(inv));
+      it.boxLocal.push(...it.boxWorld.map((b) => b.clone().applyMatrix4(inv)));
+      it.boxes = it.boxLocal.map((b) => b.clone().applyMatrix4(it.group.matrixWorld));
+      it.propLocal = it.props.map((p) => p.position.clone().applyMatrix4(inv));
+    }
     this.shootables = shootables;
     this.apply(new Set());
   }
 
-  /** Pone en el hall lo comprado y quita lo demás (con sus colisiones, blancos y puntos de uso). */
-  apply(owned: Set<string>) {
+  /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
+   *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
+  apply(owned: Set<string>, placed: PlacedFurniture[] = this.placed) {
+    this.placed = placed;
+    const byId = new Map(placed.map((p) => [p.id, p] as const));
     for (const [id, it] of this.items) {
-      const on = id === "rack" || id === "shop" || owned.has(id);
-      if (on === it.on) continue; it.on = on;
-      if (on) { this.scene.add(it.group); this.colliders.push(...it.boxes); this.shootables.push(...it.shoot); }
-      else {
-        this.scene.remove(it.group);
-        for (const b of it.boxes) { const i = this.colliders.indexOf(b); if (i >= 0) this.colliders.splice(i, 1); }
-        for (const o of it.shoot) { const i = this.shootables.indexOf(o); if (i >= 0) this.shootables.splice(i, 1); }
-        if (id === "radio" && this.station !== "ambient") { this.station = "off"; this.nextStation(true); }
+      const pose = isFloorFurniture(id) ? byId.get(id) : undefined;
+      const on = id === "rack" || id === "shop" ? true : pose ? true : !isFloorFurniture(id) && owned.has(id);
+      if (on !== it.on) {
+        it.on = on;
+        if (on) { this.scene.add(it.group); this.colliders.push(...it.boxes); this.shootables.push(...it.shoot); }
+        else {
+          this.scene.remove(it.group);
+          for (const b of it.boxes) { const i = this.colliders.indexOf(b); if (i >= 0) this.colliders.splice(i, 1); }
+          for (const o of it.shoot) { const i = this.shootables.indexOf(o); if (i >= 0) this.shootables.splice(i, 1); }
+          if (id === "radio" && this.station !== "ambient") { this.station = "off"; this.nextStation(true); }
+        }
       }
+      if (on && pose) this.setPose(it, pose);
     }
+  }
+  private placed: PlacedFurniture[] = [];
+  /** Mueve el grupo, recalcula sus colisionadores y desplaza con él sus puntos de uso. */
+  private setPose(it: FItem, pose: FurnPose) {
+    it.group.position.set(pose.x, 0, pose.z);
+    it.group.rotation.y = pose.rot * Math.PI / 180;
+    it.group.updateMatrixWorld(true);
+    for (let i = 0; i < it.boxLocal.length; i++) it.boxes[i].copy(it.boxLocal[i]).applyMatrix4(it.group.matrixWorld);
+    for (let i = 0; i < it.props.length; i++) it.props[i].position.copy(it.propLocal[i]).applyMatrix4(it.group.matrixWorld);
+  }
+  /** Clon semitransparente de un mueble para el fantasma de colocación (material compartido verde/rojo). */
+  makeGhost(id: string): THREE.Object3D | null {
+    const it = this.items.get(id as FurnId); if (!it) return null;
+    const g = it.group.clone(true);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x7aff9a, transparent: true, opacity: 0.45, depthWrite: false });
+    g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = mat; });
+    g.userData.ghostMat = mat;
+    return g;
   }
   owned(id: FurnId) { return !!this.items.get(id)?.on; }
   /** Puntos de uso de lo que está en el hall. */
@@ -367,7 +417,7 @@ export class HallProps {
   prompt(id: HallPropId) { return t(`hb.use.${id}`, { c: id === "coffee" ? COFFEE_PRICE : DRINK_PRICE, s: t(`hb.st.${this.station}`) }); }
   /** Golpe al saco (puñetazo o tiro): se balancea. */
   hitBag(force: number) {
-    const p = this.bag.pivot.position, dir = new THREE.Vector2(p.x - this.lastPlayer.x, p.z - this.lastPlayer.z).normalize();
+    const p = this.bag.pivot.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector2(p.x - this.lastPlayer.x, p.z - this.lastPlayer.z).normalize();
     this.bag.vel.addScaledVector(dir, 0.9 * force);
   }
 
@@ -387,7 +437,7 @@ export class HallProps {
     this.radioTick(dt);
   }
   /** ¿El jugador está junto al saco? (para que los puñetazos lo muevan). */
-  nearBag(p: THREE.Vector3) { const q = this.bag.pivot.position; return Math.hypot(p.x - q.x, p.z - q.z) < 1.4; }
+  nearBag(p: THREE.Vector3) { const q = this.bag.pivot.getWorldPosition(new THREE.Vector3()); return Math.hypot(p.x - q.x, p.z - q.z) < 1.4; }
 
   // ---------- Televisor, recreativa y mascota ----------
   private drawTv(dt: number) {
@@ -417,19 +467,25 @@ export class HallProps {
     if (first) this.hooks.say(t(`hb.ouch.${Math.floor(Math.random() * 4)}`));
   }
   private roombaTick(dt: number) {
-    const r = this.roomba!, pos = r.g.position;
+    const r = this.roomba!, pos = r.g.position, pg = r.g.parent, ry = pg ? pg.rotation.y : 0;
+    const w = r.g.getWorldPosition(new THREE.Vector3());
     r.hurt = Math.max(0, r.hurt - dt); if (r.hurt <= 0) r.led.color.set(0x7aff9a);
     for (const b of r.brushes) b.rotation.y += dt * 18;
-    if (r.turn > 0) { r.turn -= dt; r.g.rotation.y += dt * (r.hurt > 0 ? 9 : 2.4); r.dir = r.g.rotation.y; }
+    if (r.turn > 0) { r.turn -= dt; r.g.rotation.y += dt * (r.hurt > 0 ? 9 : 2.4); r.dir = r.g.rotation.y + ry; }
     else {
       // Avanza recto; al chocar (mueble, pared) gira un ángulo al azar, como los de verdad
-      const sp = 0.55, nx = pos.x + Math.sin(r.dir) * sp * dt, nz = pos.z + Math.cos(r.dir) * sp * dt;
+      const sp = 0.55, nx = w.x + Math.sin(r.dir) * sp * dt, nz = w.z + Math.cos(r.dir) * sp * dt;
       const blocked = nx < -23.2 || nx > 23.2 || nz < 0.8 || nz > 27.2 || this.colliders.some((b) => nx > b.min.x - 0.25 && nx < b.max.x + 0.25 && nz > b.min.z - 0.25 && nz < b.max.z + 0.25 && b.min.y < 0.15);
-      if (blocked) { r.turn = 0.5 + Math.random() * 1.2; r.dir += Math.PI * (0.5 + Math.random()); } else { pos.x = nx; pos.z = nz; r.g.rotation.y = r.dir; }
+      if (blocked) { r.turn = 0.5 + Math.random() * 1.2; r.dir += Math.PI * (0.5 + Math.random()); }
+      else {
+        const dx = nx - w.x, dz = nz - w.z, c = Math.cos(ry), s = Math.sin(ry);
+        pos.x += c * dx - s * dz; pos.z += s * dx + c * dz; r.g.rotation.y = r.dir - ry;
+      }
     }
     // Rastro: marcas limpias en el suelo que se desvanecen (se ve por dónde ha aspirado)
     if (Math.random() < dt * 6) {
-      const m = new THREE.Mesh(this.dustGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.013, pos.z); this.scene.add(m); r.dust.push({ m, t: 6 });
+      const ww = r.g.getWorldPosition(new THREE.Vector3());
+      const m = new THREE.Mesh(this.dustGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(ww.x, 0.013, ww.z); this.scene.add(m); r.dust.push({ m, t: 6 });
     }
     for (const d of [...r.dust]) { d.t -= dt; (d.m.material as THREE.MeshBasicMaterial).opacity = 0.12 * Math.max(0, d.t / 6); if (d.t <= 0) { this.scene.remove(d.m); (d.m.material as THREE.Material).dispose(); r.dust.splice(r.dust.indexOf(d), 1); } }
   }
@@ -464,22 +520,25 @@ export class HallProps {
     return new THREE.Vector3(0, 1.5, 18);
   }
   private droneHit(d: (typeof this.drones)[number]) {
-    d.flee = 3.5; d.target = this.randomSpot(); this.hooks.droneShot(); this.hooks.beep?.(1400, 0.08);
+    d.flee = 3.5; d.target = this.spotLocal(d.g.parent); this.hooks.droneShot(); this.hooks.beep?.(1400, 0.08);
     (d.eye.material as THREE.MeshBasicMaterial).color.set(0xff4040);
   }
+  /** Un punto libre del hall en coordenadas locales del grupo del dron (el grupo puede estar colocado). */
+  private spotLocal(pg: THREE.Object3D | null) { const w = this.randomSpot(); return pg ? pg.worldToLocal(w) : w; }
   private droneTick(d: (typeof this.drones)[number], dt: number, player: THREE.Vector3, inHall: boolean) {
     d.phase += dt; d.flee = Math.max(0, d.flee - dt);
     if (d.flee <= 0) (d.eye.material as THREE.MeshBasicMaterial).color.set(0x7fe6ff);
-    const pos = d.g.position, toP = new THREE.Vector3(pos.x - player.x, 0, pos.z - player.z), dp = toP.length();
+    const pg = d.g.parent, pl = pg ? pg.worldToLocal(player.clone()) : player;
+    const pos = d.g.position, toP = new THREE.Vector3(pos.x - pl.x, 0, pos.z - pl.z), dp = toP.length();
     // Se aparta si el jugador se le acerca mucho (o huye si le han disparado)
-    if (inHall && (dp < 2.2 || d.flee > 0) && dp > 0.01) { const away = pos.clone().add(toP.normalize().multiplyScalar(d.flee > 0 ? 6 : 3)); away.x = THREE.MathUtils.clamp(away.x, -20, 20); away.z = THREE.MathUtils.clamp(away.z, 2.5, 25.5); d.target.set(away.x, d.target.y, away.z); }
+    if (inHall && (dp < 2.2 || d.flee > 0) && dp > 0.01) { const away = pos.clone().add(toP.normalize().multiplyScalar(d.flee > 0 ? 6 : 3)); const w = pg ? pg.localToWorld(away.clone()) : away; w.x = THREE.MathUtils.clamp(w.x, -20, 20); w.z = THREE.MathUtils.clamp(w.z, 2.5, 25.5); d.target.copy(pg ? pg.worldToLocal(w) : w); }
     const to = d.target.clone().sub(pos), dist = to.length(), speed = d.flee > 0 ? 4.5 : dp < 2.2 ? 2.4 : 1.1;
-    if (dist < 0.3) { if (Math.random() < dt * 0.8) d.target = this.randomSpot(); }
+    if (dist < 0.3) { if (Math.random() < dt * 0.8) d.target = this.spotLocal(pg); }
     else d.vel.lerp(to.normalize().multiplyScalar(speed), Math.min(1, dt * 2.5));
     if (dist < 0.3) d.vel.multiplyScalar(Math.exp(-dt * 3));
     // Evita meterse en muebles: si el siguiente paso entra en una caja, busca otro destino
-    const next = pos.clone().addScaledVector(d.vel, dt);
-    if (this.colliders.some((b) => next.x > b.min.x - 0.35 && next.x < b.max.x + 0.35 && next.z > b.min.z - 0.35 && next.z < b.max.z + 0.35 && next.y < b.max.y + 0.3 && next.y > b.min.y - 0.3)) { d.vel.multiplyScalar(-0.3); d.target = this.randomSpot(); }
+    const next = pos.clone().addScaledVector(d.vel, dt), nw = pg ? pg.localToWorld(next.clone()) : next;
+    if (this.colliders.some((b) => nw.x > b.min.x - 0.35 && nw.x < b.max.x + 0.35 && nw.z > b.min.z - 0.35 && nw.z < b.max.z + 0.35 && nw.y < b.max.y + 0.3 && nw.y > b.min.y - 0.3)) { d.vel.multiplyScalar(-0.3); d.target = this.spotLocal(pg); }
     else pos.copy(next);
     pos.y += Math.sin(d.phase * 2.2) * 0.003; // flotar
     if (d.vel.lengthSq() > 0.02) d.g.rotation.y = Math.atan2(d.vel.x, d.vel.z);

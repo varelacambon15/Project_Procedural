@@ -1,6 +1,11 @@
 // Textos de los menús de la simulación (inicio/pausa, inventario, taller, máquina, partidas, ajustes, diálogos).
 // Español de España (tuteo) e inglés. Cortos a propósito: caben en botones y losetas a 1280×720.
 export const MENUS_EN: Record<string, string> = {
+  // (79b) Almacén y modo colocación del mobiliario
+  "fs.tab.buy": "Buy", "fs.tab.store": "Storage", "fs.place": "Place", "fs.storeNote": "{n} item(s) in storage. Place them anywhere on the hall floor.",
+  "fs.storeEmpty": "Storage is empty", "fs.boughtStore": "{n} bought: it's in storage, place it from the Storage tab", "fs.noFit": "Doesn't fit here", "fs.ok": "Fits",
+  "fs.placedOk": "{n} placed", "fs.nothing": "Nothing to pick up there", "fs.moveOk": "{n} picked up: place it again", "fs.picked": "{n} back in storage",
+  "fs.modeTitle": "PLACEMENT", "fs.modeHelp": "1–9 choose · Q/E/wheel rotate · click place · R pick up · F move · Esc exit",
   "ui.intro": "A simulated firing range to test procedural weapons. Buy weapons at the vending terminal, fit and swap their accessories at the workbench and try them on targets and short test waves.",
   "ui.pauseIntro": "Simulation paused. Your weapon stays as you left it.",
   "ui.simBuild": "Simulation build", "ui.simReady": "Simulation ready",
@@ -72,6 +77,11 @@ export const MENUS_EN: Record<string, string> = {
   "sala.content.title": "UNLOCKED CONTENT STATUS", "sala.content.into": "Into the ProcNet", "sala.content.stage": "Stage {n}", "sala.content.stars": "{n}/15", "sala.content.boss": "boss defeated", "sala.content.records": "Records", "sala.content.locked": "LCK", "sala.content.done": "OK", "sala.content.survival": "Survival: {n}", "sala.content.defense": "Core defence: {n}", "sala.content.supers": "Supers: {n}/{of}", "sala.content.level": "Player level: {n}"};
 
 export const MENUS_ES: Record<string, string> = {
+  // (79b) Almacén y modo colocación del mobiliario
+  "fs.tab.buy": "Comprar", "fs.tab.store": "Almacén", "fs.place": "Colocar", "fs.storeNote": "{n} objeto(s) en el almacén. Colócalos donde quieras en el suelo del hall.",
+  "fs.storeEmpty": "Almacén vacío", "fs.boughtStore": "{n} comprado: está en el almacén, colócalo desde la pestaña Almacén", "fs.noFit": "No cabe aquí", "fs.ok": "Cabe",
+  "fs.placedOk": "{n} colocado", "fs.nothing": "Ahí no hay nada que recoger", "fs.moveOk": "{n} recogido: vuelve a colocarlo", "fs.picked": "{n} vuelve al almacén",
+  "fs.modeTitle": "COLOCACIÓN", "fs.modeHelp": "1–9 elegir · Q/E/rueda girar · clic colocar · R recoger · F mover · Esc salir",
   "ui.intro": "Un campo de tiro simulado para probar armas procedurales. Compra armas en el terminal expendedor, monta y cambia sus accesorios en el banco y pruébalas contra blancos y oleadas cortas de prueba.",
   "ui.pauseIntro": "Simulación en pausa. Tu arma sigue como la dejaste.",
   "ui.simBuild": "Versión de la simulación", "ui.simReady": "Simulación lista",

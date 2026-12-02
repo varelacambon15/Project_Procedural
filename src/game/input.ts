@@ -21,6 +21,7 @@ export interface Frame {
   /** Botón Ⓧ del mando, como en Call of Duty: mantenido = recoger/usar lo que hay cerca. */
   holdUse?: boolean;
   /** El botón de usar está pulsado ahora mismo (teclado o mando): recoger (pulsar) o equipar (mantener) del suelo. */ useHeld?: boolean;
+  /** Tecla numérica 1–9 pulsada este fotograma (elección rápida del modo colocación). */ digit?: number;
 }
 
 const DZ = 0.16;
@@ -108,12 +109,14 @@ export class Input {
 
   read(dt: number, edges: boolean[]): Frame {
     const B = this.binds, k = (a: string) => this.keys.has(B[a]) || (a === "crouch" && this.keys.has("ControlLeft")), kp = (a: string) => this.pressed.has(B[a]);
+    const dg = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"].findIndex((c) => this.pressed.has(c));
     const f: Frame = {
       moveX: (k("right") ? 1 : 0) - (k("left") ? 1 : 0), moveZ: (k("forward") ? 1 : 0) - (k("back") ? 1 : 0),
       lookX: this.mouse.dx * this.sensitivity, lookY: this.mouse.dy * this.sensitivity,
       fire: this.mouse.left, aim: this.mouse.right, sprint: k("sprint"), crouch: k("crouch"),
       useHeld: k("use"), jump: kp("jump"), reload: kp("reload"), interact: kp("use"), swap: this.mouse.wheel !== 0 || kp("swap"),
       inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), gadget: kp("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), device: this.device,
+      digit: dg >= 0 ? dg + 1 : undefined,
     };
     this.mouse.dx = this.mouse.dy = 0; this.mouse.wheel = 0; this.pressed.clear();
     const p = this.pad();
