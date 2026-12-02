@@ -266,6 +266,22 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .bankitem.nofit { opacity: 0.6; }
 .bankitem:hover:not(:disabled), .bankitem:focus-visible { border-color: var(--c); opacity: 1; }
 .bankitem:disabled { cursor: default; opacity: 0.35; }
+/* Configuraciones con nombre (tanda 5): lista con acciones y plan de aplicación, zona a zona. */
+.loadouts { display: grid; gap: 4px; max-height: 26vh; overflow: auto; padding-right: 2px; }
+.loadout { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--t-line); background: var(--t-panel2); }
+.loadout.bad { border-style: dashed; opacity: 0.7; }
+.loadout .lnm { color: var(--t-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loadout .lmeta { grid-column: 1; color: var(--t-dim); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; }
+.loadout .chips { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; }
+.loadout .chip { padding: 3px 6px; font-size: 10px; }
+.lplan { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--t-line); background: var(--t-panel2); }
+.lplan h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sim); }
+.lrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; font-size: 12px; }
+.lrow > b { font-family: var(--display); font-weight: 400; font-size: 13px; color: var(--sim); white-space: nowrap; }
+.lrow .an { min-width: 0; color: var(--t-ink); }
+.lrow .tn { color: var(--sim); font-size: 10px; }
+.lrow .up { color: var(--ok); } .lrow .down { color: var(--bad); }
+.lrow.bad .an { color: var(--t-dim); }
 .why { min-height: 1.4em; margin: 0; font-size: 12px; color: var(--t-dim); }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .swatch { width: 26px; height: 26px; border: 1px solid var(--t-line2); cursor: pointer; transition: transform .08s; }

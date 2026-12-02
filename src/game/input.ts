@@ -74,7 +74,8 @@ export class Input {
       if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; if (e.code !== "Escape") f(e.code); else f(""); return; }
       if (e.repeat) return;
       this.keys.add(e.code); this.pressed.add(e.code); this.device = "kbm";
-      if (["Tab", "Space"].includes(e.code)) e.preventDefault();
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (["Tab", "Space"].includes(e.code) && !typing) e.preventDefault();
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
     addEventListener("blur", () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });

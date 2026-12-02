@@ -3,6 +3,7 @@
 // En modo inspección (banco de inspección de la sala) solo se ve el arma y su ficha comparada con la equipada.
 import { ACC_KINDS, accZones, attach, canDetach, canMount, detach, maxTune, mountedAcc, mountedTune, scrapDuplicates, setMountedTune, setTuneValue, type AccItem, type AccKind } from "../../weapons/accbank";
 import { TUNE_MODS, TUNE_STEP, tuneRow, type TuneRow } from "../../weapons/acctune";
+import { addLoadout, applyPlan, cleanLoadoutName, makeLoadout, planApply, LOADOUT_MAX, type ApplyPlan } from "../../weapons/loadouts";
 import { accessory } from "../../weapons/accessories";
 import { KIT_MODS } from "../../weapons/kit";
 import { moduleDef } from "../../weapons/modules";
@@ -13,7 +14,7 @@ import { paints, repaint } from "../../weapons/workshop";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
-import { $, keyHint, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
+import { $, esc, keyHint, softConfirm, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
 import { RETICLE_COLORS, isReticleColor, isReticleId, reticleFor, reticleSvg, type ReticleColor } from "../reticles";
 import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reticlecustom";
 
@@ -39,7 +40,7 @@ export function stageCandidate(current: WeaponSpec, bank: AccItem[], label: stri
   return { ok: true, pending: { spec, bank: copy, label } };
 }
 
-export interface WorkshopHooks { close(): void; changed(it: Item): void; rename(it: Item): void; toast(m: string): void }
+export interface WorkshopHooks { close(): void; changed(it: Item): void; rename(it: Item): void; toast(m: string): void; askName?(title: string, value: string, hint?: string): Promise<string | null> }
 
 export class WorkshopScreen {
   private el = $("workbench");
@@ -61,6 +62,9 @@ export class WorkshopScreen {
   private slotLines: Record<AccKind, SVGLineElement>;
   /** Zonas que tiene el arma mostrada (lo que el arma admite), para activar o atenuar cada botón. */
   private slotZones: Record<AccKind, boolean> = { optic: false, muzzle: false, device: false, light: false };
+  /** Configuraciones con nombre (tanda 5): lista abierta y plan de la que se va a aplicar (se muestra antes). */
+  private loadoutsOpen = false;
+  private loPreview: ApplyPlan | null = null;
 
   constructor(private inv: Inventory, private gen: WeaponGenerator, private view: ModelView, private thumbs: Thumbnails, private hooks: WorkshopHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
@@ -89,7 +93,7 @@ export class WorkshopScreen {
 
   open() {
     this.isOpen = true; this.el.hidden = false; this.pending = null; this.showBefore = false; this.holdBase = null;
-    this.tuneBase = null; this.tuneDirty = false;
+    this.tuneBase = null; this.tuneDirty = false; this.loadoutsOpen = false; this.loPreview = null;
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.view.onSlots = (p) => this.drawSlots(p);
@@ -97,10 +101,15 @@ export class WorkshopScreen {
   }
   close() {
     this.pending = null; this.showBefore = false; this.holdBase = null; this.tuneBase = null; this.tuneDirty = false;
+    this.loadoutsOpen = false; this.loPreview = null;
     this.isOpen = false; this.el.hidden = true; this.view.onSlots = null; this.hooks.close();
   }
   /** Ⓑ / Esc: con candidato lo descarta (queda todo como estaba); sin candidato cierra. */
-  back() { if (this.pending) { this.pending = null; this.showBefore = false; this.view.autoSpin = true; this.render(); return; } this.close(); }
+  back() {
+    if (this.pending) { this.pending = null; this.showBefore = false; this.view.autoSpin = true; this.render(); return; }
+    if (this.loPreview) { this.loPreview = null; this.render(); return; }
+    this.close();
+  }
 
   private get shown(): WeaponSpec | null { return this.pending && !this.showBefore ? this.pending.spec : this.sel?.spec ?? null; }
 
@@ -166,6 +175,7 @@ export class WorkshopScreen {
         <button type="button" class="chip" data-act="dupes" ${p ? "disabled" : ""}>${t("ui.dupes")}</button></div></div>
       <div class="bank">${bank}</div>
       <p class="why" id="ws-why">${p ? "" : t("ui.bankHelp")}</p>
+      ${this.loadoutsHTML(s)}
       <div class="actions">
         ${p ? `<button type="button" class="btn" data-act="confirm">${t("ui.confirm")}</button><button type="button" class="btn ghost" data-act="cancel">${t("ui.cancel")}</button>` : ""}
         <button type="button" class="btn ghost" data-act="undo" ${this.undo.size > 0 && !p ? "" : "disabled"}>${t("ui.undo")}</button>
@@ -221,6 +231,7 @@ export class WorkshopScreen {
 
   private stage(label: string, mutate: (spec: WeaponSpec, bank: AccItem[]) => void) {
     if (!this.sel) return;
+    this.loPreview = null; // (cualquier otro cambio cierra el plan de configuración)
     // Estilo Gunsmith (decisión del usuario: sin confirmar constantemente): se monta al momento; queda el deshacer (Z / LB)
     const r = stageCandidate(this.sel.spec, this.inv.bank, label, mutate);
     if (!r.ok) { this.hooks.toast(t(r.error)); return; }
@@ -238,6 +249,7 @@ export class WorkshopScreen {
   }
   /** Desguaza los duplicados del banco a cambio de unos pocos créditos. Se vacía el deshacer: no puede devolver piezas ya cobradas. */
   private dupes() {
+    this.loPreview = null;
     const r = scrapDuplicates(this.inv.bank);
     if (!r.removed) { this.hooks.toast(t("ui.dupesNone")); return; }
     this.inv.bank = r.bank; this.inv.credits += r.credits; this.undo.clear();
@@ -247,6 +259,7 @@ export class WorkshopScreen {
   /** Deshacer global LIFO: deshace siempre la última operación (del arma que sea) con su spec y su banco previos. */
   private doUndo() {
     if (this.pending) return;
+    this.loPreview = null;
     const u = this.undo.pop(); if (!u) return;
     this.inv.bank = u.bank;
     const it = this.inv.byUid(u.uid);
@@ -260,6 +273,7 @@ export class WorkshopScreen {
   /** Cambios directos (retícula, color o agarre): se aplican al instante, pero entran en el deshacer y avisan. */
   private applyDirect(label: string, mutate: (spec: WeaponSpec) => void) {
     const it = this.sel; if (!it || this.pending) return null;
+    this.loPreview = null;
     const prev = structuredClone(it.spec), spec = structuredClone(it.spec);
     mutate(spec);
     this.pushUndo(it.uid, prev, label);
@@ -300,6 +314,7 @@ export class WorkshopScreen {
   private tuneInput(r: HTMLInputElement) {
     const it = this.sel, k = this.bankKind;
     if (!it || this.inspect || this.pending || k === "all") return;
+    this.loPreview = null;
     const id = mountedAcc(it.spec, k), row = id ? tuneRow(k, id) : null; if (!id || !row) return;
     if (!this.tuneDirty) {
       this.pushUndo(it.uid, this.tuneBase ?? structuredClone(it.spec), t("ui.tuneLabel", { n: accName(id) }));
@@ -330,6 +345,7 @@ export class WorkshopScreen {
     if (!it || this.inspect || this.pending || k === "all") return;
     const id = mountedAcc(it.spec, k); if (!id || !tuneRow(k, id) || !mountedTune(it.spec, k)) return;
     const prev = structuredClone(it.spec);
+    this.loPreview = null;
     setMountedTune(this.gen, it.spec, k, 0);
     this.pushUndo(it.uid, prev, t("ui.tuneLabel", { n: accName(id) }));
     this.hooks.changed(it); this.render();
@@ -343,6 +359,89 @@ export class WorkshopScreen {
     this.pushUndo(it.uid, base, t("ui.holdAtLabel"));
     this.hooks.changed(it); this.render();
     this.el.querySelector<HTMLInputElement>("[data-holdat]")?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Configuraciones con nombre (tanda 5): botón que abre la lista; cada una se puede aplicar (con su plan a la vista),
+   * sobrescribir con la build actual o borrar (con la confirmación suave de siempre). También se guarda la actual.
+   */
+  private loadoutsHTML(s: WeaponSpec): string {
+    const list = this.inv.loadouts, busy = !!this.pending;
+    const head = `<div class="bankhead"><h2>${t("ui.loadouts")} <small>${list.length}/${LOADOUT_MAX}</small></h2>
+      <div class="chips"><button type="button" class="chip ${this.loadoutsOpen ? "on" : ""}" data-act="loadouts" data-nav aria-expanded="${this.loadoutsOpen}">${t(this.loadoutsOpen ? "ui.loadoutHide" : "ui.loadouts")}</button>
+      ${this.loadoutsOpen ? `<button type="button" class="chip" data-act="loSave" data-nav ${busy || list.length >= LOADOUT_MAX ? "disabled" : ""}>${t("ui.loadoutSave")}</button>` : ""}</div></div>`;
+    if (!this.loadoutsOpen) return head;
+    const rows = list.map((l, i) => {
+      const same = l.base === s.parts[0]?.from && l.type === s.type;
+      return `<div class="loadout ${same ? "" : "bad"}">
+        <span class="lnm">${esc(l.name)}</span><span class="lmeta">${t(`type.${l.type}`)}${same ? "" : ` · ${t("loadout.base")}`}</span>
+        <div class="chips">
+          <button type="button" class="chip" data-lo-apply="${i}" data-nav ${busy ? "disabled" : ""}>${t("ui.loadoutApply")}</button>
+          <button type="button" class="chip" data-lo-over="${i}" data-nav ${busy ? "disabled" : ""}>${t("ui.loadoutOverwrite")}</button>
+          <button type="button" class="chip" data-lo-del="${i}" data-nav data-confirm="${t("ui.loadoutDeleteConfirm")}" ${busy ? "disabled" : ""}>${t("ui.loadoutDelete")}</button>
+        </div></div>`;
+    }).join("") || `<p class="note">${t("ui.loadoutNone")}</p>`;
+    return `${head}<div class="loadouts">${rows}</div>${this.loPreview ? this.planHTML(this.loPreview) : `<p class="why">${t("ui.loadoutHint")}</p>`}`;
+  }
+  /** Plan de la configuración elegida: por zona, lo que se montaría, se vaciaría o falta (con su motivo). */
+  private planHTML(p: ApplyPlan): string {
+    // (solo las zonas con algo que decir: lo que la configuración pide o lo que hay montado ahora)
+    const rows = p.zones.filter((z) => z.want || z.have || z.action !== "none").map((z) => {
+      const id = z.want ?? z.have;
+      const st = z.action === "blocked" ? `<span class="down">✕ ${t(z.reason ?? "loadout.missing")}</span>`
+        : z.action === "mount" ? `<span class="up">✓ ${t("ui.loadoutWillMount")}</span>`
+          : z.action === "detach" ? `<span class="up">✓ ${t("ui.loadoutWillDetach")}</span>`
+            : z.action === "tune" ? `<span class="up">✓ ${t("ui.loadoutWillTune")}</span>`
+              : `<span class="dim">= ${t("ui.loadoutKeep")}</span>`;
+      return `<div class="lrow ${z.action === "blocked" ? "bad" : ""}"><b>${t(`zone.${z.kind}`)}</b><span class="an">${id ? accName(id) : t("ui.emptyZone")}${id && z.tune ? ` <span class="tn">${tuneText(z.tune)}</span>` : ""}</span>${st}</div>`;
+    }).join("");
+    // También aplica si solo cambia lo cosmético (retícula, color o acabado), aunque no toque ninguna pieza
+    const s = this.sel?.spec;
+    const cosmetic = !!s && ((p.loadout.reticle !== undefined && p.loadout.reticle !== s.reticle)
+      || (p.loadout.reticleColor !== undefined && p.loadout.reticleColor !== s.reticleColor)
+      || (!!p.loadout.paint && p.loadout.paint !== s.paint?.id));
+    const can = p.baseOk && p.typeOk && (p.changes.length > 0 || cosmetic) && !this.pending;
+    return `<div class="lplan"><h3>${t("ui.loadoutPlan")}</h3>
+      ${!p.baseOk || !p.typeOk ? `<p class="why down">${t(p.baseOk ? "loadout.type" : "loadout.base")}</p>` : ""}
+      ${rows}
+      <div class="actions"><button type="button" class="btn" data-act="loConfirm" data-nav ${can ? "" : "disabled"}>${t("ui.loadoutApply")}</button><button type="button" class="btn ghost" data-act="loCancel" data-nav>${t("ui.cancel")}</button></div></div>`;
+  }
+  private async saveLoadout() {
+    const it = this.sel; if (!it || this.pending) return;
+    if (this.inv.loadouts.length >= LOADOUT_MAX) { this.hooks.toast(t("ui.loadoutFull")); return; }
+    const n = this.inv.loadouts.length + 1, def = t("ui.loadoutName", { n });
+    let name = def;
+    if (this.hooks.askName) {
+      const v = await this.hooks.askName(t("dlg.loadoutTitle"), def, t("dlg.loadoutHint"));
+      if (v === null) return; // (cancelado: no se guarda nada)
+      name = cleanLoadoutName(v) || def;
+    }
+    if (!addLoadout(this.inv.loadouts, makeLoadout(name, it.spec))) { this.hooks.toast(t("ui.loadoutFull")); return; }
+    this.hooks.changed(it); this.hooks.toast(t("ui.loadoutSaved", { n: name }));
+    if (this.isOpen) this.render();
+  }
+  /** Sobrescribe la configuración con la build actual (conserva el nombre). */
+  private overwriteLoadout(i: number) {
+    const it = this.sel, l = this.inv.loadouts[i]; if (!it || !l || this.pending) return;
+    this.inv.loadouts[i] = makeLoadout(l.name, it.spec);
+    this.loPreview = null; this.hooks.changed(it); this.hooks.toast(t("ui.loadoutOver", { n: l.name })); this.render();
+  }
+  private delLoadout(i: number) {
+    const l = this.inv.loadouts[i]; if (!l) return;
+    this.inv.loadouts.splice(i, 1);
+    this.loPreview = null; if (this.sel) this.hooks.changed(this.sel);
+    this.hooks.toast(t("ui.loadoutDel", { n: l.name })); this.render();
+  }
+  /** Aplica el plan ya mostrado: atómico; entra en el deshacer (Z / LB) y se revierte entero. */
+  private applyLoadout() {
+    const p = this.loPreview, it = this.sel; if (!p || !it || this.pending) return;
+    const r = applyPlan(p, it.spec, this.inv.bank, this.gen);
+    if (!r.ok) { this.loPreview = null; this.hooks.toast(t(r.error ?? "loadout.noApply")); this.render(); return; }
+    if (!r.changed) { this.loPreview = null; this.render(); return; }
+    this.pushUndo(it.uid, it.spec, t("ui.loadoutLabel", { n: p.loadout.name }));
+    it.spec = r.spec; this.inv.bank = r.bank; it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
+    this.loPreview = null; this.thumbs.forget(it.uid); this.hooks.changed(it);
+    this.hooks.toast(t("ui.loadoutApplied", { n: p.loadout.name })); this.render();
   }
 
   /** Tarea 5: selector de retícula (forma desbloqueada y color) con vista previa; se aplica al instante y se guarda. */
@@ -370,6 +469,21 @@ export class WorkshopScreen {
     const tile = target.closest<HTMLElement>(".tile[data-uid]");
     if (tile) { if (this.pending) return; this.sel = this.inv.byUid(Number(tile.dataset.uid)); this.view.resetYaw = true; return this.render(); }
     const s = this.sel?.spec; if (!s) return;
+    // Configuraciones con nombre: aplicar (muestra el plan), sobrescribir o borrar (confirmación suave)
+    const lb = target.closest<HTMLElement>("[data-lo-apply],[data-lo-over],[data-lo-del]");
+    if (lb) {
+      if (this.pending) return;
+      const idx = Number(lb.dataset.loApply ?? lb.dataset.loOver ?? lb.dataset.loDel);
+      const l = this.inv.loadouts[idx]; if (!l) return;
+      if (lb.dataset.loApply !== undefined) {
+        this.loPreview = planApply(l, s, this.inv.bank, this.gen); this.render();
+        this.el.querySelector<HTMLElement>('[data-act="loConfirm"]')?.focus({ preventScroll: true });
+        return;
+      }
+      if (lb.dataset.loOver !== undefined) return this.overwriteLoadout(idx);
+      if (!softConfirm(lb, lb.dataset.confirm ?? t("ui.loadoutDeleteConfirm"))) return;
+      return this.delLoadout(idx);
+    }
     const det = target.closest<HTMLElement>("[data-detach]");
     if (det && !this.pending) { const k = det.dataset.detach as AccKind; return this.stage(t("ui.detachLabel", { a: accName(mountedAcc(s, k)!) }), (spec, bank) => { const a = detach(this.gen, spec, k); if (!a) throw new Error("acc.bandLow"); bank.push(a); }); }
     const acc = target.closest<HTMLElement>("[data-acc]");
@@ -424,6 +538,10 @@ export class WorkshopScreen {
     else if (a === "dupes" && !this.pending) this.dupes();
     else if (a === "tune0") this.resetTune();
     else if (a === "bsort") { this.bankSort = this.bankSort === "zone" ? "name" : "zone"; this.render(); }
+    else if (a === "loadouts") { this.loadoutsOpen = !this.loadoutsOpen; this.loPreview = null; this.render(); }
+    else if (a === "loSave") void this.saveLoadout();
+    else if (a === "loConfirm") this.applyLoadout();
+    else if (a === "loCancel") { this.loPreview = null; this.render(); }
     else if (a === "rename" && this.sel && !this.pending) this.hooks.rename(this.sel);
   }
   key(code: string) {

@@ -4,6 +4,7 @@
 import { RARITIES } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
 import { cleanTune, tuneRow } from "../weapons/acctune";
+import { LOADOUT_MAX, validateLoadout, type Loadout } from "../weapons/loadouts";
 import { isLight } from "../weapons/lights";
 import type { RarityId, WeaponSpec } from "../weapons/types";
 import type { Purchase, ShopState } from "./shop";
@@ -27,6 +28,8 @@ export interface SaveData {
   weapons: SavedWeapon[];
   active: number;
   bank: AccItem[];
+  /** Configuraciones con nombre del taller (opcional: las partidas antiguas cargan sin ellas). */
+  loadouts?: Loadout[];
   shop: ShopState;
   settings: Record<string, unknown>;
   lang: string;
@@ -165,6 +168,8 @@ export function parseSave(text: string | null): LoadResult {
   const data: SaveData = {
     version: SAVE_VERSION, savedAt: typeof raw.savedAt === "string" ? raw.savedAt : new Date(0).toISOString(), name: typeof raw.name === "string" ? raw.name.slice(0, 32) : "",
     playSeconds: num(raw.playSeconds, 0), credits: Math.max(0, Math.floor(num(raw.credits, 0))), weapons, active: raw.active === 1 ? 1 : 0, bank, shop,
+    // Configuraciones con nombre: se validan una a una y las inválidas se descartan (tope de 12); sin el campo, ninguna.
+    loadouts: Array.isArray(raw.loadouts) ? (raw.loadouts as unknown[]).map(validateLoadout).filter((l): l is Loadout => !!l).slice(0, LOADOUT_MAX) : undefined,
     settings: isObj(raw.settings) ? raw.settings : {}, lang: typeof raw.lang === "string" ? raw.lang : "en", pixelLevel: num(raw.pixelLevel, 64),
     grenades: Array.isArray(raw.grenades) ? (raw.grenades as SaveData["grenades"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, 8) : undefined,
     grenadeActive: typeof raw.grenadeActive === "number" ? raw.grenadeActive : -1,
