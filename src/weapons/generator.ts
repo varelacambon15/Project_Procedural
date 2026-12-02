@@ -244,6 +244,23 @@ function actionHint(body: AssetEntry): { arch: string; strict?: boolean } | unde
 /** Modelos que ya llevan silenciador u otro dispositivo integrado en el cañón. */
 const INTEGRATED_MUZZLE = new Set(["w-usp45", "w-vss", "w-minigun"]);
 
+/**
+ * Cuerpos con la mira de serie FUNDIDA en la malla (visor, punto o PSO propios del modelo, sin nodo "scope" que
+ * ocultar): montar una óptica encima deja dos miras —encargo 84—. No admiten ópticas (opticOptions vacío; sin
+ * óptica se ven y se apuntan por ella o por las miras de hierro de la era, como hoy) y refresh() desmonta la que
+ * llevaran de partidas anteriores. Lista auditada a la vista (render lateral de cada cuerpo, anexo del encargo 84
+ * y tools/audit-double-optic.mjs): los demás sospechosos son asas de transporte y alzas de silueta (AK, FAMAS,
+ * AA-12, P90…) y se quedan.
+ * Encargo 86: la lista queda VACÍA. Los cuerpos con mira de serie usan las versiones sin mira de
+ * raw/sin_miras (tools/sinmiras86.mjs; estado «limpia» en su informe_total.json): siempre llevan ese cuerpo, la
+ * mira del modelo no se usa, y sin óptica montan nuestras miras de hierro. Los que siguen con mira fundida
+ * (necesitan Blender) no estaban en esta lista: iban desbloqueados por tener solo alzas de silueta y siguen así
+ * hasta su limpieza en Blender (la lista de pendientes, en el informe del encargo 86 y .delegaciones/LISTA_PENDIENTES.md).
+ */
+export const BAKED_SCOPE = new Set<string>([]);
+// (los ids de mira de serie de instrumentos que replican esta lista —tools/audit-double-optic.mjs, tests— deben
+//  mantenerse sincronizados: hoy, vacía)
+
 // ---------- Acabados ----------
 /** Acabados: sistema único de materiales (ver finish.ts). */
 export const PAINTS: Paint[] = FINISHES;
@@ -377,6 +394,9 @@ export class WeaponGenerator {
     // Las miras reales (Flat Gun Attachments) sustituyen a las hechas por código; se conservan solo las de aumento sin equivalente
     if (isKit(spec.parts[0].from)) return kitOpticOptions(this.kit, spec, spec.type === "pistol" ? ["acc:reddot"] : procedural());
     const body = this.byId.get(spec.parts[0].from);
+    // Mira de serie fundida en la malla del cuerpo (visor propio del modelo): no hay pieza que ocultar y una óptica
+    // montada se vería encima (dos miras). Sin ópticas: se apunta por la de serie o por las miras de hierro de la era
+    if (body && BAKED_SCOPE.has(body.id)) return [];
     // Mira de modelo (p. ej. el kit del usuario): se cambia por la de otro modelo del mismo pack, como al generar
     // Packs del usuario (kit39): solo miras del pool (su pieza "mira" es decorativa) y las de serie del modelo
     if (body?.pack === "kit39") return spec.type === "launcher" || spec.type === "flamethrower" ? [] : [...new Set([...serie(this.kit, body, "miras"), ...realOptics(this.kit, spec.type), ...procedural(), ...this.ironOptions(spec)])];
@@ -1358,6 +1378,9 @@ export class WeaponGenerator {
       tw.light = { id: tw.device.id, ...zone }; tw.lightZone = { ...zone }; tw.device = null;
     }
     if (spec.layout === "kit") { const i = spec.parts.findIndex((p) => p.role === "device" && isLight(p.from)); if (i >= 0) { spec.parts.splice(i, 1); } }
+    // Partidas anteriores: una óptica montada sobre un cuerpo con la mira de serie fundida en la malla dejaba dos
+    // miras (encargo 84). Se desmonta; ese cuerpo ya no admite ópticas (opticOptions vacío)
+    if (spec.optic && BAKED_SCOPE.has(spec.parts[0].from)) spec.optic = null;
     this.ensureDesign(spec);
     ensureGrip(spec); // el agarre sigue a las piezas y accesorios (taller incluido)
     spec.stats = computeStats(spec);

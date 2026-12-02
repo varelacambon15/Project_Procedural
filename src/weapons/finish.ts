@@ -134,21 +134,24 @@ const lum = (m: THREE.Material) => { const c = (m as THREE.MeshStandardMaterial)
 /**
  * Repinta una pieza con el estilo común del arma. Las piezas multicolor conservan su contraste interno: el material
  * más oscuro pasa a acento o metal, la madera de origen a mobiliario (o madera barnizada, solo en eras que la usan).
+ * Con `accessory` (accesorio montado, encargo 85) la carcasa toma el color primary del arma en vez del acento casi
+ * negro, y además se conservan los insertos y emisivos propios (inserto, Emiss): retículas, puntos y lentes intactos.
  */
 export function applyFinish(
   obj: THREE.Object3D, role: PartRole | "sight", f: Paint, legendary = false, highlight = false,
-  era?: Era, _rarity?: RarityId,
+  era?: Era, _rarity?: RarityId, accessory = false,
 ) {
   const styles = stylesFor(era, finishQuality(settings.quality));
   const wooden = styles.wood.family === "varnished" || !!f.wood;
-  const slot: Slot = legendary && highlight ? "highlight" : ROLE_SLOT[role] ?? "primary";
+  const slot: Slot = legendary && highlight ? "highlight" : accessory ? "primary" : ROLE_SLOT[role] ?? "primary";
   const meshes: THREE.Mesh[] = [];
   obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
-  const all = meshes.flatMap((m) => ([] as THREE.Material[]).concat(m.material)).filter((m) => !keep(m));
+  const kept = (m: THREE.Material) => keep(m) || (accessory && /inserto|Emiss/i.test(m.name));
+  const all = meshes.flatMap((m) => ([] as THREE.Material[]).concat(m.material)).filter((m) => !kept(m));
   const lums = [...new Set(all.map(lum))].sort((a, b) => a - b);
   const darkest = lums.length > 1 ? lums[0] : -1;
   const pick = (m: THREE.Material): THREE.Material => {
-    if (keep(m)) return m;
+    if (kept(m)) return m;
     let s: Slot = slot;
     if (/procmetal/.test(m.name)) s = "metal";
     else if (/procpad/.test(m.name)) s = "accent";

@@ -772,7 +772,13 @@ export class WeaponAssembler {
     const legendary = brassDetail(spec.rarity.id);
     // (nunca una pieza grande como el accesorio de boca: parecería un juguete; solo gatillo o palanca)
     const hl = legendary ? parts.find((p) => p.role === "trigger") ?? parts.find((p) => p.role === "charging") : undefined;
-    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id);
+    // Encargo 85: los accesorios montados toman el acabado del arma (carcasa primary, detalle metal, lente intacta):
+    // óptica montada del banco/kit, piezas de boca, bajo el cañón (device), linterna/láser y piezas acc:.
+    // Las piezas del árbol del kit (sus miras y bocas propias, «de serie») y los raíles siguen en su slot de siempre.
+    const accSlot = (p: AssembledPart) =>
+      p.role === "device" || p.role === "accessory" ||
+      (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
+    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p));
 
     // Variación leve del largo de las armas enteras
     // (el largo de las armas enteras ya se varió por zonas)
@@ -792,15 +798,53 @@ export class WeaponAssembler {
       node.scale.setScalar(DEVICE_SCALE(spec.type) * (kp ? 1 : 1.05));
       if (lt.side) {
         group.updateMatrixWorld(true);
-        let zMin = -0.012, yLo = Infinity, yHi = -Infinity;
+        // Sección real del arma junto a la ranura: vértices de las piezas estructurales cerca de x (±1,5 cm),
+        // cara izquierda. Con las cajas enteras de las piezas la linterna colgaba en el aire cuando el punto de
+        // la ranura caía bajo el cañón o sobre el hueco del cargador (AX-556B4 de acc_color, encargo 85)
+        const v = new THREE.Vector3(); let zMin = Infinity, yLo = Infinity, yHi = -Infinity;
         for (const p of parts) {
           if (["magazine", "stock", "grip", "device", "scope", "muzzle", "charging", "trigger", "accessory"].includes(p.role)) continue;
-          const b = new THREE.Box3().setFromObject(p.object);
-          if (b.isEmpty() || b.min.x > lt.at[0] || b.max.x < lt.at[0]) continue;
-          zMin = Math.min(zMin, Math.max(-0.05, b.min.z)); yLo = Math.min(yLo, b.min.y); yHi = Math.max(yHi, b.max.y);
+          p.object.traverse((o) => {
+            const m = o as THREE.Mesh; if (!m.isMesh) return;
+            const pos = m.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+              if (Math.abs(v.x - lt.at[0]) > 0.015 || v.z > 0.002) continue;
+              zMin = Math.min(zMin, v.z); yLo = Math.min(yLo, v.y); yHi = Math.max(yHi, v.y);
+            }
+          });
         }
-        const y = Number.isFinite(yLo) ? THREE.MathUtils.clamp(lt.at[1], yLo + 0.008, yHi - 0.008) : lt.at[1];
-        node.rotation.x = Math.PI / 2; node.position.set(lt.at[0], y, zMin * 0.92); // (costado izquierdo: el que se ve en primera persona)
+        // Provisional en z = 0 para medir su caja; la altura real manda sobre el punto de la ranura
+        node.rotation.x = Math.PI / 2; node.position.set(lt.at[0], lt.at[1], 0); // (costado izquierdo: el que se ve en primera persona)
+        node.updateMatrixWorld(true);
+        const lb = new THREE.Box3().setFromObject(node);
+        const halfH = lb.isEmpty() ? 0.012 : (lb.max.y - lb.min.y) / 2 + 0.002;
+        if (!lb.isEmpty() && Number.isFinite(yLo) && Number.isFinite(yHi)) {
+          // Dentro de la sección que sí tiene pared a esa x; si la sección es más baja que la luz, centrado en ella
+          const centerY = (lb.min.y + lb.max.y) / 2, flat = yHi - yLo < halfH * 2;
+          const want = flat ? (yLo + yHi) / 2 : THREE.MathUtils.clamp(centerY, yLo + halfH, yHi - halfH);
+          node.position.y += want - centerY;
+          node.updateMatrixWorld(true);
+          const b2 = new THREE.Box3().setFromObject(node);
+          // Cara izquierda del arma a la altura de la luz (o la más saliente de la sección, si la banda es curva)
+          let surf = Infinity;
+          for (const p of parts) {
+            if (["magazine", "stock", "grip", "device", "scope", "muzzle", "charging", "trigger", "accessory"].includes(p.role)) continue;
+            p.object.traverse((o) => {
+              const m = o as THREE.Mesh; if (!m.isMesh) return;
+              const pos = m.geometry.attributes.position;
+              for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+                if (Math.abs(v.x - lt.at[0]) < 0.02 && Math.abs(v.y - (b2.min.y + b2.max.y) / 2) < halfH && v.z < surf) surf = v.z;
+              }
+            });
+          }
+          if (!Number.isFinite(surf)) surf = Number.isFinite(zMin) ? zMin : -0.012;
+          // Apoyada: su cara que mira al arma roza la superficie (0,8 mm dentro, sin pelear con el acabado)
+          node.position.z += surf + 0.0008 - b2.max.z;
+        } else {
+          node.position.set(lt.at[0], lt.at[1], Number.isFinite(zMin) ? zMin : -0.012);
+        }
       } else {
         // Bajo el armazón, pegado a su cara inferior (al raíl o al guardamonte): antes colgaba con un hueco visible
         // entre la luz y el arma (auditoría 22a). Se sube hasta tocar la pieza que hay justo encima
@@ -823,6 +867,8 @@ export class WeaponAssembler {
         if (Number.isFinite(bottom) && bottom - lb.max.y > 0.0005) node.position.y += Math.min(0.045, bottom - lb.max.y + 0.0015);
       }
       add(node, "accessory", { id: lt.id, label: lt.id, pack: kp ? "kit" : "proc" } as AssetEntry, [0.5, 0, 1]);
+      // (la linterna/láser se añade después del pase de acabado: se repinta aquí como accesorio montado, encargo 85)
+      applyFinish(node, "accessory", spec.paint, legendary, false, spec.era, spec.rarity.id, true);
     }
     // Monturas de las ranuras sin pieza montada aún (30j): el punto donde se colgaría el accesorio.
     // Con pieza montada, el centro de su caja (el botón del taller apunta a lo que se ve).
