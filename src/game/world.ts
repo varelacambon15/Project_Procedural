@@ -35,6 +35,7 @@ export interface World {
   readonly night: boolean;
   /** Del sistema local del campo de tiro (línea de tiro en z = 0, blancos hacia -z) al mundo (sala de detrás del hall). */
   rangePt(x: number, z: number): THREE.Vector3;
+  /** Puerta del hall al campo de tiro: semiancho y z de la pared del fondo (para dibujar los muñecos solo si se ven). */ rangeDoor: { half: number; z: number };
   /** Centro del círculo de pruebas (súper cargada y equipamiento sin coste mientras estás dentro). */ testZone: THREE.Vector3;
   /** Llegada a la arena de supervivencia (se entra desde el ordenador de modos). */
   survivalAt: { pos: THREE.Vector3; yaw: number };
@@ -764,7 +765,19 @@ export function buildRange(scene: THREE.Scene): World {
   const key = new THREE.DirectionalLight(0xd8e2ec, 1.5);
   key.position.set(-10, 20, 40); key.target.position.set(0, 0, 20);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -90, right: 110, top: 120, bottom: -120, near: 1, far: 260 });
+  // (02/12: rendimiento) la caja de sombra ya no cubre ~200 × 240 m (todo el campo de tiro entraba en el mapa de sombra
+  //  desde el hall): sigue al jugador con ±35 m, alineada a la rejilla de texels para que no tiemble, y su centro no sale
+  //  de la zona que cubría antes (ningún sitio gana sombras nuevas)
+  const SH = 35;
+  Object.assign(key.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 260 });
+  const keyOff = new THREE.Vector3(), keyAx = new THREE.Matrix4(), _kx = new THREE.Vector3(), _ky = new THREE.Vector3(), _kz = new THREE.Vector3(), _kp = new THREE.Vector3();
+  const followShadow = (p: THREE.Vector3) => {
+    _kp.set(THREE.MathUtils.clamp(p.x, -90 + SH, 110 - SH), 0, THREE.MathUtils.clamp(p.z, 20 - 120 + SH, 20 + 120 - SH));
+    keyAx.lookAt(keyOff, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)); keyAx.extractBasis(_kx, _ky, _kz);
+    const texel = (2 * SH) / key.shadow.mapSize.x, a = _kp.dot(_kx), b = _kp.dot(_ky);
+    _kp.addScaledVector(_kx, Math.round(a / texel) * texel - a).addScaledVector(_ky, Math.round(b / texel) * texel - b);
+    key.target.position.copy(_kp); key.position.copy(_kp).add(keyOff); key.target.updateMatrixWorld();
+  };
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; // (sin acné de sombra que parpadee al moverse)
   scene.add(key, key.target);
   const lamps: { light: THREE.PointLight; mesh: THREE.Mesh; base: number; phase: number }[] = [];
@@ -809,7 +822,7 @@ export function buildRange(scene: THREE.Scene): World {
     for (const m of boardMats) m.color.setScalar(on ? 0.55 : 1);
     roomPanel.emissiveIntensity = on ? 0.45 : 1.1;
     key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 0.8 : 1.6;
-    key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12);
+    key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12); keyOff.copy(key.position).sub(key.target.position.set(0, 0, 20));
     // Las lámparas de la sala pasan a ser la luz de los rótulos y farolas (mismo número de luces: sin coste extra)
     // (de noche, las cuatro del campo de tiro pasan a ser las luces de la calle; las del hall y la arena siguen)
     lamps.forEach((l, i) => {
@@ -834,7 +847,7 @@ export function buildRange(scene: THREE.Scene): World {
   let lastSig = "";
   return {
     setNight, get night() { return night; },
-    colliders, shootables, lanes, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
+    colliders, shootables, lanes, rangeDoor: { half: DOOR, z: BACK }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
     survivalAt: { pos: new THREE.Vector3(0, 0, R0 + 3), yaw: Math.PI },
     interactables: [
       { id: "chest", position: new THREE.Vector3(-12, 0, 13), radius: 2.2, label: "Terminal", object: chest },
@@ -847,6 +860,7 @@ export function buildRange(scene: THREE.Scene): World {
     update(dt: number, data: RangeData) {
       const __g = (window as unknown as { __game?: { player?: { pos: THREE.Vector3 }; camp?: unknown; inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } } } }).__game;
       const __p = __g?.player?.pos;
+      if (__p) followShadow(__p);
       const __inRoom = !!(__p && __p.x > NX0 - 2 && __p.x < NX0 + NW + 2 && __p.z > NZ0 - 2 && __p.z < NZ1 + 2);
       // El panel solo se redibuja al cambiar la firma: nivel, súperes, campaña, récords, idioma o entrar/salir de la sala
       const __sig = JSON.stringify({ l: __g?.inv?.progress?.level, s: __g?.inv?.supersOwned?.length, c: __g?.camp, rec: __g?.inv?.records, lg: getLang(), r: __inRoom });

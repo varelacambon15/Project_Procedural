@@ -2,6 +2,7 @@
 // (geometrías y materiales compartidos). Si un GLB falta o falla, el que llama conserva la primitiva de respaldo.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeStatic } from "./merge";
 
 export type SalaModelName = "mesa" | "banco" | "columna" | "puesto";
 
@@ -32,19 +33,23 @@ function loadBase(name: SalaModelName): Promise<THREE.Group | null> {
   return p;
 }
 
+/** Piezas que el juego cambia por copia (pantalla y franja de color de los puestos): material propio y sin fusionar. */
+const LIVE = /pantalla_principal|franja_color/;
+const _box = new THREE.Box3();
 function cloneModel(base: THREE.Group): THREE.Group {
-  const copy = base.clone(true), mats = new Map<THREE.Material, THREE.Material>();
+  const copy = base.clone(true), live = new Set<THREE.Object3D>();
+  copy.updateMatrixWorld(true);
   copy.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    const clone = (m: THREE.Material) => {
-      let c = mats.get(m);
-      if (!c) { c = m.clone(); mats.set(m, c); }
-      return c;
-    };
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(clone) : clone(mesh.material);
+    // (02/12: rendimiento) materiales compartidos entre copias salvo las piezas vivas; sombra solo en piezas grandes
+    // (diagonal ≥ 0,6 m): antes cada copia clonaba sus materiales y todas las piezas proyectaban sombra, y los ~1.100
+    // trozos de la sala costaban ~2.200 llamadas de dibujo por fotograma
+    const isLive = LIVE.test(mesh.name) || LIVE.test(mesh.parent?.name ?? "");
+    if (isLive) { live.add(mesh); mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => m.clone()) : mesh.material.clone(); }
+    mesh.castShadow = _box.setFromObject(mesh).getSize(new THREE.Vector3()).length() >= 0.6; mesh.receiveShadow = true;
   });
+  mergeStatic(copy, live); // (una malla por material en cada copia)
   return copy;
 }
 

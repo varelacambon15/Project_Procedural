@@ -226,6 +226,28 @@ const onDummyDamage = (d: Dummy, amount: number, color: string, crit: boolean, a
 /** Pausa mínima del mundo (hitstop) al matar o al hacer crítico: da peso a los impactos. */
 let hitstop = 0;
 const dummies: Dummy[] = spawnDummies(scene, world.lanes, $("bars"), onDummyDamage, world.rangePt);
+/** Muñecos del campo de tiro (02/12, rendimiento): fuera del campo solo se dibujan si se ven por la puerta. */
+const rangeDummies = [...dummies]; let rangeLosT = 0;
+const _rl = new THREE.Vector3();
+function rangeDummyLos(dt: number, inRaid: boolean) {
+  if ((rangeLosT -= dt) > 0) return; rangeLosT = 0.1;
+  // (cada muñeco tiene ~60 piezas: desde el hall los 15 entraban en el encuadre a través del muro y costaban ~1.000
+  //  llamadas de dibujo; en el propio campo, o en una incursión, se dibujan siempre. Desde fuera, lo único que los separa
+  //  es la pared del fondo: se dibuja el muñeco si su silueta, proyectada sobre esa pared, asoma por el hueco de la puerta)
+  const D = world.rangeDoor, inside = player.pos.z > D.z - 0.5 || inRaid;
+  camera.getWorldPosition(_rl);
+  for (const d of rangeDummies) {
+    if (inside) { d.group.visible = true; continue; }
+    const p = d.group.position, w = 0.7 * (d.kind.scale ?? 1);
+    let vis = false;
+    for (const wz of [D.z, D.z + 1]) { // (las dos caras del muro)
+      if (p.z <= _rl.z) break;
+      const t = (wz - _rl.z) / (p.z - _rl.z), xc = _rl.x + (p.x - _rl.x) * t, half = w * t;
+      if (xc - half < D.half && xc + half > -D.half) { vis = true; break; }
+    }
+    d.group.visible = vis;
+  }
+}
 const cursor = new MenuCursor();
 const nav = new MenuNav(cursor);
 const saves = new SaveManager(platformStorage());
@@ -1958,6 +1980,7 @@ async function boot() {
     rd.style.opacity = state === "play" && (gun.sight === "dot" || gun.sight === "holo") ? String(Math.max(0, (gun.aimT - 0.6) / 0.4)) : "0";
     // (pausa, inventario y demás menús paran el mundo: los enemigos no se mueven ni atacan)
     const stop = (state === "play" && hitstop > 0) || state !== "play"; hitstop = Math.max(0, hitstop - dt);
+    rangeDummyLos(dt, raid.active);
     for (const d of dummies) d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight);
     numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);
