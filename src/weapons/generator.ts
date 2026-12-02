@@ -1509,6 +1509,7 @@ const RETIRED = new Set<string>(["x-k-valdern-s", "x-k-tidal-12", "x-k-anvil-50"
   // Culatas de varilla/placa finas propias del GLB (sin arreglo sin tocar los .glb): fuera del sorteo enteras
   "q-submachinegun-3", // (barra + cantonera; era el origen de las smg 34 y 45 de la auditoría 22a)
   "p-submachine-gun-3", // (placa fina de la familia pmw; smg 38 de la auditoría 22a)
+  "x-fusil-2", // (02/12: cajón de 55 cm de alto y frente de 40: en mano tapaba media pantalla)
 ]);
 export const TYPE_LENGTH: Partial<Record<WeaponType, number>> = { pistol: 0.22, revolver: 0.26, smg: 0.5, rifle: 0.9, bullpup: 0.75, shotgun: 1.0, sniper: 1.2, lmg: 1.15, launcher: 1.1, flamethrower: 0.95 };
 const within = (v: number, lo: number, hi: number) => v >= lo && v <= hi;
