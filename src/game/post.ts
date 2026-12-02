@@ -25,7 +25,7 @@ export interface PostPlan {
   /** Antialiasing barato (FXAA). */ fxaa: boolean;
 }
 export function postPlan(q: Quality): PostPlan {
-  if (q === "high") return { chain: true, bloomScale: 1, vignette: true, grain: true, aberration: true, fxaa: true };
+  if (q === "high" || q === "ultra") return { chain: true, bloomScale: 1, vignette: true, grain: true, aberration: true, fxaa: true };
   if (q === "medium") return { chain: true, bloomScale: 0.5, vignette: true, grain: false, aberration: false, fxaa: true };
   return { chain: false, bloomScale: 0, vignette: false, grain: false, aberration: false, fxaa: false };
 }
@@ -96,6 +96,7 @@ export class Post {
   private time = 0;
   private bloomOn = true;
   private bloomStrength = 0.3;
+  /** Muestras de MSAA de la cadena (Ultra: 4; el resto, solo FXAA). */ private samples = 0;
   private w = 1;
   private h = 1;
 
@@ -125,6 +126,7 @@ export class Post {
       const finish = new ShaderPass(FinishShader);
       composer.addPass(finish);
       this.composer = composer; this.bloom = bloom; this.fxaa = fxaa; this.finish = finish;
+      this.applySamples();
       this.sync();
       return true;
     } catch { return false; }
@@ -152,6 +154,16 @@ export class Post {
     this.plan = plan;
     this.sync();
     if (resize) this.setSize(this.w, this.h); // (el tamaño de la cadena de bloom cambia con la calidad)
+  }
+  /** MSAA de la cadena (02/12, Ultra): bordes limpios de verdad, no solo suavizados por FXAA. Solo WebGL2. */
+  setSamples(n: number) {
+    n = this.renderer.capabilities.isWebGL2 ? n : 0;
+    if (n === this.samples) return;
+    this.samples = n; this.applySamples();
+  }
+  private applySamples() {
+    if (!this.composer) return;
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) if (rt.samples !== this.samples) { rt.samples = this.samples; rt.dispose(); }
   }
   /** Ajuste «Resplandor del neón»: enciende el bloom y con qué fuerza (suave de día, fuerte de noche). */
   bloomLook(on: boolean, strength: number) {

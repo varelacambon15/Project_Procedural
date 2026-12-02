@@ -8,7 +8,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { Quality } from "./settings";
 
 /** Intensidad del mapa de entorno por calidad gráfica: Bajo casi plano, Medio equilibrado, Alto reflejos completos. */
-export const ENV_INTENSITY: Record<Quality, number> = { low: 0.3, medium: 0.5, high: 0.8 };
+export const ENV_INTENSITY: Record<Quality, number> = { low: 0.3, medium: 0.5, high: 0.8, ultra: 0.8 };
 
 /**
  * Intensidad efectiva para una calidad y una hora (día/noche). De noche el entorno de interior cede protagonismo al

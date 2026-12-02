@@ -1,0 +1,53 @@
+// Calidad gráfica (02/12): qué cambia de verdad en cada nivel, para que subir se note en la imagen y bajar en el
+// rendimiento. El postprocesado sigue en `postPlan` (post.ts); aquí, resolución, sombras, antialiasing y filtrado.
+import * as THREE from "three";
+import type { Quality } from "./settings";
+
+export interface GfxPlan {
+  /** Resolución: pixelRatio = min(dpr × `prMul`, `prCap`) × escala de render del ajuste. */ prMul: number; prCap: number;
+  /** Sombras del sol (la única luz que las proyecta). */ shadows: boolean;
+  /** Lado del mapa de sombras (texels sobre ±35 m alrededor del jugador). */ shadowSize: number;
+  /** Bordes suaves (PCF suave) en vez de PCF simple. */ softShadows: boolean;
+  /** Cada cuántos fotogramas se redibuja el mapa de sombras (1 = todos). */ shadowEvery: number;
+  /** Muestras de MSAA de la cadena de postprocesado (0 = solo FXAA). */ msaa: number;
+  /** Filtrado anisótropo de las texturas (suelos y paredes nítidos en ángulo). */ aniso: number;
+  /**
+   * Transparentes de doble cara en dos pasadas (cara trasera y delantera, orden perfecto). three.js las marca
+   * `needsUpdate` dos veces por objeto y fotograma y dobla sus llamadas; solo Ultra se lo permite.
+   */ twoSidedAlpha: boolean;
+}
+
+export const GFX: Record<Quality, GfxPlan> = {
+  // Bajo: sin sombras ni postprocesado y a 3/4 de resolución; para equipos flojos y móviles
+  low: { prMul: 0.75, prCap: 0.9, shadows: false, shadowSize: 1024, softShadows: false, shadowEvery: 0, msaa: 0, aniso: 1, twoSidedAlpha: false },
+  // Medio: resolución nativa (sin pasar de 1), sombras simples refrescadas cada 3 fotogramas
+  medium: { prMul: 1, prCap: 1, shadows: true, shadowSize: 2048, softShadows: false, shadowEvery: 3, msaa: 0, aniso: 4, twoSidedAlpha: false },
+  // Alto: 1,25× (hasta 1,5× en pantallas densas), sombras suaves cada 2 fotogramas
+  high: { prMul: 1.25, prCap: 1.5, shadows: true, shadowSize: 2048, softShadows: true, shadowEvery: 2, msaa: 0, aniso: 8, twoSidedAlpha: false },
+  // Ultra: superresolución (1,5× incluso en monitores normales), MSAA 4×, sombras de 4096 en cada fotograma
+  ultra: { prMul: 1.5, prCap: 2, shadows: true, shadowSize: 4096, softShadows: true, shadowEvery: 1, msaa: 4, aniso: 16, twoSidedAlpha: true },
+};
+
+/** Calidad guardada → plan (cualquier valor desconocido cae a Medio). */
+export const gfxPlan = (q: string | undefined): GfxPlan => GFX[(q as Quality) in GFX ? (q as Quality) : "medium"];
+
+/** pixelRatio del renderizador para una calidad, la densidad de la pantalla y la escala de render del ajuste. */
+export function pixelRatioFor(q: string | undefined, dpr: number, renderScale = 1): number {
+  const p = gfxPlan(q);
+  return Math.min(Math.max(dpr, 0.5) * p.prMul, p.prCap) * Math.max(0.25, renderScale);
+}
+
+/** ¿Toca redibujar las sombras en este fotograma? */
+export const shadowFrame = (p: GfxPlan, frameNo: number) => p.shadows && p.shadowEvery > 0 && frameNo % p.shadowEvery === 0;
+
+/** Ajustes por material de lo que cuelga de `root`: filtrado anisótropo y pasadas de los transparentes de doble cara. */
+export function tuneMaterials(root: THREE.Object3D, a: number, twoSidedAlpha: boolean) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh; if (!mesh.isMesh && !(o as THREE.Points).isPoints) return;
+    for (const m of ([] as THREE.Material[]).concat(mesh.material)) {
+      if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = !twoSidedAlpha;
+      const map = (m as THREE.MeshStandardMaterial).map;
+      if (map && map.anisotropy !== a && map.minFilter !== THREE.NearestFilter) { map.anisotropy = a; map.needsUpdate = true; }
+    }
+  });
+}

@@ -1,7 +1,11 @@
 // Ajustes del jugador (se guardan). Sin dibujo: el resto del juego los lee y se suscribe a cambios.
-/** Calidad gráfica: Bajo (sin postprocesado), Medio (tono, bloom a media resolución y viñeta) o Alto (todo). */
-export type Quality = "low" | "medium" | "high";
-export const QUALITIES: Quality[] = ["low", "medium", "high"];
+/**
+ * Calidad gráfica: Bajo (sin postprocesado ni sombras, 3/4 de resolución), Medio (tono, bloom a media resolución,
+ * viñeta y sombras simples), Alto (todo el postprocesado y sombras suaves) o Ultra (superresolución, MSAA y sombras
+ * finas en cada fotograma). Resolución y sombras por nivel: `gfx.ts`; postprocesado: `postPlan`.
+ */
+export type Quality = "low" | "medium" | "high" | "ultra";
+export const QUALITIES: Quality[] = ["low", "medium", "high", "ultra"];
 export interface Settings {
   sensitivity: number;   // multiplicador de la sensibilidad del ratón/mando
   fov: number;           // campo de visión (grados)
@@ -14,7 +18,7 @@ export interface Settings {
   night: boolean;        // campo de tiro de noche con neón (si no, de día)
   bloom: boolean;
   /** Escala de resolución del render (1 = nativa; menos = más rápido en equipos flojos). */ renderScale: number;
-  /** Calidad gráfica del postprocesado (Bajo/Medio/Alto), ver `Quality`. */ quality: Quality;
+  /** Calidad gráfica (Bajo/Medio/Alto/Ultra), ver `Quality`. */ quality: Quality;
   /** Contador de fotogramas por segundo en pantalla. */ showFps: boolean;        // resplandor del neón y de los fogonazos (postproceso)
   mapV: number;          // versión del mapa (migración de ajustes)
   /** Registro de sesión (solo con el modo desarrollador): capturas y notas para revisar después. */ sessionLog: boolean;

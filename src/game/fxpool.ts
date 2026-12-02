@@ -30,7 +30,7 @@ export function fxCaps(quality: Quality): FxCaps {
 }
 
 /** Cada cuántas balas se dibuja una trazadora corta (más corta en Bajo). */
-export const TRACER_EVERY: Record<Quality, number> = { low: 8, medium: 4, high: 3 };
+export const TRACER_EVERY: Record<Quality, number> = { low: 8, medium: 4, high: 3, ultra: 3 };
 
 /**
  * Pool acotado y reciclable. Nunca mantiene más de `cap` objetos «en uso»: si no queda

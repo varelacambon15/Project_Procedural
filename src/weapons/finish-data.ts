@@ -35,8 +35,8 @@ export interface WeaponStyles {
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-/**settings.quality viene como cadena; cualquier valor desconocido cae a Medio (PC). */
-export const finishQuality = (q?: string): FinishQuality => q === "low" || q === "high" ? q : "medium";
+/**settings.quality viene como cadena; Ultra usa el acabado de Alto y cualquier valor desconocido cae a Medio (PC). */
+export const finishQuality = (q?: string): FinishQuality => q === "ultra" ? "high" : q === "low" || q === "high" ? q : "medium";
 export const qualityProfile = (q: FinishQuality = "medium") => D.quality[q];
 /** Desgaste de la era, atenuado en Bajo y apenas perceptible en moderna / sci-fi. */
 export const wearForEra = (era: Era | undefined, quality: FinishQuality = "medium") =>

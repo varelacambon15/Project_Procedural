@@ -34,6 +34,7 @@ import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
 import { onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
+import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
 import { setBlockers } from "./projblock";
@@ -44,7 +45,7 @@ import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
 import { CampaignRun } from "./campaignrun";
-import { spawnDummies, DamageNumbers, type Dummy } from "./dummies";
+import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
 import { VM_FOV } from "./anim";
@@ -84,8 +85,10 @@ const loading = new LoadingScreen();
 // ---------- Render ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundidad logarítmica: caro en Android; las calcomanías usan polygonOffset, ver decal())
 renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulación
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+// (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
+let gfx = gfxPlan(settings.quality);
+renderer.setPixelRatio(pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1));
+renderer.shadowMap.enabled = gfx.shadows; renderer.shadowMap.type = gfx.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.info.autoReset = false; // el coste del fotograma se acumula en draw() y lo lee el contador de FPS
 $("game").appendChild(renderer.domElement);
@@ -120,7 +123,7 @@ function syncLayers() {
   if (--lightSync <= 0) {
     lightSync = 45;
     scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(1); });
-    applyEnvIntensity(scene, envI);
+    applyEnvIntensity(scene, envI); tuneMaterials(scene, anisoA, gfx.twoSidedAlpha); // (también lo que se añade después: armas, niveles)
   }
 }
 // Relleno de la vista en primera persona: de noche el arma y los brazos recogen el rebote del neón (cian arriba, magenta abajo)
@@ -135,11 +138,27 @@ const weaponDarkness = (spec: WeaponSpec | null | undefined) => {
 const applyLook = () => { world.setNight(settings.night); rim.intensity = (settings.night ? 0.8 : 0.4) + darkBoost * 1.1; rim.color.set(settings.night ? 0xc8b0ff : 0xbfd8ff); fill.intensity = settings.night ? 0.5 : 0; envI = envIntensityFor(settings.quality, settings.night); applyEnvIntensity(scene, envI); post.setQuality(settings.quality); post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); renderer.toneMappingExposure = settings.night ? 1.25 : 1.0; };
 applyLook(); onSettings(applyLook);
 // Resolución del render (ajuste) y contador de FPS
-const applyScale = () => { const pr = Math.min(devicePixelRatio, 1.5) * (settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
+const applyScale = () => { const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
 const fpsEl = (() => { const e = document.createElement("div"); e.id = "fps"; e.style.cssText = "position:fixed;top:6px;right:8px;z-index:50;font:12px monospace;color:#7affc8;background:rgba(0,0,0,0.5);padding:2px 6px;pointer-events:none"; e.hidden = true; document.body.appendChild(e); return e; })();
 let fpsN = 0, fpsT = performance.now();
 const fpsTick = () => { if (!settings.showFps) { fpsEl.hidden = true; return; } fpsN++; const n = performance.now(); if (n - fpsT >= 500) { fpsEl.hidden = false; fpsEl.textContent = `${Math.round((fpsN * 1000) / (n - fpsT))} FPS · ${renderer.info.render.calls} dc · ${Math.round(renderer.info.render.triangles / 1000)}k tri`; fpsN = 0; fpsT = n; } };
 applyScale(); onSettings(applyScale);
+// Calidad gráfica (02/12): sombras (encendidas, suaves y tamaño del mapa), MSAA de la cadena y filtrado anisótropo
+let anisoA = 1;
+const applyGfx = () => {
+  const p = gfxPlan(settings.quality), type = p.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  if (renderer.shadowMap.enabled !== p.shadows || renderer.shadowMap.type !== type) {
+    renderer.shadowMap.enabled = p.shadows; renderer.shadowMap.type = type;
+    scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of ([] as THREE.Material[]).concat(m)) x.needsUpdate = true; }); // (recompila con o sin sombras)
+  }
+  scene.traverse((o) => {
+    const l = o as THREE.DirectionalLight;
+    if (l.isDirectionalLight && l.castShadow && l.shadow.mapSize.x !== p.shadowSize) { l.shadow.mapSize.set(p.shadowSize, p.shadowSize); l.shadow.map?.dispose(); l.shadow.map = null; }
+  });
+  post.setSamples(p.msaa);
+  anisoA = Math.min(p.aniso, renderer.capabilities.getMaxAnisotropy()); gfx = p; tuneMaterials(scene, anisoA, p.twoSidedAlpha);
+};
+applyGfx(); onSettings(applyGfx);
 startMusic("./music/ambient-03.ogg");
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
 void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion",
@@ -1046,7 +1065,13 @@ async function boot() {
         try { await preloadEnemyModels(); } catch { /* si un GLB falla, queda el modelo procedural */ }
       } },
       { label: t("load.phase.shaders"), run: async () => {
+        // (02/12) un enemigo de cada tipo fuera de la vista: sus materiales (piezas fundidas, visor, robots, plano de
+        //  recorte) quedan compilados y el primero que aparezca en combate no da tirón
+        const warmFoes = new THREE.Group(); warmFoes.position.set(0, -80, 0); scene.add(warmFoes);
+        const foes: Dummy[] = [], nobar = document.createElement("div");
+        for (const k of Object.keys(KINDS)) { try { const d = new Dummy(KINDS[k], `warm-${k}`, new THREE.Vector3(), nobar, () => {}); foes.push(d); warmFoes.add(d.group); } catch { /* */ } }
         try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
+        scene.remove(warmFoes); for (const d of foes) d.bar.remove();
         try {
           // Un fotograma real en un target tiny: compila los materiales del destino y sube su geometría a GPU,
           // pero no se ve (la pantalla de carga sigue tapando el lienzo).
@@ -1991,8 +2016,8 @@ async function boot() {
     // Detrás del inventario, el taller y la máquina la sala apenas se ve: se redibuja 1 de cada 4 fotogramas
     // (el inicio y la pausa la mantienen viva). Así abrir un menú no cuesta más que jugar.
     frameNo++; fpsTick();
-    // Sombras: solo en el complejo (la luz que las proyecta no llega a la incursión) y cada 2 fotogramas
-    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !raid.active && frameNo % 2 === 0;
+    // Sombras: solo en el complejo (la luz que las proyecta no llega a la incursión), cada 1–3 fotogramas según la calidad
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !raid.active && shadowFrame(gfx, frameNo); // (cada cuántos, según la calidad)
     if (!debug.noDraw && (state === "play" || state === "title" || state === "pause" || frameNo % 4 === 0)) draw(dt);
     if (manualDt === undefined) requestAnimationFrame(loop);
   }

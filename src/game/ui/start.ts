@@ -69,7 +69,7 @@ export class StartScreen {
   // ---------- Ajustes ----------
   private settingsHTML() {
     const s = settings;
-    const QLABEL: Record<Quality, string> = { low: "set.quality.low", medium: "set.quality.medium", high: "set.quality.high" };
+    const QLABEL: Record<Quality, string> = { low: "set.quality.low", medium: "set.quality.medium", high: "set.quality.high", ultra: "set.quality.ultra" };
     const range = (k: keyof Settings, min: number, max: number, step: number, fmt: (v: number) => string) =>
       `<label class="row"><span>${t(`set.${k}`)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${s[k]}" data-set="${k}"><output>${fmt(s[k] as number)}</output></label>`;
     const toggle = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("ui.on") : t("ui.off")}</button></div>`;
@@ -82,6 +82,7 @@ export class StartScreen {
       <label class="row"><span>${t("set.playerName")}</span><input type="text" maxlength="18" data-name value="${esc(s.playerName ?? "")}" placeholder="${t("set.playerNameHint")}"></label>${toggle("botVoice")}
       ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("screenShake")}${toggle("arms")}${toggle("night")}${toggle("bloom")}
       <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
+      <p class="note">${t(`set.quality.hint.${s.quality}`)}</p>
       ${range("renderScale", 0.5, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}${toggle("showFps")}
       <div class="row"><span>${t("ui.language")}</span><div class="seg">${LANGS.map((l) => `<button type="button" class="chip ${l.id === getLang() ? "on" : ""}" data-lang="${l.id}">${l.name}</button>`).join("")}</div></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}
