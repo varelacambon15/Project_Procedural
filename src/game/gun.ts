@@ -866,6 +866,7 @@ export class Gun {
     // Gesto de equipamiento/granada: solo avanza el tiempo (el daño no lo corta)
     if (this.gestureHold) this.gesture.set(this.gestureHold.kind, this.gestureHold.t);
     else this.gesture.update(dt);
+    this.arms.trim = !(fists && !this.model); // (los puños sin muñequera ni ribete de la manga)
     if (this.model) this.updateHands(dt); else if (fists) this.updateFists(dt);
     // Invocación de un súper: las manos siguen la línea de tiempo y el arma baja fuera de la vista
     this.arms.override = this.superPose ? { right: this.superPose.right, left: this.superPose.left } : null;
@@ -1208,29 +1209,25 @@ export class Gun {
     const k = this.punchT > 0 ? this.punchT / this.punchDur : 0;
     const ext = k <= 0 ? 0 : k < 0.28 ? ease(k / 0.28) : 1 - ease((k - 0.28) / 0.72);
     const fist = (side: 1 | -1): HandPose => {
-      // Guardia: puños cerrados a la altura del pecho, algo adelantados, hacia dentro y arriba; al esprintar bajan y
-      // se balancean alternos. El dorso mira arriba, afuera y hacia la cámara (así se ven los nudillos, no la muñeca).
-      // (tarea 13, referencia del usuario: guardia relajada estilo Apex/Source, puños bajos y separados, cerca de la
-      //  cámara, con las palmas mirándose y el pulgar arriba; el antebrazo baja en diagonal a cada esquina)
-      const base = new THREE.Vector3(side * 0.19, -0.15 + breathe - 0.3 * (1 - raise) + (side > 0 ? 0.006 : 0), -0.52); // (02/12-c: adelantado; 02/12-b: más lejos y bajo, con el antebrazo entrando desde abajo y la muñeca recta; en x hay una frontera de la IK —medida: a 0,38 de fondo, ~0,18— donde el codo izquierdo pasa a la otra solución y el antebrazo se tumba: comprobar con la sonda de esprint al moverlo) // (02/12: a 0,135 quedaba en la frontera entre dos soluciones del codo y al correr saltaba; desde 0,17 es estable)
-      // (02/12, nota del usuario «al correr la animación se vuelve loca»: el vaivén acercaba el puño a la cámara y,
-      //  a menos de ~27 cm, el codo saltaba entre dos soluciones de la IK. Ahora el puño solo va hacia delante y
-      //  arriba/abajo desde la guardia, sin acercarse a la cámara.)
+      // Guardia como los puños de Garry's Mod (02/12-d, referencia del usuario): el antebrazo entra en diagonal desde
+      // la esquina inferior de su lado (codo hacia fuera) y el puño sigue esa línea hacia arriba y hacia dentro, con el
+      // dorso del guante hacia la cámara y el pulgar recogido debajo. La mano va ANCLADA: su pose es exacta y el
+      // antebrazo y el hombro se acomodan a ella (sin anclar, la IK decidía el codo y el puño quedaba doblado o
+      // vertical, «una cosa torcida»). Cerca y algo más grande que antes («se ven pequeños y finos»).
+      const base = new THREE.Vector3(side * 0.19, -0.11 + breathe - 0.3 * (1 - raise) + (side > 0 ? 0.006 : 0), -0.36);
+      // (02/12, nota del usuario «al correr la animación se vuelve loca»: el vaivén solo sube/baja y abre un poco)
       const swing = Math.sin(tm * 9 + (side > 0 ? 0 : Math.PI));
-      base.y += (-0.03 + 0.02 * swing) * sp; base.x += side * 0.006 * swing * sp; // (vaivén lateral corto: no debe cruzar la frontera de la IK)
+      base.y += (-0.03 + 0.02 * swing) * sp; base.x += side * 0.006 * swing * sp;
       const hitting = this.punchT > 0 && side === this.punchSide;
-      let pos = base, back = new THREE.Vector3(side * 0.94, 0.21, 0.26); // (02/12-c, «ahora parece una cosa torcida»: la IK sube el antebrazo casi vertical y el puño apuntaba al frente, con la muñeca doblada ~57°. Ahora el puño sigue al antebrazo que de verdad sale —medido, 0° de flexión—, pulgar arriba y nudillos al frente) // (02/12-b, «los puños me siguen sin gustar»: con el antebrazo en horizontal desde el lado y la muñeca doblada 90° el puño parecía roto; ahora dorso arriba-fuera y muñeca recta) // (02/12, nota «los puños se ven mal»: dorso hacia fuera y palmas enfrentadas, como en Apex; con el dorso arriba solo se veía un bulto) // dorso hacia fuera y arriba: nudillos al frente, como en la referencia (de frente se veían los dedos «mirando a la cámara»)
+      let pos = base, back = new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2]);
       if (hitting) {
         // Recto al centro de la pantalla con giro de muñeca; el fuerte, más largo
-        // (tarea 13: más cerca y algo más bajo: al fondo del centro el antebrazo se veía de punta, como un tubo, y tapaba el puño)
         const target = new THREE.Vector3(side * 0.04, this.punchHeavy ? -0.07 : -0.09, this.punchHeavy ? -0.52 : -0.47);
         pos = base.clone().lerp(target, ext);
         back = back.lerp(new THREE.Vector3(side * 0.3, 0.45, -0.84), ext); // al golpear, la muñeca gira y el dorso queda arriba
-      } else if (this.punchT > 0) pos = base.clone().add(new THREE.Vector3(-side * 0.015 * ext, -0.012 * ext, -0.06 * ext)); // la otra se recoge hacia dentro y abajo y acompaña al hombro, que avanza 6 cm con el golpe (02/12-b: si se quedaba atrás respecto al hombro, el codo cruzaba la frontera de la IK y el antebrazo se tumbaba)
-      // Dedos en puño (falanges cerradas) y pulgar cruzado sobre ellos; nudillos arriba y al frente.
-      // (nudillos hacia delante, algo arriba y hacia dentro; puño bien cerrado y muñeca casi recta)
-      const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.72, 0.4, -0.57), hitting ? ext : 0); // (al golpear, el puño gira hacia el centro y se ven los dedos cerrados: de punta, la muñequera lo tapaba)
-      return { pos, orient: handBasis(fingersDir, back), curl: FIST_CURL, thumbTurn: 1.0, thumbSwing: 1.0, girth: 0.84, handScale: ARMS_V2 ? 1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
+      } else if (this.punchT > 0) pos = base.clone().add(new THREE.Vector3(-side * 0.015 * ext, -0.012 * ext, -0.06 * ext)); // la otra se recoge y acompaña al hombro, que avanza 6 cm con el golpe
+      const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.72, 0.4, -0.57), hitting ? ext : 0);
+      return { pos, orient: handBasis(fingersDir, back), curl: fistCurl(side), thumbTurn: 1.0, thumbSwing: 1.0, anchored: true, girth: 1, handScale: ARMS_V2 ? 1.1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
@@ -2418,8 +2415,10 @@ const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
 /** Puño (02/12): cierre por falange como uno real (nudillo ~85°, falange media ~100°, punta ~57°); con 1,75 en las tres
  *  los dedos se metían en la palma y el puño se leía como un bulto. */
-const FIST_CURL: Curl = { fingers: [1.6, 1.6, 1.6, 1.6], thumb: 0.6, phal: [[1.55, 1.9, 1.25], [1.6, 1.95, 1.25], [1.65, 1.95, 1.25], [1.7, 1.95, 1.25]] }; // (02/12-b: más apretado, sin huecos entre dedos y palma)
-const FIST_DIR = [-0.1, 0.56, -0.82] as const, FIST_FORE = [0.22, -0.55, 0.8] as const;
+/** (02/12-d) Nudillo algo más cerrado que la falange media (con 1,9–1,95 en la media los dedos se veían como varillas) y
+ *  pulgar recogido bajo el puño: oposición 1,2 sin separación (antes asomaba como un bulto junto a la muñeca). */
+const fistCurl = (side: 1 | -1): Curl => ({ fingers: [1.6, 1.6, 1.6, 1.6], thumb: 1, phal: [[1.65, 1.6, 0.9], [1.7, 1.65, 0.9], [1.75, 1.65, 0.9], [1.8, 1.65, 0.9]], thumbPhal: [1.2 * side, 0.9, 0.6, 0] });
+const FIST_DIR = [0.4, 0.85, -0.35] as const, FIST_BACK = [0.243, 0.465, 0.851] as const, FIST_FORE = [0.22, -0.55, 0.8] as const;
 type HandKind = "under" | "wrap" | "vgrip" | "grab";
 /** Cierres de la mano izquierda que usan las pistas de poses clave. */
 const SHAPES: Record<HandShape, Curl> = {

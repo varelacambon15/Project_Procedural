@@ -742,6 +742,7 @@ export class Arms {
     this.right?.dispose(); this.left?.dispose();
     this.right = new ArmV2(this.group, 1, rigs.right);
     this.left = new ArmV2(this.group, -1, rigs.left);
+    this.applyTrim();
   }
   /** Coloca las manos (coordenadas de la cámara). Si `left` es null, el brazo izquierdo baja fuera de la vista. */
   /** Si está, manda sobre las manos del arma (animación de invocación de un súper). */
@@ -757,6 +758,13 @@ export class Arms {
     this.left.set(sl.clone().add(sh), left, pl, dt, t.ads ?? 0);
   }
   set visible(v: boolean) { this.group.visible = v; }
+  private trimOn = true;
+  /** Muñequera («tira») y ribete del puño de la manga («borde») del brazo v2. Los puños los ocultan (02/12, el usuario
+   *  los marcó en una captura: el bloque negro de la muñeca y las placas del puño de la manga se veían mal). */
+  set trim(v: boolean) { if (v !== this.trimOn) { this.trimOn = v; this.applyTrim(); } }
+  private applyTrim() {
+    this.group.traverse((o) => { const m = (o as THREE.Mesh).material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if (x.name === "tira" || x.name === "borde" || x.name === "remache") x.visible = this.trimOn; });
+  }
   /** Mano derecha (para ajustar el cierre de los dedos a la empuñadura de cada arma). */
   get rightHand() { return this.right.hand; }
   /** Mano izquierda (ajuste del cierre de la mano de apoyo a lo que agarra). */
