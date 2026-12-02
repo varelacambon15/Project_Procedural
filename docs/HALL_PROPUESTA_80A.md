@@ -50,3 +50,13 @@ El usuario eligió **«hangar militar futurista usado»**: el A con toques del B
 1. **80b:** kit modular en Blender (paneles, suelo con juntas, columnas, vigas, bandejas de cable, señalética, desgaste), con ≤3.000 triángulos por pieza y sin luces reales.
 2. **80c:** montar la distribución y mover los puntos. Medir fps antes y después.
 3. **79:** almacén y modo colocación (rejilla de 0,25 m y 15°, verde/rojo), modelos de radio, TV y MP3, reproductores, y la IA holograma con voz grabada.
+
+## Relleno aprobado (02/12/2026, el usuario: «me parece perfecto todo»)
+Lo opcional se desbloquea **comprándolo** en la terminal de mobiliario (entra en `FURNITURE` con precio y nivel). La base (paredes, suelo y señalética por zonas) no se compra.
+1. **Armería con vida:** pared de herramientas, banco con piezas sueltas y dron de carga entre almacén y armería. El dron se compra.
+2. **Pieza central:** NO es una nave. Es la **simulación al estilo Coded Arms** (la gran inspiración): núcleo de datos o cápsulas de conexión a la simulación, con rejillas, fallos digitales y proyección de la siguiente misión. La base es fija; las mejoras se compran.
+3. **Pasarela a media altura** decorativa, con barandilla, tuberías y focos. Se compra.
+4. **Señalética de suelo** por zonas: amarillo armería, cian sala de mando y naranja campo de tiro. Es base.
+5. **Trofeos de jefes** de Into the ProcNet: se ganan, no se compran; aparecen al derrotar a cada jefe.
+6. **Ambiente:** zumbido, ventiladores, megafonía lejana y pantallitas con datos de tu partida. Base, más pantallas comprables.
+7. **Zona social:** mesa de cartas o futbolín, sofás junto a la cafetera y ventana falsa con cielo animado de la simulación. Se compra.
