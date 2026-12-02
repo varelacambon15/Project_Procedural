@@ -52,7 +52,10 @@ export function startMusic(url: string) {
 }
 /** Música de ambiente encendida o apagada (la radio del hall la sustituye por sus emisoras). */
 let musicOff = false;
-export function setMusicOn(on: boolean) { musicOff = !on; if (!music) return; if (on) void music.play().catch(() => undefined); else music.pause(); }
+let musicHook: ((on: boolean) => void) | null = null;
+/** El director de música (music.ts) se entera de cuándo la radio del hall toma el relevo. */
+export function onMusicToggle(f: (on: boolean) => void) { musicHook = f; }
+export function setMusicOn(on: boolean) { musicOff = !on; musicHook?.(on); if (!music) return; if (on) void music.play().catch(() => undefined); else music.pause(); }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Muestras del pack de sonidos (assets/sonidos): AudioBuffer cargados bajo demanda (por tipo de arma al equiparla).

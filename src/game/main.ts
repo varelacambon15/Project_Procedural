@@ -16,7 +16,8 @@ import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
-import { audio, initSounds, loadSamples, out, playSample, sample, soundManifest, startMusic } from "./audio";
+import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, sample, soundManifest } from "./audio";
+import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
@@ -161,7 +162,11 @@ const applyGfx = () => {
   anisoA = Math.min(p.aniso, renderer.capabilities.getMaxAnisotropy()); gfx = p; tuneMaterials(scene, anisoA, p.twoSidedAlpha);
 };
 applyGfx(); onSettings(applyGfx);
-startMusic("./music/ambient-03.ogg");
+// Música por sitio, modo e intensidad (music.ts); la radio del hall la sustituye allí
+const music = new MusicDirector("./music/"), musicInt = new IntensityTracker();
+onMusicToggle((on) => music.setRadio(!on));
+/** Aviso de botín por rareza; la legendaria suena además con su momento musical. */
+function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legendary"); }
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
 void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion",
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
@@ -243,7 +248,8 @@ let contracts: ContractState = refreshContracts(null, new Date());
   let shopState: ShopState = newShopState();
 let playSeconds = 0;
 const numbers = new DamageNumbers($("numbers"));
-const onDummyDamage = (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => { if (settings.damageNumbers) numbers.spawn(amount, color, crit, at, d); };
+let lastFightT = -99; // (música: último golpe dado o recibido)
+const onDummyDamage = (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => { lastFightT = performance.now() / 1000; if (settings.damageNumbers) numbers.spawn(amount, color, crit, at, d); };
 /** Pausa mínima del mundo (hitstop) al matar o al hacer crítico: da peso a los impactos. */
 let hitstop = 0;
 const dummies: Dummy[] = spawnDummies(scene, world.lanes, $("bars"), onDummyDamage, world.rangePt);
@@ -891,7 +897,7 @@ async function boot() {
     const up = addXp(inv.progress, n * curPerks.fortune); xpShowT = 4; // (la barra se ve unos segundos al ganar experiencia)
     if (up) {
       applyPerks(); php.value = php.max; lootChime(3);
-      toast(t("pg.levelUp", { l: inv.progress.level, p: up })); hallBot.event("levelUp");
+      toast(t("pg.levelUp", { l: inv.progress.level, p: up })); hallBot.event("levelUp"); music.sting("levelUp");
       if (invScreen.isOpen) invScreen.render();
     }
   }
@@ -1171,6 +1177,7 @@ async function boot() {
     if (sfx.shieldsPlayer(player.pos)) return;
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
+    if (dmg > 0) lastFightT = performance.now() / 1000;
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
@@ -1187,7 +1194,7 @@ async function boot() {
       if (zoneLoss) for (const s of zoneLoss.lost) inv.set({ area: "pack", index: s.index }, null);
       deathLoss = { credits: lostCr, items: zoneLoss ? zoneLoss.lost.map((s) => displayName(s.item.spec)) : [] };
       // Animación de muerte (la mano se desintegra) y, al acabar, lo que toque según dónde estés
-      session.event("muerte", { modo: sessionCtx().modo }); deathFx.start(() => {
+      session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => {
         if (raid.active && raid.campaign) { campaignEnd(); return; }
         if (raid.active && hack.active) { hackEnd(false); return; }
         if (raid.active && dmode.active) { defenseEnd(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
@@ -1228,7 +1235,7 @@ async function boot() {
       stow(it);
       const cr = Math.round((120 + 12 * inv.progress.level) * D.cr * k * curPerks.fortune); earn(cr);
       gainXp(xpToNext(inv.progress.level) * D.xp * k);
-      lootChime(4); toast(t("rd.won", { n: it.spec.name, c: cr })); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
+      music.sting("victory"); toast(t("rd.won", { n: it.spec.name, c: cr })); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
       inv.raidsDone++;
       if (inv.raidsDone === 1 || Math.random() < MODULE_CHANCE.raidBoss + MODULE_CHANCE.raidBossPerDifficulty * raidOpt.difficulty) setTimeout(grantModule, 1800); // (la primera incursión, seguro)
       raidReturnT = 6;
@@ -1366,7 +1373,7 @@ async function boot() {
     let loot = "";
     if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
-    lootChime(4); toast(t("cp.won", { c: credits, n: loot }));
+    music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
     R.newStars.forEach((x, i) => setTimeout(() => toast(t("cp.star", { s: t(`cp.st.${x}`) })), 1800 + i * 900));
     if (R.unlocked) { const nx = levelPos(R.unlocked); setTimeout(() => toast(t("cp.unlocked", { n: nx?.n ?? 0, name: t(`cp.st.e${nx?.e ?? 1}`) })), 2400); }
@@ -1644,7 +1651,7 @@ async function boot() {
     const body = armorObject(a.slot, a.variant, a.rarity); body.scale.setScalar(0.9); grp.add(body);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
     grp.position.copy(at).setY(0.35); scene.add(grp); armorDrops.push({ a, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
-    lootChime(LEVEL[a.rarity] ?? 0);
+    rarityChime(LEVEL[a.rarity] ?? 0);
   }
   function updateArmorDrops(dt: number) {
     for (const n of [...armorDrops]) { n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 1.5; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; if (n.t <= 0) { scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1); } }
@@ -1666,7 +1673,7 @@ async function boot() {
     const body = new THREE.Group(); grp.add(body); void (g.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
     grp.position.copy(at).setY(0.2); scene.add(grp); nadeDrops.push({ g, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
-    lootChime(LEVEL[g.rarity] ?? 0);
+    rarityChime(LEVEL[g.rarity] ?? 0);
   }
   function updateNadeDrops(dt: number) {
     for (const n of [...nadeDrops]) {
@@ -1699,7 +1706,7 @@ async function boot() {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.015, 6, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; body.add(ring);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
     grp.position.copy(at).setY(0.35); scene.add(grp); gadgetDrops.push({ g, mesh: grp, t: LOOT.expireSeconds });
-    lootChime(LEVEL[g.rarity] ?? 0);
+    rarityChime(LEVEL[g.rarity] ?? 0);
   }
   function updateGadgetDrops(dt: number) {
     for (const n of [...gadgetDrops]) { n.t -= dt; n.mesh.rotation.y += dt * 2; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; if (n.t <= 0) { scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1); } }
@@ -1732,11 +1739,11 @@ async function boot() {
     if (Math.random() < 0.1) {
       const m = MODULES[Math.floor(Math.random() * MODULES.length)];
       inv.bank.push(newAcc("light", m.id));
-      toast(t("ui.lootAcc", { n: accName(m.id) })); lootChime(LEVEL[rarity] ?? 0); autosave(); return;
+      toast(t("ui.lootAcc", { n: accName(m.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
     }
     const spec = rollWeapon(rarity);
     pickups.spawn(makeItem(spec), at.clone().setY(1.1), new THREE.Vector3(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2), { compile: true, expires: LOOT.expireSeconds });
-    lootChime(LEVEL[rarity] ?? 0);
+    rarityChime(LEVEL[rarity] ?? 0);
     if (LEVEL[rarity] >= 3) toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: spec.name }));
   }
 
@@ -2023,6 +2030,18 @@ async function boot() {
       physicsTick(dt);
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime);
     }
+    { // Música: sitio, modo e intensidad (sube al momento, baja con retardo)
+      const p = player.pos, now = performance.now() / 1000;
+      const enemies = raid.active ? raid.enemiesLeft > 0 || mobs.living > 0 : waves.active && waves.remaining > 0;
+      const boss = raid.active ? dummies.find((d) => d.alive && !!d.kind.boss) : undefined;
+      const inten = musicInt.update(dt, enemies, now - lastFightT < 1.5);
+      const cp = raid.campaign ? levelPos(raid.campaign.level.id) : null;
+      const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" ? "command"
+        : raid.active && boss && inten > 0 ? "boss" : raid.active && dmode.active ? "defense"
+        : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
+        : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
+      music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0 });
+    }
     healthHud(); campaignHud(); xpHud(dt);
     {
       const now = performance.now() / 1000;
@@ -2086,7 +2105,7 @@ async function boot() {
     scene.remove(warm);
   }, 1500);
   frame();
-  (window as unknown as Record<string, unknown>).__game = { hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
+  (window as unknown as Record<string, unknown>).__game = { music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
