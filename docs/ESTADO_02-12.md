@@ -68,6 +68,33 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
    - **Salida:** hoja de capturas y lista priorizada. Primero se arreglan las reglas generales de montaje y encaje, que afectan a todas las armas, y después los casos sueltos. Lo que no encaje se omite (regla: ninguna arma entera).
    - **Incluye** las 8 armas con la mano derecha alta y los detalles de armas del bloque 7.
 
+4d. **Fluidez y sensación de juego (pedida el 02/12):** que se sienta mejor hecho, sin tocar lo que ya gusta (balanceo al andar, respiración y dispersión de escopetas).
+   - **Menús:**
+     - transiciones cortas al abrir y cerrar (desvanecido o deslizamiento de unos 120–180 ms);
+     - respuesta inmediata al pulsar: brillo del foco y sonido de navegación y confirmación;
+     - navegación con mando sin saltos raros, con repetición al mantener la cruceta;
+     - sin tirones al abrir el taller, el inventario o la tienda (medir y precargar lo pesado);
+     - pantallas de carga sin parones visibles.
+   - **Movimiento:**
+     - aceleración y frenado suaves;
+     - entrada y salida de sprint, salto y aterrizaje con pequeño golpe de cámara;
+     - agacharse y deslizarse con transición;
+     - ajuste del FOV al esprintar;
+     - sin enganches en esquinas ni escalones.
+   - **Jugabilidad y gunplay:**
+     - respuesta del disparo: retroceso con recuperación, fogonazo y sonido sin retardo;
+     - marcadores de impacto y de baja claros, con sonido;
+     - tiempos de apuntar y desenfundar coherentes;
+     - cambio de arma y recarga sin cortes;
+     - vibración del mando;
+     - ritmo de las peleas.
+   - **Rendimiento percibido:** cazar los tirones de fotogramas (picos de p95/p99), sobre todo la primera vez que aparece algo: shaders, enemigos o efectos sin precompilar.
+   - **Método:**
+     1. medir antes y después (tiempos de fotograma, latencia de entrada a disparo);
+     2. pasar una lista de comprobación por sistema;
+     3. hacer ajustes pequeños y reversibles, con valores en un solo sitio para afinarlos.
+     Te enseño vídeos o capturas antes de cambios grandes de sensación.
+
    Los demás puntos (gancho, forja, efectos de arma, mechas, modos nuevos, poses reales de todas las clases) son grandes o necesitan decisiones de diseño tuyas, así que se quedan en la lista larga.
 
 5. **Bloque 8:** fusionar ramas, tests por fichero, ejecutable y prueba completa. **Se te preguntará antes.** El ejecutable arranca y llega al menú, pero nunca se ha jugado una partida con él.
