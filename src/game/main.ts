@@ -105,8 +105,8 @@ scene.add(camera);
 const rim = new THREE.DirectionalLight(0xbfd8ff, 0.4); rim.position.set(0.8, 0.6, -1.2); camera.add(rim); camera.add(rim.target); rim.target.position.set(0, -0.2, 0.5);
 const world = buildRange(scene);
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
-const hallBot = new HallBot({ pos: new THREE.Vector3(23.82, 3.7, 9), rotY: -Math.PI / 2, name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false });
-scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes);
+const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false });
+scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
 // Postproceso: resplandor (bloom) sobre lo que brilla de verdad (neón, fogonazos); fuerte de noche, suave de día
 // Cámara del arma (como en los shooters, «viewmodel FOV»): arma y brazos se dibujan encima con un campo de visión más
 // estrecho, retrasada para que el tamaño aparente no cambie; con el campo de visión del mundo (75°) las armas largas se
@@ -688,7 +688,7 @@ async function boot() {
       inv.credits -= f.price; inv.furniture.push(f.id); hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
       toast(t(isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
       if (inv.furniture.length >= FURNITURE.length) hallBot.event("furnitureFull"); // (mobiliario completo)
-      else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited"); openFurniture();
+      else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited", true, `bot.furn.${f.id}`); openFurniture();
     }
   });
   const FURN_ICON: Record<FurnCat, string> = { fun: "♫", util: "⚙", life: "❀", decor: "◆" };

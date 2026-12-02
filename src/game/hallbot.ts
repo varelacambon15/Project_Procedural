@@ -1,5 +1,7 @@
-// Asistente del hall: una pantalla con una cara (dibujada en un canvas, sin luces nuevas) que habla con la síntesis de
-// voz del navegador (Web Speech API) y pone subtítulo. Tiene humor propio y reacciona a lo que pasa:
+// Asistente del hall: un holograma (02/12, 79/80) sobre una plataforma junto a la sala de mando. La cara se
+// dibuja en un canvas y se proyecta con mezcla aditiva (sin luces nuevas); aparece al acercarte (unos 6 m) o cuando
+// habla y se desvanece al alejarte. Voz grabada en inglés nativo y calmada (Kokoro, `tools/voces/ia_hall.py`,
+// `assets/sonidos/ia/`); si falta un audio, usa la síntesis del navegador. Subtítulo en el idioma del juego. Tiene humor propio y reacciona a lo que pasa:
 //  - al entrar en el hall te saluda por tu nombre (Ajustes → Tu nombre);
 //  - si le disparas se enfada: cara roja, cejas fruncidas, interferencias y groserías (cuantos más tiros, peor);
 //    con el tiempo se calma y te perdona (con retintín);
@@ -14,7 +16,7 @@ import * as THREE from "three";
 import { getLang, t } from "../i18n";
 
 export interface HallBotOpts {
-  /** Dónde va la pantalla (centro) y hacia dónde mira (ángulo Y). */ pos: THREE.Vector3; rotY: number;
+  /** Dónde va la plataforma (en el suelo) y hacia dónde mira al empezar (ángulo Y). */ pos: THREE.Vector3; rotY: number;
   /** Nombre del jugador (ajustes) y volumen 0..1. */ name: () => string; volume: () => number; voice: () => boolean;
 }
 /** Estados de ánimo (cada uno es una cara). */
@@ -41,11 +43,18 @@ const FACES: Record<Mood, Face> = {
   sleepy: { eye: 0.1, brow: -0.15, browY: -2, smile: 0.1, open: 0, happyEyes: 0, color: [90, 140, 200], cheeks: 0 },
 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const lerpAngle = (a: number, b: number, k: number) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; };
 
 export class HallBot {
   readonly mesh: THREE.Group;
-  /** Mallas a las que se puede disparar (la pantalla y el marco): llevan `userData.onShot`. */
+  /** Mallas a las que se puede disparar (la cara y la plataforma): llevan `userData.onShot`. */
   readonly hitMeshes: THREE.Mesh[] = [];
+  /** Caja de la plataforma, para las colisiones del hall. */
+  readonly collider: THREE.Box3;
+  /** Cara proyectada (se orienta hacia el jugador), cono de luz y aparición 0..1. */
+  private head: THREE.Group; private faceMat: THREE.MeshBasicMaterial; private coneMat: THREE.MeshBasicMaterial; private vis = 0;
+  /** Voz grabada: duración de cada clave (indice.json) y el audio que suena. */
+  private clips: Record<string, number> | null = null; private audio: HTMLAudioElement | null = null;
   private cv = document.createElement("canvas");
   private ctx = this.cv.getContext("2d")!;
   private tex: THREE.CanvasTexture;
@@ -61,19 +70,30 @@ export class HallBot {
   /** Tiempo ignorándole en el hall (se aburre y se duerme) y si el jugador estaba cerca. */
   private ignored = 0; private asleep = false; private wasNear = false; private nearCd = 0;
   private tilt = 0; private tiltTo = 0; private tiltT = 3;
-  private pending: { text: string; mood: Mood } | null = null;
+  private pending: { text: string; mood: Mood; key: string } | null = null;
 
   constructor(private o: HallBotOpts) {
     this.cv.width = W; this.cv.height = H;
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.Group();
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.8, 0.16), new THREE.MeshStandardMaterial({ color: 0x1c2026, metalness: 0.5, roughness: 0.45 }));
-    frame.position.z = -0.06; g.add(frame);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.6), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
-    screen.position.z = 0.03; g.add(screen);
-    for (const x of [-0.9, 0.9]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.3), frame.material); arm.position.set(x, 0, -0.25); g.add(arm); }
-    for (const m of [screen, frame]) { m.userData.onShot = () => this.shot(); this.hitMeshes.push(m); }
-    g.position.copy(o.pos); g.rotation.y = o.rotY; g.scale.setScalar(1.15); this.mesh = g;
+    // Plataforma: disco de acero con aro y emisor cian (MeshBasic: brilla sin luz real)
+    const steel = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.6, roughness: 0.45 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.22, 32), steel); base.position.y = 0.11; base.castShadow = base.receiveShadow = true; g.add(base);
+    const glow = new THREE.MeshBasicMaterial({ color: 0x5fd7ff, toneMapped: false });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.025, 6, 48), glow); ring.rotation.x = Math.PI / 2; ring.position.y = 0.225; g.add(ring);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.02, 24), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, toneMapped: false })); lens.position.y = 0.23; g.add(lens);
+    for (let i = 0; i < 6; i++) { const an = (i / 6) * Math.PI * 2; const bt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.05), steel); bt.position.set(Math.cos(an) * 0.99, 0.2, Math.sin(an) * 0.99); bt.rotation.y = -an; g.add(bt); }
+    // Cono de luz proyectada (aditivo, sin profundidad)
+    this.coneMat = new THREE.MeshBasicMaterial({ color: 0x5fd7ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.3, 1.8, 24, 1, true), this.coneMat); cone.position.y = 1.13; g.add(cone);
+    // Cara: el lienzo translúcido (fondo azul oscuro para que se lea contra las paredes claras del hall)
+    this.faceMat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * H / W), this.faceMat);
+    this.head = new THREE.Group(); this.head.position.y = 2.65; this.head.add(face); g.add(this.head);
+    for (const m of [face, base]) { m.userData.onShot = () => this.shot(); this.hitMeshes.push(m); }
+    g.position.copy(o.pos); g.rotation.y = o.rotY; this.mesh = g;
+    this.collider = new THREE.Box3(new THREE.Vector3(o.pos.x - 1.05, 0, o.pos.z - 1.05), new THREE.Vector3(o.pos.x + 1.05, 0.25, o.pos.z + 1.05));
+    if (typeof fetch === "function") fetch("./sonidos/ia/indice.json").then((r) => (r.ok ? r.json() : null)).then((j) => { this.clips = j; }).catch(() => { /* sin voz grabada */ });
     this.draw();
   }
 
@@ -96,9 +116,9 @@ export class HallBot {
   event(e: BotEvent) {
     if (this.greetCd > 70) return; // (el saludo/frase anterior deja el enfriamiento en 90 s: ~20 s de margen)
     const mood: Mood = e === "raidLost" ? "sad" : e === "lowCredits" ? "smug" : e === "newGadget" ? "curious" : "excited";
-    const text = this.pick(e);
-    if (this.wasIn) { this.say(text, mood); this.greetCd = 90; }
-    else this.pending = { text, mood };
+    const { text, key } = this.pick(e);
+    if (this.wasIn) { this.say(text, mood, true, key); this.greetCd = 90; }
+    else this.pending = { text, mood, key };
   }
   /** ¿Tiene algo pendiente de comentar al entrar al hall? */
   get hasPending() { return this.pending !== null; }
@@ -111,12 +131,12 @@ export class HallBot {
     if (this.anger > 0) { const was = this.anger; this.anger = Math.max(0, this.anger - dt * 0.3); if (was > 0 && this.anger === 0) this.line("forgive", "smug"); }
     if (inHall && !this.wasIn) {
       this.ignored = 0;
-      if (this.pending) { this.say(this.pending.text, this.pending.mood); this.pending = null; this.greetCd = 90; }
+      if (this.pending) { this.say(this.pending.text, this.pending.mood, true, this.pending.key); this.pending = null; this.greetCd = 90; }
       else if (this.greetCd <= 0) { this.greet(); this.greetCd = 90; }
       this.idleT = 35 + Math.random() * 25;
     }
     this.wasIn = inHall;
-    const head = this.mesh.position, d = Math.hypot(player.x - head.x, player.z - head.z);
+    const head = this.head.getWorldPosition(new THREE.Vector3()), d = Math.hypot(player.x - head.x, player.z - head.z);
     // ¿Le está mirando el jugador? (cámara apuntando a la pantalla)
     const toBot = new THREE.Vector3(head.x - player.x, head.y - player.y - 1.6, head.z - player.z).normalize();
     const watched = inHall && !!camDir && camDir.dot(toBot) > 0.95 && d < 22;
@@ -137,8 +157,17 @@ export class HallBot {
     if ((this.blinkT -= dt) <= 0 && !this.asleep) { this.blink = 0.14; this.blinkT = this.doubleBlink ? 0.22 : 1.6 + Math.random() * 4; this.doubleBlink = !this.doubleBlink && Math.random() < 0.2; }
     this.blink = Math.max(0, this.blink - dt);
     // Mirada: hacia el jugador, con saltitos de vez en cuando; enfadado te clava la vista
-    const local = this.mesh.worldToLocal(player.clone().setY(player.y + 1.6));
+    // El holograma gira hacia el jugador (solo en Y); los ojos siguen la altura
+    const yaw = Math.atan2(player.x - head.x, player.z - head.z) - this.mesh.rotation.y;
+    this.head.rotation.y = lerpAngle(this.head.rotation.y, yaw, Math.min(1, dt * 4));
+    const local = this.head.worldToLocal(player.clone().setY(player.y + 1.6));
     this.look.set(THREE.MathUtils.clamp(local.x / 7, -1, 1), THREE.MathUtils.clamp(local.y / 5, -1, 1));
+    // Aparece cerca, al hablar o enfadado; se desvanece al alejarte (con parpadeo de proyector al encender)
+    const want = inHall && (d < 6 || this.talkT > 0 || this.anger > 0.5) ? 1 : 0;
+    this.vis = THREE.MathUtils.clamp(this.vis + (want ? dt * 1.8 : -dt * 1.2), 0, 1);
+    const flick = this.vis < 1 && want ? (Math.random() < 0.3 ? 0.25 : 1) : 1, hum = 0.88 + Math.sin(this.time * 31) * 0.04 + (this.glitch > 0 ? Math.random() * 0.3 : 0);
+    this.faceMat.opacity = this.vis * flick * hum; this.coneMat.opacity = 0.07 * this.vis * flick;
+    this.head.visible = this.vis > 0.01; this.head.scale.set(1, Math.max(0.02, this.vis), 1);
     if ((this.saccT -= dt) <= 0) { this.saccT = 0.6 + Math.random() * 2.2; this.saccade.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3); if (this.anger > 1) this.saccade.multiplyScalar(0.1); }
     const tgt = inHall ? this.look.clone().add(this.saccade) : this.saccade.clone().multiplyScalar(2);
     this.gaze.lerp(tgt, Math.min(1, dt * 12));
@@ -159,22 +188,35 @@ export class HallBot {
   /** Saludo con tu nombre (o uno genérico si no hay nombre). */
   greet() {
     const n = this.o.name().trim(), k = Math.floor(Math.random() * 3);
-    this.say(n ? t(`bot.hello.${k}`, { n }) : t(`bot.helloAnon.${k}`), "happy");
+    this.say(n ? t(`bot.hello.${k}`, { n }) : t(`bot.helloAnon.${k}`), "happy", true, n ? `bot.hello.${k}` : `bot.helloAnon.${k}`);
   }
   private pick(kind: keyof typeof BOT_LINES) {
     const n = BOT_LINES[kind]; let k = Math.floor(Math.random() * n); if (n > 1 && k === this.lastLine[kind]) k = (k + 1) % n; this.lastLine[kind] = k;
-    return t(`bot.${kind}.${k}`, { n: this.o.name().trim() || t("bot.friend") });
+    const key = `bot.${kind}.${k}`;
+    return { text: t(key, { n: this.o.name().trim() || t("bot.friend") }), key };
   }
-  private line(kind: keyof typeof BOT_LINES, mood: Mood, interrupt = false) { this.say(this.pick(kind), mood, interrupt); }
+  private line(kind: keyof typeof BOT_LINES, mood: Mood, interrupt = false) { const p = this.pick(kind); this.say(p.text, mood, interrupt, p.key); }
   private setMood(m: Mood, sec: number) { this.mood = m; this.moodT = sec; }
 
   /** Dice una frase: voz (si hay y está activada) + subtítulo; la boca se mueve mientras habla. */
-  say(text: string, mood: Mood = "happy", interrupt = true) {
+  say(text: string, mood: Mood = "happy", interrupt = true, key?: string) {
     if (!interrupt && this.talkT > 0) return;
     this.sub = text; const est = 0.9 + text.length * 0.06; this.talkT = est; this.subT = est + 2.5;
     this.setMood(mood, est + 1.5);
+    if (!this.o.voice()) return;
+    // Voz grabada (inglés, calmada); la boca se mueve lo que dura el audio
+    const dur = key && this.clips ? this.clips[key] : undefined;
+    if (dur !== undefined && typeof Audio !== "undefined") {
+      try {
+        this.hush(false);
+        const a = new Audio(`./sonidos/ia/${key}.wav`); a.volume = Math.max(0, Math.min(1, this.o.volume()));
+        this.talkT = dur; this.subT = dur + 2.5; a.onended = () => { if (this.audio === a) { this.talkT = 0; this.subT = 2; } };
+        this.audio = a; void a.play().catch(() => { /* sin permiso de audio todavía */ });
+        return;
+      } catch { /* sigue con la síntesis */ }
+    }
     const ss = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    if (!ss || !this.o.voice()) return;
+    if (!ss) return;
     try {
       ss.cancel();
       const u = new SpeechSynthesisUtterance(text), lang = getLang() === "es" ? "es-ES" : "en-US";
@@ -190,15 +232,19 @@ export class HallBot {
     } catch { /* sin voz: queda el subtítulo */ }
   }
   /** Calla. */
-  hush() { try { window.speechSynthesis?.cancel(); } catch { /* */ } this.talkT = 0; }
+  hush(reset = true) {
+    try { window.speechSynthesis?.cancel(); } catch { /* */ }
+    if (this.audio) { this.audio.pause(); this.audio = null; }
+    if (reset) this.talkT = 0;
+  }
 
   // ---------- Dibujo ----------
   private draw() {
     const c = this.ctx, talk = this.talkT > 0, f = this.face;
-    const col = `rgb(${f.color.map((x) => Math.round(x)).join(",")})`, bg = this.anger > 0.5 ? `rgb(${14 + Math.round(this.anger * 4)},8,10)` : "#06121c";
+    const col = `rgb(${f.color.map((x) => Math.round(x)).join(",")})`, bg = this.anger > 0.5 ? `rgba(${40 + Math.round(this.anger * 8)},6,10,0.62)` : "rgba(6,40,70,0.72)";
     // Fondo con líneas de barrido; enfadado, tinte rojo
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.clearRect(0, 0, W, H); c.fillStyle = bg; c.fillRect(0, 0, W, H);
     c.fillStyle = "rgba(90,200,255,0.05)"; for (let y = (this.time * 40) % 6; y < H; y += 6) c.fillRect(0, y, W, 2);
     // Respiración, temblor (al recibir un tiro o furioso) y ladeo
     const breathe = Math.sin(this.time * 1.6) * 3, sh = this.shake > 0 || this.mood === "furious" ? (Math.random() - 0.5) * (6 + this.shake * 30) : 0;
@@ -212,7 +258,7 @@ export class HallBot {
       if (f.happyEyes > 0.5 && this.blink <= 0) { c.lineWidth = 9; c.beginPath(); c.arc(ex, cy + 8, 24, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
       else {
         c.beginPath(); c.ellipse(ex, cy, 30, eh / 2, 0, 0, Math.PI * 2); c.fill();
-        if (this.blink <= 0 && open > 0.3) { c.save(); c.shadowBlur = 0; c.fillStyle = bg; c.beginPath(); c.arc(ex + 8, cy - 9 * open, 7 * Math.min(1, open), 0, Math.PI * 2); c.fill(); c.restore(); }
+        if (this.blink <= 0 && open > 0.3) { c.save(); c.shadowBlur = 0; c.fillStyle = "#04121e"; c.beginPath(); c.arc(ex + 8, cy - 9 * open, 7 * Math.min(1, open), 0, Math.PI * 2); c.fill(); c.restore(); }
       }
       // Cejas: el extremo interior baja con el enfado (brow > 0) y sube con la pena (brow < 0)
       if (Math.abs(f.brow) > 0.08) {
@@ -230,7 +276,7 @@ export class HallBot {
     else if (mo > 0.12) {
       c.beginPath(); c.moveTo(cx - mw, my - curve * 0.4); c.quadraticCurveTo(cx, my + curve * 0.6, cx + mw, my - curve * 0.4);
       c.quadraticCurveTo(cx, my + curve * 0.6 + 10 + mo * 40, cx - mw, my - curve * 0.4); c.fill();
-      if (this.mood === "furious") { c.save(); c.shadowBlur = 0; c.fillStyle = bg; for (let i = -2; i <= 2; i++) c.fillRect(cx + i * 15 - 2, my - 6, 4, 14 + mo * 12); c.restore(); }
+      if (this.mood === "furious") { c.save(); c.shadowBlur = 0; c.fillStyle = "#04121e"; for (let i = -2; i <= 2; i++) c.fillRect(cx + i * 15 - 2, my - 6, 4, 14 + mo * 12); c.restore(); }
     } else { c.beginPath(); c.moveTo(cx - mw, my - curve * 0.5); c.quadraticCurveTo(cx, my + curve, cx + mw, my - curve * 0.5); c.stroke(); }
     c.setTransform(1, 0, 0, 1, 0, 0); c.shadowBlur = 0;
     // Dormido: zetas que suben
@@ -241,7 +287,7 @@ export class HallBot {
     if (this.glitch > 0) { for (let i = 0; i < 6; i++) { const y = Math.random() * H, h = 6 + Math.random() * 18; c.drawImage(this.cv, 0, y, W, h, (Math.random() - 0.5) * 60, y, W, h); } c.fillStyle = "rgba(255,40,40,0.14)"; c.fillRect(0, 0, W, H); }
     // Subtítulo
     if (this.subT > 0 && this.sub) {
-      c.fillStyle = "rgba(0,0,0,0.6)"; c.fillRect(0, H - 74, W, 74);
+      c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(0, H - 74, W, 74);
       c.fillStyle = this.anger > 0.5 ? "#ffd0c8" : "#e8f8ff"; c.font = "700 25px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       const lines = wrap(c, this.sub, W - 40).slice(0, 2);
       lines.forEach((l, i) => c.fillText(l, W / 2, H - 54 + i * 29 + (lines.length === 1 ? 14 : 0)));
