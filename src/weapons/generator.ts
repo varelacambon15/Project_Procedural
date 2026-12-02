@@ -45,7 +45,7 @@ const PART_OUT = new Set<string>([
   "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
-const BASE_OUT = new Set<string>(["x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338"]);
+const BASE_OUT = new Set<string>(["x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
 export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${role}`);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
