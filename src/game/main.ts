@@ -35,6 +35,7 @@ import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
 import { onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
+import { Radio } from "./radio";
 import { setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
 import { ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
@@ -1095,6 +1096,7 @@ async function boot() {
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
       windUsed = false;
+      waves.playerDown(); mobs.playerDown(); // (aviso «kill» por radio, 02/12)
       // Regla general (decisión del usuario, 29/11): morir cuesta créditos en TODOS los modos, ProcNet incluido
       // (allí se suma a la pérdida de datos sin cobrar de DEATH_LOSS, que es botín de la partida, no saldo).
       const lostCr = deathCreditLoss(inv.credits);
@@ -1120,6 +1122,10 @@ async function boot() {
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); $("dmgflash").classList.remove("on"); void $("dmgflash").offsetWidth; $("dmgflash").classList.add("on"); },
   });
   mobs.playerLevel = () => inv.progress.level;
+  // Radio de la escuadra (02/12): una para todo el juego; voces en assets/sonidos/voces (si faltan, queda muda)
+  const radio = new Radio(); void radio.load();
+  const radioEar = () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) });
+  for (const w of [waves, mobs]) { w.radio = radio; w.listener = radioEar; }
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? (dmode.active ? defense.decoyPos : null);
   let raidOpt: { rooms: number; difficulty: 0 | 1 | 2 } = { rooms: 6, difficulty: 0 }, raidReturnT = -1;
   /** Campaña Hack (tarea 3): niveles completados, estrellas y mejores tiempos (se guarda con la partida). */

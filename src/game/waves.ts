@@ -4,7 +4,9 @@ import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { blastDamage, pickHealTarget, strikePattern } from "./enemyai";
-import { segmentBlocked, segmentHitsPlayer } from "./projblock";
+import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
+import { Squad } from "./squad";
+import type { Radio } from "./radio";
 import { enemyDamageMult, enemyHealthMult, enemyLevel } from "./progress";
 import {
   CORE, coreBossCentreY, coreBossInvulnerable, coreBossStep, coreInGap, coreLaserAngle, coreLaserDistance, newCoreBoss,
@@ -91,6 +93,12 @@ export class Waves {
   decoy: (() => THREE.Vector3 | null) | null = null;
   /** Defensa del núcleo: dónde está el núcleo, qué enemigos van a por él (el resto, a por ti) y el golpe que recibe. */
   core: { pos: THREE.Vector3; targets(kind: string): boolean; hit(dmg: number): void } | null = null;
+
+  /** Escuadra (02/12): humanoides coordinados, granadas y avisos por radio. La radio y el oyente los pone main.ts. */
+  private squad = new Squad(); private clock = 0;
+  radio: Radio | null = null;
+  listener: (() => { pos: THREE.Vector3; quat: THREE.Quaternion }) | null = null;
+  /** Coste medio del tic de escuadra (ms), para medir. */ squadMs = 0;
 
   constructor(private scene: THREE.Scene, private dummies: Dummy[], private overlay: HTMLElement, private player: () => THREE.Vector3,
     private onDamage: ConstructorParameters<typeof Dummy>[4], private ev: WaveEvents) {}
@@ -255,6 +263,46 @@ export class Waves {
     const line = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(line); this.aims.push({ d, t: 1.2, line, speed, dmg });
   }
+  /** Coberturas para la escuadra: cajas de colisión de altura de pecho y huella de caja o columna (sin suelos ni muros largos). */
+  private covers() {
+    const out: { min: { x: number; z: number }; max: { x: number; z: number } }[] = [];
+    for (const b of blockers()) {
+      const w = b.max.x - b.min.x, d = b.max.z - b.min.z;
+      if (b.max.y - b.min.y >= 0.9 && b.min.y < 0.5 && Math.min(w, d) >= 0.4 && Math.max(w, d) <= 6) out.push({ min: { x: b.min.x, z: b.min.z }, max: { x: b.max.x, z: b.max.z } });
+    }
+    return out;
+  }
+  /** Escuadra: roles y destinos, granadas telegrafiadas (gunner y comandante) y avisos por radio. */
+  private squadTick(dt: number) {
+    this.clock += dt;
+    const hum = this.alive.filter((d) => (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !(d as unknown as { toCore?: boolean }).toCore && !d.gone && d.chase);
+    if (!hum.length) return;
+    const t0 = performance.now();
+    const pl = this.decoy?.() ?? this.player();
+    const ranged = (data.ranged as Record<string, { range: number }>);
+    const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0 })), { x: pl.x, z: pl.z }, () => this.covers());
+    for (const d of hum) {
+      const g = d.alive ? out.goals.get(d.num) : null;
+      d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null;
+      d.squadHold = !!g && out.holding.has(d.num);
+    }
+    for (const g of out.grenades) {
+      const d = hum.find((x) => x.num === g.num); if (!d) continue;
+      // (granada de mano: aviso rojo en el suelo 1,4 s, radio 3,5 m; la lanza desde la mano, por encima del hombro)
+      this.strike(new THREE.Vector3(g.at.x, 0, g.at.z), 3.5, 1.4, d.chase!.damage * 1.6, d.center.clone().add(new THREE.Vector3(0, 0.7, 0)));
+    }
+    const L = this.radio && out.callouts.length ? this.listener?.() : null;
+    if (L) for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d) this.radio!.say(c.situacion, d.num, d.center, L.pos, L.quat, this.clock); }
+    if (Math.random() < 0.02) this.squad.prune(new Set(hum.map((d) => d.num)));
+    this.squadMs += (performance.now() - t0 - this.squadMs) * 0.05;
+  }
+  /** El jugador ha caído: lo celebra por radio el humanoide vivo más cercano (aviso «kill»). */
+  playerDown() {
+    const L = this.radio ? this.listener?.() : null; if (!L) return;
+    const pl = this.player(); let best: Dummy | null = null;
+    for (const d of this.alive) if (d.alive && (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !["warden", "glitch", "caster"].includes(d.kind.key) && (!best || d.group.position.distanceTo(pl) < best.group.position.distanceTo(pl))) best = d;
+    if (best) this.radio!.say("kill", best.num, best.center, L.pos, L.quat, this.clock + 100); // (+100: fuera de la puerta de separación)
+  }
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */
   private tidy() { for (const d of [...this.alive]) if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); } }
   private remove(d: Dummy) {
@@ -286,6 +334,7 @@ export class Waves {
     for (const b of [...this.beams]) { b.t -= dt; (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.3) * 0.8; if (b.t <= 0) { this.scene.remove(b.m); this.beams.splice(this.beams.indexOf(b), 1); } }
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
+    this.squadTick(dt);
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }

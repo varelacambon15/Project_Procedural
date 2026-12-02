@@ -8,6 +8,7 @@ import { chargeLevel, flankPoint, pounceState, turnToward } from "./enemyai";
 import { segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
+let dummyNum = 0;
 
 export type Element = "fuego" | "electrico" | "explosive" | null;
 export type Zone = "head" | "body" | "limb" | "shield";
@@ -410,6 +411,13 @@ export class Dummy {
   chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number } | null = null;
   /** Dispara a distancia: solo ataca si ve a su objetivo (lo pone `Waves`; con la lista de cajas vacía no cambia nada). */
   needsLos = false;
+  // Escuadra (02/12, squad.ts): número estable, destino que le da la escuadra (flanco o cobertura), si ya está en su
+  // cobertura y si ve al jugador (línea de visión medida cada ~0,3 s, solo humanoides)
+  readonly num = ++dummyNum;
+  squadGoal: THREE.Vector3 | null = null;
+  squadHold = false;
+  seesPlayer = false;
+  private losT = Math.random() * 0.3;
 
   private part(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, zone: Zone | null) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
@@ -1098,12 +1106,20 @@ export class Dummy {
         if (this.leapClock >= 0) { this.leapClock += dt; const ps = pounceState(this.leapClock); leapK = ps.phase === "crouch" ? 0.1 : ps.phase === "leap" ? 4.2 : 1; if (ps.phase === "none") this.leapClock = -1; }
       }
       const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1);
-      if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
-      else {
+      // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
+      const sq = this.squadGoal ? new THREE.Vector3(this.squadGoal.x - this.group.position.x, 0, this.squadGoal.z - this.group.position.z) : null;
+      const sqMove = !!sq && sq.length() > 0.5 && !this.squadHold;
+      if (this.needsLos || this.squadGoal) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } }
+      const inReach = d <= c.range || (this.squadHold && d <= c.range + 6);
+      if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
+      if (sqMove || this.squadHold) { /* (la escuadra manda: ni se acerca ni se aparta) */ }
+      else if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      if (inReach && (!sqMove || d <= c.range)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
+        this.seesPlayer = seen;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
-        if (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
+        if (!sqMove && !this.squadHold && (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen)) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
         if (c.cd <= 0 && aimed && seen) { c.cd = c.interval; c.onAttack(c.damage * (this.buffT > 0 ? 1.3 : 1)); this.flash = 0.1; this.attackT = 0.4; }
@@ -1115,7 +1131,7 @@ export class Dummy {
       else this.group.rotation.y = Math.atan2(goal.x, goal.z);
       // Andar: las piernas se balancean (más rápido cuanto más rápido avanza)
       // (los humanoides de GLB llevan su zancada en `animHumanoid`: aquí solo les avanza el reloj del paso)
-      if ((this.legs.length || this.model?.humanoid) && d > c.range) {
+      if ((this.legs.length || this.model?.humanoid) && ((d > c.range && !this.squadHold) || sqMove)) {
         // Paso: la cadera adelanta y atrasa la pierna; la rodilla se dobla mientras la pierna va hacia delante (el pie
         // no arrastra) y el cuerpo sube y baja dos veces por ciclo
         // (zancada corta y cadencia ligada a la velocidad: los pies no resbalan; la cadera baja lo justo para que
