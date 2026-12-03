@@ -49,6 +49,17 @@
     { "id": "echochamber", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onShot"], "name": "The Echo", "icon": "★" },
     { "id": "alternator", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onReloadEnd", "onHit"], "name": "Two Minds", "icon": "★" },
     { "id": "spinup", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onShot", "passive"], "params": { "max": 80, "perSecond": 40 }, "name": "Overdrive", "icon": "★" },
-    { "id": "suncore", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onShot"], "only": ["pistol", "revolver", "smg", "rifle", "lmg"], "name": "Sun Core", "icon": "★" }
+    { "id": "suncore", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onShot"], "only": ["pistol", "revolver", "smg", "rifle", "lmg"], "name": "Sun Core", "icon": "★" },
+    { "id": "highcal", "tier": "A", "family": "caliber", "tags": [], "cost": 8, "events": ["onShot"], "params": { "bonus": 12, "recoil": 15 }, "icon": "⬤" },
+    { "id": "executioner", "tier": "A", "family": "finisher", "tags": [], "cost": 8, "events": ["onHit"], "params": { "below": 0.3, "bonus": 30 }, "icon": "✝" },
+    { "id": "tactical", "tier": "A", "family": "reload", "tags": [], "cost": 6, "events": ["onReload"], "params": { "faster": 25 }, "icon": "↻" },
+    { "id": "recovery", "tier": "A", "family": "sustain", "tags": [], "cost": 7, "events": ["onKill"], "params": { "heal": 6 }, "icon": "✚" },
+    { "id": "disruptor", "tier": "A", "family": "antimech", "tags": [], "cost": 8, "events": ["onHit"], "params": { "bonus": 25 }, "icon": "⌁" },
+    { "id": "fragment", "tier": "B", "family": "proj", "tags": [], "cost": 14, "events": ["onCrit"], "params": { "n": 3, "damage": 30 }, "icon": "✶" },
+    { "id": "tracker", "tier": "B", "family": "mark", "tags": [], "cost": 14, "events": ["onHit"], "params": { "bonus": 15, "seconds": 4 }, "icon": "⌖" },
+    { "id": "heavyhit", "tier": "B", "family": "impact", "tags": [], "cost": 12, "events": ["onHit"], "params": { "push": 0.5, "bonus": 8 }, "icon": "▼" },
+    { "id": "throwaway", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Throwaway", "icon": "★" },
+    { "id": "overcharge", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onShot", "passive"], "params": { "charge": 2.5, "mult": 3 }, "name": "Overcharge", "icon": "★" },
+    { "id": "hoarder", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onKill"], "params": { "cap": 50 }, "name": "Hoarder", "icon": "★" }
   ]
 }

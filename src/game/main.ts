@@ -424,6 +424,7 @@ async function boot() {
     },
     onShot() { sim.shots++; sim.lastShot = performance.now() / 1000; },
     hurt(dmg) { hurtPlayer(dmg); },
+    heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
   });
   gun.env = weaponEnv;
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas
@@ -540,7 +541,7 @@ async function boot() {
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color;
-    el.innerHTML = `<span>${t(`gd.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < gpouch.charges ? " on" : ""}"></span>`).join("")}${gpouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = g.kind === "hook" ? `<span>${t(`gd.${g.kind}`)}</span>` : `<span>${t(`gd.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < gpouch.charges ? " on" : ""}"></span>`).join("")}${gpouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => { if (pouch.g !== inv.grenade) { const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges; } };
   const nadeHud = () => {

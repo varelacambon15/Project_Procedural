@@ -115,3 +115,36 @@ describe("Núcleo Solar (legendaria de esferas, 03/12)", () => {
     expect(other.orbs()).toBe(false); expect(other.heatPerShot()).toBe(0); expect(other.overheatTime()).toBe(2.2);
   });
 });
+
+describe("tanda 1 de efectos (03/12)", () => {
+  const R = (...ids: string[]) => new EffectRunner<string, number>({ effects: ids.map((id) => ({ id, tier: effectDef(id)!.tier, family: effectDef(id)!.family, icon: "", color: "" })) } as unknown as WeaponSpec);
+  const shot = (r: EffectRunner<string, number>) => r.shot({ fullMag: false, ammoFrac: 0.6, aiming: false, nearCount: 0, pellets: 1 });
+  const hit = (r: EffectRunner<string, number>, crit = false) => r.afterHit({ target: "a", point: 0, dmg: 50, crit, baseDmg: 40, now: 10 });
+  it("calibre alto, ejecutor, disruptor y golpe pesado cambian el daño donde toca", () => {
+    const hc = shot(R("highcal")); expect(hc.dmg).toBeCloseTo(1.12); expect(hc.recoil).toBeCloseTo(1.15);
+    const ex = R("executioner"); expect(ex.hitMult({ full: false, big: false, frac: 0.2 })).toBeCloseTo(1.3); expect(ex.hitMult({ full: false, big: false, frac: 0.5 })).toBe(1);
+    const di = R("disruptor"); expect(di.hitMult({ full: false, big: false, mech: true })).toBeCloseTo(1.25); expect(di.hitMult({ full: false, big: false, mech: false })).toBe(1);
+    const hh = R("heavyhit"); expect(hh.hitMult({ full: false, big: false })).toBeCloseTo(1.08); expect(hit(hh).some((a) => a.type === "push")).toBe(true);
+  });
+  it("el rastreador marca al objetivo unos segundos; la fragmentaria solo salta con críticos", () => {
+    const tr = R("tracker"); expect(tr.hitMult({ full: false, big: false, target: "a", now: 10 })).toBe(1);
+    hit(tr); expect(tr.hitMult({ full: false, big: false, target: "a", now: 12 })).toBeCloseTo(1.15);
+    expect(tr.hitMult({ full: false, big: false, target: "a", now: 15 })).toBe(1); expect(tr.hitMult({ full: false, big: false, target: "b", now: 12 })).toBe(1);
+    const fr = R("fragment"); expect(hit(fr).some((a) => a.type === "shards")).toBe(false); expect(hit(fr, true).find((a) => a.type === "shards")).toMatchObject({ n: 3, dmg: 12 });
+  });
+  it("recarga táctica, recuperación y acaparador", () => {
+    const ta = R("tactical"); expect(ta.reloadMult(0.4)).toBeCloseTo(0.75); expect(R("tactical").reloadMult(0)).toBe(1);
+    const k = { target: "a", point: 0, baseDmg: 40, mag: 30 };
+    expect(R("recovery").kill(k)).toContainEqual({ type: "heal", n: 6 });
+    expect(R("hoarder").kill(k)).toContainEqual({ type: "overfill", n: 1, cap: 1.5 });
+  });
+  it("usar y tirar lanza el arma al recargar (más daño con más balas) y la sobrecarga se carga sin disparar", () => {
+    const th = R("throwaway"); const a = th.reloadStart(0, 40)[0], b = th.reloadStart(10, 40)[0];
+    expect(a.type).toBe("throwGun"); expect((b as { dmg: number }).dmg).toBeGreaterThan((a as { dmg: number }).dmg); expect(th.reloadMult(0)).toBeCloseTo(0.6);
+    expect(R("highcal").reloadStart(5, 40)).toEqual([]);
+    const oc = R("overcharge"); expect(shot(oc).dmg).toBe(1);
+    for (let i = 0; i < 30; i++) oc.tick(0.1, { aiming: false, firing: false, sprinting: false });
+    expect(oc.overcharged).toBe(true); const m = shot(oc); expect(m.dmg).toBeCloseTo(3); expect(m.pierce).toBe(3); expect(m.element).toBe("electrico");
+    expect(oc.overcharged).toBe(false); expect(shot(oc).dmg).toBe(1);
+  });
+});

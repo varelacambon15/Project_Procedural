@@ -59,7 +59,12 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
   - No gasta balas; cada esfera suma 15 % de calor (como mucho una cada 0,3 s). Al 100 % queda bloqueada 3 s. Se enfría al soltar el gatillo.
   - HUD: el porcentaje de calor sustituye a la munición y hay una barra de calor (también para las armas con la contrapartida «se sobrecalienta»), roja y parpadeando cuando está bloqueada.
   - Lógica en `src/weapons/effects.ts` (`SUNCORE`, tests en `tests/effects.test.ts`); vuelo e impacto en `gun.ts` (`spawnOrb`, `updateOrbs`).
-- Siguiente: tandas de 8–10 efectos de la lista larga.
+- ✅ **Tanda 1 (03/12), 11 efectos** de las ideas aprobadas el 29/11 (habilidades de arma del punto 16 y legendarias del punto 20):
+  - **A:** Calibre alto (+12 % daño, +15 % retroceso), Ejecutor (+30 % por debajo del 30 % de vida), Recarga táctica (−25 % de tiempo con balas en el cargador), Recuperación (+6 de vida por baja), Munición disruptora (+25 % contra máquinas).
+  - **B:** Munición fragmentaria (los críticos sueltan 3 esquirlas del 30 %), Rastreador (marca 4 s: +15 % contra el marcado), Golpe pesado (+8 % y empuja).
+  - **L:** Throwaway / Usar y tirar (al recargar lanzas el arma, que explota con más fuerza cuantas más balas le quedan; recarga un 40 % más rápida), Overcharge / Sobrecarga (2,5 s sin disparar: siguiente disparo ×3, eléctrico y atraviesa 3), Hoarder / Acaparador (cada baja suma una bala por encima del cargador, hasta +50 %).
+  - Las otras dos legendarias de usar y tirar (Tediore ×3) quedan para otra tanda; reconocimiento y botín extra también.
+- Siguiente: tanda 2.
 
 ## 3. Cacería con clon (L–XL): distrito procedural (elegido el 03/12)
 - Un clon con tu arma, tu equipamiento y tu súper que te caza mientras tú lo cazas a él.

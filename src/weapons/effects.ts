@@ -71,7 +71,12 @@ export type FxAction<T, V> =
   // Recetas (05-C): rayo en un punto, atracción (único estado de control aprobado, con tope) y explosión con autodaño
   | { type: "strikeAt"; at: V; radius: number; dmg: number }
   | { type: "pull"; at: V; radius: number; seconds: number; then: number }
-  | { type: "selfBlast"; at: V; dmg: number; self: number };
+  | { type: "selfBlast"; at: V; dmg: number; self: number }
+  // Tanda 1 de efectos (03/12): curarse, empujar, arma lanzada que explota y balas por encima del cargador
+  | { type: "heal"; n: number }
+  | { type: "push"; target: T; at: V; k: number }
+  | { type: "throwGun"; dmg: number }
+  | { type: "overfill"; n: number; cap: number };
 
 /**
  * Cambios de estadística de los efectos-receta (bonus pasivos y contrapartidas), para computeStats. Con suelos: el
@@ -115,6 +120,8 @@ export class EffectRunner<T, V> {
   private buffs = new Map<string, { t: number; stacks: number }>(); private cds = new Map<string, number>();
   private shotN = 0; private killN = 0; private hitN = 0; private ctx = { aiming: false, moving: 0, near: 0, ammoFrac: 1 };
   private furyT = 0; private furyAfter = false;
+  // Tanda 1 (03/12): marcas del rastreador (objetivo → hasta cuándo) y carga de la sobrecarga
+  private tracked = new Map<T, number>(); private charge = 0;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -207,6 +214,7 @@ export class EffectRunner<T, V> {
     if (c.sprinting) this.sprintRun += dt; else { if (this.sprintRun >= P("kickstart", "sprint", 1) && this.has("kickstart")) this.kickT = P("kickstart", "seconds", 2); this.sprintRun = 0; }
     // Cadencia creciente: sube mientras se dispara y baja al soltar
     this.firingT = c.firing ? this.firingT + dt : 0;
+    if (this.sig === "overcharge") this.charge = c.firing ? this.charge : Math.min(P("overcharge", "charge", 2.5), this.charge + dt);
     this.spin = c.firing ? Math.min(P("spinup", "max", 80), this.spin + P("spinup", "perSecond", 40) * dt) : Math.max(0, this.spin - 120 * dt);
   }
 
@@ -245,7 +253,10 @@ export class EffectRunner<T, V> {
     if (this.has("choke") && c.aiming) { m.spread *= 1 - P("choke", "spread", 50) / 100; m.dmg *= 1 + P("choke", "bonus", 10) / 100; }
     if (this.sig === "lastrounds" && c.ammoFrac <= 0.25) m.dmg *= 2;
     if (this.sig === "deadhand" && this.deadhand) { m.dmg *= 3; m.forceCrit = true; this.deadhand = false; }
-    m.pierce = this.has("piercing") ? 3 : this.has("pierce") ? 2 : 1;
+    if (this.has("highcal")) { m.dmg *= 1 + P("highcal", "bonus", 12) / 100; m.recoil *= 1 + P("highcal", "recoil", 15) / 100; }
+    let overPierce = 1;
+    if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
+    m.pierce = Math.max(overPierce, this.has("piercing") ? 3 : this.has("pierce") ? 2 : 1);
     // Recetas: daño, crítico, dispersión y retroceso (con su condición o bonus temporal), proyectiles y contrapartidas
     if (this.recipes.length) {
       const d = this.statBonus("dmg"); if (d) m.dmg *= 1 + d / 100;
@@ -260,9 +271,19 @@ export class EffectRunner<T, V> {
   /** Dispersión al apuntar (concentración). */
   spreadFocus(aimT: number) { return 1 - (this.val("adsfocus") / 100) * aimT; }
 
-  /** Multiplicador del impacto sobre un objetivo concreto (primer golpe, cazatanques). */
-  hitMult(t: { full: boolean; big: boolean; crit?: boolean }): number {
+  /** Sobrecarga lista: el siguiente disparo va cargado (para la interfaz y el disparo). */
+  get overcharged() { return this.sig === "overcharge" && this.charge >= P("overcharge", "charge", 2.5); }
+
+  /**
+   * Multiplicador del impacto sobre un objetivo concreto (primer golpe, cazatanques, ejecutor, disruptor, rastreador).
+   * `low` = vida por debajo del umbral del ejecutor (fracción de la vida que le queda), `mech` = robot (no humanoide).
+   */
+  hitMult(t: { full: boolean; big: boolean; crit?: boolean; frac?: number; mech?: boolean; target?: T; now?: number }): number {
     let m = 1;
+    if (this.has("executioner") && t.frac != null && t.frac < P("executioner", "below", 0.3)) m *= 1 + P("executioner", "bonus", 30) / 100;
+    if (this.has("disruptor") && t.mech) m *= 1 + P("disruptor", "bonus", 25) / 100;
+    if (this.has("heavyhit")) m *= 1 + P("heavyhit", "bonus", 8) / 100;
+    if (t.target != null && t.now != null && (this.tracked.get(t.target) ?? 0) > t.now) m *= 1 + P("tracker", "bonus", 15) / 100;
     if (this.has("instigator") && t.full) m *= 1 + P("instigator", "bonus", 20) / 100;
     if (this.has("giantslayer") && t.big) m *= 1 + P("giantslayer", "bonus", 25) / 100;
     // Recetas "contra objetivos grandes" (daño; el crítico se aplica si el impacto es crítico)
@@ -289,6 +310,9 @@ export class EffectRunner<T, V> {
       const n = (this.marks.get(h.target) ?? 0) + 1;
       if (n >= 5) { this.marks.delete(h.target); out.push({ type: "explode", at: h.point, dmg: h.baseDmg * 1.5, element: null, color: 0xc040ff }); } else this.marks.set(h.target, n);
     }
+    if (this.has("tracker")) this.tracked.set(h.target, h.now + P("tracker", "seconds", 4));
+    if (this.has("heavyhit")) out.push({ type: "push", target: h.target, at: h.point, k: P("heavyhit", "push", 0.5) });
+    if (this.has("fragment") && h.crit) out.push({ type: "shards", at: h.point, n: P("fragment", "n", 3), dmg: h.baseDmg * P("fragment", "damage", 30) / 100 });
     if (this.sig === "verdict" && h.crit) out.push({ type: "explode", at: h.point, dmg: h.dmg * 0.8, element: null, except: h.target, color: 0xffd060 });
     for (const { id, r } of this.recipes) {
       if (!(r.trigger === "onHit" || (r.trigger === "onCrit" && h.crit))) continue;
@@ -311,6 +335,9 @@ export class EffectRunner<T, V> {
     if (this.has("spreadfire")) out.push({ type: "igniteNear", at: k.point, radius: P("spreadfire", "radius", 5), dmg: k.baseDmg, except: k.target });
     if (this.has("unstable")) out.push({ type: "unstableNear", at: k.point, radius: P("unstable", "radius", 6), seconds: P("unstable", "seconds", 4), except: k.target });
     if (this.sig === "olddog") out.push({ type: "refill" });
+    if (this.has("recovery")) out.push({ type: "heal", n: P("recovery", "heal", 6) });
+    if (this.sig === "hoarder") out.push({ type: "overfill", n: 1, cap: 1 + P("hoarder", "cap", 50) / 100 });
+    this.tracked.delete(k.target);
     if (this.sig === "deadhand") this.deadhand = true;
     if (this.sig === "stormcaller") out.push({ type: "strike", target: k.target, radius: 8, dmg: k.baseDmg * 1.2 });
     for (const { id, r } of this.recipes) {
@@ -340,9 +367,11 @@ export class EffectRunner<T, V> {
     return out;
   }
 
-  /** Multiplicador del tiempo de recarga. */
-  reloadMult(): number {
+  /** Multiplicador del tiempo de recarga (`ammoFrac` = lo que queda en el cargador al empezar). */
+  reloadMult(ammoFrac = 0): number {
     let m = moduleReloadMult(this.spec.tweaks?.light?.id);
+    if (this.has("tactical") && ammoFrac > 0) m *= 1 - P("tactical", "faster", 25) / 100;
+    if (this.sig === "throwaway") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia
@@ -352,6 +381,10 @@ export class EffectRunner<T, V> {
     this.reloadAfterKill = this.killT > 0;
     this.tally = 0; // la racha se pierde al recargar
     return m;
+  }
+  /** Al empezar a recargar: el arma de usar y tirar sale volando y explota (más fuerte cuantas más balas le queden). */
+  reloadStart(ammoLeft: number, baseDmg: number): FxAction<T, V>[] {
+    return this.sig === "throwaway" ? [{ type: "throwGun", dmg: baseDmg * (2 + 0.5 * ammoLeft) }] : [];
   }
   /** Fin de la recarga. */
   reloadEnd() {
