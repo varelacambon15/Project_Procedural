@@ -31,7 +31,14 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
 - **Fabricar accesorios sueltos** de los que ya existen.
 - Es el gran sumidero de recursos que falta. Puesto nuevo en la armería, bajo la entreplanta.
 
-## 4. Gancho para quedar colgado (M–L)
+## 4. ✅ Gancho para quedar colgado (M–L)
+- ✅ **Hecho (03/12):** si mantienes el botón del equipamiento (X / LB) tras lanzar el gancho, quedas atado con una cuerda que se recoge hasta 2 m.
+  - Colgado te balanceas con el movimiento y disparas con ×1,5 de dispersión.
+  - Al soltar el botón te sueltas con la inercia y +2,5 m/s hacia arriba; saltando, +5,5 m/s y un empujón hacia delante.
+  - Pulsar sin mantener funciona como antes. Engancharse por encima de un borde te sube a él (sirve para trepar a la entreplanta).
+  - Puntos altos del hall: las vigas del techo (cajas invisibles de impacto que también paran las balas).
+  - Lógica en `src/game/grapple.ts` (tests en `tests/grapple.test.ts`); en `player.ts` solo se añade la cuerda: sin ella el movimiento es el de siempre.
+  - Pendiente: puntos de enganche propios en la ProcNet y en SHAFT//, y que el gancho clavado no desaparezca a los 1,5 s mientras cuelgas.
 - Hoy el equipamiento «gancho» te lleva hasta donde apuntas.
 - **Nuevo:** si mantienes el botón al llegar, quedas colgado del punto: puedes disparar con penalización de precisión, balancearte y soltarte con impulso.
 - Salas de la ProcNet y plantas de SHAFT// con puntos de enganche altos.

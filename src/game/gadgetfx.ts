@@ -16,6 +16,7 @@ export interface GadgetHooks {
   /** Pies del jugador. */ feet(): THREE.Vector3;
   lunge(dir: THREE.Vector3, dist: number, time: number): void;
   launch(vy: number): void;
+  /** Gancho clavado en `p` a `dist` m (para quedar colgado si se mantiene el botón, 03/12). */ anchor?(p: THREE.Vector3, dist: number): void;
   /** Recarga el arma al momento (caja de munición). */ refill(): void;
   /** Mejora temporal de velocidad y cadencia (inyector). */ boost(sec: number, k: number): void;
   /** Inyección temporal: todo menos tú va a `k` de velocidad durante `sec` s. */ slowTime(sec: number, k: number): void;
@@ -95,6 +96,7 @@ export class GadgetFx {
         this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), hit.point, c);
         const hook = this.model("hook"); if (hook) this.stage(hook, hit.point.clone(), "hook", 1.5, Math.atan2(-dir.z, dir.x));
         this.hooks.lunge(dir.clone().setY(0), Math.max(0, hit.distance - 1.2), 0.32); if (dir.y > 0.15) this.hooks.launch(Math.min(9, 4 + dir.y * 8));
+        this.hooks.anchor?.(hit.point.clone(), hit.distance);
         return true;
       }
       case "orb": {

@@ -1,6 +1,7 @@
 // Jugador en primera persona: movimiento con inercia, sprint, salto y colisión contra cajas.
 import * as THREE from "three";
 import type { Frame } from "./input";
+import { GRAPPLE, ropeConstraint, type Rope } from "./grapple";
 
 const SLIDE = 0.9; // duración del deslizamiento (s)
 
@@ -31,6 +32,10 @@ export class Player {
   /** Levitación (súper Gravedad cero): flota a `floatH` m mientras dura; luego cae con la gravedad normal. */
   floatT = 0; floatH = 2.2;
   levitate(sec: number, h: number) { this.floatT = Math.max(this.floatT, sec); this.floatH = h; }
+  /** Gancho para quedar colgado (03/12): cuerda atada a un punto; sin ella, el movimiento es el de siempre. */
+  rope: Rope | null = null;
+  /** Colgado de verdad: con cuerda, en el aire y la cuerda tensa (o casi). */
+  get hanging() { return !!this.rope && !this.onGround && this.pos.clone().setY(this.pos.y + GRAPPLE.hand).distanceTo(this.rope.anchor) > this.rope.len - 0.25; }
   constructor(private colliders: THREE.Box3[]) {}
 
   update(dt: number, f: Frame, aiming: boolean, lookScale: number) {
@@ -58,6 +63,10 @@ export class Player {
       const k = Math.max(0, this.slideT / SLIDE), v = 2.4 + (this.slideV - 2.4) * Math.pow(k, 0.7);
       this.slideDir.addScaledVector(wish.clone().setY(0).normalize(), dt * 0.9).setY(0).normalize();
       this.vel.x = this.slideDir.x * v; this.vel.z = this.slideDir.z * v;
+    } else if (this.rope && !this.onGround) {
+      // Colgado: el movimiento empuja el balanceo (fuerza, no velocidad objetivo) con algo de amortiguación
+      const w = wish.clone().setY(0); if (w.lengthSq() > 0.01) w.normalize().multiplyScalar(GRAPPLE.swing * dt);
+      this.vel.x = (this.vel.x + w.x) * (1 - GRAPPLE.damping * dt); this.vel.z = (this.vel.z + w.z) * (1 - GRAPPLE.damping * dt);
     } else {
       const accel = this.onGround ? 14 : 3;
       this.vel.x += (wish.x - this.vel.x) * Math.min(1, accel * dt);
@@ -74,6 +83,10 @@ export class Player {
     this.move(this.vel.x * dt, 0); this.move(0, this.vel.z * dt);
     if (this.lungeT > 0) { const k = Math.min(dt, this.lungeT); this.lungeT -= dt; this.move(this.lungeV.x * k, 0); this.move(0, this.lungeV.z * k); }
     this.pos.y += this.vel.y * dt;
+    if (this.rope) {                                   // la cuerda tensa devuelve la mano a su esfera (con colisiones en x/z)
+      const c = ropeConstraint(this.pos.clone().setY(this.pos.y + GRAPPLE.hand), this.vel, this.rope);
+      if (c) { this.move(c.x, 0); this.move(0, c.z); this.pos.y += c.y; if (c.y > 0) this.onGround = false; }
+    }
     // Suelo: el piso o lo más alto que haya bajo los pies (plataformas, escalones); al bajar de un escalón se pega
     const floor = this.groundAt(this.pos.x, this.pos.z, this.pos.y + Player.STEP);
     const wasGround = this.onGround;

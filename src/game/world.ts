@@ -718,6 +718,10 @@ export function buildRange(scene: THREE.Scene): World {
     forge.add(gl.scene);
   }, () => { /* sin modelo: queda la colisión */ });
   { const s = sign(t("sign.forge"), "#5fd7ff", 1.9, 0.42); s.position.set(0, 2.62, 0.5); forge.add(s); }
+  // Vigas del techo del hangar (kit 80c, instanciadas y sin raycast): cajas invisibles con su medida para que las balas
+  // y el gancho las toquen (punto de enganche alto del hall para quedar colgado, 03/12)
+  { const proxy = new THREE.Mesh(new THREE.BoxGeometry(48, 1.29, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
+    for (const z of [8, 16, 24]) { const b = proxy.clone(); b.position.set(0, 7.5 - 0.645, z); b.userData.surface = "metal"; scene.add(b); shootables.push(b); } }
 
   // ---------- Toques de simulación en el vestíbulo y el campo de tiro (más suaves: siguen siendo claros) ----------
   {

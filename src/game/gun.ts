@@ -445,9 +445,11 @@ export class Gun {
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
   crossKick = 0;
   /** Dispersión actual en grados (la usa también la retícula). */
+  /** Colgado del gancho (03/12): multiplica la dispersión (lo pone main.ts). */
+  hangSpread = 1;
   spread(moving: number) {
     const s = this.spec; if (!s) return 1;
-    const focus = this.fx?.spreadFocus(this.aimT) ?? 1;
+    const focus = (this.fx?.spreadFocus(this.aimT) ?? 1) * this.hangSpread;
     if (s.type === "shotgun") return 3.4 * (1 - this.aimT * 0.25) * focus;
     return ((100 - s.stats.precision) * 0.055 + 0.08) * (1 - this.aimT * 0.75) * (1 + moving * 0.6) * focus;
   }

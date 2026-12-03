@@ -8,6 +8,7 @@ export interface Frame {
   lookX: number; lookY: number;          // radianes a girar este fotograma
   fire: boolean; aim: boolean;           // mantenidos
   /** Equipamiento (LB / X). */ gadget?: boolean;
+  /** Botón de equipamiento mantenido (gancho: quedar colgado, 03/12). */ gadgetHeld?: boolean;
   jump: boolean; reload: boolean; interact: boolean; swap: boolean; inventory: boolean; pause: boolean; // pulsados este fotograma
   sprint: boolean;
   /** Agacharse (mantenido); agacharse corriendo = deslizarse. */
@@ -116,7 +117,7 @@ export class Input {
       lookX: this.mouse.dx * this.sensitivity, lookY: this.mouse.dy * this.sensitivity,
       fire: this.mouse.left, aim: this.mouse.right, sprint: k("sprint"), crouch: k("crouch"),
       useHeld: k("use"), jump: kp("jump"), reload: kp("reload"), interact: kp("use"), swap: this.mouse.wheel !== 0 || kp("swap"),
-      inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), gadget: kp("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), device: this.device,
+      inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), gadget: kp("gadget"), gadgetHeld: k("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), device: this.device,
       digit: dg >= 0 ? dg + 1 : undefined,
     };
     this.mouse.dx = this.mouse.dy = 0; this.mouse.wheel = 0; this.pressed.clear();
@@ -142,6 +143,7 @@ export class Input {
       }
       if (this.bumpLock && !b(gb) && !b(nb)) this.bumpLock = false;
       if (this.bumpLock) this.bumpT = -1;
+      f.gadgetHeld ||= b(gb) && !b(nb);
       const uh = b(P.useReload); f.useHeld ||= uh;
       if (uh) {
         if (this.useT < 0) { this.useT = 0; this.useDone = false; }

@@ -17,6 +17,8 @@ import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPe
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
+import { GRAPPLE, reelIn, releaseVelocity } from "./grapple";
+import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, sample, soundManifest } from "./audio";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
@@ -547,6 +549,30 @@ async function boot() {
     el.innerHTML = `<span>${t(`gr.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < pouch.charges ? " on" : ""}"></span>`).join("")}${pouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
+  // Gancho para quedar colgado (03/12): ancla pendiente tras lanzar el gancho y la cuerda visible (línea, sin luces)
+  let grap: { anchor: THREE.Vector3; t: number } | null = null;
+  const ropeLine = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
+  ropeLine.frustumCulled = false; ropeLine.visible = false; scene.add(ropeLine);
+  function grappleUpdate(dt: number, f: Frame) {
+    if (grap && (deathFx.active || grap.anchor.distanceTo(player.pos) > GRAPPLE.maxLen + 4)) { grap = null; player.rope = null; }
+    if (grap) {
+      grap.t += dt;
+      if (!player.rope) {
+        if (f.gadgetHeld && grap.t >= 0.15) player.rope = { anchor: grap.anchor, len: Math.min(GRAPPLE.maxLen, player.pos.clone().setY(player.pos.y + GRAPPLE.hand).distanceTo(grap.anchor)) };
+        else if (!f.gadgetHeld || grap.t > GRAPPLE.holdWindow + 0.15) grap = null;
+      } else if (f.gadgetHeld && !f.jump) reelIn(player.rope, dt);
+      else {
+        const was = player.hanging; player.rope = null; grap = null;
+        if (was) { releaseVelocity(player.vel, !!f.jump, camera.getWorldDirection(new THREE.Vector3())); player.onGround = false; }
+      }
+    }
+    gun.hangSpread = player.hanging ? GRAPPLE.spread : 1;
+    ropeLine.visible = !!player.rope;
+    if (player.rope) {
+      const from = camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0)).addScaledVector(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 0.35); // (sale de encima de la cabeza: la mano que sujeta)
+      ropeLine.position.copy(from); ropeLine.lookAt(player.rope.anchor); ropeLine.scale.set(1, 1, from.distanceTo(player.rope.anchor)); // (cable de 1 m estirado a lo largo de su +Z)
+    }
+  }
   const pickups = new Pickups(scene, asm, world.colliders);
   const gadgets = new GadgetFx(scene, {
     enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive)],
@@ -556,6 +582,7 @@ async function boot() {
     feet: () => player.pos.clone(),
     lunge: (dir, dist, time) => player.lunge(dir, dist, time),
     launch: (vy) => { player.vel.y = vy; player.onGround = false; },
+    anchor: (p, d) => { if (d <= GRAPPLE.maxLen) grap = { anchor: p, t: 0 }; },
     refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
     boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },
@@ -2195,6 +2222,7 @@ async function boot() {
       if (settings.dev) meter.charge = 1;
       if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noModule"));
       else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) sfx.cast(inv.superId); else toast(t("sp.notReady")); }
+      grappleUpdate(dt, f);
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) gun.gadgetGesture("activate"); // (segunda pulsación: viaje sin gastar carga)

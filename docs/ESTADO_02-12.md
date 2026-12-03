@@ -27,7 +27,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
    - falta: medir en el móvil (el kit suma unos 300.000 triángulos) y el relleno del hall.
    - ✅ **entreplanta en L comprable (03/12):** 5.000 CR y nivel 6 en la tienda de mobiliario. Va sobre la armería y la pared del fondo, con la pisada a 3,4 m, escalera de 10 peldaños junto a la puerta del campo de tiro y barandilla. Modelo en Blender con 1.920 triángulos. Se sube andando y la barandilla no deja caer.
      - pendiente: colocar muebles arriba (hoy el modo colocar solo usa el suelo).
-   - ✅ **contenido 03/12** (`docs/PLAN_CONTENIDO_03-12.md`): galería de tiro, retos diario y semanal y forja digital hechos. Siguen el gancho colgado, los efectos de arma y la cacería del clon.
+   - ✅ **contenido 03/12** (`docs/PLAN_CONTENIDO_03-12.md`): galería de tiro, retos diario y semanal, forja digital y gancho colgado hechos. Siguen los efectos de arma y la cacería del clon.
 3. **Bloque 6:**
    - ✅ miras nativas (63): ya estaban resueltas con el commit 86. Ninguna base con la mira fundida sale en las armas largas. Dos detalles de encaje pasan a la 4c: el punto de mira sobre el freno de boca de la x-p5-esc1 y el bloque del lomo de la x-p5-lpm4;
    - modo ascensor **SHAFT//** (81), aprobado el 03/12:
