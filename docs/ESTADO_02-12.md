@@ -67,7 +67,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - accesorios que atraviesan la malla.
    - **Salida:** hoja de capturas y lista priorizada. Primero se arreglan las reglas generales de montaje y encaje, que afectan a todas las armas, y después los casos sueltos. Lo que no encaje se omite (regla: ninguna arma entera).
    - **Incluye** las 8 armas con la mano derecha alta y los detalles de armas del bloque 7.
-   - **Regla de altura del guardamanos donante (03/12):** en la escopeta x-p5-esc1 con el frente de la x-k-falke-36, el guardamanos queda 3,7 cm más bajo que el original. El lomo del cajón queda unos 5 cm por encima, así que el punto de mira se queda en un poste alto. Hay que alinear en altura la cara superior del frente donante con la del frente original (o vetar la combinación).
+   - ✅ **Regla de altura del guardamanos donante (03/12, commit 626f411):** el frente prestado alinea su boca con la del cajón (corrección de ±3,5 cm como máximo, solo si se desvía más de 1,2 cm). La x-p5-esc1 queda bien y el sniper:565 no cambia. Antes se probaron alinear la cara superior y medir con rayos, pero rompían los cerrojos con cajón escalonado.
 
 4d. **Fluidez y sensación de juego (pedida el 02/12):** que se sienta mejor hecho, sin tocar lo que ya gusta (balanceo al andar, respiración y dispersión de escopetas).
    - **Menús:**
