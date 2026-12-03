@@ -32,7 +32,11 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
     - dos efectos adaptados, porque el juego no tenía lo que suponía el diseño:
       - *Recarga en carrera*: esprintar nunca frenaba la recarga, así que ahora recargas un 25 % más rápido al esprintar;
       - *Disipador*: el jugador no se quema, así que las explosiones te recargan una granada;
-    - 2.ª tanda (necesita `dummies.ts`, hoy con cambios de otra sesión): Ojo de halcón, Radar pasivo, Paso fantasma, Ojo del Pozo y Corona del Arquitecto, más los efectos visuales y sonoros;
+    - ✅ 2.ª tanda (commit c40c56a): Ojo de halcón, Radar pasivo, Paso fantasma, Ojo del Pozo y Corona del Arquitecto. Ya funcionan los 18 efectos;
+      - el contorno de los marcados es un rombo naranja sobre el enemigo;
+      - el Ojo del Pozo enseña la vida, pero aún no hace brillar los puntos débiles;
+      - Paso fantasma: agachado, el enemigo tiene que verte 0,5 s antes de disparar (hasta ahora disparaba al instante);
+    - pendiente: sonidos, texto flotante la primera vez y brillo de las piezas;
     - piloto de armaduras en Blender.
 4. **Bloque 7, pulido:**
    - **Granada de tiempo:** sonido sin escuchar, lente apenas visible, y el dron y los robots se quedan dentro de la cúpula.
