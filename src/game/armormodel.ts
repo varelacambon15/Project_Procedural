@@ -11,7 +11,7 @@ import { ARMOR_RARITY, type ArmorRarity, type ArmorSlot, type ArmorVariant } fro
  * escala a la altura de la pieza por código; el material «visor» se tiñe con el color de la rareza. Mientras carga (o
  * sin red, en los tests) se usa la pieza por código.
  */
-const GLB_HEIGHT: Record<ArmorSlot, number> = { head: 0.3, torso: 0.46, legs: 0.56 };
+const GLB_HEIGHT: Record<ArmorSlot, number> = { head: 0.3, torso: 0.46, legs: 0.48 };
 const glbs: Partial<Record<`${ArmorVariant}:${ArmorSlot}`, THREE.Object3D>> = {};
 let loading: Promise<void> | null = null;
 export function loadArmorModels(): Promise<void> {

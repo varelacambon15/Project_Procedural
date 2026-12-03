@@ -34,7 +34,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
        - ✅ 81d 2.ª tanda (commit 39d2f92): Pasillo largo, Enjambre, Torretas despiertas (hackeables), Alijo en llamas, Rejilla láser, Apagón y Trato con el proxy;
        - ✅ Tu propio hall (commit 76fcbd5): copias de los muebles del hall torcidos, hundidos o flotando y tus armas deformadas en el centro (los 17 eventos tienen ya su mecánica);
        - ✅ música de la escena `shaft` (pistas existentes: s1 en el viaje, capas de la incursión en la planta) y radio de la IA cada 3 plantas en texto;
-       - pendiente: voz de la radio y música propia (ElevenLabs gasta créditos: preguntar antes);
+       - voz de la radio y música propia: descartado por ahora (03/12, sin gastar créditos de ElevenLabs);
        - un armero de verdad (modelo) para la Armería perdida; hoy las armas están en el suelo;
        - el marco de planta aún no está colocado;
        - revisar con partida real los tiempos de las plantas de botín (la sala del evento queda a unos 40 m).
@@ -48,8 +48,9 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
       - el contorno de los marcados es un rombo naranja sobre el enemigo;
       - el Ojo del Pozo enseña la vida, pero aún no hace brillar los puntos débiles;
       - Paso fantasma: agachado, el enemigo tiene que verte 0,5 s antes de disparar (hasta ahora disparaba al instante);
-    - pendiente: sonidos, texto flotante la primera vez y brillo de las piezas;
-    - piloto de armaduras en Blender.
+    - ✅ sonidos de los efectos, texto la primera vez, brillo de las piezas épicas y legendarias en el suelo y puntos débiles del Ojo del Pozo (commit 900729b);
+    - ✅ piloto en Blender de la variante Mediana (commit 7acb1da + ajuste de tamaño): casco facetado con visera, rendija de visor y monocular; peto con portacargadores y hombreras; grebas con rodilleras y pistolera. El visor toma el color de la rareza; se ve en el suelo, la ficha y el inventario;
+    - pendiente: ligera, pesada y las 6 legendarias con modelo propio (hoy, piezas por código).
 4. **Bloque 7, pulido:**
    - **Granada de tiempo:** sonido sin escuchar, lente apenas visible, y el dron y los robots se quedan dentro de la cúpula.
    - El tirón al morir la primera vez en el móvil.
