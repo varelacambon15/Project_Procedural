@@ -25,11 +25,43 @@ export const PERK_VALUE: Record<ArmorPerk, number> = {
   headshotGuard: 0.08, explosiveGuard: 0.1, fireGuard: 0.12, shockGuard: 0.12, meleeGuard: 0.08, orbGuard: 0.08,
 };
 
+/** Efectos únicos de las épicas (uno al azar de su ranura; diseño 22b aprobado el 03/12). */
+export type ArmorEpic = "hawkeye" | "neuralSurge" | "ping" | "steady" | "lastStand" | "leech" | "reactivePlate" | "heatsink" | "kickoff" | "hardLanding" | "runGun" | "ghostStep";
+export const ARMOR_EPICS: Record<ArmorSlot, ArmorEpic[]> = {
+  head: ["hawkeye", "neuralSurge", "ping", "steady"],
+  torso: ["lastStand", "leech", "reactivePlate", "heatsink"],
+  legs: ["kickoff", "hardLanding", "runGun", "ghostStep"],
+};
+/** Legendarias: una por ranura y línea, con efecto fijo. */
+export type ArmorLegendary = "architectCrown" | "reactorHeart" | "zeroStride" | "blackMirror" | "shaftEye" | "titanPistons";
+export const ARMOR_LEGENDARIES: Record<ArmorLegendary, { slot: ArmorSlot; variant: ArmorVariant }> = {
+  architectCrown: { slot: "head", variant: "light" }, shaftEye: { slot: "head", variant: "standard" },
+  reactorHeart: { slot: "torso", variant: "heavy" }, blackMirror: { slot: "torso", variant: "standard" },
+  zeroStride: { slot: "legs", variant: "light" }, titanPistons: { slot: "legs", variant: "heavy" },
+};
+const legendaryFor = (slot: ArmorSlot, variant: ArmorVariant) =>
+  (Object.keys(ARMOR_LEGENDARIES) as ArmorLegendary[]).find((k) => ARMOR_LEGENDARIES[k].slot === slot && ARMOR_LEGENDARIES[k].variant === variant);
+/** Constantes de los efectos, en un solo sitio para afinarlas (los enganches en el juego las leen de aquí). */
+export const ARMOR_FX = {
+  hawkeyeAim: 1, hawkeyeMark: 4, neuralSurge: 0.15, pingEvery: 8, pingRange: 20, steadyRecoil: 0.2, steadyCalm: 2,
+  lastStandAt: 0.25, lastStandShield: 40, lastStandTime: 3, lastStandCd: 30, leechHeal: 8, reactiveRadius: 5,
+  kickoffSpeed: 0.25, kickoffTime: 2, hardLandingFall: 2, ghostStepDetect: 0.5, crownDecoy: 3, reactorRadius: 8,
+  reactorStun: 2, mirrorChance: 0.15, titanRamDamage: 60,
+};
+/** Bonus de conjunto (2 o 3 piezas épicas o legendarias de la misma línea). */
+export const ARMOR_SET_FX = {
+  light: { two: { speed: 0.06 }, three: { slideFirstShot: 0.3 } },
+  standard: { two: { nadeRecharge: 0.10 }, three: { emptyReloadRof: 0.15, time: 3 } },
+  heavy: { two: { explosiveGuard: 0.20 }, three: { burstGuard: 0.25, threshold: 50, time: 2 } },
+};
+
 export interface ArmorSpec {
   uid: number; slot: ArmorSlot; variant: ArmorVariant; rarity: ArmorRarity; seed: number;
   /** Reducción del daño recibido (0..1) que aporta la pieza. */ reduction: number;
   perks: { id: ArmorPerk; value: number }[];
   /** Penalización de velocidad de las pesadas (fracción). */ slow: number;
+  /** Efecto único de las épicas (y de las legendarias de una variante sin legendaria). Opcional: guardados viejos. */ epic?: ArmorEpic;
+  /** Efecto legendario fijo. */ legendary?: ArmorLegendary;
 }
 
 /** Reducción base por ranura y variante (el torso protege más; las pesadas, más). */
@@ -55,7 +87,8 @@ export const setArmorUid = (n: number) => { uid = Math.max(uid, n); };
 /** Pieza nueva (ranura, variante y rareza al azar si no se dan), con algo de variación por semilla. */
 export function makeArmor(seed: number, slot?: ArmorSlot, rarity?: ArmorRarity, variant?: ArmorVariant): ArmorSpec {
   const r = rng(seed);
-  const sl = slot ?? ARMOR_SLOTS[Math.floor(r() * 3)], va = variant ?? ARMOR_VARIANTS[Math.floor(r() * 3)];
+  const sl = slot ?? ARMOR_SLOTS[Math.floor(r() * 3)];
+  let va = variant ?? ARMOR_VARIANTS[Math.floor(r() * 3)];
   const ra = rarity ?? (["comun", "comun", "comun", "poco", "poco", "rara", "epica", "legendaria"] as ArmorRarity[])[Math.floor(r() * 8)];
   const q = ARMOR_RARITY[ra], v = VAR[va];
   const pool = [...ARMOR_PERKS[sl]], perks: ArmorSpec["perks"] = [];
@@ -63,16 +96,52 @@ export function makeArmor(seed: number, slot?: ArmorSlot, rarity?: ArmorRarity, 
     const id = pool.splice(Math.floor(r() * pool.length), 1)[0];
     perks.push({ id, value: +(PERK_VALUE[id] * q.mult * v.perkMul * (0.9 + r() * 0.2)).toFixed(3) });
   }
-  return { uid: uid++, slot: sl, variant: va, rarity: ra, seed, reduction: +(BASE[sl] * v.red * q.mult * (0.92 + r() * 0.16)).toFixed(3), perks, slow: v.slow };
+  const a: ArmorSpec = { uid: uid++, slot: sl, variant: va, rarity: ra, seed, reduction: +(BASE[sl] * v.red * q.mult * (0.92 + r() * 0.16)).toFixed(3), perks, slow: v.slow };
+  // Efectos (los sorteos van al final para que las piezas de común a rara salgan igual que antes con la misma semilla).
+  if (ra === "epica" || ra === "legendaria") {
+    let leg = ra === "legendaria" ? legendaryFor(sl, va) : undefined;
+    if (ra === "legendaria" && !variant) {
+      // Sin variante pedida: la legendaria elige una línea que tenga legendaria en esa ranura (y recalcula sus números).
+      const lines = ARMOR_VARIANTS.filter((x) => legendaryFor(sl, x));
+      const nv = lines[Math.floor(r() * lines.length)];
+      if (nv !== va) {
+        const k = VAR[nv].red / VAR[va].red, m = VAR[nv].perkMul / VAR[va].perkMul;
+        a.variant = va = nv; a.slow = VAR[nv].slow;
+        a.reduction = +(a.reduction * k).toFixed(3);
+        for (const p of a.perks) p.value = +(p.value * m).toFixed(3);
+      }
+      leg = legendaryFor(sl, va);
+    }
+    if (leg) a.legendary = leg;
+    else { const pool = ARMOR_EPICS[sl]; a.epic = pool[Math.floor(r() * pool.length)]; }
+  }
+  return a;
 }
 
 /** Efecto conjunto de lo que se lleva puesto. */
-export interface ArmorTotals { reduction: number; slow: number; perk: Record<ArmorPerk, number> }
+export interface ArmorTotals {
+  reduction: number; slow: number; perk: Record<ArmorPerk, number>;
+  /** Efectos activos de las piezas puestas. */ epics: ArmorEpic[]; legendaries: ArmorLegendary[];
+  /** Bonus de conjunto: 2 o 3 piezas épicas o legendarias de la misma línea. */ set: { line: ArmorVariant; count: 2 | 3 } | null;
+}
 export function armorTotals(worn: (ArmorSpec | null)[]): ArmorTotals {
   const perk = Object.fromEntries(Object.keys(PERK_VALUE).map((k) => [k, 0])) as Record<ArmorPerk, number>;
   let red = 0, slow = 0;
-  for (const a of worn) { if (!a) continue; red += a.reduction; slow += a.slow; for (const p of a.perks) perk[p.id] += p.value; }
-  return { reduction: Math.min(MAX_REDUCTION, red), slow, perk };
+  const epics: ArmorEpic[] = [], legendaries: ArmorLegendary[] = [], lines: Record<ArmorVariant, number> = { light: 0, standard: 0, heavy: 0 };
+  for (const a of worn) {
+    if (!a) continue;
+    red += a.reduction; if (a.legendary !== "titanPistons") slow += a.slow;
+    for (const p of a.perks) perk[p.id] += p.value;
+    if (a.epic) epics.push(a.epic);
+    if (a.legendary) legendaries.push(a.legendary);
+    if (a.rarity === "epica" || a.rarity === "legendaria") lines[a.variant]++;
+  }
+  const best = ARMOR_VARIANTS.reduce((b, x) => (lines[x] > lines[b] ? x : b), ARMOR_VARIANTS[0]);
+  const set = lines[best] >= 2 ? { line: best, count: Math.min(3, lines[best]) as 2 | 3 } : null;
+  if (set?.line === "light") perk.speed += ARMOR_SET_FX.light.two.speed;
+  if (set?.line === "standard") perk.nadeRecharge += ARMOR_SET_FX.standard.two.nadeRecharge;
+  if (set?.line === "heavy") perk.explosiveGuard += ARMOR_SET_FX.heavy.two.explosiveGuard;
+  return { reduction: Math.min(MAX_REDUCTION, red), slow, perk, epics, legendaries, set };
 }
 
 /** Fracción del daño que llega al jugador según el tipo de golpe (cuerpo a cuerpo, esfera, explosión, fuego…). */

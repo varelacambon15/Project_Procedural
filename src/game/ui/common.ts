@@ -364,15 +364,23 @@ export function grenadeTile(g: GrenadeSpec, o: { sel?: boolean; slot?: string; a
     <span class="dm">${g.damage} <span class="ty">${t("gr.chargesShort", { c: g.charges })}</span></span></button>`;
 }
 
+/** Efecto épico o legendario de la pieza y el bonus de su línea (diseño 22b). */
+function armorFxLines(a: ArmorSpec, col: string) {
+  const fx = a.legendary ?? a.epic;
+  if (!fx) return "";
+  const line = `<div class="fx tier-2"><span class="ico" style="color:${col}">◆</span><div><b style="color:${col}">${t(`ar.fx.${fx}`)}</b><small>${t(`ar.fxd.${fx}`)}</small></div></div>`;
+  const set = `<div class="fx"><span class="ico">▸</span><div><b>${t(`ar.set.${a.variant}`)}</b><small>2: ${t(`ar.set2.${a.variant}`)} · 3: ${t(`ar.set3.${a.variant}`)}</small></div></div>`;
+  return line + set;
+}
 /** Ficha de armadura con el formato de las armas: foto, rareza, ranura y variante, reducción grande y ventajas. */
 export function armorCard(a: ArmorSpec, title = "", cmp: ArmorSpec | null = null) {
   const col = ARMOR_RARITY[a.rarity].color, d = cmp ? a.reduction - cmp.reduction : 0, pct = (v: number) => `${Math.round(v * 1000) / 10} %`;
   return `<div class="card" style="--c:${col}">${title ? `<span class="vs">${title}</span>` : ""}
     <span class="rar">${t(`rarity.${a.rarity}`)} · ${t(`ar.slot.${a.slot}`)} · ${t(`ar.var.${a.variant}`)}</span>
-    <span class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</span><span class="meta">${t(`ar.desc.${a.variant}`)}</span>
+    <span class="nm">${a.legendary ? t(`ar.fx.${a.legendary}`) : t(`ar.name.${a.slot}.${a.variant}`)}</span><span class="meta">${t(`ar.desc.${a.variant}`)}</span>
     <div class="nadebig"><img data-armorthumb="${a.slot}:${a.variant}:${a.rarity}" alt=""></div>
     <div class="big"><strong>${pct(a.reduction)}</strong><span>${t("ar.reduction")}</span>${cmp && Math.abs(d) >= 0.001 ? `<span class="${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${pct(d)}</span>` : ""}</div>
-    <div class="fxs">${a.perks.map((p) => `<div class="fx tier-1"><span class="ico" style="color:${col}">◆</span><div><b style="color:${col}">${t(`ar.perk.${p.id}`)}</b><small><span class="bonus">+${pct(p.value)}</span></small></div></div>`).join("")}${a.slow ? `<div class="fx"><span class="ico">▾</span><div><b>${t("ar.slow")}</b><small><span class="cost">−${pct(a.slow)}</span></small></div></div>` : ""}</div>
+    <div class="fxs">${a.perks.map((p) => `<div class="fx tier-1"><span class="ico" style="color:${col}">◆</span><div><b style="color:${col}">${t(`ar.perk.${p.id}`)}</b><small><span class="bonus">+${pct(p.value)}</span></small></div></div>`).join("")}${a.slow && a.legendary !== "titanPistons" ? `<div class="fx"><span class="ico">▾</span><div><b>${t("ar.slow")}</b><small><span class="cost">−${pct(a.slow)}</span></small></div></div>` : ""}${armorFxLines(a, col)}</div>
   </div>`;
 }
 /** Loseta de armadura con el formato de las de armas. */
