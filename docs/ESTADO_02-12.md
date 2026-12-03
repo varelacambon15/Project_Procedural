@@ -29,12 +29,13 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - ✅ lógica pura (81c, commit 95a89aa);
      - ✅ cabina y marco de planta en Blender (81b, commit e5b9859);
      - ✅ en el juego (81c, commit bb94305): puesto en la sala de mando, cabina que viaja y abre sus puertas, plantas de combate, botín y guardián, salida cada 5 plantas, récord y HUD;
-     - pendiente:
+     - 81d y lo demás:
        - ✅ 81d 1.ª tanda (commit 8e08391): Asalto a la cabina, Armería perdida, Cápsula de suministros, Fuga de gas, Eco de la simulación, Dos puertas y Contrato relámpago con su mecánica (Pelotón ya era combate normal);
        - ✅ 81d 2.ª tanda (commit 39d2f92): Pasillo largo, Enjambre, Torretas despiertas (hackeables), Alijo en llamas, Rejilla láser, Apagón y Trato con el proxy;
-       - pendiente: **Tu propio hall** (copia rota del hall con tus armas deformadas): necesita piezas del hall en la planta; hoy se juega como combate;
+       - ✅ Tu propio hall (commit 76fcbd5): copias de los muebles del hall torcidos, hundidos o flotando y tus armas deformadas en el centro (los 17 eventos tienen ya su mecánica);
+       - ✅ música de la escena `shaft` (pistas existentes: s1 en el viaje, capas de la incursión en la planta) y radio de la IA cada 3 plantas en texto;
+       - pendiente: voz de la radio y música propia (ElevenLabs gasta créditos: preguntar antes);
        - un armero de verdad (modelo) para la Armería perdida; hoy las armas están en el suelo;
-       - música de la escena `shaft` y comentarios de la IA por radio;
        - el marco de planta aún no está colocado;
        - revisar con partida real los tiempos de las plantas de botín (la sala del evento queda a unos 40 m).
    - armadura (22b), aprobada el 03/12:
