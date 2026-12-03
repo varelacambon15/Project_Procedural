@@ -4,6 +4,9 @@ import { IntensityTracker, layerGroup, pickTrack } from "../src/game/music";
 describe("pickTrack", () => {
   it("elige por sitio y modo", () => {
     expect(pickTrack({ scene: "title", intensity: 0 })).toBe("t1");
+    // SHAFT//: calma mientras viaja la cabina; en la planta, las capas de la incursión
+    expect(pickTrack({ scene: "shaft", intensity: 2, travel: true })).toBe("s1");
+    expect([0, 1, 2].map((i) => pickTrack({ scene: "shaft", intensity: i as 0 | 1 | 2 }))).toEqual(["i1", "i2", "i3"]);
     expect(pickTrack({ scene: "hall", intensity: 0 })).toBe("hall");
     expect(pickTrack({ scene: "range", intensity: 2 })).toBe("r1");
     expect(pickTrack({ scene: "command", intensity: 0 })).toBe("s1");

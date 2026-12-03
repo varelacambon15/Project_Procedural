@@ -3,10 +3,10 @@
 // cambiar de capa la nueva entra en el mismo punto del compás. Pistas en assets/music (ver tools/musica/PROMPTS.md).
 import { onSettings, settings } from "./settings";
 
-export type MusicScene = "title" | "loading" | "hall" | "range" | "command" | "raid" | "procnet" | "procnet5" | "boss" | "defense" | "silent";
+export type MusicScene = "title" | "loading" | "hall" | "range" | "command" | "raid" | "procnet" | "procnet5" | "boss" | "defense" | "shaft" | "silent";
 /** 0 = exploración, 1 = alerta (hay enemigos), 2 = combate. */
 export type Intensity = 0 | 1 | 2;
-export interface MusicCtx { scene: MusicScene; intensity: Intensity; bossPhase?: 1 | 2; wave?: boolean }
+export interface MusicCtx { scene: MusicScene; intensity: Intensity; bossPhase?: 1 | 2; wave?: boolean; /** SHAFT//: la cabina viaja (calma). */ travel?: boolean }
 
 /** Pistas del hall: se alternan (la de siempre y la nueva) en vez de repetir una sola. */
 export const HALL_PLAYLIST = ["ambient-03", "h1"] as const;
@@ -27,6 +27,7 @@ export function pickTrack(c: MusicCtx): string | null {
     case "procnet5": return i === 0 ? "p1" : "p4";
     case "boss": return c.bossPhase === 2 ? "j2" : "j1";
     case "defense": return c.wave ? "d2" : "d1";
+    case "shaft": return c.travel ? "s1" : ["i1", "i2", "i3"][i]; // (calma en el viaje; en la planta, las capas de la incursión)
     default: return null;
   }
 }

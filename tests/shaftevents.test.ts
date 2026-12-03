@@ -3,6 +3,9 @@ import * as THREE from "three";
 import { shaftEvent } from "../src/game/shaft";
 import { SHAFT_EV, ShaftEvents, type ShaftEvHooks } from "../src/game/shaftevents";
 
+/** Geometría «del hall»: compartida, no se debe liberar. */
+const shared = { geo: new THREE.BoxGeometry(1, 1, 1), mat: new THREE.MeshBasicMaterial(), disposed: 0 };
+shared.geo.addEventListener("dispose", () => shared.disposed++);
 /** Ganchos falsos: cabina en el origen mirando a +X, sala del evento 20 m más allá. */
 function fake() {
   const log = { spawned: [] as string[], hurt: 0, bonus: 0, loot: 0, supply: 0, said: [] as string[], weapons: [] as { taken: boolean; gone: boolean }[], living: 0, hatch: false, mobs: [] as { alive: boolean; group: { position: THREE.Vector3 } }[], credits: 500, dark: 0, buff: null as string | null, feetY: 0, crouched: false };
@@ -29,6 +32,8 @@ function fake() {
     stance: () => ({ feetY: log.feetY, crouched: log.crouched }),
     destroy: (h) => { const m = h as { alive: boolean }; if (m.alive) { m.alive = false; log.living--; } },
     buff: (b) => { log.buff = b; },
+    hallProps: (n) => Array.from({ length: Math.min(n, 6) }, () => { const o = new THREE.Mesh(shared.geo, shared.mat); return o; }),
+    ghostWeapon: (i, into) => { if (i >= 2) return false; into.add(new THREE.Mesh(shared.geo, shared.mat)); return true; },
   };
   return { log, ev: new ShaftEvents(new THREE.Scene(), hooks) };
 }
@@ -179,5 +184,19 @@ describe("SHAFT// 81d: eventos de planta", () => {
     // Sin créditos no hay trato
     const b = fake(); b.log.credits = 0; b.ev.begin(shaftEvent("proxyDeal"), 4); b.ev.update(0.1, p, true, false, true);
     expect([b.log.buff, b.ev.done()]).toEqual([null, false]);
+  });
+
+  it("Tu propio hall: muebles copiados, tus armas deformadas, premio al llegar al centro; no libera lo compartido", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("mirrorHall"), 8);
+    expect(log.spawned).toEqual(["glitch", "glitch", "glitch"]);
+    step(ev, 1, new THREE.Vector3(5, 0, 0));
+    expect(log.weapons.length).toBe(0);
+    step(ev, 0.2, new THREE.Vector3(20, 0, 0));
+    expect(log.weapons.length).toBe(1);
+    log.weapons[0].taken = true; step(ev, 0.1, new THREE.Vector3(20, 0, 0));
+    expect(ev.done()).toBe(false); // (quedan los fallos de código)
+    log.living = 0; expect(ev.done()).toBe(true);
+    ev.end();
+    expect(shared.disposed).toBe(0);
   });
 });

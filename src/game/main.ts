@@ -1494,7 +1494,7 @@ async function boot() {
     },
     done: (): boolean => shaftEv.done() ?? (raid.nodeDone && mobs.living === 0),
     arrive: (ev, floor) => shaftEv.begin(ev, floor),
-    closed: () => shaftEv.end(),
+    closed: () => { shaftEv.end(); shaftRadio(); },
     lockedOutWave() {
       const keys = roomEnemies(Math.random, 1, 4, 0).slice(0, 4);
       keys.forEach((k, i) => { const a = (i / keys.length) * Math.PI * 2; mobs.spawnAt(k as never, player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 7, 0, Math.sin(a) * 7))); });
@@ -1504,6 +1504,13 @@ async function boot() {
     shake(k) { if (settings.screenShake) shake = Math.min(0.5, shake + k); },
   });
   // 81d: lo propio de cada evento de planta (armero, cápsula, gas, eco, dos puertas, contrato, asalto a la cabina)
+  /** SHAFT//: la IA del hall comenta por radio cada pocas plantas (texto; voz pendiente). */
+  let shaftRadioN = 0;
+  function shaftRadio() {
+    const s = shaft.s; if (!s || !shaft.active || s.phase !== "travel" || s.floor % 3 !== 0) return;
+    const k = s.floor >= 10 && shaftRadioN % 2 ? `sh.ai.deep.${Math.floor(Math.random() * 3)}` : `sh.ai.${Math.floor(Math.random() * 6)}`;
+    shaftRadioN++; toast(`◈ ${t(k, { n: s.floor + 1 })}`);
+  }
   /** Espacios que no parten línea (el HUD de SHAFT// se parte entre datos, no dentro de uno). */
   const nbsp = (x: string) => x.replace(/ /g, " ").replace(/⏱/g, "⏱⁠");
   const shaftEv: ShaftEvents = new ShaftEvents(scene, {
@@ -1541,6 +1548,24 @@ async function boot() {
     stance: () => ({ feetY: player.pos.y, crouched: player.crouchK > 0.5 }),
     destroy(h) { const d = h as Dummy; if (d.alive) d.damage(1e9, null, false, d.center); },
     buff(b) { shaftBuff = b; applyPerks(); },
+    hallProps(n) {
+      // Muebles reconocibles del hall (cofre, banco, armario, tablones, puestos, radio…): clones sin luces
+      const seen = new Set<THREE.Object3D>(), out: THREE.Object3D[] = [];
+      for (const i of world.interactables) {
+        if (out.length >= n || seen.has(i.object) || i.id === "furniture") continue; seen.add(i.object);
+        const c = i.object.clone(true); const lights: THREE.Object3D[] = [];
+        c.traverse((o) => { if ((o as THREE.Light).isLight) lights.push(o); });
+        for (const l of lights) l.removeFromParent();
+        c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); out.push(c);
+      }
+      return out;
+    },
+    ghostWeapon(i, into) {
+      const specs = [...inv.equip, ...inv.pack].filter((x): x is Item => !!x).map((x) => x.spec);
+      const spec = specs[i]; if (!spec) return false;
+      asm.assemble(spec).then((b) => { if (into.parent) into.add(b.group); }).catch(() => undefined);
+      return true;
+    },
   });
   function startShaft() {
     withLoading(t("load.dest.shaft"), () => {
@@ -2218,10 +2243,10 @@ async function boot() {
       const inten = musicInt.update(dt, enemies, now - lastFightT < 1.5);
       const cp = raid.campaign ? levelPos(raid.campaign.level.id) : null;
       const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" ? "command"
-        : raid.active && boss && inten > 0 ? "boss" : raid.active && dmode.active ? "defense"
+        : raid.active && boss && inten > 0 ? "boss" : shaft.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
-      music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0 });
+      music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
     healthHud(); campaignHud(); xpHud(dt);
     {

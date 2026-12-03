@@ -1,4 +1,4 @@
-// SHAFT// 81d: mecánicas propias de los eventos de planta (1.ª tanda: 1, 2, 6, 8, 9, 13, 15 y 17; 2.ª: 3, 4, 5, 7, 10, 11 y 16).
+// SHAFT// 81d: mecánicas propias de los eventos de planta (1.ª tanda: 1, 2, 6, 8, 9, 13, 15 y 17; 2.ª: 3, 4, 5, 7, 10, 11 y 16; 14, Tu propio hall).
 // La planta ya está montada (sala de nodo de la incursión) cuando llega la cabina; aquí se añade lo que hace distinto
 // a cada evento: enemigos que entran por la cabina, el armero, la cápsula, el gas, el eco, las dos puertas y el contrato.
 // Todo lo que toca el resto del juego (enemigos, armas del suelo, vida, créditos, avisos) pasa por los ganchos de main.ts.
@@ -18,6 +18,7 @@ export const SHAFT_EV = {
   fireStrips: 5, firePeriod: 5, fireOffset: 0.9, fireWarn: 1.2, fireBurn: 2.2, fireDps: 22,
   lasers: 4, laserDmg: 22, laserCd: 0.7, laserLow: 0.35, laserHigh: 1.3,
   blackoutExposure: 0.06,
+  mirrorGlitches: 3, mirrorProps: 10, mirrorGhosts: 3, mirrorReach: 2.6,
   proxyCost: 40, proxyCostPerFloor: 6, proxyDmg: 0.2, proxyRegen: 2.5, proxySpeed: 0.15,
 } as const;
 
@@ -25,11 +26,11 @@ export const SHAFT_EV = {
 export type ProxyBuff = "dmg" | "regen" | "speed";
 
 /** Eventos que se montan sin los enemigos del sorteo (los ponen ellos). */
-export const SHAFT_EMPTY: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "twoDoors", "flashContract", "sentryWake", "laserGrid", "proxyDeal"];
+export const SHAFT_EMPTY: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "twoDoors", "flashContract", "sentryWake", "laserGrid", "proxyDeal", "mirrorHall"];
 /** Eventos de peligro: la mitad de enemigos (el peligro es otro). */
 export const SHAFT_HALF: ShaftEventId[] = ["gasLeak", "longHall"];
 /** Salas sin coberturas (sin combate o con láseres que barren el suelo). */
-export const SHAFT_CLEAR: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "laserGrid", "proxyDeal"];
+export const SHAFT_CLEAR: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "laserGrid", "proxyDeal", "mirrorHall"];
 /** Mezcla de enemigos propia del evento (en vez del sorteo de la planta) y cuántos por cada uno de la oleada. */
 export const SHAFT_MIX: Partial<Record<ShaftEventId, { keys: string[]; k: number }>> = {
   swarm: { keys: ["drone", "roller", "swarmling", "swarmling", "bomber", "roller"], k: 1.6 },
@@ -73,6 +74,10 @@ export interface ShaftEvHooks {
   destroy(h: unknown): void;
   /** Ventaja del proxy activa (null = ninguna). */
   buff(b: ProxyBuff | null): void;
+  /** Tu propio hall: copias de los muebles del hall (comparten geometría: no se liberan). */
+  hallProps(n: number): THREE.Object3D[];
+  /** Tu propio hall: mete el modelo de tu arma `i` (equipadas y mochila) en `into`; false si no hay tantas. */
+  ghostWeapon(i: number, into: THREE.Object3D): boolean;
 }
 
 type Panel = { m: THREE.Mesh; id: "safe" | "risky" | "contract" | ProxyBuff };
@@ -93,6 +98,7 @@ export class ShaftEvents {
   private strips: { m: THREE.Mesh; s0: number; s1: number; on: boolean }[] = []; private stripGeo: { door: THREE.Vector3; dir: THREE.Vector3; perp: THREE.Vector3; W: number } | null = null;
   private lasers: { m: THREE.Mesh; base: number; amp: number; w: number; ph: number; y: number; s: number }[] = []; private laserCd = 0;
   private visors: THREE.Sprite[] = []; private darkK = 0;
+  private mirror: { props: { o: THREE.Object3D; y: number; float: boolean; ph: number }[]; ghosts: THREE.Object3D[]; at: THREE.Vector3; given: boolean } | null = null;
   /** Ventaja del proxy: dura entre plantas hasta la siguiente de salida. */ proxy: ProxyBuff | null = null;
   /** Texto del aviso de interacción (clave i18n) cuando estás junto a un panel. */ prompt: string | null = null;
   promptP: Record<string, string | number> | undefined;
@@ -178,6 +184,30 @@ export class ShaftEvents {
         this.group.add(m); this.lasers.push({ m, base, amp: Math.min(3, ext / SHAFT_EV.lasers), w: 0.7 + i * 0.23, ph: i * 1.7, y, s: base });
       }
       H.say("sh.lasers");
+    } else if (ev.id === "mirrorHall") {
+      // Una copia rota del hall: sus muebles en corro, torcidos, hundidos o flotando; en el centro, tus armas deformadas
+      const R = Math.max(4, Math.min(room.w, room.d) / 2 - 2.5), props = H.hallProps(SHAFT_EV.mirrorProps), list: { o: THREE.Object3D; y: number; float: boolean; ph: number }[] = [];
+      props.forEach((o, i) => {
+        const a = (i / Math.max(1, props.length)) * Math.PI * 2 + 0.3, holder = new THREE.Group();
+        holder.userData.keep = true; holder.add(o);
+        holder.position.set(c.x + Math.cos(a) * R, 0, c.z + Math.sin(a) * R);
+        holder.lookAt(c.x, 0, c.z);
+        const r = Math.random(), float = r < 0.3, y = float ? 0.4 + Math.random() * 0.8 : r < 0.55 ? -0.25 - Math.random() * 0.3 : 0;
+        holder.rotation.z = (Math.random() - 0.5) * 0.5; holder.rotation.x = (Math.random() - 0.5) * 0.3;
+        if (Math.random() < 0.35) holder.scale.set(1, 0.7 + Math.random() * 0.7, 1);
+        holder.position.y = y; this.group.add(holder); list.push({ o: holder, y, float, ph: Math.random() * 6 });
+      });
+      const ghosts: THREE.Object3D[] = [];
+      for (let i = 0; i < SHAFT_EV.mirrorGhosts; i++) {
+        const gh = new THREE.Group(); gh.userData.keep = true;
+        if (!H.ghostWeapon(i, gh)) break;
+        gh.position.copy(c).addScaledVector(perp, (i - 1) * 1.1).setY(1.3);
+        gh.scale.set(1 + Math.random() * 0.8, 0.5 + Math.random() * 1.6, 0.6 + Math.random() * 0.8); // (deformadas)
+        this.group.add(gh); ghosts.push(gh);
+      }
+      this.mirror = { props: list, ghosts, at: c.clone(), given: false };
+      for (let i = 0; i < SHAFT_EV.mirrorGlitches; i++) H.spawn("glitch", this.roomPoint());
+      H.say("sh.mirror");
     } else if (ev.id === "blackout") {
       H.say("sh.blackout");
     } else if (ev.id === "proxyDeal") {
@@ -313,6 +343,23 @@ export class ShaftEvents {
         if (!this.picked && this.handles[0] && H.taken(this.handles[0])) { this.picked = true; H.say("sh.prizeTaken"); }
         break;
       }
+      case "mirrorHall": {
+        const m = this.mirror; if (!m) break;
+        for (const p of m.props) {
+          if (p.float) p.o.position.y = p.y + Math.sin(this.t * 1.3 + p.ph) * 0.15;
+          p.o.visible = Math.random() > 0.015; // (parpadeo de datos corruptos)
+        }
+        m.ghosts.forEach((g, i) => { g.rotation.y += dt * (0.6 + i * 0.4); g.position.y = 1.3 + Math.sin(this.t * 2 + i) * 0.08; });
+        // Al llegar al armero deformado, una de tus armas se estabiliza en un arma de verdad
+        if (!m.given && Math.hypot(player.x - m.at.x, player.z - m.at.z) < SHAFT_EV.mirrorReach) {
+          m.given = true; this.handles.push(H.weapon(m.at.clone().setY(0.6), this.floor >= 10 ? "epica" : "rara")); H.say("sh.mirrorTake");
+        }
+        if (m.given && !this.picked && this.handles[0] && H.taken(this.handles[0])) this.picked = true;
+        const e = this.echo;
+        if (!inside) { if (Math.random() < dt * 0.5) e.glitch = 0.2 + Math.random() * 0.25; }
+        e.glitch = Math.max(0, e.glitch - dt); H.glitch(e.glitch > 0 ? Math.min(1, e.glitch * 2) : 0);
+        break;
+      }
       case "blackout": {
         this.darkK = Math.min(1, this.darkK + dt * 1.5); H.dark(this.darkK);
         // Visores: un punto rojo en la cabeza de cada enemigo (se ven en la oscuridad; la linterna y el láser ayudan)
@@ -393,6 +440,7 @@ export class ShaftEvents {
       case "laserGrid": return this.picked;
       case "sentryWake": return !!this.sentry?.over && this.sentry.mobs.every((m) => !H.alive(m)) && H.living() === 0;
       case "proxyDeal": return !!this.choice;
+      case "mirrorHall": return this.picked && H.living() === 0;
       default: return null;
     }
   }
@@ -406,15 +454,22 @@ export class ShaftEvents {
 
   /** Se cierran las puertas o acaba la partida: quita lo del evento. */
   end() {
-    if (this.ev?.id === "simEcho") this.hooks.glitch(0);
+    if (this.ev?.id === "simEcho" || this.ev?.id === "mirrorHall") this.hooks.glitch(0);
     if (this.ev?.id === "cabinBreach") this.hooks.hatch(false);
     if (this.ev?.id === "blackout") this.hooks.dark(0);
     // (las armas que no se cogieron se quedan en la planta, que se desmonta al viajar; el armero se lleva las que sobran)
     if (this.ev?.id === "lostArmory" && !this.picked) for (const h of this.handles) this.hooks.discard(h);
-    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.LineSegments).isLineSegments) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } else if ((o as THREE.Sprite).isSprite) (o as THREE.Sprite).material.dispose(); });
+    // (lo marcado `keep` comparte geometría y materiales con el hall o con las armas: solo se quita, no se libera)
+    const free = (o: THREE.Object3D) => {
+      if (o.userData.keep) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh || (o as THREE.LineSegments).isLineSegments) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } else if ((o as THREE.Sprite).isSprite) (o as THREE.Sprite).material.dispose();
+      o.children.forEach(free);
+    };
+    free(this.group);
     this.group.clear();
     this.ev = null; this.handles = []; this.picked = false; this.gas = null; this.panels = []; this.choice = null;
-    this.sentry = null; this.strips = []; this.stripGeo = null; this.lasers = []; this.laserCd = 0; this.visors = []; this.darkK = 0;
+    this.sentry = null; this.mirror = null; this.strips = []; this.stripGeo = null; this.lasers = []; this.laserCd = 0; this.visors = []; this.darkK = 0;
     this.toSpawn = []; this.contract = null; this.echo = { whisper: 0, n: 0, glitch: 0 }; this.rewarded = false; this.prompt = null; this.breachDone = false;
   }
 
