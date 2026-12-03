@@ -30,9 +30,9 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
 - Unos 38 efectos de la lista larga (punto 20), en tandas de 8–10 con tests.
 - Primero, la legendaria pedida: dispara esferas de energía de mucho daño y se sobrecalienta.
 
-## 3. Cacería con clon (L–XL), diseño pendiente
+## 3. Cacería con clon (L–XL): distrito procedural (elegido el 03/12)
 - Un clon con tu arma, tu equipamiento y tu súper que te caza mientras tú lo cazas a él.
 - **Idea del usuario (03/12):** una ciudad digital de mundo abierto. Opciones:
-  - **A. Distrito de ciudad procedural, recomendada:** unos 200 × 200 m de calles y edificios bajos con tejados accesibles (gancho), niebla digital que limita la vista a unos 80 m y terminales que revelan la posición del clon por pulsos. Gana quien abata al otro; hay extracción si vas perdiendo. Es asumible en el móvil.
+  - **A. Distrito de ciudad procedural (ELEGIDA):** unos 200 × 200 m de calles y edificios bajos con tejados accesibles (gancho), niebla digital que limita la vista a unos 80 m y terminales que revelan la posición del clon por pulsos. Gana quien abata al otro; hay extracción si vas perdiendo. Es asumible en el móvil.
   - **B. Mundo abierto completo:** varios distritos con carga por zonas y tráfico de enemigos. Meses de trabajo y riesgo de rendimiento en el móvil.
   - **C. Dentro de las incursiones actuales:** el clon aparece en un mapa de la ProcNet. Es lo más barato, pero se pierde la idea de ciudad.
