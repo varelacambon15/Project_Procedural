@@ -15,7 +15,7 @@ export const HALL_BOUNDS: HallBounds = { minX: -24, maxX: 24, minZ: 0, maxZ: 28 
 /** Los de pared conservan su posición original; el armero y la tienda tampoco se pueden mover. */
 export const WALL_FURNITURE = ["posters", "neon", "tv", "board", "dartboard"] as const;
 export type WallFurnId = (typeof WALL_FURNITURE)[number];
-export type FloorFurnId = Exclude<FurnId, "rack" | "shop" | WallFurnId>;
+export type FloorFurnId = Exclude<FurnId, "rack" | "shop" | "mezzanine" | WallFurnId>; // (la entreplanta es fija: no se coloca)
 
 /** Huellas razonables de cada conjunto colocable, en metros (ancho × fondo sin girar). */
 export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
@@ -33,7 +33,7 @@ export const HALL_BLOCKERS: FurnRect[] = [
   { x: -22.6, z: 15.4, w: 2.4, d: 2.2, rot: 0 }, { x: -22.4, z: 12, w: 3, d: 3.2, rot: 0 },
   { x: -17.5, z: 1, w: 3.2, d: 2, rot: 0 }, { x: -5.5, z: 26.9, w: 3, d: 2.2, rot: 0 },
   { x: -21.75, z: 22, w: 4.5, d: 5, rot: 0 }, { x: 21.75, z: 18, w: 4.5, d: 5, rot: 0 },
-  { x: 0, z: 25.5, w: 5, d: 5, rot: 0 }, { x: 21.5, z: 13.2, w: 2.4, d: 2.4, rot: 0 }, // (holograma de la IA)
+  { x: 0, z: 25.5, w: 5, d: 5, rot: 0 }, { x: -7.3, z: 22.2, w: 2, d: 4.2, rot: 0 }, // (pie de la escalera de la entreplanta) { x: 21.5, z: 13.2, w: 2.4, d: 2.4, rot: 0 }, // (holograma de la IA)
   ...[-22.8, 22.8].flatMap((x) => [1.5, 26.5].map((z) => ({ x, z, w: 1.2, d: 1.2, rot: 0 }))),
 ];
 

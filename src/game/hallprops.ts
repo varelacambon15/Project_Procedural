@@ -7,6 +7,7 @@
 //    anuncios con consejos y saco de boxeo que se balancea al golpearlo o dispararle.
 //  - Decoración: bancos, macetas, cajas, carteles.
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t } from "../i18n";
 import { audio, out, setMusicOn } from "./audio";
 import { settings } from "./settings";
@@ -15,9 +16,11 @@ import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
 
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
+/** Entreplanta comprable: altura de la pisada y escalera (x0, x1, z0 suelo, z1 pisada). */
+export const MEZZANINE = { top: 3.4, stair: [-8, -6.6, 20.7, 24] as const };
 /** Objetos de la tienda de mobiliario (el armero es gratis y no se vende). */
 export type FurnId = "rack" | "shop" | "vending" | "cooler" | "board" | "radio" | "bag" | "benches" | "plants" | "crates" | "posters" | "drones"
-  | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade";
+  | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine";
 export type FurnCat = "fun" | "util" | "life" | "decor";
 /** Catálogo: precio, nivel mínimo y categoría (ocio, utilidad, vida, decoración). */
 export const FURNITURE: { id: Exclude<FurnId, "rack" | "shop">; price: number; level: number; cat: FurnCat }[] = [
@@ -28,6 +31,7 @@ export const FURNITURE: { id: Exclude<FurnId, "rack" | "shop">; price: number; l
   { id: "radio", price: 400, level: 1, cat: "fun" }, { id: "bag", price: 350, level: 1, cat: "fun" }, { id: "dartboard", price: 300, level: 2, cat: "fun" },
   { id: "tv", price: 700, level: 3, cat: "fun" }, { id: "arcade", price: 900, level: 5, cat: "fun" },
   { id: "drones", price: 900, level: 3, cat: "life" }, { id: "aquarium", price: 1200, level: 4, cat: "life" }, { id: "roomba", price: 1100, level: 4, cat: "life" },
+  { id: "mezzanine", price: 5000, level: 6, cat: "life" },
 ];
 interface FItem {
   group: THREE.Group; boxes: THREE.Box3[]; boxLocal: THREE.Box3[]; boxSrc: THREE.Object3D[]; boxWorld: THREE.Box3[];
@@ -392,6 +396,27 @@ export class HallProps {
       for (const s2 of [-1, 1]) { const br = new THREE.Group(); br.position.set(s2 * 0.15, 0.015, 0.15); for (let k2 = 0; k2 < 3; k2++) { const bristle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.005, 0.01), steel); bristle.rotation.y = (k2 * Math.PI) / 3; br.add(bristle); } g.add(br); brushes.push(br); }
       this.roomba = { g, brushes, led, dir: Math.random() * Math.PI * 2, turn: 0, hurt: 0, dust: [] };
       shell.userData.onShot = () => this.roombaHit(); addShoot(shell); top.userData.onShot = () => this.roombaHit(); addShoot(top);
+    }
+    // Entreplanta en L (03/12): segundo piso transitable sobre la armería (pared izquierda) y la pared del fondo, con
+    // escalera junto a la puerta del campo de tiro. Modelo de Blender en coordenadas del hall
+    // (`.delegaciones/blender/hall/entreplanta.py`); las colisiones, aquí, con las mismas medidas.
+    begin("mezzanine");
+    {
+      const g = new THREE.Group(); into().add(g);
+      void new GLTFLoader().loadAsync("./hall/entreplanta.glb").then((gl) => {
+        const it = this.items.get("mezzanine")!;
+        gl.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; it.shoot.push(m); if (it.on) this.shootables.push(m); });
+        g.add(gl.scene);
+      }, () => { /* sin modelo: quedan las colisiones */ });
+      const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => addBox(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
+      const TOP = MEZZANINE.top, RAIL = TOP + 1.1;
+      B(-24, 3.2, 11, -20, TOP, 28); B(-20, 3.2, 24, -5, TOP, 28);                                   // pisada
+      B(-20.05, TOP, 11, -19.85, RAIL, 24); B(-24, TOP, 10.9, -20, RAIL, 11.1);                          // barandillas
+      B(-20, TOP, 23.85, MEZZANINE.stair[0], RAIL, 24.05); B(MEZZANINE.stair[1], TOP, 23.85, -5, RAIL, 24.05); B(-5.15, TOP, 24, -4.95, RAIL, 28);
+      const [sx0, sx1, sz0, sz1] = MEZZANINE.stair, n = 10, run = (sz1 - sz0) / n;
+      for (let k = 1; k <= n; k++) B(sx0, 0, sz0 + (k - 1) * run, sx1, k * TOP / n, sz1);               // peldaños (macizos hasta arriba)
+      B(sx0 - 0.1, 0, sz0, sx0, RAIL, sz1); B(sx1, 0, sz0, sx1 + 0.1, RAIL, sz1);                         // laterales de la escalera
+      for (const [x, z] of [[-20, 11.2], [-20, 17.5], [-20, 23.8], [-14, 23.8], [-9.2, 23.8], [-5.2, 23.8]] as const) B(x - 0.15, 0, z - 0.15, x + 0.15, 3.04, z + 0.15);
     }
   }
   private dart(pt?: THREE.Vector3) {

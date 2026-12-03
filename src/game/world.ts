@@ -462,7 +462,8 @@ export function buildRange(scene: THREE.Scene): World {
   // (80c: pegados a la pared sobre su puesto, mirando a la sala)
   const hang = (text: string, color: string, [x, z, yaw]: readonly [number, number, number], w = 3.2) => {
     const m = sign(text, color, w, 0.8); m.rotation.y = yaw;
-    if (x < -20) m.position.set(-23.78, 3.4, z); else m.position.set(x, 3.4, yaw === 0 ? 0.22 : 27.78);
+    // (bajo la entreplanta comprable, a 3,2 m, van a 2,75 m; el del almacén, sin nada encima, a 3,4 m)
+    if (x < -20) m.position.set(-23.78, 2.75, z); else m.position.set(x, yaw === 0 ? 3.4 : 2.75, yaw === 0 ? 0.22 : 27.78);
     scene.add(m);
   };
   hang(t("sign.shop"), "#e0a030", SPOT.chest); hang(t("sign.workshop"), "#3a9ad8", SPOT.bench); hang(t("sign.storage"), "#4f9a6c", SPOT.storage, 2.8);

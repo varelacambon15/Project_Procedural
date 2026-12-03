@@ -25,7 +25,8 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 2. ✅ **Montar el hall (80c)** (`74ad787`): kit del hangar colocado e instanciado; sigue a 60 fps en PC.
    - ✅ puestos repartidos por zonas (03/12): armería en la pared izquierda (armero, banco y terminal de la tienda), almacén junto a la entrada y contratos junto a la puerta del campo de tiro; el centro queda libre para decorar.
    - falta: medir en el móvil (el kit suma unos 300.000 triángulos) y el relleno del hall.
-   - **nuevo (pedido el 03/12): segundo piso comprable y caro.** Entreplanta transitable con escalera, por encima de la pasarela decorativa aprobada.
+   - ✅ **entreplanta en L comprable (03/12):** 5.000 CR y nivel 6 en la tienda de mobiliario. Va sobre la armería y la pared del fondo, con la pisada a 3,4 m, escalera de 10 peldaños junto a la puerta del campo de tiro y barandilla. Modelo en Blender con 1.920 triángulos. Se sube andando y la barandilla no deja caer.
+     - pendiente: colocar muebles arriba (hoy el modo colocar solo usa el suelo).
 3. **Bloque 6:**
    - ✅ miras nativas (63): ya estaban resueltas con el commit 86. Ninguna base con la mira fundida sale en las armas largas. Dos detalles de encaje pasan a la 4c: el punto de mira sobre el freno de boca de la x-p5-esc1 y el bloque del lomo de la x-p5-lpm4;
    - modo ascensor **SHAFT//** (81), aprobado el 03/12:
