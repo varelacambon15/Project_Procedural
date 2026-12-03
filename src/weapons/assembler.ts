@@ -184,7 +184,7 @@ export class WeaponAssembler {
     const key = "acc-glb:" + def.glb;
     if (!this.cache.has(key)) {
       // Si el archivo falta o no carga, la pieza no se monta (nunca invisible) y el arma se construye sin ella
-      this.cache.set(key, this.fetchModel(this.baseUrl + "weapons/misc/acc/" + def.glb).catch(() => null as unknown as THREE.Group));
+      this.cache.set(key, this.fetchModel(this.baseUrl + "misc/acc/" + def.glb).catch(() => null as unknown as THREE.Group));
     }
     const scene = await this.cache.get(key)!;
     if (!scene) return null;
