@@ -30,7 +30,9 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - ✅ cabina y marco de planta en Blender (81b, commit e5b9859);
      - ✅ en el juego (81c, commit bb94305): puesto en la sala de mando, cabina que viaja y abre sus puertas, plantas de combate, botín y guardián, salida cada 5 plantas, récord y HUD;
      - pendiente:
-       - 81d, los eventos especiales (gas, láseres, apagón, elecciones, «tu propio hall»…), que de momento se juegan como combate;
+       - ✅ 81d 1.ª tanda (commit 8e08391): Asalto a la cabina, Armería perdida, Cápsula de suministros, Fuga de gas, Eco de la simulación, Dos puertas y Contrato relámpago con su mecánica (Pelotón ya era combate normal);
+       - 81d 2.ª tanda: Pasillo largo, Enjambre, Torretas despiertas, Alijo en llamas, Rejilla láser, Apagón, Tu propio hall y Trato con el proxy (hoy se juegan como combate);
+       - un armero de verdad (modelo) para la Armería perdida; hoy las armas están en el suelo;
        - música de la escena `shaft` y comentarios de la IA por radio;
        - el marco de planta aún no está colocado;
        - revisar con partida real los tiempos de las plantas de botín (la sala del evento queda a unos 40 m).
