@@ -22,6 +22,9 @@ export class ArmorFx {
   private superWasFull = false;
   private aimT = 0; private aimFired = false; private pingT = 0;
 
+  /** Aviso cada vez que salta un efecto (main.ts enseña su nombre la primera vez en la partida). */
+  onFire?: (id: string) => void;
+  private fire<T>(id: string, v: T): T { this.onFire?.(id); return v; }
   set(t: ArmorTotals) { this.t = t; }
   private set3(line: "light" | "standard" | "heavy") { return this.t?.set?.line === line && this.t.set.count === 3; }
 
@@ -38,14 +41,14 @@ export class ArmorFx {
     const r: HurtResult = { dmg };
     if (dmg <= 0) return r;
     this.calm = 0;
-    if (kind === "orb" && this.has("blackMirror") && rnd < ARMOR_FX.mirrorChance) { r.reflect = dmg; r.dmg = 0; return r; }
+    if (kind === "orb" && this.has("blackMirror") && rnd < ARMOR_FX.mirrorChance) { r.reflect = dmg; r.dmg = 0; this.fire("blackMirror", 0); return r; }
     if (this.guardT > 0) r.dmg *= 1 - ARMOR_SET_FX.heavy.three.burstGuard;
-    if (kind === "explosive" && this.has("reactivePlate")) r.push = ARMOR_FX.reactiveRadius;
-    if (kind === "explosive" && this.has("heatsink")) r.nadeCharge = true;
+    if (kind === "explosive" && this.has("reactivePlate")) r.push = this.fire("reactivePlate", ARMOR_FX.reactiveRadius);
+    if (kind === "explosive" && this.has("heatsink")) r.nadeCharge = this.fire("heatsink", true);
     if (this.shield > 0) { const a = Math.min(this.shield, r.dmg); this.shield -= a; r.dmg -= a; }
     const after = hpFrac - r.dmg / Math.max(1, hpMax);
     if (this.has("lastStand") && this.lastStandCd <= 0 && after < ARMOR_FX.lastStandAt) {
-      this.shield = ARMOR_FX.lastStandShield; this.shieldT = ARMOR_FX.lastStandTime; this.lastStandCd = ARMOR_FX.lastStandCd; r.lastStand = true;
+      this.shield = ARMOR_FX.lastStandShield; this.shieldT = ARMOR_FX.lastStandTime; this.lastStandCd = ARMOR_FX.lastStandCd; r.lastStand = this.fire("lastStand", true);
       // El escudo nace con el golpe que lo dispara: absorbe lo que hace falta para no bajar del umbral
       const over = Math.max(0, (ARMOR_FX.lastStandAt - after) * hpMax), a = Math.min(this.shield, over);
       this.shield -= a; r.dmg -= a;
@@ -59,34 +62,35 @@ export class ArmorFx {
 
   /** Baja del jugador: vida devuelta y súper ganada. */
   kill(head: boolean): { heal: number; superGain: number } {
-    return { heal: this.has("leech") ? ARMOR_FX.leechHeal : 0, superGain: head && this.has("neuralSurge") ? ARMOR_FX.neuralSurge : 0 };
+    const heal = this.has("leech") ? this.fire("leech", ARMOR_FX.leechHeal) : 0;
+    return { heal, superGain: head && this.has("neuralSurge") ? this.fire("neuralSurge", ARMOR_FX.neuralSurge) : 0 };
   }
 
   /** Empieza un deslizamiento. */
-  slide() { if (this.has("kickoff")) this.kickoffT = ARMOR_FX.kickoffTime; if (this.set3("light")) this.slideShot = true; }
+  slide() { if (this.has("kickoff")) this.kickoffT = this.fire("kickoff", ARMOR_FX.kickoffTime); if (this.set3("light")) this.slideShot = true; }
   /** Disparo: daño extra del primer disparo tras deslizarse (se gasta). */
   shotDmg(): number { if (!this.slideShot) return 1; this.slideShot = false; return 1 + ARMOR_SET_FX.light.three.slideFirstShot; }
   /** Empieza una recarga (`empty` = cargador vacío). */
   reload(empty: boolean) { if (empty && this.set3("standard")) this.rofT = ARMOR_SET_FX.standard.three.time; }
   /** Aterrizaje tras caer `fall` m: ¿golpe sísmico? */
-  land(fall: number): boolean { return this.has("hardLanding") && fall > ARMOR_FX.hardLandingFall; }
+  land(fall: number): boolean { return this.has("hardLanding") && fall > ARMOR_FX.hardLandingFall && this.fire("hardLanding", true); }
   /** Súper llena ahora (Corazón de Reactor): true solo en el fotograma en que se llena. */
-  superFull(full: boolean): boolean { const edge = full && !this.superWasFull; this.superWasFull = full; return edge && this.has("reactorHeart"); }
+  superFull(full: boolean): boolean { const edge = full && !this.superWasFull; this.superWasFull = full; return edge && this.has("reactorHeart") && this.fire("reactorHeart", true); }
 
   /** Ojo de halcón: true en el fotograma en que se cumple 1 s apuntando (una vez por cada vez que apuntas). */
   hawkeye(aiming: boolean, dt: number): boolean {
     if (!aiming || !this.has("hawkeye")) { this.aimT = 0; this.aimFired = false; return false; }
     this.aimT += dt; if (this.aimFired || this.aimT < ARMOR_FX.hawkeyeAim) return false;
-    this.aimFired = true; return true;
+    this.aimFired = true; return this.fire("hawkeye", true);
   }
   /** Radar pasivo: true cada `pingEvery` s. */
   ping(dt: number): boolean {
     if (!this.has("ping")) { this.pingT = 0; return false; }
     this.pingT += dt; if (this.pingT < ARMOR_FX.pingEvery) return false;
-    this.pingT = 0; return true;
+    this.pingT = 0; return this.fire("ping", true);
   }
   /** Corona del Arquitecto: ¿deja un holograma esta baja? */
-  crown(headKill: boolean) { return headKill && this.has("architectCrown"); }
+  crown(headKill: boolean) { return headKill && this.has("architectCrown") && this.fire("architectCrown", true); }
   /** Paso fantasma: segundos que un enemigo tiene que verte antes de disparar (0 = al momento, como siempre). */
   spotDelay(crouched: boolean) { return crouched && this.has("ghostStep") ? ARMOR_FX.ghostStepDetect : 0; }
   /** Ojo del Pozo: barras de vida de todos los enemigos cercanos a la vista. */

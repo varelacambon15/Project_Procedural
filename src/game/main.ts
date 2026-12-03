@@ -877,6 +877,9 @@ async function boot() {
   let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1;
   /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
   const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
+  /** Efectos ya vistos en esta partida: su nombre sale en un aviso solo la primera vez (22b). */
+  const afxSeen = new Set<string>();
+  afx.onFire = (id) => { if (afxSeen.has(id)) return; afxSeen.add(id); toast(`◆ ${t(`ar.fx.${id}`)}`); };
   /** Aplica el árbol y el nivel: arma, vida, regeneración, súper, granadas y velocidad. */
   /** Partida del modo Hack en curso. */
   const hack = { active: false, seed: 0, depth: 0, data: 0, node: null as HackNode | null, extractable: false, path: [] as HackNode["kind"][], buffs: { damage: 0, rate: 0, health: 0, speed: 0, crit: 0 } as Record<HackBuff, number> };
@@ -1226,7 +1229,7 @@ async function boot() {
       for (const d of dummies) {
         if (!d.alive || !d.group.visible || (ramCd.get(d) ?? -9) > now) continue;
         const c = d.center; if (Math.hypot(c.x - player.pos.x, c.z - player.pos.z) > 1.3 || Math.abs(c.y - player.pos.y - 1) > 1.4) continue;
-        ramCd.set(d, now + 1); d.slow(0.8, 0.2); armorHit(d, ARMOR_FX.titanRamDamage);
+        ramCd.set(d, now + 1); d.slow(0.8, 0.2); armorHit(d, ARMOR_FX.titanRamDamage); afx.onFire?.("titanPistons");
         if (settings.screenShake) shake = Math.min(0.5, shake + 0.15);
       }
     }
@@ -1245,7 +1248,6 @@ async function boot() {
       if (ar.reflect && from) armorReflect(from, ar.reflect);
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
-      if (ar.lastStand) toast(t("ar.fx.lastStand"));
     }
     if (dmg > 0) lastFightT = performance.now() / 1000;
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)

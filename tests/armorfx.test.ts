@@ -126,4 +126,11 @@ describe("armaduras 22b en juego (armorfx)", () => {
     expect(fxWith(piece("head", { legendary: "shaftEye" })).shaftEye).toBe(true);
     expect(new ArmorFx().hawkeye(true, 5)).toBe(false);
   });
+
+  it("avisa de cada efecto al saltar (para el texto de la primera vez)", () => {
+    const f = fxWith(piece("torso", { epic: "leech" }), piece("legs", { epic: "hardLanding" }));
+    const seen: string[] = []; f.onFire = (id) => seen.push(id);
+    f.kill(false); f.land(1); f.land(3);
+    expect(seen).toEqual(["leech", "hardLanding"]);
+  });
 });
