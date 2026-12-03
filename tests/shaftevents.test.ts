@@ -5,12 +5,12 @@ import { SHAFT_EV, ShaftEvents, type ShaftEvHooks } from "../src/game/shaftevent
 
 /** Ganchos falsos: cabina en el origen mirando a +X, sala del evento 20 m más allá. */
 function fake() {
-  const log = { spawned: [] as string[], hurt: 0, bonus: 0, loot: 0, supply: 0, said: [] as string[], weapons: [] as { taken: boolean; gone: boolean }[], living: 0, hatch: false, mobs: [] as { alive: boolean }[] };
+  const log = { spawned: [] as string[], hurt: 0, bonus: 0, loot: 0, supply: 0, said: [] as string[], weapons: [] as { taken: boolean; gone: boolean }[], living: 0, hatch: false, mobs: [] as { alive: boolean; group: { position: THREE.Vector3 } }[], credits: 500, dark: 0, buff: null as string | null, feetY: 0, crouched: false };
   const hooks: ShaftEvHooks = {
     room: () => ({ center: new THREE.Vector3(20, 0, 0), w: 14, d: 14 }),
     cabin: (x, y, z) => new THREE.Vector3(x, y, z),
     pool: (n) => Array.from({ length: n }, () => "grunt"),
-    spawn: (k) => { log.spawned.push(k); log.living++; const m = { alive: true }; log.mobs.push(m); return m; },
+    spawn: (k, at) => { log.spawned.push(k); log.living++; const m = { alive: true, group: { position: at.clone() } }; log.mobs.push(m); return m; },
     alive: (h) => (h as { alive: boolean }).alive,
     living: () => log.living,
     weapon: () => { const w = { taken: false, gone: false }; log.weapons.push(w); return w; },
@@ -23,6 +23,12 @@ function fake() {
     glitch: () => {},
     hatch: (o) => { log.hatch = o; },
     say: (k) => { log.said.push(k); },
+    spend: (c) => { if (log.credits < c) return false; log.credits -= c; return true; },
+    dark: (k) => { log.dark = k; },
+    heads: () => log.mobs.filter((m) => m.alive).map((m) => m.group.position),
+    stance: () => ({ feetY: log.feetY, crouched: log.crouched }),
+    destroy: (h) => { const m = h as { alive: boolean }; if (m.alive) { m.alive = false; log.living--; } },
+    buff: (b) => { log.buff = b; },
   };
   return { log, ev: new ShaftEvents(new THREE.Scene(), hooks) };
 }
@@ -102,5 +108,76 @@ describe("SHAFT// 81d: eventos de planta", () => {
   it("Pelotón: usa el objetivo de siempre", () => {
     const { ev } = fake(); ev.begin(shaftEvent("landingSquad"), 1);
     expect(ev.done()).toBeNull();
+  });
+
+  it("Pasillo largo: tres francotiradores al fondo de la sala", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("longHall"), 3);
+    expect(log.spawned).toEqual(["sniper", "sniper", "sniper"]);
+    expect(log.mobs.every((m) => m.group.position.x > 24)).toBe(true);
+  });
+
+  it("Torretas: llegan por fases y se pueden hackear quedándose al lado", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("sentryWake"), 5);
+    expect(log.spawned.length).toBe(SHAFT_EV.sentryPhases[0]);
+    expect(ev.hud).toBe(`⌖ 1/${SHAFT_EV.sentryPhases.length}`);
+    const t0 = log.mobs[0].group.position.clone();
+    step(ev, 0.1, t0); expect(ev.prompt).toBe("sh.hack");
+    ev.update(0.1, t0, true, false, true);
+    step(ev, SHAFT_EV.hackTime + 0.2, t0);
+    expect(log.mobs[0].alive).toBe(false);
+    for (let i = 0; i < 10; i++) { for (const m of log.mobs) if (m.alive) { m.alive = false; log.living--; } step(ev, 0.2, new THREE.Vector3()); }
+    expect(log.spawned.length).toBe(SHAFT_EV.sentryPhases.reduce((a, b) => a + b, 0));
+    expect(ev.done()).toBe(true);
+  });
+
+  it("Alijo en llamas: las franjas queman por turnos, no todo a la vez", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("burningCache"), 3);
+    const spots = [14, 17, 20, 23, 26].map((x) => new THREE.Vector3(x, 0, 0));
+    let safeSomewhere = 0;
+    for (let i = 0; i < 50; i++) {
+      ev.update(0.1, new THREE.Vector3(-5, 0, 0), false, true, true);
+      const before = log.hurt;
+      for (const p of spots) { ev.update(0, p, false, false, true); }
+      if (log.hurt === before) safeSomewhere++;
+    }
+    expect(log.hurt).toBe(0); // (dt = 0 en las comprobaciones: solo cambia el estado)
+    expect(safeSomewhere).toBeGreaterThan(0);
+    log.hurt = 0; step(ev, SHAFT_EV.firePeriod * 2, new THREE.Vector3(20, 0, 0));
+    expect(log.hurt).toBeGreaterThan(0);
+    expect(log.hurt).toBeLessThan(SHAFT_EV.fireDps * SHAFT_EV.firePeriod * 2); // (no está siempre encendida)
+  });
+
+  it("Rejilla láser: duele al tocarla; agachado pasa bajo los altos y saltando sobre los bajos", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("laserGrid"), 5);
+    step(ev, 12, new THREE.Vector3(20, 0, 0));
+    expect(log.hurt).toBeGreaterThan(0);
+    const h = log.hurt; log.crouched = true; log.feetY = 0.6; // (agachado en el aire: ni bajos ni altos)
+    step(ev, 12, new THREE.Vector3(20, 0, 0));
+    expect(log.hurt).toBe(h);
+    expect(ev.done()).toBe(false);
+    log.weapons[0].taken = true; step(ev, 0.1, new THREE.Vector3(20, 0, 0));
+    expect(ev.done()).toBe(true);
+  });
+
+  it("Apagón: oscurece y pone visores; al acabar vuelve la luz", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("blackout"), 6);
+    log.mobs.push({ alive: true, group: { position: new THREE.Vector3(20, 1.6, 0) } });
+    step(ev, 1, new THREE.Vector3());
+    expect(log.dark).toBe(1);
+    ev.end(); expect(log.dark).toBe(0);
+  });
+
+  it("Trato con el proxy: cobra, da la ventaja y caduca en la planta de salida", () => {
+    const { log, ev } = fake(); ev.begin(shaftEvent("proxyDeal"), 4);
+    const cost = SHAFT_EV.proxyCost + SHAFT_EV.proxyCostPerFloor * 4;
+    const p = new THREE.Vector3(3.1, 0, 0); // (panel del centro: regeneración)
+    step(ev, 0.1, p); expect(ev.prompt).toBe("sh.pick.regen"); expect(ev.promptP).toEqual({ c: cost });
+    ev.update(0.1, p, true, false, true);
+    expect([log.buff, log.credits, ev.done()]).toEqual(["regen", 500 - cost, true]);
+    ev.end(); ev.begin(shaftEvent("landingSquad"), 5); // (planta 5: salida)
+    expect(log.buff).toBeNull();
+    // Sin créditos no hay trato
+    const b = fake(); b.log.credits = 0; b.ev.begin(shaftEvent("proxyDeal"), 4); b.ev.update(0.1, p, true, false, true);
+    expect([b.log.buff, b.ev.done()]).toEqual([null, false]);
   });
 });

@@ -30,7 +30,7 @@ import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_G
 import { DefenseFx, type Pad } from "./defensefx";
 import { rng as seedRng, roomEnemies } from "./raidgen";
 import { ShaftRun } from "./shaftrun";
-import { ShaftEvents, SHAFT_EMPTY, SHAFT_HALF } from "./shaftevents";
+import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
@@ -877,7 +877,7 @@ async function boot() {
     risk.textContent = risk.hidden ? "" : t("tension.hudRisk", { n });
   }
   // ---------- Nivel y habilidades ----------
-  let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1;
+  let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1, shaftBuff: ProxyBuff | null = null;
   /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
   const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
   /** Efectos ya vistos en esta partida: su nombre sale en un aviso solo la primera vez (22b). */
@@ -903,6 +903,8 @@ async function boot() {
     // Modo Hack: mejoras temporales de la partida
     if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; } // (inyector)
     if (hack.active) { const b = hack.buffs; gun.perks.dmg *= 1 + b.damage; gun.perks.rate *= 1 + b.rate; gun.perks.critMult *= 1 + b.crit; php.setMax(php.max * (1 + b.health)); player.speedMult *= 1 + b.speed; }
+    // SHAFT//: ventaja comprada al proxy (el daño se aplica cada fotograma, junto a overPenalty)
+    if (shaftBuff === "regen") php.regenMult *= SHAFT_EV.proxyRegen; else if (shaftBuff === "speed") player.speedMult *= 1 + SHAFT_EV.proxySpeed;
     speedBase = player.speedMult; xpShown = "";
   }
   /** Módulo de súper: desbloquea uno que no tengas (si ya los tienes todos, se cambia por créditos). */
@@ -1482,13 +1484,13 @@ async function boot() {
       let enemies: string[] = [];
       const empty = SHAFT_EMPTY.includes(ev.id);
       if (ev.kind !== "loot" && !empty) {
-        const pool = roomEnemies(r, Math.min(3, floor % 4), 4, Math.min(2, Math.floor(floor / 8)));
-        const n = SHAFT_HALF.includes(ev.id) ? Math.max(2, Math.ceil(diff.wave / 2)) : diff.wave;
+        const mix = SHAFT_MIX[ev.id], pool = mix ? mix.keys : roomEnemies(r, Math.min(3, floor % 4), 4, Math.min(2, Math.floor(floor / 8)));
+        const n = Math.round((SHAFT_HALF.includes(ev.id) ? Math.max(2, Math.ceil(diff.wave / 2)) : diff.wave) * (mix?.k ?? 1));
         for (let i = 0; i < n; i++) enemies.push(pool[i % pool.length]);
         if (ev.id === "warden") enemies = ["warden", ...enemies.slice(0, 3)];
       }
       mobs.index = Math.round(floor * 1.5); mobs.mod = diff.modifiers ? (["fast", "tough"] as const)[floor % 2] : null;
-      return raid.startNode(seed, ev.kind === "loot" && !empty ? "loot" : "fight", enemies, 0, floor % 5, false, ev.id === "lostArmory" || ev.id === "supplyPod" || ev.id === "simEcho");
+      return raid.startNode(seed, ev.kind === "loot" && !empty ? "loot" : "fight", enemies, 0, floor % 5, false, SHAFT_CLEAR.includes(ev.id));
     },
     done: (): boolean => shaftEv.done() ?? (raid.nodeDone && mobs.living === 0),
     arrive: (ev, floor) => shaftEv.begin(ev, floor),
@@ -1502,6 +1504,8 @@ async function boot() {
     shake(k) { if (settings.screenShake) shake = Math.min(0.5, shake + k); },
   });
   // 81d: lo propio de cada evento de planta (armero, cápsula, gas, eco, dos puertas, contrato, asalto a la cabina)
+  /** Espacios que no parten línea (el HUD de SHAFT// se parte entre datos, no dentro de uno). */
+  const nbsp = (x: string) => x.replace(/ /g, " ").replace(/⏱/g, "⏱⁠");
   const shaftEv: ShaftEvents = new ShaftEvents(scene, {
     room() { const r = raid.map?.rooms[1]; return r ? { center: new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz), w: r.w, d: r.d } : null; },
     cabin: (x, y, z): THREE.Vector3 => shaft.world(x, y, z),
@@ -1526,19 +1530,30 @@ async function boot() {
     loot(at, n) { for (let i = 0; i < n; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - (n - 1) / 2) * 0.8, 0, 0))); },
     glitch(k) { renderer.domElement.style.filter = k > 0 ? `hue-rotate(${Math.round(60 + Math.random() * 120)}deg) contrast(${(1 + k * 0.6).toFixed(2)}) saturate(${(1 + k).toFixed(2)})` : ""; renderer.domElement.style.transform = k > 0.4 ? `translateX(${Math.round((Math.random() - 0.5) * 10 * k)}px)` : ""; },
     hatch: (open) => shaft.hatch(open),
-    say(key, p) { toast(t(key, p)); },
+    say(key, p) { const q = { ...p }; if (typeof q.e === "string") q.e = t(q.e); toast(t(key, q)); },
+    spend(c) { if (!shaft.s || shaft.s.credits < c) return false; shaft.s.credits -= c; return true; },
+    dark(k) { if (k <= 0) applyLook(); else renderer.toneMappingExposure = (settings.night ? 1.25 : 1) * (1 - k * (1 - SHAFT_EV.blackoutExposure)); },
+    heads() {
+      const out: THREE.Vector3[] = [];
+      for (const d of dummies) if (d.alive && !d.respawn && d.group.visible && d.group.position.distanceTo(player.pos) < 60) out.push(d.group.position.clone().setY(d.group.position.y + (d.kind.top ?? 1.8) * (d.kind.scale ?? 1) - 0.18));
+      return out;
+    },
+    stance: () => ({ feetY: player.pos.y, crouched: player.crouchK > 0.5 }),
+    destroy(h) { const d = h as Dummy; if (d.alive) d.damage(1e9, null, false, d.center); },
+    buff(b) { shaftBuff = b; applyPerks(); },
   });
   function startShaft() {
     withLoading(t("load.dest.shaft"), () => {
       session.event("inicio", { modo: "shaft" });
       mobs.mod = null; php.noRegen = false; waves.stop(); sfx.reset();
-      const at = shaft.start((Math.random() * 2 ** 31) | 0);
+      shaftEv.reset(); const at = shaft.start((Math.random() * 2 ** 31) | 0);
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); toast(t("sh.go"));
     });
   }
   /** Fin de la partida de SHAFT//: récord y, si sales por el botón, lo ganado y el cofre. */
   function shaftEnd(r: { credits: number; xp: number; chest: RarityId } | null, best: number) {
+    shaftEv.reset();
     if (best > inv.records.shaft) { inv.records.shaft = best; toast(t("sh.record", { n: best })); }
     if (r) {
       earn(r.credits, ""); gainXp(r.xp);
@@ -1772,7 +1787,7 @@ async function boot() {
     const el = $("phealth"); const show = state === "play";
     el.hidden = !show; if (!show) return;
     el.querySelector<HTMLElement>("i")!.style.width = `${(php.value / php.max) * 100}%`;
-    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `  ·  ${t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${shaft.s.phase === "open" ? ` · ⏱${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${shaftEv.hud}` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `  ·  ${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
@@ -2061,7 +2076,7 @@ async function boot() {
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
       else if (near) $("prompt").innerHTML = `${key}${t(near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
-      else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt)}`; }
+      else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
@@ -2122,7 +2137,7 @@ async function boot() {
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
-      gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1);
+      gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
       if (sp) camera.fov += sp.fov;
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego

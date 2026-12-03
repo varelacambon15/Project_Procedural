@@ -1,9 +1,9 @@
-// SHAFT// 81d: mecánicas propias de los eventos de planta (1.ª tanda: 1, 2, 6, 8, 9, 13, 15 y 17).
+// SHAFT// 81d: mecánicas propias de los eventos de planta (1.ª tanda: 1, 2, 6, 8, 9, 13, 15 y 17; 2.ª: 3, 4, 5, 7, 10, 11 y 16).
 // La planta ya está montada (sala de nodo de la incursión) cuando llega la cabina; aquí se añade lo que hace distinto
 // a cada evento: enemigos que entran por la cabina, el armero, la cápsula, el gas, el eco, las dos puertas y el contrato.
 // Todo lo que toca el resto del juego (enemigos, armas del suelo, vida, créditos, avisos) pasa por los ganchos de main.ts.
 import * as THREE from "three";
-import type { ShaftEventDef, ShaftEventId } from "./shaft";
+import { canExit, type ShaftEventDef, type ShaftEventId } from "./shaft";
 
 /** Parámetros de los eventos (a mano, para ajustar sin buscar por el código). */
 export const SHAFT_EV = {
@@ -13,12 +13,28 @@ export const SHAFT_EV = {
   echoWhisperEvery: 6,
   safeFrac: 0.5, riskyExtra: 2, riskyLoot: 3, riskyCredits: 60, riskyCreditsPerFloor: 8,
   contractKills: 15, contractTime: 30, contractBatch: 5, contractCredits: 80, contractCreditsPerFloor: 10, contractLoot: 2,
+  longHallSnipers: 3,
+  sentryPhases: [2, 3, 4], sentryPhaseTime: 15, hackTime: 1.5, hackRange: 2.4,
+  fireStrips: 5, firePeriod: 5, fireOffset: 0.9, fireWarn: 1.2, fireBurn: 2.2, fireDps: 22,
+  lasers: 4, laserDmg: 22, laserCd: 0.7, laserLow: 0.35, laserHigh: 1.3,
+  blackoutExposure: 0.06,
+  proxyCost: 40, proxyCostPerFloor: 6, proxyDmg: 0.2, proxyRegen: 2.5, proxySpeed: 0.15,
 } as const;
 
+/** Ventaja comprada al proxy (hasta la siguiente planta de salida). */
+export type ProxyBuff = "dmg" | "regen" | "speed";
+
 /** Eventos que se montan sin los enemigos del sorteo (los ponen ellos). */
-export const SHAFT_EMPTY: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "twoDoors", "flashContract"];
-/** Eventos de peligro: la mitad de enemigos (el peligro es el gas, no la oleada). */
-export const SHAFT_HALF: ShaftEventId[] = ["gasLeak"];
+export const SHAFT_EMPTY: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "twoDoors", "flashContract", "sentryWake", "laserGrid", "proxyDeal"];
+/** Eventos de peligro: la mitad de enemigos (el peligro es otro). */
+export const SHAFT_HALF: ShaftEventId[] = ["gasLeak", "longHall"];
+/** Salas sin coberturas (sin combate o con láseres que barren el suelo). */
+export const SHAFT_CLEAR: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho", "laserGrid", "proxyDeal"];
+/** Mezcla de enemigos propia del evento (en vez del sorteo de la planta) y cuántos por cada uno de la oleada. */
+export const SHAFT_MIX: Partial<Record<ShaftEventId, { keys: string[]; k: number }>> = {
+  swarm: { keys: ["drone", "roller", "swarmling", "swarmling", "bomber", "roller"], k: 1.6 },
+  longHall: { keys: ["gunner", "basic", "sturdy"], k: 1 },
+};
 
 export interface ShaftEvHooks {
   /** Sala del evento en el mundo: centro y medidas (x = w, z = d). */
@@ -45,9 +61,21 @@ export interface ShaftEvHooks {
   glitch(k: number): void;
   hatch(open: boolean): void;
   say(key: string, p?: Record<string, string | number>): void;
+  /** Gasta créditos de la partida; false si no llegan. */
+  spend(c: number): boolean;
+  /** Apagón (0 = luz normal … 1 = oscuro). */
+  dark(k: number): void;
+  /** Cabezas de los enemigos vivos cercanos (visores en el apagón). */
+  heads(): THREE.Vector3[];
+  /** Altura de los pies y si va agachado o deslizándose (láseres). */
+  stance(): { feetY: number; crouched: boolean };
+  /** Destruye un enemigo (torreta hackeada). */
+  destroy(h: unknown): void;
+  /** Ventaja del proxy activa (null = ninguna). */
+  buff(b: ProxyBuff | null): void;
 }
 
-type Panel = { m: THREE.Mesh; id: "safe" | "risky" | "contract" };
+type Panel = { m: THREE.Mesh; id: "safe" | "risky" | "contract" | ProxyBuff };
 
 export class ShaftEvents {
   ev: ShaftEventDef | null = null;
@@ -61,13 +89,20 @@ export class ShaftEvents {
   private contract: { kills: number; t: number; over: boolean; won: boolean; mobs: unknown[] } | null = null;
   private echo = { whisper: 0, n: 0, glitch: 0 };
   private rewarded = false;
+  private sentry: { phase: number; t: number; mobs: unknown[]; hack: { h: unknown; t: number } | null; over: boolean } | null = null;
+  private strips: { m: THREE.Mesh; s0: number; s1: number; on: boolean }[] = []; private stripGeo: { door: THREE.Vector3; dir: THREE.Vector3; perp: THREE.Vector3; W: number } | null = null;
+  private lasers: { m: THREE.Mesh; base: number; amp: number; w: number; ph: number; y: number; s: number }[] = []; private laserCd = 0;
+  private visors: THREE.Sprite[] = []; private darkK = 0;
+  /** Ventaja del proxy: dura entre plantas hasta la siguiente de salida. */ proxy: ProxyBuff | null = null;
   /** Texto del aviso de interacción (clave i18n) cuando estás junto a un panel. */ prompt: string | null = null;
+  promptP: Record<string, string | number> | undefined;
   constructor(scene: THREE.Scene, private hooks: ShaftEvHooks) { scene.add(this.group); }
 
   /** Llega la cabina a la planta: monta lo propio del evento. */
   begin(ev: ShaftEventDef, floor: number) {
     this.end();
     this.ev = ev; this.floor = floor; this.t = 0;
+    if (this.proxy && canExit(floor)) { this.proxy = null; this.hooks.buff(null); this.hooks.say("sh.proxyOff"); }
     const room = this.hooks.room(); if (!room) return;
     const c = room.center, H = this.hooks;
     const door = H.cabin(2.1, 0, 0); door.y = 0;
@@ -110,8 +145,58 @@ export class ShaftEvents {
       H.say("sh.contractOffer", { n: SHAFT_EV.contractKills, s: SHAFT_EV.contractTime });
     } else if (ev.id === "cabinBreach") {
       this.breachDone = false; H.hatch(true);
+    } else if (ev.id === "longHall") {
+      // Tiradores al fondo, repartidos a lo ancho; el resto (la mitad de la oleada) va por la sala como siempre
+      const ext = this.extent(room, dir), wide = this.extent(room, perp);
+      for (let i = 0; i < SHAFT_EV.longHallSnipers; i++) H.spawn("sniper", c.clone().addScaledVector(dir, ext - 1.5).addScaledVector(perp, (i - (SHAFT_EV.longHallSnipers - 1) / 2) * Math.min(4, wide / 2)));
+      H.say("sh.longHall");
+    } else if (ev.id === "sentryWake") {
+      this.sentry = { phase: -1, t: 0, mobs: [], hack: null, over: false };
+      this.nextSentryPhase();
+    } else if (ev.id === "burningCache") {
+      // El suelo en franjas de lado a lado; se encienden en ola (aviso naranja y luego fuego)
+      const ext = this.extent(room, dir), W = this.extent(room, perp) * 2, n = SHAFT_EV.fireStrips;
+      const sNear = c.distanceTo(door) - ext, len = (ext * 2) / n;
+      this.stripGeo = { door, dir, perp, W };
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.94, W - 0.4), new THREE.MeshBasicMaterial({ color: 0xff6a1e, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+        const s0 = sNear + i * len; m.rotation.set(-Math.PI / 2, 0, Math.atan2(-dir.z, dir.x));
+        m.position.copy(door.clone().addScaledVector(dir, s0 + len / 2)).setY(0.04); m.renderOrder = 4;
+        this.group.add(m); this.strips.push({ m, s0, s1: s0 + len, on: false });
+      }
+      H.say("sh.fire");
+    } else if (ev.id === "laserGrid") {
+      const ext = this.extent(room, dir), W = this.extent(room, perp) * 2, sNear = c.distanceTo(door) - ext;
+      this.stripGeo = { door, dir, perp, W };
+      this.handles.push(H.weapon(c.clone().addScaledVector(dir, ext - 1.6).setY(0.6), floor >= 8 ? "epica" : "rara"));
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false });
+      for (let i = 0; i < SHAFT_EV.lasers; i++) {
+        const y = i % 2 ? SHAFT_EV.laserHigh : SHAFT_EV.laserLow;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, W - 0.3), mat.clone());
+        m.rotation.y = Math.atan2(-dir.z, dir.x);
+        const base = sNear + ((i + 1) / (SHAFT_EV.lasers + 1)) * ext * 2;
+        this.group.add(m); this.lasers.push({ m, base, amp: Math.min(3, ext / SHAFT_EV.lasers), w: 0.7 + i * 0.23, ph: i * 1.7, y, s: base });
+      }
+      H.say("sh.lasers");
+    } else if (ev.id === "blackout") {
+      H.say("sh.blackout");
+    } else if (ev.id === "proxyDeal") {
+      const cost = this.proxyCost();
+      this.panel("dmg", 0xff4a3a, -1.4); this.panel("regen", 0x5ce08a, 0); this.panel("speed", 0x4aa8ff, 1.4);
+      H.say("sh.proxy", { c: cost });
     }
   }
+  /** Media medida de la sala en la dirección `d` (horizontal). */
+  private extent(room: { w: number; d: number }, d: THREE.Vector3) { return Math.abs(d.x) * room.w / 2 + Math.abs(d.z) * room.d / 2; }
+  private proxyCost() { return SHAFT_EV.proxyCost + SHAFT_EV.proxyCostPerFloor * this.floor; }
+  private nextSentryPhase() {
+    const s = this.sentry!; s.phase++; s.t = 0;
+    if (s.phase >= SHAFT_EV.sentryPhases.length) { s.over = true; return; }
+    for (let i = 0; i < SHAFT_EV.sentryPhases[s.phase]; i++) s.mobs.push(this.hooks.spawn("turret", this.roomPoint()));
+    this.hooks.say(s.phase === 0 ? "sh.sentry" : "sh.sentryPhase", { n: s.phase + 1, of: SHAFT_EV.sentryPhases.length });
+  }
+  /** Ponerse sobre una franja o tocar un láser: posición del jugador a lo largo de la sala y a lo ancho. */
+  private along(p: THREE.Vector3) { const g = this.stripGeo!, r = p.clone().sub(g.door); return { s: r.dot(g.dir), lat: Math.abs(r.dot(g.perp)) }; }
 
   /** Panel holográfico justo fuera de las puertas (lado `side` en z local). */
   private panel(id: Panel["id"], color: number, side: number) {
@@ -132,7 +217,7 @@ export class ShaftEvents {
 
 
   update(dt: number, player: THREE.Vector3, interact: boolean, inside: boolean, doorsOpen: boolean) {
-    const ev = this.ev; this.prompt = null; if (!ev) return;
+    const ev = this.ev; this.prompt = null; this.promptP = undefined; if (!ev) return;
     this.t += dt; const H = this.hooks;
     // Enemigos que van saliendo poco a poco (dos puertas, contrato)
     if (this.toSpawn.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = 0.45; const m = H.spawn(this.toSpawn.shift()!, this.roomPoint()); this.contract?.mobs.push(m); } }
@@ -184,13 +269,75 @@ export class ShaftEvents {
         if (!this.picked && this.handles[0] && H.taken(this.handles[0])) { this.picked = true; H.say("sh.echoFound"); }
         break;
       }
-      case "twoDoors": case "flashContract": {
-        for (const p of this.panels) {
-          (p.m.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(this.t * 4) * 0.2;
-          if (this.choice || p.m.position.distanceTo(player.clone().setY(1.25)) > 1.7) continue;
-          this.prompt = `sh.pick.${p.id}`;
-          if (interact) this.choose(p.id);
+      case "longHall": break;
+      case "sentryWake": {
+        const s = this.sentry; if (!s) break;
+        s.t += dt;
+        const live = s.mobs.filter((m) => H.alive(m));
+        if (!s.over && (live.length === 0 || s.t > SHAFT_EV.sentryPhaseTime)) this.nextSentryPhase();
+        // Hackear una torreta: E cerca de ella y quedarse al lado 1,5 s
+        if (s.hack) {
+          const d = s.hack.h as { center?: THREE.Vector3 }, at = this.posOf(d);
+          if (!H.alive(s.hack.h) || !at || at.distanceTo(player) > SHAFT_EV.hackRange + 0.4) s.hack = null;
+          else { s.hack.t += dt; this.prompt = "sh.hacking"; this.promptP = { p: Math.min(100, Math.round((s.hack.t / SHAFT_EV.hackTime) * 100)) }; if (s.hack.t >= SHAFT_EV.hackTime) { H.destroy(s.hack.h); s.hack = null; H.say("sh.hacked"); } }
+        } else {
+          const near = live.find((m) => { const at = this.posOf(m); return !!at && at.distanceTo(player) < SHAFT_EV.hackRange; });
+          if (near) { this.prompt = "sh.hack"; if (interact) s.hack = { h: near, t: 0 }; }
         }
+        break;
+      }
+      case "burningCache": {
+        if (!this.stripGeo) break;
+        const { s, lat } = this.along(player); let burning = false;
+        this.strips.forEach((st, i) => {
+          const k = (((this.t - i * SHAFT_EV.fireOffset) % SHAFT_EV.firePeriod) + SHAFT_EV.firePeriod) % SHAFT_EV.firePeriod;
+          const warn = k < SHAFT_EV.fireWarn, on = !warn && k < SHAFT_EV.fireWarn + SHAFT_EV.fireBurn;
+          const mat = st.m.material as THREE.MeshBasicMaterial;
+          mat.opacity = warn ? 0.12 + 0.18 * Math.abs(Math.sin(k * 9)) : on ? 0.55 + Math.random() * 0.15 : 0;
+          mat.color.set(on ? 0xff4a14 : 0xffa040); st.on = on;
+          if (on && !inside && s >= st.s0 && s < st.s1 && lat < this.stripGeo!.W / 2) burning = true;
+        });
+        if (burning) H.hurt(SHAFT_EV.fireDps * dt);
+        break;
+      }
+      case "laserGrid": {
+        if (!this.stripGeo) break;
+        const g = this.stripGeo, me = this.along(player), st = H.stance();
+        this.laserCd = Math.max(0, this.laserCd - dt);
+        for (const l of this.lasers) {
+          l.s = l.base + Math.sin(this.t * l.w + l.ph) * l.amp;
+          l.m.position.copy(g.door.clone().addScaledVector(g.dir, l.s)).setY(l.y);
+          const hit = Math.abs(me.s - l.s) < 0.3 && me.lat < g.W / 2 - 0.15 && (l.y < 1 ? st.feetY < l.y + 0.05 : !st.crouched);
+          if (hit && this.laserCd <= 0 && !inside) { this.laserCd = SHAFT_EV.laserCd; H.hurt(SHAFT_EV.laserDmg); }
+        }
+        if (!this.picked && this.handles[0] && H.taken(this.handles[0])) { this.picked = true; H.say("sh.prizeTaken"); }
+        break;
+      }
+      case "blackout": {
+        this.darkK = Math.min(1, this.darkK + dt * 1.5); H.dark(this.darkK);
+        // Visores: un punto rojo en la cabeza de cada enemigo (se ven en la oscuridad; la linterna y el láser ayudan)
+        const heads = H.heads();
+        while (this.visors.length < heads.length) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff3030, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })); sp.scale.setScalar(0.22); this.group.add(sp); this.visors.push(sp); }
+        this.visors.forEach((sp, i) => { sp.visible = i < heads.length; if (sp.visible) sp.position.copy(heads[i]); });
+        break;
+      }
+      case "proxyDeal": {
+        const p = this.nearPanel(player);
+        if (p) {
+          this.prompt = `sh.pick.${p.id}`; this.promptP = { c: this.proxyCost() };
+          if (interact) {
+            if (!H.spend(this.proxyCost())) { H.say("sh.noCredits", { c: this.proxyCost() }); break; } // (break: sale del case)
+            this.proxy = p.id as ProxyBuff; this.choice = p.id; H.buff(this.proxy);
+            for (const q of this.panels) q.m.visible = false;
+            H.say("sh.proxyOn", { e: `sh.buff.${p.id}` });
+          }
+        }
+        break;
+      }
+      case "twoDoors": case "flashContract": {
+        for (const p of this.panels) (p.m.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(this.t * 4) * 0.2;
+        const near = this.choice ? null : this.nearPanel(player);
+        if (near) { this.prompt = `sh.pick.${near.id}`; if (interact) this.choose(near.id); }
         const k = this.contract;
         if (k && !k.over) {
           k.t -= dt; k.kills = k.mobs.filter((m) => !H.alive(m)).length; // (cuenta cualquier baja: arma, granada, súper…)
@@ -221,6 +368,15 @@ export class ShaftEvents {
     this.hooks.bonus(credits); this.hooks.loot(player.clone().setY(1), loot); this.hooks.say("sh.bonus", { c: credits });
   }
 
+  /** Panel visible más cercano (a menos de 1,7 m en horizontal). */
+  private nearPanel(player: THREE.Vector3) {
+    let best: Panel | null = null, bd = 1.7;
+    for (const p of this.panels) { if (!p.m.visible) continue; const d = Math.hypot(p.m.position.x - player.x, p.m.position.z - player.z); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  /** Posición de un enemigo (asa con `group`). */
+  private posOf(h: unknown): THREE.Vector3 | null { const g = (h as { group?: THREE.Object3D }).group; return g ? g.position : null; }
+
   /** Punto al azar dentro de la sala del evento (lejos de las paredes). */
   private roomPoint() {
     const r = this.hooks.room()!; return r.center.clone().add(new THREE.Vector3((Math.random() - 0.5) * (r.w - 4), 0, (Math.random() - 0.5) * (r.d - 4)));
@@ -234,21 +390,34 @@ export class ShaftEvents {
       case "twoDoors": return !!this.choice && !this.toSpawn.length && H.living() === 0;
       case "flashContract": return !!this.contract?.over && !this.toSpawn.length && H.living() === 0;
       case "cabinBreach": return null; // (y además sin enemigos vivos: lo añade main)
+      case "laserGrid": return this.picked;
+      case "sentryWake": return !!this.sentry?.over && this.sentry.mobs.every((m) => !H.alive(m)) && H.living() === 0;
+      case "proxyDeal": return !!this.choice;
       default: return null;
     }
   }
   /** Línea extra del HUD (contrato en marcha). */
-  get hud(): string | null { const k = this.contract; return k && !k.over ? `${k.kills}/${SHAFT_EV.contractKills} · ⏱${Math.ceil(k.t)}` : null; }
+  get hud(): string | null {
+    const k = this.contract, s = this.sentry;
+    if (k && !k.over) return `${k.kills}/${SHAFT_EV.contractKills} · ⏱${Math.ceil(k.t)}`;
+    if (s && !s.over) return `⌖ ${s.phase + 1}/${SHAFT_EV.sentryPhases.length}`;
+    return null;
+  }
 
   /** Se cierran las puertas o acaba la partida: quita lo del evento. */
   end() {
     if (this.ev?.id === "simEcho") this.hooks.glitch(0);
     if (this.ev?.id === "cabinBreach") this.hooks.hatch(false);
+    if (this.ev?.id === "blackout") this.hooks.dark(0);
     // (las armas que no se cogieron se quedan en la planta, que se desmonta al viajar; el armero se lleva las que sobran)
     if (this.ev?.id === "lostArmory" && !this.picked) for (const h of this.handles) this.hooks.discard(h);
-    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.LineSegments).isLineSegments) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.LineSegments).isLineSegments) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } else if ((o as THREE.Sprite).isSprite) (o as THREE.Sprite).material.dispose(); });
     this.group.clear();
     this.ev = null; this.handles = []; this.picked = false; this.gas = null; this.panels = []; this.choice = null;
+    this.sentry = null; this.strips = []; this.stripGeo = null; this.lasers = []; this.laserCd = 0; this.visors = []; this.darkK = 0;
     this.toSpawn = []; this.contract = null; this.echo = { whisper: 0, n: 0, glitch: 0 }; this.rewarded = false; this.prompt = null; this.breachDone = false;
   }
+
+  /** Partida nueva o fin de partida: sin ventaja del proxy. */
+  reset() { this.end(); if (this.proxy) { this.proxy = null; this.hooks.buff(null); } }
 }
