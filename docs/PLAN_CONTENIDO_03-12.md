@@ -2,7 +2,8 @@
 
 El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) queda fuera por ahora. Orden de trabajo: de lo más corto a lo más grande, para que haya algo jugable pronto.
 
-## 7. Galería de tiro con puntuación (S–M)
+## 7. ✅ Galería de tiro con puntuación (S–M), commit 8b06665
+- Hecha: puesto en el campo, 12 blancos abatibles (placa, rápida, blindada, rehén), cabeza doble, reacción, racha hasta ×3, récord en la partida y premio de créditos al batirlo. Récord único (no por arma): más simple; se puede ampliar.
 - En el campo de tiro: un puesto que lanza una ronda de 60 s con blancos que aparecen y se esconden (rápidos, con blindaje, rehenes que no hay que tocar).
 - Puntos por acierto, por cabeza y por tiempo de reacción, y multiplicador por racha. Récord por arma y premio pequeño de créditos al batirlo.
 - Reutiliza los blancos y el campo actuales; sin enemigos nuevos.
@@ -34,5 +35,12 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
 - Un clon con tu arma, tu equipamiento y tu súper que te caza mientras tú lo cazas a él.
 - **Idea del usuario (03/12):** una ciudad digital de mundo abierto. Opciones:
   - **A. Distrito de ciudad procedural (ELEGIDA):** unos 200 × 200 m de calles y edificios bajos con tejados accesibles (gancho), niebla digital que limita la vista a unos 80 m y terminales que revelan la posición del clon por pulsos. Gana quien abata al otro; hay extracción si vas perdiendo. Es asumible en el móvil.
+    - **Ambientación (pedida el 03/12): a lo Blade Runner**, con diseño propio:
+      - noche perpetua con lluvia y charcos que reflejan neones;
+      - rascacielos que se pierden en la niebla y carteles holográficos gigantes con anuncios inventados;
+      - vapor saliendo de rejillas, puestos callejeros con toldos y cables colgando;
+      - todo «digital»: glitches en los hologramas y la lluvia como partículas de datos;
+      - paleta: naranja de neón, cian y magenta sobre azul petróleo;
+      - sin luces reales nuevas: emisivos, niebla y reflejos falsos.
   - **B. Mundo abierto completo:** varios distritos con carga por zonas y tráfico de enemigos. Meses de trabajo y riesgo de rendimiento en el móvil.
   - **C. Dentro de las incursiones actuales:** el clon aparece en un mapa de la ProcNet. Es lo más barato, pero se pierde la idea de ciudad.
