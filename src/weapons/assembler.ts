@@ -592,10 +592,29 @@ export class WeaponAssembler {
       // centro_lente → punta paralela al cañón (si se sale del rango, al máximo)
       // (si no cabe en el rango de los alzadores, el punto de mira sube lo que haga falta —hasta 10 cm— para quedar en la
       // línea del alza; antes se ponían los dos al máximo y el punto quedaba centímetros por debajo de la línea de mira)
-      let [ar, af] = ironRisers(ironSet, railTop.y, railFront.y) ?? (() => {
-        const d = (railTop.y + ironSet.riser.min + ironSet.rear.h) - (railFront.y + ironSet.riser.min + ironSet.front.h);
+      const risers = (rt: THREE.Vector3, rf: THREE.Vector3): [number, number] => ironRisers(ironSet, rt.y, rf.y) ?? (() => {
+        const d = (rt.y + ironSet.riser.min + ironSet.rear.h) - (rf.y + ironSet.riser.min + ironSet.front.h);
         return d > 0 ? [ironSet.riser.min, Math.min(0.1, ironSet.riser.min + d)] : [Math.min(0.1, ironSet.riser.min - d), ironSet.riser.min];
       })();
+      let [ar, af] = risers(railTop, railFront);
+      // Punto de mira en un poste altísimo (03/12, escopeta x-p5-esc1: el anclaje del guardamanos ajeno caía sobre el
+      // cañón fino, muy por debajo del alza, y el poste crecía hasta 10 cm encima del apagallamas): se retrasa por el
+      // lomo hasta el punto más adelantado que esté lo bastante alto para que el poste quede corto, sin acercarse a
+      // menos de 18 cm del alza (radio de mira mínimo).
+      if (af - ironSet.riser.min > 0.03) {
+        group.updateMatrixWorld(true);
+        const need = railFront.y + (af - ironSet.riser.min) - 0.02;
+        // (rayo vertical desde arriba: las piezas de pocos polígonos no tienen vértices a mitad de tramo y el lomo «no estaba»)
+        const solids: THREE.Object3D[] = parts.filter((p) => !["magazine", "muzzle", "scope", "accessory", "device", "charging"].includes(p.role)).map((p) => p.object);
+        const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+        const topAt = (x: number) => { let top = -Infinity; for (const z of [0, -0.006, 0.006]) { ray.set(new THREE.Vector3(x, 1, z), down); const h = ray.intersectObjects(solids, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        // (si ningún punto llega, el más adelantado de lo más alto del tramo: el final del guardamanos, no el cañón)
+        const samples: [number, number][] = [];
+        for (let x = railFront.x - 0.01; x > railTop.x + 0.18; x -= 0.01) samples.push([x, topAt(x)]);
+        const hi = Math.max(...samples.map((q) => q[1]));
+        const pick = samples.find((q) => q[1] >= need) ?? samples.find((q) => q[1] >= hi - 0.006);
+        if (pick && pick[1] > railFront.y + 0.01) { railFront = new THREE.Vector3(pick[0], pick[1], 0); [ar, af] = risers(railTop, railFront); }
+      }
       // Si el cajón, la culata o una tapa asoman por encima de la línea de mira en el tramo que va del ojo a la boca, al
       // apuntar tapan la vista (nota del usuario: la tapa del cajón de la 799A ocupaba media pantalla): se suben los dos
       // alzadores lo mismo (la línea sigue paralela al cañón) hasta dejar la línea 4 mm por encima de lo más alto de esa
