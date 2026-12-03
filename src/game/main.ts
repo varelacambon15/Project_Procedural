@@ -76,6 +76,7 @@ import { platformStorage } from "./storage";
 import { preloadEnemyModels } from "./enemymodels";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
+import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
 
 const ASSETS = "./weapons/";
 /** Con menos créditos que esto al entrar al hall, el asistente comenta que toca practicar en el campo de tiro. */
@@ -525,7 +526,7 @@ async function boot() {
     feet: () => player.pos.clone(),
     lunge: (dir, dist, time) => player.lunge(dir, dist, time),
     launch: (vy) => { player.vel.y = vy; player.onGround = false; },
-    refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
+    refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
     boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },
     moveDir: () => { const v = player.vel.clone().setY(0); return v.length() > 0.5 ? v.normalize() : null; },
@@ -604,8 +605,8 @@ async function boot() {
         for (const id of lights) found.set(id, "light");
         for (const m of MODULES) found.set(m.id, "light");
         for (const d of gen.kit.options("Device", "any")) if (!lights.has(d.id)) found.set(d.id, "device");
-        // Piezas propias bajo el cañón (bípode 77b)
-        for (const a of ACCESSORIES) if (a.kind === "device") found.set(a.id, "device");
+        // Piezas propias bajo el cañón (bípode 77b) y lanzadores bajo el cañón (93, módulos legendarios)
+        for (const a of ACCESSORIES) if (a.kind === "device") found.set(a.id, "device"); else if (a.ubgl) found.set(a.id, "light");
         let n = 0;
         for (const [id, kind] of found) { if (id.startsWith("iron:")) continue; if (!inv.bank.some((b) => b.id === id)) { inv.bank.push(newAcc(kind, id)); n++; } }
         toast(t("set.dev.accDone", { n }));
@@ -1005,6 +1006,17 @@ async function boot() {
     const ammo = $("ammo");
     ammo.innerHTML = it && s ? (gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${s.stats.cargador}</small>`) : "";
     ammo.classList.toggle("low", !!it && !!s && it.ammo <= Math.ceil(s.stats.cargador * 0.25));
+    // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
+    const ubgl = s ? ubglOf(s) : null, ust = ubgl && s ? ubglState(s) : null, uel = $("ubglammo");
+    if (ubgl && ust) {
+      uel.hidden = false;
+      uel.textContent = gun.ubglReloading ? `${t("ui.ubglShort")} ${t("ui.reloading")}` : `${t("ui.ubglShort")} ${ust.loaded} / ${ust.reserve}`;
+      uel.classList.toggle("on", gun.ubglOn);
+      uel.classList.toggle("reloading", gun.ubglReloading);
+    } else { uel.hidden = true; uel.classList.remove("on", "reloading"); }
+    // Marca de alza sencilla al apuntar con el lanzador activo
+    const mark = $("ubglmark");
+    mark.hidden = !(gun.ubglOn && gun.aimT > 0.6 && state === "play");
     $("hint").innerHTML = t(input.device === "pad" ? "hint.pad" : "hint.kbm");
     document.body.classList.toggle("pad", input.device === "pad");
     const moving = Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5);
@@ -1737,6 +1749,13 @@ async function boot() {
     if (Math.random() < 0.2) { dropNade(makeGrenade(Math.floor(Math.random() * 1e9), undefined, rarity as GrenadeRarity), at); return; }
     if (Math.random() < 0.15) { dropArmor(makeArmor(Math.floor(Math.random() * 1e9), undefined, rarity as ArmorRarity), at); return; } // (a veces, una pieza de armadura)
     // Los módulos internos van directos al banco de accesorios (no tienen modelo 3D que soltar al suelo).
+    // 93: el botín legendario puede traer un lanzador bajo el cañón (recompensa legendaria, como en el diseño).
+    if (rarity === "legendaria" && Math.random() < 0.15) {
+      const u = ACCESSORIES.filter((a) => a.ubgl);
+      const a = u[Math.floor(Math.random() * u.length)];
+      inv.bank.push(newAcc("light", a.id));
+      toast(t("ui.lootAcc", { n: accName(a.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
+    }
     if (Math.random() < 0.1) {
       const m = MODULES[Math.floor(Math.random() * MODULES.length)];
       inv.bank.push(newAcc("light", m.id));
@@ -1952,7 +1971,11 @@ async function boot() {
       }
       player.update(dt, f, gun.aimT > 0.5, (1 - gun.aimT * (1 - 1 / Math.max(1.5, gun.zoom))) * (1 + (settings.adsSens - 1) * gun.aimT));
       moveSounds(dt);
-      if (f.light) { const on = gun.toggleDevice(); if (on !== null) toast(t(on ? "ui.lightOn" : "ui.lightOff")); }
+      if (f.light) {
+        const ubgl = ubglOf(gun.item?.spec);
+        const on = gun.toggleDevice();
+        if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
+      }
       gun.update(dt, { kick: f.kick && !sfx.casting, fire: f.fire && !sfx.casting, aim: f.aim && !sfx.casting, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;

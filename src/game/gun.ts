@@ -11,6 +11,7 @@ import { isLight, lightKind } from "../weapons/lights";
 const FIT_ENABLED = false;
 import { EffectRunner, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
+import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, reloadUbgl, shotgunPelletDamage, ubglEmpty, ubglOf, ubglState } from "./ubgl";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
@@ -98,6 +99,15 @@ export class Gun {
   /** Linterna y láser del accesorio (se encienden con T / cruceta arriba). Sin luces nuevas: cono y haz emisivos. */
   deviceOn = false; private strobe = false; private strobeT = 0;
   private devFx: { kind: "light" | "laser" | "both"; root: THREE.Group; cone: THREE.Mesh | null; lens: THREE.Mesh; beam: THREE.Mesh | null; dot: THREE.Mesh | null; laserCol: number; lampCol: number } | null = null;
+  // ---------- Lanzador bajo el cañón (93) ----------
+  /** Activo: dispara el lanzador en vez del arma. Se alterna con la acción de módulo (T) y vuelve solo al agotarse. */
+  ubglOn = false;
+  /** Recarga propia del lanzador (no toca la del arma). */
+  private ubglReloadT = 0; private ubglReloadDur = 1;
+  /** Pivotes del lanzador para animar su recarga (`mov_tubo`, `mov_corredera`, `mov_nucleo`). */
+  private ubglPivots: { o: THREE.Object3D; rot: THREE.Euler; pos: THREE.Vector3 }[] = [];
+  /** Proyectiles del lanzador (granada en parábola y bola de plasma que rebota); el masterkey es instantáneo. */
+  private ubglShots: { mesh: THREE.Mesh; vel: THREE.Vector3; t: number; bounces: number; kind: "grenade" | "plasma" }[] = [];
   private mag: AssembledPart | null = null;
   private cache = new Map<number, Promise<AssembledWeapon>>();
   item: Item | null = null;
@@ -246,8 +256,26 @@ export class Gun {
   /** Progreso del golpe en curso (0 = ninguno), mano que golpea, golpe fuerte (al esprintar), golpe ya resuelto. */
   /** ¿Lleva el arma linterna o láser? */
   get hasDevice() { return !!this.devFx; }
-  /** Enciende o apaga la linterna/láser; devuelve el estado nuevo (null si el arma no lleva ninguno). */
-  toggleDevice(): boolean | null { if (!this.devFx) return null; this.deviceOn = !this.deviceOn; this.applyDevice(); return this.deviceOn; }
+  /** Lanzador bajo el cañón montado (o null). */
+  get ubglMounted() { return ubglOf(this.item?.spec); }
+  /**
+   * Acción de módulo (T): con lanzador montado alterna entre el arma y el lanzador; si no, enciende o apaga la
+   * linterna/láser. Devuelve el estado nuevo (null si no hay ninguno de los dos).
+   */
+  toggleDevice(): boolean | null {
+    if (this.ubglMounted) {
+      if (!this.ubglOn) {
+        // Sin carga ni reserva no se activa (el HUD sigue mostrando el lanzador vacío)
+        const st = ubglState(this.item!.spec);
+        if (st && st.loaded <= 0 && st.reserve <= 0) return false;
+      }
+      this.ubglOn = !this.ubglOn; this.ubglReloadT = 0;
+      this.deviceOn = false; this.applyDevice();
+      return this.ubglOn;
+    }
+    if (!this.devFx) return null;
+    this.deviceOn = !this.deviceOn; this.applyDevice(); return this.deviceOn;
+  }
   private applyDevice() {
     const d = this.devFx; if (!d) return;
     const on = this.deviceOn;
@@ -405,6 +433,8 @@ export class Gun {
 
   get spec() { return this.item?.spec ?? null; }
   get reloading() { return this.reloadT > 0; }
+  /** Recargando el lanzador bajo el cañón (93). */
+  get ubglReloading() { return this.ubglReloadT > 0; }
   /** (02/12) Plano cercano de la cámara del arma: al apuntar con miras de hierro sube a 12 cm y deja de dibujarse el
    *  alza, que queda a ~9,5 cm de la cámara y tapaba el blanco (anillos y alzas gruesas: en 1 de cada 5 armas, más del 60 %
    *  del centro). El punto de mira, más lejos, sigue visible; como el desenfoque del alza en un tirador real. */
@@ -510,6 +540,14 @@ export class Gun {
     this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
     this.moving = {};
     for (const role of ["slide", "pump", "charging"] as MovingPart[]) { const part = m.parts.find((p) => p.role === role); if (part) this.moving[role] = part; }
+    // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
+    this.ubglOn = false; this.ubglReloadT = 0; this.ubglPivots = [];
+    for (const p of this.ubglShots) this.scene.remove(p.mesh);
+    this.ubglShots = [];
+    for (const n of ["mov_tubo", "mov_corredera", "mov_nucleo"]) {
+      const o = m.group.getObjectByName(n);
+      if (o) this.ubglPivots.push({ o, rot: o.rotation.clone(), pos: o.position.clone() });
+    }
     // Escopeta de dos cañones: los cañones (y su guardamanos, banda y boca) giran sobre la bisagra del cajón
     this.breakParts = [];
     if (item.spec.archetype === "double") {
@@ -653,6 +691,8 @@ export class Gun {
   }
 
   startReload() {
+    // 93: con el lanzador activo, la recarga es la suya (mano de apoyo al lanzador, sin tocar el cargador del arma)
+    if (this.ubglOn) { this.startUbglReload(); return; }
     const s = this.spec; if (!s || !this.item || this.reloadT > 0 || this.item.ammo >= s.stats.cargador || this.equipT > 0) return;
     // (tarea 13: tiempos por clase en gunfeel.ts; la de vacío dura algo más: hay que soltar la corredera o el cerrojo)
     let time = reloadTime(s.type, s.stats.manejo, this.item.ammo === 0);
@@ -714,6 +754,136 @@ export class Gun {
     if (!this.reloadSnd) this.sfx("reload");
   }
 
+  /** Recarga del lanzador (93): mano de apoyo al lanzador, pose simple de ida y vuelta. */
+  private startUbglReload() {
+    const s = this.spec; if (!s || this.ubglReloadT > 0 || this.equipT > 0) return;
+    const u = ubglOf(s), st = ubglState(s);
+    if (!u || !st || st.loaded >= u.def.mag || st.reserve <= 0) return;
+    this.ubglReloadDur = (u.def.kind === "shotgun" ? 0.85 : 1.15) * Math.max(0.5, 1 - this.perks.reload);
+    this.ubglReloadT = this.ubglReloadDur;
+    this.burstLeft = 0; this.sfx("reload");
+  }
+
+  /** ¿El lanzador montado está activo y con algo que disparar? (si no, manda el arma) */
+  private ubglActive(): boolean {
+    const s = this.spec;
+    return this.ubglOn && !!s && !!ubglOf(s) && !ubglEmpty(s);
+  }
+
+  /** Pivotes del lanzador: `open` 0..1 abre la recámara (granada) o mueve la corredera (escopeta auxiliar). */
+  private poseUbgl(open: number) {
+    for (const p of this.ubglPivots) {
+      if (p.o.name === "mov_tubo") p.o.rotation.z = p.rot.z - 0.61 * open;
+      else if (p.o.name === "mov_corredera") p.o.position.x = p.pos.x - 0.06 * open;
+      else if (p.o.name === "mov_nucleo") p.o.rotation.z = p.rot.z + open * Math.PI;
+    }
+  }
+
+  /** Disparo del lanzador: granada en parábola, 8 perdigones o bola de plasma que rebota. */
+  private fireUbgl() {
+    const s = this.spec, it = this.item; if (!s || !it) return;
+    const u = ubglOf(s), st = ubglState(s); if (!u || !st) return;
+    if (st.loaded <= 0) { this.sfx("empty"); this.startUbglReload(); return; }
+    if (!ubglFire(s)) return;
+    this.trigT = 1; this.onTrigT = 0.2;
+    this.crossKick = Math.min(1.8, this.crossKick + 0.5);
+    this.cooldown = 60 / (u.def.kind === "shotgun" ? 90 : 55);
+    this.shotCount++; this.hooks.onShot?.();
+    this.anim.shot(0.45);
+    this.recoil += 0.7; this.recoilYaw += (Math.random() - 0.5) * 0.4;
+    if (u.def.kind === "shotgun") this.sfx("shot", "shotgun"); else this.sfx("boom");
+    const origin = this.camera.getWorldPosition(new THREE.Vector3());
+    const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
+    const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(q).normalize();
+    if (u.def.kind === "shotgun") {
+      const dmg = shotgunPelletDamage(s.level);
+      const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
+      for (let p = 0; p < UBGL_PELLETS; p++) {
+        const a = THREE.MathUtils.degToRad(3.2) * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
+        const d = new THREE.Vector3(Math.tan(a) * Math.cos(th), Math.tan(a) * Math.sin(th), -1).normalize().applyQuaternion(q);
+        this.ray.set(origin, d); this.ray.far = 60;
+        const hits = this.ray.intersectObjects(targets, false);
+        let end = origin.clone().addScaledVector(d, 60);
+        for (const hit of hits) {
+          const dummy = hit.object.userData.dummy as Dummy | undefined;
+          if (dummy ? dummy.intangible : (hit.object.userData.noBlock as boolean | undefined)) continue;
+          end = hit.point;
+          if (!dummy) { (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point); this.decal(hit); }
+          else this.applyHit(dummy, hit.object.userData.zone as Zone, hit.point, dmg, "explosive", (hit.object.userData.zone as Zone) === "head", p === 0);
+          break;
+        }
+        this.tracer(muzzle, end, "#e9dcc0");
+      }
+    } else {
+      this.spawnUbglShot(u.def.kind, muzzle, dir);
+      (this.flash.material as THREE.MeshBasicMaterial).opacity = 0.9; this.flashLight.intensity = 3;
+    }
+    if (ubglEmpty(s)) this.ubglOn = false; // sin carga ni reserva: vuelve sola al arma
+  }
+
+  /** Proyectil del lanzador: granada con caída o bola de plasma lenta que rebota (2 rebotes, mecha 3 s). */
+  private spawnUbglShot(kind: "grenade" | "plasma", from: THREE.Vector3, dir: THREE.Vector3) {
+    const plasma = kind === "plasma";
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(plasma ? 0.035 : 0.03, 10, 8), new THREE.MeshBasicMaterial({ color: plasma ? 0x36e0ff : 0xc8b070, toneMapped: false }));
+    mesh.position.copy(from); this.scene.add(mesh);
+    const vel = plasma
+      ? dir.clone().normalize().multiplyScalar(UBGL_PLASMA.speed)
+      : dir.clone().normalize().multiplyScalar(22).add(new THREE.Vector3(0, 2.5, 0));
+    this.ubglShots.push({ mesh, vel, t: plasma ? UBGL_PLASMA.fuse : 3, bounces: plasma ? UBGL_PLASMA.bounces : 0, kind });
+  }
+
+  /** Recarga y proyectiles del lanzador (93); también devuelve el arma si el lanzador se queda seco. */
+  private updateUbgl(dt: number) {
+    const s = this.spec;
+    if (this.ubglReloadT > 0) {
+      this.ubglReloadT = Math.max(0, this.ubglReloadT - dt);
+      const f = 1 - this.ubglReloadT / this.ubglReloadDur;
+      this.poseUbgl(tri(f, 0, 1));
+      if (this.ubglReloadT <= 0 && s) reloadUbgl(s);
+    } else this.poseUbgl(0);
+    if (this.ubglOn && s && ubglEmpty(s)) this.ubglOn = false;
+    // Proyectiles: avanzan, chocan con enemigos, paredes o suelo; el plasma rebota antes de estallar
+    for (const p of [...this.ubglShots]) {
+      p.t -= dt;
+      const prev = p.mesh.position.clone(), next = prev.clone();
+      if (p.kind === "grenade") p.vel.y -= 14 * dt;
+      next.addScaledVector(p.vel, dt);
+      let boom = false;
+      for (const d of this.hooks.dummies()) {
+        if (!d.alive) continue;
+        const rad = 0.55 * (d.kind.scale ?? 1);
+        if (d.center.distanceTo(prev) < rad || d.center.distanceTo(next) < rad) { boom = true; break; }
+      }
+      if (!boom && next.y <= 0.05) {
+        if (p.kind === "grenade") boom = true;
+        else if (p.bounces > 0) {
+          p.bounces--; p.vel.y = Math.abs(p.vel.y) * 0.55; p.vel.x *= 0.82; p.vel.z *= 0.82;
+          next.y = 0.06;
+        } else boom = true;
+      }
+      if (!boom) {
+        const seg = next.clone().sub(prev), len = seg.length();
+        if (len > 1e-5) {
+          this.ray.set(prev, seg.clone().normalize()); this.ray.far = len;
+          const hit = this.ray.intersectObjects(this.world, true)[0];
+          if (hit) {
+            const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : seg.clone().normalize().negate();
+            if (p.kind === "plasma" && p.bounces > 0) {
+              p.bounces--; p.vel.reflect(n).multiplyScalar(0.85); next.copy(hit.point).addScaledVector(n, 0.04);
+            } else { next.copy(hit.point); boom = true; }
+          }
+        }
+      }
+      p.mesh.position.copy(next);
+      if (boom || p.t <= 0) {
+        this.scene.remove(p.mesh); this.ubglShots.splice(this.ubglShots.indexOf(p), 1);
+        if (p.kind === "plasma") this.explode(next, UBGL_PLASMA.damage, "explosive", undefined, 0x36e0ff, false, UBGL_PLASMA.radius);
+        else this.explode(next, UBGL_GRENADE.damage, "explosive", undefined, 0xffb060, false, UBGL_GRENADE.radius);
+      }
+    }
+  }
+
   update(dt: number, c: Control) {
     const s = this.spec, it = this.item;
     this.cooldown -= dt; this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
@@ -734,7 +904,7 @@ export class Gun {
     // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope)
     for (const pl of this.pulls) { pl.t -= dt; for (const d of this.hooks.dummies()) { if (!d.alive) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, 6 * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
-    const busy = this.equipT > 0 || this.reloadT > 0 || c.sprinting || this.pending !== null || this.overheatT > 0;
+    const busy = this.equipT > 0 || this.reloadT > 0 || this.ubglReloadT > 0 || c.sprinting || this.pending !== null || this.overheatT > 0;
     const canAim = !!s && !c.sprinting && this.reloadT <= 0;
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
     const adsSpeed = adsRate(adsTime(s?.type ?? "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
@@ -746,18 +916,27 @@ export class Gun {
 
     // Disparo según el modo
     if (s && it && !busy) {
-      const mode = this.fx?.autoFire() ? "auto" : effectiveFireMode(s); // modo furia: automático un rato
-      const burstRate = s.stats.cadencia * 1.6 * (this.fx?.burstRate() ?? 1);
       const pressed = c.fire && !this.triggerHeld;
-      if (this.burstLeft > 0) {
-        this.burstTimer -= dt;
-        if (this.burstTimer <= 0 && it.ammo > 0) { this.fire(c.moving); this.burstLeft--; this.burstTimer = 60 / burstRate; if (!this.burstLeft) this.cooldown = 0.28; }
-        if (it.ammo <= 0) this.burstLeft = 0;
-      } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire : pressed)) {
-        if (it.ammo > 0) {
-          if (mode === "burst") { this.burstLeft = (effectiveBurst(s) || 3) - 1; this.burstTimer = 60 / burstRate; }
-          this.fire(c.moving);
-        } else if (pressed) { this.sfx("empty", s?.type); this.startReload(); }
+      // 93: con el lanzador activo, dispara él (un tiro por pulsación); si está vacío, recarga o vuelve al arma
+      if (this.ubglActive()) {
+        if (this.cooldown <= 0 && pressed) {
+          const st = ubglState(s);
+          if (st && st.loaded > 0) this.fireUbgl();
+          else if (st && st.reserve > 0) { this.sfx("empty"); this.startUbglReload(); }
+        }
+      } else {
+        const mode = this.fx?.autoFire() ? "auto" : effectiveFireMode(s); // modo furia: automático un rato
+        const burstRate = s.stats.cadencia * 1.6 * (this.fx?.burstRate() ?? 1);
+        if (this.burstLeft > 0) {
+          this.burstTimer -= dt;
+          if (this.burstTimer <= 0 && it.ammo > 0) { this.fire(c.moving); this.burstLeft--; this.burstTimer = 60 / burstRate; if (!this.burstLeft) this.cooldown = 0.28; }
+          if (it.ammo <= 0) this.burstLeft = 0;
+        } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire : pressed)) {
+          if (it.ammo > 0) {
+            if (mode === "burst") { this.burstLeft = (effectiveBurst(s) || 3) - 1; this.burstTimer = 60 / burstRate; }
+            this.fire(c.moving);
+          } else if (pressed) { this.sfx("empty", s?.type); this.startReload(); }
+        }
       }
     }
     if (!it && !this.pending) this.fistsInput(dt, c);
@@ -765,6 +944,7 @@ export class Gun {
     this.triggerHeld = c.fire;
     this.sprayT += dt; if (this.sprayT > 0.35) this.sprayIndex = 0;
     this.updateCasings(dt);
+    this.updateUbgl(dt);
 
     // Recuperación del retroceso
     const handling = s?.stats.manejo ?? 50;
@@ -1894,6 +2074,14 @@ export class Gun {
     } else if (this.cycleT > 0 && this.spec?.fireMode === "pump") {
       left = this.moving.pump ? sup.clone().add(pumpOff) : sup.clone().add(new THREE.Vector3(-0.08 * pumpCurve(1 - this.cycleT / this.cycleDur).pull, 0, 0));
     }
+    // 93: recarga del lanzador bajo el cañón: la mano de apoyo baja al lanzador y vuelve (pose simple, sin recorridos)
+    if (this.ubglReloadT > 0) {
+      const f = 1 - this.ubglReloadT / this.ubglReloadDur;
+      const rest = fin(h.support) ? h.support.clone() : h.grip.clone();
+      const at = rest.clone().add(new THREE.Vector3(0.02, -0.075, 0));
+      left = sup.clone().lerp(at, tri(f, 0, 1));
+      pathCurl = null; pathOrient = null; pathTarget = null;
+    }
     // Cerrojo: lo acciona la mano derecha (va a la manilla, a la derecha del cajón, tira atrás y vuelve); la izquierda sujeta
     // (cuatro tiempos: a la manilla, arriba, atrás, adelante, abajo y de vuelta a la empuñadura)
     const bc = this.cycleT > 0 && this.spec?.fireMode === "bolt" ? boltCurve(1 - this.cycleT / this.cycleDur) : null;
@@ -2359,16 +2547,21 @@ export class Gun {
     }
   }
   /** Explosión: destello, onda y daño a los enemigos cercanos (`fxOnly`: solo el efecto, p. ej. bombas enemigas). */
-  explode(at: THREE.Vector3, dmg: number, element: Element, except?: Dummy, color = 0xffb060, fxOnly = false) {
+  explode(at: THREE.Vector3, dmg: number, element: Element, except?: Dummy, color = 0xffb060, fxOnly = false, radius = 2.2) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false }));
     m.position.copy(at); this.scene.add(m); this.bursts.push({ mesh: m, t: 0.35 });
     // Onda de choque: anillo que se abre a ras de suelo
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); this.scene.add(ring); this.bursts.push({ mesh: ring, t: 0.35 });
+    ring.scale.setScalar(Math.max(1, radius / 2.2));
     this.sfx("boom");
     if (fxOnly) return;
-    for (const d of this.hooks.dummies()) if (d !== except && d.alive && d.center.distanceTo(at) < 2.2) {
-      this.applyHit(d, "body", d.center, dmg, element === "explosive" ? null : element, false, false);
+    for (const d of this.hooks.dummies()) {
+      const dist = d.center.distanceTo(at);
+      if (d === except || !d.alive || dist >= radius) continue;
+      // Con radio de granada (93) el daño cae hacia el borde; con el de siempre (2,2 m) es pleno, como antes
+      const k = radius > 2.2 ? Math.max(0.25, 1 - 0.75 * Math.max(0, (dist / radius - 0.3) / 0.7)) : 1;
+      this.applyHit(d, "body", d.center, dmg * k, element === "explosive" ? null : element, false, false);
       d.push(d.center.clone().sub(at).setY(0).normalize(), d.alive ? 0.35 : 1.1); // empuje corto (si muere, sale despedido)
     }
   }

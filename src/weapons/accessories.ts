@@ -3,9 +3,13 @@
 import * as THREE from "three";
 import type { Stats } from "./types";
 
-export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean }
+/** Munición propia de un lanzador bajo el cañón (93): cargador y reserva máxima. */
+export interface UbglDef { kind: "grenade" | "shotgun" | "plasma"; mag: number; reserve: number }
+export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef }
 
 // Unos accesorios son mejora pura; otros tienen un pequeño compromiso (las miras de aumento pesan algo más).
+/** Tipos que admiten lanzador bajo el cañón (armas largas: nunca pistolas ni revólveres). */
+export const UBGL_TYPES = ["rifle", "bullpup", "lmg", "smg", "shotgun", "sniper"];
 export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:suppressor-s", kind: "muzzle", mods: { precision: 3, alcance: 3 }, quiet: true },
   { id: "acc:suppressor-l", kind: "muzzle", mods: { precision: 5, alcance: 8, manejo: -3 }, quiet: true },
@@ -27,6 +31,11 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:choke-cyl", kind: "muzzle", mods: { precision: -4, alcance: 3 }, for: ["shotgun"], glb: "esc_choke_cilindro.glb", bore: 1.3 },
   { id: "acc:breach", kind: "muzzle", mods: { manejo: 6, precision: 1 }, for: ["shotgun"], glb: "esc_canon_brecha.glb", bore: 1.3 },
   { id: "acc:bipod-fold", kind: "device", mods: { precision: 6, alcance: 2, manejo: -5 }, for: ["lmg", "sniper", "rifle"], glb: "bipode_plegable.glb", deploy: true },
+  // Lanzadores bajo el cañón (93): módulos legendarios con munición propia. Van en la ranura Módulo (zona `light`)
+  // y, al montarlos, ocupan también la de bajo el cañón (`device`, que queda bloqueada hasta quitarlos).
+  { id: "acc:ubgl_granada", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_granada.glb", legendary: true, ubgl: { kind: "grenade", mag: 1, reserve: 6 } },
+  { id: "acc:ubgl_escopeta", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_escopeta.glb", legendary: true, ubgl: { kind: "shotgun", mag: 4, reserve: 16 } },
+  { id: "acc:ubgl_plasma", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_plasma.glb", legendary: true, ubgl: { kind: "plasma", mag: 3, reserve: 9 } },
   { id: "acc:reddot", kind: "optic", mods: { precision: 4 }, zoom: 1.25 },
   { id: "acc:holo", kind: "optic", mods: { precision: 5, alcance: 3 }, zoom: 1.35, for: ["rifle", "bullpup", "lmg", "smg", "shotgun", "sniper"] },
   { id: "acc:acog", kind: "optic", mods: { precision: 8, alcance: 12, manejo: -3 }, zoom: 3, for: ["rifle", "bullpup", "lmg", "smg", "sniper"] },
@@ -51,6 +60,9 @@ export const KIT_ALIAS: Record<string, string> = {
 /** Miras de la biblioteca del usuario (k-att-<tipo>-l…): estadísticas del equivalente por tipo. */
 const libAlias = (id: string) => (/^k-att-[a-z]+-l/.test(id) ? ({ reddot: "acc:reddot", holographic: "acc:holo", magnified: "acc:acog", scope: "acc:scope6", suppressor: "acc:suppressor-l", brake: "acc:brake", compensator: "acc:compensator", flashhider: "acc:flashhider" } as Record<string, string>)[id.split("-")[2]] : undefined);
 export const accessory = (id: string | null) => (id ? ACCESSORIES.find((a) => a.id === (id.startsWith("iron:") ? "acc:iron" : KIT_ALIAS[id] ?? libAlias(id) ?? id)) ?? null : null);
+/** Lanzador bajo el cañón (93): su def de munición si el id es uno, null si no. */
+export const ubglDef = (id: string | null | undefined) => (id ? accessory(id)?.ubgl ?? null : null);
+export const isUbgl = (id: string | null | undefined): boolean => !!ubglDef(id);
 export const isIron = (id: string | null | undefined): id is string => !!id && id.startsWith("iron:");
 export const isAccessory = (id: string | null) => !!id && id.startsWith("acc:");
 

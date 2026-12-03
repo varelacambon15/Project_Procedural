@@ -12,6 +12,7 @@ import type { SaveStorage } from "./storage";
 import { GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import type { GadgetSpec } from "./gadgets";
 import { sanitizePlaced, type PlacedFurniture } from "./furnplace";
+import { ensureUbglState, ubglOf } from "./ubgl";
 
 export const SAVE_VERSION = 4;
 export const SLOTS = ["slot1", "slot2", "slot3"] as const;
@@ -142,7 +143,7 @@ export function parseSave(text: string | null): LoadResult {
   if (!Array.isArray(raw.weapons)) return { ok: false, error: "invalid" };
   const weapons = raw.weapons.filter(validWeapon);
   // Ajuste fino de los accesorios montados: se valida igual que el del banco (las partidas antiguas no lo traen)
-  for (const w of weapons) sanitizeMountedTune(w.spec);
+  for (const w of weapons) { sanitizeMountedTune(w.spec); sanitizeUbglAmmo(w.spec); }
   // Banco: solo id y kind válidos. El `rarity` de las partidas antiguas se descarta aquí (los accesorios ya no tienen
   // rareza, 83c) sin perder ninguna pieza: los iguales se apilan por id en el taller. uid guardado si es válido;
   // si no viene o no sirve, uno nuevo.
@@ -201,6 +202,16 @@ export function sanitizeMountedTune(s: WeaponSpec) {
   const raw = (s as unknown as Raw).accTune, out: Partial<Record<AccKind, number>> = {};
   if (isObj(raw)) for (const k of ["optic", "muzzle", "device"] as AccKind[]) { const t = cleanTune(raw[k]); if (t) out[k] = t; }
   s.accTune = Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * 93: munición del lanzador bajo el cañón. Sin lanzador montado, el campo se descarta; con él, se recorta a cargo y
+ * reserva válidos y, si falta o es de otro lanzador, queda lleno (la pieza nueva viene lista). Sin migración de versión:
+ * las partidas antiguas sencillamente no traen el campo y cargan con el lanzador lleno.
+ */
+export function sanitizeUbglAmmo(s: WeaponSpec) {
+  if (!ubglOf(s)) { delete s.ubglAmmo; return; }
+  ensureUbglState(s);
 }
 
 /**

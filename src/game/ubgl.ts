@@ -1,0 +1,79 @@
+// Lanzadores bajo el cañón (encargo 93): datos puros de munición, recarga y daño. Sin DOM ni three.
+// La pieza vive en la ranura Módulo (`tweaks.light`) y su estado de munición se guarda con el arma (`ubglAmmo`).
+import { accessory, type UbglDef } from "../weapons/accessories";
+import type { UbglAmmo, WeaponSpec } from "../weapons/types";
+
+export type UbglKind = "grenade" | "shotgun" | "plasma";
+
+/** Perdigones de la escopeta auxiliar (los mismos que una escopeta, 8). */
+export const UBGL_PELLETS = 8;
+/** Daño de la granada de 40 mm (la fragmentación común × 1,2) y radio de la explosión. */
+export const UBGL_GRENADE = { damage: 260 * 1.2, radius: 4 };
+/** Bola de plasma: daño de área pequeño; vuela lenta, rebota 2 veces y estalla a los 3 s. */
+export const UBGL_PLASMA = { damage: 140, radius: 2.5, speed: 14, bounces: 2, fuse: 3 };
+/** Fracción de la reserva máxima que repone cada caja de munición. */
+export const UBGL_BOX_FRACTION = 0.25;
+
+/** Daño por perdigón de la escopeta auxiliar: 60 % del de una escopeta común del mismo nivel. */
+export function shotgunPelletDamage(level: number): number {
+  // (base de la escopeta común: 15 por perdigón; el nivel la escala como el resto del generador)
+  return 15 * (1 + (level - 8) * 0.06) * 0.6;
+}
+
+/** Lanzador montado en el arma (id y def de munición) o null si no lleva o no es un lanzador. */
+export function ubglOf(w: Pick<WeaponSpec, "tweaks"> | null | undefined): { id: string; def: UbglDef } | null {
+  const id = w?.tweaks?.light?.id;
+  const def = id ? accessory(id)?.ubgl : null;
+  return id && def ? { id, def } : null;
+}
+
+const full = (def: UbglDef): UbglAmmo => ({ kind: def.kind, loaded: def.mag, reserve: def.reserve });
+const clampInt = (n: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
+
+/**
+ * Estado de munición del lanzador montado, saneado (cargador y reserva dentro de sus máximos). Si falta o es de otro
+ * lanzador, se devuelve uno lleno: la pieza nueva viene lista para usar. No escribe en el arma (ver ensureUbglState).
+ */
+export function ubglState(w: WeaponSpec): UbglAmmo | null {
+  const u = ubglOf(w); if (!u) return null;
+  const raw = w.ubglAmmo;
+  if (!raw || raw.kind !== u.def.kind) return full(u.def);
+  return { kind: raw.kind, loaded: clampInt(raw.loaded, 0, u.def.mag), reserve: clampInt(raw.reserve, 0, u.def.reserve) };
+}
+
+/** Estado saneado; lo escribe en el arma si faltaba o no coincidía (para que el guardado lo conserve). */
+export function ensureUbglState(w: WeaponSpec): UbglAmmo | null {
+  const st = ubglState(w); if (!st) return null;
+  const raw = w.ubglAmmo;
+  if (!raw || raw.kind !== st.kind || raw.loaded !== st.loaded || raw.reserve !== st.reserve) w.ubglAmmo = { ...st };
+  return w.ubglAmmo ?? st;
+}
+
+/** Gasta una carga. False si no hay lanzador o está vacío (no toca la reserva). */
+export function fireUbgl(w: WeaponSpec): boolean {
+  const st = ensureUbglState(w);
+  if (!st || st.loaded <= 0) return false;
+  st.loaded--; return true;
+}
+
+/** Pasa munición de la reserva al cargador (lo que quepa). False si no hace falta o no queda reserva. */
+export function reloadUbgl(w: WeaponSpec): boolean {
+  const u = ubglOf(w), st = ensureUbglState(w);
+  if (!u || !st || st.loaded >= u.def.mag || st.reserve <= 0) return false;
+  const n = Math.min(u.def.mag - st.loaded, st.reserve);
+  st.loaded += n; st.reserve -= n; return true;
+}
+
+/** Repone munición de reserva (caja de munición): un 25 % del máximo, redondeado y al menos 1. Devuelve cuánto entró. */
+export function addUbglAmmo(w: WeaponSpec): number {
+  const u = ubglOf(w), st = ensureUbglState(w);
+  if (!u || !st) return 0;
+  const add = Math.min(u.def.reserve - st.reserve, Math.max(1, Math.round(u.def.reserve * UBGL_BOX_FRACTION)));
+  st.reserve += add; return add;
+}
+
+/** Sin carga ni reserva: el arma vuelve sola (la comprobación la usa gun.ts). */
+export function ubglEmpty(w: WeaponSpec): boolean {
+  const st = ubglState(w);
+  return !st || (st.loaded <= 0 && st.reserve <= 0);
+}

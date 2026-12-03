@@ -122,7 +122,12 @@ export interface WeaponSpec {
   /** Ajuste fino de cada accesorio montado, por zona (de −1 a 1 en pasos de 0,25; sin la clave = neutro). Es de la
    *  copia montada: al desmontarla viaja con ella al banco (tanda 4 de la auditoría del taller). */
   accTune?: Partial<Record<"optic" | "muzzle" | "device" | "light", number>>;
+  /** Munición del lanzador bajo el cañón montado (93): cargada y reserva. Se guarda con el arma (sin migración). */
+  ubglAmmo?: UbglAmmo;
 }
+
+/** Estado del lanzador bajo el cañón montado (93): balas cargadas y reserva. Guardado con el arma. */
+export interface UbglAmmo { kind: "grenade" | "shotgun" | "plasma"; loaded: number; reserve: number }
 
 /**
  * Variaciones sobre las piezas reales. `stock`, `front` y `body` estiran por zonas (solo el tramo central; los extremos

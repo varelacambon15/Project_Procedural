@@ -212,8 +212,10 @@ function resolve(loadout: Loadout, spec: WeaponSpec, bank: AccItem[], gen?: Weap
       const [mine] = workBank.splice(i, 1);
       const copy: AccItem = { uid: mine.uid, kind: z.kind, id: mine.id };
       if (tuneRow(z.kind, mine.id) && z.tune) copy.tune = z.tune;
-      const old = attach(gen, working, copy);
+      const gone: AccItem[] = [];
+      const old = attach(gen, working, copy, gone);
       if (old) workBank.push(old);
+      workBank.push(...gone);
       applied.push(z.kind);
     }
   } catch {

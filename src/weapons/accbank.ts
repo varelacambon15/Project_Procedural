@@ -3,7 +3,7 @@
 // si encaja (con el motivo si no) y montar, sin salir nunca de la banda de poder de la rareza del arma.
 // El aspecto (punto lógico de montaje, color y escala de la nueva base) lo resuelve el ensamblador al construir.
 import { computeStats, powerScore, type WeaponGenerator } from "./generator";
-import { accessory } from "./accessories";
+import { accessory, isUbgl } from "./accessories";
 import { fits, swap, type PartItem } from "./workshop";
 import type { WeaponSpec } from "./types";
 import { isLight } from "./lights";
@@ -101,6 +101,9 @@ function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
 
 export interface Fit { ok: boolean; reason?: string; params?: Record<string, string | number> }
 
+/** El lanzabolas (93) es de energía: solo en armas de era scifi o modernizadas. */
+const ubglEraOk = (w: WeaponSpec) => w.era === "scifi" || (w.modLevel ?? 0) > 0;
+
 /** ¿Se puede montar este accesorio? Si no, el motivo (clave de i18n) para avisar con claridad. */
 export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id"> & { tune?: number }): Fit {
   if (!accZones(gen, w).includes(a.kind)) {
@@ -108,12 +111,16 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
     return { ok: false, reason: `acc.noZone.${a.kind}` };
   }
   if (mountedAcc(w, a.kind) === a.id) return { ok: false, reason: "acc.same" };
+  // Un lanzador bajo el cañón ocupa las dos ranuras: bajo el cañón queda bloqueada hasta quitarlo (93).
+  if (a.kind === "device" && isUbgl(mountedAcc(w, "light"))) return { ok: false, reason: "acc.deviceBlocked" };
+  // El lanzabolas es tecnología de energía: solo en armas de era scifi o modernizadas (93)
+  if (a.kind === "light" && a.id === "acc:ubgl_plasma" && !ubglEraOk(w)) return { ok: false, reason: "acc.eraOnly" };
   // Módulos internos: cada uno exige un tipo de arma y un modo de disparo (los selectores, que el modo cambie).
   const modBad = moduleFit(w, a.id);
   if (modBad) return { ok: false, reason: modBad };
   if (!fitsZone(gen, w, a)) {
     const def = accessory(a.id);
-    if (a.kind === "optic" && def?.for && !def.for.includes(w.type)) return { ok: false, reason: "acc.wrongType" };
+    if ((a.kind === "optic" || a.kind === "light") && def?.for && !def.for.includes(w.type)) return { ok: false, reason: "acc.wrongType" };
     if (a.kind === "muzzle" && (w.type === "pistol" || w.type === "revolver") && a.id.startsWith("k-att-")) return { ok: false, reason: "acc.wrongType" };
     if (a.id.startsWith("k-") && !a.id.startsWith("k-att-") && a.kind !== "device") return { ok: false, reason: "acc.caliber" };
     if (a.kind === "device" && /foregrip/.test(a.id)) return { ok: false, reason: "acc.noForegrip" };
@@ -139,7 +146,7 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
   // Mira y boca: las mismas listas que usa el generador (accesorios propios, del kit y reales del pack de accesorios)
   if (a.kind === "optic") return gen.opticOptions(w).includes(a.id) || fits(gen, w, "scope", { uid: 0, role: "scope", from: a.id });
   if (a.kind === "muzzle") return gen.muzzleOptions(w).includes(a.id);
-  if (a.kind === "light") return isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
+  if (a.kind === "light") return isUbgl(a.id) ? !!accessory(a.id)?.for?.includes(w.type) && (a.id !== "acc:ubgl_plasma" || ubglEraOk(w)) : isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
   if (isLight(a.id)) return false;
   // Piezas propias bajo el cañón (bípode 77b): su clase lo decide (nunca en armas cortas, que no tienen zona)
   if (a.id.startsWith("acc:")) {
@@ -213,11 +220,17 @@ export function detach(gen: WeaponGenerator, w: WeaponSpec, kind: AccKind): AccI
 
 /**
  * Monta un accesorio del banco (con el ajuste de esa copia, recortado a lo que cabe en el arma). Un accesorio por
- * zona: si ya había uno, se desmonta y se devuelve con su ajuste (va al banco).
+ * zona: si ya había uno, se desmonta y se devuelve con su ajuste (va al banco). Un lanzador bajo el cañón (93)
+ * desaloja además la pieza de `device` (empuñadura, bípode…), que se devuelve en `displaced` si se pasa la lista.
  * Lanza un error si no encaja (usa canMount antes para mostrar el motivo).
  */
-export function attach(gen: WeaponGenerator, w: WeaponSpec, a: AccItem): AccItem | null {
+export function attach(gen: WeaponGenerator, w: WeaponSpec, a: AccItem, displaced?: AccItem[]): AccItem | null {
   const f = canMount(gen, w, a); if (!f.ok) throw new Error(f.reason);
+  // El lanzador ocupa la ranura de bajo el cañón: lo que hubiera montado ahí vuelve al banco.
+  if (isUbgl(a.id)) {
+    const devId = mountedAcc(w, "device"), devTune = mountedTune(w, "device");
+    if (devId) { mountRaw(gen, w, null, "device"); displaced?.push(newAcc("device", devId, devTune)); }
+  }
   const old = mountedAcc(w, a.kind), oldTune = mountedTune(w, a.kind);
   mountRaw(gen, w, a);
   // Mismo recorte que canMount: el ajuste de la copia nunca saca el arma de su banda.

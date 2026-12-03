@@ -492,7 +492,8 @@ export class WorkshopScreen {
       const f = canMount(this.gen, s, a); if (!f.ok) { this.hooks.toast(t(f.reason!)); return; }
       return this.stage(t("ui.mountLabel", { a: accName(a.id) }), (spec, bank) => {
         const i = bank.findIndex((x) => x.uid === a.uid); const [mine] = bank.splice(i, 1);
-        const old = attach(this.gen, spec, mine); if (old) bank.push(old);
+        const gone: typeof bank = [];
+        const old = attach(this.gen, spec, mine, gone); if (old) bank.push(old); bank.push(...gone);
       });
     }
     // Clic en una ranura (óptica, boca, accesorio, luz): se enseña solo lo que va ahí; elegir una pieza la equipa

@@ -78,6 +78,13 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #ammo { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
 #ammo small { font-size: 20px; color: var(--dim); }
 #ammo.low { color: var(--health); }
+/* Lanzador bajo el cañón (93): munición propia junto a la del arma; gris cuando no está activo */
+#ubglammo { font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
+#ubglammo.on { color: var(--amber); }
+#ubglammo.reloading { opacity: .6; }
+/* Marca de alza sencilla al apuntar con el lanzador activo (sin retícula nueva de óptica) */
+#ubglmark { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.65); border-radius: 50%; pointer-events: none; z-index: 12; }
+#ubglmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; }
 #slots { display: flex; gap: 6px; margin-top: 4px; }
 #slots span { min-width: 120px; padding: 4px 8px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 11px; text-align: left; border-left: 3px solid var(--c, var(--dim)); opacity: .55; }
 #slots span.on { opacity: 1; background: rgba(0,0,0,.6); }
@@ -143,7 +150,7 @@ body:has(#bossbar .hpbar:not([style*="none"])) #cpobj { top: calc(78px + env(saf
 /* Créditos en el HUD y HUD oculto en menús */
 #crhud { font-family: var(--display); font-size: 20px; color: var(--amber); }
 #tensionrisk { font-family: var(--display); font-size: 11px; color: #e89264; letter-spacing: .04em; opacity: .85; }
-body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-menu #bossbar, body.in-menu #bars, body.in-menu #numbers, body.in-menu #phealth, body.in-menu #cpobj { visibility: hidden; }
+body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-menu #bossbar, body.in-menu #bars, body.in-menu #numbers, body.in-menu #phealth, body.in-menu #cpobj, body.in-menu #ubglmark { visibility: hidden; }
 
 /* Selector de niveles de la campaña (ordenador de modos) */
 #raidmenu .cp-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0; }

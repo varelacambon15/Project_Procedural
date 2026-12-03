@@ -7,7 +7,7 @@ import { NO_TWEAKS, type AssetEntry, type PartRole, type WeaponSpec } from "./ty
 import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magScaleCap, pieceScale, type WeaponGenerator } from "./generator";
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
-import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron } from "./accessories";
+import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
 import { applyFinish, currentFinishQuality } from "./finish";
 import { brassDetail, qualityProfile, rarityTicks } from "./finish-data";
 import { roughnessTexture } from "./textures";
@@ -202,6 +202,48 @@ export class WeaponAssembler {
   private async bipodNode(id: string): Promise<THREE.Group | null> {
     const g = await this.accGlb(id);
     if (g) for (const n of ["mov_pata_L", "mov_pata_R"]) { const p = g.getObjectByName(n); if (p) p.rotation.z -= Math.PI / 2; }
+    return g;
+  }
+
+  /**
+   * Lanzador bajo el cañón provisional (93b) para cuando aún no está el GLB de 93a: cajas y cilindros a escala real,
+   * con la misma convención (origen en la abrazadera, +X hacia la boca) y los mismos pivotes mov_* para animarlo.
+   */
+  private buildUbglFallback(id: string): THREE.Group {
+    const g = new THREE.Group();
+    const body = new THREE.MeshStandardMaterial({ name: "UbglBody", color: 0x26282c, metalness: 0.5, roughness: 0.55 });
+    const steel = new THREE.MeshStandardMaterial({ name: "UbglSteel", color: 0x3a3d42, metalness: 0.8, roughness: 0.35 });
+    const accent = new THREE.MeshStandardMaterial({ name: "UbglAccent", color: 0x9a6a2a, metalness: 0.7, roughness: 0.4 });
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = body) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m;
+    };
+    // Abrazadera que agarra el guardamanos por debajo (su cara superior toca el arma)
+    box(0.1, 0.022, 0.05, 0.05, -0.011, 0, steel);
+    box(0.04, 0.05, 0.05, 0.09, -0.035, 0, body);
+    if (id === "acc:ubgl_plasma") {
+      // Lanzabolas: cuerpo corto con el núcleo emisivo al frente (mov_nucleo)
+      box(0.14, 0.05, 0.045, 0.1, -0.055, 0, body);
+      box(0.035, 0.055, 0.05, 0.18, -0.06, 0, steel);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), new THREE.MeshStandardMaterial({ name: "UbglCore", color: 0x1d4a52, emissive: 0x36e0ff, emissiveIntensity: 1.4, metalness: 0.2, roughness: 0.3 }));
+      core.name = "mov_nucleo"; core.position.set(0.18, -0.06, 0); g.add(core);
+      box(0.02, 0.02, 0.05, 0.02, -0.04, 0, accent);
+    } else if (id === "acc:ubgl_escopeta") {
+      // Escopeta auxiliar: cañón corto bajo el guardamanos y corredera (mov_corredera)
+      box(0.1, 0.045, 0.042, 0.07, -0.05, 0, body);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 12), steel);
+      barrel.rotation.z = -Math.PI / 2; barrel.position.set(0.19, -0.058, 0); g.add(barrel);
+      const pump = new THREE.Group(); pump.name = "mov_corredera"; pump.position.set(0.14, -0.062, 0);
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.028, 0.046), body); pump.add(pm); g.add(pump);
+      box(0.012, 0.03, 0.042, 0.03, -0.07, 0, accent);
+    } else {
+      // Lanzagranadas: tubo abierto en parábola (mov_tubo gira desde la bisagra trasera)
+      box(0.1, 0.04, 0.044, 0.07, -0.045, 0, body);
+      const tube = new THREE.Group(); tube.name = "mov_tubo"; tube.position.set(0.05, -0.058, 0);
+      const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.24, 14, 1, true), steel);
+      tm.rotation.z = -Math.PI / 2; tm.position.x = 0.12; tube.add(tm); g.add(tube);
+      const breech = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), steel); breech.position.set(0.05, -0.058, 0); g.add(breech);
+      box(0.014, 0.026, 0.044, 0.03, -0.078, 0, accent);
+    }
     return g;
   }
 
@@ -792,7 +834,35 @@ export class WeaponAssembler {
     // Ranura 4 (accesorio): linterna o láser. En armas largas, en el costado izquierdo del tramo delantero (pegado a la
     // pieza que hay a esa altura); en pistolas, bajo el armazón como antes
     const lt = spec.tweaks?.light;
-    if (lt?.id && !isModule(lt.id)) {
+    if (lt?.id && isUbgl(lt.id)) {
+      // Lanzador bajo el cañón (93): cuelga de la cara inferior del guardamanos, en la x de la ranura de módulo.
+      // Si el GLB de 93a aún no está, se usa la pieza provisional con los mismos pivotes.
+      const node = (await this.accGlb(lt.id)) ?? this.buildUbglFallback(lt.id);
+      group.updateMatrixWorld(true);
+      // Sin raíl de módulo (armas guardadas antes, o sin punto de luz): cuelga de la mitad del guardamanos
+      let x = lt.at[0];
+      if (!Number.isFinite(x) || Math.abs(x) < 0.05) {
+        const fb = new THREE.Box3();
+        for (const p of parts) if (p.role === "front" || p.role === "barrel") fb.expandByObject(p.object);
+        if (!fb.isEmpty()) x = (fb.min.x + fb.max.x) / 2;
+      }
+      // Cara inferior real del guardamanos en esa x: un rayo hacia arriba desde debajo del arma (las piezas de pocos
+      // polígonos no tienen vértices en mitad del tramo, así que buscar vértices cercanos fallaba y quedaba un hueco)
+      const targets: THREE.Object3D[] = [];
+      for (const p of parts) if (["frame", "receiver", "body", "slide", "front", "barrel"].includes(p.role)) targets.push(p.object);
+      let bottom = Infinity;
+      const ray = new THREE.Raycaster();
+      // (el rayo trabaja en coordenadas del mundo y la pieza se coloca en las del arma: se convierte ida y vuelta)
+      for (const dz of [0, -0.01, 0.01]) {
+        const from = group.localToWorld(new THREE.Vector3(x, -1, dz)), up = group.localToWorld(new THREE.Vector3(x, 1, dz)).sub(from).normalize();
+        ray.set(from, up);
+        const hit = ray.intersectObjects(targets, true).find((h) => (h.object as THREE.Mesh).isMesh);
+        if (hit) { const y = group.worldToLocal(hit.point.clone()).y; if (y < bottom) bottom = y; }
+      }
+      node.position.set(x, Number.isFinite(bottom) ? bottom : lt.at[1], 0);
+      add(node, "accessory", { id: lt.id, label: lt.id, pack: "proc" } as AssetEntry, [0.5, 0, 1]);
+      applyFinish(node, "accessory", spec.paint, legendary, false, spec.era, spec.rarity.id, true);
+    } else if (lt?.id && !isModule(lt.id)) {
       const kp = this.gen.kit.byId.get(lt.id);
       const node = kp ? await this.kitNode(kp) : buildLight(lt.id);
       node.scale.setScalar(DEVICE_SCALE(spec.type) * (kp ? 1 : 1.05));
