@@ -1,13 +1,47 @@
-// Modelos provisionales de las armaduras (por código, al estilo de los soldados de la simulación) hasta que lleguen
-// los diseños del usuario: casco con visor, peto con hombreras y grebas con rodilleras; la variante cambia el volumen
-// (ligera, estándar, pesada) y la rareza el color del visor y las franjas. También las fotos para tienda e inventario.
+// Modelos de las armaduras: la variante estándar sale de Blender (abajo) y la ligera y la pesada siguen, provisionales,
+// por código al estilo de los soldados de la simulación: casco con visor, peto con hombreras y grebas con rodilleras; la
+// variante cambia el volumen y la rareza el color del visor y las franjas. También las fotos para tienda e inventario.
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ARMOR_RARITY, type ArmorRarity, type ArmorSlot, type ArmorVariant } from "./armor";
+
+/**
+ * Piloto 22b: la variante estándar («Mediana») ya tiene modelo de Blender
+ * (`.delegaciones/blender/armaduras/armadura_mediana.py`). Cada GLB se centra, se gira a +Z (frente del juego) y se
+ * escala a la altura de la pieza por código; el material «visor» se tiñe con el color de la rareza. Mientras carga (o
+ * sin red, en los tests) se usa la pieza por código.
+ */
+const GLB_HEIGHT: Record<ArmorSlot, number> = { head: 0.3, torso: 0.46, legs: 0.56 };
+const glbs: Partial<Record<`${ArmorVariant}:${ArmorSlot}`, THREE.Object3D>> = {};
+let loading: Promise<void> | null = null;
+export function loadArmorModels(): Promise<void> {
+  const files: [ArmorVariant, ArmorSlot, string][] = [["standard", "head", "casco"], ["standard", "torso", "torso"], ["standard", "legs", "piernas"]];
+  loading ??= Promise.all(files.map(([v, s, f]) => new GLTFLoader().loadAsync(`./armaduras/arm_mediana_${f}.glb`).then((gltf) => {
+    const root = gltf.scene; root.rotation.y = -Math.PI / 2; root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const k = GLB_HEIGHT[s] / size.y, wrap = new THREE.Group(); root.position.sub(c); wrap.add(root); wrap.scale.setScalar(k);
+    glbs[`${v}:${s}`] = wrap;
+    thumbs.clear();                                   // las fotos hechas con la pieza por código se rehacen
+  }).catch(() => { /* sin modelo: pieza por código */ }))).then(() => undefined);
+  return loading;
+}
+const tinted = new Map<string, THREE.Material>();
+function glbObject(src: THREE.Object3D, rarity: ArmorRarity): THREE.Group {
+  const col = ARMOR_RARITY[rarity].color, o = src.clone(true), g = new THREE.Group(); g.add(o);
+  o.traverse((n) => {
+    const m = n as THREE.Mesh; if (!m.isMesh) return;
+    const mat = m.material as THREE.MeshStandardMaterial; if (Array.isArray(mat) || mat.name !== "visor") return;
+    let t = tinted.get(rarity); if (!t) { const c = mat.clone(); c.emissive = new THREE.Color(col); c.color = new THREE.Color(col).multiplyScalar(0.3); tinted.set(rarity, t = c); }
+    m.material = t;
+  });
+  return g;
+}
 
 const plate = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.55 });
 const glow = (c: string) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: new THREE.Color(c), emissiveIntensity: 1.6 });
 
 export function armorObject(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity): THREE.Group {
+  const glb = glbs[`${variant}:${slot}`]; if (glb) return glbObject(glb, rarity);
   const g = new THREE.Group(), col = ARMOR_RARITY[rarity].color, k = variant === "light" ? 0.88 : variant === "heavy" ? 1.15 : 1;
   const base = plate(variant === "heavy" ? 0x3a414b : variant === "light" ? 0x5a6470 : 0x48505a), dark = plate(0x23272d), lit = glow(col);
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
