@@ -48,6 +48,7 @@ import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { ArmorFx } from "./armorfx";
 import { ArmorVis } from "./armorvis";
+import { GalleryFx } from "./galleryfx";
 import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorModels } from "./armormodel";
 void loadArmorModels();
 import { generateArena, mutateArena } from "./arenagen";
@@ -330,6 +331,19 @@ async function boot() {
     beep,
   });
   asm.preloadKit(); asm.asyncAO = true;
+  // Galería de tiro (contenido 03/12): ronda de 60 s con blancos abatibles en el campo; récord y premio al batirlo
+  const gallery = new GalleryFx(scene, world.rangePt, world.shootables, world.colliders, {
+    points: () => { /* (el marcador ya enseña los puntos de cada impacto) */ },
+    sound: (k) => { if (k === "hit") beep(880, 0.06); else if (k === "armor") beep(420, 0.05); else if (k === "hostage") beep(160, 0.3); else if (k === "miss") beep(220, 0.08); else if (k === "raise") beep(1320, 0.02); else if (k === "start") beep(660, 0.25); else beep(990, 0.4); },
+    finished: (r) => {
+      const rec = inv.records.gallery, prize = r.prize(rec);
+      if (r.score > rec) inv.records.gallery = r.score;
+      inv.credits += prize;
+      toast(t(prize ? "gl.record" : "gl.end", { p: r.score.toLocaleString(), h: r.hits, b: r.best, c: prize, r: Math.max(rec, r.score).toLocaleString() }));
+      autosave();
+    },
+  });
+  world.interactables.push(gallery.console);
 
   // Números de daño (tecla N) y nivel de pixelado (tecla P): atajos en la sala; también en Ajustes. Se guardan.
   addEventListener("keydown", (e) => {
@@ -788,7 +802,7 @@ async function boot() {
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
-    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0 };
+    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level)); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
@@ -2102,7 +2116,7 @@ async function boot() {
       else if (ggad) $("prompt").innerHTML = `${key}${t("gd.pickup")}`;
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
-      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
@@ -2134,7 +2148,8 @@ async function boot() {
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
-          if (near.id === "chest") openScreen("shop");
+          if (near.id === "gallery") { if (gallery.active) gallery.stop(); else gallery.start(); }
+          else if (near.id === "chest") openScreen("shop");
           else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
@@ -2260,7 +2275,8 @@ async function boot() {
         // Entras al hall con menos de 50 CR: el asistente se ríe un poco de tu bolsillo (si no hay otra cosa pendiente)
         if (inHall && !wasInHall && inv.credits < LOW_CREDITS_BOT && !hallBot.hasPending) hallBot.event("lowCredits");
         wasInHall = inHall;
-        hallBot.update(dt, inHall, p, camera.getWorldDirection(new THREE.Vector3())); hallProps.update(dt, p, inHall); }
+        hallBot.update(dt, inHall, p, camera.getWorldDirection(new THREE.Vector3())); hallProps.update(dt, p, inHall);
+        gallery.update(dt, state === "play"); if (gallery.active && (raid.active || p.z < 28.5)) gallery.stop(); }
       world.update(dt, { dps, ttk: sim.ttk, accuracy: sim.shots ? Math.min(1, sim.hits / sim.shots) : null, distance: sim.distance, message: t(now - sim.lastShot < 2 ? "sim.active" : "sim.calibrating") });
     }
     // Miras: visor a pantalla completa o retícula de punto rojo / holográfica
