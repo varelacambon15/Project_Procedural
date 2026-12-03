@@ -26,7 +26,7 @@ describe("kit del hangar (80c)", () => {
   });
 
   it("deja libres los puntos de interacción y el centro decorable", () => {
-    const pts: [number, number][] = [[-12, 13], [12, 13], [4, 12.6], [-4, 12.6], [-22.6, 7.5], [0, 2], [21.5, 13.2]];
+    const pts: [number, number][] = [[-22.5, 15.4], [-22.3, 12], [-17.5, 1.15], [-5.5, 27.05], [-22.6, 7.5], [0, 2], [21.5, 13.2]];
     for (const [x, z] of pts) {
       const probe = new THREE.Box3(new THREE.Vector3(x - 0.4, 0.1, z - 0.4), new THREE.Vector3(x + 0.4, 1.8, z + 0.4));
       expect(solid.some((b) => b.intersectsBox(probe)), `punto ${x},${z}`).toBe(false);

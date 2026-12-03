@@ -29,8 +29,9 @@ export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
 /** Terminales, armero, tienda, pilares y zonas de paso de las tres puertas del hall. */
 export const HALL_BLOCKERS: FurnRect[] = [
   { x: -23, z: 7.5, w: 2, d: 5.6, rot: 0 }, { x: 23, z: 4.2, w: 2, d: 2, rot: 0 },
-  { x: -12, z: 13, w: 2.2, d: 1.6, rot: 0 }, { x: 12, z: 13, w: 3.4, d: 1.8, rot: 0 },
-  { x: 4, z: 13.2, w: 3, d: 1.2, rot: 0 }, { x: -4, z: 13.2, w: 2.8, d: 1, rot: 0 },
+  // (80c: terminal de la tienda y banco en la armería, almacén junto a la entrada y contratos al fondo)
+  { x: -22.6, z: 15.4, w: 2.4, d: 2.2, rot: 0 }, { x: -22.4, z: 12, w: 3, d: 3.2, rot: 0 },
+  { x: -17.5, z: 1, w: 3.2, d: 2, rot: 0 }, { x: -5.5, z: 26.9, w: 3, d: 2.2, rot: 0 },
   { x: -21.75, z: 22, w: 4.5, d: 5, rot: 0 }, { x: 21.75, z: 18, w: 4.5, d: 5, rot: 0 },
   { x: 0, z: 25.5, w: 5, d: 5, rot: 0 }, { x: 21.5, z: 13.2, w: 2.4, d: 2.4, rot: 0 }, // (holograma de la IA)
   ...[-22.8, 22.8].flatMap((x) => [1.5, 26.5].map((z) => ({ x, z, w: 1.2, d: 1.2, rot: 0 }))),

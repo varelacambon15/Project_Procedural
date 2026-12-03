@@ -373,7 +373,15 @@ export function buildRange(scene: THREE.Scene): World {
   };
 
   // ---------- Terminal de la simulación (sustituye al cofre) ----------
-  const chest = new THREE.Group(); chest.position.set(-12, 0, 13); chest.rotation.y = Math.PI; // (de cara a la entrada del hall)
+  // Puestos del hall por zonas (80a/80c): armería en la pared izquierda (armero, banco y terminal de la tienda), almacén
+  // en la pared de la entrada junto a los contenedores y contratos al fondo, junto a la puerta del campo de tiro. Cada
+  // puesto mira a la sala; su collider es la caja local girada con el puesto.
+  const SPOT = { chest: [-23.1, 15.4, Math.PI / 2], bench: [-22.9, 12.0, Math.PI / 2], storage: [-17.5, 0.55, 0], contracts: [-5.5, 27.65, Math.PI] } as const;
+  const station = (g: THREE.Group, [x, z, yaw]: readonly [number, number, number], hx: number, h: number, hz: number) => {
+    g.position.set(x, 0, z); g.rotation.y = yaw; g.updateMatrixWorld(true);
+    colliders.push(new THREE.Box3(new THREE.Vector3(-hx, 0, -hz), new THREE.Vector3(hx, h, hz)).applyMatrix4(g.matrixWorld));
+  };
+  const chest = new THREE.Group(); // (colocado con `station` al final de su montaje)
   const term = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.8), wall); term.position.y = 0.8; term.castShadow = true; chest.add(term);
   const screenCanvas = document.createElement("canvas"); screenCanvas.width = 64; screenCanvas.height = 40;
   { const g = screenCanvas.getContext("2d")!; g.fillStyle = "#081013"; g.fillRect(0, 0, 64, 40); g.fillStyle = "#3fd0d8"; g.font = "bold 9px monospace"; g.fillText("ARMORY", 6, 14); g.fillText("MODULE", 6, 26); g.fillRect(6, 31, 52, 2); }
@@ -394,10 +402,10 @@ export function buildRange(scene: THREE.Scene): World {
     add(1.72, 0.32, 0.5, 0, 2.38, 0.05, steel);
     add(1.5, 0.04, 0.02, 0, 2.24, 0.31, neonA); }
   scene.add(chest);
-  colliders.push(new THREE.Box3(new THREE.Vector3(-12.75, 0, 12.55), new THREE.Vector3(-11.25, 1.6, 13.45)));
+  station(chest, SPOT.chest, 0.75, 1.6, 0.45);
 
   // ---------- Banco de trabajo ----------
-  const bench = new THREE.Group(); bench.position.set(12, 0, 13); bench.rotation.y = Math.PI;
+  const bench = new THREE.Group();
   const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.1), steel); top.position.y = 0.95; top.castShadow = true; top.receiveShadow = true; bench.add(top);
   for (const [x, z] of [[-1.2, -0.48], [1.2, -0.48], [-1.2, 0.48], [1.2, 0.48]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), steel); leg.position.set(x, 0.47, z); bench.add(leg); }
   const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 0.05), wall); board.position.set(0, 1.75, -0.53); bench.add(board);
@@ -412,7 +420,7 @@ export function buildRange(scene: THREE.Scene): World {
     add(0.7, 0.75, 0.9, 0.85, 0.4, 0, wall); for (const y of [0.2, 0.45, 0.7]) add(0.3, 0.03, 0.02, 0.85, y, 0.46, steel);
     add(0.04, 0.9, 0.04, -1.25, 1.45, -0.3, steel); add(0.35, 0.05, 0.18, -1.08, 1.9, -0.15, steel); add(0.3, 0.02, 0.12, -1.08, 1.87, -0.15, neonC); }
   scene.add(bench);
-  colliders.push(new THREE.Box3(new THREE.Vector3(10.6, 0, 12.4), new THREE.Vector3(13.4, 1.0, 13.6)));
+  station(bench, SPOT.bench, 1.4, 1.0, 0.6);
 
   // ---------- Consola de oleadas y pedestal de inspección ----------
   // (consola con anillo holográfico: ya no se usa en el hall, se deja para salas futuras)
@@ -433,7 +441,7 @@ export function buildRange(scene: THREE.Scene): World {
   };
   void consoleAt;
   // ---------- Almacén: taquillas de armas (sustituye al pedestal de inspección; el banco ya enseña el arma) ----------
-  const storage = new THREE.Group(); storage.position.set(4, 0, 13.2); storage.rotation.y = Math.PI;
+  const storage = new THREE.Group();
   const locker = new THREE.MeshStandardMaterial({ color: 0x4f7a5c, roughness: 0.6, metalness: 0.35 });
   for (const x of [-0.82, 0, 0.82]) {
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.78, 2.1, 0.6), locker); door.position.set(x, 1.05, 0); door.castShadow = door.receiveShadow = true; storage.add(door);
@@ -447,14 +455,17 @@ export function buildRange(scene: THREE.Scene): World {
     add(2.58, 0.12, 0.7, 0, 0.06, 0, steel); add(2.58, 0.2, 0.7, 0, 2.25, 0, steel);
     for (const x of [-0.82, 0, 0.82]) { add(0.22, 0.08, 0.01, x, 1.92, 0.31, wall); add(0.1, 0.1, 0.01, x + 0.28, 1.3, 0.31, neonC); }
     add(0.3, 0.45, 0.08, 1.48, 1.3, 0.1, dark); add(0.2, 0.15, 0.01, 1.48, 1.4, 0.15, neonC); }
-  scene.add(storage); colliders.push(new THREE.Box3(new THREE.Vector3(2.75, 0, 12.85), new THREE.Vector3(5.25, 2.1, 13.55)));
+  scene.add(storage); station(storage, SPOT.storage, 1.3, 2.1, 0.35);
 
   // ---------- Carteles de cada puesto (colgados, legibles desde lejos) ----------
   // (dos caras: se leen al llegar desde la línea de tiro y desde el fondo del vestíbulo)
-  const hang = (text: string, color: string, x: number, z: number, w = 3.2) => {
-    for (const back of [false, true]) { const m = sign(text, color, w, 0.8); m.position.set(x, 3.4, z + (back ? 0.02 : -0.02)); m.rotation.y = back ? 0 : Math.PI; scene.add(m); }
+  // (80c: pegados a la pared sobre su puesto, mirando a la sala)
+  const hang = (text: string, color: string, [x, z, yaw]: readonly [number, number, number], w = 3.2) => {
+    const m = sign(text, color, w, 0.8); m.rotation.y = yaw;
+    if (x < -20) m.position.set(-23.78, 3.4, z); else m.position.set(x, 3.4, yaw === 0 ? 0.22 : 27.78);
+    scene.add(m);
   };
-  hang(t("sign.shop"), "#e0a030", -12, 12.2); hang(t("sign.workshop"), "#3a9ad8", 12, 12.2); hang(t("sign.storage"), "#4f9a6c", 4, 12.6, 2.8);
+  hang(t("sign.shop"), "#e0a030", SPOT.chest); hang(t("sign.workshop"), "#3a9ad8", SPOT.bench); hang(t("sign.storage"), "#4f9a6c", SPOT.storage, 2.8);
 
   // ---------- Zona de entrenamiento y de pruebas (en el campo de tiro, pasillo lateral pasada la línea de tiro) ----------
   // Tres muñecos (dummies.ts) junto a la pared; delante, un círculo donde la súper se carga sola y el equipamiento no
@@ -684,7 +695,7 @@ export function buildRange(scene: THREE.Scene): World {
   }
 
   // ---------- Tablero de contratos (vestíbulo, entre la terminal y el almacén) ----------
-  const ctBoard = new THREE.Group(); ctBoard.position.set(-4, 0, 13.2); ctBoard.rotation.y = Math.PI;
+  const ctBoard = new THREE.Group();
   { const add = (w: number, h: number, d: number, x: number, y: number, z: number, mm: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm); b.position.set(x, y, z); b.castShadow = true; ctBoard.add(b); return b; };
     for (const sx of [-1.05, 1.05]) add(0.1, 2.4, 0.12, sx, 1.2, 0, steel);
     add(2.2, 1.3, 0.08, 0, 1.6, 0, dark); add(2.3, 0.1, 0.3, 0, 0.05, 0, steel);
@@ -694,8 +705,8 @@ export function buildRange(scene: THREE.Scene): World {
     const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.12), new THREE.MeshBasicMaterial({ map: tx })); scr.position.set(0, 1.6, 0.05); ctBoard.add(decal(scr));
     add(2.0, 0.03, 0.03, 0, 0.92, 0.06, neonA); }
-  scene.add(ctBoard); colliders.push(new THREE.Box3(new THREE.Vector3(-5.2, 0, 13.0), new THREE.Vector3(-2.8, 2.4, 13.4)));
-  hang(t("sign.contracts"), "#e8a040", -4, 12.6, 3);
+  scene.add(ctBoard); station(ctBoard, SPOT.contracts, 1.2, 2.4, 0.2);
+  hang(t("sign.contracts"), "#e8a040", SPOT.contracts, 3);
 
   // ---------- Toques de simulación en el vestíbulo y el campo de tiro (más suaves: siguen siendo claros) ----------
   {
@@ -851,10 +862,10 @@ export function buildRange(scene: THREE.Scene): World {
     colliders, shootables, lanes, rangeDoor: { half: DOOR, z: BACK }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
     survivalAt: { pos: new THREE.Vector3(0, 0, R0 + 3), yaw: Math.PI },
     interactables: [
-      { id: "chest", position: new THREE.Vector3(-12, 0, 13), radius: 2.2, label: "Terminal", object: chest },
-      { id: "workbench", position: new THREE.Vector3(12, 0, 13), radius: 2.4, label: "Banco", object: bench },
-      { id: "storage", position: new THREE.Vector3(4, 0, 12.6), radius: 2.0, label: "Almacén", object: storage },
-      { id: "contracts", position: new THREE.Vector3(-4, 0, 12.6), radius: 2.0, label: "Contratos", object: ctBoard },
+      { id: "chest", position: new THREE.Vector3(SPOT.chest[0] + 0.6, 0, SPOT.chest[1]), radius: 2.2, label: "Terminal", object: chest },
+      { id: "workbench", position: new THREE.Vector3(SPOT.bench[0] + 0.6, 0, SPOT.bench[1]), radius: 2.4, label: "Banco", object: bench },
+      { id: "storage", position: new THREE.Vector3(SPOT.storage[0], 0, SPOT.storage[1] + 0.6), radius: 2.0, label: "Almacén", object: storage },
+      { id: "contracts", position: new THREE.Vector3(SPOT.contracts[0], 0, SPOT.contracts[1] - 0.6), radius: 2.0, label: "Contratos", object: ctBoard },
       ...slots.filter((s) => s.id).map((pc) => ({ id: pc.id!, position: new THREE.Vector3(pc.x, 0, pc.z), radius: 2.0, label: pc.label!, object: modeObjs.get(pc.id!)! })),
       { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 3.4, label: t("sign.hack"), object: modeObjs.get("hack")! }, // mesa holográfica central: no se puede atravesar (collider de la mesa)
     ],

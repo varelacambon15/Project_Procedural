@@ -202,9 +202,9 @@ export class HallProps {
       m.position.set(x, 2.3, z); m.rotation.y = ry; into.add(m);
     };
     begin("posters");
-    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", -23.96, 14.5, Math.PI / 2);
+    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", 23.96, 10, -Math.PI / 2);
     poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.96, 24.5, -Math.PI / 2);
-    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -16, 0.03, 0);
+    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -13.5, 0.03, 0);
     poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 16, 0.03, 0);
 
     begin("drones");
