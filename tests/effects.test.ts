@@ -148,3 +148,31 @@ describe("tanda 1 de efectos (03/12)", () => {
     expect(oc.overcharged).toBe(false); expect(shot(oc).dmg).toBe(1);
   });
 });
+
+describe("tanda 2 de efectos (04/12)", () => {
+  const R = (...ids: string[]) => new EffectRunner<string, number>({ effects: ids.map((id) => ({ id, tier: effectDef(id)!.tier, family: effectDef(id)!.family, icon: "", color: "" })) } as unknown as WeaponSpec);
+  const shot = (r: EffectRunner<string, number>, sinceShot = 5) => r.shot({ fullMag: false, ammoFrac: 0.6, aiming: false, nearCount: 0, pellets: 1, sinceShot });
+  const k = { target: "a", point: 0, baseDmg: 40, mag: 30 };
+  it("culatazo rápido, cañón al rojo y doble gatillo", () => {
+    expect(R("quickmelee").meleeMult()).toBeCloseTo(1.6); expect(R("highcal").meleeMult()).toBe(1);
+    const hb = R("hotbarrel"); expect(shot(hb).dmg).toBe(1);
+    let d = 1; for (let i = 0; i < 20; i++) d = shot(hb, 0.1).dmg; expect(d).toBeCloseTo(1.25);
+    expect(shot(hb, 2).dmg).toBe(1);
+    const dt = R("doubletap"); expect(shot(dt).dmg).toBeCloseTo(0.6);
+    expect(dt.afterShot({ shotCount: 1, firstHit: null, echo: false, baseDmg: 40, hitAny: false })).toContainEqual({ type: "echo", delay: 0.07 });
+    expect(dt.afterShot({ shotCount: 2, firstHit: null, echo: true, baseDmg: 40, hitAny: false })).toEqual([]);
+    expect(legalWith([], effectDef("doubletap")!, "smg")).toBe(false);
+  });
+  it("escáner tras apuntar medio segundo, con enfriamiento; reconocimiento y botín extra al matar", () => {
+    const sc = R("scanner"); expect(sc.scan(0.3, true)).toBeNull(); expect(sc.scan(0.3, true)).toEqual({ range: 30, seconds: 3 });
+    const next = Array.from({ length: 8 }, () => sc.scan(1, true)).findIndex((x) => x != null); expect(next).toBe(5); // (3 s de revelado + 3 s de enfriamiento)
+    expect(R("recon").kill(k)).toContainEqual({ type: "reveal", at: 0, radius: 20, seconds: 5 });
+    let loot = 0; const bl = R("bonusloot"); for (let i = 0; i < 400; i++) if (bl.kill(k).some((a) => a.type === "loot")) loot++;
+    expect(loot).toBeGreaterThan(30); expect(loot).toBeLessThan(100);
+  });
+  it("sabueso y racimo lanzan el arma con su modo", () => {
+    expect(R("bloodhound").reloadStart(4, 40)).toEqual([{ type: "throwGun", dmg: 160, mode: "seek" }]);
+    expect(R("scatterbrain").reloadStart(4, 40)[0]).toMatchObject({ type: "throwGun", mode: "cluster" });
+    expect(R("scatterbrain").reloadMult(0)).toBeCloseTo(0.6);
+  });
+});

@@ -425,6 +425,7 @@ async function boot() {
     onShot() { sim.shots++; sim.lastShot = performance.now() / 1000; },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
+    extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
   });
   gun.env = weaponEnv;
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas

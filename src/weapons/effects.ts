@@ -75,7 +75,10 @@ export type FxAction<T, V> =
   // Tanda 1 de efectos (03/12): curarse, empujar, arma lanzada que explota y balas por encima del cargador
   | { type: "heal"; n: number }
   | { type: "push"; target: T; at: V; k: number }
-  | { type: "throwGun"; dmg: number }
+  | { type: "throwGun"; dmg: number; mode?: "seek" | "cluster" }
+  // Tanda 2 (04/12): botín extra y enemigos a la vista a través de las paredes
+  | { type: "loot"; target: T }
+  | { type: "reveal"; at: V; radius: number; seconds: number }
   | { type: "overfill"; n: number; cap: number };
 
 /**
@@ -122,6 +125,8 @@ export class EffectRunner<T, V> {
   private furyT = 0; private furyAfter = false;
   // Tanda 1 (03/12): marcas del rastreador (objetivo → hasta cuándo) y carga de la sobrecarga
   private tracked = new Map<T, number>(); private charge = 0;
+  // Tanda 2: escáner (tiempo apuntando y enfriamiento) y racha del cañón al rojo
+  private scanT = 0; private scanCd = 0; private hot = 0;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -253,6 +258,8 @@ export class EffectRunner<T, V> {
     if (this.has("choke") && c.aiming) { m.spread *= 1 - P("choke", "spread", 50) / 100; m.dmg *= 1 + P("choke", "bonus", 10) / 100; }
     if (this.sig === "lastrounds" && c.ammoFrac <= 0.25) m.dmg *= 2;
     if (this.sig === "deadhand" && this.deadhand) { m.dmg *= 3; m.forceCrit = true; this.deadhand = false; }
+    if (this.has("hotbarrel")) { this.hot = (c.sinceShot ?? 9) < P("hotbarrel", "window", 1) ? this.hot + 1 : 0; m.dmg *= 1 + Math.min(P("hotbarrel", "max", 25), this.hot * P("hotbarrel", "perShot", 2.5)) / 100; }
+    if (this.has("doubletap")) m.dmg *= P("doubletap", "dmg", 60) / 100;
     if (this.has("highcal")) { m.dmg *= 1 + P("highcal", "bonus", 12) / 100; m.recoil *= 1 + P("highcal", "recoil", 15) / 100; }
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
@@ -271,6 +278,16 @@ export class EffectRunner<T, V> {
   /** Dispersión al apuntar (concentración). */
   spreadFocus(aimT: number) { return 1 - (this.val("adsfocus") / 100) * aimT; }
 
+  /** Multiplicador del cuerpo a cuerpo con esta arma (culatazo rápido). */
+  meleeMult() { return this.has("quickmelee") ? 1 + P("quickmelee", "bonus", 60) / 100 : 1; }
+  /** Escáner: tras apuntar `hold` s seguidos, revela (una vez cada `cooldown` s). Devuelve el alcance y la duración o null. */
+  scan(dt: number, aiming: boolean): { range: number; seconds: number } | null {
+    if (!this.has("scanner")) return null;
+    this.scanCd = Math.max(0, this.scanCd - dt); this.scanT = aiming ? this.scanT + dt : 0;
+    if (this.scanT < P("scanner", "hold", 0.5) || this.scanCd > 0) return null;
+    this.scanCd = P("scanner", "cooldown", 3) + P("scanner", "seconds", 3);
+    return { range: P("scanner", "range", 30), seconds: P("scanner", "seconds", 3) };
+  }
   /** Sobrecarga lista: el siguiente disparo va cargado (para la interfaz y el disparo). */
   get overcharged() { return this.sig === "overcharge" && this.charge >= P("overcharge", "charge", 2.5); }
 
@@ -335,6 +352,8 @@ export class EffectRunner<T, V> {
     if (this.has("spreadfire")) out.push({ type: "igniteNear", at: k.point, radius: P("spreadfire", "radius", 5), dmg: k.baseDmg, except: k.target });
     if (this.has("unstable")) out.push({ type: "unstableNear", at: k.point, radius: P("unstable", "radius", 6), seconds: P("unstable", "seconds", 4), except: k.target });
     if (this.sig === "olddog") out.push({ type: "refill" });
+    if (this.has("bonusloot") && Math.random() * 100 < P("bonusloot", "chance", 15)) out.push({ type: "loot", target: k.target });
+    if (this.has("recon")) out.push({ type: "reveal", at: k.point, radius: P("recon", "radius", 20), seconds: P("recon", "seconds", 5) });
     if (this.has("recovery")) out.push({ type: "heal", n: P("recovery", "heal", 6) });
     if (this.sig === "hoarder") out.push({ type: "overfill", n: 1, cap: 1 + P("hoarder", "cap", 50) / 100 });
     this.tracked.delete(k.target);
@@ -361,6 +380,7 @@ export class EffectRunner<T, V> {
       out.push(...this.act(r, c.firstHit, c.firstTarget ?? null, c.baseDmg));
     }
     if (this.sig === "requiem" && c.shotCount % 6 === 0 && c.firstHit) out.push({ type: "shards", at: c.firstHit, n: 6, dmg: c.baseDmg * 0.4 });
+    if (!c.echo && this.has("doubletap")) out.push({ type: "echo", delay: P("doubletap", "delay", 0.07) });
     if (!c.echo && this.has("eco") && c.shotCount % 5 === 0) out.push({ type: "echo", delay: 0.5 });
     if (!c.echo && this.sig === "echochamber" && c.shotCount % 4 === 0) out.push({ type: "echo", delay: 0.25 }, { type: "echo", delay: 0.5 });
     if (!c.echo && !c.hitAny && this.has("refund") && Math.random() * 100 < P("refund", "chance", 15)) out.push({ type: "ammo", n: 1 });
@@ -371,7 +391,7 @@ export class EffectRunner<T, V> {
   reloadMult(ammoFrac = 0): number {
     let m = moduleReloadMult(this.spec.tweaks?.light?.id);
     if (this.has("tactical") && ammoFrac > 0) m *= 1 - P("tactical", "faster", 25) / 100;
-    if (this.sig === "throwaway") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
+    if (this.sig === "throwaway" || this.sig === "bloodhound" || this.sig === "scatterbrain") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia
@@ -384,7 +404,11 @@ export class EffectRunner<T, V> {
   }
   /** Al empezar a recargar: el arma de usar y tirar sale volando y explota (más fuerte cuantas más balas le queden). */
   reloadStart(ammoLeft: number, baseDmg: number): FxAction<T, V>[] {
-    return this.sig === "throwaway" ? [{ type: "throwGun", dmg: baseDmg * (2 + 0.5 * ammoLeft) }] : [];
+    const dmg = baseDmg * (2 + 0.5 * ammoLeft);
+    if (this.sig === "throwaway") return [{ type: "throwGun", dmg }];
+    if (this.sig === "bloodhound") return [{ type: "throwGun", dmg, mode: "seek" }];      // (rueda hasta el enemigo más cercano)
+    if (this.sig === "scatterbrain") return [{ type: "throwGun", dmg: dmg * 0.4, mode: "cluster" }]; // (4 cargas de racimo)
+    return [];
   }
   /** Fin de la recarga. */
   reloadEnd() {

@@ -44,6 +44,7 @@ const GLYPH_GEO = (() => { const g = new THREE.PlaneGeometry(0.16, 0.006); const
 const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", target: d, now: performance.now() / 1000 });
+const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
 const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo Solar)
 const SCORCH_GEO = new THREE.CircleGeometry(0.12, 7);
 
@@ -58,6 +59,7 @@ export interface ShotHooks {
   /** Daño al jugador (contrapartida de autodaño de algunos efectos). */
   hurt?(dmg: number): void;
   /** Cura al jugador (efecto «Recuperación»). */ heal?(n: number): void;
+  /** Tirada de botín extra por la baja de `d` (efecto «Botín extra»). */ extraLoot?(d: Dummy): void;
   /** Embestida corta hacia el objetivo del cuerpo a cuerpo. */
   lunge?(dir: THREE.Vector3, dist: number): void;
 }
@@ -861,25 +863,67 @@ export class Gun {
   }
 
   /** Armas lanzadas (legendaria «Throwaway»): una copia del arma sale girando, cae y explota al tocar algo. */
-  private thrown: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; dmg: number }[] = [];
-  private throwGun(dmg: number) {
+  private thrown: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; dmg: number; mode?: "seek" | "cluster"; rolling?: boolean }[] = [];
+  private throwGun(dmg: number, mode?: "seek" | "cluster") {
     const m = this.model; if (!m) return;
     const obj = m.group.clone(true); obj.scale.setScalar(1);
     const eye = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3());
     obj.position.copy(eye).addScaledVector(dir, 0.6).add(new THREE.Vector3(0, -0.15, 0)); obj.quaternion.copy(this.camera.getWorldQuaternion(new THREE.Quaternion()));
     obj.traverse((o) => { o.layers.set(0); }); this.scene.add(obj);
-    this.thrown.push({ obj, vel: dir.multiplyScalar(14).add(new THREE.Vector3(0, 2.2, 0)), spin: new THREE.Vector3(9 + Math.random() * 4, 3, 2), t: 1.6, dmg });
+    this.thrown.push({ obj, vel: dir.multiplyScalar(14).add(new THREE.Vector3(0, 2.2, 0)), spin: new THREE.Vector3(9 + Math.random() * 4, 3, 2), t: 1.6, dmg, mode });
   }
   private updateThrown(dt: number) {
     for (const g of [...this.thrown]) {
-      g.t -= dt; g.vel.y -= 14 * dt;
+      g.t -= dt;
+      if (g.rolling) {
+        // Sabueso: rueda por el suelo hacia el enemigo vivo más cercano (15 m) y estalla al alcanzarlo
+        let best: Dummy | null = null, bd = 15;
+        for (const d of this.hooks.dummies()) { if (!d.alive) continue; const dd = d.center.clone().setY(0).distanceTo(g.obj.position.clone().setY(0)); if (dd < bd) { bd = dd; best = d; } }
+        if (best) g.vel.copy(best.center.clone().sub(g.obj.position).setY(0).normalize().multiplyScalar(7)); else g.vel.multiplyScalar(0.96);
+        g.obj.position.addScaledVector(g.vel, dt); g.obj.position.y = 0.12; g.obj.rotation.y = Math.atan2(-g.vel.z, g.vel.x); g.obj.rotation.x += 14 * dt;
+        if ((best && bd < 0.9) || g.t <= 0) { this.scene.remove(g.obj); this.thrown.splice(this.thrown.indexOf(g), 1); this.explode(g.obj.position.clone(), g.dmg, "explosive", undefined, 0xffb060, false, 3.2); }
+        continue;
+      }
+      g.vel.y -= 14 * dt;
       const prev = g.obj.position.clone(), next = prev.clone().addScaledVector(g.vel, dt);
       g.obj.rotation.x += g.spin.x * dt; g.obj.rotation.y += g.spin.y * dt; g.obj.rotation.z += g.spin.z * dt;
       let boom = next.y <= 0.1 || g.t <= 0;
       if (!boom) for (const d of this.hooks.dummies()) if (d.alive && d.center.distanceTo(next) < 0.6 * (d.kind.scale ?? 1)) { boom = true; break; }
       if (!boom) { const seg = next.clone().sub(prev), len = seg.length(); if (len > 1e-5) { this.ray.set(prev, seg.divideScalar(len)); this.ray.far = len; const hit = this.ray.intersectObjects(this.world, false)[0]; if (hit) { next.copy(hit.point); boom = true; } } }
       g.obj.position.copy(next);
-      if (boom) { this.scene.remove(g.obj); this.thrown.splice(this.thrown.indexOf(g), 1); this.explode(next, g.dmg, "explosive", undefined, 0xffb060, false, 3.2); }
+      if (boom && g.mode === "seek" && !g.rolling && g.t > 0) { g.rolling = true; g.t = 2.5; g.obj.rotation.set(0, 0, 0); continue; } // (cae y echa a rodar)
+      if (boom) {
+        this.scene.remove(g.obj); this.thrown.splice(this.thrown.indexOf(g), 1); this.explode(next, g.dmg, "explosive", undefined, 0xffb060, false, 3.2);
+        if (g.mode === "cluster") for (let k = 0; k < 4; k++) {        // Racimo: cuatro cargas que saltan alrededor y estallan escalonadas
+          const a = k * Math.PI / 2 + Math.random() * 0.6, at = next.clone().add(new THREE.Vector3(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6)).setY(0.1), it = this.item;
+          setTimeout(() => { if (this.item === it) this.explode(at, g.dmg, "explosive", undefined, 0xff8a3a, false, 2.6); }, 150 + k * 90);
+        }
+      }
+    }
+  }
+
+  /** Enemigos revelados (escáner, reconocimiento): rombo naranja sobre la cabeza que se ve a través de las paredes. */
+  private revealed = new Map<Dummy, { until: number; mark: THREE.Mesh }>();
+  private reveal(at: THREE.Vector3, radius: number, seconds: number, cone?: THREE.Vector3) {
+    const now = performance.now() / 1000;
+    for (const d of this.hooks.dummies()) {
+      if (!d.alive || d.center.distanceTo(at) > radius) continue;
+      if (cone && d.center.clone().sub(at).normalize().dot(cone) < 0.5) continue; // (escáner: lo que tienes delante)
+      const r = this.revealed.get(d);
+      if (r) { r.until = Math.max(r.until, now + seconds); continue; }
+      const mark = new THREE.Mesh(REVEAL_GEO, new THREE.MeshBasicMaterial({ color: 0xff8a2a, depthTest: false, transparent: true, opacity: 0.9, toneMapped: false }));
+      mark.renderOrder = 999; mark.userData.noHook = true; this.scene.add(mark); this.revealed.set(d, { until: now + seconds, mark });
+    }
+  }
+  private updateRevealed(dt: number) {
+    const sc = this.fx?.scan(dt, this.aimT > 0.6);
+    if (sc) { const eye = this.camera.getWorldPosition(new THREE.Vector3()); this.reveal(eye, sc.range, sc.seconds, this.camera.getWorldDirection(new THREE.Vector3())); }
+    if (!this.revealed.size) return;
+    const now = performance.now() / 1000;
+    for (const [d, r] of this.revealed) {
+      if (!d.alive || now > r.until) { this.scene.remove(r.mark); (r.mark.material as THREE.Material).dispose(); this.revealed.delete(d); continue; }
+      r.mark.position.copy(d.center).y += 0.9 * (d.kind.scale ?? 1); r.mark.rotation.y += dt * 2.5;
+      (r.mark.material as THREE.MeshBasicMaterial).opacity = r.until - now < 0.6 ? 0.45 + 0.45 * Math.sin(now * 25) : 0.9;
     }
   }
 
@@ -1043,6 +1087,7 @@ export class Gun {
     this.updateUbgl(dt);
     this.updateOrbs(dt);
     this.updateThrown(dt);
+    this.updateRevealed(dt);
 
     // Recuperación del retroceso
     const handling = s?.stats.manejo ?? 50;
@@ -1435,6 +1480,7 @@ export class Gun {
       this.ray.set(eye, dir); this.ray.far = reach;
       const hit = this.ray.intersectObjects(targets, false)[0]; if (!hit) continue;
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, alive = d.alive;
+      const mm = this.item ? this.fx?.meleeMult() ?? 1 : 1; dmg *= mm; push *= Math.sqrt(mm); // (culatazo rápido)
       this.hooks.onHit(d, zone, hit.point, dmg, null, false);
       d.push(dir.clone().setY(0).normalize(), push);
       this.spark(hit.point, dir.clone().negate(), 10, 0xcff6f8); this.hitmarker = 0.15;
@@ -2604,7 +2650,9 @@ export class Gun {
         case "overfill": it.ammo = Math.min(Math.floor(s.stats.cargador * a.cap), it.ammo + a.n); break;
         case "heal": this.hooks.heal?.(a.n); break;
         case "push": if (a.target.alive) a.target.push(a.target.center.clone().sub(this.camera.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), a.k); break;
-        case "throwGun": this.throwGun(a.dmg); break;
+        case "throwGun": this.throwGun(a.dmg, a.mode); break;
+        case "loot": this.hooks.extraLoot?.(a.target); break;
+        case "reveal": this.reveal(a.at, a.radius, a.seconds); break;
         case "echo": { const item = it; setTimeout(() => { if (this.item === item) this.fire(moving, true); }, a.delay * 1000); break; }
         case "strikeAt": {
           this.tracer(a.at.clone().add(new THREE.Vector3(0, 12, 0)), a.at, "#bfe8ff", 0.25); this.sfx("boom");

@@ -60,6 +60,14 @@
     { "id": "heavyhit", "tier": "B", "family": "impact", "tags": [], "cost": 12, "events": ["onHit"], "params": { "push": 0.5, "bonus": 8 }, "icon": "▼" },
     { "id": "throwaway", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Throwaway", "icon": "★" },
     { "id": "overcharge", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onShot", "passive"], "params": { "charge": 2.5, "mult": 3 }, "name": "Overcharge", "icon": "★" },
-    { "id": "hoarder", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onKill"], "params": { "cap": 50 }, "name": "Hoarder", "icon": "★" }
+    { "id": "hoarder", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onKill"], "params": { "cap": 50 }, "name": "Hoarder", "icon": "★" },
+    { "id": "quickmelee", "tier": "A", "family": "melee", "tags": [], "cost": 5, "events": ["passive"], "params": { "bonus": 60 }, "icon": "✊" },
+    { "id": "scanner", "tier": "A", "family": "intel", "tags": [], "cost": 7, "events": ["onADS"], "params": { "hold": 0.5, "range": 30, "seconds": 3, "cooldown": 3 }, "icon": "◉" },
+    { "id": "bonusloot", "tier": "A", "family": "loot", "tags": [], "cost": 6, "events": ["onKill"], "params": { "chance": 15 }, "icon": "◆" },
+    { "id": "recon", "tier": "B", "family": "intel", "tags": [], "cost": 12, "events": ["onKill"], "params": { "radius": 20, "seconds": 5 }, "icon": "◈" },
+    { "id": "doubletap", "tier": "B", "family": "trigger", "tags": [], "cost": 16, "events": ["onShot"], "params": { "dmg": 60, "delay": 0.07 }, "only": ["pistol", "revolver", "rifle", "sniper"], "icon": "‖" },
+    { "id": "hotbarrel", "tier": "B", "family": "heatup", "tags": ["multiply"], "cost": 14, "events": ["onShot"], "params": { "perShot": 2.5, "max": 25, "window": 1 }, "icon": "♨" },
+    { "id": "bloodhound", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Bloodhound", "icon": "★" },
+    { "id": "scatterbrain", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Scatterbrain", "icon": "★" }
   ]
 }
