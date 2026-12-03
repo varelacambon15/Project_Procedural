@@ -28,6 +28,13 @@ export const EFFECTS_L = EFFECT_DEFS.filter((e) => e.tier === "L");
 const P = (id: string, k: string, d = 0) => effectDef(id)?.params?.[k] ?? d;
 
 /**
+ * Núcleo Solar (legendaria pedida el 03/12): dispara esferas de energía lentas que estallan al impactar, no gasta balas
+ * y se sobrecalienta (bloqueo largo). `direct` y `splash` multiplican el daño base del arma; `minGap` limita la
+ * cadencia (s entre esferas) para que sea un arma de golpes gordos y no una manguera.
+ */
+export const SUNCORE = { speed: 34, life: 2.5, direct: 2.4, splash: 1.0, radius: 2.6, heat: 0.15, overheat: 3.0, minGap: 0.3 } as const;
+
+/**
  * Reglas de combinación: familias distintas; como mucho un efecto de racha ("streak") y uno que multiplica daño
  * ("multiply"); como mucho un elemento; efectos limitados a ciertos tipos ("only").
  */
@@ -163,11 +170,15 @@ export class EffectRunner<T, V> {
     }
   }
   /** Balas que gasta cada disparo (racimo: varias; furia: ninguna). */
-  ammoPerShot() { if (this.furyT > 0) return 0; return Math.max(1, Math.round(this.tradeoff("ammoPerShot")) || 1); }
+  ammoPerShot() { if (this.furyT > 0 || this.sig === "suncore") return 0; return Math.max(1, Math.round(this.tradeoff("ammoPerShot")) || 1); }
   /** Velocidad al apuntar (contrapartida de algunos cargadores grandes y el amortiguador de retroceso). */
   adsMult() { return (1 - this.tradeoff("ads") / 100) * moduleAdsMult(this.spec.tweaks?.light?.id); }
   /** Calor por disparo (0 si el arma no se sobrecalienta). */
-  heatPerShot() { return this.tradeoff("heat") ? 0.045 : 0; }
+  heatPerShot() { return this.sig === "suncore" ? SUNCORE.heat : this.tradeoff("heat") ? 0.045 : 0; }
+  /** Segundos bloqueada al sobrecalentarse. */
+  overheatTime() { return this.sig === "suncore" ? SUNCORE.overheat : 2.2; }
+  /** Dispara esferas de energía en vez de balas (Núcleo Solar). */
+  orbs() { return this.sig === "suncore"; }
   /** Fuego automático forzado (modo furia). */
   autoFire() { return this.furyT > 0; }
   /** Estado de furia (para la interfaz). */

@@ -47,6 +47,12 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
 ## 6. Efectos de arma y legendarias (L, por tandas)
 - Unos 38 efectos de la lista larga (punto 20), en tandas de 8–10 con tests.
 - Primero, la legendaria pedida: dispara esferas de energía de mucho daño y se sobrecalienta.
+- ✅ **Hecha (03/12): «Sun Core / Núcleo Solar»**, firma L para pistola, revólver, subfusil, fusil y ametralladora (no escopeta ni francotirador).
+  - Dispara esferas de energía (núcleo claro, halo magenta) a 34 m/s que estallan al impactar: ×2,4 del daño base al que toca (cabeza = crítico) y un estallido de 2,6 m con ×1,0 que cae hacia el borde. Rozar a un enemigo cuenta como impacto directo.
+  - No gasta balas; cada esfera suma 15 % de calor (como mucho una cada 0,3 s). Al 100 % queda bloqueada 3 s. Se enfría al soltar el gatillo.
+  - HUD: el porcentaje de calor sustituye a la munición y hay una barra de calor (también para las armas con la contrapartida «se sobrecalienta»), roja y parpadeando cuando está bloqueada.
+  - Lógica en `src/weapons/effects.ts` (`SUNCORE`, tests en `tests/effects.test.ts`); vuelo e impacto en `gun.ts` (`spawnOrb`, `updateOrbs`).
+- Siguiente: tandas de 8–10 efectos de la lista larga.
 
 ## 3. Cacería con clon (L–XL): distrito procedural (elegido el 03/12)
 - Un clon con tu arma, tu equipamiento y tu súper que te caza mientras tú lo cazas a él.

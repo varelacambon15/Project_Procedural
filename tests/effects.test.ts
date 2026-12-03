@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
-import { EFFECT_DEFS, EffectRunner, effectDef, effectsCost, legalWith } from "../src/weapons/effects";
+import { EFFECT_DEFS, EffectRunner, SUNCORE, effectDef, effectsCost, legalWith } from "../src/weapons/effects";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
@@ -93,5 +93,25 @@ describe("efectos como módulos de datos", () => {
     for (let i = 0; i < 16; i++) r.tick(0.1, { aiming: true, firing: false, sprinting: false });
     expect(shot(r).dmg).toBeCloseTo(1.15);
     expect(shot(r).dmg).toBe(1);
+  });
+});
+
+describe("Núcleo Solar (legendaria de esferas, 03/12)", () => {
+  const sun = () => new EffectRunner<string, number>({ effects: [{ id: "suncore", tier: "L", family: "sig", icon: "", color: "" }] } as unknown as WeaponSpec);
+  it("dispara esferas, no gasta balas y se sobrecalienta al séptimo disparo seguido", () => {
+    const r = sun();
+    expect(r.orbs()).toBe(true); expect(r.ammoPerShot()).toBe(0);
+    expect(r.overheatTime()).toBe(SUNCORE.overheat);
+    let heat = 0, shots = 0; while (heat < 1) { heat = Math.min(1, heat + r.heatPerShot()); shots++; }
+    expect(shots).toBe(7);
+    expect(SUNCORE.direct * 1 + SUNCORE.splash).toBeGreaterThan(3); // golpe gordo: más del triple del daño base
+  });
+  it("solo sale en armas de un proyectil (no escopetas ni francotiradores) y no cambia a las demás", () => {
+    const d = effectDef("suncore")!;
+    expect(d.tier).toBe("L"); expect(d.name).toBe("Sun Core");
+    expect(legalWith([], d, "rifle")).toBe(true);
+    expect(legalWith([], d, "shotgun")).toBe(false); expect(legalWith([], d, "sniper")).toBe(false);
+    const other = new EffectRunner<string, number>({ effects: [{ id: "spinup", tier: "L", family: "sig", icon: "", color: "" }] } as unknown as WeaponSpec);
+    expect(other.orbs()).toBe(false); expect(other.heatPerShot()).toBe(0); expect(other.overheatTime()).toBe(2.2);
   });
 });

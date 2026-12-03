@@ -9,7 +9,7 @@ import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
 const FIT_ENABLED = false;
-import { EffectRunner, type FxAction } from "../weapons/effects";
+import { EffectRunner, SUNCORE, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, reloadUbgl, shotgunPelletDamage, ubglEmpty, ubglOf, ubglState } from "./ubgl";
 import type { Item } from "./inventory";
@@ -42,6 +42,7 @@ const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg"
 const DECAL_GEO = new THREE.PlaneGeometry(0.045, 0.045);
 const GLYPH_GEO = (() => { const g = new THREE.PlaneGeometry(0.16, 0.006); const v = new THREE.PlaneGeometry(0.006, 0.16); const p1 = g.attributes.position.array as Float32Array, p2 = v.attributes.position.array as Float32Array; const out = new THREE.BufferGeometry(); const pos = new Float32Array(p1.length + p2.length); pos.set(p1); pos.set(p2, p1.length); out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const i1 = Array.from(g.index!.array), i2 = Array.from(v.index!.array).map((x) => x + 4); out.setIndex([...i1, ...i2]); return out; })();
 const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
+const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo Solar)
 const SCORCH_GEO = new THREE.CircleGeometry(0.12, 7);
 
 export interface ShotHooks {
@@ -117,6 +118,10 @@ export class Gun {
   private cooldown = 0;
   /** Calor (0..1) y sobrecalentamiento (s): armas cuyo efecto se sobrecalienta. */
   heat = 0; overheatT = 0;
+  /** Esferas del Núcleo Solar en vuelo (siguen aunque cambies de arma; guardan su daño y sus efectos al salir). */
+  private orbShots: { core: THREE.Mesh; halo: THREE.Mesh; vel: THREE.Vector3; t: number; dmg: number; critMult: number; fx: EffectRunner<Dummy, THREE.Vector3> }[] = [];
+  /** Calor del arma para el HUD (null si no se sobrecalienta). */
+  get heatGauge() { const fx = this.fx; return fx && fx.heatPerShot() ? { heat: this.heat, over: this.overheatT > 0, orbs: fx.orbs() } : null; }
   /** Atracciones activas (Event Horizon). */
   private pulls: { at: THREE.Vector3; radius: number; t: number }[] = [];
   reloadT = 0; private reloadDur = 1;
@@ -838,6 +843,65 @@ export class Gun {
     this.ubglShots.push({ mesh, vel, t: plasma ? UBGL_PLASMA.fuse : 3, bounces: plasma ? UBGL_PLASMA.bounces : 0, kind });
   }
 
+  /**
+   * Esfera del Núcleo Solar: núcleo claro y halo magenta. Sale de la boca del arma pero viaja por la línea de la
+   * mirada (se acerca a ella en los primeros metros), así acierta donde apunta la retícula.
+   */
+  private spawnOrb(eye: THREE.Vector3, muzzle: THREE.Vector3, dir: THREE.Vector3, dmg: number, critMult: number, fx: EffectRunner<Dummy, THREE.Vector3>) {
+    const core = new THREE.Mesh(ORB_CORE_GEO, new THREE.MeshBasicMaterial({ color: 0xffe2c4, toneMapped: false }));
+    const halo = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xff4fc8, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    core.add(halo); core.position.copy(muzzle); this.scene.add(core);
+    core.userData.eye = eye.clone(); core.userData.dir = dir.clone(); core.userData.dist = 0; // (línea de la mirada)
+    this.orbShots.push({ core, halo, vel: dir.clone().multiplyScalar(SUNCORE.speed), t: SUNCORE.life, dmg, critMult, fx });
+    this.sfx("boom");
+  }
+
+  /** Esferas en vuelo: chocan con enemigos (impacto directo, cabeza = crítico) o con la sala, y estallan. */
+  private updateOrbs(dt: number) {
+    if (!this.orbShots.length) return;
+    const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
+    for (const o of [...this.orbShots]) {
+      o.t -= dt;
+      const prev = o.core.position.clone(), ud = o.core.userData;
+      ud.dist += SUNCORE.speed * dt;
+      // (de la boca a la línea de la mirada en los primeros 4 m)
+      const onLine = (ud.eye as THREE.Vector3).clone().addScaledVector(ud.dir as THREE.Vector3, ud.dist);
+      const next = prev.clone().addScaledVector(o.vel, dt).lerp(onLine, Math.min(1, ud.dist / 4));
+      const seg = next.clone().sub(prev), len = seg.length();
+      let boom: THREE.Vector3 | null = null, victim: Dummy | null = null, zone: Zone = "body";
+      if (len > 1e-5) {
+        this.ray.set(prev, seg.clone().divideScalar(len)); this.ray.far = len + 0.12;
+        for (const hit of this.ray.intersectObjects(targets, false)) {
+          const d = hit.object.userData.dummy as Dummy | undefined;
+          if (d ? d.intangible : hit.object.userData.noBlock) continue;
+          boom = hit.point.clone(); if (d) { victim = d; zone = hit.object.userData.zone as Zone; } else (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point);
+          break;
+        }
+        // (es una bola de energía gorda: rozar a un enemigo cuenta como impacto directo al cuerpo)
+        if (!boom) for (const d of this.hooks.dummies()) {
+          if (!d.alive || d.intangible) continue;
+          if (d.center.distanceTo(next) < 0.5 * (d.kind.scale ?? 1)) { boom = next.clone(); victim = d; zone = "body"; break; }
+        }
+      }
+      o.core.position.copy(boom ?? next);
+      const pulse = 1 + 0.18 * Math.sin(performance.now() / 45);
+      o.halo.scale.setScalar(pulse);
+      if (!boom && o.t > 0) continue;
+      const at = boom ?? next;
+      this.scene.remove(o.core); (o.core.material as THREE.Material).dispose(); (o.halo.material as THREE.Material).dispose();
+      this.orbShots.splice(this.orbShots.indexOf(o), 1);
+      if (victim) {
+        const crit = zone === "head", big = (victim.kind.scale ?? 1) > 1.2 || !!victim.kind.boss;
+        const dmg = o.dmg * SUNCORE.direct * o.fx.hitMult({ full: victim.health >= victim.layers[0].max, big, crit }) * (crit ? o.critMult : 1);
+        this.applyHit(victim, zone, at, dmg, null, crit, true);
+        this.runFx(o.fx.afterHit({ target: victim, point: at.clone(), dmg, crit, baseDmg: o.dmg, now: performance.now() / 1000 }), 0);
+      }
+      this.explode(at, o.dmg * SUNCORE.splash, null, victim ?? undefined, 0xff4fc8, false, SUNCORE.radius);
+      const flare = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xffe2c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      flare.position.copy(at); this.scene.add(flare); this.bursts.push({ mesh: flare, t: 0.35 }); // (destello claro en el centro)
+    }
+  }
+
   /** Recarga y proyectiles del lanzador (93); también devuelve el arma si el lanzador se queda seco. */
   private updateUbgl(dt: number) {
     const s = this.spec;
@@ -950,6 +1014,7 @@ export class Gun {
     this.sprayT += dt; if (this.sprayT > 0.35) this.sprayIndex = 0;
     this.updateCasings(dt);
     this.updateUbgl(dt);
+    this.updateOrbs(dt);
 
     // Recuperación del retroceso
     const handling = s?.stats.manejo ?? 50;
@@ -2399,7 +2464,8 @@ export class Gun {
       // Balas por disparo (racimo gasta varias; en furia, ninguna) y calor (armas que se sobrecalientan)
       if (!this.buff.freeAmmo && !(this.perks.ammoSave > 0 && Math.random() < this.perks.ammoSave)) it.ammo -= Math.min(it.ammo, fx.ammoPerShot());
       this.cooldown = 60 / (s.stats.cadencia * fx.rateMult() * this.buff.rate * this.perks.rate * this.perks.armorRate);
-      const hp = fx.heatPerShot(); if (hp) { this.heat = Math.min(1, this.heat + hp); if (this.heat >= 1) { this.overheatT = 2.2; this.sfx("empty"); } }
+      const hp = fx.heatPerShot(); if (hp) { this.heat = Math.min(1, this.heat + hp); if (this.heat >= 1) { this.overheatT = fx.overheatTime(); this.sfx("empty"); } }
+      if (fx.orbs()) this.cooldown = Math.max(this.cooldown, SUNCORE.minGap);
     }
     this.shotCount++;
     if (!echo) this.hooks.onShot?.();
@@ -2444,6 +2510,16 @@ export class Gun {
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
     const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
     const tracerColor = sig ? "#ffb347" : element === "fuego" ? "#ff7a2a" : element === "electrico" ? "#8fd8ff" : s.rarity.id === "comun" ? "#e9dcc0" : s.rarity.color;
+    // Núcleo Solar: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
+    if (fx.orbs()) {
+      for (let p = 0; p < pellets; p++) {
+        const dir = new THREE.Vector3(0, 0, -1), a = THREE.MathUtils.degToRad(spreadDeg) * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
+        dir.x = Math.tan(a) * Math.cos(th); dir.y = Math.tan(a) * Math.sin(th); dir.normalize().applyQuaternion(q);
+        this.spawnOrb(origin, muzzle, dir, s.stats.dano * dmgMult, critMult, fx);
+      }
+      this.runFx(fx.afterShot({ shotCount: this.shotCount, firstHit: null, echo, baseDmg: s.stats.dano, hitAny: false, firstTarget: null }), moving);
+      return;
+    }
     let firstHit: THREE.Vector3 | null = null, hitAny = false, firstTarget: Dummy | null = null;
     for (let p = 0; p < pellets; p++) {
       const dir = new THREE.Vector3(0, 0, -1);

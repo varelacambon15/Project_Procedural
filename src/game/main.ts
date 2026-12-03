@@ -1138,8 +1138,12 @@ async function boot() {
     $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
     $("wtype").textContent = s ? `${rarityName(s)} · ${typeName(s.type)} · ${archName(s)}` : "";
     const ammo = $("ammo");
-    ammo.innerHTML = it && s ? (gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${s.stats.cargador}</small>`) : "";
-    ammo.classList.toggle("low", !!it && !!s && it.ammo <= Math.ceil(s.stats.cargador * 0.25));
+    // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
+    const hg = gun.heatGauge, heatEl = $("heat");
+    heatEl.hidden = !hg;
+    if (hg) { heatEl.classList.toggle("over", hg.over); heatEl.style.setProperty("--h", (hg.over ? 1 : hg.heat).toFixed(3)); heatEl.dataset.label = t(hg.over ? "ui.overheat" : "ui.heat"); }
+    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${s.stats.cargador}</small>`) : "";
+    ammo.classList.toggle("low", !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(s.stats.cargador * 0.25));
     // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
     const ubgl = s ? ubglOf(s) : null, ust = ubgl && s ? ubglState(s) : null, uel = $("ubglammo");
     if (ubgl && ust) {

@@ -78,6 +78,14 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #ammo { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
 #ammo small { font-size: 20px; color: var(--dim); }
 #ammo.low { color: var(--health); }
+/* Calor (armas que se sobrecalientan, Núcleo Solar): barra con su rótulo a la izquierda; parpadea en rojo bloqueada */
+#heat { position: relative; display: block; width: 150px; height: 6px; margin-top: 2px; background: rgba(0,0,0,.45); border: 1px solid var(--line); }
+#heat[hidden] { display: none; }
+#heat i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--h, 0) * 100%); background: linear-gradient(90deg, #ffb060, #ff4fc8); }
+#heat::before { content: attr(data-label); position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-size: 10px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
+#heat.over i { background: #ff5a4e; animation: heatblink .32s steps(2) infinite; }
+#heat.over::before { color: #ff5a4e; }
+@keyframes heatblink { 50% { opacity: .35; } }
 /* Lanzador bajo el cañón (93): munición propia junto a la del arma; gris cuando no está activo */
 #ubglammo { font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
 #ubglammo.on { color: var(--amber); }
