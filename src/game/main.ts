@@ -30,6 +30,7 @@ import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_G
 import { DefenseFx, type Pad } from "./defensefx";
 import { rng as seedRng, roomEnemies } from "./raidgen";
 import { ShaftRun } from "./shaftrun";
+import { ShaftEvents, SHAFT_EMPTY, SHAFT_HALF } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
@@ -1296,7 +1297,7 @@ async function boot() {
   const RAID_DIFF = [{ rarity: "rara", cr: 1, xp: 0.3 }, { rarity: "epica", cr: 1.6, xp: 0.45 }, { rarity: "legendaria", cr: 2.4, xp: 0.6 }] as const;
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
-    announce: (k, p) => toast(t(k, p)),
+    announce: (k, p) => { if (shaft.active && k.startsWith("rd.goal.") && shaftEv.ev && SHAFT_EMPTY.includes(shaftEv.ev.id)) return; toast(t(k, p)); }, // (SHAFT//: las salas sin combate no se «sellan»)
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
@@ -1475,19 +1476,23 @@ async function boot() {
   }
   // ---------- Defensa del núcleo: construir entre oleadas en las plataformas y aguantar con el núcleo en pie ----------
   // ---------- SHAFT// (81c): ascensor sin fin; cada planta es una sala de nodo y la cabina viaja con el jugador ----------
-  const shaft = new ShaftRun(scene, world.colliders, {
+  const shaft: ShaftRun = new ShaftRun(scene, world.colliders, {
     build(seed, ev, floor) {
       const diff = shaftDifficulty(floor, inv.progress.level), r = seedRng(seed);
       let enemies: string[] = [];
-      if (ev.kind !== "loot") {
+      const empty = SHAFT_EMPTY.includes(ev.id);
+      if (ev.kind !== "loot" && !empty) {
         const pool = roomEnemies(r, Math.min(3, floor % 4), 4, Math.min(2, Math.floor(floor / 8)));
-        for (let i = 0; i < diff.wave; i++) enemies.push(pool[i % pool.length]);
+        const n = SHAFT_HALF.includes(ev.id) ? Math.max(2, Math.ceil(diff.wave / 2)) : diff.wave;
+        for (let i = 0; i < n; i++) enemies.push(pool[i % pool.length]);
         if (ev.id === "warden") enemies = ["warden", ...enemies.slice(0, 3)];
       }
       mobs.index = Math.round(floor * 1.5); mobs.mod = diff.modifiers ? (["fast", "tough"] as const)[floor % 2] : null;
-      return raid.startNode(seed, ev.kind === "loot" ? "loot" : "fight", enemies, 0, floor % 5);
+      return raid.startNode(seed, ev.kind === "loot" && !empty ? "loot" : "fight", enemies, 0, floor % 5, false, ev.id === "lostArmory" || ev.id === "supplyPod" || ev.id === "simEcho");
     },
-    done: () => raid.nodeDone,
+    done: (): boolean => shaftEv.done() ?? (raid.nodeDone && mobs.living === 0),
+    arrive: (ev, floor) => shaftEv.begin(ev, floor),
+    closed: () => shaftEv.end(),
     lockedOutWave() {
       const keys = roomEnemies(Math.random, 1, 4, 0).slice(0, 4);
       keys.forEach((k, i) => { const a = (i / keys.length) * Math.PI * 2; mobs.spawnAt(k as never, player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 7, 0, Math.sin(a) * 7))); });
@@ -1495,6 +1500,33 @@ async function boot() {
     restock() { php.reset(); if (pouch.g) pouch.charges = pouch.g.charges; },
     say(key, p) { const q = { ...p }; if (typeof q.e === "string") q.e = t(q.e); toast(t(key, q)); },
     shake(k) { if (settings.screenShake) shake = Math.min(0.5, shake + k); },
+  });
+  // 81d: lo propio de cada evento de planta (armero, cápsula, gas, eco, dos puertas, contrato, asalto a la cabina)
+  const shaftEv: ShaftEvents = new ShaftEvents(scene, {
+    room() { const r = raid.map?.rooms[1]; return r ? { center: new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz), w: r.w, d: r.d } : null; },
+    cabin: (x, y, z): THREE.Vector3 => shaft.world(x, y, z),
+    pool(n, elite) {
+      const floor = shaft.s?.floor ?? 1, keys = roomEnemies(Math.random, elite ? 3 : Math.min(3, floor % 4), 4, elite ? 2 : Math.min(2, Math.floor(floor / 8)));
+      return Array.from({ length: n }, (_, i) => keys[i % keys.length]);
+    },
+    spawn: (k, at) => mobs.spawnAt(k as never, at),
+    alive: (h) => (h as Dummy).alive,
+    living: () => mobs.living,
+    weapon(at, min) { const rar: RarityId = min === "epica" || Math.random() < 0.15 ? "epica" : "rara"; return pickups.spawn(makeItem(rollWeapon(rar)), at, new THREE.Vector3(), { compile: true }); },
+    taken: (h) => !pickups.list.includes(h as never),
+    discard(h) { if (pickups.list.includes(h as never)) pickups.remove(h as never); },
+    supply() {
+      php.reset(); if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges;
+      for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador;
+      if (gun.item) addUbglAmmo(gun.item.spec);
+      inv.changed(); const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[0]), 0.5);
+    },
+    hurt: (dmg) => hurtPlayer(dmg),
+    bonus(c) { if (shaft.s) shaft.s.credits += c; },
+    loot(at, n) { for (let i = 0; i < n; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - (n - 1) / 2) * 0.8, 0, 0))); },
+    glitch(k) { renderer.domElement.style.filter = k > 0 ? `hue-rotate(${Math.round(60 + Math.random() * 120)}deg) contrast(${(1 + k * 0.6).toFixed(2)}) saturate(${(1 + k).toFixed(2)})` : ""; renderer.domElement.style.transform = k > 0.4 ? `translateX(${Math.round((Math.random() - 0.5) * 10 * k)}px)` : ""; },
+    hatch: (open) => shaft.hatch(open),
+    say(key, p) { toast(t(key, p)); },
   });
   function startShaft() {
     withLoading(t("load.dest.shaft"), () => {
@@ -1740,7 +1772,7 @@ async function boot() {
     const el = $("phealth"); const show = state === "play";
     el.hidden = !show; if (!show) return;
     el.querySelector<HTMLElement>("i")!.style.width = `${(php.value / php.max) * 100}%`;
-    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `  ·  ${t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${shaft.s.phase === "open" ? ` · ⏱${Math.ceil(shaft.s.t)}` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `  ·  ${t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${shaft.s.phase === "open" ? ` · ⏱${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${shaftEv.hud}` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
@@ -2029,6 +2061,7 @@ async function boot() {
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
       else if (near) $("prompt").innerHTML = `${key}${t(near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
+      else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
@@ -2147,7 +2180,7 @@ async function boot() {
       const wdt = hitstop > 0 ? 0 : dt;
       waves.update(wdt * ts); arena.update(dt);
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
-      if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); }
+      if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
       if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
       if (sfx.castingId === "spirit" && !sfx.castHit && (Math.abs(f.moveX) > 0.15 || Math.abs(f.moveZ) > 0.15 || f.jump)) { sfx.cancel(); toast(t("sp.spiritCancel")); }
@@ -2240,7 +2273,7 @@ async function boot() {
   frame();
   (window as unknown as Record<string, unknown>).__game = { music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, startShaft, mobs, openRaidMenu, arena, mutateArena,
+    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
   };
 }

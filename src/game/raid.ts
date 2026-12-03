@@ -99,10 +99,10 @@ export class Raid {
   /** Modo Hack: ¿la última sala de contrarreloj se superó a tiempo? */
   lastTimedOk = false;
   /** Modo Hack: construye una sola sala de nodo (con su entrada) y devuelve dónde aparece el jugador. */
-  startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false) {
+  startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false) {
     this.end();
     const base = generateRaid(seed, { rooms: 3, difficulty: 0 }), start = base.rooms[0], room = { ...base.rooms[1], kind, enemies, goal: (timed > 0 ? "timed" : "purge") as RaidRoom["goal"], limit: timed };
-    if (kind === "loot" || bare) room.covers = [];
+    if (kind === "loot" || bare || clearFloor) room.covers = []; // (clearFloor: SHAFT//, salas sin combate)
     if (bare) {
       // Defensa: sala amplia y distinta cada vez (tamaño, proporción y obstáculos al azar), con el centro y los anillos
       // de plataformas libres

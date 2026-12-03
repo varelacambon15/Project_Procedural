@@ -4,7 +4,7 @@
 // Mientras se viaja (puertas cerradas) se desmonta la planta anterior y se monta la siguiente: no hay pantalla de carga.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { SHAFT, canExit, dieInShaft, drawShaftEvent, exitShaft, newShaft, shaftEvent, shaftRng, stepShaft, type ShaftCue, type ShaftEventDef, type ShaftState } from "./shaft";
+import { SHAFT, canExit, dieInShaft, drawShaftEvent, exitShaft, newShaft, shaftEvent, shaftRng, stepShaft, type ShaftCue, type ShaftEventDef, type ShaftEventId, type ShaftState } from "./shaft";
 
 export interface ShaftHooks {
   /** Monta la planta (sala de nodo) para el evento y devuelve el centro de la sala de entrada y hacia dónde mira. */
@@ -19,6 +19,9 @@ export interface ShaftHooks {
   say(key: string, p?: Record<string, string | number>): void;
   /** Temblor de cámara (0..1). */
   shake(k: number): void;
+  /** Llegada a la planta (81d: lo propio de cada evento) y cierre de puertas. */
+  arrive?(ev: ShaftEventDef, floor: number): void;
+  closed?(): void;
 }
 
 /** Cajas locales de la cabina (x frente, y arriba, z lateral = −Y de Blender), en metros: [min, max]. */
@@ -35,8 +38,10 @@ export class ShaftRun {
   active = false;
   s: ShaftState | null = null;
   ev: ShaftEventDef | null = null;
+  /** Pruebas: fuerza el evento de las plantas siguientes. */ debugEvent: ShaftEventId | null = null;
   readonly cabin = new THREE.Group();
   private doorL: THREE.Object3D | null = null; private doorR: THREE.Object3D | null = null;
+  private hatchObj: THREE.Object3D | null = null; private hatchRx = 0; private hatchK = 0; private hatchGoal = 0;
   private doorLz = 0; private doorRz = 0;
   /** 0 cerradas … 1 abiertas, y hacia dónde van. */ private door = 0; private doorGoal = 0;
   private boxes: THREE.Box3[] = []; private doorBox = new THREE.Box3();
@@ -50,6 +55,7 @@ export class ShaftRun {
     new GLTFLoader().loadAsync(baseUrl + "shaft_cabina.glb").then((g) => {
       const root = g.scene; this.cabin.add(root);
       this.doorL = root.getObjectByName("mov_puerta_L") ?? null; this.doorR = root.getObjectByName("mov_puerta_R") ?? null;
+      this.hatchObj = root.getObjectByName("mov_trampilla") ?? null; this.hatchRx = this.hatchObj?.rotation.x ?? 0;
       this.doorLz = this.doorL?.position.z ?? 0; this.doorRz = this.doorR?.position.z ?? 0;
       root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = true; } });
       const scr = root.getObjectByName("pantalla_planta") as THREE.Mesh | undefined;
@@ -66,6 +72,9 @@ export class ShaftRun {
     }, () => { /* sin modelo: la cabina queda vacía, el modo sigue funcionando */ });
   }
 
+  /** Trampilla del techo (Asalto a la cabina). */
+  hatch(open: boolean) { this.hatchGoal = open ? 1 : 0; }
+  get doorsOpen() { return this.door > 0.5; }
   get inside() { return this.active && this.local(this.playerPos).x > -2.0 && this.local(this.playerPos).x < 2.05 && Math.abs(this.local(this.playerPos).z) < 2.0; }
   private playerPos = new THREE.Vector3();
   private local(p: THREE.Vector3) { return this.cabin.worldToLocal(p.clone()); }
@@ -87,7 +96,7 @@ export class ShaftRun {
   private buildNext(player?: THREE.Vector3) {
     const s = this.s!, floor = s.floor + 1;
     // Mismo sorteo que hará stepShaft al llegar (misma semilla): así la planta ya está montada para ese evento
-    const id = drawShaftEvent(shaftRng(s.seed * 7919 + floor * 104729), floor, s.recent);
+    const id = this.debugEvent ?? drawShaftEvent(shaftRng(s.seed * 7919 + floor * 104729), floor, s.recent);
     this.ev = shaftEvent(id);
     const rel = player ? this.local(player) : null;
     const at = this.hooks.build((s.seed * 31 + floor * 977) >>> 0, this.ev, floor);
@@ -147,15 +156,17 @@ export class ShaftRun {
     if (this.doorL) this.doorL.position.z = this.doorLz + (this.doorLz >= 0 ? 1 : -1) * this.door * 0.98;
     if (this.doorR) this.doorR.position.z = this.doorRz + (this.doorRz >= 0 ? 1 : -1) * this.door * 0.98;
     if ((was < 0.5) !== (this.door < 0.5)) this.setColliders();
+    this.hatchK = THREE.MathUtils.clamp(this.hatchK + Math.sign(this.hatchGoal - this.hatchK) * dt / 0.4, 0, 1);
+    if (this.hatchObj) this.hatchObj.rotation.x = this.hatchRx - this.hatchK * 1.3;
     if (interact && this.canLeave) return this.leave();
     return null;
   }
 
   private cue(c: ShaftCue, player: THREE.Vector3) {
     void player;
-    if (c.kind === "arrive") { this.doorGoal = 1; this.hooks.say("sh.arrive", { n: c.floor, e: `sh.ev.${c.event}` }); if (canExit(c.floor)) this.hooks.say("sh.exitReady"); }
+    if (c.kind === "arrive") { this.doorGoal = 1; this.hooks.say("sh.arrive", { n: c.floor, e: `sh.ev.${c.event}` }); if (canExit(c.floor)) this.hooks.say("sh.exitReady"); if (this.ev) this.hooks.arrive?.(this.ev, c.floor); }
     else if (c.kind === "warnClose") this.hooks.say("sh.closing", { s: SHAFT.closeWarn });
-    else if (c.kind === "close") { this.doorGoal = 0; this.rebuilt = false; this.hooks.say("sh.floorDone", { c: c.reward.credits }); }
+    else if (c.kind === "close") { this.hooks.closed?.(); this.doorGoal = 0; this.rebuilt = false; this.hooks.say("sh.floorDone", { c: c.reward.credits }); }
     else if (c.kind === "lockedOut") { this.doorGoal = 0; this.hooks.say("sh.lockedOut", { s: SHAFT.lockedOut }); this.hooks.lockedOutWave(); }
     else if (c.kind === "reopen") { this.doorGoal = 1; this.hooks.say("sh.reopen"); }
   }
@@ -164,5 +175,5 @@ export class ShaftRun {
   leave() { const r = this.s ? exitShaft(this.s) : null; if (r) this.stop(); return r; }
   /** Morir dentro: se pierde lo ganado en la partida (el récord se queda). */
   die() { const r = this.s ? dieInShaft(this.s) : null; this.stop(); return r; }
-  stop() { this.active = false; this.cabin.visible = false; this.clearColliders(); this.door = this.doorGoal = 0; }
+  stop() { this.hooks.closed?.(); this.hatchGoal = this.hatchK = 0; this.active = false; this.cabin.visible = false; this.clearColliders(); this.door = this.doorGoal = 0; }
 }
