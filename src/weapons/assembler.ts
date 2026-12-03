@@ -426,6 +426,18 @@ export class WeaponAssembler {
           // Pieza ajena descentrada de lado en su modelo de origen (p. ej. el guardamanos del M60): se lleva al eje del arma
           const pb = donor.partBounds?.[role];
           if (!own && pb) node.position.z = -((pb.min[2] + pb.max[2]) / 2) * sv.z;
+          // Guardamanos ajeno a la altura del cañón (03/12, x-p5-esc1 con el de la x-k-falke-36): algunas juntas delanteras
+          // están medidas por debajo del eje, y el ajeno, centrado en ellas, quedaba con su cañón 2–3 cm bajo el del arma
+          // (escalón con el cajón, cañones dobles y punto de mira en un poste altísimo). Se lleva su boca a la altura de la
+          // boca del arma base cuando el desfase pasa de 1,2 cm (como mucho 3,5 cm, en los dos sentidos).
+          if (role === "front" && !own) {
+            const bocaY = (e: AssetEntry) => e.anchors?.["boca"]?.[1] ?? e.sockets.muzzle?.pos[1];
+            const want = bocaY(bodyE), have = bocaY(donor);
+            if (want != null && have != null) {
+              const off = want - (node.position.y + have * sv.y);
+              if (Math.abs(off) > 0.012) node.position.y += THREE.MathUtils.clamp(off, -0.035, 0.035);
+            }
+          }
           add(node, role, donor, explode);
           return { donor, k, node, sv, zone };
         };
