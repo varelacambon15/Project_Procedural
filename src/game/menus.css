@@ -453,6 +453,9 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 
 /* Tablero de contratos */
 .ct-list { display: grid; gap: 8px; align-content: start; overflow: auto; max-width: 900px; width: 100%; justify-self: center; }
+/* Tablero de contratos: reto diario/cadena semanal y contratos en una sola columna con scroll (retos 03/12). */
+.ct-scroll { display: flex; flex-direction: column; gap: var(--gap); overflow: auto; min-height: 0; }
+.ct-scroll > .ct-list { overflow: visible; flex: none; align-self: center; }
 .ct-row { display: grid; grid-template-columns: minmax(0, 1fr) 180px 64px 90px; gap: 12px; align-items: center; padding: 10px 12px; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid var(--sim); }
 .ct-row.done { border-left-color: var(--amber); } .ct-row.claimed { opacity: 0.5; }
 .ct-what { font-size: 14px; } .ct-n { text-align: right; color: var(--t-dim); } .ct-cr { text-align: right; font-family: var(--display); color: var(--amber); font-size: 18px; }

@@ -109,6 +109,8 @@ export class Waves {
   /** Daño al jugador desde fuera (jefe núcleo): usa el mismo aviso, sonido y resistencia que el resto de golpes. */
   hitPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "orb", from?: THREE.Vector3) { if (dmg > 0) this.ev.onPlayerHit(dmg, kind, from); }
 
+  /** Reto diario: modificador fijo en todas las oleadas desde la 2.ª (null: al azar, como siempre). */
+  forceMod: WaveModifier | null = null;
   start() { if (this.active) return; this.active = true; this.index = -1; this.ended = false; this.next(); }
   stop() {
     this.active = false; this.queue = [];
@@ -130,7 +132,8 @@ export class Waves {
     for (let i = this.queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]]; }
     // Modificador: 40 % de las oleadas desde la 3.ª, nunca con jefe
     const boss = "warden" in w;
-    this.mod = this.index >= 2 && !boss && Math.random() < 0.4 ? MOD_LIST[Math.floor(Math.random() * MOD_LIST.length)] : null;
+    this.mod = boss ? null : this.forceMod && this.index >= 1 ? this.forceMod // (reto diario: el modificador del día en todas)
+      : this.index >= 2 && Math.random() < 0.4 ? MOD_LIST[Math.floor(Math.random() * MOD_LIST.length)] : null;
     if (this.mod) for (let i = 0; i < WAVE_MODIFIERS[this.mod].extraSmall; i++) this.queue.push("small");
     this.spawnT = 0;
     this.ev.onWaveStart?.(this.index, this.mod);

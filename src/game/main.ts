@@ -16,6 +16,7 @@ import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
+import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, sample, soundManifest } from "./audio";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
@@ -256,6 +257,7 @@ const player = new Player(world.colliders);
 setBlockers(world.colliders);
 const inv = new Inventory();
 let contracts: ContractState = refreshContracts(null, new Date());
+let challenges: ChallengeState = refreshChallenges(null, new Date());
   let shopState: ShopState = newShopState();
 let playSeconds = 0;
 const numbers = new DamageNumbers($("numbers"));
@@ -359,6 +361,7 @@ async function boot() {
   const lastHit = new WeakMap<object, { head: boolean; dist: number; weapon: string | null }>();
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
     contracts = refreshContracts(contracts, new Date());
+    if (dailyRun.active && e.type === "kill") dailyRun.kills++;
     for (const c of applyEvent(contracts, e)) toast(t("ct.done", { what: contractText(c), c: c.reward }));
   };
   const contractText = (c: Contract) => t(`ct.${c.kind}`, { n: c.goal, w: c.weapon ? t(`type.${c.weapon}`) : t("ct.any"), d: c.dist ?? 0 });
@@ -658,6 +661,18 @@ async function boot() {
     nav.setRoot($(s === "workbench" ? "workbench" : s)); setTimeout(() => nav.first(), 0);
   }
   /** Tablero de contratos: lista, progreso y cobro de los completados. */
+  /** Reto diario y cadena semanal (03/12), encima de los contratos. */
+  function challengePanel() {
+    challenges = refreshChallenges(challenges, new Date());
+    const d = dailyChallenge(challenges.day), st = challenges.stage;
+    const steps = WEEK_CHAIN.map((c, i) => `<span class="ct-row${i < st ? " done" : ""}"><span class="ct-what">${i + 1}. ${t(`ch.step.${c.kind}`, { n: c.goal })}</span><span class="ct-cr">${i < st ? "✔" : i === st ? "▶" : ""}</span></span>`).join("");
+    const weekBtn = chainDone(challenges) ? `<button type="button" class="btn sm" data-chweek="1" ${challenges.weekPaid ? "disabled" : ""}>${challenges.weekPaid ? t("ct.claimed") : t("ch.weekClaim", { c: WEEK_PRIZE.credits })}</button>` : "";
+    return `<section class="panel ct-list"><h2>${t("ch.dailyTitle")}</h2>
+      <p class="note">${t("ch.dailyDesc", { w: t(`type.${d.weapon}`), m: t(`wm.${d.mod}`) })}</p>
+      <p class="note">${challenges.paid ? t("ch.triesDone", { b: challenges.best.toLocaleString(), n: challenges.tries }) : t("ch.firstPrize")}</p>
+      <div class="actions"><button type="button" class="btn" data-chdaily="1">${t("ch.play")}</button></div>
+      <h2>${t("ch.weekTitle")}</h2>${steps}<p class="note">${t("ch.weekPrize", { c: WEEK_PRIZE.credits })}</p><div class="actions">${weekBtn}</div></section>`;
+  }
   function openContracts() {
     contracts = refreshContracts(contracts, new Date());
     state = "contracts"; input.unlock();
@@ -666,9 +681,10 @@ async function boot() {
       <span class="ct-bar"><i style="width:${Math.round((c.progress / c.goal) * 100)}%"></i></span><span class="ct-n">${c.progress}/${c.goal}</span><span class="ct-cr">${c.claimed ? t("ct.claimed") : `${c.reward} CR`}</span></div>`;
     const ready = contracts.list.filter((c) => c.done && !c.claimed).length;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("ct.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
+      <div class="ct-scroll">${challengePanel()}
       <section class="panel ct-list"><h2>${t("ct.daily")}</h2>${contracts.list.filter((c) => c.period === "day").map(row).join("")}
       <h2>${t("ct.weekly")}</h2>${contracts.list.filter((c) => c.period === "week").map(row).join("")}
-      <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div>`;
+      <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
   // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
@@ -729,6 +745,8 @@ async function boot() {
   $("contracts").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (tg.closest("[data-close]")) return closeContracts();
+    if (tg.closest("[data-chdaily]")) { closeContracts(); startSurvival(dailyChallenge(refreshChallenges(challenges, new Date()).day)); return; }
+    if (tg.closest("[data-chweek]")) { if (claimWeek(challenges)) { earn(WEEK_PRIZE.credits); const r = deliverPurchase(WEEK_PRIZE.rarity); toast(t("ch.weekPaid", { c: WEEK_PRIZE.credits, n: displayName(r.spec) })); autosave(); } openContracts(); return; }
     if (tg.closest("[data-claim]")) { const n = claimAll(contracts); if (n) { earn(n); gainXp(n * PROGRESS.contractXpPerCredit); toast(t("ct.paid", { c: n })); autosave(); } openContracts(); }
   });
 
@@ -775,7 +793,7 @@ async function boot() {
     const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
       .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
   function apply(d: SaveData) {
     rouletteCancel();
@@ -793,7 +811,7 @@ async function boot() {
     inv.bank = d.bank; setAccUid(Math.max(0, ...d.bank.map((a) => a.uid)) + 1);
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
-    shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date());
+    shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
     inv.armors = d.armors ?? []; inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1);
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
@@ -1198,7 +1216,7 @@ async function boot() {
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) inv.records.survival = i + 1; // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
+    onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) inv.records.survival = i + 1; chain("wave", i + 1); // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
       php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); },
     onWaveEnd: (i, last, reward) => {
       contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
@@ -1293,7 +1311,7 @@ async function boot() {
         if (raid.active && hack.active) { hackEnd(false); return; }
         if (raid.active && dmode.active) { defenseEnd(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
         if (raid.active) { toast(t("rd.lost")); returnHub(false); return; }
-        if (waves.active) { leaveSurvival(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
+        if (waves.active) { const daily = dailyRun.active; leaveSurvival(); if (deathLoss?.credits && !daily) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; } // (en el reto manda su resultado)
         waves.stop(); php.reset(); toast(deathLoss?.credits ? t("tension.deathNotice", { c: deathLoss.credits }) : t("ui.simReset"));
       });
     }
@@ -1329,7 +1347,7 @@ async function boot() {
       stow(it);
       const cr = Math.round((120 + 12 * inv.progress.level) * D.cr * k * curPerks.fortune); earn(cr);
       gainXp(xpToNext(inv.progress.level) * D.xp * k);
-      music.sting("victory"); toast(t("rd.won", { n: it.spec.name, c: cr })); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
+      music.sting("victory"); toast(t("rd.won", { n: it.spec.name, c: cr })); chain("raid", 1); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
       inv.raidsDone++;
       if (inv.raidsDone === 1 || Math.random() < MODULE_CHANCE.raidBoss + MODULE_CHANCE.raidBossPerDifficulty * raidOpt.difficulty) setTimeout(grantModule, 1800); // (la primera incursión, seguro)
       raidReturnT = 6;
@@ -1407,21 +1425,51 @@ async function boot() {
   }
   /** Al cargar otra partida las armas prestadas ya no existen: se descarta sin devolver nada. */
   function rouletteCancel() { roulette.active = false; roulette.uids.clear(); }
-  function startSurvival() {
+  // ---------- Reto diario (contenido 03/12): Supervivencia con arena, arma prestada y modificador del día ----------
+  const dailyRun = { active: false, kills: 0, saved: [null, null] as (Item | null)[], savedActive: 0, uid: -1 };
+  function dailyLoanStart(d: Daily) {
+    dailyRun.saved = [inv.equip[0], inv.equip[1]]; dailyRun.savedActive = inv.active;
+    const spec = gen.generate(d.weaponSeed, d.weapon, "rara"); spec.level = inv.progress.level; gen.refresh(spec);
+    const it = makeItem(spec); dailyRun.uid = it.uid;
+    inv.set({ area: "equip", index: 0 }, it); inv.set({ area: "equip", index: 1 }, null); inv.active = 0; inv.changed();
+  }
+  function dailyLoanEnd() {
+    for (let i = 0; i < inv.pack.length; i++) if (inv.pack[i]?.uid === dailyRun.uid) inv.set({ area: "pack", index: i }, null);
+    const kept: Item[] = [];
+    for (let i = 0; i < inv.equip.length; i++) { const it = inv.equip[i]; if (it && it.uid !== dailyRun.uid) kept.push(it); inv.set({ area: "equip", index: i }, dailyRun.saved[i]); }
+    for (const it of kept) rouletteStash(it); // (lo recogido durante el reto, a la mochila)
+    inv.active = inv.equip[dailyRun.savedActive] ? dailyRun.savedActive : Math.max(0, inv.equip.findIndex(Boolean)); inv.changed();
+  }
+  /** Cadena semanal: avanza la etapa si toca y avisa. */
+  function chain(kind: ChainKind, v: number) {
+    challenges = refreshChallenges(challenges, new Date());
+    if (!chainEvent(challenges, kind, v)) return;
+    toast(t(chainDone(challenges) ? "ch.weekDone" : "ch.stageDone", { n: challenges.stage, of: WEEK_CHAIN.length })); autosave();
+  }
+  function startSurvival(daily?: Daily) {
     withLoading(t("load.dest.survival"), () => {
       session.event("inicio", { modo: "supervivencia" });
       if (raid.active) return;
       const at = world.survivalAt; sfx.reset();
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       // La arena se monta ahora, con la pantalla visible, en vez de aparecer en el primer fotograma jugable.
-      php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo"));
-      if (survOpt.roulette) rouletteStart();
+      if (daily) { dailyRun.active = true; dailyRun.kills = 0; waves.forceMod = daily.mod; dailyLoanStart(daily); }
+      php.reset(); arena.set(generateArena(daily ? daily.arena : (Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start();
+      toast(daily ? t("ch.go", { m: t(`wm.${daily.mod}`), w: t(`type.${daily.weapon}`) }) : t("ui.wavesGo"));
+      if (survOpt.roulette && !daily) rouletteStart();
     });
   }
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) inv.records.survival = n; // récord: mejor oleada alcanzada
-    waves.stop(); sfx.reset(); php.reset(); toHall(); autosave();
+    waves.stop(); sfx.reset(); php.reset(); toHall();
     toast(t("sv.end", { n }));
+    if (dailyRun.active) {
+      dailyRun.active = false; waves.forceMod = null; dailyLoanEnd();
+      challenges = refreshChallenges(challenges, new Date());
+      const r = finishDaily(challenges, n, dailyRun.kills); earn(r.credits);
+      toast(t(r.credits ? "ch.paid" : r.record ? "ch.record" : "ch.done", { s: r.score.toLocaleString(), c: r.credits, b: challenges.best.toLocaleString() }));
+    }
+    autosave();
   }
   /** Botón de pausa «Volver al hall»: sale del modo en curso (como rendirse; en el hack, si se puede, extrae). */
   function toHub() {
@@ -1473,6 +1521,7 @@ async function boot() {
     R.newStars.forEach((x, i) => setTimeout(() => toast(t("cp.star", { s: t(`cp.st.${x}`) })), 1800 + i * 900));
     if (R.unlocked) { const nx = levelPos(R.unlocked); setTimeout(() => toast(t("cp.unlocked", { n: nx?.n ?? 0, name: t(`cp.st.e${nx?.e ?? 1}`) })), 2400); }
     if (run) { run.result = "won"; run.stars = R.newStars; }
+    chain("raid", 1);
     raidReturnT = 6;
   }
   /** Caída en un nivel de la campaña: cuenta el intento, sin botín. */
@@ -1596,6 +1645,7 @@ async function boot() {
   function shaftEnd(r: { credits: number; xp: number; chest: RarityId } | null, best: number) {
     shaftEv.reset();
     if (best > inv.records.shaft) { inv.records.shaft = best; toast(t("sh.record", { n: best })); }
+    chain("shaft", best);
     if (r) {
       earn(r.credits, ""); gainXp(r.xp);
       const it = makeItem(rollWeapon(r.chest)); stow(it); lootChime(3);

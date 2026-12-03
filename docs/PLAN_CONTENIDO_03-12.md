@@ -9,6 +9,10 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
 - Reutiliza los blancos y el campo actuales; sin enemigos nuevos.
 
 ## 1. Retos diario y semanal con semilla (M)
+- ✅ **Hecho (03/12):** en el tablero de contratos.
+  - **Reto diario:** Supervivencia con la arena del día, un arma rara prestada (tipo y semilla salen de la fecha) y un modificador fijo desde la oleada 2. Puntuación = oleada × 100 + bajas. El primer intento del día paga 80 + 30 por oleada (tope 700); los demás solo mejoran el récord. Al acabar te devuelve tus armas. Se eligió Supervivencia y no incursión/SHAFT//: es lo más corto y comparable entre intentos.
+  - **Cadena semanal:** oleada 8 en Supervivencia → planta 10 en SHAFT// → ganar una incursión, en orden. Premio: arma épica y 500 CR. Se reinicia el lunes.
+  - Lógica en `src/game/challenges.ts` (tests en `tests/challenges.test.ts`).
 - **Diario:** una incursión o una tanda de SHAFT// con semilla fija del día y modificadores sorteados con esa semilla («solo pistolas», «sin curarte», «enemigos rápidos»). Un intento con premio y los demás para mejorar el récord.
 - **Semanal:** una cadena de 3 contratos con un premio mayor al completar la serie (arma rara o épica).
 - Fecha local del dispositivo, sin servidor. El récord se guarda en la partida (partidas desechables: sin migraciones).

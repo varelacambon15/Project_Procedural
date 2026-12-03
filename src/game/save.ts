@@ -1,6 +1,7 @@
 // Partidas guardadas: formato con versión y migraciones, validación, resumen de ranura y gestor de ranuras sobre un
 // almacenamiento abstracto (storage.ts). Las armas se guardan como datos (su descripción completa), nunca como mallas.
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
+import { parseChallenges } from "./challenges";
 import { RARITIES } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
 import { cleanTune, tuneRow } from "../weapons/acctune";
@@ -37,6 +38,7 @@ export interface SaveData {
   pixelLevel: number;
   /** Contratos diarios y semanales (opcional: partidas antiguas no lo tienen). */
   contracts?: import("./contracts").ContractState;
+  /** Reto diario y cadena semanal (03/12). */ challenges?: import("./challenges").ChallengeState;
   /** Granadas y la equipada (opcional). */
   grenades?: import("./grenades").GrenadeSpec[]; grenadeActive?: number; gadgets?: import("./gadgets").GadgetSpec[]; gadgetActive?: number; furniture?: string[]; placed?: PlacedFurniture[]; superId?: string;
   /** Nivel, experiencia y habilidades (opcional: las partidas antiguas empiezan al nivel de su mejor arma). */
@@ -179,6 +181,7 @@ export function parseSave(text: string | null): LoadResult {
     furniture: Array.isArray(raw.furniture) ? (raw.furniture as unknown[]).filter((x): x is string => typeof x === "string") : undefined,
     placed: Array.isArray(raw.placed) ? sanitizePlaced(raw.placed) : undefined,
     superId: typeof raw.superId === "string" ? raw.superId : undefined,
+    challenges: parseChallenges(raw.challenges),
     contracts: isObj(raw.contracts) && Array.isArray((raw.contracts as Raw).list) ? (raw.contracts as unknown as SaveData["contracts"]) : undefined,
     // (nivel, súperes, incursiones, retículas y armaduras: se añadieron al formato pero no se copiaban al cargar, así que
     //  al recargar una partida se perdían; quien los usa los valida al aplicarlos: migrateProgress, migrateReticles…)
