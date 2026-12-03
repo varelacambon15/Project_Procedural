@@ -44,7 +44,7 @@ export interface SaveData {
   /** Súperes desbloqueados con módulos e incursiones completadas (opcional). */ supersOwned?: string[]; raidsDone?: number;
   /** Tarea 5: progreso de retículas (bajas por familia de óptica y formas desbloqueadas; opcional). */ reticles?: unknown;
   /** Tarea 3: campaña Hack (niveles completados, estrellas, mejores tiempos; opcional: se valida con migrateCampaign). */ campaign?: unknown;
-  /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number };
+  /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number };
   /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>;
 }
 
@@ -189,7 +189,7 @@ export function parseSave(text: string | null): LoadResult {
     armors: Array.isArray(raw.armors) ? (raw.armors as unknown[]).filter((a) => isObj(a) && typeof (a as Raw).slot === "string") as SaveData["armors"] : undefined,
     worn: isObj(raw.worn) ? (raw.worn as SaveData["worn"]) : undefined,
     campaign: isObj(raw.campaign) ? raw.campaign : undefined,
-    records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)) } : undefined,
+    records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)), shaft: Math.max(0, Math.floor(Number((raw.records as Raw).shaft) || 0)) } : undefined,
   };
   return { ok: true, data, dropped: raw.weapons.length - weapons.length + ((raw.bank as unknown[] | undefined)?.length ?? 0) - bank.length };
 }

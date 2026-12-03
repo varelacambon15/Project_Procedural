@@ -24,7 +24,7 @@ export function decal<T extends THREE.Mesh>(m: T): T {
 }
 
 
-export interface Interactable { id: "chest" | "workbench" | "waves" | "storage" | "contracts" | "raid" | "survival" | "defense" | "hack" | "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture"; position: THREE.Vector3; radius: number; label: string; object: THREE.Object3D }
+export interface Interactable { id: "chest" | "workbench" | "waves" | "storage" | "contracts" | "raid" | "survival" | "defense" | "hack" | "shaft" | "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture"; position: THREE.Vector3; radius: number; label: string; object: THREE.Object3D }
 export interface RangeData { dps: number; ttk: number | null; accuracy: number | null; distance: number | null; message: string }
 export interface World {
   colliders: THREE.Box3[]; interactables: Interactable[]; chestLid: THREE.Object3D; chestGlow: THREE.PointLight; wavesRoom: { z0: number; z1: number; x0: number; x1: number }; shootables: THREE.Object3D[]; lanes: number[];
@@ -591,6 +591,7 @@ export function buildRange(scene: THREE.Scene): World {
   for (const [z, yaw] of [[NZ0 + 0.55, -Math.PI / 2], [NZ1 - 0.55, Math.PI / 2]] as const) for (const dx of [-7.5, -2.5, 2.5, 7.5]) slots.push({ x: HX + dx, z, yaw });
   slots[2] = { ...slots[2], id: "raid", label: t("sign.raid"), color: "#3fd0d8", icon: (g, c) => { g.strokeStyle = c; for (let i = 0; i < 6; i++) { const x = 10 + i * 19; g.strokeRect(x, 36 + (i % 2) * 14, 14, 10); if (i) { g.beginPath(); g.moveTo(x - 5, 41 + ((i - 1) % 2) * 14); g.lineTo(x, 41 + (i % 2) * 14); g.stroke(); } } g.fillStyle = "#e8a040"; g.fillRect(105, 50, 14, 10); } };
   slots[5] = { ...slots[5], id: "survival", label: t("sign.survival"), color: "#ff4a6a", icon: (g, c) => { g.strokeStyle = c; for (let r = 6; r <= 22; r += 8) { g.beginPath(); g.arc(64, 54, r, 0, Math.PI * 2); g.stroke(); } g.fillStyle = c; g.fillRect(62, 52, 4, 4); } };
+  slots[1] = { ...slots[1], id: "shaft", label: t("sign.shaft"), color: "#ff8a3a", icon: (g, c) => { g.strokeStyle = c; g.strokeRect(46, 28, 36, 52); g.beginPath(); g.moveTo(64, 28); g.lineTo(64, 80); g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(56, 90); g.lineTo(72, 90); g.lineTo(64, 100); g.closePath(); g.fill(); } };
   slots[6] = { ...slots[6], id: "defense", label: t("sign.defense"), color: "#f2c040", icon: (g, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(64, 36); g.lineTo(76, 54); g.lineTo(64, 72); g.lineTo(52, 54); g.closePath(); g.stroke(); g.fillStyle = c; for (const [x, y] of [[30, 44], [98, 44], [30, 64], [98, 64]]) g.fillRect(x, y, 6, 6); } };
   const modeObjs = new Map<string, THREE.Group>();
   const offScr = new THREE.MeshBasicMaterial({ color: 0x05070a }); sharedMats.add(offScr); // pantalla apagada de los huecos libres

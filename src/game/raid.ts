@@ -79,6 +79,8 @@ export class Raid {
   get enemiesLeft() { return this.current && this.current.started && !this.current.cleared ? this.current.queue.length + this.hooks.mobs.living : 0; }
   /** Segundos que quedan del contrarreloj de la sala actual (null si no lo hay). */
   get timeLeft() { const c = this.current; return c && c.started && !c.cleared && c.room.goal === "timed" ? Math.max(0, c.room.limit - c.t) : null; }
+  /** Sala de nodo (startNode, SHAFT//): despejada y, si tiene cofre, abierto. */
+  get nodeDone() { const s = this.states[1]; return !!s && s.cleared && (!s.chest || !!s.chest.userData.open); }
   get inBoss() { return this.current?.room.kind === "boss" && this.current.started; }
 
   /** Construye el mapa y devuelve dónde aparece el jugador (y hacia dónde mira). */

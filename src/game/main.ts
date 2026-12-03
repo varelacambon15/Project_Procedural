@@ -28,7 +28,9 @@ import { MODULES } from "../weapons/modules";
 import { ACCESSORIES } from "../weapons/accessories";
 import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_GAP, START_CREDITS, coreWave, killReward, sellValue, waveReward } from "./defense";
 import { DefenseFx, type Pad } from "./defensefx";
-import { rng as seedRng } from "./raidgen";
+import { rng as seedRng, roomEnemies } from "./raidgen";
+import { ShaftRun } from "./shaftrun";
+import { shaftDifficulty } from "./shaft";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
 import { getLang, onLang, setLang, t, type Lang } from "../i18n";
@@ -784,7 +786,7 @@ async function boot() {
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
-    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0 };
+    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0 };
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level)); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
@@ -1267,6 +1269,7 @@ async function boot() {
       deathLoss = { credits: lostCr, items: zoneLoss ? zoneLoss.lost.map((s) => displayName(s.item.spec)) : [] };
       // Animación de muerte (la mano se desintegra) y, al acabar, lo que toque según dónde estés
       session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => {
+        if (shaft.active) { const best = shaft.s?.best ?? 0, d = shaft.die(); toast(t("sh.died", { n: best, c: d?.lostCredits ?? 0 })); shaftEnd(null, best); return; }
         if (raid.active && raid.campaign) { campaignEnd(); return; }
         if (raid.active && hack.active) { hackEnd(false); return; }
         if (raid.active && dmode.active) { defenseEnd(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
@@ -1295,7 +1298,7 @@ async function boot() {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     announce: (k, p) => toast(t(k, p)),
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
-    onClear: (n, of) => raid.campaign ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
+    onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
     onChest: (at) => { if (Math.random() < MODULE_CHANCE.raidChest) grantModule(); for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0))); toast(t("rd.chest")); },
     onWin: () => {
@@ -1403,7 +1406,8 @@ async function boot() {
   }
   /** Botón de pausa «Volver al hall»: sale del modo en curso (como rendirse; en el hack, si se puede, extrae). */
   function toHub() {
-    if (hack.active) hackEnd(hack.extractable);
+    if (shaft.active) { const best = shaft.s?.best ?? 0; shaft.die(); shaftEnd(null, best); }
+    else if (hack.active) hackEnd(hack.extractable);
     else if (dmode.active) defenseEnd();
     else if (raid.active) { toast(t("rd.left2")); if (run) run.result = "left"; returnHub(false); }
     else if (waves.active) leaveSurvival();
@@ -1470,6 +1474,47 @@ async function boot() {
     }, () => showTensionWarning(tensionRisk(inv))); // aviso ~4 s cuando la pantalla de carga ya se ha cerrado (encargo 82b)
   }
   // ---------- Defensa del núcleo: construir entre oleadas en las plataformas y aguantar con el núcleo en pie ----------
+  // ---------- SHAFT// (81c): ascensor sin fin; cada planta es una sala de nodo y la cabina viaja con el jugador ----------
+  const shaft = new ShaftRun(scene, world.colliders, {
+    build(seed, ev, floor) {
+      const diff = shaftDifficulty(floor, inv.progress.level), r = seedRng(seed);
+      let enemies: string[] = [];
+      if (ev.kind !== "loot") {
+        const pool = roomEnemies(r, Math.min(3, floor % 4), 4, Math.min(2, Math.floor(floor / 8)));
+        for (let i = 0; i < diff.wave; i++) enemies.push(pool[i % pool.length]);
+        if (ev.id === "warden") enemies = ["warden", ...enemies.slice(0, 3)];
+      }
+      mobs.index = Math.round(floor * 1.5); mobs.mod = diff.modifiers ? (["fast", "tough"] as const)[floor % 2] : null;
+      return raid.startNode(seed, ev.kind === "loot" ? "loot" : "fight", enemies, 0, floor % 5);
+    },
+    done: () => raid.nodeDone,
+    lockedOutWave() {
+      const keys = roomEnemies(Math.random, 1, 4, 0).slice(0, 4);
+      keys.forEach((k, i) => { const a = (i / keys.length) * Math.PI * 2; mobs.spawnAt(k as never, player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 7, 0, Math.sin(a) * 7))); });
+    },
+    restock() { php.reset(); if (pouch.g) pouch.charges = pouch.g.charges; },
+    say(key, p) { const q = { ...p }; if (typeof q.e === "string") q.e = t(q.e); toast(t(key, q)); },
+    shake(k) { if (settings.screenShake) shake = Math.min(0.5, shake + k); },
+  });
+  function startShaft() {
+    withLoading(t("load.dest.shaft"), () => {
+      session.event("inicio", { modo: "shaft" });
+      mobs.mod = null; php.noRegen = false; waves.stop(); sfx.reset();
+      const at = shaft.start((Math.random() * 2 ** 31) | 0);
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+      php.reset(); toast(t("sh.go"));
+    });
+  }
+  /** Fin de la partida de SHAFT//: récord y, si sales por el botón, lo ganado y el cofre. */
+  function shaftEnd(r: { credits: number; xp: number; chest: RarityId } | null, best: number) {
+    if (best > inv.records.shaft) { inv.records.shaft = best; toast(t("sh.record", { n: best })); }
+    if (r) {
+      earn(r.credits, ""); gainXp(r.xp);
+      const it = makeItem(rollWeapon(r.chest)); stow(it); lootChime(3);
+      toast(t("sh.left", { c: r.credits, n: it.spec.name }));
+    }
+    returnHub(!!r);
+  }
   const defense = new DefenseFx(scene, {
     enemies: () => mobs.list,
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
@@ -1614,7 +1659,7 @@ async function boot() {
     if (tg.closest("[data-hkgo]")) { hack.depth++; hackSector(); return; }
     if (tg.closest("[data-hkx]")) hackEnd(true);
   });
-  let modeMenu: "raid" | "survival" | "defense" | "hack" = "raid";
+  let modeMenu: "raid" | "survival" | "defense" | "hack" | "shaft" = "raid";
   /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
   let cpStage = 0;
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
@@ -1623,7 +1668,7 @@ async function boot() {
     state = "raidmenu"; input.unlock();
     const el = $("raidmenu"); el.hidden = false;
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
-    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : t("hk.title");
+    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : t("hk.title");
     const body = mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
       <p class="note">${t("tension.modeNote")}</p>
       <h2>${t("rd.length")}</h2><div class="chips">${[4, 6, 8].map((n) => chip("rooms", n, raidOpt.rooms === n, t(`rd.len${n}`, { n }))).join("")}</div>
@@ -1634,6 +1679,7 @@ async function boot() {
       <h2>${t("sv.roulette")}</h2><div class="chips">${chip("rou", 0, !survOpt.roulette, t("sv.rouletteOff"))}${chip("rou", 1, survOpt.roulette, t("sv.rouletteOn"))}</div>
       <p class="note">${t("sv.rouletteDesc")}</p><div class="actions"><button type="button" class="btn" data-surv="1" data-go="1" data-nav>${t("sv.start")}</button></div>`
       : mode === "defense" ? `<p class="note">${t("df.desc")}</p><div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
+      : mode === "shaft" ? `<p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn" data-shaft="1" data-go="1" data-nav>${t("sh.start")}</button></div>`
       : (() => {
         // (la campaña sustituye al hack por sectores en el ordenador: selector de las 5 etapas y, dentro, sus 5 niveles)
         // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
@@ -1679,6 +1725,7 @@ async function boot() {
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
+    if (tg.closest("[data-shaft]")) { $("raidmenu").hidden = true; resume(); startShaft(); return; }
     const cs = tg.closest<HTMLElement>("[data-cpstage]"); if (cs) { cpStage = Number(cs.dataset.cpstage); return openRaidMenu(); }
     const lv = tg.closest<HTMLElement>("[data-level]");
     if (lv) { const id = lv.dataset.level!; if (!isUnlocked(camp, id)) return; $("raidmenu").hidden = true; cpStage = 0; startCampaign(id); resume(); return; }
@@ -1693,7 +1740,7 @@ async function boot() {
     const el = $("phealth"); const show = state === "play";
     el.hidden = !show; if (!show) return;
     el.querySelector<HTMLElement>("i")!.style.width = `${(php.value / php.max) * 100}%`;
-    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `  ·  ${t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${shaft.s.phase === "open" ? ` · ⏱${Math.ceil(shaft.s.t)}` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
@@ -1980,7 +2027,8 @@ async function boot() {
       else if (ggad) $("prompt").innerHTML = `${key}${t("gd.pickup")}`;
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
-      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
@@ -2014,7 +2062,7 @@ async function boot() {
           else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
-          else if (near.id === "raid" || near.id === "survival" || near.id === "defense" || near.id === "hack") openRaidMenu(near.id);
+          else if (near.id === "raid" || near.id === "survival" || near.id === "defense" || near.id === "hack" || near.id === "shaft") openRaidMenu(near.id);
           else { bench.inspect = false; openScreen("workbench"); }
         }
       }
@@ -2099,6 +2147,7 @@ async function boot() {
       const wdt = hitstop > 0 ? 0 : dt;
       waves.update(wdt * ts); arena.update(dt);
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
+      if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); }
       if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
       if (sfx.castingId === "spirit" && !sfx.castHit && (Math.abs(f.moveX) > 0.15 || Math.abs(f.moveZ) > 0.15 || f.jump)) { sfx.cancel(); toast(t("sp.spiritCancel")); }
@@ -2191,7 +2240,7 @@ async function boot() {
   frame();
   (window as unknown as Record<string, unknown>).__game = { music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, mobs, openRaidMenu, arena, mutateArena,
+    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, startShaft, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
   };
 }
