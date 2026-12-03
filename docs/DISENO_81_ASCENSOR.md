@@ -61,7 +61,6 @@ La IA del hall acompaña por radio con avisos cortos y calmados, en inglés.
 | 9 | Fuga de gas | Gas Leak | peligro: gas que avanza; dentro de la cabina se filtra | 4 | 4 |
 | 10 | Rejilla láser | Laser Grid | peligro: láseres móviles entre tú y un premio | 4 | 5 |
 | 11 | Apagón | Blackout | peligro: oscuridad total, enemigos con visor; linterna y láser valen | 4 | 6 |
-| 12 | Caída libre | Freefall | peligro: el cable falla y la cabina cae 3 plantas (saltas el récord, pero sin recompensa de esas 3); viaje con tirones | 2 | 8 |
 | 13 | Eco de la simulación | Sim Echo | raro: sala vacía con fallos visuales y voces lejanas; un objeto raro si lo encuentras | 3 | 2 |
 | 14 | Tu propio hall | Mirror Hall | raro: una copia rota del hall; tus armas en el armero, deformadas | 2 | 7 |
 | 15 | Dos puertas | Two Doors | elección: izquierda segura con poco botín, derecha con élite y mucho botín | 5 | 3 |
@@ -94,7 +93,7 @@ La IA del hall acompaña por radio con avisos cortos y calmados, en inglés.
   - textos ES/EN.
 - **81d:** los primeros 8 eventos: 1, 2, 6, 8, 9, 13, 15 y 17. Después el resto, en tandas.
 
-## Preguntas para ti
-1. ¿Te vale el nombre **SHAFT//**, o prefieres otro (Elevator//, Descenso, Pozo)?
-2. **Caída libre** salta plantas sin recompensa: ¿te gusta, o mejor que solo dé un susto sin saltar?
-3. **Tu propio hall** usa tus armas reales deformadas: ¿te parece bien?
+## Aprobado (03/12/2026)
+- El usuario aprueba el diseño entero, con el nombre **SHAFT//**.
+- **Caída libre: fuera** (el mazo queda en 17 eventos).
+- **Tu propio hall** con tus armas deformadas: sí.

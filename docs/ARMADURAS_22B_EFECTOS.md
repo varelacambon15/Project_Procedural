@@ -66,8 +66,6 @@
    listón de los soldados de `raw/pack18_soldados_seg/` y de la referencia `04_negra_monocular.jpg`.
 3. Después, las variantes ligera y pesada, y las 6 legendarias.
 
-## Preguntas para ti
-1. ¿Te gustan los efectos? Marca los que quitarías o cambiarías.
-2. **Zancada Cero** da doble salto: ¿encaja con el movimiento del juego, o lo prefieres como impulso de deslizamiento largo?
-3. **Espejo Negro** devuelve balas: ¿demasiado fuerte para el modo campaña?
-4. El nombre que se ve de la variante «estándar»: ¿**mediana**, como dijiste, o **asalto**?
+## Aprobado (03/12/2026)
+- El usuario aprueba los efectos épicos, los bonus de conjunto y **todas las legendarias tal cual**, incluidos el doble salto de Zancada Cero y el rebote de Espejo Negro.
+- La variante «estándar» se muestra como **mediana**.
