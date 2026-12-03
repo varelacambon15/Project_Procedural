@@ -26,7 +26,14 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 3. **Bloque 6:**
    - ✅ miras nativas (63): ya estaban resueltas con el commit 86. Ninguna base con la mira fundida sale en las armas largas. Dos detalles de encaje pasan a la 4c: el punto de mira sobre el freno de boca de la x-p5-esc1 y el bloque del lomo de la x-p5-lpm4;
    - modo ascensor (81): diseño escrito en `docs/DISENO_81_ASCENSOR.md`, **esperando tu aprobación**;
-   - armadura (22b): catálogo de efectos en `docs/ARMADURAS_22B_EFECTOS.md`, **esperando tu aprobación**.
+   - armadura (22b), aprobada el 03/12:
+    - ✅ datos, textos y ficha (22c, commit 095f9d4);
+    - ✅ 1.ª tanda de enganches (commit bd70e5f): 9 épicos, 4 legendarias y los bonus de 2 y 3 piezas;
+    - dos efectos adaptados, porque el juego no tenía lo que suponía el diseño:
+      - *Recarga en carrera*: esprintar nunca frenaba la recarga, así que ahora recargas un 25 % más rápido al esprintar;
+      - *Disipador*: el jugador no se quema, así que las explosiones te recargan una granada;
+    - 2.ª tanda (necesita `dummies.ts`, hoy con cambios de otra sesión): Ojo de halcón, Radar pasivo, Paso fantasma, Ojo del Pozo y Corona del Arquitecto, más los efectos visuales y sonoros;
+    - piloto de armaduras en Blender.
 4. **Bloque 7, pulido:**
    - **Granada de tiempo:** sonido sin escuchar, lente apenas visible, y el dron y los robots se quedan dentro de la cúpula.
    - El tirón al morir la primera vez en el móvil.
