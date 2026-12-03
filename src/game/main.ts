@@ -77,6 +77,7 @@ import { preloadEnemyModels } from "./enemymodels";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
+import { mountHallKit } from "./hallkit";
 
 const ASSETS = "./weapons/";
 /** Con menos créditos que esto al entrar al hall, el asistente comenta que toca practicar en el campo de tiro. */
@@ -106,6 +107,8 @@ scene.add(camera);
 // Luz de borde ligada a la cámara: perfila el arma en primera persona para que las oscuras no se pierdan en la sala
 const rim = new THREE.DirectionalLight(0xbfd8ff, 0.4); rim.position.set(0.8, 0.6, -1.2); camera.add(rim); camera.add(rim.target); rim.target.position.set(0, -0.2, 0.5);
 const world = buildRange(scene);
+// Kit del hangar (80c): paredes, pilares, vigas, suelo y contenedores de Blender sobre el hall; colisiones al momento
+mountHallKit(scene, world.colliders);
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
 const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
