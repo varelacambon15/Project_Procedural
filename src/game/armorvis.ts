@@ -1,7 +1,8 @@
 // Lo que se ve de los efectos de armadura 22b (sin luces reales: solo materiales básicos y transparencia):
 // - marcas naranjas sobre los enemigos (Ojo de halcón) y, a través de las paredes, del Radar pasivo;
 // - el pulso del radar: un anillo que se abre a ras de suelo;
-// - el holograma de la Corona del Arquitecto, que hace de señuelo unos segundos.
+// - el holograma de la Corona del Arquitecto, que hace de señuelo unos segundos;
+// - los puntos débiles (la cabeza) que brillan con el Ojo del Pozo: solo si se ven (con profundidad), no a través de paredes.
 import * as THREE from "three";
 import type { Dummy } from "./dummies";
 
@@ -14,11 +15,23 @@ function diamondTexture() {
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
 }
 
+/** Punto débil: anillo naranja con borde oscuro y centro brillante (se lee sobre fondos claros y oscuros). */
+function glowTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  g.lineWidth = 9; g.strokeStyle = "rgba(20,8,0,0.7)"; g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 5; g.strokeStyle = "#ffa040"; g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#ffd9a0"; g.beginPath(); g.arc(32, 32, 6, 0, Math.PI * 2); g.fill();
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+}
+
 export class ArmorVis {
   private tex = diamondTexture();
   private marks = new Map<Dummy, { s: THREE.Sprite; t: number }>();
   private rings: { m: THREE.Mesh; t: number; r: number }[] = [];
   private holo: { root: THREE.Group; t: number } | null = null;
+  private weak = new Map<Dummy, { s: THREE.Sprite; head: THREE.Object3D | null }>();
+  private glowTex = glowTexture();
   constructor(private scene: THREE.Scene) {}
 
   /** Marca un enemigo `sec` segundos (si ya lo está, alarga la marca). */
@@ -46,6 +59,27 @@ export class ArmorVis {
     halo.rotation.x = Math.PI / 2; halo.position.y = 1.9;
     root.add(body, head, halo); root.position.copy(at); root.rotation.y = yaw; this.scene.add(root);
     this.holo = { root, t: sec };
+  }
+  /** Ojo del Pozo: brillo en la cabeza de los enemigos vivos a menos de `range` m de la cámara `from` (`on` = false lo quita todo). */
+  weakSpots(list: readonly Dummy[], from: THREE.Vector3, on: boolean, time: number, range = 30) {
+    const seen = new Set<Dummy>();
+    if (on) for (const d of list) {
+      if (!d.alive || d.respawn || !d.group.visible || d.group.position.distanceTo(from) > range) continue;
+      let w = this.weak.get(d);
+      if (!w) {
+        let head: THREE.Object3D | null = null;
+        d.group.traverse((o) => { if (!head && (o as THREE.Mesh).isMesh && o.userData.zone === "head") head = o; });
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, transparent: true, depthWrite: false, toneMapped: false }));
+        this.scene.add(s); w = { s, head }; this.weak.set(d, w);
+      }
+      if (w.head) w.head.getWorldPosition(w.s.position); else w.s.position.copy(d.center).setY(d.group.position.y + (d.kind.top ?? 1.8) * (d.kind.scale ?? 1) - 0.2);
+      w.s.position.addScaledVector(from.clone().sub(w.s.position).normalize(), 0.22); // (un poco hacia la cámara: que la cabeza no lo tape)
+      // (tamaño mínimo en pantalla: de lejos no se queda en un par de píxeles)
+      w.s.scale.setScalar(Math.max(0.26 * (d.kind.scale ?? 1), w.s.position.distanceTo(from) * 0.016) * (1 + 0.08 * Math.sin(time * 5 + d.group.id)));
+      w.s.material.opacity = 0.85;
+      seen.add(d);
+    }
+    for (const [d, w] of this.weak) if (!seen.has(d)) { w.s.removeFromParent(); w.s.material.dispose(); this.weak.delete(d); }
   }
   /** Posición del holograma mientras dura (los enemigos van a por él). */
   get decoyPos(): THREE.Vector3 | null { return this.holo ? this.holo.root.position : null; }
@@ -76,5 +110,5 @@ export class ArmorVis {
     this.holo = null;
   }
   /** Al salir de la partida o cambiar de escena. */
-  clear() { for (const m of this.marks.values()) m.s.removeFromParent(); this.marks.clear(); for (const r of this.rings) r.m.removeFromParent(); this.rings = []; this.clearHolo(); }
+  clear() { for (const w of this.weak.values()) { w.s.removeFromParent(); w.s.material.dispose(); } this.weak.clear(); for (const m of this.marks.values()) m.s.removeFromParent(); this.marks.clear(); for (const r of this.rings) r.m.removeFromParent(); this.rings = []; this.clearHolo(); }
 }

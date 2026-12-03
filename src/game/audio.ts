@@ -36,6 +36,45 @@ export function lootChime(level: number) {
   } catch { /* sin audio */ }
 }
 
+/** Familia de sonido de cada efecto de armadura (22b). */
+const ARMOR_CUE: Record<string, "guard" | "gain" | "move" | "sense" | "big"> = {
+  lastStand: "guard", blackMirror: "guard", reactivePlate: "guard", heatsink: "guard",
+  leech: "gain", neuralSurge: "gain", architectCrown: "gain",
+  kickoff: "move", hardLanding: "move", zeroStride: "move", titanPistons: "move",
+  hawkeye: "sense", ping: "sense", reactorHeart: "big",
+};
+const cueLast = new Map<string, number>();
+/**
+ * Sonido corto al saltar un efecto de armadura, sintetizado (sin muestras nuevas) y por familias para reconocerlo:
+ * protección (barrido grave), ganancia (dos notas que suben), movimiento (soplo), detección (ping con eco) y el gran
+ * pulso del Corazón de Reactor. Como mucho uno cada 0,25 s por efecto.
+ */
+export function armorCue(id: string) {
+  const kind = ARMOR_CUE[id]; if (!kind) return;
+  try {
+    const a = audio(), t = a.currentTime;
+    if ((cueLast.get(id) ?? -1) > t - 0.25) return; cueLast.set(id, t);
+    const tone = (type: OscillatorType, f0: number, f1: number, at: number, len: number, vol: number) => {
+      const o = a.createOscillator(), g = a.createGain(); o.type = type;
+      o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g); g.connect(out()); o.start(at); o.stop(at + len + 0.02);
+    };
+    if (kind === "guard") { tone("sawtooth", 180, 70, t, 0.35, 0.05); tone("sine", 520, 260, t, 0.25, 0.04); }
+    else if (kind === "gain") { tone("triangle", 660, 680, t, 0.09, 0.045); tone("triangle", 990, 1000, t + 0.07, 0.12, 0.045); }
+    else if (kind === "sense") { tone("sine", 1320, 1250, t, 0.18, 0.04); tone("sine", 1320, 1250, t + 0.16, 0.18, 0.015); }
+    else if (kind === "big") { [0, 4, 7].forEach((st) => tone("square", 110 * Math.pow(2, st / 12), 55 * Math.pow(2, st / 12), t, 0.7, 0.03)); }
+    else {
+      // Soplo: ruido filtrado que barre hacia arriba
+      const len = 0.28, buf = a.createBuffer(1, Math.floor(a.sampleRate * len), a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf;
+      f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + len);
+      g.gain.value = 0.12; src.connect(f); f.connect(g); g.connect(out()); src.start(t);
+    }
+  } catch { /* sin audio */ }
+}
+
 /**
  * Música de ambiente (pista pregrabada en bucle, assets/music). Arranca con el primer gesto del jugador (los
  * navegadores no dejan reproducir sonido antes) y sigue el volumen general × el de la música.

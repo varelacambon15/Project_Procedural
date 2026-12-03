@@ -48,7 +48,7 @@ import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { ArmorFx } from "./armorfx";
 import { ArmorVis } from "./armorvis";
-import { armorObject, fillArmorThumbs } from "./armormodel";
+import { animateArmorAura, armorAura, armorObject, fillArmorThumbs } from "./armormodel";
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
@@ -67,7 +67,7 @@ import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces
 import type { PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { lootChime } from "./audio";
+import { armorCue, lootChime } from "./audio";
 import { deathCreditLoss, isTensionMode, markBossLegendary, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
@@ -882,7 +882,7 @@ async function boot() {
   const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
   /** Efectos ya vistos en esta partida: su nombre sale en un aviso solo la primera vez (22b). */
   const afxSeen = new Set<string>();
-  afx.onFire = (id) => { if (afxSeen.has(id)) return; afxSeen.add(id); toast(`◆ ${t(`ar.fx.${id}`)}`); };
+  afx.onFire = (id) => { armorCue(id); if (afxSeen.has(id)) return; afxSeen.add(id); toast(`◆ ${t(`ar.fx.${id}`)}`); };
   /** Aplica el árbol y el nivel: arma, vida, regeneración, súper, granadas y velocidad. */
   /** Partida del modo Hack en curso. */
   const hack = { active: false, seed: 0, depth: 0, data: 0, node: null as HackNode | null, extractable: false, path: [] as HackNode["kind"][], buffs: { damage: 0, rate: 0, health: 0, speed: 0, crit: 0 } as Record<HackBuff, number> };
@@ -1214,6 +1214,7 @@ async function boot() {
   function armorFrame(dt: number) {
     afx.tick(dt); avis.update(dt);
     Dummy.spotDelay = afx.spotDelay(player.crouchK > 0.5 && !player.sliding); Dummy.showAllBars = afx.shaftEye;
+    avis.weakSpots(dummies, camera.position, afx.shaftEye && state === "play", gameTime);
     if (afx.hawkeye(gun.aimT > 0.6, dt)) { // (Ojo de halcón: marca a los que tienes delante)
       const f = camera.getWorldDirection(new THREE.Vector3());
       for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); if (to.length() < 60 && f.angleTo(to) < 0.35) avis.mark(d, ARMOR_FX.hawkeyeMark); }
@@ -1841,11 +1842,12 @@ async function boot() {
     const grp = new THREE.Group(), col = new THREE.Color(ARMOR_RARITY[a.rarity].color);
     const body = armorObject(a.slot, a.variant, a.rarity); body.scale.setScalar(0.9); grp.add(body);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
+    if (a.epic || a.legendary) { const au = armorAura(ARMOR_RARITY[a.rarity].color, !!a.legendary); grp.add(au); (beam.material as THREE.MeshBasicMaterial).opacity = a.legendary ? 0.6 : 0.48; } // (22b: brillo de las piezas con efecto)
     grp.position.copy(at).setY(0.35); scene.add(grp); armorDrops.push({ a, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
     rarityChime(LEVEL[a.rarity] ?? 0);
   }
   function updateArmorDrops(dt: number) {
-    for (const n of [...armorDrops]) { n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 1.5; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; if (n.t <= 0) { scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1); } }
+    for (const n of [...armorDrops]) { n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 1.5; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); if (n.t <= 0) { scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1); } }
   }
   function armorTarget(look: THREE.Vector3) {
     let best: (typeof armorDrops)[number] | null = null, bd = 1e9;
@@ -2313,7 +2315,7 @@ async function boot() {
   frame();
   (window as unknown as Record<string, unknown>).__game = { music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, mobs, openRaidMenu, arena, mutateArena,
+    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
   };
 }

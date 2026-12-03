@@ -51,3 +51,32 @@ export function armorThumb(slot: ArmorSlot, variant: ArmorVariant, rarity: Armor
 export function fillArmorThumbs(root: HTMLElement) {
   root.querySelectorAll<HTMLImageElement>("img[data-armorthumb]").forEach((img) => { const [s, v, r] = img.dataset.armorthumb!.split(":") as [ArmorSlot, ArmorVariant, ArmorRarity]; try { img.src = armorThumb(s, v, r); img.classList.add("ready"); } catch { /* sin WebGL */ } });
 }
+
+let auraTex: THREE.CanvasTexture | null = null;
+/**
+ * Brillo de las piezas con efecto (22b): halo de su color detrás de la pieza en el suelo y unas chispas que suben;
+ * la legendaria, más grande y con más chispas. Lo anima `animateArmorAura` (sin luces reales).
+ */
+export function armorAura(color: string, legendary: boolean): THREE.Group {
+  if (!auraTex) {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d")!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,0.9)"); r.addColorStop(0.3, "rgba(255,255,255,0.35)"); r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64); auraTex = new THREE.CanvasTexture(c); auraTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const grp = new THREE.Group(); grp.name = "aura";
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTex, color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  halo.scale.setScalar(legendary ? 1.3 : 0.95); grp.add(halo);
+  const n = legendary ? 18 : 9, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 0.5, Math.random() * 1.2, (Math.random() - 0.5) * 0.5], i * 3);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: legendary ? 0.05 : 0.04, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  motes.name = "motes"; grp.add(motes);
+  return grp;
+}
+/** Latido del halo y chispas que suben (t = tiempo de juego). */
+export function animateArmorAura(aura: THREE.Object3D, t: number, dt: number) {
+  const halo = aura.children[0] as THREE.Sprite, motes = aura.getObjectByName("motes") as THREE.Points | undefined;
+  halo.material.opacity = 0.5 + 0.25 * Math.sin(t * 3);
+  if (motes) { const p = motes.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * 0.5; if (y > 1.2) y = 0; p.setY(i, y); } p.needsUpdate = true; }
+}
