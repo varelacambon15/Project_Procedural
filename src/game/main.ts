@@ -44,6 +44,7 @@ import { setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { ArmorFx } from "./armorfx";
+import { ArmorVis } from "./armorvis";
 import { armorObject, fillArmorThumbs } from "./armormodel";
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
@@ -386,7 +387,7 @@ async function boot() {
       if (d.kind.key === "roller") gun.explode(d.center, 220, "explosive", d); // (el kamikaze revienta sobre los suyos)
       if (!d.respawn && !sfx.casting && !sfx.busy) meter.kill(!!d.kind.boss);
       // (armadura 22b: Vampiro devuelve vida; Sobrecarga neural carga la súper con las bajas por la cabeza)
-      if (!d.respawn) { const k = afx.kill(!notGun && !!lastHit.get(d)?.head); if (k.heal) php.value = Math.min(php.max, php.value + k.heal); if (k.superGain && !sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + k.superGain); }
+      if (!d.respawn) { const head = !notGun && !!lastHit.get(d)?.head, k = afx.kill(head); if (afx.crown(head)) avis.decoy(player.pos.clone(), player.yaw, ARMOR_FX.crownDecoy); if (k.heal) php.value = Math.min(php.max, php.value + k.heal); if (k.superGain && !sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + k.superGain); }
       const t0 = sim.firstHit.get(d); if (t0 != null) { sim.ttk = performance.now() / 1000 - t0; sim.firstHit.delete(d); }
       // Botín y créditos: solo los enemigos de las oleadas (los blancos de práctica reaparecen y no sueltan nada)
       if (!d.respawn) {
@@ -875,7 +876,7 @@ async function boot() {
   // ---------- Nivel y habilidades ----------
   let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1;
   /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
-  const afx = new ArmorFx(); const ramCd = new WeakMap<Dummy, number>();
+  const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
   /** Aplica el árbol y el nivel: arma, vida, regeneración, súper, granadas y velocidad. */
   /** Partida del modo Hack en curso. */
   const hack = { active: false, seed: 0, depth: 0, data: 0, node: null as HackNode | null, extractable: false, path: [] as HackNode["kind"][], buffs: { damage: 0, rate: 0, health: 0, speed: 0, crit: 0 } as Record<HackBuff, number> };
@@ -1203,7 +1204,16 @@ async function boot() {
   }
   /** Efectos de armadura de cada fotograma (22b): velocidad, cadencia, retroceso, recarga, Corazón de Reactor y embestida. */
   function armorFrame(dt: number) {
-    afx.tick(dt);
+    afx.tick(dt); avis.update(dt);
+    Dummy.spotDelay = afx.spotDelay(player.crouchK > 0.5 && !player.sliding); Dummy.showAllBars = afx.shaftEye;
+    if (afx.hawkeye(gun.aimT > 0.6, dt)) { // (Ojo de halcón: marca a los que tienes delante)
+      const f = camera.getWorldDirection(new THREE.Vector3());
+      for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); if (to.length() < 60 && f.angleTo(to) < 0.35) avis.mark(d, ARMOR_FX.hawkeyeMark); }
+    }
+    if (afx.ping(dt)) { // (Radar pasivo: pulso que revela a los cercanos, también tras las paredes)
+      avis.pulse(player.pos, ARMOR_FX.pingRange);
+      for (const d of dummies) if (d.alive && d.group.visible && d.center.distanceTo(player.pos) < ARMOR_FX.pingRange) avis.mark(d, 2.5);
+    }
     player.speedMult = speedBase * afx.speedMult();
     gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = 1 / afx.reloadMult(player.sprinting);
     if (afx.superFull(meter.charge >= 1)) {
@@ -1274,7 +1284,7 @@ async function boot() {
   const radio = new Radio(); void radio.load();
   const radioEar = () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) });
   for (const w of [waves, mobs]) { w.radio = radio; w.listener = radioEar; }
-  waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? (dmode.active ? defense.decoyPos : null);
+  waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
   let raidOpt: { rooms: number; difficulty: 0 | 1 | 2 } = { rooms: 6, difficulty: 0 }, raidReturnT = -1;
   /** Campaña Hack (tarea 3): niveles completados, estrellas y mejores tiempos (se guarda con la partida). */
   let camp: CampaignState = newCampaign();

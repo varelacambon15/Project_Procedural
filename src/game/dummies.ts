@@ -408,6 +408,10 @@ export class Dummy {
   get health() { return this.layers[this.layers.length - 1].value; }
   relabel() { this.bar.querySelector(".nm")!.textContent = t(`dummy.${this.kind.key}`); }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
+  /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
+   *  vida de todos los enemigos cercanos a la vista (Ojo del Pozo). Los fija main.ts cada fotograma. */
+  static spotDelay = 0; static showAllBars = false;
+  private spotT = 0;
   /** Enemigo de oleada: no reaparece; avanza hacia el jugador y le golpea al llegar. */
   respawn = true;
   /** Ha terminado de desintegrarse (se puede quitar de la escena). */
@@ -1161,12 +1165,12 @@ export class Dummy {
       if (inReach && (!sqMove || d <= c.range)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
-        this.seesPlayer = seen;
+        this.seesPlayer = seen; this.spotT = seen ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (!sqMove && !this.squadHold && (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen)) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
-        if (c.cd <= 0 && aimed && seen) { c.cd = c.interval; c.onAttack(c.damage * (this.buffT > 0 ? 1.3 : 1)); this.flash = 0.1; this.attackT = 0.4; }
+        if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay) { c.cd = c.interval; c.onAttack(c.damage * (this.buffT > 0 ? 1.3 : 1)); this.flash = 0.1; this.attackT = 0.4; }
       }
       this.aimYaw = Math.atan2(to.x, to.z);
       if (this.kind.shape === "sentinel" || this.kind.shape === "gunroller" || this.kind.shape === "bomber" || this.kind.shape === "mech") this.charge = d <= c.range ? chargeLevel(c.cd, this.kind.shape === "sentinel" ? 0.75 : 0.5) : 0;
@@ -1296,7 +1300,7 @@ export class Dummy {
     // Como en Borderlands o Destiny: la barra solo se ve al mirar al enemigo o tras dañarlo, y se desvanece al acabar
     this.engagedT = Math.max(0, this.engagedT - dt);
     const aim = this.alive && sameRoom && dist < 70 && Math.hypot(top.x * viewW / viewH, top.y) < 0.05 && top.z < 1; // cerca del centro de la mira
-    if (aim) this.engagedT = Math.max(this.engagedT, 1.5);
+    if (aim || (Dummy.showAllBars && this.alive && sameRoom && dist < 30 && top.z < 1)) this.engagedT = Math.max(this.engagedT, 1.5);
     const visible = top.z < 1 && dist < 70 && this.alive && sameRoom && this.engagedT > 0;
     b.style.opacity = String(Math.min(1, this.engagedT / 0.8));
     b.style.display = visible ? "" : "none";

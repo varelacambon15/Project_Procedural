@@ -104,4 +104,26 @@ describe("armaduras 22b en juego (armorfx)", () => {
     const two = fxWith(piece("head", { epic: "ping" }, "light"), piece("torso", { epic: "leech" }, "light"));
     two.slide(); expect(two.shotDmg()).toBe(1);
   });
+
+  it("2.ª tanda: Ojo de halcón, Radar pasivo, Corona, Paso fantasma y Ojo del Pozo", () => {
+    const h = fxWith(piece("head", { epic: "hawkeye" }));
+    let fired = 0;
+    for (let i = 0; i < 120; i++) if (h.hawkeye(true, 1 / 60)) fired++;
+    expect(fired).toBe(1); // (una vez por cada vez que apuntas, al cumplirse 1 s)
+    h.hawkeye(false, 1 / 60);
+    for (let i = 0; i < 70; i++) if (h.hawkeye(true, 1 / 60)) fired++;
+    expect(fired).toBe(2);
+    const p = fxWith(piece("head", { epic: "ping" }));
+    let pings = 0;
+    for (let i = 0; i < 60 * 17; i++) if (p.ping(1 / 60)) pings++;
+    expect(pings).toBe(Math.floor(17 / ARMOR_FX.pingEvery));
+    expect(fxWith(piece("head", { legendary: "architectCrown" }, "light")).crown(true)).toBe(true);
+    expect(fxWith(piece("head", { legendary: "architectCrown" }, "light")).crown(false)).toBe(false);
+    const g = fxWith(piece("legs", { epic: "ghostStep" }));
+    expect(g.spotDelay(true)).toBe(ARMOR_FX.ghostStepDetect);
+    expect(g.spotDelay(false)).toBe(0);
+    expect(new ArmorFx().spotDelay(true)).toBe(0);
+    expect(fxWith(piece("head", { legendary: "shaftEye" })).shaftEye).toBe(true);
+    expect(new ArmorFx().hawkeye(true, 5)).toBe(false);
+  });
 });

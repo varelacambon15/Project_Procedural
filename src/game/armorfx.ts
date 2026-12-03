@@ -1,7 +1,6 @@
-// Efectos de armadura en juego (22b, primera tanda): temporizadores y decisiones puras, sin three ni DOM.
-// main.ts le pasa lo que ocurre (daño, bajas, deslizamiento, aterrizaje, recarga, súper llena) y aplica lo que devuelve.
-// Los efectos que necesitan ver o marcar enemigos (Ojo de halcón, Radar pasivo, Ojo del Pozo, Paso fantasma, Corona
-// del Arquitecto) van en la segunda tanda.
+// Efectos de armadura en juego (22b): temporizadores y decisiones puras, sin three ni DOM.
+// main.ts le pasa lo que ocurre (daño, bajas, deslizamiento, aterrizaje, recarga, súper llena, apuntar, agacharse) y
+// aplica lo que devuelve; lo que se ve (marcas, pulso del radar, holograma) lo dibuja armorvis.ts.
 import { ARMOR_FX, ARMOR_SET_FX, type ArmorTotals } from "./armor";
 
 export type HurtKind = "melee" | "orb" | "explosive";
@@ -21,6 +20,7 @@ export class ArmorFx {
   private kickoffT = 0; private slideShot = false; private rofT = 0;
   /** Daño de los últimos segundos (conjunto pesado). */ private burst: { at: number; dmg: number }[] = []; private guardT = 0; private now = 0;
   private superWasFull = false;
+  private aimT = 0; private aimFired = false; private pingT = 0;
 
   set(t: ArmorTotals) { this.t = t; }
   private set3(line: "light" | "standard" | "heavy") { return this.t?.set?.line === line && this.t.set.count === 3; }
@@ -72,6 +72,25 @@ export class ArmorFx {
   land(fall: number): boolean { return this.has("hardLanding") && fall > ARMOR_FX.hardLandingFall; }
   /** Súper llena ahora (Corazón de Reactor): true solo en el fotograma en que se llena. */
   superFull(full: boolean): boolean { const edge = full && !this.superWasFull; this.superWasFull = full; return edge && this.has("reactorHeart"); }
+
+  /** Ojo de halcón: true en el fotograma en que se cumple 1 s apuntando (una vez por cada vez que apuntas). */
+  hawkeye(aiming: boolean, dt: number): boolean {
+    if (!aiming || !this.has("hawkeye")) { this.aimT = 0; this.aimFired = false; return false; }
+    this.aimT += dt; if (this.aimFired || this.aimT < ARMOR_FX.hawkeyeAim) return false;
+    this.aimFired = true; return true;
+  }
+  /** Radar pasivo: true cada `pingEvery` s. */
+  ping(dt: number): boolean {
+    if (!this.has("ping")) { this.pingT = 0; return false; }
+    this.pingT += dt; if (this.pingT < ARMOR_FX.pingEvery) return false;
+    this.pingT = 0; return true;
+  }
+  /** Corona del Arquitecto: ¿deja un holograma esta baja? */
+  crown(headKill: boolean) { return headKill && this.has("architectCrown"); }
+  /** Paso fantasma: segundos que un enemigo tiene que verte antes de disparar (0 = al momento, como siempre). */
+  spotDelay(crouched: boolean) { return crouched && this.has("ghostStep") ? ARMOR_FX.ghostStepDetect : 0; }
+  /** Ojo del Pozo: barras de vida de todos los enemigos cercanos a la vista. */
+  get shaftEye() { return this.has("shaftEye"); }
 
   /** Multiplicadores que se aplican cada fotograma. */
   speedMult() { return 1 + (this.kickoffT > 0 ? ARMOR_FX.kickoffSpeed : 0); }
