@@ -21,7 +21,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 
 ## ⏳ Pendiente, en orden
 
-1. **Modelos de los lanzadores (93a):** lanzagranadas, escopeta auxiliar y lanzabolas en Blender. Empieza cuando acabe el kit del hangar (un agente de Blender a la vez).
+1. ✅ **Modelos de los lanzadores (93a)** (`8e55fbd`): lanzagranadas, escopeta auxiliar y lanzabolas en Blender. De paso se arregló la ruta de los accesorios con GLB propio: los frenos, chokes y el bípode del 77a no se montaban nunca.
 2. **Montar el hall (80c):** colocar el kit, medir los fps y revisar el aspecto real. Después, el relleno del hall.
 3. **Bloque 6:**
    - miras nativas (63);
