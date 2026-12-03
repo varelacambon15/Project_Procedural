@@ -16,13 +16,14 @@ import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
+import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, sample, soundManifest } from "./audio";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
-import { accName, archName, rarityName, typeName } from "../weapons/labels";
+import { accName, archName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
 import { MODULES } from "../weapons/modules";
@@ -248,7 +249,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); post.setSize(inne
 addEventListener("resize", resize); resize();
 
 // ---------- Estado ----------
-type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "raidmenu" | "furniture" | "furnmode";
+type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "raidmenu" | "furniture" | "furnmode" | "forge";
 let state: State = "title";
 let inGame = false; // hay una partida empezada (nueva o cargada)
 const input = new Input(renderer.domElement);
@@ -653,7 +654,7 @@ async function boot() {
       autosave();
     },
   });
-  onLang(() => { renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); });
+  onLang(() => { renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); if (state === "forge") openForge(); });
 
   function openScreen(s: "inventory" | "workbench" | "shop", storage = false) {
     state = s; input.unlock();
@@ -741,6 +742,60 @@ async function boot() {
     }
   });
   const FURN_ICON: Record<FurnCat, string> = { fun: "♫", util: "⚙", life: "❀", decor: "◆" };
+  // ---------- Forja digital (contenido 03/12, punto 5): reforjar un efecto, subir de rareza y fabricar accesorios ----------
+  // Paga con créditos y datos (DT) de la ProcNet; la lógica está en forge.ts. Arma elegida por uid (todas: encima y almacén).
+  let forgeObj: THREE.Object3D | null = null;
+  let forgeSel: number | null = null, forgeTab: "weapon" | "craft" = "weapon";
+  const costTxt = (c: Cost) => `${c.cr} CR · ${c.dt} DT`;
+  function openForge() {
+    state = "forge"; input.unlock();
+    const el = $("forge"); el.hidden = false;
+    const all = inv.all; if (forgeSel == null || !all.some((x) => x.uid === forgeSel)) forgeSel = all[0]?.uid ?? null;
+    const wallet = { credits: inv.credits, data: inv.data };
+    const btn = (attr: string, label: string, c: Cost | null, extra = "") => `<button type="button" class="btn sm" ${attr} ${!c || !canPay(wallet, c) ? "disabled" : ""} ${extra}>${label}${c ? ` · ${costTxt(c)}` : ""}</button>`;
+    let body = "";
+    if (forgeTab === "weapon") {
+      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${typeName(it.spec.type)}</span></button>`).join("");
+      const w = all.find((x) => x.uid === forgeSel)?.spec;
+      let detail = `<p class="note">${t("fg.noWeapon")}</p>`;
+      if (w) {
+        const fx = w.effects.map((e, i) => `<div class="ct-row fg-c"><span class="ct-what" style="color:${e.color}">${effectName(e)}<br><small class="note">${effectDesc(e)}</small></span><span class="ct-cr fg-b">${e.tier === "L" ? t("fg.signature") : canReforge(w, i) ? btn(`data-fgfx="${i}"`, t("fg.reforge"), reforgeCost(w)) : t("fg.noPool")}</span></div>`).join("") || `<p class="note">${t("fg.noFx")}</p>`;
+        const to = upgradeTarget(w), up = to ? btn('data-fgup="1"', t("fg.upgrade", { r: t(`rarity.${to}`) }), upgradeCost(w)) : `<p class="note">${t(w.forge?.upgraded ? "fg.upDone" : "fg.upMax")}</p>`;
+        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${typeName(w.type)} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
+          <h2>${t("fg.effects")}</h2>${fx}<h2>${t("fg.rarity")}</h2><div class="actions">${up}</div>`;
+      }
+      body = `<section class="panel ct-list fg-list">${list || `<p class="note">${t("fg.noWeapon")}</p>`}</section><section class="panel ct-list">${detail}</section>`;
+    } else {
+      const rows = CRAFTABLE.map((c, i) => `<div class="ct-row fg-c"><span class="ct-what">${accName(c.id)}${c.for ? `<br><small class="note">${[...new Set(c.for.map((x) => typeName(x)))].join(", ")}</small>` : ""}</span><span class="ct-n">${t(c.cls === "module" ? "fg.cls.module" : `fg.cls.${c.kind}`)}</span><span class="ct-cr">${btn(`data-fgcraft="${i}"`, t("fg.craft"), craftCost(c))}</span></div>`).join("");
+      body = `<section class="panel ct-list"><p class="note">${t("fg.craftNote")}</p>${rows}</section>`;
+    }
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR · ${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
+      <div class="ct-scroll"><div class="actions fg-tabs"><button type="button" class="btn sm${forgeTab === "weapon" ? "" : " ghost"}" data-fgtab="weapon">${t("fg.tabWeapon")}</button><button type="button" class="btn sm${forgeTab === "craft" ? "" : " ghost"}" data-fgtab="craft">${t("fg.tabCraft")}</button><span class="note">${t("fg.dataNote")}</span></div>
+      <div class="fg-cols">${body}</div></div></div>`;
+    nav.setRoot(el); setTimeout(() => nav.first(), 0);
+  }
+  function closeForge() { $("forge").hidden = true; resume(); }
+  function forgePay(c: Cost) { if (!canPay({ credits: inv.credits, data: inv.data }, c)) return false; inv.credits -= c.cr; inv.data -= c.dt; creditsHud(); return true; }
+  $("forge").addEventListener("click", (e) => {
+    const tg = e.target as HTMLElement;
+    if (tg.closest("[data-close]")) { closeForge(); return; }
+    const tab = tg.closest<HTMLElement>("[data-fgtab]"); if (tab) { forgeTab = tab.dataset.fgtab as "weapon" | "craft"; openForge(); return; }
+    const sel = tg.closest<HTMLElement>("[data-fgsel]"); if (sel) { forgeSel = Number(sel.dataset.fgsel); openForge(); return; }
+    const it = inv.all.find((x) => x.uid === forgeSel);
+    const fx = tg.closest<HTMLElement>("[data-fgfx]");
+    if (fx && it) {
+      const i = Number(fx.dataset.fgfx), old = it.spec.effects[i];
+      if (old && forgePay(reforgeCost(it.spec))) { const n = reforge(it.spec, i); gen.refresh(it.spec); inv.changed(); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
+      openForge(); return;
+    }
+    if (tg.closest("[data-fgup]") && it) {
+      const c = upgradeCost(it.spec);
+      if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
+      openForge(); return;
+    }
+    const cr = tg.closest<HTMLElement>("[data-fgcraft]");
+    if (cr) { const c = CRAFTABLE[Number(cr.dataset.fgcraft)]; if (c && forgePay(craftCost(c))) { inv.bank.push(newAcc(c.kind, c.id)); inv.changed(); toast(t("fg.crafted", { n: accName(c.id) })); autosave(); } openForge(); }
+  });
   function closeContracts() { $("contracts").hidden = true; resume(); }
   $("contracts").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
@@ -792,7 +847,7 @@ async function boot() {
   function collectRaw(name = ""): SaveData {
     const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
       .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
-    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
+    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
       settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
   function apply(d: SaveData) {
@@ -810,7 +865,7 @@ async function boot() {
     }
     inv.bank = d.bank; setAccUid(Math.max(0, ...d.bank.map((a) => a.uid)) + 1);
     inv.loadouts = d.loadouts ?? [];
-    inv.credits = d.credits; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
+    inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
     inv.armors = d.armors ?? []; inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1);
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
@@ -1517,6 +1572,7 @@ async function boot() {
     if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
+    gainData(FORGE.campaignPerLevel * (at?.e ?? 1) * (R.firstClear ? 2 : 1));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
     R.newStars.forEach((x, i) => setTimeout(() => toast(t("cp.star", { s: t(`cp.st.${x}`) })), 1800 + i * 900));
     if (R.unlocked) { const nx = levelPos(R.unlocked); setTimeout(() => toast(t("cp.unlocked", { n: nx?.n ?? 0, name: t(`cp.st.e${nx?.e ?? 1}`) })), 2400); }
@@ -1782,6 +1838,8 @@ async function boot() {
       <button type="button" class="btn ghost" data-hkx="1" data-nav>${t("hk.extract", { n: hack.data })}</button></div>
       <p class="note">${t("hk.extractNote", { p: Math.round(DEATH_LOSS * 100) })}</p>`);
   }
+  /** Datos de la ProcNet para la forja (03/12): se guardan y se avisa un poco después del resultado. */
+  function gainData(n: number) { if (n <= 0) return; inv.data += n; setTimeout(() => toast(t("fg.gotData", { n })), 1500); }
   function hackEnd(extracted: boolean) {
     if (run) run.result = extracted ? "extracted" : "lost";
     const pay = Math.round(hack.data * (extracted ? 1 : 1 - DEATH_LOSS));
@@ -1789,6 +1847,7 @@ async function boot() {
     if (pay > 0) earn(pay, ""); // (modo explícito: extraer o perder el hack nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(1.5, hack.depth * 0.25));
     toast(t(extracted ? "hk.extracted" : "hk.lost", { n: pay, d: hack.depth }));
+    gainData(hackDataGain(pay));                              // (forja: una parte de lo traído se guarda como datos)
     $("raidmenu").hidden = true; returnHub(extracted); resume();
   }
   $("raidmenu").addEventListener("click", (e) => {
@@ -2025,6 +2084,7 @@ async function boot() {
   const back = () => {
     if (dialog.isOpen) return dialog.cancel();
     if (state === "contracts") closeContracts();
+    else if (state === "forge") closeForge();
     if (state === "furniture") closeFurniture();
     else if (state === "furnmode") stopPlacing();
     else if (state === "raidmenu") closeRaidMenu();
@@ -2166,7 +2226,7 @@ async function boot() {
       else if (ggad) $("prompt").innerHTML = `${key}${t("gd.pickup")}`;
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
-      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
@@ -2203,6 +2263,7 @@ async function boot() {
           else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
+          else if (near.id === "forge") openForge();
           else if (near.id === "raid" || near.id === "survival" || near.id === "defense" || near.id === "hack" || near.id === "shaft") openRaidMenu(near.id);
           else { bench.inspect = false; openScreen("workbench"); }
         }
@@ -2327,6 +2388,8 @@ async function boot() {
         wasInHall = inHall;
         hallBot.update(dt, inHall, p, camera.getWorldDirection(new THREE.Vector3())); hallProps.update(dt, p, inHall);
         gallery.update(dt, state === "play"); if (gallery.active && (raid.active || p.z < 28.5)) gallery.stop(); }
+      { const fo = forgeObj ??= world.interactables.find((x) => x.id === "forge")?.object ?? null;   // forja: anillo holográfico y plato
+        const ring = fo?.getObjectByName("mov_anillo"), plate = fo?.getObjectByName("mov_plato"); if (ring) { ring.rotation.y += dt * 0.9; ring.position.y = 1.05 + Math.sin(performance.now() / 700) * 0.04; } if (plate) plate.rotation.y -= dt * 0.35; }
       world.update(dt, { dps, ttk: sim.ttk, accuracy: sim.shots ? Math.min(1, sim.hits / sim.shots) : null, distance: sim.distance, message: t(now - sim.lastShot < 2 ? "sim.active" : "sim.calibrating") });
     }
     // Miras: visor a pantalla completa o retícula de punto rojo / holográfica

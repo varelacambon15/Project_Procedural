@@ -117,6 +117,8 @@ export interface WeaponSpec {
   customName?: string | null;
   /** Perfil de agarre (05-E): mano de apoyo en cadera y al apuntar, y postura. Se guarda con el arma. */
   hold?: import("./grip").GripProfile | null;
+  /** Forja digital (03/12): reforjas hechas (el coste sube) y si ya se subió de rareza (una vez por arma). */
+  forge?: { reforges?: number; upgraded?: boolean };
   /** Poder sin rareza del arma tal como salió (referencia de su banda de poder al montar y desmontar accesorios). */
   bandRef?: number;
   /** Ajuste fino de cada accesorio montado, por zona (de −1 a 1 en pasos de 0,25; sin la clave = neutro). Es de la

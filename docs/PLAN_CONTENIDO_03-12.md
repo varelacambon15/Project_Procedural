@@ -18,7 +18,13 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
 - Fecha local del dispositivo, sin servidor. El récord se guarda en la partida (partidas desechables: sin migraciones).
 - Se lanzan desde el tablero de contratos.
 
-## 5. Forja digital (L)
+## 5. ✅ Forja digital (L)
+- ✅ **Hecho (03/12):** puesto con modelo de Blender (`assets/hall/forja.glb`, 2.824 triángulos) en la pared del fondo, bajo la entreplanta (x −14).
+  - Moneda nueva, **datos (DT)**, guardada en la partida: el 20 % de lo extraído en el hack y 12 × etapa por nivel de campaña superado (doble la primera vez).
+  - **Reforjar** un efecto A o B (la firma L no): 120 CR + 8 DT, ×1,5 por cada reforja de esa arma.
+  - **Subir de rareza** una vez por arma, como mucho a épica: poco común 250/15, rara 700/45, épica 1.800/110. Conserva piezas, acabado y retoques.
+  - **Fabricar** accesorios y módulos del catálogo (sin piezas legendarias): de 90 CR + 6 DT a 220 CR + 18 DT; van al banco de accesorios.
+  - Lógica en `src/game/forge.ts` (tests en `tests/forge.test.ts`).
 - Gasta **datos** de la ProcNet y créditos.
 - **Reforjar:** volver a tirar un efecto del arma (eliges cuál; el coste sube con cada intento).
 - **Subir de rareza** un arma (una vez por arma, caro).

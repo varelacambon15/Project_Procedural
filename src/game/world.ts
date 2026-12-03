@@ -5,6 +5,7 @@
 // Coordenadas: la línea de tiro está en z = 0, hacia -z queda la sala de tiro; detrás (z > 0) la zona de equipo.
 import { dataPanel as holoData, hexFloor } from "./simtex";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, getLang } from "../i18n";
 import { buildNightCity } from "./nightcity";
 import { mergeStatic } from "./merge";
@@ -24,7 +25,7 @@ export function decal<T extends THREE.Mesh>(m: T): T {
 }
 
 
-export interface Interactable { id: "chest" | "workbench" | "waves" | "storage" | "contracts" | "raid" | "survival" | "defense" | "hack" | "shaft" | "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture" | "gallery"; position: THREE.Vector3; radius: number; label: string; object: THREE.Object3D }
+export interface Interactable { id: "chest" | "workbench" | "waves" | "storage" | "contracts" | "raid" | "survival" | "defense" | "hack" | "shaft" | "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture" | "gallery" | "forge"; position: THREE.Vector3; radius: number; label: string; object: THREE.Object3D }
 export interface RangeData { dps: number; ttk: number | null; accuracy: number | null; distance: number | null; message: string }
 export interface World {
   colliders: THREE.Box3[]; interactables: Interactable[]; chestLid: THREE.Object3D; chestGlow: THREE.PointLight; wavesRoom: { z0: number; z1: number; x0: number; x1: number }; shootables: THREE.Object3D[]; lanes: number[];
@@ -376,7 +377,7 @@ export function buildRange(scene: THREE.Scene): World {
   // Puestos del hall por zonas (80a/80c): armería en la pared izquierda (armero, banco y terminal de la tienda), almacén
   // en la pared de la entrada junto a los contenedores y contratos al fondo, junto a la puerta del campo de tiro. Cada
   // puesto mira a la sala; su collider es la caja local girada con el puesto.
-  const SPOT = { chest: [-23.1, 15.4, Math.PI / 2], bench: [-22.9, 12.0, Math.PI / 2], storage: [-17.5, 0.55, 0], contracts: [-5.5, 27.65, Math.PI] } as const;
+  const SPOT = { chest: [-23.1, 15.4, Math.PI / 2], bench: [-22.9, 12.0, Math.PI / 2], storage: [-17.5, 0.55, 0], contracts: [-5.5, 27.65, Math.PI], forge: [-14, 27.35, Math.PI] } as const;
   const station = (g: THREE.Group, [x, z, yaw]: readonly [number, number, number], hx: number, h: number, hz: number) => {
     g.position.set(x, 0, z); g.rotation.y = yaw; g.updateMatrixWorld(true);
     colliders.push(new THREE.Box3(new THREE.Vector3(-hx, 0, -hz), new THREE.Vector3(hx, h, hz)).applyMatrix4(g.matrixWorld));
@@ -708,6 +709,15 @@ export function buildRange(scene: THREE.Scene): World {
     add(2.0, 0.03, 0.03, 0, 0.92, 0.06, neonA); }
   scene.add(ctBoard); station(ctBoard, SPOT.contracts, 1.2, 2.4, 0.2);
   hang(t("sign.contracts"), "#e8a040", SPOT.contracts, 3);
+  // ---------- Forja digital (contenido 03/12, punto 5): fabricador de Blender bajo la entreplanta, en la pared del fondo ----------
+  // (el GLB mira a +X; se gira para que mire a +Z local, que `station` orienta hacia la sala; el anillo y el plato giran en main.ts)
+  const forge = new THREE.Group(); forge.name = "forja"; scene.add(forge); station(forge, SPOT.forge, 1.15, 2.35, 0.45);
+  void new GLTFLoader().loadAsync("./hall/forja.glb").then((gl) => {
+    gl.scene.rotation.y = -Math.PI / 2;
+    gl.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; shootables.push(m); } });
+    forge.add(gl.scene);
+  }, () => { /* sin modelo: queda la colisión */ });
+  { const s = sign(t("sign.forge"), "#5fd7ff", 1.9, 0.42); s.position.set(0, 2.62, 0.5); forge.add(s); }
 
   // ---------- Toques de simulación en el vestíbulo y el campo de tiro (más suaves: siguen siendo claros) ----------
   {
@@ -867,6 +877,7 @@ export function buildRange(scene: THREE.Scene): World {
       { id: "workbench", position: new THREE.Vector3(SPOT.bench[0] + 0.6, 0, SPOT.bench[1]), radius: 2.4, label: "Banco", object: bench },
       { id: "storage", position: new THREE.Vector3(SPOT.storage[0], 0, SPOT.storage[1] + 0.6), radius: 2.0, label: "Almacén", object: storage },
       { id: "contracts", position: new THREE.Vector3(SPOT.contracts[0], 0, SPOT.contracts[1] - 0.6), radius: 2.0, label: "Contratos", object: ctBoard },
+      { id: "forge", position: new THREE.Vector3(SPOT.forge[0], 0, SPOT.forge[1] - 1.0), radius: 2.0, label: "Forja", object: forge },
       ...slots.filter((s) => s.id).map((pc) => ({ id: pc.id!, position: new THREE.Vector3(pc.x, 0, pc.z), radius: 2.0, label: pc.label!, object: modeObjs.get(pc.id!)! })),
       { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 3.4, label: t("sign.hack"), object: modeObjs.get("hack")! }, // mesa holográfica central: no se puede atravesar (collider de la mesa)
     ],

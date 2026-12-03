@@ -38,6 +38,7 @@ export interface SaveData {
   pixelLevel: number;
   /** Contratos diarios y semanales (opcional: partidas antiguas no lo tienen). */
   contracts?: import("./contracts").ContractState;
+  /** Datos de la ProcNet (DT, moneda de la forja, 03/12). */ data?: number;
   /** Reto diario y cadena semanal (03/12). */ challenges?: import("./challenges").ChallengeState;
   /** Granadas y la equipada (opcional). */
   grenades?: import("./grenades").GrenadeSpec[]; grenadeActive?: number; gadgets?: import("./gadgets").GadgetSpec[]; gadgetActive?: number; furniture?: string[]; placed?: PlacedFurniture[]; superId?: string;
@@ -182,6 +183,7 @@ export function parseSave(text: string | null): LoadResult {
     placed: Array.isArray(raw.placed) ? sanitizePlaced(raw.placed) : undefined,
     superId: typeof raw.superId === "string" ? raw.superId : undefined,
     challenges: parseChallenges(raw.challenges),
+    data: Math.max(0, Math.floor(num(raw.data, 0))),
     contracts: isObj(raw.contracts) && Array.isArray((raw.contracts as Raw).list) ? (raw.contracts as unknown as SaveData["contracts"]) : undefined,
     // (nivel, súperes, incursiones, retículas y armaduras: se añadieron al formato pero no se copiaban al cargar, así que
     //  al recargar una partida se perdían; quien los usa los valida al aplicarlos: migrateProgress, migrateReticles…)
