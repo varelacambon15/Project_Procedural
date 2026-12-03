@@ -22,7 +22,10 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 ## ⏳ Pendiente, en orden
 
 1. ✅ **Modelos de los lanzadores (93a)** (`8e55fbd`): lanzagranadas, escopeta auxiliar y lanzabolas en Blender. De paso se arregló la ruta de los accesorios con GLB propio: los frenos, chokes y el bípode del 77a no se montaban nunca.
-2. ✅ **Montar el hall (80c)** (`74ad787`): kit del hangar colocado e instanciado; sigue a 60 fps en PC. Falta: mover los puntos a la distribución por zonas del 80a, medir en el móvil (el kit suma unos 300.000 triángulos) y el relleno del hall.
+2. ✅ **Montar el hall (80c)** (`74ad787`): kit del hangar colocado e instanciado; sigue a 60 fps en PC.
+   - ✅ puestos repartidos por zonas (03/12): armería en la pared izquierda (armero, banco y terminal de la tienda), almacén junto a la entrada y contratos junto a la puerta del campo de tiro; el centro queda libre para decorar.
+   - falta: medir en el móvil (el kit suma unos 300.000 triángulos) y el relleno del hall.
+   - **nuevo (pedido el 03/12): segundo piso comprable y caro.** Entreplanta transitable con escalera, por encima de la pasarela decorativa aprobada.
 3. **Bloque 6:**
    - ✅ miras nativas (63): ya estaban resueltas con el commit 86. Ninguna base con la mira fundida sale en las armas largas. Dos detalles de encaje pasan a la 4c: el punto de mira sobre el freno de boca de la x-p5-esc1 y el bloque del lomo de la x-p5-lpm4;
    - modo ascensor **SHAFT//** (81), aprobado el 03/12:
