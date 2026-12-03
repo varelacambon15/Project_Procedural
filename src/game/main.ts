@@ -42,7 +42,8 @@ import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
 import { setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
-import { ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
+import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
+import { ArmorFx } from "./armorfx";
 import { armorObject, fillArmorThumbs } from "./armormodel";
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
@@ -347,6 +348,7 @@ async function boot() {
     // (02/12: Raycaster no hereda la visibilidad del padre; los blancos ocultos quedan fuera también de los impactos)
     dummies: () => dummies.filter((d) => d.group.visible),
     lunge: (dir, dist) => player.lunge(dir, dist),
+    shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => afx.reload(empty), // (armadura 22b: conjuntos ligero y mediano)
     onHit(d, zone, point, dmg, element, crit) {
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec?.type === "bullpup" ? "rifle" : gun.spec?.type ?? null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
@@ -383,6 +385,8 @@ async function boot() {
       if (d.kind.boss) toast(t("ui.bossDown"));
       if (d.kind.key === "roller") gun.explode(d.center, 220, "explosive", d); // (el kamikaze revienta sobre los suyos)
       if (!d.respawn && !sfx.casting && !sfx.busy) meter.kill(!!d.kind.boss);
+      // (armadura 22b: Vampiro devuelve vida; Sobrecarga neural carga la súper con las bajas por la cabeza)
+      if (!d.respawn) { const k = afx.kill(!notGun && !!lastHit.get(d)?.head); if (k.heal) php.value = Math.min(php.max, php.value + k.heal); if (k.superGain && !sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + k.superGain); }
       const t0 = sim.firstHit.get(d); if (t0 != null) { sim.ttk = performance.now() / 1000 - t0; sim.firstHit.delete(d); }
       // Botín y créditos: solo los enemigos de las oleadas (los blancos de práctica reaparecen y no sueltan nada)
       if (!d.respawn) {
@@ -869,7 +873,9 @@ async function boot() {
     risk.textContent = risk.hidden ? "" : t("tension.hudRisk", { n });
   }
   // ---------- Nivel y habilidades ----------
-  let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]);
+  let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1;
+  /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
+  const afx = new ArmorFx(); const ramCd = new WeakMap<Dummy, number>();
   /** Aplica el árbol y el nivel: arma, vida, regeneración, súper, granadas y velocidad. */
   /** Partida del modo Hack en curso. */
   const hack = { active: false, seed: 0, depth: 0, data: 0, node: null as HackNode | null, extractable: false, path: [] as HackNode["kind"][], buffs: { damage: 0, rate: 0, health: 0, speed: 0, crit: 0 } as Record<HackBuff, number> };
@@ -886,10 +892,11 @@ async function boot() {
     php.setMax(php.max * (1 + q.health)); php.regenMult *= 1 + q.regen; php.delayMult *= Math.max(0.3, 1 - q.regenDelay);
     player.speedMult *= Math.max(0.7, 1 + q.speed - A.slow); meter.gain *= 1 + q.superGain; gun.perks.critMult *= 1 + q.critDmg; gun.perks.reload = q.reload;
     armorNade = 1 + q.nadeRecharge;
+    afx.set(A); player.airJumpsMax = afx.canAirJump ? 1 : 0;
     // Modo Hack: mejoras temporales de la partida
     if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; } // (inyector)
     if (hack.active) { const b = hack.buffs; gun.perks.dmg *= 1 + b.damage; gun.perks.rate *= 1 + b.rate; gun.perks.critMult *= 1 + b.crit; php.setMax(php.max * (1 + b.health)); player.speedMult *= 1 + b.speed; }
-    xpShown = "";
+    speedBase = player.speedMult; xpShown = "";
   }
   /** Módulo de súper: desbloquea uno que no tengas (si ya los tienes todos, se cambia por créditos). */
   function grantModule() {
@@ -1186,6 +1193,36 @@ async function boot() {
   function selfDestruct(d: Dummy) { const at = d.center; d.damage(1e9, null, false, at); gun.explode(at, 140, "explosive", d); if (settings.screenShake) shake = Math.min(0.8, shake + 0.35); }
   /** Daño al jugador: Égida y resistencia del árbol; Segundo aliento salva una vez por oleada.
    *  `from` = origen del daño (módulo de alerta de flanco, 83d-B): si llega de fuera del frente ±70°, avisa. */
+  /** Golpe de armadura sobre un enemigo (cuenta como del jugador, sin arma: bajas y botín como las demás). */
+  function armorHit(d: Dummy, dmg: number) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", d.center, dmg, null, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; }
+  /** Espejo Negro: la bala vuelve al enemigo más cercano a su origen. */
+  function armorReflect(from: THREE.Vector3, dmg: number) {
+    let best: Dummy | null = null, bd = 3;
+    for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const k = d.center.distanceTo(from); if (k < bd) { bd = k; best = d; } }
+    if (best) armorHit(best, dmg);
+  }
+  /** Efectos de armadura de cada fotograma (22b): velocidad, cadencia, retroceso, recarga, Corazón de Reactor y embestida. */
+  function armorFrame(dt: number) {
+    afx.tick(dt);
+    player.speedMult = speedBase * afx.speedMult();
+    gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = 1 / afx.reloadMult(player.sprinting);
+    if (afx.superFull(meter.charge >= 1)) {
+      const at = player.pos.clone().setY(player.pos.y + 1);
+      gun.explode(at, 0, "electrico", undefined, 0xff8a3a, true, ARMOR_FX.reactorRadius);
+      for (const d of dummies) if (d.alive && d.group.visible && d.center.distanceTo(at) < ARMOR_FX.reactorRadius) d.slow(ARMOR_FX.reactorStun, 0.05);
+    }
+    if (afx.ram && player.sprinting) {
+      const now = gameTime;
+      for (const d of dummies) {
+        if (!d.alive || !d.group.visible || (ramCd.get(d) ?? -9) > now) continue;
+        const c = d.center; if (Math.hypot(c.x - player.pos.x, c.z - player.pos.z) > 1.3 || Math.abs(c.y - player.pos.y - 1) > 1.4) continue;
+        ramCd.set(d, now + 1); d.slow(0.8, 0.2); armorHit(d, ARMOR_FX.titanRamDamage);
+        if (settings.screenShake) shake = Math.min(0.5, shake + 0.15);
+      }
+    }
+  }
+  player.onSlide = () => afx.slide();
+  player.onLand = (fall) => { if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
   function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
     if (deathFx.active) return;
@@ -1193,6 +1230,13 @@ async function boot() {
     if (sfx.shieldsPlayer(player.pos)) return;
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
+    { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
+      const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random()); dmg = ar.dmg;
+      if (ar.reflect && from) armorReflect(from, ar.reflect);
+      if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
+      if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
+      if (ar.lastStand) toast(t("ar.fx.lastStand"));
+    }
     if (dmg > 0) lastFightT = performance.now() / 1000;
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
@@ -1972,6 +2016,7 @@ async function boot() {
         const fwd = camera.getWorldDirection(new THREE.Vector3());
         for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
       }
+      armorFrame(dt);
       player.update(dt, f, gun.aimT > 0.5, (1 - gun.aimT * (1 - 1 / Math.max(1.5, gun.zoom))) * (1 + (settings.adsSens - 1) * gun.aimT));
       moveSounds(dt);
       if (f.light) {

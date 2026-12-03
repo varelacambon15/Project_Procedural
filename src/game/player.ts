@@ -21,6 +21,9 @@ export class Player {
   get sliding() { return this.slideT > 0; }
   sprinting = false;
   bob = 0;
+  /** Armadura (22b): saltos en el aire por salto (Zancada Cero), aviso al deslizarse y al aterrizar (caída en m). */
+  airJumpsMax = 0; private airJumps = 0; private peakY = 0;
+  onSlide?: () => void; onLand?: (fall: number) => void;
   /** Embestida corta del cuerpo a cuerpo: velocidad extra durante unas décimas (respeta las colisiones). */
   private lungeV = new THREE.Vector3(); private lungeT = 0;
   lunge(dir: THREE.Vector3, dist: number, time = 0.12) { this.lungeV.copy(dir).setY(0).normalize().multiplyScalar(dist / time); this.lungeT = time; }
@@ -37,6 +40,7 @@ export class Player {
     // Deslizamiento: agacharse mientras se esprinta (en el suelo y con velocidad) lanza un deslizamiento con impulso
     if (f.crouch && !this.prevCrouch && this.wasSprinting && this.onGround && hsNow > 5) {
       this.slideT = SLIDE; this.slideDir.set(this.vel.x, 0, this.vel.z).normalize(); this.slideV = Math.min(10.5, hsNow + 2.6);
+      this.onSlide?.();
     }
     this.prevCrouch = f.crouch;
     if (this.slideT > 0 && (!f.crouch || (!this.onGround && this.vel.y > 0))) this.slideT = 0; // soltar o saltar termina el deslizamiento (con su inercia)
@@ -60,6 +64,11 @@ export class Player {
       this.vel.z += (wish.z - this.vel.z) * Math.min(1, accel * dt);
     }
     if (f.jump && this.onGround) { this.vel.y = 5.2; this.onGround = false; }
+    else if (f.jump && this.airJumps > 0 && this.floatT <= 0) {
+      // Doble salto corto con impulso hacia donde apuntan los mandos (Zancada Cero)
+      this.airJumps--; this.vel.y = 4.4;
+      if (wish.lengthSq() > 0.01) { const w = wish.clone().setY(0).normalize(); this.vel.x += w.x * 2; this.vel.z += w.z * 2; }
+    }
     if (this.floatT > 0) { this.floatT -= dt; this.vel.y = (this.floatH - this.pos.y) * 2.5; this.onGround = false; }
     else this.vel.y -= 16 * dt;
     this.move(this.vel.x * dt, 0); this.move(0, this.vel.z * dt);
@@ -67,9 +76,13 @@ export class Player {
     this.pos.y += this.vel.y * dt;
     // Suelo: el piso o lo más alto que haya bajo los pies (plataformas, escalones); al bajar de un escalón se pega
     const floor = this.groundAt(this.pos.x, this.pos.z, this.pos.y + Player.STEP);
+    const wasGround = this.onGround;
     if (this.pos.y <= floor) { this.pos.y = floor; this.vel.y = 0; this.onGround = true; }
     else if (this.onGround && this.vel.y <= 0 && this.pos.y - floor < Player.STEP + 0.05) { this.pos.y = floor; this.vel.y = 0; }
     else this.onGround = false;
+    if (!this.onGround) this.peakY = wasGround ? this.pos.y : Math.max(this.peakY, this.pos.y);
+    else if (!wasGround) { this.airJumps = this.airJumpsMax; this.onLand?.(this.peakY - this.pos.y); }
+    else this.airJumps = this.airJumpsMax;
     const hs = Math.hypot(this.vel.x, this.vel.z);
     if (this.onGround) this.bob += dt * hs * 1.9;
   }
