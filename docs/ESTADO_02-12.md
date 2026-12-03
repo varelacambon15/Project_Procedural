@@ -25,7 +25,15 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 2. ✅ **Montar el hall (80c)** (`74ad787`): kit del hangar colocado e instanciado; sigue a 60 fps en PC. Falta: mover los puntos a la distribución por zonas del 80a, medir en el móvil (el kit suma unos 300.000 triángulos) y el relleno del hall.
 3. **Bloque 6:**
    - ✅ miras nativas (63): ya estaban resueltas con el commit 86. Ninguna base con la mira fundida sale en las armas largas. Dos detalles de encaje pasan a la 4c: el punto de mira sobre el freno de boca de la x-p5-esc1 y el bloque del lomo de la x-p5-lpm4;
-   - modo ascensor (81): diseño escrito en `docs/DISENO_81_ASCENSOR.md`, **esperando tu aprobación**;
+   - modo ascensor **SHAFT//** (81), aprobado el 03/12:
+     - ✅ lógica pura (81c, commit 95a89aa);
+     - ✅ cabina y marco de planta en Blender (81b, commit e5b9859);
+     - ✅ en el juego (81c, commit bb94305): puesto en la sala de mando, cabina que viaja y abre sus puertas, plantas de combate, botín y guardián, salida cada 5 plantas, récord y HUD;
+     - pendiente:
+       - 81d, los eventos especiales (gas, láseres, apagón, elecciones, «tu propio hall»…), que de momento se juegan como combate;
+       - música de la escena `shaft` y comentarios de la IA por radio;
+       - el marco de planta aún no está colocado;
+       - revisar con partida real los tiempos de las plantas de botín (la sala del evento queda a unos 40 m).
    - armadura (22b), aprobada el 03/12:
     - ✅ datos, textos y ficha (22c, commit 095f9d4);
     - ✅ 1.ª tanda de enganches (commit bd70e5f): 9 épicos, 4 legendarias y los bonus de 2 y 3 piezas;
