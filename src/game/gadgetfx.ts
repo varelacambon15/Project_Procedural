@@ -3,6 +3,7 @@
 // granada de fallo, caja de munición, inyector, propulsor y teleportador.
 // Sin luces nuevas: todo emisivo o aditivo.
 import * as THREE from "three";
+import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
 import type { GadgetKind, GadgetSpec } from "./gadgets";
 import { GADGET_KINDS } from "./gadgets";
@@ -16,7 +17,8 @@ export interface GadgetHooks {
   /** Pies del jugador. */ feet(): THREE.Vector3;
   lunge(dir: THREE.Vector3, dist: number, time: number): void;
   launch(vy: number): void;
-  /** Gancho clavado en `p` a `dist` m (para quedar colgado si se mantiene el botón, 03/12). */ anchor?(p: THREE.Vector3, dist: number): void;
+  /** Gancho clavado en `p` (estilo Just Cause, 03/12): `floor` si la superficie mira hacia arriba (se aterriza). */ anchor?(p: THREE.Vector3, dist: number, floor: boolean): void;
+  /** Objetos a los que se engancha el gancho (toda la escena visible; si falta, `shootables`). */ hookables?(): THREE.Object3D[];
   /** Recarga el arma al momento (caja de munición). */ refill(): void;
   /** Mejora temporal de velocidad y cadencia (inyector). */ boost(sec: number, k: number): void;
   /** Inyección temporal: todo menos tú va a `k` de velocidad durante `sec` s. */ slowTime(sec: number, k: number): void;
@@ -29,6 +31,19 @@ interface Live { kind: GadgetSpec["kind"]; g: GadgetSpec; root: THREE.Object3D; 
 const add = (c: number, op = 0.5) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
 const solid = (c: number, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.4, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
 /** Tipos que despliegan un GLB en el mundo (se precargan al crear el sistema; el resto se carga al usarse). */
+/** Primer impacto del gancho contra mallas visibles y opacas (sin enemigos, cuerda ni efectos marcados con noHook). */
+export function hookRay(eye: THREE.Vector3, dir: THREE.Vector3, range: number, objs: THREE.Object3D[]): THREE.Intersection | null {
+  const ray = new THREE.Raycaster(eye, dir, 0.5, range);
+  for (const h of ray.intersectObjects(objs, true)) {
+    const o = h.object as THREE.Mesh; if (!o.isMesh || (o as unknown as THREE.InstancedMesh).isInstancedMesh && !h.face) continue;
+    let vis = true, skip = false; o.traverseAncestors((a) => { if (!a.visible) vis = false; if (a.userData.noHook || a.userData.dummy) skip = true; });
+    if (!o.visible || !vis || skip || o.userData.noHook || o.userData.dummy || o.userData.noBlock) continue;
+    const m = ([] as THREE.Material[]).concat(o.material)[0] as THREE.Material & { opacity?: number };
+    if (m && m.transparent && (m.opacity ?? 1) < 0.5) continue;
+    return h;
+  }
+  return null;
+}
 const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb"];
 
 export class GadgetFx {
@@ -54,6 +69,8 @@ export class GadgetFx {
     m.position.copy(at); m.rotation.y = yaw; m.scale.setScalar(0);
     this.scene.add(m); this.staged.push({ m, t: 0, life, kind });
   }
+  /** Retira el gancho clavado (al soltar la cuerda). */
+  releaseHook() { for (const s of this.staged) if (s.kind === "hook") s.t = Math.max(s.t, s.life - 0.25); }
   /** Parpadeo único de las luces del modelo (sensor de la mina al asentarse). */
   private pulse(root: THREE.Object3D) {
     const glows: { m: THREE.MeshStandardMaterial; i: number }[] = [];
@@ -91,12 +108,21 @@ export class GadgetFx {
     const L: Live = { kind: g.kind, g, root, t: 0, cd: 0, dep: 0, pos: new THREE.Vector3() };
     switch (g.kind) {
       case "hook": {
-        const { eye, dir } = this.hooks.view(), ray = new THREE.Raycaster(eye, dir, 0.5, g.radius);
-        const hit = ray.intersectObjects(this.hooks.shootables, false)[0]; if (!hit) return false;
+        // Estilo Just Cause: cualquier superficie visible a su alcance; a un enemigo en la mira lo atrae hacia ti
+        const { eye, dir } = this.hooks.view(), range = Math.max(g.radius, GRAPPLE.range);
+        const hit = hookRay(eye, dir, range, this.hooks.hookables?.() ?? this.hooks.shootables);
+        let foe: Dummy | null = null, fd = hit?.distance ?? range;
+        for (const d of this.hooks.enemies()) { if (!d.alive) continue; const to = d.center.clone().sub(eye), along = to.dot(dir); if (along < 1 || along > fd) continue; if (to.addScaledVector(dir, -along).length() < 0.7 * (d.kind.scale ?? 1)) { fd = along; foe = d; } }
+        if (foe) {
+          this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), foe.center, c); this.hooks.sound("zap");
+          foe.push(eye.clone().sub(foe.center).setY(0).normalize(), Math.min(3.5, 0.6 + fd * 0.12)); // (tirón hacia ti)
+          return true;
+        }
+        if (!hit) return false;
         this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), hit.point, c);
-        const hook = this.model("hook"); if (hook) this.stage(hook, hit.point.clone(), "hook", 1.5, Math.atan2(-dir.z, dir.x));
-        this.hooks.lunge(dir.clone().setY(0), Math.max(0, hit.distance - 1.2), 0.32); if (dir.y > 0.15) this.hooks.launch(Math.min(9, 4 + dir.y * 8));
-        this.hooks.anchor?.(hit.point.clone(), hit.distance);
+        const hook = this.model("hook"); if (hook) { this.releaseHook(); this.stage(hook, hit.point.clone(), "hook", 600, Math.atan2(-dir.z, dir.x)); }
+        const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+        this.hooks.anchor?.(hit.point.clone(), hit.distance, n.y > 0.7 || hit.point.y < 0.05);
         return true;
       }
       case "orb": {

@@ -17,7 +17,7 @@ import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPe
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
-import { GRAPPLE, reelIn, releaseVelocity } from "./grapple";
+import { GRAPPLE, arriveRope, reelIn, releaseVelocity } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, sample, soundManifest } from "./audio";
@@ -549,27 +549,37 @@ async function boot() {
     el.innerHTML = `<span>${t(`gr.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < pouch.charges ? " on" : ""}"></span>`).join("")}${pouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
-  // Gancho para quedar colgado (03/12): ancla pendiente tras lanzar el gancho y la cuerda visible (línea, sin luces)
-  let grap: { anchor: THREE.Vector3; t: number } | null = null;
+  // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces)
+  let zipT = 0, zipLast = Infinity, zipStall = 0;
   const ropeLine = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
-  ropeLine.frustumCulled = false; ropeLine.visible = false; scene.add(ropeLine);
+  ropeLine.frustumCulled = false; ropeLine.visible = false; ropeLine.userData.noHook = true; scene.add(ropeLine);
+  const dropRope = (jump: boolean) => {
+    const was = !!player.rope && !player.onGround; player.rope = null; gadgets.releaseHook();
+    if (was && jump) { releaseVelocity(player.vel, true, camera.getWorldDirection(new THREE.Vector3())); player.onGround = false; }
+  };
   function grappleUpdate(dt: number, f: Frame) {
-    if (grap && (deathFx.active || grap.anchor.distanceTo(player.pos) > GRAPPLE.maxLen + 4)) { grap = null; player.rope = null; }
-    if (grap) {
-      grap.t += dt;
-      if (!player.rope) {
-        if (f.gadgetHeld && grap.t >= 0.15) player.rope = { anchor: grap.anchor, len: Math.min(GRAPPLE.maxLen, player.pos.clone().setY(player.pos.y + GRAPPLE.hand).distanceTo(grap.anchor)) };
-        else if (!f.gadgetHeld || grap.t > GRAPPLE.holdWindow + 0.15) grap = null;
-      } else if (f.gadgetHeld && !f.jump) reelIn(player.rope, dt);
-      else {
-        const was = player.hanging; player.rope = null; grap = null;
-        if (was) { releaseVelocity(player.vel, !!f.jump, camera.getWorldDirection(new THREE.Vector3())); player.onGround = false; }
+    const r = player.rope;
+    if (r && deathFx.active) dropRope(false);
+    else if (r?.zip) {
+      zipT += dt;
+      const hand = player.pos.clone().setY(player.pos.y + GRAPPLE.hand), d = hand.distanceTo(r.anchor);
+      zipStall = d > zipLast - 0.01 ? zipStall + dt : 0; zipLast = d; // (atascado contra algo: cuenta como llegada)
+      if (f.jump && zipT > 0.1) dropRope(true);                     // tirachinas: sueltas con la inercia del arrastre
+      else if (d < GRAPPLE.arrive || zipStall > 0.18 || zipT > 5) {
+        const next = arriveRope(r, hand); player.rope = next;
+        player.vel.multiplyScalar(next ? 0.15 : 0.3);
+        if (!next) gadgets.releaseHook();
       }
+    } else if (r) {
+      if (f.jump) dropRope(true);                                   // colgado: saltar suelta con impulso
+      else if (f.crouch) dropRope(false);                           // agacharse: te dejas caer
+      else if (f.gadgetHeld) reelIn(r, dt);                         // mantener el botón recoge la cuerda
+      else if (player.onGround && player.pos.clone().setY(player.pos.y + GRAPPLE.hand).distanceTo(r.anchor) < r.len - 0.6) dropRope(false); // (de pie bajo el punto: la cuerda se suelta)
     }
     gun.hangSpread = player.hanging ? GRAPPLE.spread : 1;
     ropeLine.visible = !!player.rope;
     if (player.rope) {
-      const from = camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0)).addScaledVector(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 0.35); // (sale de encima de la cabeza: la mano que sujeta)
+      const from = camera.localToWorld(new THREE.Vector3(-0.24, -0.22, -0.5)); // (sale de la muñeca izquierda, abajo, como en Just Cause)
       ropeLine.position.copy(from); ropeLine.lookAt(player.rope.anchor); ropeLine.scale.set(1, 1, from.distanceTo(player.rope.anchor)); // (cable de 1 m estirado a lo largo de su +Z)
     }
   }
@@ -582,7 +592,8 @@ async function boot() {
     feet: () => player.pos.clone(),
     lunge: (dir, dist, time) => player.lunge(dir, dist, time),
     launch: (vy) => { player.vel.y = vy; player.onGround = false; },
-    anchor: (p, d) => { if (d <= GRAPPLE.maxLen) grap = { anchor: p, t: 0 }; },
+    anchor: (p, d, floor) => { player.rope = { anchor: p, len: d, zip: true, floor }; zipT = 0; zipLast = Infinity; zipStall = 0; },
+    hookables: () => [scene],
     refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
     boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },
@@ -854,7 +865,7 @@ async function boot() {
     if (raid.active) raid.end();
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
     // Se empieza sin nada: puños y 0 créditos. El primer dinero sale de golpear o disparar a los muñecos de práctica.
-    inv.gadgets = [makeGadget(Date.now() & 0xffff, "turret", "comun")]; inv.gadgetActive = 0; hallProps.apply(new Set(inv.furniture), inv.placed); // (equipamiento inicial: una mini torreta)
+    inv.gadgets = []; inv.gadgetActive = -1; hallProps.apply(new Set(inv.furniture), inv.placed); // (03/12: se empieza sin nada, tampoco equipamiento)
     inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true;
     applyPerks(); inv.changed(); php.reset();
     toast(t("ui.practiceTip"));
@@ -897,7 +908,7 @@ async function boot() {
     inv.armors = d.armors ?? []; inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1);
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
-    inv.gadgets = d.gadgets?.length ? d.gadgets : [makeGadget(4242, "turret", "comun")]; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : 0; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (partidas anteriores: una mini torreta de regalo)
+    inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
     if (d.superId === "chrono") d.superId = "timestop";
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido
@@ -2230,6 +2241,7 @@ async function boot() {
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) gun.gadgetGesture("activate"); // (segunda pulsación: viaje sin gastar carga)
+        else if (inv.gadget.kind === "hook") { if (gadgets.use(inv.gadget)) gun.gadgetGesture("activate"); else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
         else if (gadgets.use(inv.gadget)) { gpouch.use(); gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate"); } else toast(t("gd.fail"));
       }

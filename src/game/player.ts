@@ -1,7 +1,7 @@
 // Jugador en primera persona: movimiento con inercia, sprint, salto y colisión contra cajas.
 import * as THREE from "three";
 import type { Frame } from "./input";
-import { GRAPPLE, ropeConstraint, type Rope } from "./grapple";
+import { GRAPPLE, ropeConstraint, zipVelocity, type Rope } from "./grapple";
 
 const SLIDE = 0.9; // duración del deslizamiento (s)
 
@@ -35,7 +35,7 @@ export class Player {
   /** Gancho para quedar colgado (03/12): cuerda atada a un punto; sin ella, el movimiento es el de siempre. */
   rope: Rope | null = null;
   /** Colgado de verdad: con cuerda, en el aire y la cuerda tensa (o casi). */
-  get hanging() { return !!this.rope && !this.onGround && this.pos.clone().setY(this.pos.y + GRAPPLE.hand).distanceTo(this.rope.anchor) > this.rope.len - 0.25; }
+  get hanging() { return !!this.rope && !this.rope.zip && !this.onGround && this.pos.clone().setY(this.pos.y + GRAPPLE.hand).distanceTo(this.rope.anchor) > this.rope.len - 0.25; }
   constructor(private colliders: THREE.Box3[]) {}
 
   update(dt: number, f: Frame, aiming: boolean, lookScale: number) {
@@ -63,6 +63,9 @@ export class Player {
       const k = Math.max(0, this.slideT / SLIDE), v = 2.4 + (this.slideV - 2.4) * Math.pow(k, 0.7);
       this.slideDir.addScaledVector(wish.clone().setY(0).normalize(), dt * 0.9).setY(0).normalize();
       this.vel.x = this.slideDir.x * v; this.vel.z = this.slideDir.z * v;
+    } else if (this.rope?.zip) {
+      // Arrastre del gancho (estilo Just Cause): la cuerda tira en línea recta hacia el punto, sin gravedad
+      zipVelocity(this.pos.clone().setY(this.pos.y + GRAPPLE.hand), this.vel, this.rope.anchor, dt); this.onGround = false;
     } else if (this.rope && !this.onGround) {
       // Colgado: el movimiento empuja el balanceo (fuerza, no velocidad objetivo) con algo de amortiguación
       const w = wish.clone().setY(0); if (w.lengthSq() > 0.01) w.normalize().multiplyScalar(GRAPPLE.swing * dt);
@@ -72,18 +75,19 @@ export class Player {
       this.vel.x += (wish.x - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z - this.vel.z) * Math.min(1, accel * dt);
     }
-    if (f.jump && this.onGround) { this.vel.y = 5.2; this.onGround = false; }
+    if (this.rope?.zip) { /* (durante el arrastre no se salta: el salto lo gestiona el gancho) */ }
+    else if (f.jump && this.onGround) { this.vel.y = 5.2; this.onGround = false; }
     else if (f.jump && this.airJumps > 0 && this.floatT <= 0) {
       // Doble salto corto con impulso hacia donde apuntan los mandos (Zancada Cero)
       this.airJumps--; this.vel.y = 4.4;
       if (wish.lengthSq() > 0.01) { const w = wish.clone().setY(0).normalize(); this.vel.x += w.x * 2; this.vel.z += w.z * 2; }
     }
     if (this.floatT > 0) { this.floatT -= dt; this.vel.y = (this.floatH - this.pos.y) * 2.5; this.onGround = false; }
-    else this.vel.y -= 16 * dt;
+    else if (!this.rope?.zip) this.vel.y -= 16 * dt;
     this.move(this.vel.x * dt, 0); this.move(0, this.vel.z * dt);
     if (this.lungeT > 0) { const k = Math.min(dt, this.lungeT); this.lungeT -= dt; this.move(this.lungeV.x * k, 0); this.move(0, this.lungeV.z * k); }
     this.pos.y += this.vel.y * dt;
-    if (this.rope) {                                   // la cuerda tensa devuelve la mano a su esfera (con colisiones en x/z)
+    if (this.rope && !this.rope.zip) {                 // la cuerda tensa devuelve la mano a su esfera (con colisiones en x/z)
       const c = ropeConstraint(this.pos.clone().setY(this.pos.y + GRAPPLE.hand), this.vel, this.rope);
       if (c) { this.move(c.x, 0); this.move(0, c.z); this.pos.y += c.y; if (c.y > 0) this.onGround = false; }
     }

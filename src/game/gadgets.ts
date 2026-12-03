@@ -18,7 +18,7 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   shield: { power: 600, duration: 10, radius: 2.2, charges: 1, recharge: 18, color: 0x4a90e8 }, // escudo desplegable: muro que para disparos y enemigos
   dome: { power: 0.7, duration: 7, radius: 5, charges: 1, recharge: 26, color: 0x7ab8ff },      // cúpula: dentro recibes mucho menos daño
   orb: { power: 340, duration: 0, radius: 4, charges: 2, recharge: 12, color: 0xb070ff },       // bola de energía: proyectil que estalla
-  hook: { power: 0, duration: 0, radius: 26, charges: 2, recharge: 7, color: 0x9fe8ff },        // gancho: te lleva hasta donde apuntas
+  hook: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 7, color: 0x9fe8ff },        // gancho estilo Just Cause: cualquier superficie, sin gastar cargas (main.ts)
   mine: { power: 420, duration: 30, radius: 3.5, charges: 2, recharge: 14, color: 0xff4040 },   // mina de proximidad
   gravity: { power: 60, duration: 4, radius: 7, charges: 1, recharge: 20, color: 0xa070ff },    // generador de gravedad: atrae a un punto
   slowfield: { power: 0.35, duration: 8, radius: 6, charges: 1, recharge: 18, color: 0x9fe8ff },// campo de ralentización

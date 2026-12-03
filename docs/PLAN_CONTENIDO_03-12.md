@@ -38,7 +38,14 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
   - Pulsar sin mantener funciona como antes. Engancharse por encima de un borde te sube a él (sirve para trepar a la entreplanta).
   - Puntos altos del hall: las vigas del techo (cajas invisibles de impacto que también paran las balas).
   - Lógica en `src/game/grapple.ts` (tests en `tests/grapple.test.ts`); en `player.ts` solo se añade la cuerda: sin ella el movimiento es el de siempre.
-  - Pendiente: puntos de enganche propios en la ProcNet y en SHAFT//, y que el gancho clavado no desaparezca a los 1,5 s mientras cuelgas.
+  - **Rehecho al estilo Just Cause 2/3 (03/12, petición del usuario: «que te puedas enganchar en cualquier lado»):**
+    - se engancha a cualquier malla visible y opaca a menos de 60 m (paredes, techo, suelo, cajas, adornos), en cualquier nivel, sin puntos de enganche;
+    - no gasta cargas; te arrastra en línea recta hasta el punto (sin gravedad, hasta 26 m/s);
+    - en pared o techo te quedas colgado: balanceo, disparo con ×1,5 de dispersión, mantener el botón recoge la cuerda, saltar te suelta con impulso y agacharte te deja caer;
+    - si el punto está en el suelo, aterrizas allí; saltar durante el arrastre te lanza con la inercia (tirachinas);
+    - si le das a un enemigo, lo atraes hacia ti;
+    - la cuerda sale de la muñeca izquierda y el gancho clavado se queda mientras dura la cuerda;
+    - el rayo contra toda la escena cuesta de 2,5 a 8 ms por enganche en el PC (1.369 mallas del hall); falta medirlo en el móvil.
 - Hoy el equipamiento «gancho» te lleva hasta donde apuntas.
 - **Nuevo:** si mantienes el botón al llegar, quedas colgado del punto: puedes disparar con penalización de precisión, balancearte y soltarte con impulso.
 - Salas de la ProcNet y plantas de SHAFT// con puntos de enganche altos.
