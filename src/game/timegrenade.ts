@@ -9,14 +9,14 @@ import { segmentBlocked } from "./projblock";
 
 /** Números del efecto (encargo 94): todos en un sitio para afinarlos juntos. */
 export const STASIS = {
-  /** Segundos que flotan sin actuar. */ dur: 3,
-  /** Metros que suben (los que ya vuelan se quedan a su altura: no atraviesan el techo). */ rise: 1.4,
+  /** Segundos congelados sin actuar (04/12, el usuario: pocos, para que no se confunda con la súper que suspende). */ dur: 2.5,
+  /** Metros que suben: 0 desde el 04/12 (el usuario: congela en el sitio, como la de Garry's Mod; la que suspende es la súper). */ rise: 0,
   /** Suavizado del ascenso exponencial (con 8 se llega en ~0,35 s). */ riseK: 8,
   /** Gravedad de la caída (la misma que el vuelo de las granadas). */ gravity: 18,
   /** Tope de velocidad de caída, para no cruzar el suelo de un paso. */ maxFall: 12,
-  /** Daño de caída: tanto por uno de la vida máxima… */ fallFrac: 0.15,
+  /** Daño de caída: tanto por uno de la vida máxima (0: sin subir no hay caída)… */ fallFrac: 0,
   /** …pero los jefes jamás más de esto (aunque no deberían flotar). */ bossFallCap: 1,
-  /** Aturdimiento al aterrizar, en s. */ stun: 0.6,
+  /** Aturdimiento al soltarse, en s (0: al acabar se vuelven a mover sin más). */ stun: 0,
   /** Jefes: velocidad al 40 % durante `bossSlowSec` segundos. */ bossSlow: 0.4, bossSlowSec: 2,
 };
 

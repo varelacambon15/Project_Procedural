@@ -58,7 +58,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
     - pendiente: ligera, pesada y las 6 legendarias con modelo propio (hoy, piezas por código).
 4. **Bloque 7, pulido:**
    - **Granada de tiempo:** sonido sin escuchar, lente apenas visible, y el dron y los robots se quedan dentro de la cúpula.
-     - (04/12) Sonda: dron, araña, centinela, soldado y bombardero entran en estasis 3 s y vuelven a moverse al soltarse. El centinela (`fly: 0.22`) no se eleva porque cuenta como volador; el arreglo va en `dummies.ts`, bloqueado por cambios ajenos. Falta concretar qué significa «se quedan dentro» para arreglarlo.
+     - ✅ (04/12, como pidió el usuario, al estilo de Garry's Mod) Explota con algo de daño y congela en el sitio 2,5 s, sin elevar (la que suspende es la súper); al acabar se vuelven a mover, sin daño ni aturdimiento. Quien muere dentro se queda suspendido: el ragdoll, sin gravedad y frenado, en la postura en la que murió; los robots y drones, a su altura. Al reanudarse el tiempo caen con el impulso que llevaban. Pendiente: el sonido y la lente (en el hall la cúpula ya se ve bien).
    - El tirón al morir la primera vez en el móvil.
    - **Detalles de armas conocidos:**
      - varilla bajo el cañón (whisper-6 con morava-52);

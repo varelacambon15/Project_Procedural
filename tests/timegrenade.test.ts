@@ -63,17 +63,26 @@ describe("granada de tiempo: a quién alcanza", () => {
 });
 
 describe("granada de tiempo: física de la suspensión", () => {
-  it("sube suave hasta ~1,4 m en ~0,35 s, flota sin bajar y luego cae acelerando hasta el suelo", () => {
+  // (04/12: la granada ya no eleva —`STASIS.rise` = 0—; la física pura sigue sabiendo subir y caer, se prueba con 1,4 m)
+  it("congela en el sitio: no sube, no se mueve y al acabar se suelta una sola vez, sin caer", () => {
+    expect(STASIS.rise).toBe(0); expect(STASIS.dur).toBeLessThan(3);
     const b = { y: 0, target: STASIS.rise, t: STASIS.dur, fallV: 0, falling: false };
+    let landed = 0;
+    for (let i = 0; i < 400; i++) { if (stasisTick(b, 0.01)) landed++; expect(b.y).toBe(0); }
+    expect(landed).toBe(1); expect(b.falling).toBe(false);
+  });
+  it("con subida (física pura): sube suave hasta ~1,4 m en ~0,35 s, flota sin bajar y luego cae acelerando hasta el suelo", () => {
+    const LIFT = 1.4;
+    const b = { y: 0, target: LIFT, t: STASIS.dur, fallV: 0, falling: false };
     // Ascenso: 0,35 s en pasos de 10 ms, siempre hacia arriba y sin pasarse del objetivo
     for (let i = 0; i < 35; i++) expect(stasisTick(b, 0.01)).toBe(false);
-    expect(b.y).toBeGreaterThan(1.1); expect(b.y).toBeLessThanOrEqual(STASIS.rise);
+    expect(b.y).toBeGreaterThan(1.1); expect(b.y).toBeLessThanOrEqual(LIFT);
     // Flotación: mientras queda tiempo, ni baja ni aterriza
     for (let i = 0; i < 100; i++) expect(stasisTick(b, 0.01)).toBe(false);
-    expect(b.y).toBeCloseTo(STASIS.rise, 3);
+    expect(b.y).toBeCloseTo(LIFT, 3);
     // Fin de la flotación: pasa a caer
     expect(b.falling).toBe(false);
-    for (let i = 0; i < 200; i++) stasisTick(b, 0.01); // agotar el tiempo restante
+    for (let i = 0; i < 400 && b.t > 0; i++) stasisTick(b, 0.01); // agotar el tiempo restante (justo hasta soltarse)
     expect(b.falling).toBe(true);
     // Caída con gravedad: la velocidad crece y aterriza exactamente una vez, en el suelo
     const v1 = b.fallV;
@@ -86,18 +95,18 @@ describe("granada de tiempo: física de la suspensión", () => {
   });
   it("los que vuelan vuelven a su altura de vuelo: no atraviesan el techo", () => {
     const b = { y: 3.2, target: 3.2, t: STASIS.dur, fallV: 0, falling: false };
-    for (let i = 0; i < 300; i++) stasisTick(b, 0.01, 3.2);
-    let landed = false;
-    for (let i = 0; i < 100 && !landed; i++) landed = stasisTick(b, 0.01, 3.2);
-    expect(landed).toBe(true); expect(b.y).toBe(3.2);
+    let landed = 0;
+    for (let i = 0; i < 500; i++) if (stasisTick(b, 0.01, 3.2)) landed++;
+    expect(landed).toBe(1); expect(b.y).toBe(3.2);
   });
 });
 
 describe("granada de tiempo: daño de la caída", () => {
-  it("≈15 % de la vida máxima y jamás más de 1 en los jefes", () => {
-    expect(fallDamage(300, false)).toBe(45);
-    expect(fallDamage(1600, false)).toBe(240);
-    expect(fallDamage(7000, true)).toBe(1);
-    expect(fallDamage(300, true)).toBe(1);
+  // (04/12: sin subida no hay caída: al soltarse no hacen daño ni aturden; antes ≈15 % de la vida y 0,6 s)
+  it("sin daño ni aturdimiento al soltarse", () => {
+    expect(fallDamage(300, false)).toBe(0);
+    expect(fallDamage(1600, false)).toBe(0);
+    expect(fallDamage(7000, true)).toBe(0);
+    expect(STASIS.stun).toBe(0);
   });
 });

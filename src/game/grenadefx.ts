@@ -130,7 +130,9 @@ function softDot(): THREE.Texture {
 
 export class GrenadeFx {
   private flying: Flying[] = []; private blasts: Blast[] = []; private pulls: Pull[] = [];
-  private shocks: Shock[] = []; private fields: Field[] = [];
+  private shocks: Shock[] = []; private fields: Field[] = []; private deadHold = new Map<Dummy, number>();
+  /** Cúpulas de estasis activas (aún sin soltar): para congelar ragdolls y restos dentro. */
+  stasisZones(): { at: THREE.Vector3; r: number }[] { return this.fields.filter((f) => !f.released).map((f) => ({ at: f.at, r: f.r })); }
   private model: THREE.Group | null = null;
   constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) {
     void loadGrenadeModel().then((m) => (this.model = m)); void loadTimeGrenadeModel(); // (la de tiempo lleva GLB propio)
@@ -206,6 +208,13 @@ export class GrenadeFx {
       if (k >= 1) { this.scene.remove(s.mesh); this.shocks.splice(this.shocks.indexOf(s), 1); }
     }
     // Campo de estasis: cúpula y motas se apagan al soltar; al llegar a los 3 s suena el final y el tiempo se reanuda
+    // (quien muere dentro sin ragdoll —robots, drones— se queda a su altura hasta que se reanuda el tiempo)
+    const zones = this.stasisZones();
+    if (zones.length || this.deadHold.size) for (const d of this.hooks.dummies()) {
+      const p = d.group.position;
+      if (d.alive || d.ragdolled || !zones.some((z) => Math.hypot(p.x - z.at.x, p.z - z.at.z) < z.r)) { this.deadHold.delete(d); continue; }
+      const y = this.deadHold.get(d) ?? p.y; this.deadHold.set(d, y); p.y = y;
+    }
     for (const f of [...this.fields]) {
       f.t += dt;
       const { pos, quat } = this.hooks.listener();

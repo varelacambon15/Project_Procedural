@@ -48,6 +48,11 @@ export interface HumanoidParts {
 
 interface Seg { id: SegId; pivot: THREE.Group; body: Body; nodes: { o: THREE.Object3D; parent: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3 }[]; axis: THREE.Vector3; /** Extensión del colisionador hacia abajo desde su centro, según su orientación. */ low: (q: THREE.Quaternion) => number }
 
+/** Frenado por paso de física mientras está retenido (con 0,8 se para en ~0,3 s: apenas se desplaza del sitio). */
+const HOLD_DAMP = 0.8;
+/** Al soltarse, el torso sale con al menos esta velocidad horizontal (m/s) en la dirección que llevaba: si no, un muerto
+ *  sin empuje se quedaba en pie. */
+const RELEASE_MIN = 1.2;
 const v = (p: { x: number; y: number; z: number }) => new THREE.Vector3(p.x, p.y, p.z);
 const plain = (p: THREE.Vector3): V3 => ({ x: p.x, y: p.y, z: p.z });
 
@@ -257,6 +262,7 @@ export class Ragdoll {
   }
   /** Cuando el conjunto se ha aquietado lo duerme; sin esto, los límites blandos lo retienen despierto para siempre. */
   settle() {
+    if (this.releaseT > 0) return; // (recién soltado de la estasis: que caiga antes de dormirlo)
     if (this.settled) {
       for (const s of this.segs.values()) if (!s.body.isSleeping()) { this.settled = false; break; }
       if (this.settled) return;
@@ -274,9 +280,41 @@ export class Ragdoll {
     for (const s of this.segs.values()) { s.body.setLinvel({ x: 0, y: 0, z: 0 }, false); s.body.setAngvel({ x: 0, y: 0, z: 0 }, false); s.body.sleep(); }
     this.settled = true;
   }
+  /** Retenido por una cúpula de estasis (granada de tiempo): sin gravedad y frenado hasta quedarse quieto. */
+  held = false; private frozenV = new Map<SegId, number[]>(); private releaseT = 0;
+  /**
+   * Estasis (04/12, como la granada de tiempo de Garry's Mod): quien muere dentro de la cúpula se queda suspendido en el
+   * aire en la postura en la que estaba; al soltarse, la gravedad vuelve y cae. Se llama antes de cada paso de la física.
+   */
+  hold(on: boolean) {
+    if (on) {
+      for (const s of this.segs.values()) {
+        // (al congelarse se guarda el impulso que llevaba: al reanudarse el tiempo lo recupera y sigue su caída —si no,
+        //  frenado del todo quedaba de pie, en equilibrio sobre las piernas—)
+        if (!this.held) { s.body.setGravityScale(0, true); const l = s.body.linvel(), a = s.body.angvel(); this.frozenV.set(s.id, [l.x, l.y, l.z, a.x, a.y, a.z]); }
+        const l = s.body.linvel(), a = s.body.angvel(), k = HOLD_DAMP;
+        s.body.setLinvel({ x: l.x * k, y: l.y * k, z: l.z * k }, false); s.body.setAngvel({ x: a.x * k, y: a.y * k, z: a.z * k }, false);
+      }
+    } else if (this.held) {
+      // (lo que le falte al torso para salir a RELEASE_MIN, en su dirección o, si no llevaba ninguna, al azar)
+      const t = this.frozenV.get("torso") ?? [0, 0, 0], hv = Math.hypot(t[0], t[2]), ang = hv > 0.05 ? Math.atan2(t[2], t[0]) : Math.random() * Math.PI * 2;
+      const extra = Math.max(0, RELEASE_MIN - hv), push = { x: Math.cos(ang) * extra, z: Math.sin(ang) * extra };
+      for (const s of this.segs.values()) {
+        s.body.setGravityScale(1, true);
+        const f = this.frozenV.get(s.id) ?? [0, 0, 0, 0, 0, 0];
+        s.body.setLinvel({ x: f[0] + push.x, y: f[1], z: f[2] + push.z }, true); s.body.setAngvel({ x: f[3], y: f[4], z: f[5] }, true);
+        s.body.wakeUp();
+      }
+      this.frozenV.clear(); this.releaseT = 0.8;
+      this.settled = false;
+    }
+    this.held = on;
+  }
+  /** Posición del torso (o null si ya no hay cuerpos). */
+  torso(): V3 | null { const s = this.segs.get("torso"); return s ? s.body.translation() : null; }
   /** Copia la pose de los cuerpos a las mallas. */
   sync(dt: number) {
-    this.age += dt;
+    this.age += dt; this.releaseT = Math.max(0, this.releaseT - dt);
     for (const s of this.segs.values()) {
       const t = s.body.translation(), q = s.body.rotation();
       s.pivot.position.set(t.x, t.y, t.z); s.pivot.quaternion.set(q.x, q.y, q.z, q.w);

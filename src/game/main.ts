@@ -2257,6 +2257,7 @@ async function boot() {
         const nx = (nades as unknown as { explode: (g: { radius: number }, at: THREE.Vector3, scale: number) => void });
         const ng = nx.explode.bind(nades);
         nx.explode = (g, at, scale) => { phys?.explode(at, g.radius * 1.3, 7 * scale); return ng(g, at, scale); };
+        phys.holdZones = () => nades.stasisZones(); // (granada de tiempo: quien muere dentro se queda suspendido)
         (window as unknown as Record<string, unknown>).__phys = phys;
       }).catch((e) => console.warn("física no disponible", e)); // (sin ella, las muertes de siempre)
     }

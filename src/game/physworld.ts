@@ -102,6 +102,9 @@ export class PhysicsLayer {
   /** Explosión: empuja objetos y ragdolls (y, con `fresh`, a los que acaban de morir por ella). */
   explode(at: THREE.Vector3, radius: number, force = 9) { this.ph?.applyExplosion({ x: at.x, y: at.y, z: at.z }, radius, force); }
 
+  /** Cúpulas de estasis activas (granada de tiempo): centro y radio horizontal. */
+  holdZones?: () => { at: THREE.Vector3; r: number }[];
+
   update(dt: number, all: Dummy[]) {
     const ph = this.ph; if (!ph) return;
     // (altas y bajas de las cajas estáticas del nivel)
@@ -123,7 +126,10 @@ export class PhysicsLayer {
       kick.y += 0.12;
       this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY), d.launch));
     }
-    const n = ph.update(dt, () => { for (const r of this.rags.values()) { r.guard(); r.limitCones(); r.settle(); } });
+    // (estasis de la granada de tiempo: los ragdolls dentro de una cúpula activa se quedan suspendidos en el aire)
+    const zones = this.holdZones?.() ?? [];
+    const inZone = (r: Ragdoll) => { const t = zones.length ? r.torso() : null; return !!t && zones.some((z) => Math.hypot(t.x - z.at.x, t.z - z.at.z) < z.r); };
+    const n = ph.update(dt, () => { for (const r of this.rags.values()) { r.hold(inZone(r)); r.guard(); r.limitCones(); if (!r.held) r.settle(); } });
     for (const [d, r] of this.rags) {
       r.sync(dt);
       // Fin: el muñeco se ha fundido (5 s), ha desaparecido o reaparece (blancos de práctica)
