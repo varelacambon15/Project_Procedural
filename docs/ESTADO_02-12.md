@@ -58,6 +58,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
     - pendiente: ligera, pesada y las 6 legendarias con modelo propio (hoy, piezas por código).
 4. **Bloque 7, pulido:**
    - **Granada de tiempo:** sonido sin escuchar, lente apenas visible, y el dron y los robots se quedan dentro de la cúpula.
+     - (04/12) Sonda: dron, araña, centinela, soldado y bombardero entran en estasis 3 s y vuelven a moverse al soltarse. El centinela (`fly: 0.22`) no se eleva porque cuenta como volador; el arreglo va en `dummies.ts`, bloqueado por cambios ajenos. Falta concretar qué significa «se quedan dentro» para arreglarlo.
    - El tirón al morir la primera vez en el móvil.
    - **Detalles de armas conocidos:**
      - varilla bajo el cañón (whisper-6 con morava-52);
@@ -68,6 +69,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - el bípode apoyado, sin volver a revisar;
      - el pulgar izquierdo del ML-308.
    - **Mano derecha muy alta al apuntar** (puede tapar la mira) en 8 armas: x-pistol-1, x-p3-gl-18s, x-k-whisper-6, x-k-judge-44, x-p2-vk-45, x-mp9, x-subfusil-2 y x-subfusil-1.
+     - ✅ (04/12) Regla general en `gun.ts` (`palmCap`): el centro de la palma de disparo queda como mínimo 2 cm bajo el cajón o la corredera, medido en la columna de la empuñadura (la Sparrow, que estaba bien, ya iba así). Las 8 quedan entre 1,5 y 2,1 cm; la C-7746H ya enseña la mira. La Ratchet (whisper-6, pistola muy pequeña) mejora poco: el puño sigue casi a la altura del punto de mira.
    - El punto 16 de la lista: los módulos que faltan del catálogo aprobado.
    - El test `save-migration`, que ya fallaba antes (espera 12 tipos de granada y hay 11).
 4b. **Añadido de la lista larga (factible en esta ronda, antes del bloque 8):**

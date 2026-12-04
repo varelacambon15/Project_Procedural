@@ -2044,9 +2044,42 @@ export class Gun {
     if (/vgrip|mag/.test(best?.kind ?? near?.kind ?? "")) ads = 0;
     if (support) key += `~${Math.round(THREE.MathUtils.clamp(ads, 0, 1) * 10)}`; // (el cierre de los dedos se reajusta por cada 10 % de giro, no cada fotograma)
     const frame = buildGripFrame(section, side, PALM_HALF, support, support ? THREE.MathUtils.degToRad(90) * THREE.MathUtils.clamp(ads, 0, 1) : 0);
-    if (side > 0 && (best?.kind ?? near?.kind) === "grip") seatGripHand(section, frame);
+    if (side > 0 && (best?.kind ?? near?.kind) === "grip") {
+      seatGripHand(section, frame);
+      // (bloque 7, 04/12) La palma de disparo nunca sube a la altura de la corredera: en empuñaduras que arrancan justo
+      // bajo el cajón (kit del usuario: x-pistol-1, x-mp9, x-subfusil-1/2…) el encaje la subía y el puño tapaba la mira
+      // al apuntar. Como en las pistolas buenas (Sparrow: 2 cm), su centro queda ≥ PALM_BELOW_SLIDE bajo el cajón.
+      const cap = this.palmCap(m);
+      if (cap && frame.pos.y > cap.top) frame.pos.y = Math.max(cap.top, Math.min(frame.pos.y, cap.floor));
+    }
     frame.pos.add(delta);
     return { key, hand: side > 0 ? this.arms.rightHand : this.arms.leftHand, section, delta, frame };
+  }
+  /**
+   * Altura máxima del centro de la palma de disparo (espacio del arma): `top` = bajo del cajón o la corredera en la
+   * columna de la empuñadura menos PALM_BELOW_SLIDE; `floor` = lo más bajo que se puede bajar (pie de la empuñadura +
+   * 3 cm). null si el arma es de una pieza (el cuerpo incluye la empuñadura: no hay cajón aparte que medir).
+   */
+  private palmCap(m: AssembledWeapon): { top: number; floor: number } | null {
+    const ud = m.group.userData as { palmCap?: { top: number; floor: number } | null };
+    if (ud.palmCap !== undefined) return ud.palmCap;
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert(), v = new THREE.Vector3(), gx = m.handles.grip.x;
+    const span = (roles: string[]) => {
+      let lo = Infinity;
+      for (const p of m.parts) {
+        if (!roles.includes(p.role)) continue;
+        p.object.traverse((o) => {
+          const me = o as THREE.Mesh; if (!me.isMesh) return;
+          const pos = me.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(me.matrixWorld).applyMatrix4(inv); if (Math.abs(v.x - gx) < 0.02 && Math.abs(v.z) < 0.03) lo = Math.min(lo, v.y); }
+        });
+      }
+      return lo;
+    };
+    const slide = span(["receiver", "slide", "frame"]), foot = span(["grip"]);
+    ud.palmCap = Number.isFinite(slide) && Number.isFinite(foot) && slide > foot + 0.035 ? { top: slide - PALM_BELOW_SLIDE, floor: foot + 0.03 } : null;
+    return ud.palmCap;
   }
   /** Cierre del ajuste por geometría sobre el estilo de `GRIPS`: ángulos por falange (el índice lo manda el gatillo). */
   private geoCurl(fit: GripFit, style: Curl, side: 1 | -1, sp: number, support = false): Curl {
@@ -2859,6 +2892,8 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const rx = (a: number) => new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), a);
 const C = (f: number, t: number): Curl => ({ fingers: [f, f + 0.04, f + 0.06, f + 0.08], thumb: t });
 /** Orientación (dedos, dorso), desplazamiento de la palma respecto al anclaje y cierre de cada agarre. */
+/** Centro de la palma de disparo bajo el cajón o la corredera, como mínimo (m). */
+const PALM_BELOW_SLIDE = 0.02;
 const GRIPS: Record<HandKind | "right" | "rightHandgun", HandGrip> = {
   // Empuñadura: dorso a la derecha, dedos rodeando el frente; la palma sigue la inclinación de la empuñadura
   right: { q: rx(-0.3).multiply(handBasis(V(-0.33, -0.1, -0.94), V(0.97, 0.24, 0))), off: V(0.019, 0.012, 0.012), curl: C(1.05, 0.7) },
