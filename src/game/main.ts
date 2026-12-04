@@ -20,10 +20,10 @@ import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge,
 import { GRAPPLE, arriveRope, reelIn, releaseVelocity } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
-import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, sample, soundManifest } from "./audio";
+import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
-import { RARITIES, WeaponGenerator } from "../weapons/generator";
+import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
 import { accName, archName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
@@ -57,6 +57,7 @@ import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorMod
 void loadArmorModels();
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
+import { CloneHunt } from "./clonehunt";
 import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
 import { CampaignRun } from "./campaignrun";
 import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
@@ -422,7 +423,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot() { sim.shots++; sim.lastShot = performance.now() / 1000; },
+    onShot() { sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
@@ -1407,6 +1408,7 @@ async function boot() {
       // Animación de muerte (la mano se desintegra) y, al acabar, lo que toque según dónde estés
       session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => {
         if (shaft.active) { const best = shaft.s?.best ?? 0, d = shaft.die(); toast(t("sh.died", { n: best, c: d?.lostCredits ?? 0 })); shaftEnd(null, best); return; }
+        if (hunt.active) { huntEnd("lost"); return; }
         if (raid.active && raid.campaign) { campaignEnd(); return; }
         if (raid.active && hack.active) { hackEnd(false); return; }
         if (raid.active && dmode.active) { defenseEnd(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
@@ -1455,7 +1457,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "raid" | "hack" | "campaign"; level?: string; stars?: string[]; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
+  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; stars?: string[]; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -1470,9 +1472,9 @@ async function boot() {
     const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
     const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
-    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.stars?.length ? row(t("cp.sum.stars"), r.stars.map((x) => `★ ${t(`cp.st.${x}`)}`).join(" · ")) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : row(t("sum.depth"), String(hack.depth));
+    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.stars?.length ? row(t("cp.sum.stars"), r.stars.map((x) => `★ ${t(`cp.st.${x}`)}`).join(" · ")) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : r.mode === "hunt" ? "" : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
       <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
       ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${loss?.credits ? row(t("tension.lostCredits"), `−${loss.credits} ${t("unit.cr")}`) : ""}${loss?.items.length ? row(t("tension.lostItems"), loss.items.join(", ")) : ""}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
       ${r.loot ? `<div class="sumrow"><span>${t("sum.loot")}</span><b style="color:${r.lootColor}">${r.loot}</b></div>` : ""}
@@ -1574,6 +1576,7 @@ async function boot() {
   /** Botón de pausa «Volver al hall»: sale del modo en curso (como rendirse; en el hack, si se puede, extrae). */
   function toHub() {
     if (shaft.active) { const best = shaft.s?.best ?? 0; shaft.die(); shaftEnd(null, best); }
+    else if (hunt.active) huntEnd("left");
     else if (hack.active) hackEnd(hack.extractable);
     else if (dmode.active) defenseEnd();
     else if (raid.active) { toast(t("rd.left2")); if (run) run.result = "left"; returnHub(false); }
@@ -1629,6 +1632,52 @@ async function boot() {
   function campaignEnd() {
     const cr = raid.campaign; if (cr) { cr.failed = true; camp = finishLevel(camp, cr.level, cr.result()).state; }
     toast(t("cp.lost")); returnHub(false);
+  }
+  // ---------- Cacería del clon (contenido 03/12, punto 3): distrito de ciudad procedural; se entra desde el ordenador de incursiones ----------
+  const hunt = new CloneHunt(scene, {
+    colliders: world.colliders, shootables: world.shootables, low: settings.quality === "low",
+    spawn: (kind, pos) => mobs.spawnAt(kind as never, pos),
+    player: () => ({ pos: player.pos, eye: new THREE.Vector3(player.pos.x, player.pos.y + player.eye, player.pos.z), vel: player.vel, grounded: player.onGround }),
+    weapon: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[s.type] ?? 1 } : null; },
+    hurt: (dmg, from) => hurtPlayer(dmg, "orb", from),
+    tracer: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
+    shotSound: (at, type) => {
+      const l = type === "zip" ? soundManifest?.efectos.lanzar_granada : soundManifest?.tipos[type === "bullpup" ? "rifle" : type]?.disparo; if (!l?.length) return;
+      const eye = camera.getWorldPosition(new THREE.Vector3()); playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.55, at, eye, camera.getWorldQuaternion(new THREE.Quaternion()));
+    },
+    toast: (m) => toast(m), t: (k, v) => t(k, v),
+    onWin: () => { if (hunt.active) { raidReturnT = -1; setTimeout(() => { if (hunt.active) huntEnd("won"); }, 3500); toast(t("hu.won")); } },
+    onExtract: () => huntEnd("extracted"),
+  });
+  /** Gancho prestado durante la cacería (si no tienes uno): se devuelve al acabar. */
+  let huntHook: number | null = null;
+  function startHunt() {
+    withLoading(t("load.dest.hunt"), () => {
+      session.event("inicio", { modo: "cacería" });
+      beginRun("hunt");
+      mobs.mod = null; mobs.index = 10; php.noRegen = false; waves.stop(); sfx.reset();
+      huntHook = null;
+      if (!inv.gadgets.some((g) => g.kind === "hook")) { const g = makeGadget(Math.floor(Math.random() * 1e9), "hook", "rara"); inv.gadgets.push(g); huntHook = g.uid; inv.gadgetActive = inv.gadgets.length - 1; toast(t("hu.lentHook")); }
+      else inv.gadgetActive = inv.gadgets.findIndex((g) => g.kind === "hook");
+      const at = hunt.start((Math.random() * 2 ** 31) | 0);
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+      php.reset(); toast(t("hu.go"));
+    });
+  }
+  /** Fin de la cacería: premio al ganar (créditos, datos y experiencia), poco al extraer; vuelta al hall con resumen. */
+  function huntEnd(result: "won" | "lost" | "extracted" | "left") {
+    if (!hunt.active) return;
+    session.event("fin-cacería", { resultado: result });
+    if (result === "won") { earn(400 + inv.progress.level * 10); inv.data += 30; gainXp(600); }
+    else if (result === "extracted") earn(60);
+    if (run) run.result = result;
+    hunt.end(); mobs.stop(); sfx.reset();
+    if (huntHook != null) { const i = inv.gadgets.findIndex((g) => g.uid === huntHook); if (i >= 0) inv.gadgets.splice(i, 1); inv.gadgetActive = Math.min(inv.gadgetActive, inv.gadgets.length - 1); huntHook = null; }
+    creditsHud(); hallBot.event(result === "won" ? "raidWon" : "raidLost");
+    const pc = world.interactables.find((i) => i.id === "raid")!.position;
+    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
+    php.reset(); autosave();
+    if (run) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
   function startRaid() {
     withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
@@ -1916,7 +1965,9 @@ async function boot() {
       <h2>${t("rd.length")}</h2><div class="chips">${[4, 6, 8].map((n) => chip("rooms", n, raidOpt.rooms === n, t(`rd.len${n}`, { n }))).join("")}</div>
       <h2>${t("rd.difficulty")}</h2><div class="chips">${[0, 1, 2].map((d) => chip("diff", d, raidOpt.difficulty === d, t(`rd.diff${d}`))).join("")}</div>
       <p class="note">${t(`rd.diffd${raidOpt.difficulty}`)}</p>
-      <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>`
+      <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>
+      <h2>${t("hu.title")}</h2><p class="note">${t("hu.desc")}</p>
+      <div class="actions"><button type="button" class="btn" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
       : mode === "survival" ? `<p class="note">${t("sv.desc")}</p>
       <h2>${t("sv.roulette")}</h2><div class="chips">${chip("rou", 0, !survOpt.roulette, t("sv.rouletteOff"))}${chip("rou", 1, survOpt.roulette, t("sv.rouletteOn"))}</div>
       <p class="note">${t("sv.rouletteDesc")}</p><div class="actions"><button type="button" class="btn" data-surv="1" data-go="1" data-nav>${t("sv.start")}</button></div>`
@@ -1968,6 +2019,7 @@ async function boot() {
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
     if (tg.closest("[data-shaft]")) { $("raidmenu").hidden = true; resume(); startShaft(); return; }
+    if (tg.closest("[data-hunt]")) { closeRaidMenu(); startHunt(); return; }
     const cs = tg.closest<HTMLElement>("[data-cpstage]"); if (cs) { cpStage = Number(cs.dataset.cpstage); return openRaidMenu(); }
     const lv = tg.closest<HTMLElement>("[data-level]");
     if (lv) { const id = lv.dataset.level!; if (!isUnlocked(camp, id)) return; $("raidmenu").hidden = true; cpStage = 0; startCampaign(id); resume(); return; }
@@ -2397,6 +2449,7 @@ async function boot() {
       waves.update(wdt * ts); arena.update(dt);
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
+      if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt); }
       if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
       if (sfx.castingId === "spirit" && !sfx.castHit && (Math.abs(f.moveX) > 0.15 || Math.abs(f.moveZ) > 0.15 || f.jump)) { sfx.cancel(); toast(t("sp.spiritCancel")); }
@@ -2490,7 +2543,7 @@ async function boot() {
     scene.remove(warm);
   }, 1500);
   frame();
-  (window as unknown as Record<string, unknown>).__game = { music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
+  (window as unknown as Record<string, unknown>).__game = { hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

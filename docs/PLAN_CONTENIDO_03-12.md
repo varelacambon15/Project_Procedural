@@ -75,9 +75,12 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
   - **B:** Cabeza fría (las bajas a la cabeza rellenan medio cargador), Mina de bala (cada 8.º impacto planta una mina que detona a los 1,5 s), Ruptura (+6 % de daño recibido por pila, hasta 3, durante 4 s).
   - **L:** Quarry / Marca de presa (el primer enemigo que dañas queda marcado; abatirlo llena el cargador y da +30 % de daño 8 s) y Parting Shot / Recarga detonante (idea 45, pedida por el usuario: al recargar, el arma flota delante y dispara sola al enemigo visible más cercano 5 s y luego explota).
   - Cazador-asesino y Resonancia ya existían como legendarias de receta (`recipes.json`): no se duplican.
-- Llevamos 28 de unos 38 efectos. Siguiente: tanda 4.
+- Llevamos 28 de unos 38 efectos. **Aparcado el 04/12 por decisión del usuario** (se pasa a la cacería). Propuesta para cuando se retome:
+  - Tanda 4: Cierre rápido, Pulso de salto, Cazador de élites, Doblete (A); Rebote de cargador, Cargador creciente, Modo por apuntado (B); Bumerán (L).
+  - Tanda 5: Lluvia ácida, Modo de ruptura (B); una o dos de Cañón fantasma, Patas u Órbita (L).
+  - Fuera por ahora: Escarcha y Quiebre del tiempo (estados de control pendientes), Pantalla de humo (la IA no tiene puntería por zonas), Prueba de talla y Tirada del destino (chocan con el nombre fijo y el guardado).
 
-## 3. Cacería con clon (L–XL): distrito procedural (elegido el 03/12)
+## 3. ✅ Cacería con clon (L–XL): distrito procedural (elegido el 03/12; hecho el 04/12)
 - Un clon con tu arma, tu equipamiento y tu súper que te caza mientras tú lo cazas a él.
 - **Idea del usuario (03/12):** una ciudad digital de mundo abierto. Opciones:
   - **A. Distrito de ciudad procedural (ELEGIDA):** unos 200 × 200 m de calles y edificios bajos con tejados accesibles (gancho), niebla digital que limita la vista a unos 80 m y terminales que revelan la posición del clon por pulsos. Gana quien abata al otro; hay extracción si vas perdiendo. Es asumible en el móvil.
@@ -88,5 +91,14 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
       - todo «digital»: glitches en los hologramas y la lluvia como partículas de datos;
       - paleta: naranja de neón, cian y magenta sobre azul petróleo;
       - sin luces reales nuevas: emisivos, niebla y reflejos falsos.
+    - **Hecho (04/12):** entrada «CITY//» en el menú de incursiones.
+      - `src/game/districtgen.ts` (puro, con tests) genera el distrito: calles y avenidas, manzanas partidas en 1–3 edificios con callejones, anillo de torres, grafo de navegación con enlaces de gancho a los tejados, 5 terminales, extracción a más de 70 m y decorado.
+      - `src/game/cloneai.ts` (puro, con tests) es el cerebro del clon: caza, combate, búsqueda, retirada y patrulla. Te localiza si te ve, si te oye disparar a menos de 55 m, con un pulso cada 24 s y cada vez que usas un terminal. Se retira por debajo del 35 % de vida, se regenera y usa la sobremarcha.
+      - El clon lleva tu arma, con un daño por segundo igualado a unos 30, y una vida equivalente a unos 5 s de tu propio daño (entre 900 y 4.000). La puntería empeora con la distancia y si corres o saltas.
+      - `src/game/clonehunt.ts` monta la escena y el bucle: lluvia, asfalto mojado, charcos, escaparates, rótulos de neón con reflejo, hologramas con glitch, vapor, puestos, cables, farolas, tejados con máquinas y antenas, y terminales y extracción con haces de luz.
+      - Las luces globales y las de la cámara se atenúan durante la caza y vuelven al salir. Sin luces nuevas.
+      - Recompensas: ganar da 400 + 10 × nivel créditos, 30 de datos y 600 de PE; extraer da 60 créditos. Si no tienes gancho, se te presta uno raro durante la caza.
+      - Sondas a 960×470 y 1280×720: combate (te ve y dispara), terminal (revela 8 s), victoria, extracción y vuelta al menú, sin errores.
+      - Pendiente: 840 llamadas de dibujo (sobran para el móvil: fusionar los aditivos estáticos) y probar la muerte en partida real.
   - **B. Mundo abierto completo:** varios distritos con carga por zonas y tráfico de enemigos. Meses de trabajo y riesgo de rendimiento en el móvil.
   - **C. Dentro de las incursiones actuales:** el clon aparece en un mapa de la ProcNet. Es lo más barato, pero se pierde la idea de ciudad.
