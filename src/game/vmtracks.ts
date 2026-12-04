@@ -74,12 +74,12 @@ const pistolInspect: Key<Gun6>[] = [
 const leftAway: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }, { t: 0.12, v: POUCH, e: "io" }, { t: 0.86, v: POUCH }, { t: 1, v: { at: "rest" }, e: "io" }];
 // Sacar (0,3–0,6 s): sube desde abajo a la derecha, rolada y con la boca baja; llega con un rebote corto.
 const pistolDraw: Key<Gun6>[] = [
-  { t: 0, v: [0.05, -0.24, 0.04, -0.5, -0.04, -0.4] },
+  { t: 0, v: [0.04, -0.24, 0.04, -0.32, -0.03, -0.16] }, // (04/12: menos giro; antes entraba torcida y «se corregía» al final)
   { t: 0.62, v: [-0.002, 0.008, 0, 0.07, 0.01, 0.05], e: "o" },
   { t: 0.82, v: [0, -0.003, 0, -0.02, 0, -0.01], e: "io" },
   { t: 1, v: Z, e: "io" },
 ];
-const leftDraw: Key<LeftKey>[] = [{ t: 0, v: POUCH }, { t: 0.35, v: POUCH }, { t: 1, v: { at: "rest" }, e: "o" }];
+const leftDraw: Key<LeftKey>[] = [{ t: 0, v: POUCH }, { t: 0.5, v: POUCH }, { t: 1, v: { at: "rest" }, e: "o" }];
 
 // ---------------------------------------------------------------- Revólver
 // Recarga (2,5–3,5 s): la izquierda entra; el arma rola a la izquierda y sube; se abre el tambor; boca arriba y
@@ -187,12 +187,12 @@ function longInspect(k: { roll: number }): Track {
 const longDraw: Track = {
   dur: 0.6,
   gun: [
-    { t: 0, v: [0.06, -0.3, 0.06, -0.55, -0.1, -0.7] },
+    { t: 0, v: [0.05, -0.28, 0.05, -0.34, -0.05, -0.2] }, // (04/12: subida simple; con 40° de giro la mano izquierda cruzaba por encima)
     { t: 0.6, v: [-0.002, 0.01, 0, 0.05, 0.01, 0.06], e: "o" },
     { t: 0.82, v: [0, -0.004, 0, -0.015, 0, -0.01], e: "io" },
     { t: 1, v: Z, e: "io" },
   ],
-  left: [{ t: 0, v: POUCH }, { t: 0.3, v: POUCH }, { t: 0.85, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
+  left: [{ t: 0, v: POUCH }, { t: 0.5, v: POUCH }, { t: 0.9, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
 };
 
 const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: number }> = {
