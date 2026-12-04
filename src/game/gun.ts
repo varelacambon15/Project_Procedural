@@ -2485,7 +2485,7 @@ export class Gun {
     if (rightGeo && right.curl.thumbPhal) right.curl = { ...right.curl, thumbPhal: shortGun ? [0.35, 0.5, 0.4] : [0.6, 0.55, 0.45] };
     // (tarea 13: muñeca casi recta pero sin seguir del todo el eje de la mano: con 1 el antebrazo venía hacia la cámara y
     //  se veía como un bloque enorme abajo a la derecha)
-    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right.straight = 0.35;
+    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") { right.straight = 0.35; right.elbowDrop = 0.12; } // (brazo elevado, muñeca sin torcer de lado: notas 04/12)
     // (tarea 13: el antebrazo derecho baja en diagonal hacia la esquina inferior derecha, como en las referencias; si
     //  venía hacia la cámara se veía la manga cortada como un bloque)
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") right = { ...right, fore: this.handgunFore(HG_FORE, hq), girth: 0.8 - 0.22 * ease(this.aimT), handScale: this.adsHandNow() };

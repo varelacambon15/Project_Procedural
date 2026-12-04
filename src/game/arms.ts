@@ -42,7 +42,7 @@ export interface Curl {
   phal?: (number[] | undefined)[];
   thumbPhal?: number[];
 }
-export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Codo abierto hacia fuera, 0..1 (recarga de pistola: el antebrazo no tapa el brocal). */ open?: number; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean }
+export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Codo abierto hacia fuera, 0..1 (recarga de pistola: el antebrazo no tapa el brocal). */ open?: number; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean; /** Pendiente mínima del antebrazo derecho anclado (codo bajo la muñeca); sin él, `ELBOW_DROP`. Pistolas y revólveres la llevan baja: el brazo se eleva y la muñeca no se tuerce de lado (notas 04/12). */ elbowDrop?: number }
 export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3; /** Factor de apuntado 0..1 (1 = ADS cerrado): los brazos v2 bajan y abren el hombro y sacan el codo hacia abajo. */ ads?: number }
 
 /** IK de dos huesos: devuelve la posición del codo. */
@@ -1556,7 +1556,7 @@ export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: H
   }
   // Codo derecho siempre por debajo de la mano: con empuñaduras muy inclinadas o altas el límite de muñeca lo subía y la
   // manga cruzaba la mira o tapaba la pantalla. La muñeca cede lo justo (queda escondida tras el arma).
-  if (side > 0) f = elbowBelow(f);
+  if (side > 0) f = elbowBelow(f, p.elbowDrop);
   const elbow = wrist.clone().addScaledVector(f, -ARM_V2_LENGTHS.fore);
   const dir = anchoredShoulderDir(elbow, shIK);
   const shoulder = elbow.clone().addScaledVector(dir, ARM_V2_LENGTHS.upper);
@@ -1573,10 +1573,10 @@ export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: H
 /** Componente vertical mínima del antebrazo derecho (el codo queda al menos a un 45 % de su largo bajo la muñeca). */
 export const ELBOW_DROP = 0.45;
 /** `f` (antebrazo, codo→muñeca, unitario) con el codo por debajo de la muñeca al menos `ELBOW_DROP`. */
-export function elbowBelow(f: THREE.Vector3): THREE.Vector3 {
-  if (f.y >= ELBOW_DROP) return f;
-  const h = Math.hypot(f.x, f.z), k = Math.sqrt(1 - ELBOW_DROP * ELBOW_DROP);
-  return h < 1e-6 ? new THREE.Vector3(0, ELBOW_DROP, -k) : new THREE.Vector3((f.x / h) * k, ELBOW_DROP, (f.z / h) * k);
+export function elbowBelow(f: THREE.Vector3, drop = ELBOW_DROP): THREE.Vector3 {
+  if (f.y >= drop) return f;
+  const h = Math.hypot(f.x, f.z), k = Math.sqrt(1 - drop * drop);
+  return h < 1e-6 ? new THREE.Vector3(0, drop, -k) : new THREE.Vector3((f.x / h) * k, drop, (f.z / h) * k);
 }
 
 /** Punto más cercano a `v` (unitario) en el casquete esférico {z ≥ fz}. */
