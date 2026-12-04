@@ -4,7 +4,7 @@
 import { ACC_KINDS, accZones, attach, canDetach, canMount, detach, maxTune, mountedAcc, mountedTune, scrapDuplicates, setMountedTune, setTuneValue, type AccItem, type AccKind } from "../../weapons/accbank";
 import { TUNE_MODS, TUNE_STEP, tuneRow, type TuneRow } from "../../weapons/acctune";
 import { addLoadout, applyPlan, cleanLoadoutName, makeLoadout, planApply, LOADOUT_MAX, type ApplyPlan } from "../../weapons/loadouts";
-import { accessory } from "../../weapons/accessories";
+import { accMods, accessory } from "../../weapons/accessories";
 import { KIT_MODS } from "../../weapons/kit";
 import { moduleDef } from "../../weapons/modules";
 import { computeStats, type WeaponGenerator } from "../../weapons/generator";
@@ -577,7 +577,7 @@ function mods(id: string) {
   const internal = moduleDef(id), def = accessory(id);
   // Módulos de información (83d-B): no cambian estadísticas; muestran su etiqueta fija.
   if (internal?.info) return `<span>${t(`acc.${internal.id}.t`)}</span>`;
-  const m = internal?.mods ?? def?.mods ?? KIT_MODS[id]; if (!m) return "";
+  const m = internal?.mods ?? (def ? accMods(id) : null) ?? KIT_MODS[id]; if (!m) return ""; // (miras de la biblioteca: según su aumento y tamaño)
   const ab: Record<string, string> = { precision: "stat.short.precision", alcance: "stat.short.alcance", manejo: "stat.short.manejo", cadencia: "stat.short.cadencia", dano: "stat.short.dano", cargador: "stat.short.cargador" };
   const parts = Object.entries(m).map(([k, v]) => `<span class="${(v as number) > 0 ? "up" : "down"}">${t(ab[k])} ${(v as number) > 0 ? "+" : ""}${v}${k === "alcance" || k === "cadencia" || k === "dano" || k === "cargador" ? "%" : ""}</span>`);
   if (internal && internal.reloadMult !== 1) {

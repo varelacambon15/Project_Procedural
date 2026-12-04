@@ -74,9 +74,9 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 4b. **Añadido de la lista larga (factible en esta ronda, antes del bloque 8):**
    - ✅ **Recarga de escopetas de doble cañón** (M): ya estaba con poses clave (`1fd2cda`, `c9a2f47`): abre, expulsa las vainas, carga y cierra. Revisada el 04/12; se ha añadido su sonido (antes era muda).
    - ✅ **Tiempos de recarga por clase** (S, 04/12): cada paso del pack suena en su fase de la animación (cargador fuera, dentro, montar, tapa), sin montaje en la táctica; francotirador 2,9 → 2,6 s y ametralladora 3,4 → 3,0 s de base (en vacío se iban a 4,2 y 5 s).
-   - **Diseño de armas flojas** (M): la SPAS-12 sin variación, la GB3 y la 3KB feas, y pulir Basilisk y K79-RB.
-   - **Accesorios de las armas donantes** (M): la LAM y el silenciador del MK23, y el supresor y la holográfica del SMGSUPP, como accesorios sueltos, sin armas enteras.
-   - **Variedad real de ópticas** (M): hoy solo hay 5 perfiles de estadísticas; que cada óptica se note (aumento, campo de visión, peso).
+   - ✅ **Diseño de armas flojas** (M): no aplica ya (04/12). La SPAS-12 era un modelo entero (`w-spas12`, sin piezas) y con la regla «ninguna arma entera» no sale: 0 de unas 5.000 armas generadas, y ninguna sale con todas las piezas del mismo modelo. GB3, 3KB, Basilisk y K79-RB eran nombres de la sesión 1 que el generador actual ya no produce.
+   - ⏸ **Accesorios de las armas donantes** (M): **necesita tu decisión.** Los silenciadores del MK23 y del SMGSUPP podrían entrar como bocachas con GLB propio, pero el SMGSUPP es CC-BY (Polyte) y del MK23 no consta la licencia; sin su línea en `CREDITS.md` (que yo no toco) no se pueden distribuir. El SMGSUPP no trae holográfica suelta (su mira es pieza del arma), sino un agarre vertical; la LAM pide una ruta de montaje de linterna con GLB que aún no existe.
+   - ✅ **Variedad real de ópticas** (M, 04/12): las 35 miras de la biblioteca parten del perfil de su familia y se ajustan por su aumento (ACOG y visores: de un prisma ×2 con PRE +7 / ALC +9 / MAN −1 a un visor ×12 con PRE +15 / ALC +26 / MAN −12) y por su largo (las grandes pesan más). El zoom al apuntar ya era el de cada mira. El taller enseña las cifras reales (`accMods` en `accessories.ts`).
    - **Calibrar la tienda y las cápsulas** (M): con la simulación económica y sin cambiar la munición de reserva.
 
    ✅ El test `save-migration` ya espera 12 tipos de granada, como pediste, y pasa. La reclasificación estaba hecha.

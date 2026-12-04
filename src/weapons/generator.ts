@@ -1,7 +1,7 @@
 // Generador de armas: decide variante, piezas, accesorios, rareza, habilidades y estadísticas a partir de una semilla.
 // Lógica pura (sin Three.js): se puede probar sin navegador. Los textos se traducen fuera, a partir de los ids.
 import { hashString, mulberry32, pick, type Rng } from "./rng";
-import { ACCESSORIES, accessory, isIron } from "./accessories";
+import { ACCESSORIES, accMods, accessory, isIron, registerOptics } from "./accessories";
 import { FINISHES, FINISH_WEIGHTS } from "./finish";
 import { EFFECTS_A, EFFECTS_B, EFFECTS_L, legalWith } from "./effects";
 import { baseEra, eraFinishes, rollEra, rollModernization, type Era } from "./eras";
@@ -279,8 +279,8 @@ export const elementOf = (s: WeaponSpec) => s.effects.find((e) => e.element)?.el
 
 /** Modificadores estables de una pieza: dependen solo de su procedencia y su rol. */
 export function partMods(from: string, role: string): Partial<Stats> {
-  const acc = accessory(from);
-  if (acc) return acc.mods;
+  const acc = accMods(from);
+  if (acc) return acc;
   if (isKit(from)) return KIT_MODS[from] ?? {};
   const r = mulberry32(hashString(`${from}#${role}`));
   const keys: StatKey[] = ["dano", "cadencia", "precision", "alcance", "manejo", "cargador"];
@@ -354,6 +354,7 @@ export class WeaponGenerator {
 
   constructor(readonly manifest: Manifest) {
     this.kit = new KitIndex(manifest.kit ?? []);
+    registerOptics(manifest.kit ?? []);
     for (const w of manifest.weapons) {
       this.byId.set(w.id, w);
       if (w.excluded || w.donor || RETIRED.has(w.id) || WHOLE_OUT.has(w.id)) continue; // se puede leer (armas guardadas), pero no sale en el botín

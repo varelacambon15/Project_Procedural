@@ -60,6 +60,39 @@ export const KIT_ALIAS: Record<string, string> = {
 /** Miras de la biblioteca del usuario (k-att-<tipo>-l…): estadísticas del equivalente por tipo. */
 const libAlias = (id: string) => (/^k-att-[a-z]+-l/.test(id) ? ({ reddot: "acc:reddot", holographic: "acc:holo", magnified: "acc:acog", scope: "acc:scope6", suppressor: "acc:suppressor-l", brake: "acc:brake", compensator: "acc:compensator", flashhider: "acc:flashhider" } as Record<string, string>)[id.split("-")[2]] : undefined);
 export const accessory = (id: string | null) => (id ? ACCESSORIES.find((a) => a.id === (id.startsWith("iron:") ? "acc:iron" : KIT_ALIAS[id] ?? libAlias(id) ?? id)) ?? null : null);
+/**
+ * Variedad real de ópticas (bloque 4b): las miras de la biblioteca (35, de ×1 a ×12) compartían los 5 perfiles de su
+ * familia y un visor ×12 rendía igual que uno ×4. Cada una parte del perfil de su familia y se ajusta por su aumento
+ * (más aumento: más precisión y alcance, menos manejo) y por su largo (más grande pesa más). Las propias (acc:) y las
+ * que no están en la biblioteca siguen con el perfil tal cual.
+ */
+const OPTIC_SHAPE = new Map<string, { zoom?: number; len: number }>();
+/** Largo típico (m) de cada familia: lo que pesa «lo normal». */
+const OPTIC_LEN: Record<string, number> = { "acc:reddot": 0.06, "acc:holo": 0.08, "acc:acog": 0.12, "acc:scope6": 0.3 };
+/** Se llama al crear el generador con las piezas del kit (miras con su aumento y su caja). */
+export function registerOptics(kit: { id: string; zoom?: number; bounds: { min: number[]; max: number[] } }[]) {
+  for (const k of kit) {
+    const fam = KIT_ALIAS[k.id] ?? libAlias(k.id);
+    if (!fam || !OPTIC_LEN[fam]) continue;
+    OPTIC_SHAPE.set(k.id, { zoom: k.zoom, len: k.bounds.max[0] - k.bounds.min[0] });
+  }
+}
+/** Modificadores de un accesorio: los de su perfil y, en las miras de la biblioteca, ajustados por aumento y tamaño. */
+export function accMods(id: string): Partial<Stats> | null {
+  const def = accessory(id); if (!def) return null;
+  const sh = def.kind === "optic" ? OPTIC_SHAPE.get(id) : undefined;
+  if (!sh) return def.mods;
+  const m = { ...def.mods }, len0 = OPTIC_LEN[def.id] ?? sh.len;
+  if (sh.zoom && def.zoom && (def.id === "acc:acog" || def.id === "acc:scope6")) { // (punto rojo y holográfica: sin aumento real)
+    const dz = Math.log2(Math.max(1, sh.zoom) / Math.max(1, def.zoom));
+    m.precision = (m.precision ?? 0) + Math.round(2.5 * dz);
+    m.alcance = (m.alcance ?? 0) + Math.round(5 * dz);
+    m.manejo = (m.manejo ?? 0) - Math.round(2 * dz);
+  }
+  m.manejo = (m.manejo ?? 0) - Math.max(-2, Math.min(3, Math.round((sh.len - len0) / 0.03)));
+  for (const k of Object.keys(m) as (keyof Stats)[]) if (m[k] === 0) delete m[k];
+  return m;
+}
 /** Lanzador bajo el cañón (93): su def de munición si el id es uno, null si no. */
 export const ubglDef = (id: string | null | undefined) => (id ? accessory(id)?.ubgl ?? null : null);
 export const isUbgl = (id: string | null | undefined): boolean => !!ubglDef(id);
