@@ -20,6 +20,11 @@
 .screen { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(10px, 2vh, 28px) max(12px, env(safe-area-inset-right, 0px)) clamp(10px, 2vh, 28px) max(12px, env(safe-area-inset-left, 0px));
   background: radial-gradient(ellipse at 50% 40%, rgba(6, 12, 14, 0.62), rgba(3, 5, 6, 0.9)); color: var(--t-ink); font-family: var(--mono); font-size: var(--fs); pointer-events: auto; overflow: hidden; }
 /* Líneas de barrido (baratas: sin desenfoque de fondo) */
+/* 4d (04/12): al abrirse, la pantalla se funde en 140 ms y su contenido sube 6 px (se reinicia cada vez que deja de estar oculta) */
+.screen { animation: scrFade .14s ease-out; }
+.screen > * { animation: scrRise .17s cubic-bezier(.2, .8, .3, 1); }
+@keyframes scrFade { from { opacity: 0; } }
+@keyframes scrRise { from { opacity: 0; transform: translateY(6px); } }
 .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.16) 2px 3px); }
 .screen:not(.title):not(.modal) { background: radial-gradient(ellipse at 50% 40%, rgba(5, 10, 12, 0.86), rgba(2, 4, 5, 0.96)); }
 .screen.modal { z-index: 40; background: rgba(2, 4, 5, 0.78); }
@@ -386,7 +391,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
   .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .startwrap { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { .screen h1::after, .capsule, .btn.armed, #savedot::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen, .screen > *, .screen h1::after, .capsule, .btn.armed, #savedot::before { animation: none; } }
 
 /* Con teclado o cruceta el foco es la guía: el cursor circular se esconde */
 body.nav-keys #vcursor { opacity: 0; }

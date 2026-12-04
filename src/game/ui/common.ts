@@ -1,5 +1,6 @@
 // Piezas comunes de la interfaz: ficha de arma, losetas, fotos de armas, visor 3D, cursor circular y navegación por
 // direcciones (mando y teclado). Estética de terminal de la simulación (ver menus.css).
+import { uiSound } from "../audio";
 import { overPenalty } from "../progress";
 import { GRENADE_RARITY, type GrenadeSpec } from "../grenades";
 import { STASIS } from "../timegrenade";
@@ -338,7 +339,7 @@ export class MenuNav {
       const score = along + across * 2.2;
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) this.focus(best);
+    if (best) { this.focus(best); uiSound("move"); }
   }
   activate() { const c = this.current; if (c) c.click(); else this.first(); }
 }

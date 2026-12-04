@@ -74,7 +74,7 @@ import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces
 import type { PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { armorCue, lootChime } from "./audio";
+import { armorCue, lootChime, uiSound } from "./audio";
 import { deathCreditLoss, isTensionMode, markBossLegendary, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
@@ -294,6 +294,13 @@ function rangeDummyLos(dt: number, inRaid: boolean) {
 }
 const cursor = new MenuCursor();
 const nav = new MenuNav(cursor);
+// 4d (04/12): confirmación audible al pulsar cualquier botón de los menús (con ratón, teclado o mando); los de cerrar y
+// volver suenan hacia abajo. En juego, con el puntero capturado, no suena nada.
+document.addEventListener("click", (e) => {
+  if (document.pointerLockElement) return;
+  const b = (e.target as Element | null)?.closest?.("button,[data-nav]"); if (!b || (b as HTMLButtonElement).disabled) return;
+  uiSound(b.matches("[data-close],.back,[data-back]") ? "back" : "ok");
+}, true);
 const saves = new SaveManager(platformStorage());
 onLang(() => dummies.forEach((d) => d.relabel()));
 const applySens = () => {
@@ -361,6 +368,15 @@ async function boot() {
   // Estadísticas de la sala (cuadro de datos de la pared)
   const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new Map<Dummy, number>(), lastShot: -100 };
   let shake = 0;
+  // 4d (04/12): golpe de cámara al aterrizar (baja y cabecea un poco, en 0,28 s; mayor cuanto más alta la caída) y
+  // vibración del mando, que sigue al temblor de pantalla (impactos, explosiones, jefes) y a cada disparo.
+  let landK = 0, landA = 0, shakeSeen = 0;
+  const landKick = (fall: number) => {
+    if (fall < 0.9) return;
+    landA = Math.min(0.06, 0.01 + fall * 0.011); landK = 1;
+    if (settings.padRumble) input.rumble(Math.min(0.55, fall * 0.11), Math.min(0.35, fall * 0.07), 80 + Math.min(120, fall * 25));
+  };
+  const SHOT_RUMBLE: Record<string, [number, number, number]> = { pistol: [0.1, 0.25, 55], revolver: [0.3, 0.3, 80], smg: [0.06, 0.2, 45], rifle: [0.14, 0.28, 55], bullpup: [0.14, 0.28, 55], lmg: [0.2, 0.3, 60], shotgun: [0.5, 0.4, 110], sniper: [0.6, 0.35, 130] };
   // Contratos: último impacto de cada enemigo (para saber con qué arma, a qué distancia y dónde murió)
   const lastHit = new WeakMap<object, { head: boolean; dist: number; weapon: string | null }>();
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
@@ -423,7 +439,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot() { sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); },
+    onShot() { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec?.type ?? ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
@@ -1375,7 +1391,7 @@ async function boot() {
     }
   }
   player.onSlide = () => afx.slide();
-  player.onLand = (fall) => { if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
+  player.onLand = (fall) => { landKick(fall); if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
   function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
     if (deathFx.active) return;
@@ -2179,6 +2195,7 @@ async function boot() {
 
   // ---------- Navegación de menús: teclado ----------
   const back = () => {
+    uiSound("back");
     if (dialog.isOpen) return dialog.cancel();
     if (state === "contracts") closeContracts();
     else if (state === "forge") closeForge();
@@ -2270,6 +2287,7 @@ async function boot() {
     if (session.noteOpen) { if (manualDt === undefined) requestAnimationFrame(loop); return; } // escribiendo una nota: el juego espera
     session.tick(dt);
     const edges = input.padEdges();
+    const navEdges = input.padRepeat(dt, edges); // (4d: cruceta con repetición en los menús)
     if (session.active && edges[8]) session.mark(); // botón Atrás del mando = marca
     const f = input.read(dt, edges);
     // Cargando: la pantalla tapa el mundo y no se acepta ninguna acción (ni siquiera pausa).
@@ -2409,7 +2427,7 @@ async function boot() {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
         if (Math.abs(pad.axes[2] ?? 0) > 0.15 || Math.abs(pad.axes[3] ?? 0) > 0.15) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
         if ((pad.buttons[7]?.value ?? 0) > 0.2) view.zoomBy(1 - dt * 1.2); if ((pad.buttons[6]?.value ?? 0) > 0.2) view.zoomBy(1 + dt * 1.2);
-        if (edges[12]) nav.move("up"); if (edges[13]) nav.move("down"); if (edges[14]) nav.move("left"); if (edges[15]) nav.move("right");
+        if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         if (edges[0]) { if (state === "shop") shop.skip(); if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
         if (edges[1]) back();
         const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 11]) if (edges[b]) scr.pad(b);
@@ -2418,7 +2436,7 @@ async function boot() {
       } else if (pad && dialog.isOpen) {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
         nav.setRoot($("dialog"));
-        if (edges[12]) nav.move("up"); if (edges[13]) nav.move("down"); if (edges[14]) nav.move("left"); if (edges[15]) nav.move("right");
+        if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         if (edges[0]) { if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
         if (edges[1]) dialog.cancel();
       }
@@ -2428,7 +2446,10 @@ async function boot() {
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
     { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
+    if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
     if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
+    shakeSeen = shake;
+    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (settings.screenShake ? 1 : 0.5); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
 
     // Máquina: tapa y luz al entregar
     if (machineT >= 0) {

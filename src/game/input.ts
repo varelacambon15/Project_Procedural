@@ -98,6 +98,24 @@ export class Input {
 
   pad(): Gamepad | null { for (const p of navigator.getGamepads?.() ?? []) if (p?.connected) return p; return null; }
 
+  /** 4d (04/12): cruceta en los menús con repetición al mantenerla (primera repetición a 0,36 s y luego cada 0,085 s). */
+  private dpadHeld = [0, 0, 0, 0];
+  padRepeat(dt: number, edges: boolean[]): boolean[] {
+    const p = this.pad(), out = edges.slice();
+    for (let k = 0; k < 4; k++) {
+      const i = 12 + k, on = !!p && !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
+      if (!on) { this.dpadHeld[k] = 0; continue; }
+      const t0 = this.dpadHeld[k], t1 = t0 + dt; this.dpadHeld[k] = t1;
+      if (t1 >= 0.36 && Math.floor((t1 - 0.36) / 0.085) !== Math.floor((t0 - 0.36) / 0.085)) out[i] = true;
+    }
+    return out;
+  }
+  /** 4d: vibración del mando (fuerte = motor grave, débil = agudo; 0..1). Sin soporte o sin mando, no hace nada. */
+  rumble(strong: number, weak: number, ms: number) {
+    if (this.device !== "pad") return;
+    const p = this.pad() as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, o: object) => Promise<unknown> } }) | null;
+    try { void p?.vibrationActuator?.playEffect?.("dual-rumble", { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) })?.catch?.(() => undefined); } catch { /* sin vibración */ }
+  }
   /** Botones del mando pulsados este fotograma (flanco de subida). */
   padEdges(): boolean[] {
     const p = this.pad(); if (!p) return [];

@@ -36,6 +36,25 @@ export function lootChime(level: number) {
   } catch { /* sin audio */ }
 }
 
+let uiLast = 0;
+/**
+ * 4d (04/12): sonidos cortos de menú, sintetizados: mover el foco (tic agudo muy suave), confirmar (dos notas que
+ * suben) y volver (una nota que baja). Como mucho uno cada 35 ms, para que la repetición de la cruceta no sature.
+ */
+export function uiSound(kind: "move" | "ok" | "back") {
+  try {
+    const a = audio(), t = a.currentTime;
+    if (t - uiLast < 0.035) return; uiLast = t;
+    const notes: [number, number, number][] = kind === "move" ? [[1320, 0, 0.035]] : kind === "ok" ? [[880, 0, 0.05], [1320, 0.045, 0.07]] : [[660, 0, 0.05], [440, 0.04, 0.07]];
+    for (const [f, d, len] of notes) {
+      const o = a.createOscillator(), g = a.createGain(), at = t + d;
+      o.type = kind === "move" ? "sine" : "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(kind === "move" ? 0.025 : 0.04, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g); g.connect(out()); o.start(at); o.stop(at + len + 0.02);
+    }
+  } catch { /* sin audio */ }
+}
+
 /** Familia de sonido de cada efecto de armadura (22b). */
 const ARMOR_CUE: Record<string, "guard" | "gain" | "move" | "sense" | "big"> = {
   lastStand: "guard", blackMirror: "guard", reactivePlate: "guard", heatsink: "guard",

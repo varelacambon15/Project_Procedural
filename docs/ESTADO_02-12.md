@@ -134,6 +134,27 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - vibración del mando;
      - ritmo de las peleas.
    - **Rendimiento percibido:** cazar los tirones de fotogramas (picos de p95/p99), sobre todo la primera vez que aparece algo: shaders, enemigos o efectos sin precompilar.
+   - ✅ **Primera tanda (04/12):**
+     - **Ya existía y se deja como está:**
+       - aceleración y frenado (14 en el suelo, 3 en el aire);
+       - FOV +7° al esprintar y +9° al deslizarse;
+       - el arma baja al aterrizar;
+       - temblor de pantalla en impactos y explosiones;
+       - el arma se precompila al sacarla.
+     - **Menús:**
+       - las pantallas se funden en 140 ms y su contenido sube 6 px (se desactiva con «reducir movimiento»);
+       - sonidos sintetizados al mover el foco, al confirmar y al volver;
+       - la cruceta repite al mantenerla: primera repetición a 0,36 s y luego cada 0,085 s.
+     - **Movimiento:** golpe de cámara al aterrizar desde más de 0,9 m. Baja 1–6 cm y cabecea un poco en 0,28 s; sin temblor de pantalla, a la mitad.
+     - **Mando:** vibración, con su ajuste «Vibración del mando» (encendido de serie):
+       - un pulso por disparo, según la clase (la escopeta y el francotirador, fuertes; el subfusil, suave);
+       - sigue al temblor de pantalla (impactos, explosiones, jefes);
+       - en los aterrizajes fuertes.
+     - Los valores están juntos en `main.ts` (`SHOT_RUMBLE`, `landKick`) y en `input.ts` (`padRepeat`).
+     - **Medida de tirones** (sonda `carga78` sobre GPU, 7 transiciones):
+       - el JavaScript no los causa: el bucle cuesta 6–17 ms en los picos y el trabajo síncrono más largo es de 47 ms (entrar en incursión);
+       - los picos grandes son de presentación y compilación en el navegador sin ventana, que ya va lento hasta en reposo: 6,4 s la primera vez que se entra al hall y 0,7 s al volver tras morir;
+       - queda medirlo en el juego real con «Mostrar FPS», sobre todo la primera entrada al hall.
    - **Método:**
      1. medir antes y después (tiempos de fotograma, latencia de entrada a disparo);
      2. pasar una lista de comprobación por sistema;
