@@ -1,5 +1,5 @@
 // Campaña «Into the ProcNet» (encargo 74, fase 1 de .delegaciones/PLAN_PROCNET.md): modelo de datos puro (sin three ni
-// DOM). La campaña son 5 ETAPAS (tabla `src/data/campaign.json`: escenario, jefe y recompensas de cada una) × 5 niveles
+// DOM). La campaña son 10 ETAPAS (tabla `src/data/campaign.json`: escenario, jefe y recompensas de cada una) × 5 niveles
 // GENERADOS por semilla (`generateLevel`): en cada intento se sortea la cadena de objetivos. Aquí: validación de niveles,
 // generador determinista, plan de un nivel a partir de su semilla (en qué sala va cada objetivo, dónde está el cofre),
 // estado guardado (desbloqueo lineal, estrellas por posición, mejores tiempos), cierre de un nivel con sus recompensas y
@@ -81,7 +81,7 @@ export function levelPos(id: string): LevelPos | null {
   const e = Number(m[1]), n = Number(m[2]);
   return e >= 1 && e <= STAGE_COUNT && n >= 1 && n <= LEVELS_PER_STAGE ? { e, n } : null;
 }
-/** Índice lineal en la campaña (e1-l1 = 0, e5-l5 = 24): mide el avance con el que escala la dificultad. */
+/** Índice lineal en la campaña (e1-l1 = 0, e10-l5 = 49): mide el avance con el que escala la dificultad. */
 export const linearIndex = (e: number, n: number) => (e - 1) * LEVELS_PER_STAGE + (n - 1);
 /** Siguiente nivel en el orden de desbloqueo: e-l(n+1); tras el jefe, e(k+1)-l1. Null tras el último. */
 export function nextLevel(e: number, n: number): LevelPos | null {
@@ -132,8 +132,8 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const inRoom = k + (boss ? 1 : 0);
   const rooms = Math.max(3, Math.min(6, Math.max(inRoom, (boss ? k + 2 : 2 + n) + Math.floor((stage - 1) / 2) + (r() < 0.5 ? 0 : 1))));
   const difficulty = st.difficulty; // (sube con la etapa; el jefe ya es el reto de su nivel)
-  // Modificador: nunca en el nivel del jefe (ya es el reto); la probabilidad sube con el avance (5 % → 55 %)
-  const mod: WaveModifier | null = boss ? null : r() < 0.05 + 0.022 * g ? MOD_IDS[Math.floor(r() * MOD_IDS.length)] : null;
+  // Modificador: nunca en el nivel del jefe (ya es el reto); la probabilidad sube con el avance (5 % → 60 % como mucho)
+  const mod: WaveModifier | null = boss ? null : r() < Math.min(0.6, 0.05 + 0.022 * g) ? MOD_IDS[Math.floor(r() * MOD_IDS.length)] : null;
   // Opcionales (los 3, en orden sorteado: las estrellas cuentan por posición) con límites según lo que dura el nivel
   const long = objectives.filter((o) => LONG_TYPES.includes(o.type)).length;
   const limit = 60 * (rooms + 1) + 30 * long + (boss ? 120 : 0), max = 60 + Math.round((90 * t) / 10) * 10;
@@ -193,7 +193,7 @@ export function planLevel(level: CampaignLevel, seed: number): LevelPlan {
 export interface LevelRecord { done: boolean; stars: (OptionalType | null)[]; bestTime: number | null; runs: number }
 export interface CampaignState {
   levels: Record<string, LevelRecord>;
-  /** De la versión anterior (legendaria del jefe final ya entregada): se conserva al migrar. La garantía actual es «primera vez que se supera e5-l5». */
+  /** De la versión anterior (legendaria del jefe final ya entregada): se conserva al migrar. La garantía actual es «primera vez que se supera el jefe de la última etapa». */
   finalReward: boolean;
 }
 export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false });

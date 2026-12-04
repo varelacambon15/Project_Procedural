@@ -1464,6 +1464,7 @@ async function boot() {
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
+    launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     onChest: (at) => { if (Math.random() < MODULE_CHANCE.raidChest) grantModule(); for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0))); toast(t("rd.chest")); },
     onWin: () => {
       if (raid.campaign) { campaignWin(); return; }

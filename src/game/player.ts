@@ -11,6 +11,8 @@ export class Player {
   readonly vel = new THREE.Vector3();
   yaw = Math.PI; pitch = 0; // (de cara al interior del hall)
   onGround = true;
+  /** Segundos de vuelo de un impulsor (04/12): el aire casi no frena el empuje, para llegar al balcón o la azotea. */
+  launchT = 0;
   readonly radius = 0.35;
   /** Altura de los ojos: baja al agacharse o deslizarse. */
   get eye() { return 1.65 - 0.55 * this.crouchK; }
@@ -71,7 +73,8 @@ export class Player {
       const w = wish.clone().setY(0); if (w.lengthSq() > 0.01) w.normalize().multiplyScalar(GRAPPLE.swing * dt);
       this.vel.x = (this.vel.x + w.x) * (1 - GRAPPLE.damping * dt); this.vel.z = (this.vel.z + w.z) * (1 - GRAPPLE.damping * dt);
     } else {
-      const accel = this.onGround ? 14 : 3;
+      this.launchT = this.onGround ? 0 : Math.max(0, this.launchT - dt);
+      const accel = this.onGround ? 14 : this.launchT > 0 ? 0.3 : 3;
       this.vel.x += (wish.x - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z - this.vel.z) * Math.min(1, accel * dt);
     }

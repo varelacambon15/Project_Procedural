@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import { dataPanel, hexFloor } from "./simtex";
 import { mergeStatic } from "./merge";
-import { CELL, DOOR_W, RAID_THEMES, doorsOf, generateRaid, roomEnemies, rng, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import { CELL, DOOR_W, RAID_THEMES, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
@@ -24,6 +25,7 @@ export interface RaidHooks {
   /** Aviso del objetivo de la sala o de una fase del jefe (clave de texto y parámetros). */ announce(key: string, p?: Record<string, string | number>): void;
   /** Fase nueva del jefe (2 o 3): golpe de efecto en main. */ onBossPhase?(n: number): void;
   /** Campaña: un objetivo de la cadena se ha cumplido (para el aviso y el sonido). */ onObjective?(): void;
+  /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
 }
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
@@ -39,6 +41,18 @@ const PALETTES = [
   { floor: "#3a3e3a", wall: "#4a524a", trim: 0x9aff3a, accent: 0xd8ff5a },  // planta química
   { floor: "#45383a", wall: "#57474a", trim: 0xff3a3a, accent: 0xffa040 },  // alerta roja
 ];
+/** Enemigos que se apuestan en alto cuando la sala tiene balcones o azoteas. */
+const PERCHERS: readonly string[] = ["sniper", "gunner", "turret", "caster", "basic", "commander"];
+/** Lo que no se tapa con atrezo ni columnas: pasarelas, escaleras, recortes, balcones, edificios, impulsores y fosos. */
+const bulky = (c: RaidBox) => isSurface(c) || c.kind === "notch" || c.kind === "pad" || c.kind === "hazard";
+/** Suelo de energía del foso: franjas diagonales y vetas (pixelado). */
+function hazardTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!;
+  g.fillStyle = "#401a08"; g.fillRect(0, 0, 32, 32);
+  for (let i = -32; i < 32; i += 8) { g.fillStyle = "#ffffff"; for (let k = 0; k < 32; k++) g.fillRect((i + k) & 31, k, 3, 1); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`; g.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado, como el resto). */
 function wallPanels(base: string) {
   const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
@@ -66,6 +80,18 @@ export class Raid {
   private group = new THREE.Group();
   private boxes: THREE.Box3[] = [];
   private states: RoomState[] = [];
+  /** Superficies donde se puede estar de pie (coordenadas del mundo): balcones, puentes, azoteas, pasarelas, escalones. */
+  private surfaces: THREE.Box3[] = [];
+  /** Impulsores (centro en el mundo, dirección del empuje) y suelos que queman (foso). */
+  private pads: { x: number; z: number; aim: [number, number]; cd: number; ring: THREE.Object3D }[] = [];
+  private hazards: { x0: number; x1: number; z0: number; z1: number }[] = [];
+  private burnT = 0;
+  /** Suelo en (x, z): lo más alto de las superficies bajo el punto que no pase de `maxY` (0 = el piso). */
+  floorAt(x: number, z: number, maxY = 99) {
+    let g = 0;
+    for (const b of this.surfaces) if (b.max.y <= maxY && b.max.y > g && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) g = b.max.y;
+    return g;
+  }
   private fightsDone = 0;
   /** Fases del jefe ya desatadas (al 66 % y al 33 % de vida). */ private bossPhase = 1;
   private won = false;
@@ -147,6 +173,7 @@ export class Raid {
     });
     this.scene.remove(this.group); this.group = new THREE.Group();
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
+    this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
   }
 
@@ -188,7 +215,7 @@ export class Raid {
     fights.forEach((st, k) => { st.obj = run.roomObjective(k + 1); });
     // Salida: baliza de luz en el centro de la última sala
     if (!hasBoss) {
-      const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz);
+      const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40), new THREE.MeshBasicMaterial({ color: 0x7affc8, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 8, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7affc8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 4; g.add(beam);
       this.group.add(g); this.exit = { state: st, beacon: g };
@@ -201,7 +228,7 @@ export class Raid {
   }
   /** Terminal del hack: consola con pantalla y un anillo en el suelo (la zona que hay que mantener). */
   private makeTerminal(st: RoomState) {
-    const O = RAID_ORIGIN, g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz);
+    const O = RAID_ORIGIN, g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.6, roughness: 0.45 })); body.position.y = 0.6; g.add(body);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshBasicMaterial({ color: 0x3fd0d8 })); scr.position.set(0, 1.05, 0.31); scr.rotation.x = -0.35; g.add(scr);
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.3, 3.5, 48, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
@@ -209,7 +236,7 @@ export class Raid {
   }
   /** Núcleo de datos (retrieve): aparece al despejar la sala; se recoge al acercarse. */
   private makeCore(st: RoomState) {
-    const g = new THREE.Group(); g.position.set(RAID_ORIGIN.x + st.room.cx, 1.1, RAID_ORIGIN.z + st.room.cz);
+    const g = new THREE.Group(); g.position.set(RAID_ORIGIN.x + st.room.cx, 1.1, RAID_ORIGIN.z + st.room.cz); g.userData.base = this.floorAt(g.position.x, g.position.z);
     g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
     g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
     this.group.add(g); this.coreItem = g;
@@ -266,13 +293,19 @@ export class Raid {
     const coverMat = new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 });
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Luz del techo teñida según el tema (sin luces nuevas: los paneles son emisivos)
-    const TINT: Record<string, number> = { datacore: 0xbfe8ff, foundry: 0xffc890, labyrinth: 0xf4f6ff, arena: 0xffb8e0, biolab: 0xc8ffc8 };
+    const TINT: Record<string, number> = { datacore: 0xbfe8ff, foundry: 0xffc890, labyrinth: 0xf4f6ff, arena: 0xffb8e0, biolab: 0xc8ffc8, archive: 0xd8e6ff, reactor: 0xffd6a8, skyline: 0xeef4ff, nexus: 0xc8fff0, citadel: 0xffc8c0 };
     const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: TINT[map.theme] ?? 0xf4f6ff, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
     const theme = RAID_THEMES.find((x) => x.id === map.theme) ?? RAID_THEMES[0];
     const holoMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 53), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, metalness: 0.6, roughness: 0.5 });
     const accentMat = new THREE.MeshStandardMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.9 });
     const rackMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.5, roughness: 0.5 });
+    const beamDark = new THREE.MeshStandardMaterial({ color: 0x23272d, metalness: 0.6, roughness: 0.5 });
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x0a2a30, emissive: 0x5affe8, emissiveIntensity: 1.6 });
+    // (foso: naranja de fundición/reactor; verde en el laboratorio)
+    const hazCol = map.theme === "biolab" ? 0x7aff3a : map.theme === "archive" || map.theme === "nexus" ? 0x3ad8ff : 0xff5a1a;
+    const hazardMat = new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: hazCol, emissiveIntensity: 0.9, map: hazardTex(), emissiveMap: hazardTex(), roughness: 0.4 });
+    const warnMat = new THREE.MeshStandardMaterial({ color: 0x2a2208, emissive: 0xffc83a, emissiveIntensity: 0.8 });
     const ledA = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x3aff8a, emissiveIntensity: 1.2 }), ledB = new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: pal.accent, emissiveIntensity: 1.2 });
     const O = RAID_ORIGIN, g = this.group;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
@@ -294,7 +327,7 @@ export class Raid {
       for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
         if (alongX) box(len - 1, 0.18, 0.18, cx, H - 0.9, cz + s * off, pipeMat, false); else box(0.18, 0.18, len - 1, cx + s * off, H - 0.9, cz, pipeMat, false);
-        for (let t = -len / 2 + 3; t < len / 2 - 2; t += 7) { if (Math.abs(t) < DOOR_W) continue; if (alongX) box(0.25, H - 2.2, 0.05, cx + t, (H - 2.2) / 2 + 0.6, cz + s * (off + 0.2), accentMat, false); else box(0.05, H - 2.2, 0.25, cx + s * (off + 0.2), (H - 2.2) / 2 + 0.6, cz + t, accentMat, false); }
+        for (let t = -len / 2 + 3; t < len / 2 - 2; t += 7) { if (Math.abs(t) < Math.max(DOOR_W, doorWidth(map, room, alongX ? (s > 0 ? "n" : "s") : (s > 0 ? "e" : "w")) / 2 + 1)) continue; if (alongX) box(0.25, H - 2.2, 0.05, cx + t, (H - 2.2) / 2 + 0.6, cz + s * (off + 0.2), accentMat, false); else box(0.05, H - 2.2, 0.25, cx + s * (off + 0.2), (H - 2.2) / 2 + 0.6, cz + t, accentMat, false); }
       }
       // Paredes: con hueco de puerta donde llega un pasillo
       const side = (s: "n" | "s" | "e" | "w") => {
@@ -305,7 +338,8 @@ export class Raid {
           if (alongX) box(l, y1 - y0, 1, cx + c, (y0 + y1) / 2, pos, wm, collide); else box(1, y1 - y0, l, pos, (y0 + y1) / 2, cz + c, wm, collide);
         };
         const half = len / 2 + 1;
-        if (doors.includes(s)) { put(-half, -DOOR_W / 2, 0, H); put(DOOR_W / 2, half, 0, H); put(-DOOR_W / 2, DOOR_W / 2, CH, H, false); }
+        const DW = doorWidth(map, room, s);
+        if (doors.includes(s)) { put(-half, -DW / 2, 0, H); put(DW / 2, half, 0, H); put(-DW / 2, DW / 2, CH, H, false); }
         else put(-half, half, 0, H);
         // franja de color a media altura
         if (alongX) box(len, 0.2, 0.05, cx, 1.1, pos + (s === "n" ? -0.53 : 0.53), trimMat, false); else box(0.05, 0.2, len, pos + (s === "e" ? -0.53 : 0.53), 1.1, cz, trimMat, false);
@@ -322,15 +356,16 @@ export class Raid {
       }
       for (const sd of doors) {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
-        for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DOOR_W / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DOOR_W / 2 + 0.12), accentMat, false); }
-        if (alongX) box(DOOR_W + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DOOR_W + 0.5, pos, CH + 0.12, cz, accentMat, false);
+        const DW = doorWidth(map, room, sd);
+        for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DW / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DW / 2 + 0.12), accentMat, false); }
+        if (alongX) box(DW + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DW + 0.5, pos, CH + 0.12, cz, accentMat, false);
       }
-      this.dress(room, doors, H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
+      this.dress(room, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
       if (room.kind === "fight" || room.kind === "boss") {
         for (const [sx, sz] of [[-1, -1], [1, 1]] as const) {
           const x = cx + sx * (w / 2 - 1.3), z = cz + sz * (d / 2 - 1.3);
-          if (room.covers.some((c) => (c.kind === "platform" || c.kind === "step") && Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)) continue; // (no tapa la pasarela ni su escalera)
+          if (room.covers.some((c) => bulky(c) && Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)) continue; // (no tapa la pasarela ni su escalera)
           const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, H - 1.6, 10), core); c1.position.set(O.x + x, H / 2, O.z + z); g.add(c1);
           const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, H - 1.6, 6), shell); c2.position.copy(c1.position); g.add(c2);
           for (const y of [0.4, H - 0.4]) box(1.1, 0.8, 1.1, x, y, z, capMat, false);
@@ -340,6 +375,37 @@ export class Raid {
         pn.position.set(O.x + cx - w / 2 + 0.06, Math.min(H - 2, 3.4), O.z + cz + d / 4); pn.rotation.y = Math.PI / 2; g.add(pn);
       }
       for (const c of room.covers) {
+        const y0 = c.y ?? 0;
+        if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
+        if (c.kind === "deck") {
+          // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
+          box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
+          const along = c.w > c.d, L = along ? c.w : c.d;
+          for (let t = -L / 2 + 1.5; t < L / 2 - 1; t += 3) box(along ? 0.2 : c.w - 0.2, 0.3, along ? c.d - 0.2 : 0.2, along ? c.x + t : c.x, y0 - 0.15, along ? c.z : c.z + t, beamDark, false);
+          continue;
+        }
+        if (c.kind === "block") {
+          // Edificio bajo / puente macizo: muro con paneles, cornisa luminosa en la azotea y franja a media altura
+          const wm = wallFor(Math.max(c.w, c.d), c.h); box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wm);
+          box(c.w + 0.1, 0.12, c.d + 0.1, c.x, y0 + c.h - 0.06, c.z, trimMat, false); box(c.w + 0.08, 0.18, c.d + 0.08, c.x, y0 + Math.min(1.1, c.h * 0.5), c.z, rackMat, false);
+          continue;
+        }
+        if (c.kind === "pad") {
+          // Impulsor: disco luminoso con aro y flecha hacia donde lanza
+          box(c.w, c.h, c.d, c.x, c.h / 2, c.z, rackMat, false);
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.04, 24), padMat); disc.position.set(O.x + c.x, c.h + 0.02, O.z + c.z); g.add(disc);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.05, 6, 28), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(O.x + c.x, c.h + 0.25, O.z + c.z); ring.userData.noMerge = true; g.add(ring);
+          const [ax, az] = c.aim ?? [0, 0]; box(Math.abs(ax) > 0 ? 0.9 : 0.16, 0.03, Math.abs(az) > 0 ? 0.9 : 0.16, c.x + ax * 0.35, c.h + 0.05, c.z + az * 0.35, trimMat, false);
+          this.pads.push({ x: O.x + c.x, z: O.z + c.z, aim: [ax, az], cd: 0, ring });
+          continue;
+        }
+        if (c.kind === "hazard") {
+          // Suelo de energía (quema al pisarlo): plano emisivo con borde de aviso
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(c.w, c.d), hazardMat); m.rotation.x = -Math.PI / 2; m.position.set(O.x + c.x, 0.03, O.z + c.z); m.userData.noMerge = true; g.add(m);
+          for (const [bw, bd, bx, bz] of [[c.w + 0.4, 0.2, 0, -c.d / 2], [c.w + 0.4, 0.2, 0, c.d / 2], [0.2, c.d, -c.w / 2, 0], [0.2, c.d, c.w / 2, 0]] as const) box(bw, 0.1, bd, c.x + bx, 0.05, c.z + bz, warnMat, false);
+          this.hazards.push({ x0: O.x + c.x - c.w / 2, x1: O.x + c.x + c.w / 2, z0: O.z + c.z - c.d / 2, z1: O.z + c.z + c.d / 2 });
+          continue;
+        }
         if (c.kind === "pillar") {
           const m = new THREE.Mesh(new THREE.CylinderGeometry(c.w / 2, c.w / 2 + 0.08, c.h, 14), wallMat); m.position.set(O.x + c.x, c.h / 2, O.z + c.z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m);
           const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b);
@@ -356,8 +422,8 @@ export class Raid {
           const wm = wallFor(Math.max(c.w, c.d), c.h); box(c.w, c.h, c.d, c.x, c.h / 2, c.z, wm);
           box(c.w + 0.06, 0.2, c.d + 0.06, c.x, 1.1, c.z, trimMat, false); box(c.w + 0.1, 0.25, c.d + 0.1, c.x, 0.12, c.z, rackMat, false);
         } else if (c.kind === "barrier") {
-          box(c.w, c.h, c.d, c.x, c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, c.h + 0.02, c.z, trimMat, false);
-        } else { box(c.w, c.h, c.d, c.x, c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, c.h * 0.7, c.z, trimMat, false); }
+          box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
+        } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0 };
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
@@ -397,7 +463,8 @@ export class Raid {
     }
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
-    mergeStatic(g, new Set<THREE.Object3D>(this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c)));
+    mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));
+    enemyGround.at = this.surfaces.length ? (x, z, y) => this.floorAt(x, z, y) : null;
     this.scene.add(g);
   }
 
@@ -406,12 +473,12 @@ export class Raid {
    * suelo, y junto a las paredes cajas apiladas, bidones, consolas con pantalla y rejillas de ventilación. Todo sale de
    * la semilla de la sala; lo que se puede pisar o tocar tiene colisión.
    */
-  private dress(room: RaidRoom, doors: string[], H: number, k: { box: (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, collide?: boolean) => THREE.Mesh; plane: (w: number, d: number, x: number, y: number, z: number, m: THREE.Material, up?: boolean) => THREE.Mesh; crateMat: THREE.Material; crateDark: THREE.Material; barrelMat: THREE.Material; screenMat: THREE.Material; beamMat: THREE.Material; lineMat: THREE.Material; rackMat: THREE.Material; trimMat: THREE.Material; accentMat: THREE.Material; g: THREE.Group; O: THREE.Vector3 }) {
+  private dress(room: RaidRoom, doors: readonly (readonly [string, number])[], H: number, k: { box: (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, collide?: boolean) => THREE.Mesh; plane: (w: number, d: number, x: number, y: number, z: number, m: THREE.Material, up?: boolean) => THREE.Mesh; crateMat: THREE.Material; crateDark: THREE.Material; barrelMat: THREE.Material; screenMat: THREE.Material; beamMat: THREE.Material; lineMat: THREE.Material; rackMat: THREE.Material; trimMat: THREE.Material; accentMat: THREE.Material; g: THREE.Group; O: THREE.Vector3 }) {
     const { cx, cz, w, d } = room, r = rng((room.i + 1) * 7919 + Math.round(cx * 13 + cz * 31));
     const { box } = k;
     // Vigas del techo y pilastras en las paredes (ritmo de nave industrial)
     for (let x = cx - w / 2 + 3; x < cx + w / 2 - 1; x += 6) box(0.35, 0.45, d, x, H - 0.22, cz, k.beamMat, false);
-    const nearDoor = (s: string, t: number) => doors.includes(s) && Math.abs(t) < DOOR_W / 2 + 1.2;
+    const nearDoor = (s: string, t: number) => { const dd = doors.find((x) => x[0] === s); return !!dd && Math.abs(t) < dd[1] / 2 + 1.2; };
     for (const s of ["n", "s", "e", "w"] as const) {
       const alongX = s === "n" || s === "s", len = alongX ? w : d, sg = s === "n" || s === "e" ? 1 : -1, off = (alongX ? d : w) / 2 - 0.15;
       for (let t = -len / 2 + 2; t <= len / 2 - 2; t += 6) { if (nearDoor(s, t)) continue; if (alongX) box(0.5, H, 0.3, cx + t, H / 2, cz + sg * off, k.beamMat, false); else box(0.3, H, 0.5, cx + sg * off, H / 2, cz + t, k.beamMat, false); }
@@ -422,7 +489,7 @@ export class Raid {
     for (const sd of ["n", "s", "e", "w"] as const) {
       const alongX = sd === "n" || sd === "s", len = alongX ? w : d, sg = sd === "n" || sd === "e" ? 1 : -1, off = (alongX ? d : w) / 2 - 0.3;
       for (let t = -len / 2 + 5; t <= len / 2 - 5; t += 6) {
-        if (nearDoor(sd, t) || room.covers.some((c) => (c.kind === "platform" || c.kind === "step" || c.kind === "notch") && Math.abs((alongX ? cx + t : cx + sg * off) - c.x) < c.w / 2 + 1.5 && Math.abs((alongX ? cz + sg * off : cz + t) - c.z) < c.d / 2 + 1.5)) continue;
+        if (nearDoor(sd, t) || room.covers.some((c) => bulky(c) && Math.abs((alongX ? cx + t : cx + sg * off) - c.x) < c.w / 2 + 1.5 && Math.abs((alongX ? cz + sg * off : cz + t) - c.z) < c.d / 2 + 1.5)) continue;
         const kind = r(), at = (along: number, out: number) => alongX ? [cx + t + along, cz + sg * (off - out)] as const : [cx + sg * (off - out), cz + t + along] as const;
         const B = (la: number, h: number, lo: number, along: number, out: number, y: number, m: THREE.Material) => { const [x, z] = at(along, out); return alongX ? box(la, h, lo, x, y, z, m, false) : box(lo, h, la, x, y, z, m, false); };
         if (kind < 0.4) { B(3.6, H * 0.55, 0.3, 0, 0, H * 0.45, k.rackMat); B(3.2, 0.06, 0.32, 0, H * 0.72, 0.01, k.accentMat); }        // panel saliente con franja
@@ -444,7 +511,7 @@ export class Raid {
       const depth = (alongX ? d : w) / 2 - 0.9;
       const P = (along: number, out: number) => alongX ? [cx + t + along, cz + sg * (depth - out)] as const : [cx + sg * (depth - out), cz + t + along] as const;
       // (nada de atrezo sobre pasarelas, escaleras ni recortes de la planta)
-      { const [px, pz] = P(0, 0); if (room.covers.some((c) => (c.kind === "platform" || c.kind === "step" || c.kind === "notch") && Math.abs(px - c.x) < c.w / 2 + 1.6 && Math.abs(pz - c.z) < c.d / 2 + 1.6)) continue; }
+      { const [px, pz] = P(0, 0); if (room.covers.some((c) => bulky(c) && Math.abs(px - c.x) < c.w / 2 + 1.6 && Math.abs(pz - c.z) < c.d / 2 + 1.6)) continue; }
       const kind = r();
       if (kind < 0.35) { // cajas apiladas
         const [x, z] = P(0, 0); const sz = 0.9 + r() * 0.3; box(sz, sz, sz, x, sz / 2, z, k.crateMat); box(sz + 0.02, 0.08, sz + 0.02, x, sz * 0.5, z, k.crateDark, false);
@@ -464,7 +531,7 @@ export class Raid {
 
   /** Cofre de una sala de botín: se abre al pasar cerca. */
   private chest(at: THREE.Vector3, accent: number) {
-    const c = new THREE.Group(); c.position.copy(at);
+    const c = new THREE.Group(); c.position.copy(at); c.position.y = Math.max(at.y, this.floorAt(at.x, at.z));
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.5, roughness: 0.5 })); body.position.y = 0.35; c.add(body);
     const lid = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.16, 0.85), new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.5, roughness: 0.5 })); lid.position.y = 0.78; lid.name = "lid"; c.add(lid);
     const glow = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.04, 0.86), new THREE.MeshBasicMaterial({ color: accent })); glow.position.y = 0.7; c.add(glow);
@@ -480,6 +547,7 @@ export class Raid {
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
     this.playerPos.copy(player);
+    this.terrain(dt, player);
     const here = this.roomAt(player);
     if (here) this.current = here;
     const st = this.current;
@@ -504,6 +572,20 @@ export class Raid {
       if (st.second.length) { st.queue = st.second; st.second = []; st.spawnT = 2; this.hooks.announce("rd.wave2"); return; }
       this.clear(st);
     }
+  }
+
+  /** Impulsores (lanzan al pisarlos) y foso (quema a quien pise su suelo; los escalones y el puente salvan). */
+  private terrain(dt: number, p: THREE.Vector3) {
+    for (const pad of this.pads) {
+      pad.cd = Math.max(0, pad.cd - dt); pad.ring.position.y = 0.25 + Math.sin(performance.now() / 260) * 0.08 + (pad.cd > 0 ? 0.6 * pad.cd : 0);
+      if (pad.cd > 0 || p.y > 0.35 || Math.hypot(p.x - pad.x, p.z - pad.z) > 0.95) continue;
+      // (sube ~4,5 m: llega de sobra a un balcón o una azotea con el empuje hacia ellos)
+      pad.cd = 0.8; this.hooks.launch?.(12, pad.aim[0] * 5.5, pad.aim[1] * 5.5);
+    }
+    const inHaz = p.y < 0.15 && this.hazards.some((h) => p.x > h.x0 && p.x < h.x1 && p.z > h.z0 && p.z < h.z1);
+    if (!inHaz) { this.burnT = 0; return; }
+    // (golpes cortos cada 0,25 s, no uno por fotograma: 16–24 de daño por segundo según la dificultad)
+    this.burnT -= dt; if (this.burnT <= 0) { this.burnT = 0.25; this.hooks.mobs.hitPlayer(4 + this.opt.difficulty, "orb"); }
   }
 
   private begin(st: RoomState, player: THREE.Vector3) {
@@ -546,7 +628,7 @@ export class Raid {
         st.pylons = [];
         const r = st.room, n = o.count ?? 3;
         for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2 + 0.4, rr = Math.min(r.w, r.d) * 0.3, p = new THREE.Vector3(RAID_ORIGIN.x + r.cx + Math.cos(a) * rr, 0, RAID_ORIGIN.z + r.cz + Math.sin(a) * rr);
+          const a = (i / n) * Math.PI * 2 + 0.4, rr = Math.min(r.w, r.d) * 0.3, p = new THREE.Vector3(RAID_ORIGIN.x + r.cx + Math.cos(a) * rr, 0, RAID_ORIGIN.z + r.cz + Math.sin(a) * rr); p.y = this.floorAt(p.x, p.z, 1.3);
           const d = this.hooks.mobs.spawnAt("pylon", p); d.chase = null; d.layers[0].max = d.layers[0].value = o.hp ?? 900; st.pylons.push(d);
         }
       }
@@ -562,10 +644,10 @@ export class Raid {
     const r = st.room, O = RAID_ORIGIN, mat = new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     for (const s of doorsOf(this.map!, r)) {
       const alongX = s === "n" || s === "s", pos = s === "n" ? r.cz + r.d / 2 + 0.5 : s === "s" ? r.cz - r.d / 2 - 0.5 : s === "e" ? r.cx + r.w / 2 + 0.5 : r.cx - r.w / 2 - 0.5;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W, CH), mat);
+      const DW = doorWidth(this.map!, r, s), m = new THREE.Mesh(new THREE.PlaneGeometry(DW, CH), mat);
       if (alongX) m.position.set(O.x + r.cx, CH / 2, O.z + pos); else { m.position.set(O.x + pos, CH / 2, O.z + r.cz); m.rotation.y = Math.PI / 2; }
       this.group.add(m);
-      const box = new THREE.Box3().setFromCenterAndSize(m.position, alongX ? new THREE.Vector3(DOOR_W, CH, 1.2) : new THREE.Vector3(1.2, CH, DOOR_W));
+      const box = new THREE.Box3().setFromCenterAndSize(m.position, alongX ? new THREE.Vector3(DW, CH, 1.2) : new THREE.Vector3(1.2, CH, DW));
       this.hooks.colliders.push(box); st.barriers.push({ mesh: m, box });
     }
     void player;
@@ -581,6 +663,11 @@ export class Raid {
       const dd = p.distanceTo(player); if (dd > bestD) { bestD = dd; best = p; }
     }
     if (kind === "warden" || kind === "core") best.set(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz);
+    // Los de distancia se apuestan en lo alto (balcones, puentes y azoteas de 2 m o más) cuando la sala los tiene
+    else if (PERCHERS.includes(kind) && rnd() < 0.65) {
+      const tops = r.covers.filter((c) => isSurface(c) && c.kind !== "step" && topOf(c) >= 2);
+      if (tops.length) { const c = tops[Math.floor(rnd() * tops.length)]; best.set(RAID_ORIGIN.x + c.x + (rnd() - 0.5) * Math.max(0, c.w - 1.2), topOf(c), RAID_ORIGIN.z + c.z + (rnd() - 0.5) * Math.max(0, c.d - 1.2)); }
+    } else best.y = this.floorAt(best.x, best.z, 0.5);
     this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best);
   }
 
@@ -601,7 +688,7 @@ export class Raid {
   private campaignWorld(dt: number, player: THREE.Vector3) {
     const run = this.campaign!; run.tick(dt);
     const c = this.coreItem;
-    if (c) { c.rotation.y += dt * 1.5; c.position.y = 1.1 + Math.sin(run.t * 2) * 0.12; if (c.position.distanceTo(player.clone().setY(1.1)) < 1.8 && run.complete("retrieve")) { this.group.remove(c); this.coreItem = null; this.hooks.onObjective?.(); this.hooks.announce("cp.done.retrieve"); } }
+    if (c) { c.rotation.y += dt * 1.5; c.position.y = (c.userData.base ?? 0) + 1.1 + Math.sin(run.t * 2) * 0.12; if (c.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8 && run.complete("retrieve")) { this.group.remove(c); this.coreItem = null; this.hooks.onObjective?.(); this.hooks.announce("cp.done.retrieve"); } }
     const ex = this.exit;
     if (ex) {
       ex.beacon.visible = run.canExtract; ex.beacon.rotation.y += dt;

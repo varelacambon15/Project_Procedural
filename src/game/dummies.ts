@@ -2,6 +2,7 @@
 // números de daño y reaparición. De momento solo tienen vida; las capas están preparadas como lista
 // para añadir escudo o armadura más adelante.
 import * as THREE from "three";
+import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
@@ -1134,8 +1135,12 @@ export class Dummy {
       }
     }
     if (this.liftT > 0 && this.alive) { this.liftT -= dt; const y = this.group.position.y; this.group.position.y = y + (this.liftH - y) * Math.min(1, dt * 3); this.group.rotation.z = Math.sin(this.liftT * 2) * 0.25; }
-    else if (!this.stasisB && this.group.position.y > 0 && !(this.flyY && this.alive)) { this.group.position.y = Math.max(0, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === 0) this.group.rotation.z = 0; }
-    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > 0.05 && !this.flyY);
+    // (04/12: el suelo puede estar en alto —balcones, azoteas de la ProcNet—; al salirse del borde, cae)
+    const gy = this.flyY ? 0 : groundY(this.group.position.x, this.group.position.z, this.group.position.y + 0.45);
+    if (this.liftT > 0 && this.alive) { /* (levantado: arriba) */ }
+    else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
+    else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
+    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo

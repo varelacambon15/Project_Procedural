@@ -542,16 +542,16 @@ export function buildRange(scene: THREE.Scene): World {
       g.fillStyle = "#c39aff"; g.font = "bold 64px monospace"; g.fillText(t("sala.content.into"), 40, 142, 536);
       const gg = (window as unknown as { __game?: { inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } }; camp?: CampaignState } }).__game;
       const camp = gg?.camp;
-      g.font = "bold 64px monospace";
+      g.font = "bold 46px monospace";
+      // (04/12: diez etapas en dos columnas de cinco: etapa, estrellas o candado, y ✓ si el jefe ha caído)
       for (let e = 1; e <= STAGE_COUNT; e++) {
         const locked = !camp || !isUnlocked(camp, "e" + e + "-l1");
         const stars = camp ? stageStars(camp, e) : 0;
         const boss = camp ? stageDone(camp, e) : false;
-        const y = 202 + (e - 1) * 62;
-        g.fillStyle = "#f2fbff"; g.fillText(`E${e}`, 44, y);
-        g.fillStyle = locked ? "#91a5b1" : "#7dffc8"; g.fillText(locked ? t("sala.content.locked") : t("sala.content.done"), 158, y, 118);
-        g.fillStyle = "#ffe38a"; g.fillText(t("sala.content.stars", { n: stars }), 282, y);
-        g.fillStyle = boss ? "#7dffc8" : "#91a5b1"; g.fillText(boss ? t("sala.content.done") : "—", 502, y, 120);
+        const x0 = 40 + Math.floor((e - 1) / 5) * 276, y = 200 + ((e - 1) % 5) * 64;
+        g.fillStyle = locked ? "#91a5b1" : "#f2fbff"; g.fillText(`E${e}`, x0, y);
+        g.fillStyle = locked ? "#91a5b1" : "#ffe38a"; g.fillText(locked ? t("sala.content.locked") : t("sala.content.stars", { n: stars }), x0 + 96, y, 128);
+        g.fillStyle = boss ? "#7dffc8" : "#5d707b"; g.fillText(boss ? "✓" : "·", x0 + 232, y);
       }
       g.fillStyle = "#aef4ff"; g.font = "bold 64px monospace"; g.fillText(t("sala.content.records"), 628, 142, 344);
       g.fillStyle = "#e9f8ff";
