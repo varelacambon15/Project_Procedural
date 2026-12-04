@@ -44,3 +44,11 @@ export function drawTime(type: string, manejo: number): number {
 export function reloadTime(type: string, manejo: number, empty: boolean): number {
   return feel(type).reload * (1.35 - manejo / 200) * (empty ? feel(type).emptyMult : 1);
 }
+
+/** (notas de juego 04/12: «¿cómo pueden ser tan esponjas con escopetas, francotiradores y revólveres, que son más lentos
+ *  por ser dañinos?») Contundencia por disparo de las clases lentas: el francotirador tumba a un soldado de un tiro al
+ *  cuerpo y el revólver de dos o tres (su DPS queda a la altura de los fusiles, no por encima). */
+export const PUNCH: Readonly<Record<string, number>> = { sniper: 1.5, revolver: 1.3, shotgun: 1.15 };
+/** (notas 04/12: «las armas necesitan más retroceso, para hacer valer los accesorios y habilidades que lo controlan»)
+ *  Escala general del retroceso de cámara (los accesorios y el manejo siguen multiplicando sobre esto). */
+export const RECOIL_SCALE = 1.35;

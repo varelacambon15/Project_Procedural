@@ -5,7 +5,7 @@
   "kill": { "small": 6, "basic": 10, "caster": 12, "sturdy": 16, "large": 24, "elite": 30, "warden": 220, "perLevel": 0.05 },
   "wave": { "base": 20, "perWave": 6 },
   "contractXpPerCredit": 1,
-  "weapon": { "spread": [-2, 1], "overPenalty": 0.12, "minMult": 0.4, "refLevel": 12 },
+  "weapon": { "spread": [-2, 1], "overPenalty": 0.07, "minMult": 0.6, "refLevel": 12 },
   "enemy": { "offset": { "small": -1, "basic": 0, "caster": 0, "sturdy": 0, "large": 1, "elite": 1, "warden": 2 }, "waveStep": 5 },
   "player": { "healthPerLevel": 0.03, "enemyDamagePerLevel": 0.03 },
   "respecPerLevel": 25,

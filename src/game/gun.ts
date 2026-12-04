@@ -33,7 +33,7 @@ const sequencePathAt: typeof sequencePathAtRaw = (c, ...r) => (realOff(c) ? null
 import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
-import { adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
+import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
 import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, aimScale, hipScale, projectPoint, projectedSize } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
@@ -2750,7 +2750,7 @@ export class Gun {
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
     const calKick = s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1;
-    const kickPower = rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * this.perks.armorRecoil;
+    const kickPower = RECOIL_SCALE * rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * this.perks.armorRecoil;
     // Patrón de retroceso propio del arma: subida dominante + deriva lateral determinista (con un poco de ruido)
     const pat = recoilPattern(s.statSeed), i = Math.min(this.sprayIndex++, pat.length - 1);
     const lateral = accessory(s.muzzle)?.id === "acc:compensator" || accessory(s.muzzle)?.id === "acc:brake" ? 0.55 : 1;
@@ -2765,7 +2765,7 @@ export class Gun {
     const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
-    const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
+    const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[s.type] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
     const tracerColor = sig ? "#ffb347" : element === "fuego" ? "#ff7a2a" : element === "electrico" ? "#8fd8ff" : s.rarity.id === "comun" ? "#e9dcc0" : s.rarity.color;
     // Núcleo Solar: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
     if (fx.orbs()) {

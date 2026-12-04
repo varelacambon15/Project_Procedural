@@ -73,6 +73,31 @@ const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THRE
 /** Cada cuántas oleadas sale el jefe (y la arena cambia al vencerlo). */
 export const BOSS_EVERY: number = data.bossEvery;
 
+/** (notas 04/12: «¿por qué me ataca un dummy del campo de pruebas?») El soldado básico de las oleadas llevaba el mismo
+ *  traje naranja que los blancos de la galería de tiro: en combate va en rojo óxido. El traje es el material `mat_traje`
+ *  (clonado por enemigo al cargar su modelo), así que se tiñe en cuanto aparece; los blancos no cambian. */
+const WAVE_SUIT = new THREE.Color(0x7a2f2a), RANGE_ORANGE = new THREE.Color(0xd2702e);
+function wavePaint(root: THREE.Object3D): boolean {
+  let done = false;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const mt of ([] as THREE.Material[]).concat(m.material)) if (mt.name === "mat_traje") { (mt as THREE.MeshStandardMaterial).color.copy(WAVE_SUIT); done = true; }
+    // Piezas fundidas en una malla (`mat_fusion`): el traje va en el color de vértice; se cambia en una copia
+    const col = m.geometry.attributes.color as THREE.BufferAttribute | undefined;
+    if (!col || m.userData.wavePainted) return;
+    const g = m.geometry.clone(), c = g.attributes.color as THREE.BufferAttribute; let n = 0;
+    for (let k = 0; k < c.count; k++) {
+      const r = c.getX(k), gg = c.getY(k), b = c.getZ(k);
+      // (mismo tono que el naranja, con la luz horneada que tenga: se conserva el brillo relativo)
+      const s = (r + gg + b) / (RANGE_ORANGE.r + RANGE_ORANGE.g + RANGE_ORANGE.b);
+      if (s > 0.2 && Math.abs(r - RANGE_ORANGE.r * s) + Math.abs(gg - RANGE_ORANGE.g * s) + Math.abs(b - RANGE_ORANGE.b * s) < 0.03 * Math.max(1, s)) { c.setXYZ(k, WAVE_SUIT.r * s, WAVE_SUIT.g * s, WAVE_SUIT.b * s); n++; }
+    }
+    if (n) { m.geometry = g; done = true; } else g.dispose();
+    m.userData.wavePainted = true;
+  });
+  return done;
+}
+
 export class Waves {
   active = false;
   index = -1;
@@ -149,6 +174,7 @@ export class Waves {
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
     const d = new Dummy({ ...k, health: hp, level: lv }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
+    if (kind === "basic") this.unpainted.add(d);
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
     // (los que disparan a distancia solo lo hacen con línea de visión; médicos y reparadores curan, no disparan, y el
@@ -313,7 +339,10 @@ export class Waves {
     const i = this.dummies.indexOf(d); if (i >= 0) this.dummies.splice(i, 1);
   }
 
+  /** Soldados básicos aún sin teñir (su modelo se monta un poco después de aparecer). */
+  private unpainted = new Set<Dummy>();
   update(dt: number) {
+    for (const d of this.unpainted) if (!d.alive || wavePaint(d.group)) this.unpainted.delete(d);
     // Esferas en vuelo (siguen aunque se pare la oleada un instante)
     const eye = this.player().clone().add(new THREE.Vector3(0, 1.3, 0));
     for (const o of [...this.orbs]) {

@@ -5,6 +5,8 @@
 //  - al engancharse, la cuerda te arrastra en línea recta hasta el punto (sin gravedad, acelerando hasta `zipSpeed`);
 //  - al llegar a una pared o al techo te quedas colgado del punto: te balanceas con el movimiento, disparas con más
 //    dispersión, mantener el botón recoge la cuerda, saltar te suelta con impulso y agacharte te deja caer;
+//  - (notas 04/12) solo te quedas colgado si MANTIENES el botón al llegar, y mientras lo mantengas; con una pulsación
+//    sola, el gancho te lleva y te suelta allí. Tiene una recarga corta (`cooldown`) desde que se suelta;
 //  - si el punto está en el suelo (o en lo alto de algo), al llegar simplemente aterrizas;
 //  - saltar durante el arrastre te suelta con la inercia que lleves y un empujón (el «tirachinas» de Just Cause);
 //  - si le das a un enemigo, en vez de ir tú hacia él, lo atraes hacia ti.
@@ -19,6 +21,8 @@ export const GRAPPLE = {
   /** Fuerza del balanceo con el movimiento (m/s²) y amortiguación (1/s). */ swing: 10, damping: 0.15,
   /** Impulso hacia arriba al soltar y al saltar (m/s); empujón hacia delante al saltar. */ releaseUp: 2.5, jumpUp: 5.5, jumpFwd: 3,
   /** Dispersión del arma colgado (multiplicador). */ spread: 1.5,
+  /** (notas 04/12) Recarga entre usos (s): cuenta desde que se suelta la cuerda. */ cooldown: 1.2,
+  /** Al llegar sin mantener el botón: se suelta con un pequeño impulso hacia arriba (m/s), para subirse a lo alto. */ arriveHop: 3.2,
 } as const;
 
 export interface Rope {

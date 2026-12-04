@@ -560,7 +560,7 @@ async function boot() {
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color;
-    el.innerHTML = g.kind === "hook" ? `<span>${t(`gd.${g.kind}`)}</span>` : `<span>${t(`gd.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < gpouch.charges ? " on" : ""}"></span>`).join("")}${gpouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = g.kind === "hook" ? `<span>${t(`gd.${g.kind}`)}</span>${hookCd > 0 ? `<span class="rc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `<span>${t(`gd.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < gpouch.charges ? " on" : ""}"></span>`).join("")}${gpouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => { if (pouch.g !== inv.grenade) { const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges; } };
   const nadeHud = () => {
@@ -570,15 +570,15 @@ async function boot() {
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces)
-  let zipT = 0, zipLast = Infinity, zipStall = 0;
+  let zipT = 0, zipLast = Infinity, zipStall = 0, hookCd = 0;
   const ropeLine = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
   ropeLine.frustumCulled = false; ropeLine.visible = false; ropeLine.userData.noHook = true; scene.add(ropeLine);
   const dropRope = (jump: boolean) => {
-    const was = !!player.rope && !player.onGround; player.rope = null; gadgets.releaseHook();
+    const was = !!player.rope && !player.onGround; if (player.rope) hookCd = GRAPPLE.cooldown; player.rope = null; gadgets.releaseHook();
     if (was && jump) { releaseVelocity(player.vel, true, camera.getWorldDirection(new THREE.Vector3())); player.onGround = false; }
   };
   function grappleUpdate(dt: number, f: Frame) {
-    const r = player.rope;
+    const r = player.rope; hookCd = Math.max(0, hookCd - dt);
     if (r && deathFx.active) dropRope(false);
     else if (r?.zip) {
       zipT += dt;
@@ -586,14 +586,16 @@ async function boot() {
       zipStall = d > zipLast - 0.01 ? zipStall + dt : 0; zipLast = d; // (atascado contra algo: cuenta como llegada)
       if (f.jump && zipT > 0.1) dropRope(true);                     // tirachinas: sueltas con la inercia del arrastre
       else if (d < GRAPPLE.arrive || zipStall > 0.18 || zipT > 5) {
-        const next = arriveRope(r, hand); player.rope = next;
-        player.vel.multiplyScalar(next ? 0.15 : 0.3);
-        if (!next) gadgets.releaseHook();
+        // (notas 04/12: colgarse solo si se mantiene el botón; si no, te deja allí con un saltito para subirte)
+        const next = f.gadgetHeld ? arriveRope(r, hand) : null;
+        if (!next) { player.vel.multiplyScalar(0.3); if (!r.floor) { player.vel.y = Math.max(player.vel.y, GRAPPLE.arriveHop); player.onGround = false; } dropRope(false); }
+        else { player.rope = next; player.vel.multiplyScalar(0.15); }
       }
     } else if (r) {
       if (f.jump) dropRope(true);                                   // colgado: saltar suelta con impulso
       else if (f.crouch) dropRope(false);                           // agacharse: te dejas caer
-      else if (f.gadgetHeld) reelIn(r, dt);                         // mantener el botón recoge la cuerda
+      else if (!f.gadgetHeld) dropRope(false);                      // (notas 04/12) colgado solo mientras mantienes el botón
+      else if (f.sprint) reelIn(r, dt);                             // y, colgado, correr recoge la cuerda (sube)
       else if (player.onGround && player.pos.clone().setY(player.pos.y + GRAPPLE.hand).distanceTo(r.anchor) < r.len - 0.6) dropRope(false); // (de pie bajo el punto: la cuerda se suelta)
     }
     gun.hangSpread = player.hanging ? GRAPPLE.spread : 1;
@@ -2322,7 +2324,7 @@ async function boot() {
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) gun.gadgetGesture("activate"); // (segunda pulsación: viaje sin gastar carga)
-        else if (inv.gadget.kind === "hook") { if (gadgets.use(inv.gadget)) gun.gadgetGesture("activate"); else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
+        else if (inv.gadget.kind === "hook") { if (hookCd > 0 || player.rope) { /* (recarga: 1,2 s desde que se suelta) */ } else if (gadgets.use(inv.gadget)) gun.gadgetGesture("activate"); else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
         else if (gadgets.use(inv.gadget)) { gpouch.use(); gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate"); } else toast(t("gd.fail"));
       }
