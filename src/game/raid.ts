@@ -341,8 +341,11 @@ export class Raid {
         const DW = doorWidth(map, room, s);
         if (doors.includes(s)) { put(-half, -DW / 2, 0, H); put(DW / 2, half, 0, H); put(-DW / 2, DW / 2, CH, H, false); }
         else put(-half, half, 0, H);
-        // franja de color a media altura
-        if (alongX) box(len, 0.2, 0.05, cx, 1.1, pos + (s === "n" ? -0.53 : 0.53), trimMat, false); else box(0.05, 0.2, len, pos + (s === "e" ? -0.53 : 0.53), 1.1, cz, trimMat, false);
+        // franja de color a media altura (04/12: cortada en la puerta; antes cruzaba el hueco como una línea suelta)
+        for (const [a, b] of doors.includes(s) ? [[-len / 2, -DW / 2], [DW / 2, len / 2]] : [[-len / 2, len / 2]]) {
+          const l = b - a, c = (a + b) / 2; if (l <= 0.01) continue;
+          if (alongX) box(l, 0.2, 0.05, cx + c, 1.1, pos + (s === "n" ? -0.53 : 0.53), trimMat, false); else box(0.05, 0.2, l, pos + (s === "e" ? -0.53 : 0.53), 1.1, cz + c, trimMat, false);
+        }
       };
       (["n", "s", "e", "w"] as const).forEach(side);
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
@@ -482,8 +485,9 @@ export class Raid {
     for (const s of ["n", "s", "e", "w"] as const) {
       const alongX = s === "n" || s === "s", len = alongX ? w : d, sg = s === "n" || s === "e" ? 1 : -1, off = (alongX ? d : w) / 2 - 0.15;
       for (let t = -len / 2 + 2; t <= len / 2 - 2; t += 6) { if (nearDoor(s, t)) continue; if (alongX) box(0.5, H, 0.3, cx + t, H / 2, cz + sg * off, k.beamMat, false); else box(0.3, H, 0.5, cx + sg * off, H / 2, cz + t, k.beamMat, false); }
-      // zócalo
-      if (alongX) box(len, 0.22, 0.12, cx, 0.11, cz + sg * (off + 0.05), k.rackMat, false); else box(0.12, 0.22, len, cx + sg * (off + 0.05), 0.11, cz, k.rackMat, false);
+      // zócalo (cortado en la puerta)
+      const dd = doors.find((x) => x[0] === s), gaps = dd ? [[-len / 2, -dd[1] / 2], [dd[1] / 2, len / 2]] : [[-len / 2, len / 2]];
+      for (const [a, b] of gaps) { const l = b - a, c = (a + b) / 2; if (l <= 0.01) continue; if (alongX) box(l, 0.22, 0.12, cx + c, 0.11, cz + sg * (off + 0.05), k.rackMat, false); else box(0.12, 0.22, l, cx + sg * (off + 0.05), 0.11, cz + c, k.rackMat, false); }
     }
     // Relieve en las paredes: paneles que sobresalen, conductos verticales y escotillas (entre pilastras, sin puertas)
     for (const sd of ["n", "s", "e", "w"] as const) {
@@ -500,7 +504,8 @@ export class Raid {
     // Línea de señalización en el suelo, a 1,6 m de las paredes
     const inset = 1.6;
     for (const [lx, lz, lw, ld] of [[cx, cz - d / 2 + inset, w - inset * 2, 0.12], [cx, cz + d / 2 - inset, w - inset * 2, 0.12], [cx - w / 2 + inset, cz, 0.12, d - inset * 2], [cx + w / 2 - inset, cz, 0.12, d - inset * 2]] as const) {
-      const m = k.plane(lw, ld, lx, 0.015, lz, k.lineMat); (m.material as THREE.Material).polygonOffset = true;
+      // (04/12: más separada del suelo y con desplazamiento de profundidad de verdad: a 1,5 cm parpadeaba de lejos)
+      const m = k.plane(lw, ld, lx, 0.03, lz, k.lineMat), lm = m.material as THREE.Material; lm.polygonOffset = true; lm.polygonOffsetFactor = -2; lm.polygonOffsetUnits = -2;
     }
     if (room.kind === "start") return;
     // Atrezo junto a las paredes: 4–7 grupos por sala, nunca delante de una puerta
