@@ -71,7 +71,7 @@ const en: Dict = {
   "acc.suppressor-s": "Short suppressor", "acc.suppressor-l": "Long suppressor", "acc.compensator": "Compensator", "acc.brake": "Muzzle brake", "acc.flashhider": "Flash hider",
   "acc.comp-vent": "Vented compensator", "acc.brake-short": "Short brake", "acc.flashhider-c": "Compact flash hider", "acc.weight": "Barrel weight",
   "acc.comp-slide": "Slide compensator", "acc.brake-mini": "Mini brake",
-  "acc.choke-full": "Full choke", "acc.choke-mod": "Modified choke", "acc.choke-cyl": "Cylinder choke", "acc.breach": "Breach barrel", "acc.bipod-fold": "Folding bipod",
+  "acc.choke-full": "Full choke", "acc.choke-mod": "Modified choke", "acc.choke-cyl": "Cylinder choke", "acc.breach": "Breach barrel", "acc.sup-mk23": "SOCOM suppressor", "acc.sup-compact": "Compact suppressor", "acc.bipod-fold": "Folding bipod",
   "acc.reddot": "Red dot", "acc.holo": "Holographic", "acc.acog": "4x combat scope", "acc.acog-c": "Compact combat scope 2.5x", "acc.scope2": "Hunting scope 2x", "acc.scope6": "6x scope",
   // Muñecos
   "fg.use": "Digital forge: reforge, upgrade and craft", "fg.title": "Digital forge", "fg.tabWeapon": "Weapons", "fg.tabCraft": "Craft accessories", "fg.dataNote": "Data (DT) comes from the ProcNet: extractions and campaign levels.", "fg.noWeapon": "No weapons to forge.", "fg.effects": "Effects", "fg.rarity": "Rarity", "fg.reforge": "Reforge", "fg.signature": "Signature (locked)", "fg.noPool": "No alternatives", "fg.noFx": "This weapon has no effects: upgrade it to rare to get one.", "fg.upgrade": "Upgrade to {r}", "fg.upDone": "Already upgraded once.", "fg.upMax": "Epic and legendary weapons can't be upgraded.", "fg.reforges": "{n} reforges", "fg.reforged": "Reforged: {a} → {b}", "fg.upgraded": "{n} is now {r}", "fg.craft": "Craft", "fg.crafted": "Crafted: {n} (in the accessory bank)", "fg.craftNote": "A new copy goes to your accessory bank; mount it at the workbench.", "fg.cls.muzzle": "Muzzle", "fg.cls.optic": "Optic", "fg.cls.device": "Device", "fg.cls.light": "Light", "fg.cls.module": "Module", "fg.gotData": "+{n} DT of ProcNet data for the forge", "sign.forge": "DIGITAL FORGE",
@@ -190,7 +190,7 @@ const es: Dict = {
   "acc.suppressor-s": "Supresor corto", "acc.suppressor-l": "Supresor largo", "acc.compensator": "Compensador", "acc.brake": "Freno de boca", "acc.flashhider": "Apagallamas",
   "acc.comp-vent": "Compensador ventilado", "acc.brake-short": "Freno corto", "acc.flashhider-c": "Apagallamas compacto", "acc.weight": "Contrapeso",
   "acc.comp-slide": "Compensador de corredera", "acc.brake-mini": "Minifreno",
-  "acc.choke-full": "Choke cerrado", "acc.choke-mod": "Choke mejorado", "acc.choke-cyl": "Choke cilíndrico", "acc.breach": "Cañón de brecha", "acc.bipod-fold": "Bípode plegable",
+  "acc.choke-full": "Choke cerrado", "acc.choke-mod": "Choke mejorado", "acc.choke-cyl": "Choke cilíndrico", "acc.breach": "Cañón de brecha", "acc.sup-mk23": "Silenciador SOCOM", "acc.sup-compact": "Silenciador compacto", "acc.bipod-fold": "Bípode plegable",
   "acc.ubgl_granada": "Lanzagranadas", "acc.ubgl_escopeta": "Escopeta auxiliar", "acc.ubgl_plasma": "Lanzabolas",
   "acc.deviceBlocked": "Quita antes el lanzador de bajo el cañón", "acc.eraOnly": "Solo armas de ciencia ficción o futuristas",
   "acc.reddot": "Punto rojo", "acc.holo": "Holográfica", "acc.acog": "Mira de combate 4x", "acc.acog-c": "Mira de combate compacta 2,5x", "acc.scope2": "Visor de caza 2x", "acc.scope6": "Visor 6x",

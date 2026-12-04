@@ -729,7 +729,9 @@ export class WeaponAssembler {
       // Pieza 77a con GLB propio: origen en su punto de montaje (la boca), escalada al ánima
       const glb = muzAcc.glb ? await this.accGlb(muzAcc.id) : null;
       if (glb && muzzle) {
-        const bb = new THREE.Box3().setFromObject(glb);
+        let bb = new THREE.Box3().setFromObject(glb);
+        // (piezas de las donantes: su origen no está en la boca; se lleva la cara trasera al origen y el eje a y=z=0)
+        if (muzAcc.center) { for (const c of glb.children) c.position.sub(new THREE.Vector3(bb.min.x, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2)); bb = new THREE.Box3().setFromObject(glb); }
         const dia = Math.max(0.001, bb.max.y - bb.min.y);
         const k = THREE.MathUtils.clamp((muzzleDiameter * (muzAcc.bore ?? 2.2)) / dia, 0.4, 1.4);
         glb.scale.setScalar(k);

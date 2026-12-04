@@ -5,7 +5,7 @@ import type { Stats } from "./types";
 
 /** Munición propia de un lanzador bajo el cañón (93): cargador y reserva máxima. */
 export interface UbglDef { kind: "grenade" | "shotgun" | "plasma"; mag: number; reserve: number }
-export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef }
+export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** El GLB no trae el origen en la boca (piezas de las armas donantes): se recoloca con su cara trasera en la boca y centrado en el eje. */ center?: boolean; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef }
 
 // Unos accesorios son mejora pura; otros tienen un pequeño compromiso (las miras de aumento pesan algo más).
 /** Tipos que admiten lanzador bajo el cañón (armas largas: nunca pistolas ni revólveres). */
@@ -30,6 +30,10 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:choke-mod", kind: "muzzle", mods: { precision: 3, alcance: -1 }, for: ["shotgun"], glb: "esc_choke_mejorado.glb", bore: 1.3 },
   { id: "acc:choke-cyl", kind: "muzzle", mods: { precision: -4, alcance: 3 }, for: ["shotgun"], glb: "esc_choke_cilindro.glb", bore: 1.3 },
   { id: "acc:breach", kind: "muzzle", mods: { manejo: 6, precision: 1 }, for: ["shotgun"], glb: "esc_canon_brecha.glb", bore: 1.3 },
+  // Silenciadores de las armas donantes (04/12; las armas no se integran por duplicadas): MK23 en pistolas y el del
+  // SMGSUPP en subfusiles
+  { id: "acc:sup-mk23", kind: "muzzle", mods: { precision: 4, alcance: 5, manejo: -2 }, quiet: true, for: ["pistol"], glb: "sup_mk23.glb", bore: 1.75, center: true },
+  { id: "acc:sup-compact", kind: "muzzle", mods: { precision: 4, alcance: 6, manejo: -2 }, quiet: true, for: ["smg"], glb: "sup_smgsupp.glb", bore: 2.4, center: true },
   { id: "acc:bipod-fold", kind: "device", mods: { precision: 6, alcance: 2, manejo: -5 }, for: ["lmg", "sniper", "rifle"], glb: "bipode_plegable.glb", deploy: true },
   // Lanzadores bajo el cañón (93): módulos legendarios con munición propia. Van en la ranura Módulo (zona `light`)
   // y, al montarlos, ocupan también la de bajo el cañón (`device`, que queda bloqueada hasta quitarlos).
