@@ -39,7 +39,9 @@ export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = ne
     const mesh = new THREE.Mesh(merged, first.material);
     mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
     root.add(mesh);
-    for (const m of list) { m.parent?.remove(m); removed++; }
+    // La pieza suelta sigue en `shootables` como sombra de impacto: se le pasa su transformación de mundo a la local,
+    // para que si algo le recalcula la matriz (Box3.setFromObject, worldToLocal…) no salte a coordenadas del padre.
+    for (const m of list) { m.parent?.remove(m); m.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.updateMatrix(); removed++; }
   }
   return removed;
 }

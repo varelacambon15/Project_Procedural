@@ -80,6 +80,12 @@ export class Raid {
   private group = new THREE.Group();
   private boxes: THREE.Box3[] = [];
   private states: RoomState[] = [];
+  /**
+   * Blancos que añadió este mapa (04/12, «paredes invisibles»): al fusionar lo estático, las piezas salen del grupo pero
+   * siguen en la lista de blancos como molde del impacto; end() no las encontraba al recorrer el grupo y se quedaban en
+   * la misma zona para la incursión siguiente, parando balas donde ya no había nada.
+   */
+  private shot: THREE.Object3D[] = [];
   /** Superficies donde se puede estar de pie (coordenadas del mundo): balcones, puentes, azoteas, pasarelas, escalones. */
   private surfaces: THREE.Box3[] = [];
   /** Impulsores (centro en el mundo, dirección del empuje) y suelos que queman (foso). */
@@ -163,6 +169,7 @@ export class Raid {
     this.hooks.mobs.stop();
     for (const st of this.states) st.coreFight?.dispose();
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
+    { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; }
     for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     // (las baldosas del suelo usan map + emissiveMap; si solo se libera `map`, queda una textura por incursión)
     const freed = new Set<THREE.Texture>();
@@ -278,6 +285,11 @@ export class Raid {
   contains(p: THREE.Vector3) { return p.x > RAID_ORIGIN.x - CELL * 12; }
 
   private build(map: RaidMap) {
+    const shot0 = this.hooks.shootables.length;
+    this.buildMap(map);
+    this.shot = this.hooks.shootables.slice(shot0);
+  }
+  private buildMap(map: RaidMap) {
     const pal = PALETTES[map.palette];
     const floorTex = grid(pal.floor, "#00000030", [1, 1]);
     // Rejilla luminosa del color de acento de la incursión (estética de simulación)

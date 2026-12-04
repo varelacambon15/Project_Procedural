@@ -45,6 +45,19 @@ const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
+/**
+ * ¿Deja pasar la bala? (04/12, «mis disparos daban en una pared invisible»): el adorno fino sin colisión (noBlock) y lo
+ * que está oculto (el rayo de three.js no mira la visibilidad). OJO: las piezas fusionadas siguen en la lista de blancos
+ * fuera de la escena a propósito (son el molde del impacto, con su superficie), y las cajas con material invisible son
+ * colisiones a propósito (vigas del hangar): esas sí paran la bala.
+ */
+export function ghostHit(o: THREE.Object3D): boolean {
+  if (o.userData.noBlock) return true;
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return true;
+  return false;
+}
+/** Primer impacto que de verdad para la bala. */
+const solidFirst = (hits: THREE.Intersection[]) => hits.find((h) => h.object.userData.dummy || !ghostHit(h.object));
 const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo Solar)
 const MINE_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1.3, 0.55, 1.3); // (mina de bala: rombo achatado)
 const SCORCH_GEO = new THREE.CircleGeometry(0.12, 7);
@@ -384,7 +397,7 @@ export class Gun {
     const o = d.beam.getWorldPosition(new THREE.Vector3()), q = d.beam.getWorldQuaternion(new THREE.Quaternion());
     const dir = new THREE.Vector3(1, 0, 0).applyQuaternion(q).normalize();
     this.ray.set(o, dir); this.ray.far = 60;
-    const hit = this.ray.intersectObjects(this.world, true)[0];
+    const hit = solidFirst(this.ray.intersectObjects(this.world, true));
     const dist = hit ? hit.distance : 60, sc = d.beam.getWorldScale(new THREE.Vector3()).x || 1;
     d.beam.scale.x = dist / sc;
     if (d.dot) { d.dot.visible = !!hit; if (hit) d.dot.position.copy(hit.point).addScaledVector(dir, -0.01); }
@@ -908,7 +921,7 @@ export class Gun {
         let end = origin.clone().addScaledVector(d, 60);
         for (const hit of hits) {
           const dummy = hit.object.userData.dummy as Dummy | undefined;
-          if (dummy ? dummy.intangible : (hit.object.userData.noBlock as boolean | undefined)) continue;
+          if (dummy ? dummy.intangible : (ghostHit(hit.object) as boolean | undefined)) continue;
           end = hit.point;
           if (!dummy) { (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point); this.decal(hit); }
           else this.applyHit(dummy, hit.object.userData.zone as Zone, hit.point, dmg, "explosive", (hit.object.userData.zone as Zone) === "head", p === 0);
@@ -1034,7 +1047,7 @@ export class Gun {
       g.obj.rotation.x += g.spin.x * dt; g.obj.rotation.y += g.spin.y * dt; g.obj.rotation.z += g.spin.z * dt;
       let boom = next.y <= 0.1 || g.t <= 0;
       if (!boom) for (const d of this.hooks.dummies()) if (d.alive && d.center.distanceTo(next) < 0.6 * (d.kind.scale ?? 1)) { boom = true; break; }
-      if (!boom) { const seg = next.clone().sub(prev), len = seg.length(); if (len > 1e-5) { this.ray.set(prev, seg.divideScalar(len)); this.ray.far = len; const hit = this.ray.intersectObjects(this.world, false)[0]; if (hit) { next.copy(hit.point); boom = true; } } }
+      if (!boom) { const seg = next.clone().sub(prev), len = seg.length(); if (len > 1e-5) { this.ray.set(prev, seg.divideScalar(len)); this.ray.far = len; const hit = solidFirst(this.ray.intersectObjects(this.world, false)); if (hit) { next.copy(hit.point); boom = true; } } }
       g.obj.position.copy(next);
       if (boom && g.mode === "seek" && !g.rolling && g.t > 0) { g.rolling = true; g.t = 2.5; g.obj.rotation.set(0, 0, 0); continue; } // (cae y echa a rodar)
       if (boom) {
@@ -1089,7 +1102,7 @@ export class Gun {
         this.ray.set(prev, seg.clone().divideScalar(len)); this.ray.far = len + 0.12;
         for (const hit of this.ray.intersectObjects(targets, false)) {
           const d = hit.object.userData.dummy as Dummy | undefined;
-          if (d ? d.intangible : hit.object.userData.noBlock) continue;
+          if (d ? d.intangible : ghostHit(hit.object)) continue;
           boom = hit.point.clone(); if (d) { victim = d; zone = hit.object.userData.zone as Zone; } else (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point);
           break;
         }
@@ -1151,7 +1164,7 @@ export class Gun {
         const seg = next.clone().sub(prev), len = seg.length();
         if (len > 1e-5) {
           this.ray.set(prev, seg.clone().normalize()); this.ray.far = len;
-          const hit = this.ray.intersectObjects(this.world, true)[0];
+          const hit = solidFirst(this.ray.intersectObjects(this.world, true));
           if (hit) {
             const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : seg.clone().normalize().negate();
             if (p.kind === "plasma" && p.bounces > 0) {
@@ -1641,7 +1654,7 @@ export class Gun {
   /** Golpes a objetos del escenario que reaccionan (saco de boxeo, asistente, drones): llevan `userData.onShot`. */
   private meleeProp(eye: THREE.Vector3, q: THREE.Quaternion, reach: number) {
     this.ray.set(eye, new THREE.Vector3(0, 0, -1).applyQuaternion(q)); this.ray.far = reach;
-    const hit = this.ray.intersectObjects(this.world, true)[0];
+    const hit = solidFirst(this.ray.intersectObjects(this.world, true));
     if (hit) (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point);
   }
   private punchResolve() {
@@ -2790,7 +2803,7 @@ export class Gun {
         const dummy = hit.object.userData.dummy as Dummy | undefined;
         // (02/12, notas del usuario «¿por qué las balas no le llegan?» / «¿paredes invisibles?»: el adorno fino sin
         //  colisión y los enemigos en pleno salto de fase dejan pasar la bala en vez de comérsela)
-        if (dummy ? dummy.intangible : hit.object.userData.noBlock) continue;
+        if (dummy ? dummy.intangible : ghostHit(hit.object)) continue;
         end = hit.point; firstHit ??= hit.point.clone();
         if (!dummy) { (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point); this.decal(hit, element === "fuego" || element === "explosive"); if (element === "explosive") this.explode(hit.point, s.stats.dano * 0.4 * dmgMult, element); break; }
         if (seen.has(dummy)) continue; seen.add(dummy); firstTarget ??= dummy;
