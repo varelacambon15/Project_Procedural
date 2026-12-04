@@ -90,6 +90,7 @@ import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
 import { mountHallKit } from "./hallkit";
+import { gore } from "./gore";
 
 const ASSETS = "./weapons/";
 /** Con menos créditos que esto al entrar al hall, el asistente comenta que toca practicar en el campo de tiro. */
@@ -405,8 +406,10 @@ async function boot() {
       // solo con el golpe que lo mata (antes podía quitarle la cabeza y seguir vivo)
       if (!d.alive && (zone === "head" || zone === "limb") && settings.impactFx && (dmg >= 120 || (zone === "head" && crit && dmg >= 80) || (gun.spec?.type === "shotgun" && dmg * 8 >= 150 && point.distanceTo(camera.position) < 7))) {
         // Desmembramiento: que se note (pausa más larga, sacudida y crujido grave)
-        d.dismember(zone, point); hitstop = Math.max(hitstop, 0.13); if (settings.screenShake) shake = Math.min(0.8, shake + 0.2);
-        { const l = soundManifest?.efectos.explosion_grave; if (l?.length) playSample(sample(l[0]), 0.35, 1.6); }
+        // (escopeta a quemarropa: dos piezas a la vez)
+        const close = gun.spec?.type === "shotgun" && point.distanceTo(camera.position) < 3.5;
+        if (close) d.blowApart(point, 2, 1.5); else d.dismember(zone, point, dmg >= 200 ? 1.4 : 1.15);
+        punchKill(d, close ? 1.2 : 1);
       }
       const now = performance.now() / 1000;
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
@@ -1308,7 +1311,9 @@ async function boot() {
           const rt = new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true });
           const prev = renderer.getRenderTarget();
           renderer.setRenderTarget(rt);
+          const wg = gore.warmGroup(); if (wg) scene.add(wg); // (05/12: variantes de corte de los enemigos)
           renderer.render(scene, camera);
+          wg?.removeFromParent();
           renderer.setRenderTarget(prev);
           rt.dispose();
         } catch { /* sin target fuera de pantalla: el juego sigue funcionando */ }
@@ -1358,6 +1363,17 @@ async function boot() {
   });
   waves.playerLevel = () => inv.progress.level;
   /** Kamikaze que llega al jugador: explota (también daña a los suyos) y desaparece sin dar recompensa. */
+  /** Golpe que desmiembra o corta: parón, sacudida y crujido grave (metal y escombros en los robots). */
+  function punchKill(d: Dummy, k = 1) {
+    hitstop = Math.max(hitstop, 0.11 + 0.05 * k); if (settings.screenShake) shake = Math.min(0.9, shake + 0.22 * k);
+    const g = soundManifest?.efectos.explosion_grave; if (g?.length) playSample(sample(g[0]), 0.35 * k, d.mech ? 1.9 : 1.6);
+    const l = d.mech ? soundManifest?.efectos.escombros : soundManifest?.efectos.bala_carne; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5 * k, 0.8);
+  }
+  /** Corte por un plano (armas de filo, discos, láser…): mata y parte en dos. Devuelve si cortó. */
+  function sliceKill(d: Dummy, origin: THREE.Vector3, normal: THREE.Vector3, push: THREE.Vector3) {
+    if (!settings.impactFx) return false;
+    const ok = d.slice(origin, normal, push); if (ok) punchKill(d, 1.3); return ok;
+  }
   function selfDestruct(d: Dummy) { const at = d.center; d.damage(1e9, null, false, at); gun.explode(at, 140, "explosive", d); if (settings.screenShake) shake = Math.min(0.8, shake + 0.35); }
   /** Daño al jugador: Égida y resistencia del árbol; Segundo aliento salva una vez por oleada.
    *  `from` = origen del daño (módulo de alerta de flanco, 83d-B): si llega de fuera del frente ±70°, avisa. */
@@ -2278,7 +2294,10 @@ async function boot() {
   }
   // ---------- Tarea 1: física con Rapier (encendida por defecto; `settings.physics = false` la apaga) ----------
   let phys: PhysicsLayer | null = null, physLoading = false;
+  // Desmembramiento (05/12): cubitos, manchas y piezas sueltas; las piezas usan la física si está cargada
+  gore.attach(scene); gore.getPhys = () => phys?.ph ?? null;
   function physicsTick(dt: number) {
+    gore.update(dt); gore.prewarm(scene);
     if (!phys && !physLoading && settings.physics !== false) {
       physLoading = true;
       // (carga perezosa: Rapier y la capa solo se descargan al activar la física)
@@ -2582,7 +2601,7 @@ async function boot() {
     scene.remove(warm);
   }, 1500);
   frame();
-  (window as unknown as Record<string, unknown>).__game = { hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
+  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

@@ -10,6 +10,7 @@ import { chargeLevel, flankPoint, pounceState, turnToward } from "./enemyai";
 import { segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
+import { gore, sideOf } from "./gore";
 /** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
 const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento"]);
 let dummyNum = 0;
@@ -129,15 +130,10 @@ export function randomLook(rnd: () => number = Math.random): DummyLook {
   const extras = (["helmet", "vest", "pack", "visor", "pads"] as const).filter(() => rnd() < 0.4);
   return { suit: pick(SUITS), dark: pick([0x2c3036, 0x3a3f45, 0x24282c]), vest: pick([0x5c5e4a, 0x3d4a3a, 0x4a4f58, 0x6a5a40]), bulk: 0.92 + rnd() * 0.2, extras: [...extras] };
 }
-const BIT_GEO = new THREE.BoxGeometry(0.025, 0.025, 0.025);
 /** Marca de impacto (cuadradito oscuro, pixelado) y su versión metálica (más clara). */
 const MARK_GEO = new THREE.PlaneGeometry(0.035, 0.035);
 const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
-/** Desvanecido de un trozo: vale para una malla suelta y para un nodo entero del GLB (varias mallas). */
-function fade(o: THREE.Object3D, opacity: number) {
-  o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) (m.material as THREE.MeshBasicMaterial).opacity = opacity; });
-}
 
 export class Dummy {
   readonly group = new THREE.Group();
@@ -217,14 +213,12 @@ export class Dummy {
     if (!fx) return;
     // Partículas: chispas en blindados (o casco), fragmentos pixelados en la cabeza, polvo y trozos en el resto
     const metal = zone === "shield" || (zone === "head" && this.helmeted) || (zone === "body" && this.armored);
-    const lp = this.group.worldToLocal(point.clone()), back = local.clone().negate();
+    const back = dir.clone().negate(), floor = this.floorY();
     const n = Math.round((crit ? 10 : 6) * Math.min(1.6, 0.6 + s));
     for (let i = 0; i < n; i++) {
       const col = metal ? (Math.random() < 0.5 ? 0xffd27a : 0xfff4d0) : zone === "head" ? (Math.random() < 0.6 ? new THREE.Color(this.look?.suit ?? 0xd2702e).getHex() : 0xf0e6d8) : (Math.random() < 0.5 ? 0xb8b0a4 : new THREE.Color(this.look?.suit ?? 0xd2702e).getHex());
-      const m = new THREE.Mesh(BIT_GEO, new THREE.MeshBasicMaterial({ color: col, transparent: true }));
-      m.position.copy(lp); m.scale.setScalar(metal ? 0.7 : zone === "head" ? 1.6 : 1.1);
       const v = back.clone().multiplyScalar(metal ? 2.5 : 1.4).add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * (metal ? 2 : 1.6), (Math.random() - 0.5) * 2));
-      this.group.add(m); this.fxBits.push({ m, v, t: metal ? 0.22 : 0.5 + Math.random() * 0.3, g: !metal });
+      gore.bit(point, v, col, { glow: metal, g: !metal, floor, life: metal ? 0.22 : 0.5 + Math.random() * 0.3, size: metal ? 0.7 : zone === "head" ? 1.6 : 1.1 });
     }
     // Marca de impacto: pegada a la pieza más cercana (se mueve con ella), máximo 14
     if (this.alive) {
@@ -242,62 +236,193 @@ export class Dummy {
   readonly bar: HTMLDivElement;
   private clip!: THREE.Plane; private scan!: THREE.Mesh; private top = 2.4;
   /** Reacciones visibles: brasas (fuego), chispas azules (eléctrico) y empuje (explosivo). */
-  private fxBits: { m: THREE.Object3D; v: THREE.Vector3; t: number; g?: boolean; spin?: THREE.Vector3 }[] = [];
   /** Piezas arrancadas (se restauran al reaparecer). */
   private severed: THREE.Object3D[] = [];
-  /**
-   * Desmembramiento pixelado: la pieza alcanzada (cabeza o extremidad) desaparece y estalla en cubitos de su color
-   * que caen al suelo. Para impactos de daño muy alto (francotirador, revólver, escopeta…). Con los humanoides de
-   * GLB la pieza que se desprende es el nodo del segmento entero (y sus `pieza_*`, como el casco del muñeco).
-   */
-  dismember(zone: Zone, at: THREE.Vector3) {
-    const cands = this.hitboxes.filter((m) => m.userData.zone === zone && m.visible);
-    if (!cands.length || this.kind.boss) return;
-    const wp = new THREE.Vector3();
-    const hit = cands.reduce((a, b) => (a.getWorldPosition(wp).distanceTo(at) <= b.getWorldPosition(new THREE.Vector3()).distanceTo(at) ? a : b));
+  /** Vida máxima total (todas las capas). */
+  get maxHp() { return this.layers.reduce((a, l) => a + l.max, 0); }
+  /** Robot (chatarra y chispas en vez de cubitos de colores). */
+  get mech() { return !!this.kind.shape && this.kind.shape !== "humanoid"; }
+  /** Sin ragdoll (se deshizo entero o el corte se llevó el torso): cae con la animación de siempre. */
+  noRagdoll = false;
+  /** Deshacer los cortes al reaparecer (blancos de práctica). */
+  private cutUndo: (() => void)[] = [];
+  /** Suelo bajo el muñeco (para los trozos sin física). */
+  private floorY() { return this.group.getWorldPosition(new THREE.Vector3()).y - this.flyY; }
+  /** Nodo de segmento (GLB) al que pertenece una pieza, o la propia pieza. */
+  private segOf(hit: THREE.Object3D) {
     let piece: THREE.Object3D = hit;
     // (la pieza del GLB es el nodo del segmento: el más alto antes del torso —los hombros cuelgan de `mov_torso`—;
     //  los robots, cuyas piezas no son nodos de segmento, se quedan como estaban)
     if (this.model) for (let p = hit.parent; p && p !== this.body; p = p.parent) if (/^mov_(cabeza|brazo|antebrazo|muslo|espinilla)(_|$)/.test(p.name) || p.name === "pelvis") piece = p;
-    piece.traverse((o) => { o.visible = false; this.severed.push(o); });
-    // (y lo que lleva encima: casco o visor sobre la cabeza)
-    if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
+    return piece;
+  }
+  /**
+   * Desmembramiento pixelado: la pieza alcanzada (cabeza o extremidad) se desprende entera y estalla en cubitos de su
+   * color. Para impactos de daño muy alto (francotirador, revólver, escopeta…). Con los humanoides de GLB la pieza que
+   * se desprende es el nodo del segmento entero (y sus `pieza_*`, como el casco del muñeco).
+   */
+  dismember(zone: Zone, at: THREE.Vector3, power = 1) {
+    const cands = this.hitboxes.filter((m) => m.userData.zone === zone && m.visible);
+    if (!cands.length || this.kind.boss) return;
+    const wp = new THREE.Vector3();
+    const hit = cands.reduce((a, b) => (a.getWorldPosition(wp).distanceTo(at) <= b.getWorldPosition(new THREE.Vector3()).distanceTo(at) ? a : b));
+    this.sever(hit, at, power);
+  }
+  /** Varias piezas a la vez (explosiones, escopeta a quemarropa): las `n` más cercanas a `at`, distintas. */
+  blowApart(at: THREE.Vector3, n: number, power = 1.3) {
+    if (this.kind.boss) return 0;
+    const seen = new Set<THREE.Object3D>(), list: { h: THREE.Mesh; d: number }[] = [];
+    for (const h of this.hitboxes) {
+      if (!h.visible || (h.userData.zone !== "limb" && h.userData.zone !== "head")) continue;
+      const s = this.segOf(h); if (seen.has(s)) continue; seen.add(s);
+      list.push({ h, d: h.getWorldPosition(new THREE.Vector3()).distanceTo(at) + Math.random() * 0.4 });
+    }
+    list.sort((a, b) => a.d - b.d);
+    let k = 0;
+    for (const { h } of list.slice(0, n)) if (h.visible) { this.sever(h, at, power); k++; }
+    return k;
+  }
+  private sever(hit: THREE.Mesh, at: THREE.Vector3, power: number) {
+    const zone = hit.userData.zone as Zone, mech = this.mech, floor = this.floorY();
+    const piece = this.segOf(hit);
     const color = (hit.userData.debris as number | undefined) ?? ((hit.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex(); // (fundidas: color del traje)
-    const c = this.group.worldToLocal(hit.getWorldPosition(new THREE.Vector3()));
-    // La pieza arrancada sale volando entera (girando, con gravedad) en la dirección del impacto
-    const away = this.group.worldToLocal(at.clone()).sub(c).negate().setY(0).normalize();
+    // Muñón: un ancla en el padre de la pieza, donde se unía (gotea mientras el cuerpo cae o vuela con el ragdoll)
+    const joint = piece.getWorldPosition(new THREE.Vector3());
+    const holder = piece === hit ? this.body : (piece.parent ?? this.body);
+    const anchor = new THREE.Object3D(); holder.add(anchor); anchor.position.copy(holder.worldToLocal(joint.clone()));
+    const c = hit.getWorldPosition(new THREE.Vector3());
+    // La pieza arrancada sale volando entera (girando) en la dirección del impacto
+    const away = c.clone().sub(at).setY(0); if (away.lengthSq() < 1e-4) away.set(Math.random() - 0.5, 0, Math.random() - 0.5); away.normalize();
     let chunk: THREE.Object3D;
     if (piece === hit) {
-      const one = new THREE.Mesh(hit.geometry, (hit.material as THREE.Material).clone()); (one.material as THREE.Material).transparent = true;
-      hit.getWorldScale(one.scale); one.scale.divide(this.group.getWorldScale(new THREE.Vector3())); one.position.copy(c); this.group.add(one); chunk = one;
+      const one = new THREE.Mesh(hit.geometry, (hit.material as THREE.Material).clone());
+      hit.matrixWorld.decompose(one.position, one.quaternion, one.scale); chunk = one; this.group.parent?.add(one);
     } else {
-      // (nodo del GLB entero: arranca donde estaba y en su escala, y gira sobre su pivote. Se clona sin el `userData`
-      //  de las mallas —apunta al muñeco y forma un ciclo— y con materiales propios para poder fundirlos)
+      // (nodo del GLB entero: arranca donde estaba y en su escala. Se clona sin el `userData` de las mallas —apunta al
+      //  muñeco y forma un ciclo— y con materiales propios para poder fundirlos)
       const saved: [THREE.Object3D, Record<string, unknown>][] = [];
       piece.traverse((o) => { saved.push([o, o.userData]); o.userData = {}; });
       chunk = piece.clone(true);
       for (const [o, ud] of saved) o.userData = ud;
-      chunk.traverse((o) => {
-        o.userData = {};
-        const m = o as THREE.Mesh; if (!m.isMesh) return;
-        const cm = (m.material as THREE.Material).clone(); cm.transparent = true; m.material = cm;
+      chunk.traverse((o) => { o.userData = {}; const m = o as THREE.Mesh; if (m.isMesh) m.material = (m.material as THREE.Material).clone(); });
+      piece.parent!.add(chunk);
+    }
+    piece.traverse((o) => { o.visible = false; this.severed.push(o); });
+    // (y lo que lleva encima: casco o visor sobre la cabeza)
+    if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
+    const sp = (3 + Math.random() * 2.5) * power;
+    gore.chunk(chunk, away.multiplyScalar(sp).add(new THREE.Vector3(0, (3 + Math.random() * 2) * Math.min(1.4, power), 0)),
+      new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16), floor);
+    gore.stump(anchor, color, mech ? 1.6 : 3, mech);
+    gore.burst(c, color, zone === "head" ? 60 : 44, floor, mech, Math.min(1.5, power));
+  }
+  /**
+   * Se deshace entero en píxeles (explosión a bocajarro, súper): todas sus piezas visibles estallan a la vez, sin
+   * ragdoll. Reparte los cubitos por el volumen de cada pieza.
+   */
+  derezz(at: THREE.Vector3, power = 1.5) {
+    if (this.kind.boss) return;
+    const mech = this.mech, floor = this.floorY(), box = new THREE.Box3();
+    const meshes: THREE.Mesh[] = [];
+    this.body.updateMatrixWorld(true);
+    this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible && (m.material as THREE.Material).clippingPlanes?.includes(this.clip)) meshes.push(m); });
+    for (const m of meshes) {
+      box.setFromObject(m, false);
+      const color = (m.userData.debris as number | undefined) ?? ((m.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex();
+      const n = Math.max(4, Math.min(40, Math.round(box.getSize(new THREE.Vector3()).length() * 30)));
+      const out = box.getCenter(new THREE.Vector3()).sub(at).setY(0.3).normalize().multiplyScalar(2.5 * power);
+      for (let i = 0; i < n; i++) {
+        const p = new THREE.Vector3(box.min.x + Math.random() * (box.max.x - box.min.x), box.min.y + Math.random() * (box.max.y - box.min.y), box.min.z + Math.random() * (box.max.z - box.min.z));
+        const big = Math.random() < 0.3;
+        gore.bit(p, out.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3.5, (Math.random() - 0.5) * 4)), mech ? [0x5a5f66, 0x8a8f96, color][i % 3] : Math.random() < 0.8 ? color : 0x9fe8ee,
+          { floor, life: 1.6 + Math.random() * 1.6, size: big ? 2.8 : 1.5, spin: big ? 9 : 0, stain: !mech && Math.random() < 0.35, shape: mech && big ? [3, 0.5, 2] : undefined });
+      }
+      m.visible = false; this.severed.push(m);
+    }
+    gore.burst(at, mech ? 0x8a8f96 : 0x9fe8ee, 30, floor, mech, power);
+    this.noRagdoll = true;
+  }
+  /**
+   * Corte limpio por un plano (cuerpo a cuerpo, discos, láser…): mata y parte el cuerpo en dos. La mitad del lado de
+   * `normal` sale despedida con `push` (m/s) y la otra se queda y cae (con ragdoll si conserva el torso). Sin geometría
+   * nueva: cada mitad usa sus propias copias de material con un plano de recorte que la sigue, y la cara del corte es
+   * el interior de la malla dibujado en luz cian (caras traseras), así parece maciza. Devuelve si cortó algo.
+   */
+  slice(origin: THREE.Vector3, normal: THREE.Vector3, push: THREE.Vector3) {
+    if (this.kind.boss || this.gone || (!this.alive && this.ragdolled)) return false;
+    const n = normal.clone().normalize();
+    const keepLow = new THREE.Plane().setFromNormalAndCoplanarPoint(n.clone().negate(), origin);
+    const keepUp = new THREE.Plane().setFromNormalAndCoplanarPoint(n, origin);
+    this.body.updateMatrixWorld(true);
+    const ups: THREE.Mesh[] = [], cuts: THREE.Mesh[] = [];
+    this.body.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible || !(m.material as THREE.Material).clippingPlanes?.includes(this.clip)) return;
+      for (let p: THREE.Object3D | null = m; p && p !== this.body; p = p.parent) if (!p.visible) return;
+      const s = sideOf(m, keepUp); if (s === 1) ups.push(m); else if (s === 0) cuts.push(m);
+    });
+    if (!ups.length && !cuts.length) return false;
+    if (this.alive) this.damage(1e9, null, false, origin);
+    if (!this.alive && this.deadT === 0) { this.deathTilt = 0.01; }
+    const mech = this.mech, floor = this.floorY();
+    const CAP = mech ? 0xffc070 : 0xbff8ff;
+    // Mitad que sale despedida: copias de las mallas en su pose actual dentro de un grupo
+    const half = new THREE.Group(); this.group.parent?.add(half);
+    const capFor = (m: THREE.Mesh, planes: THREE.Plane[]) => {
+      const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CAP, side: THREE.BackSide, clippingPlanes: planes }));
+      cap.renderOrder = m.renderOrder; return cap;
+    };
+    const upPlane = keepUp.clone(), never = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6);
+    const pts: THREE.Vector3[] = [];
+    for (const m of [...ups, ...cuts]) {
+      const cut = cuts.includes(m);
+      const mat = ([] as THREE.Material[]).concat(m.material).map((x) => { const c = x.clone(); c.clippingPlanes = [cut ? upPlane : never]; return c; });
+      const copy = new THREE.Mesh(m.geometry, mat.length === 1 ? mat[0] : mat);
+      m.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale); half.add(copy);
+      if (cut) copy.add(capFor(m, [upPlane]));
+      const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      const b = g.boundingBox!;
+      for (let i = 0; i < 8; i++) {
+        const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld);
+        const d = keepUp.distanceToPoint(p); if (d < 0) p.addScaledVector(n, -d); pts.push(p);
+      }
+    }
+    for (const m of ups) { m.visible = false; this.severed.push(m); }
+    // Mitad que se queda: recortada por el otro lado, con su plano pegado a cada malla (el ragdoll las mueve por separado)
+    for (const m of cuts) {
+      const orig = m.material, planeW = keepLow.clone();
+      m.material = ([] as THREE.Material[]).concat(orig).map((x) => { const c = x.clone(); c.clippingPlanes = [this.clip, planeW]; return c; }) as unknown as THREE.Material;
+      if ((m.material as unknown as THREE.Material[]).length === 1) m.material = (m.material as unknown as THREE.Material[])[0];
+      const cap = capFor(m, [this.clip, planeW]); m.add(cap);
+      gore.follow(m, planeW);
+      this.cutUndo.push(() => { m.material = orig; cap.removeFromParent(); });
+    }
+    // ¿Se ha llevado el torso? (lo que queda son piernas sueltas: sin ragdoll, cae con la animación)
+    if (this.model?.humanoid) {
+      let torsoLeft = false;
+      this.body.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || !(m.material as THREE.Material).clippingPlanes) return;
+        for (let p: THREE.Object3D | null = m.parent; p && p !== this.body; p = p.parent) if (/^mov_(cabeza|brazo|antebrazo|muslo|espinilla)(_|$)/.test(p.name)) return;
+        torsoLeft = true;
       });
-      piece.parent!.add(chunk); this.group.attach(chunk);
+      if (!torsoLeft) this.noRagdoll = true;
     }
-    this.fxBits.push({ m: chunk, g: true, t: 2.2, v: away.multiplyScalar(3 + Math.random() * 2).add(new THREE.Vector3(0, 3.5 + Math.random() * 2, 0)), spin: new THREE.Vector3((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18) });
-    // Muñón de datos: un brillo cian donde estaba la pieza, y un fogonazo de cuadrados luminosos
-    const stump = new THREE.Mesh(new THREE.SphereGeometry(zone === "head" ? 0.08 : 0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9fe8ee, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    stump.position.copy(c); this.group.add(stump); this.fxBits.push({ m: stump, v: new THREE.Vector3(), t: 1.0 });
-    for (let i = 0; i < 18; i++) { const g = new THREE.Mesh(BIT_GEO, new THREE.MeshBasicMaterial({ color: 0xbff8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); g.scale.setScalar(2.2); g.position.copy(c); this.group.add(g); this.fxBits.push({ m: g, t: 0.35 + Math.random() * 0.3, v: new THREE.Vector3((Math.random() - 0.5) * 7, (Math.random() - 0.2) * 6, (Math.random() - 0.5) * 7) }); }
-    const n = zone === "head" ? 60 : 44;
-    for (let i = 0; i < n; i++) {
-      const big = Math.random() < 0.35;
-      const m = new THREE.Mesh(BIT_GEO, new THREE.MeshBasicMaterial({ color: Math.random() < 0.75 ? color : i % 2 ? 0x2c3036 : 0x9fe8ee, transparent: true }));
-      m.scale.setScalar(big ? 2.6 : 1.4);
-      m.position.copy(c).add(new THREE.Vector3((Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.15));
-      this.group.add(m);
-      this.fxBits.push({ m, g: true, t: 1.8 + Math.random() * 1.0, v: new THREE.Vector3((Math.random() - 0.5) * 4.5, 1.5 + Math.random() * 4, (Math.random() - 0.5) * 4.5), spin: big ? new THREE.Vector3(Math.random() * 10, Math.random() * 10, 0) : undefined });
+    this.group.updateMatrixWorld(true);
+    gore.follow(half, upPlane);
+    const box = new THREE.Box3().setFromPoints(pts);
+    gore.chunk(half, push.clone().addScaledVector(n, 1.2), new THREE.Vector3().crossVectors(n, push).setLength(3 + Math.random() * 3), floor, 7, box);
+    // Chispazo a lo largo del corte: píxeles de luz que saltan de la línea, y trozos del color de cada pieza
+    const center = box.getCenter(new THREE.Vector3()); keepUp.projectPoint(center, center);
+    const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
+    const t2 = new THREE.Vector3().crossVectors(n, t1);
+    const span = Math.max(0.25, box.getSize(new THREE.Vector3()).length() * 0.35);
+    for (let i = 0; i < 46; i++) {
+      const p = center.clone().addScaledVector(t1, (Math.random() - 0.5) * 2 * span).addScaledVector(t2, (Math.random() - 0.5) * 0.5 * span);
+      gore.bit(p, t1.clone().multiplyScalar((Math.random() - 0.5) * 3).addScaledVector(n, (Math.random() - 0.3) * 2.5).add(new THREE.Vector3(0, Math.random() * 1.5, 0)), i % 3 ? CAP : 0xffffff, { glow: true, g: mech, floor, life: 0.25 + Math.random() * 0.35, size: 1.8 });
     }
+    const col = cuts[0] ? ((cuts[0].userData.debris as number | undefined) ?? ((cuts[0].material as THREE.MeshStandardMaterial).color?.getHex() ?? 0xd2702e)) : 0xd2702e;
+    gore.burst(center, col, 36, floor, mech, 0.9);
+    return true;
   }
   private emitT = 0; private pushV = new THREE.Vector3(); private pushOff = new THREE.Vector3();
   /** Empuje corto (onda de choque). */
@@ -326,7 +451,7 @@ export class Dummy {
   ragdolled = false;
   /** Partes visuales para el ragdoll (todos los humanoides: con piernas articuladas o las piezas fijas de peana). */
   ragdollParts() {
-    if (this.kind.shape) return null;
+    if (this.kind.shape || this.noRagdoll) return null;
     const sev = new Set(this.severed);
     const push = () => new THREE.Vector3(this.deathDir.x, 0, this.deathDir.y).applyQuaternion(this.group.quaternion).multiplyScalar(this.deathV.length());
     // (encargo 72: humanide de GLB — cada segmento del ragdoll es su nodo `mov_*`; codos y rodillas doblan en el
@@ -388,7 +513,7 @@ export class Dummy {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       const src = m.material as THREE.Material;
       if (!cache.has(src)) {
-        const c = src.clone() as THREE.MeshStandardMaterial; c.clippingPlanes = [this.clip]; cache.set(src, c);
+        const c = src.clone() as THREE.MeshStandardMaterial; c.clippingPlanes = [this.clip]; cache.set(src, c); gore.warm(c);
         // Colores de la variante (traje, piezas oscuras y chaleco)
         if (this.look) { if (src === skin) c.color.set(this.look.suit); else if (src === skinDark) c.color.set(this.look.dark); else if (src === vest) c.color.set(this.look.vest); }
         // Humanoides de GLB (encargo 72): paleta de las ranuras `mat_*` por tipo
@@ -574,7 +699,7 @@ export class Dummy {
     let mat: VertexPbrMaterial | null = null;
     for (const ms of groups.values()) {
       if (ms.length < 2) continue;
-      mat ??= Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] });
+      if (!mat) { mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] }); gore.warm(mat); }
       const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
       const f = mergeByVertexPbr(ms, mat); if (!f) continue;
       const gone = new Set<THREE.Object3D>(ms);
@@ -665,7 +790,7 @@ export class Dummy {
       if (!mesh.userData.noHit) { mesh.userData = { dummy: this, zone: mesh.userData.zone ?? "body" }; this.hitboxes.push(mesh); }
       if (!late) return;
       const src = mesh.material as THREE.Material;
-      if (!cache.has(src)) { const c = src.clone() as THREE.MeshStandardMaterial; c.clippingPlanes = [this.clip]; this.tintMaterial(c); cache.set(src, c); }
+      if (!cache.has(src)) { const c = src.clone() as THREE.MeshStandardMaterial; c.clippingPlanes = [this.clip]; this.tintMaterial(c); cache.set(src, c); gore.warm(c); }
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
@@ -1287,16 +1412,9 @@ export class Dummy {
     if (this.alive && (this.burnT > 0 || this.stunT > 0) && this.emitT <= 0) {
       this.emitT = 0.05;
       const fire = this.burnT > 0;
-      const m = new THREE.Mesh(BIT_GEO, new THREE.MeshBasicMaterial({ color: fire ? (Math.random() < 0.5 ? 0xff8a2a : 0xffc04a) : 0x9fe0ff, transparent: true }));
       const sc = this.kind.scale ?? 1;
-      m.position.set((Math.random() - 0.5) * 0.45 * sc, (0.7 + Math.random() * 1.3) * sc, (Math.random() - 0.5) * 0.3 * sc);
-      this.group.add(m); this.fxBits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, fire ? 0.9 + Math.random() * 0.6 : (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.4), t: fire ? 0.7 : 0.18 });
-    }
-    for (let i = this.fxBits.length - 1; i >= 0; i--) {
-      const b = this.fxBits[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); fade(b.m, Math.min(1, b.t * 3));
-      if (b.spin) { b.m.rotation.x += b.spin.x * dt; b.m.rotation.y += b.spin.y * dt; b.m.rotation.z += b.spin.z * dt; if (b.m.position.y <= 0.03) b.spin.multiplyScalar(0.9); }
-      if (b.g) { b.v.y -= 9.8 * dt; if (b.m.position.y < 0.02) { b.m.position.y = 0.02; b.v.y *= -0.3; b.v.x *= 0.6; b.v.z *= 0.6; } }
-      if (b.t <= 0) { this.group.remove(b.m); this.fxBits.splice(i, 1); }
+      const p = this.group.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.45 * sc, (0.7 + Math.random() * 1.3) * sc, (Math.random() - 0.5) * 0.3 * sc));
+      gore.bit(p, new THREE.Vector3((Math.random() - 0.5) * 0.4, fire ? 0.9 + Math.random() * 0.6 : (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.4), fire ? (Math.random() < 0.5 ? 0xff8a2a : 0xffc04a) : 0x9fe0ff, { glow: true, g: false, life: fire ? 0.7 : 0.18 });
     }
     // Empuje: muelle amortiguado que devuelve el cuerpo a su sitio
     this.pushOff.addScaledVector(this.pushV, dt); this.pushV.multiplyScalar(Math.max(0, 1 - dt * 6)); this.pushOff.multiplyScalar(Math.max(0, 1 - dt * 3));
@@ -1334,7 +1452,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; }
+      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
