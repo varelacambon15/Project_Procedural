@@ -31,7 +31,11 @@ interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue:
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
   /** Jefe final de la campaña: el núcleo (muñeco) y su pelea (fases y ataques). */
-  core?: Dummy; coreFight?: CoreBossFight }
+  core?: Dummy; coreFight?: CoreBossFight;
+  /** Enemigos de esta sala (para saber si está limpia sin contar los de las demás). */
+  mobs: Dummy[];
+  /** Sala ya poblada al generar el nivel (04/12): sin barreras ni oleadas; sus enemigos esperan a que entres. */
+  pre?: boolean }
 
 const PALETTES = [
   // (más oscuras y con neón, como las salas de las referencias de Coded Arms)
@@ -108,7 +112,42 @@ export class Raid {
 
   get fights() { return this.states.filter((s) => s.room.kind === "fight" || s.room.kind === "boss").length; }
   get cleared() { return this.fightsDone; }
-  get enemiesLeft() { return this.current && this.current.started && !this.current.cleared ? this.current.queue.length + this.hooks.mobs.living : 0; }
+  get enemiesLeft() { return this.current && this.current.started && !this.current.cleared ? this.current.queue.length + this.roomLiving(this.current) : 0; }
+  /** Vivos de una sala (sus enemigos, generadores y núcleo), sin contar los que esperan en otras. */
+  private roomLiving(st: RoomState): number { return st.mobs.filter((d) => d.alive).length; }
+  /** ¿Sala que se cierra y genera sus enemigos al entrar? Jefes, contrarreloj y oleadas, y los objetivos de aguantar. */
+  private lockdown(st: RoomState): boolean {
+    const r = st.room, o = st.obj;
+    if (r.kind === "boss" || r.goal !== "purge" || r.enemies.includes("core") || r.enemies.includes("warden")) return true;
+    return !!o && (o.type === "survive" || o.type === "hack" || o.type === "destroy" || o.type === "boss");
+  }
+  private populated = false;
+  private sleepers = new Map<Dummy, { st: RoomState; chase: NonNullable<Dummy["chase"]> }>();
+  /**
+   * 04/12 («que los enemigos se generen al generar el nivel»): las salas normales nacen pobladas. Sus enemigos esperan
+   * quietos hasta que entras, les das o te acercas (y entonces despierta toda la sala), y no salen de ella: su objetivo
+   * se recorta a la planta de la sala (no hay barreras y atravesarían paredes al perseguirte).
+   */
+  private populate(player: THREE.Vector3) {
+    this.populated = true;
+    for (const st of this.states) {
+      if (st.cleared || st.started || !st.room.enemies.length || this.lockdown(st)) continue;
+      st.pre = true;
+      for (const k of st.room.enemies) {
+        const d = this.spawnIn(st, player, k), c = d.chase; if (!c) continue;
+        const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
+        c.target = () => { const p = base(); return new THREE.Vector3(THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx), p.y, THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz)); };
+        this.sleepers.set(d, { st, chase: c }); d.chase = null;
+      }
+    }
+  }
+  private wake(player: THREE.Vector3, here: RoomState | null) {
+    for (const [d, s] of this.sleepers) {
+      if (!d.alive) { this.sleepers.delete(d); continue; }
+      if (here === s.st || d.layers.some((l) => l.value < l.max) || d.group.position.distanceTo(player) < 8)
+        for (const [e, t] of this.sleepers) if (t.st === s.st) { e.chase = t.chase; this.sleepers.delete(e); }
+    }
+  }
   /** Segundos que quedan del contrarreloj de la sala actual (null si no lo hay). */
   get timeLeft() { const c = this.current; return c && c.started && !c.cleared && c.room.goal === "timed" ? Math.max(0, c.room.limit - c.t) : null; }
   /** Sala de nodo (startNode, SHAFT//): despejada y, si tiene cofre, abierto. */
@@ -166,6 +205,7 @@ export class Raid {
 
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
+    this.populated = false; this.sleepers.clear();
     this.hooks.mobs.stop();
     for (const st of this.states) st.coreFight?.dispose();
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
@@ -266,14 +306,14 @@ export class Raid {
       if (run.hackTick(dt, inside)) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.hack"); return false; }
       // Refuerzos mientras dura: siempre hay presión en la zona
       st.reinforceT = (st.reinforceT ?? 3) - dt;
-      if (st.reinforceT <= 0 && this.hooks.mobs.living < 4 + this.opt.difficulty * 2) { st.reinforceT = 4; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
+      if (st.reinforceT <= 0 && this.roomLiving(st) < 4 + this.opt.difficulty * 2) { st.reinforceT = 4; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
       return true;
     }
     if (o.type === "destroy" && st.pylons) {
       for (const p of st.pylons) if (!p.alive && !p.group.userData.counted) { p.group.userData.counted = true; if (run.destroyedOne()) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.destroy"); } }
       if (run.current?.type === "destroy") {
         st.reinforceT = (st.reinforceT ?? 6) - dt;
-        if (st.reinforceT <= 0 && this.hooks.mobs.living - st.pylons.filter((p) => p.alive).length < 3 + this.opt.difficulty) { st.reinforceT = 6; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
+        if (st.reinforceT <= 0 && this.roomLiving(st) - st.pylons.filter((p) => p.alive).length < 3 + this.opt.difficulty) { st.reinforceT = 6; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
       }
     }
     // Objetivo prioritario: en cuanto cae, la sala se abre (el resto sigue peleando)
@@ -447,7 +487,7 @@ export class Raid {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
-      const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0 };
+      const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
       if (room.kind === "boss") { const m = new THREE.Mesh(new THREE.RingGeometry(6, 6.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.6 })); m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
       this.states.push(st);
@@ -580,6 +620,8 @@ export class Raid {
       s.chest.userData.open = true; s.chest.getObjectByName("lid")!.rotation.x = -1.2; s.chest.getObjectByName("lid")!.position.z = -0.3; this.hooks.onChest(s.chest.position.clone().setY(1));
     }
     if (this.campaign) this.campaignWorld(dt, player);
+    if (!this.populated && !this.holdBegin) this.populate(player);
+    if (this.sleepers.size) this.wake(player, here);
     if (!st || st.cleared) return;
     if (!st.started && here === st && !this.holdBegin) this.begin(st, player);
     if (!st.started) return;
@@ -589,7 +631,7 @@ export class Raid {
     if (st.coreFight) st.coreFight.update(dt);
     else if (st.room.kind === "boss" || st.room.enemies.includes("warden")) this.bossPhases(st, player);
     if (this.campaign && this.campaignTick(st, dt, player)) return;
-    if (!st.queue.length && this.hooks.mobs.living === 0) {
+    if (!st.queue.length && this.roomLiving(st) === 0) {
       // Campaña, sobrevivir: cada oleada superada cuenta; la siguiente llega tras un respiro
       if (st.more?.length) { this.campaign?.waveDone(); st.queue = st.more.shift()!; st.spawnT = 2.5; this.hooks.announce("cp.nextWave", { n: (this.campaign?.waves ?? 0) + 1 }); return; }
       // Dos oleadas: al acabar la primera, respiro corto y llega la segunda
@@ -613,12 +655,12 @@ export class Raid {
   }
 
   private begin(st: RoomState, player: THREE.Vector3) {
-    st.started = true; st.queue = [...st.room.enemies]; st.spawnT = 0.6; st.t = 0;
+    st.started = true; st.queue = st.pre ? [] : [...st.room.enemies]; st.spawnT = 0.6; st.t = 0;
     // Jefe final de la campaña «El Núcleo»: aparece en el centro de la sala y monta su pelea (fases en coreboss.ts)
     if (st.room.enemies.includes("core")) {
       st.queue = st.queue.filter((k) => k !== "core");
       const r = st.room, O = RAID_ORIGIN, at = new THREE.Vector3(O.x + r.cx, 0, O.z + r.cz);
-      const core = this.hooks.mobs.spawnAt("core", at);
+      const core = this.hooks.mobs.spawnAt("core", at); st.mobs.push(core);
       // Vida del núcleo según la dificultad del nivel (1 + 0,15 × dificultad): solo él lleva este ajuste
       const hp = Math.round(core.layers[0].max * (1 + 0.15 * this.opt.difficulty));
       core.layers[0].max = core.layers[0].value = hp;
@@ -627,7 +669,7 @@ export class Raid {
         player: () => this.playerPos,
         hit: (dmg, kind) => this.hooks.mobs.hitPlayer(dmg, kind),
         spawnModule: (hp) => {
-          const m = this.hooks.mobs.spawnAt("coremod", at);
+          const m = this.hooks.mobs.spawnAt("coremod", at); st.mobs.push(m);
           m.chase = null; m.layers[0].max = m.layers[0].value = hp;
           return m;
         },
@@ -653,17 +695,18 @@ export class Raid {
         const r = st.room, n = o.count ?? 3;
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2 + 0.4, rr = Math.min(r.w, r.d) * 0.3, p = new THREE.Vector3(RAID_ORIGIN.x + r.cx + Math.cos(a) * rr, 0, RAID_ORIGIN.z + r.cz + Math.sin(a) * rr); p.y = this.floorAt(p.x, p.z, 1.3);
-          const d = this.hooks.mobs.spawnAt("pylon", p); d.chase = null; d.layers[0].max = d.layers[0].value = o.hp ?? 900; st.pylons.push(d);
+          const d = this.hooks.mobs.spawnAt("pylon", p); st.mobs.push(d); d.chase = null; d.layers[0].max = d.layers[0].value = o.hp ?? 900; st.pylons.push(d);
         }
       }
       if (o.type === "eliminate") {
-        st.target = this.hooks.mobs.list.find((d) => d.kind.key === (o.target ?? "commander"));
+        st.target = (st.pre ? st.mobs.filter((d) => d.alive) : this.hooks.mobs.list).find((d) => d.kind.key === (o.target ?? "commander"));
         // (marcador: rombo rojo que flota sobre él y se ve a través de las paredes)
         if (st.target) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xff3a2a, depthTest: false, transparent: true, opacity: 0.9 })); m.renderOrder = 10; m.position.y = (st.target.kind.top ?? 2.4) * (st.target.kind.scale ?? 1) + 0.6; m.userData.mark = true; st.target.group.add(m); }
       }
       this.hooks.announce(`cp.goal.${o.type}`, { s: o.hold ?? 0, n: o.count ?? 0, w: o.waves ?? 0 });
     } else if (st.room.kind === "boss") this.hooks.announce(st.room.enemies.includes("core") ? "core.goal" : "rd.goal.boss");
-    else this.hooks.announce(`rd.goal.${g}`, { s: st.room.limit });
+    else if (!st.pre) this.hooks.announce(`rd.goal.${g}`, { s: st.room.limit });
+    if (st.pre) return; // (ya poblada: ni barreras ni refuerzos)
     // Barreras de energía en las puertas (no se sale hasta acabar)
     const r = st.room, O = RAID_ORIGIN, mat = new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     for (const s of doorsOf(this.map!, r)) {
@@ -678,7 +721,7 @@ export class Raid {
   }
 
   /** Aparece un enemigo dentro de la sala, lejos del jugador y fuera de las coberturas. */
-  private spawnIn(st: RoomState, player: THREE.Vector3, kind: string) {
+  private spawnIn(st: RoomState, player: THREE.Vector3, kind: string): Dummy {
     const r = st.room, rnd = rng((Math.random() * 1e9) | 0);
     let best = new THREE.Vector3(), bestD = -1;
     for (let i = 0; i < 12; i++) {
@@ -692,7 +735,7 @@ export class Raid {
       const tops = r.covers.filter((c) => isSurface(c) && c.kind !== "step" && topOf(c) >= 2);
       if (tops.length) { const c = tops[Math.floor(rnd() * tops.length)]; best.set(RAID_ORIGIN.x + c.x + (rnd() - 0.5) * Math.max(0, c.w - 1.2), topOf(c), RAID_ORIGIN.z + c.z + (rnd() - 0.5) * Math.max(0, c.d - 1.2)); }
     } else best.y = this.floorAt(best.x, best.z, 0.5);
-    this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best);
+    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d); return d;
   }
 
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
