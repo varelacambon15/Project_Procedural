@@ -551,12 +551,26 @@ export class WeaponAssembler {
       }
       // Detalles añadidos: raíl superior y accesorio real del pack modular bajo el guardamanos
       if (tw2.rail) {
-        const [x0, x1, y] = tw2.rail; const L = x1 - x0;
+        const [x0, x1r, y] = tw2.rail;
+        // (auditoría 4c, 04/12: el raíl va a la altura del lomo del cajón de punta a punta y, sobre un frente prestado
+        //  más bajo, quedaba en el aire hasta 2,8 cm: se recorta al tramo que apoya de verdad —superficie a ±4 mm— y,
+        //  si al recortarlo queda en menos de 5 cm, no se pone)
+        group.updateMatrixWorld(true);
+        const sol: THREE.Object3D[] = parts.filter((p) => !["magazine", "muzzle", "scope", "accessory", "device", "charging"].includes(p.role)).map((p) => p.object);
+        const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+        const surf = (x: number) => { let top = -Infinity; for (const z of [0, -0.006, 0.006]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        // (solo corta donde el raíl queda en el aire —superficie más de 4 mm por debajo— dos muestras seguidas: una
+        //  ventana de expulsión no lo corta; donde la superficie queda por encima, el raíl no se ve y se deja)
+        let x1 = x0, miss = 0;
+        for (let x = x0 + 0.005; x <= x1r; x += 0.01) { if (surf(x) < y - 0.004) { if (++miss >= 2) break; } else { miss = 0; x1 = Math.min(x1r, x + 0.005); } }
+        const L = x1 - x0;
+        if (x1 >= x1r - 0.006 || L >= 0.05) { // (un raíl que no se ha recortado se queda aunque sea corto)
         const rail = new THREE.Group();
         const baseM = new THREE.Mesh(new THREE.BoxGeometry(L, 0.007, 0.021), new THREE.MeshStandardMaterial({ name: "rail" })); baseM.position.set(L / 2, 0.0035, 0); rail.add(baseM);
         for (let x = 0.004; x < L - 0.003; x += 0.01) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.004, 0.021), new THREE.MeshStandardMaterial({ name: "rail" })); t.position.set(x + 0.0025, 0.009, 0); rail.add(t); }
         rail.position.set(x0, y - 0.001, 0);
         add(rail, "scope", { id: "rail", label: "Rail", pack: "proc" } as AssetEntry, [0, 0.8, 0]);
+        }
       }
       if (tw2.device) {
         const kp = this.gen.kit.byId.get(tw2.device.id);
@@ -616,6 +630,16 @@ export class WeaponAssembler {
         return d > 0 ? [ironSet.riser.min, Math.min(0.1, ironSet.riser.min + d)] : [Math.min(0.1, ironSet.riser.min - d), ironSet.riser.min];
       })();
       let [ar, af] = risers(railTop, railFront);
+      // Punto de mira sobre lo que haya de verdad (auditoría 4c, 04/12): el ancla raíl_frontal es la del frente original
+      // del cajón; con un frente prestado más bajo el poste flotaba 1,4–2,4 cm (helvet-9 con evo3, vectra-8 con
+      // shotgun-1). Se asienta en la superficie medida con un rayo si se separa más de 3 mm (y menos de 8 cm).
+      {
+        group.updateMatrixWorld(true);
+        const sol: THREE.Object3D[] = parts.filter((p) => !["magazine", "muzzle", "scope", "accessory", "device", "charging"].includes(p.role)).map((p) => p.object);
+        const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let top = -Infinity;
+        for (const z of [0, -0.006, 0.006]) { rc.set(new THREE.Vector3(railFront.x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; }
+        if (Number.isFinite(top) && Math.abs(top - railFront.y) > 0.003 && Math.abs(top - railFront.y) < 0.08) { railFront = new THREE.Vector3(railFront.x, top, 0); [ar, af] = risers(railTop, railFront); }
+      }
       // Punto de mira en un poste altísimo (03/12, escopeta x-p5-esc1: el anclaje del guardamanos ajeno caía sobre el
       // cañón fino, muy por debajo del alza, y el poste crecía hasta 10 cm encima del apagallamas): se retrasa por el
       // lomo hasta el punto más adelantado que esté lo bastante alto para que el poste quede corto, sin acercarse a
