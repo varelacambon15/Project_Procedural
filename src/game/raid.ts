@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { dataPanel, hexFloor } from "./simtex";
 import { mergeStatic } from "./merge";
-import { CELL, DOOR_W, RAID_THEMES, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
 import type { Objective } from "./campaign";
@@ -125,7 +125,9 @@ export class Raid {
   /** Modo Hack: ¿la última sala de contrarreloj se superó a tiempo? */
   lastTimedOk = false;
   /** Modo Hack: construye una sola sala de nodo (con su entrada) y devuelve dónde aparece el jugador. */
-  startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false) {
+  /** No empezar la sala aunque el jugador esté dentro (SHAFT//: con las puertas de la cabina cerradas). */
+  holdBegin = false;
+  startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false, vertical = false) {
     this.end();
     const base = generateRaid(seed, { rooms: 3, difficulty: 0 }), start = base.rooms[0], room = { ...base.rooms[1], kind, enemies, goal: (timed > 0 ? "timed" : "purge") as RaidRoom["goal"], limit: timed };
     if (kind === "loot" || bare || clearFloor) room.covers = []; // (clearFloor: SHAFT//, salas sin combate)
@@ -144,6 +146,11 @@ export class Raid {
       }
     }
     this.map = { seed, rooms: [start, room], corridors: base.corridors.filter((c) => c.a < 2 && c.b < 2), palette, theme: base.theme };
+    // SHAFT// (04/12, «que sea muchísimo más dinámico»): planta de combate de varias alturas (atrio, plaza o foso)
+    if (vertical && kind === "fight" && !bare && !clearFloor) {
+      const r = rng(seed ^ 0x2c1b3c6d); room.covers = []; room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
+      verticalRoom(room, r, doorsOf(this.map, room));
+    }
     this.opt = { rooms: 2, difficulty: 0 }; this.active = true; this.won = false; this.fightsDone = 0; this.bossPhase = 1; this.lastTimedOk = false;
     this.build(this.map);
     if (bare) { this.states[1].cleared = true; this.states[1].started = true; }
@@ -562,7 +569,7 @@ export class Raid {
     }
     if (this.campaign) this.campaignWorld(dt, player);
     if (!st || st.cleared) return;
-    if (!st.started && here === st) this.begin(st, player);
+    if (!st.started && here === st && !this.holdBegin) this.begin(st, player);
     if (!st.started) return;
     st.t += dt;
     if (st.queue.length) { st.spawnT -= dt; if (st.spawnT <= 0) { st.spawnT = 0.5; this.spawnIn(st, player, st.queue.shift()!); } }

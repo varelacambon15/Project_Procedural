@@ -220,7 +220,7 @@ export const DECK_TOP = 3.2, DECK_T = 0.4, STEP_H = 0.4;
  * Monta una sala de recorrido (atrium, plaza o pit) dentro de `room`: la agranda si hace falta, fija su altura y añade
  * losas, edificios, escaleras, impulsores, foso y coberturas. Nada pisa las bocas de las puertas (franja de 9 m).
  */
-function verticalRoom(room: RaidRoom, r: () => number, doors: ("n" | "s" | "e" | "w")[]) {
+export function verticalRoom(room: RaidRoom, r: () => number, doors: ("n" | "s" | "e" | "w")[]) {
   const min = room.style === "plaza" ? 32 : 28;
   room.w = Math.max(room.w, min); room.d = Math.max(room.d, min); room.shape = "box";
   room.h = room.style === "plaza" ? 11 : 8;

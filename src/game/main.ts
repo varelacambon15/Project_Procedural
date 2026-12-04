@@ -1731,7 +1731,13 @@ async function boot() {
         if (ev.id === "warden") enemies = ["warden", ...enemies.slice(0, 3)];
       }
       mobs.index = Math.round(floor * 1.5); mobs.mod = diff.modifiers ? (["fast", "tough"] as const)[floor % 2] : null;
-      return raid.startNode(seed, ev.kind === "loot" && !empty ? "loot" : "fight", enemies, 0, floor % 5, false, SHAFT_CLEAR.includes(ev.id));
+      // (04/12, notas: «bajas del ascensor y tienes que entrar en una sala como otra cualquiera»): en las plantas de
+      // combate la sala es de varias alturas y la cabina se abre DENTRO de ella, junto a la pared de la entrada
+      const fight = (ev.kind === "combat" || ev.kind === "boss") && !SHAFT_CLEAR.includes(ev.id);
+      const at = raid.startNode(seed, ev.kind === "loot" && !empty ? "loot" : "fight", enemies, 0, floor % 5, false, SHAFT_CLEAR.includes(ev.id), fight);
+      if (!fight || !raid.map) return at;
+      const [a, b] = raid.map.rooms, dir = new THREE.Vector3(b.cx - a.cx, 0, b.cz - a.cz).normalize(), half = Math.abs(dir.x) > 0.5 ? b.w / 2 : b.d / 2;
+      return { pos: new THREE.Vector3(RAID_ORIGIN.x + b.cx, 0, RAID_ORIGIN.z + b.cz).addScaledVector(dir, -(half - 3.6)), yaw: Math.atan2(-dir.x, -dir.z) };
     },
     done: (): boolean => shaftEv.done() ?? (raid.nodeDone && mobs.living === 0),
     arrive: (ev, floor) => shaftEv.begin(ev, floor),
@@ -2480,6 +2486,7 @@ async function boot() {
       const wdt = hitstop > 0 ? 0 : dt;
       waves.update(wdt * ts); arena.update(dt);
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
+      raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
       if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt); }
       if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
