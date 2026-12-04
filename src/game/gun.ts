@@ -478,6 +478,13 @@ export class Gun {
 
   /** Compila los shaders de un objeto en segundo plano (lo pone main.ts con renderer.compileAsync). */
   prewarm: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
+  /** La otra arma equipada (la pone main.ts): se monta por adelantado para que el cambio sea inmediato. */
+  spare: (() => Item | null) | null = null;
+  /** Monta la otra arma en segundo plano (con un respiro, para no competir con la que se está sacando). */
+  warmSpare() {
+    const sp = this.spare?.(); if (!sp || sp === this.item || this.cache.has(sp.uid)) return;
+    setTimeout(() => { if (this.spare?.() === sp && sp !== this.item && !this.cache.has(sp.uid)) void this.modelFor(sp).catch(() => undefined); }, 400);
+  }
   forget(uid: number) { this.cache.delete(uid); const pre = `${uid}:`; for (const k of this.gripClear.keys()) if (k.startsWith(pre)) this.gripClear.delete(k); }
   modelFor(item: Item, rebuild = false): Promise<AssembledWeapon> {
     if (rebuild) this.forget(item.uid);
@@ -597,6 +604,8 @@ export class Gun {
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
+    // (4d, 04/12) La otra arma equipada se monta ya en segundo plano: el primer cambio no espera al montaje
+    this.warmSpare();
     // Rendimiento: dentro de cada pieza (que se anima entera) se fusionan sus mallas por material
     if (!m.group.userData.merged) { for (const p of m.parts) mergeStatic(p.object); m.group.userData.merged = true; }
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
@@ -770,7 +779,7 @@ export class Gun {
         this.anim.reloadOverride = { style: "mag", phases: [["tilt", 0.14], ["grab", 0.12], ["out", 0.14], ["pouch", 0.16], ["in", 0.2], ["rack", 0.14], ["settle", 0.1]], mag: [-0.01, -0.2, 0], rackPart: "pump" };
       } else {
         const n = Math.max(1, s.stats.cargador - this.item.ammo), empty = this.item.ammo === 0;
-        const ph: [string, number][] = [["tilt", 0.5], ...Array.from({ length: n }, () => ["shell", 1] as [string, number]), ...(empty ? [["rack", 0.7] as [string, number]] : []), ["settle", 0.4]];
+        const ph: [string, number][] = [["tilt", 0.5], ...Array.from({ length: n }, () => ["shell", 1] as [string, number]), ...(empty ? [["rack", 0.7] as [string, number]] : []), ["settle", empty ? 0.4 : 0.8]]; // (4d: sin bombeo, la vuelta desde el arma rolada —55°— era de golpe; más fase de asentar, mismo tiempo total)
         const tot = ph.reduce((a, x) => a + x[1], 0);
         this.anim.reloadOverride = { style: "shells", phases: ph.map(([id, w]) => [id, w / tot] as [string, number]) };
         time = (0.45 + 0.4 * n + (empty ? 0.35 : 0)) * (1.35 - s.stats.manejo / 200);
@@ -1159,7 +1168,7 @@ export class Gun {
 
   update(dt: number, c: Control) {
     const s = this.spec, it = this.item;
-    this.cooldown -= dt; this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
+    this.cooldown -= dt; if (this.model || !this.item) this.equipT = Math.max(0, this.equipT - dt); // (4d: el gesto de sacar empieza cuando el arma ya está en la mano; antes, la primera vez, aparecía a medio subir) this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
     this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);

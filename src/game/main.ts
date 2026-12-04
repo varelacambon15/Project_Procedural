@@ -633,10 +633,16 @@ async function boot() {
     },
   });
   // Compilación de shaders en segundo plano (KHR_parallel_shader_compile): armas nuevas sin congelar el juego
-  const prewarm = (o: THREE.Object3D) => { o.updateMatrixWorld(true); return renderer.compileAsync(o, camera, scene); };
-  gun.prewarm = prewarm; pickups.prewarm = prewarm;
+  // (4d, 04/12: con la cámara del arma y contra el destino real del dibujo; antes se compilaba como si fuera directo a
+  //  pantalla y, con la cadena activa, el vidrio de las ópticas se recompilaba de golpe al sacar el arma: tirones de ~1 s)
+  const prewarm = (o: THREE.Object3D) => {
+    o.updateMatrixWorld(true); tuneMaterials(o, anisoA, gfx.twoSidedAlpha); // (antes de compilar: si no, el ajuste periódico cambiaba la variante después)
+    const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget());
+    try { return Promise.all([renderer.compileAsync(o, camera, scene), renderer.compileAsync(o, vmCam, scene)]); } finally { renderer.setRenderTarget(prev); }
+  };
+  gun.prewarm = prewarm; pickups.prewarm = prewarm; gun.spare = () => inv.equip.find((x) => x && x !== inv.current) ?? null;
   inv.devUnlock = settings.dev; onSettings(() => (inv.devUnlock = settings.dev));
-  inv.onChange(() => { if (gun.item !== inv.current) void gun.equip(inv.current); darkBoost = weaponDarkness(inv.current?.spec); applyLook(); renderSlots(); });
+  inv.onChange(() => { if (gun.item !== inv.current) void gun.equip(inv.current); else gun.warmSpare(); darkBoost = weaponDarkness(inv.current?.spec); applyLook(); renderSlots(); });
 
   // Arma de muestra para la pantalla de título (antes de empezar): una legendaria girando sobre la rejilla
   // Storm Caller: la legendaria de referencia de calidad, congelada (su ficha no depende de cambios del generador)

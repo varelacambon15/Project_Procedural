@@ -167,6 +167,17 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
        - Al sacar el arma: la de hombro para francotirador, ametralladora y lanzador; las pistolas, más agudas y bajas.
        - Al subir y bajar la mira (bajar, más suave). Con visor de aumento suma el clic del zoom.
        - Los valores están en `gun.ts` (`drawSound`, `aimSound`).
+   - ✅ **Tercera tanda, cambio y recarga (04/12):**
+     - **Tirón de ~1 s al sacar armas con óptica:** el vidrio (material físico) se compilaba de golpe hasta tres veces tras sacarla.
+       - La precompilación se hacía como si se dibujara directo en pantalla, con la cámara del mundo y antes del ajuste de transparencias.
+       - Ahora se precompila con la cámara del arma, contra el destino real del dibujo y con ese ajuste ya puesto. Escopeta con óptica: el peor fotograma pasa de 922 ms a 54 ms.
+     - **Primer cambio a un arma nueva:** el gesto de sacar corría mientras el arma aún se montaba, y aparecía a medio subir (o ya subida, de golpe).
+       - Ahora el gesto empieza cuando el arma está en la mano.
+       - La otra arma equipada se monta en segundo plano al recogerla. Medido: el gesto completo en las 5 armas probadas; solo la escopeta con óptica deja la mano vacía unos 12 fotogramas en el navegador de pruebas, mientras compila en paralelo.
+     - **Recarga:** se midió el salto por fotograma del arma en 7 clases; la mayoría va suave, con saltos de 1–4 mm.
+       - La escopeta por cartuchos sin bombear volvía de golpe desde el arma rolada (55°).
+       - La fase de asentar tiene ahora el doble de peso, con el mismo tiempo total; la salida deja de ser el peor salto.
+     - **Sin tocar:** el ritmo del combate (necesita tu prueba) y la medida de tirones con «Mostrar FPS» en el juego real.
    - **Método:**
      1. medir antes y después (tiempos de fotograma, latencia de entrada a disparo);
      2. pasar una lista de comprobación por sistema;

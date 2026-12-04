@@ -189,6 +189,9 @@ export class Post {
     if (!this.composer || !this.plan.chain) { this.plain(); return; }
     try { this.composer.render(dt); } catch { this.fallback(); this.plain(); }
   }
+  /** (4d, 04/12) Destino donde se dibujan la escena y el arma con la cadena activa (lineal, sin tono): la clave de los
+   *  shaders depende de él, así que hay que precompilar contra él. Sin cadena (Bajo) se dibuja directo: null. */
+  warmTarget(): THREE.WebGLRenderTarget | null { return this.composer && this.plan.chain ? this.composer.renderTarget1 : null; }
   /** Render directo (Bajo): escena y, encima, el arma con su cámara; sin postprocesado. */
   private plain() {
     const r = this.renderer;
