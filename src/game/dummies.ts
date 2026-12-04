@@ -176,6 +176,11 @@ export class Dummy {
   private flinch = new THREE.Vector2(); private flinchV = new THREE.Vector2();
   /** Cabezazo hacia atrás (impacto en la cabeza) y flexión de pierna (impacto en una pierna). */
   private headKick = 0; private headKickV = 0; private limpT = 0; private limpSide = 1;
+  // (04/12, «casi todos se mueven raro y atacan igual») Amago del golpe (se ve venir y se puede esquivar), tambaleo
+  // con los impactos fuertes (corta el golpe), empujón, desplazamientos laterales a ráfagas, giro suave y fusil al hombro
+  private windT = 0; private windDur = 0; private windDmg = 0; private staggerT = 0;
+  private gunWrist: THREE.Object3D | null = null;
+  private knock = new THREE.Vector3(); private strafeT = 0; private strafeDir = 0; private speedNow = 0; private aimW = 0;
   /** Empuje del cuerpo al morir, en la dirección del disparo, y caída hacia atrás. */
   private deathV = new THREE.Vector3(); private deathOff = new THREE.Vector3(); private deathTilt = 0; private deathDir = new THREE.Vector2(0, 1);
   /** Destello blanco de los materiales al recibir un impacto (más fuerte con críticos). */
@@ -201,6 +206,11 @@ export class Dummy {
     const k = (zone === "head" ? 2.4 : zone === "limb" ? 1.2 : 1.8) * s;
     this.flinchV.x += -local.z * k * 5; this.flinchV.y += local.x * k * 4;
     if (zone === "head") this.headKickV += 3.2 * s;
+    if (this.alive && !this.kind.boss) {
+      const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
+      if (big) { this.staggerT = Math.max(this.staggerT, 0.32 / Math.sqrt(mass)); if (this.windT > 0) { this.windT = 0; } if (this.chase) this.chase.cd = Math.max(this.chase.cd, 0.45); }
+      const kv = Math.min(1, dmg / 60) * (big ? 2.4 : 0.8) / mass; this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
+    }
     if (zone === "limb" && point.y - this.group.position.y < 1.25 * sc) { this.limpT = 0.45; this.limpSide = this.group.worldToLocal(point.clone()).x < 0 ? -1 : 1; }
     this.hitGlow = crit ? 1 : 0.65; this.glowColor.set(crit ? 0xfff0a0 : 0xffffff);
     if (!this.alive && this.deadT === 0) { const f = local.clone().setY(0).normalize(); this.deathDir.set(f.x, f.z); this.deathV.copy(f).multiplyScalar(0.8 + 2.5 * Math.min(1, dmg / 200) / mass); this.deathTilt = 0.01; }
@@ -633,9 +643,10 @@ export class Dummy {
     if (this.kind.gun && m.humanoid) {
       const g = this.gunProp(this.kind.gun === "sniper");
       g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
-      g.position.set(0.1, -0.36, 0.04);
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
-      (m.rig.get("mov_antebrazo_der") ?? m.root).add(g);
+      // (04/12: muñeca entre la mano y el arma; `animHumanoid` la gira para que el cañón no dependa del antebrazo)
+      const wrist = new THREE.Group(); wrist.position.set(0.1, -0.36, 0.04); wrist.add(g); this.gunWrist = wrist;
+      (m.rig.get("mov_antebrazo_der") ?? m.root).add(wrist);
     }
     // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan— y va en la mano)
     if (this.kind.shield && m.humanoid) {
@@ -770,11 +781,22 @@ export class Dummy {
    * `armsH`/`attackT` en el muñeco) y cabeza que mira al jugador. Los giros van siempre por los nodos `mov_*` sobre
    * su pivote: el frente del modelo es +X, así que el paso y los golpes giran en su eje local Z.
    */
+  /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo. */
+  private meleeWind(range: number): number {
+    if (!this.model?.humanoid || this.kind.gun || range > 2.6) return 0;
+    const k = this.kind.key;
+    return k === "small" || k === "glitch" ? 0.16 : /^(large|sturdy|boss|warden)$/.test(k) ? 0.5 : k === "guardian" ? 0.38 : k === "elite" || k === "commander" ? 0.26 : 0.3;
+  }
   private animHumanoid(moving: number, a: number, glow: (k: number) => void) {
     const rig = this.model!.rig;
+    // (04/12: el antebrazo y la espinilla cuelgan ya del brazo y del muslo —enemymodels `wrap`—; sus ángulos de aquí
+    //  siguen siendo respecto al cuerpo, así que se les resta el giro del padre: misma pose, pero con el codo unido)
+    const PARENT: Record<string, string> = { mov_antebrazo_izq: "mov_brazo_izq", mov_antebrazo_der: "mov_brazo_der", mov_espinilla_izq: "mov_muslo_izq", mov_espinilla_der: "mov_muslo_der" };
+    const given = new Map<string, number>();
     const rot = (name: string, dx = 0, dy = 0, dz = 0) => {
       const o = rig.get(name), r = o?.userData.rest as { r: THREE.Euler } | undefined;
-      if (o && r) o.rotation.set(r.r.x + dx, r.r.y + dy, r.r.z + dz);
+      given.set(name, dz); const par = PARENT[name], pdz = par && o?.parent === rig.get(par) ? given.get(par) ?? 0 : 0;
+      if (o && r) o.rotation.set(r.r.x + dx, r.r.y + dy, r.r.z + dz - pdz);
     };
     const w = this.walkT, key = this.kind.key, k = this.attackT > 0 ? 1 - this.attackT / 0.4 : 0;
     // Zancada: el muslo alterna adelante/atrás y la rodilla se dobla al llevar la pierna hacia delante (el pie no
@@ -786,11 +808,21 @@ export class Dummy {
     rot("mov_espinilla_der", 0, 0, -flex(w + Math.PI));
     this.pose.dip = Math.abs(Math.cos(w)) * 0.02 * moving; // (el cabeceo: lo justo para que los pies no se hundan)
     let bL = -Math.sin(w) * 0.35 * moving, bR = -Math.sin(w + Math.PI) * 0.35 * moving, fL = 0.25 + 0.15 * moving, fR = 0.25 + 0.15 * moving;
-    const up = this.attackT > 0 ? (k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4) : 0;
+    let up = this.attackT > 0 ? (k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4) : 0;
+    // Amago (0→1 mientras se prepara el golpe): echa el brazo atrás o lo sube; el golpe sale después de un tirón
+    const wk = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0;
+    if (this.windDur > 0 && /^(large|sturdy|boss|warden)$/.test(key)) up = this.windT > 0 ? wk : this.attackT > 0 ? 1 - k : 0;
     if (this.kind.gun) {
       // Con arma: los brazos la sujetan (el retroceso lo da el ataque) y el francotirador se agacha apuntando
       // (la postura va en las piernas: bajar el cuerpo entero hundía la capa del modelo en el suelo)
-      bL = 0.45; bR = 0.35; fL = 1.15; fR = 0.95;
+      // (04/12, «no está apuntando ni agarrando su fusil»: antes lo llevaba 54° hacia arriba). El cañón va por el +X
+      // del arma y queda horizontal con el antebrazo derecho colgando recto (0): bajo al andar (~25° hacia el suelo) y
+      // encarado cuando te ve y está a tiro, con el codo arriba y la izquierda al guardamanos; cabecea al disparar
+      const aw = this.aimW;
+      bR = 0.3 + 0.3 * aw; fR = 0.9 + 1.0 * aw;
+      bL = 0.55 + 0.1 * aw; fL = 1.2 + 0.5 * aw;
+      // (el cañón: ~25° hacia el suelo al andar, horizontal al apuntar; la muñeca resta el ángulo del antebrazo)
+      if (this.gunWrist) this.gunWrist.rotation.z = -0.42 * (1 - aw) + 0.16 * a - fR;
       this.pose.lean = -0.06 * a;
       if (this.kind.gun === "sniper" && !moving) {
         this.pose.lean = 0.12;
@@ -800,7 +832,7 @@ export class Dummy {
     } else if (key === "small") {
       // Pequeños: dos golpes rápidos alternos
       const jab = this.attackT > 0 ? Math.max(0, Math.sin(k * Math.PI * 2)) : 0, jab2 = this.attackT > 0 ? Math.max(0, -Math.sin(k * Math.PI * 2)) : 0;
-      bR += 1.6 * jab; bL += 1.6 * jab2; fR = 0.5 - 0.3 * jab; fL = 0.5 - 0.3 * jab2;
+      bR += 1.6 * jab - 0.5 * wk; bL += 1.6 * jab2 - 0.3 * wk; fR = 0.5 - 0.3 * jab + 0.4 * wk; fL = 0.5 - 0.3 * jab2;
       this.pose.lean = 0.12 * moving + 0.05;
     } else if (/^(large|sturdy|boss|warden)$/.test(key)) {
       // Pesados y jefes: golpe a dos manos por encima de la cabeza (sube y baja de golpe, agachándose al caer)
@@ -809,7 +841,7 @@ export class Dummy {
       this.pose.roll = Math.sin(w) * 0.08 * moving; this.pose.lean = 0.06;
     } else if (key === "elite") {
       // Élite: guardia alta con el izquierdo y gancho con el derecho
-      bL += 0.7; fL = 0.9; bR += 0.7 + 2.0 * a; fR = 0.9 - 0.5 * a;
+      bL += 0.7; fL = 0.9; bR += 0.7 + 2.0 * a - 0.6 * wk; fR = 0.9 - 0.5 * a + 0.5 * wk;
       this.pose.lean = 0.12; this.pose.roll = -0.12 * a;
     } else if (key === "caster") {
       // Lanzador: los dos brazos al frente al lanzar (balanceo de canalización)
@@ -821,11 +853,11 @@ export class Dummy {
       this.pose.dip = 0.18 * a; this.pose.lean = 0.15 * a;
     } else if (key === "guardian") {
       // Guardián: carga con el escudo por delante
-      this.pose.lean = 0.05 + 0.2 * a; if (a > 0) this.pushOff.z += a * 0.01; this.pose.roll = Math.sin(w) * 0.05 * moving;
+      this.pose.lean = 0.05 + 0.2 * a - 0.12 * wk; if (a > 0) this.pushOff.z += a * 0.01; this.pose.roll = Math.sin(w) * 0.05 * moving;
       bL += 0.8; fL = 1.2; bR += 1.2 * a;
     } else {
       // Resto (básicos, artilleros, comandante…): puñetazo con el brazo derecho, algo echado hacia delante
-      bR += 1.7 * a; fR = 0.55 - 0.4 * a;
+      bR += 1.7 * a - 0.7 * wk; fR = 0.55 - 0.4 * a + 0.6 * wk; this.pose.lean -= 0.08 * wk;
       if (a > 0) this.pushOff.z += a * 0.004;
       if (key === "glitch") bL += (Math.random() < 0.08 ? (Math.random() - 0.5) * 1.2 : 0) + 1.5 * a;
       if (key === "commander") this.pose.roll = Math.sin(w) * 0.04 * moving;
@@ -841,6 +873,7 @@ export class Dummy {
       const mix = (name: string, dx: number, dz: number, crouch: number) => {
         const o = rig.get(name), r = o?.userData.rest as { r: THREE.Euler } | undefined;
         if (!o || !r) return;
+        given.set(name, dz); const par = PARENT[name]; if (par && o.parent === rig.get(par)) dz -= given.get(par) ?? 0;
         o.rotation.x += (r.r.x + dx - o.rotation.x) * u; o.rotation.y += (r.r.y - o.rotation.y) * u; o.rotation.z += (r.r.z + dz - o.rotation.z) * u + crouch * f;
       };
       const s = (w: number, ph: number, k: number) => Math.sin(t * w + ph) * k;
@@ -851,7 +884,7 @@ export class Dummy {
       mix("mov_cabeza", s(0.8, 0.9, 0.12), 0.3 + s(0.9, 0, 0.15) - 0.55 * d, -0.3);
       this.pose.lean += (-0.32 + s(0.8, 1.5, 0.12) + 0.5 * d) * u + 0.22 * f; this.pose.roll += s(0.6, 0.3, 0.14) * u; this.pose.dip += 0.17 * f;
     }
-    glow(a * 1.5); // (el visor aviva al atacar, como las luces de los robots)
+    glow(Math.max(a * 1.5, wk * 1.6)); // (el visor aviva al atacar, como las luces de los robots; también avisa del amago)
   }
   private buildRobot(shape: Shape) {
     if (isModelShape(shape)) { this.useModel(enemyModelNow(shape), false); return; }
@@ -1140,13 +1173,17 @@ export class Dummy {
     if (this.liftT > 0 && this.alive) { /* (levantado: arriba) */ }
     else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
     else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
-    const held = this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
+    this.staggerT = Math.max(0, this.staggerT - dt);
+    if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
+    const px0 = this.group.position.x, pz0 = this.group.position.z;
+    const held = this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
       const c = this.chase, to = c.target().clone().setY(0).sub(this.group.position.clone().setY(0));
       const d = to.length(); c.cd = Math.max(0, c.cd - dt);
       toTarget = d;
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (d <= c.range + 0.7) { c.onAttack(this.windDmg); this.flash = 0.1; } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -1172,25 +1209,43 @@ export class Dummy {
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
         this.seesPlayer = seen; this.spotT = seen ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
-        if (!sqMove && !this.squadHold && (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen)) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
+        if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
+          // Humanoides a distancia: se apartan si te les echas encima y se mueven de lado a ráfagas (paran, cambian de lado)
+          const side = new THREE.Vector3(to.z, 0, -to.x).normalize();
+          this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = 0.8 + Math.random() * 1.6; this.strafeDir = Math.random() < 0.3 ? 0 : Math.random() < 0.5 ? -1 : 1; }
+          if (!seen && this.strafeDir === 0) this.strafeDir = 1;
+          this.group.position.addScaledVector(side, this.strafeDir * c.speed * 0.55 * dt);
+          if (d < c.range * 0.4) this.group.position.addScaledVector(to.clone().normalize(), -c.speed * 0.7 * dt);
+        } else if (!sqMove && !this.squadHold && (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen)) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
-        if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay) { c.cd = c.interval; c.onAttack(c.damage * (this.buffT > 0 ? 1.3 : 1)); this.flash = 0.1; this.attackT = 0.4; }
+        if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
+          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range);
+          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; }
+          else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; }
+        }
       }
       this.aimYaw = Math.atan2(to.x, to.z);
       if (this.kind.shape === "sentinel" || this.kind.shape === "gunroller" || this.kind.shape === "bomber" || this.kind.shape === "mech") this.charge = d <= c.range ? chargeLevel(c.cd, this.kind.shape === "sentinel" ? 0.75 : 0.5) : 0;
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
-      else this.group.rotation.y = Math.atan2(goal.x, goal.z);
+      else {
+        const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
+        this.group.rotation.y = turnToward(this.group.rotation.y, face, dt * (this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : 7));
+      }
+      // Velocidad real (también de lado o hacia atrás): la zancada va con ella, no con «se está acercando»
+      { const v = Math.hypot(this.group.position.x - px0, this.group.position.z - pz0) / Math.max(1e-4, dt); this.speedNow += (v - this.speedNow) * Math.min(1, dt * 10); }
+      if (this.model?.humanoid) moving = Math.max(moving, Math.min(1, this.speedNow / Math.max(0.5, c.speed)));
+      this.aimW += ((inReach && (this.seesPlayer || !this.needsLos) && this.kind.gun ? 1 : 0) - this.aimW) * Math.min(1, dt * 6);
       // Andar: las piernas se balancean (más rápido cuanto más rápido avanza)
       // (los humanoides de GLB llevan su zancada en `animHumanoid`: aquí solo les avanza el reloj del paso)
-      if ((this.legs.length || this.model?.humanoid) && ((d > c.range && !this.squadHold) || sqMove)) {
+      if ((this.legs.length || this.model?.humanoid) && ((d > c.range && !this.squadHold) || sqMove || (this.model?.humanoid && this.speedNow > 0.3))) {
         // Paso: la cadera adelanta y atrasa la pierna; la rodilla se dobla mientras la pierna va hacia delante (el pie
         // no arrastra) y el cuerpo sube y baja dos veces por ciclo
         // (zancada corta y cadencia ligada a la velocidad: los pies no resbalan; la cadera baja lo justo para que
         // los pies sigan en el suelo con las piernas abiertas, en vez de quedarse flotando)
         const A = 0.36, sc = this.kind.scale ?? 1;
-        this.walkT += dt * c.speed * 3.4 / sc;
+        this.walkT += dt * (this.model?.humanoid ? Math.max(0.6, this.speedNow) : c.speed) * 3.4 / sc;
         let drop = 0;
         this.legs.forEach((l, i) => { const ph = this.walkT + i * Math.PI, a = Math.sin(ph) * A; l.rotation.x = a; drop = Math.max(drop, 1.27 * (1 - Math.cos(a))); if (this.knees[i]) this.knees[i].rotation.x = 0.05 + Math.max(0, Math.cos(ph)) * Math.max(0, Math.sin(ph + 0.6)) * 0.75; });
         this.bobY = -drop * 0.85;

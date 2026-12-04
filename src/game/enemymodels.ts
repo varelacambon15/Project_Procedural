@@ -103,6 +103,15 @@ function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb:
   //  igual: los hombros siguen al torso y cada nodo gira sobre su propio pivote)
   const torso = inner.getObjectByName("mov_torso");
   if (torso) { root.updateMatrixWorld(true); for (const n of ["mov_brazo_der", "mov_brazo_izq"]) { const a = inner.getObjectByName(n); if (a) torso.attach(a); } }
+  // (04/12, «se mueven los bíceps pero no los brazos»: en los GLB todos los `mov_*` cuelgan sueltos de la raíz; el
+  //  antebrazo —con la mano y el fusil— y la espinilla se quedaban quietos al girar el brazo o el muslo)
+  if (humanoid) {
+    root.updateMatrixWorld(true);
+    for (const s of ["der", "izq"]) for (const [par, kid] of [["mov_brazo_", "mov_antebrazo_"], ["mov_muslo_", "mov_espinilla_"]]) {
+      const a = inner.getObjectByName(par + s), b = inner.getObjectByName(kid + s);
+      if (a && b && b.parent !== a) a.attach(b);
+    }
+  }
   const rig = new Map<string, THREE.Object3D>();
   root.traverse((o) => {
     if (/^mov_|^haz_|^halo_|^chispa|^cian_|^columna_|^carga_/.test(o.name)) rig.set(o.name, o);
