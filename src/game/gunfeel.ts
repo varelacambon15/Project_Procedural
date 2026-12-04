@@ -21,8 +21,8 @@ export const GUNFEEL: Record<string, ClassFeel> = {
   rifle: { ads: 0.26, draw: 0.48, reload: 2.2, emptyMult: 1.3 },
   bullpup: { ads: 0.27, draw: 0.5, reload: 2.4, emptyMult: 1.25 },
   shotgun: { ads: 0.27, draw: 0.52, reload: 2.6, emptyMult: 1.2 },
-  sniper: { ads: 0.42, draw: 0.62, reload: 2.9, emptyMult: 1.3 },
-  lmg: { ads: 0.45, draw: 0.72, reload: 3.4, emptyMult: 1.2 },
+  sniper: { ads: 0.42, draw: 0.62, reload: 2.6, emptyMult: 1.3 }, // (04/12: 2,9 → 2,6; en vacío pasaba de 4 s)
+  lmg: { ads: 0.45, draw: 0.72, reload: 3.0, emptyMult: 1.2 }, // (04/12: 3,4 → 3,0; en vacío llegaba a 5 s)
   launcher: { ads: 0.45, draw: 0.7, reload: 3.2, emptyMult: 1 },
   flamethrower: { ads: 0.32, draw: 0.6, reload: 2.8, emptyMult: 1 },
 };

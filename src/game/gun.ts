@@ -772,6 +772,41 @@ export class Gun {
         this.reloadSnd = { id: v.id, pasos };
       } else this.reloadSnd = v;
     }
+    // Basculante: con la variante de bombeo no había fases "shell" ni "rack" y la recarga quedaba muda; cada cartucho
+    // suena al entrar en su recámara y la báscula al abrirse y al cerrarse (bloque 4b)
+    if (this.anim.reloadOverride?.style === "break" && soundManifest) {
+      const v = soundManifest.tipos.shotgun?.recarga?.find((x) => x.id === "bombeo");
+      const load = v?.pasos.find((p) => p.evento === "cargar_cartucho"), arm = v?.pasos.find((p) => p.evento === "armar");
+      if (v && load) {
+        const pasos: RecargaVariante["pasos"] = []; let acc = 0;
+        for (const [id, w] of this.anim.reloadOverride.phases!) {
+          if (id === "load") pasos.push({ ...load, en: acc + w * 0.7 });
+          if (arm && (id === "open" || id === "close")) pasos.push({ ...arm, en: acc + w * (id === "open" ? 0.3 : 0.75) });
+          acc += w;
+        }
+        this.reloadSnd = { id: "basculante", pasos };
+      }
+    }
+    // Cambio de cargador (pistolas, subfusiles, fusiles, francotiradores, ametralladoras): cada paso del pack suena en su
+    // fase de la animación (antes en fracciones fijas: el cargador «entraba» con la mano aún en el bolsillo); en la
+    // recarga táctica no se monta el arma, así que tampoco suena el montaje (salvo el cerrojo de un arma de cerrojo)
+    if (this.reloadSnd && !this.anim.reloadOverride && s.type !== "revolver" && s.type !== "shotgun") {
+      const phs = this.anim.p.reload.phases;
+      if (phs.some(([id]) => id === "in") && phs.some(([id]) => id === "out")) {
+        const PH: Record<string, [string, number[]]> = { cargador_fuera: ["out", [0.55]], cargador_dentro: ["in", [0.85, 0.5]], armar: ["rack", [0.45, 0.2, 0.8]], abrir_tapa: ["grab", [0.4]], cerrar_tapa: ["rack", [0.15]] };
+        const at = (id: string, f: number) => { let acc = 0; for (const [p, w] of phs) { if (p === id) return acc + w * f; acc += w; } return null; };
+        const bolt = s.fireMode === "bolt", seen: Record<string, number> = {};
+        const of = (e: string) => this.reloadSnd!.pasos.filter((p) => p.evento === e).length;
+        this.reloadSnd = { ...this.reloadSnd, pasos: this.reloadSnd.pasos.flatMap((p) => {
+          const m = PH[p.evento]; if (!m) return [p];
+          if (p.evento === "armar" && this.tacReload && !bolt) return [];
+          const k = seen[p.evento] = (seen[p.evento] ?? -1) + 1, n = of(p.evento);
+          // (dos pasos iguales: el primero a media fase y el último al final; armar×2 del cerrojo: abrir y cerrar)
+          const f = n > 1 ? (p.evento === "armar" ? m[1][1 + Math.min(1, k)] : k === n - 1 ? m[1][0] : m[1][1]) : m[1][0];
+          const en = at(m[0], f); return [{ ...p, en: en ?? p.en }];
+        }).sort((a, b) => a.en - b.en) };
+      }
+    }
     if (!this.reloadSnd) this.sfx("reload");
   }
 
