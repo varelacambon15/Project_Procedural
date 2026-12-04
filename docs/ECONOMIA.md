@@ -65,3 +65,23 @@ Todos los números viven en `src/data/shop.json` (tienda) y `src/data/loot.json`
   - Si quieres que pese más: precios de azul y morada más bajos.
 - **Créditos ahorrados (~640 al acabar la hora):** el jugador simulado guarda para la caja avanzada; si en juego
   sobra dinero, se puede abaratar algo la caja avanzada o subir la morada del escaparate a la venta.
+
+## Calibración por modos (04/12, bloque 4b)
+
+La simulación solo contaba las bajas y el fin de oleada (~37 CR/min). Ahora `simulate(…, { extraPerMinute })` suma
+las recompensas de cada modo (nivel superado, extracción, cacería…) estimadas por minuto de juego. Resultados
+(200 partidas de 1 h, medianas, solo con créditos y botín de bajas; no cuenta el arma garantizada de cada nivel):
+
+| Modo (extra estimado) | Primera azul | Primera morada | Legendaria en 1 h |
+|---|---|---|---|
+| Oleadas (0) | 4,7 min | 30 min | 21 % |
+| Incursión (~30 CR/min) | 2,7 | 22,5 | 27 % |
+| Cacería con clon (~45) | 2,6 | 20 | 31 % |
+| Campaña antes (~90: niveles de 300–1.000 CR, ×2 la primera vez) | 2 | **13** | 36 % |
+| Campaña ahora (~55) | 2,5 | 18–19 | ~30 % |
+
+- **Ajuste:** créditos de la campaña al 60 % (niveles, incremento por nivel y jefes de las etapas 1–4; el ×2 de la
+  primera vez se queda). El jefe final sigue en 1.200 por ser el remate de la campaña.
+- La tienda y las cajas no cambian: con oleadas siguen en su objetivo (morada a los 30 min) y la campaña, que es el
+  modo principal, sigue siendo la vía más rápida sin dejar la tienda sin papel.
+- Pendiente de tu decisión: qué cápsulas nuevas añadir (punto abierto de la lista larga).

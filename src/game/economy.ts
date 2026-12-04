@@ -21,7 +21,7 @@ export interface SimResult {
 }
 const SIM = (data as unknown as { simulation: { minutes: number; killsPerMinute: number; mix: Record<"small" | "normal" | "big", number>; waveSeconds: number; runs: number }; income: Record<string, number>; scrap: Record<RarityId, number>; startCredits: number }).simulation;
 
-export function simulate(minutes = SIM.minutes, seed = 1, o: { killsPerMinute?: number } = {}): SimResult {
+export function simulate(minutes = SIM.minutes, seed = 1, o: { killsPerMinute?: number; /** Créditos por minuto de otras fuentes (recompensas de modo: nivel, extracción, cacería…). */ extraPerMinute?: number } = {}): SimResult {
   const r = mulberry32(seed), loot = new LootDirector(mulberry32(seed * 31 + 7));
   const D = data as unknown as { income: Record<string, number>; scrap: Record<RarityId, number>; startCredits: number };
   const kpm = o.killsPerMinute ?? SIM.killsPerMinute;
@@ -47,6 +47,7 @@ export function simulate(minutes = SIM.minutes, seed = 1, o: { killsPerMinute?: 
       const drop = loot.kill(src, t, 0); if (drop) { pickups++; got(drop, "loot", t); }
     }
     if (t > 0 && t % SIM.waveSeconds === 0) { earn(D.income.waveEnd ?? 25); const drop = loot.kill("waveEnd", t, 0); if (drop) { pickups++; got(drop, "loot", t); } }
+    if (o.extraPerMinute && t > 0 && t % 60 === 0) earn(o.extraPerMinute);
     if (t % 10 !== 0) continue;
     // Tienda: escaparate (la ranura más alta que mejore y se pueda pagar) y, si no, caja según lo que falte
     const sc = ensureShowcase(st, t, seed * 7 + 3);
@@ -71,8 +72,8 @@ export function simulate(minutes = SIM.minutes, seed = 1, o: { killsPerMinute?: 
 }
 
 /** Resumen de muchas partidas simuladas: medianas (null = no llega en el tiempo simulado) y probabilidades. */
-export function summary(runs = SIM.runs, minutes = SIM.minutes) {
-  const res = Array.from({ length: runs }, (_, i) => simulate(minutes, i * 97 + 13));
+export function summary(runs = SIM.runs, minutes = SIM.minutes, o: Parameters<typeof simulate>[2] = {}) {
+  const res = Array.from({ length: runs }, (_, i) => simulate(minutes, i * 97 + 13, o));
   const med = (xs: (number | null)[]) => { const v = xs.map((x) => x ?? Infinity).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
   const pct = (xs: (number | null)[]) => xs.filter((x) => x !== null).length / xs.length;
   const out = {

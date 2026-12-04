@@ -3,27 +3,27 @@
   "stages": [
     {
       "id": "e1", "theme": "datacore", "boss": "warden", "difficulty": 0,
-      "reward": { "credits": 300, "creditsStep": 50, "rarity": "rara", "firstBonus": 2 },
-      "bossReward": { "credits": 500, "rarity": "epica" }
+      "reward": { "credits": 180, "creditsStep": 30, "rarity": "rara", "firstBonus": 2 },
+      "bossReward": { "credits": 300, "rarity": "epica" }
     },
     {
       "id": "e2", "theme": "foundry", "boss": "mech", "difficulty": 0,
-      "reward": { "credits": 400, "creditsStep": 60, "rarity": "rara", "firstBonus": 2 },
-      "bossReward": { "credits": 640, "rarity": "epica" }
+      "reward": { "credits": 240, "creditsStep": 40, "rarity": "rara", "firstBonus": 2 },
+      "bossReward": { "credits": 380, "rarity": "epica" }
     },
     {
       "id": "e3", "theme": "biolab", "boss": "warden", "bossTodo": true, "difficulty": 1,
-      "reward": { "credits": 500, "creditsStep": 70, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 780, "rarity": "epica" }
+      "reward": { "credits": 300, "creditsStep": 40, "rarity": "epica", "firstBonus": 2 },
+      "bossReward": { "credits": 470, "rarity": "epica" }
     },
     {
       "id": "e4", "theme": "labyrinth", "boss": "warden", "bossTodo": true, "difficulty": 1,
-      "reward": { "credits": 620, "creditsStep": 80, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 940, "rarity": "epica" }
+      "reward": { "credits": 370, "creditsStep": 50, "rarity": "epica", "firstBonus": 2 },
+      "bossReward": { "credits": 560, "rarity": "epica" }
     },
     {
       "id": "e5", "theme": "arena", "boss": "core", "difficulty": 2,
-      "reward": { "credits": 760, "creditsStep": 100, "rarity": "epica", "firstBonus": 2 },
+      "reward": { "credits": 460, "creditsStep": 60, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 1200, "rarity": "legendaria", "once": true }
     }
   ]

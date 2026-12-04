@@ -77,7 +77,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
    - ✅ **Diseño de armas flojas** (M): no aplica ya (04/12). La SPAS-12 era un modelo entero (`w-spas12`, sin piezas) y con la regla «ninguna arma entera» no sale: 0 de unas 5.000 armas generadas, y ninguna sale con todas las piezas del mismo modelo. GB3, 3KB, Basilisk y K79-RB eran nombres de la sesión 1 que el generador actual ya no produce.
    - ✅ **Accesorios de las armas donantes** (M, 04/12): los silenciadores del MK23 (pistolas, «Silenciador SOCOM») y del SMGSUPP (subfusiles, «Silenciador compacto») son bocachas con GLB propio, recolocados en la boca y en el eje; créditos en `assets/weapons/CREDITS.md`. El SMGSUPP no trae holográfica suelta y la LAM pide una ruta de linterna con GLB que aún no existe: quedan fuera.
    - ✅ **Variedad real de ópticas** (M, 04/12): las 35 miras de la biblioteca parten del perfil de su familia y se ajustan por su aumento (ACOG y visores: de un prisma ×2 con PRE +7 / ALC +9 / MAN −1 a un visor ×12 con PRE +15 / ALC +26 / MAN −12) y por su largo (las grandes pesan más). El zoom al apuntar ya era el de cada mira. El taller enseña las cifras reales (`accMods` en `accessories.ts`).
-   - **Calibrar la tienda y las cápsulas** (M): con la simulación económica y sin cambiar la munición de reserva.
+   - ✅ **Calibrar la tienda y las cápsulas** (M, 04/12): la simulación ya cuenta lo que paga cada modo. La campaña daba la primera morada a los 13 min (oleadas: 30); con sus créditos al 60 % llega hacia los 18–19 min. Tienda, cajas y munición sin cambios; tabla en `docs/ECONOMIA.md`. Falta decidir qué cápsulas nuevas añadir.
 
    ✅ El test `save-migration` ya espera 12 tipos de granada, como pediste, y pasa. La reclasificación estaba hecha.
 
