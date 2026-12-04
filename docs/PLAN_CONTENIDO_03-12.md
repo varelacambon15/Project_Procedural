@@ -99,6 +99,7 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
       - Las luces globales y las de la cámara se atenúan durante la caza y vuelven al salir. Sin luces nuevas.
       - Recompensas: ganar da 400 + 10 × nivel créditos, 30 de datos y 600 de PE; extraer da 60 créditos. Si no tienes gancho, se te presta uno raro durante la caza.
       - Sondas a 960×470 y 1280×720: combate (te ve y dispara), terminal (revela 8 s), victoria, extracción y vuelta al menú, sin errores.
-      - Pendiente: 840 llamadas de dibujo (sobran para el móvil: fusionar los aditivos estáticos) y probar la muerte en partida real.
+      - Rendimiento (04/12): de unas 860 a unas 190 llamadas de dibujo (materiales compartidos por parámetros, fusión también de los efectos estáticos y vapor en una malla instanciada); el paso simulado baja de 13,8 a 6,8 ms.
+      - Pendiente: probar la muerte en partida real y medir en el móvil.
   - **B. Mundo abierto completo:** varios distritos con carga por zonas y tráfico de enemigos. Meses de trabajo y riesgo de rendimiento en el móvil.
   - **C. Dentro de las incursiones actuales:** el clon aparece en un mapa de la ProcNet. Es lo más barato, pero se pierde la idea de ciudad.

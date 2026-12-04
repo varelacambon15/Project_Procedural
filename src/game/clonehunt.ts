@@ -95,7 +95,7 @@ export class CloneHunt {
   private signs: { m: THREE.Mesh; halo: THREE.Mesh; t: number; flicker: boolean }[] = [];
   private holos: { m: THREE.Mesh; scan: THREE.Mesh; base: THREE.Vector3; t: number; glitch: number }[] = [];
   private rain: { mesh: THREE.LineSegments; pos: Float32Array; n: number } | null = null;
-  private steam: { s: THREE.Sprite; v: THREE.Vector3; t: number; life: number }[] = [];
+  private steam: { i: number; v: THREE.Vector3; t: number; life: number }[] = []; private steamMesh: THREE.InstancedMesh | null = null;
   private terms: { at: THREE.Vector3; ring: THREE.Mesh; beam: THREE.Mesh; screen: THREE.MeshBasicMaterial; t: number; used: boolean }[] = [];
   private exit: { at: THREE.Vector3; ring: THREE.Mesh; t: number } | null = null;
   // Clon
@@ -138,7 +138,7 @@ export class CloneHunt {
     if (this.mark) { this.scene.remove(this.mark); this.mark = null; }
     if (this.cl.rope) { this.scene.remove(this.cl.rope); this.cl.rope = null; }
     this.clone = null; this.brain = null; this.d = null;
-    this.signs = []; this.holos = []; this.rain = null; this.rainOn = false; this.steam = []; this.terms = []; this.exit = null;
+    this.signs = []; this.holos = []; this.rain = null; this.rainOn = false; this.steam = []; this.steamMesh = null; this.terms = []; this.exit = null;
     this.atmosphere(false);
   }
 
@@ -148,15 +148,26 @@ export class CloneHunt {
   // ---------- Escena ----------
   private build(d: District) {
     const S = d.size, g = this.group, fx = this.fx;
-    const std = (color: number, rough: number, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMapIntensity: 0.08, userData: { envBoost: 0.15 } });
-    const basic = (color: number, opts: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...opts });
+    // (materiales compartidos por parámetros: así la fusión junta todas las piezas iguales en una llamada de dibujo;
+    //  lo que cambia por separado —pantallas, anillos y haces de los terminales— pide uno propio con `own`)
+    const cache = new Map<string, THREE.Material>();
+    const std = (color: number, rough: number, metal = 0.2) => {
+      const k = `s${color}|${rough}|${metal}`;
+      return (cache.get(k) ?? cache.set(k, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMapIntensity: 0.08, userData: { envBoost: 0.15 } })).get(k)!) as THREE.MeshStandardMaterial;
+    };
+    const basic = (color: number, opts: THREE.MeshBasicMaterialParameters = {}, own = false) => {
+      if (own) return new THREE.MeshBasicMaterial({ color, toneMapped: false, ...opts });
+      const k = `b${color}|${JSON.stringify(opts, (key, v) => (key === "map" ? (v as THREE.Texture).uuid : v))}`;
+      return (cache.get(k) ?? cache.set(k, new THREE.MeshBasicMaterial({ color, toneMapped: false, ...opts })).get(k)!) as THREE.MeshBasicMaterial;
+    };
+    const skip = new Set<THREE.Object3D>();
     const add = (m: THREE.Object3D, parent: THREE.Object3D = g) => { parent.add(m); return m; };
     const collide = (x: number, y: number, z: number, w: number, h: number, dd: number) => {
       const b = new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - dd / 2), new THREE.Vector3(x + w / 2, y + h, z + dd / 2)).translate(HUNT_ORIGIN);
       this.boxes.push(b); this.hooks.colliders.push(b);
     };
     // Suelo mojado (asfalto) y aceras
-    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(S + 40, S + 40), std(0x0d1317, 0.26, 0.55))) as THREE.Mesh;
+    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(S + 40, S + 40), std(0x0d1317, 0.42, 0.55))) as THREE.Mesh;
     ground.rotation.x = -Math.PI / 2;
     const walkMat = std(0x1b2228, 0.5, 0.2), lineMat = basic(0x5a5e4a), puddleMat = std(0x05080a, 0.04, 0.95);
     for (const f of d.faces) {
@@ -214,27 +225,29 @@ export class CloneHunt {
       refl.rotation.set(-Math.PI / 2, 0, Math.atan2(f.nx, f.nz)); refl.position.set(f.x + f.nx * 1.4, 0.03, f.z + f.nz * 1.4);
     }
     // Rótulos de neón (con halo y reflejo en el suelo mojado)
-    const blob = blobTex();
+    const blob = blobTex(), signTexs = new Map<string, THREE.Texture>();
     for (const s of d.signs) {
-      const m = add(new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), basic(0xffffff, { map: signTex(SIGN_TEXTS[s.text], s.color, s.vertical) })), fx) as THREE.Mesh;
+      const tk = `${s.text}|${s.color}|${s.vertical}`, st = signTexs.get(tk) ?? signTexs.set(tk, signTex(SIGN_TEXTS[s.text], s.color, s.vertical)).get(tk)!;
+      const m = add(new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), basic(0xffffff, { map: st })), fx) as THREE.Mesh;
       m.position.set(s.x + s.nx * 0.1, s.y, s.z + s.nz * 0.1); m.rotation.y = Math.atan2(s.nx, s.nz);
       const back = add(new THREE.Mesh(new THREE.BoxGeometry(s.nx ? 0.12 : s.w + 0.15, s.h + 0.15, s.nx ? s.w + 0.15 : 0.12), std(0x0c1014, 0.6, 0.5))); back.position.set(s.x + s.nx * 0.02, s.y, s.z + s.nz * 0.02);
       const halo = add(new THREE.Mesh(new THREE.PlaneGeometry(s.w * 1.8, s.h * 2.2), basic(s.color, { map: blob, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })), fx) as THREE.Mesh;
       halo.position.set(s.x + s.nx * 0.25, s.y, s.z + s.nz * 0.25); halo.rotation.y = m.rotation.y; noHook(halo);
       if (s.y < 9) { const r = add(new THREE.Mesh(new THREE.PlaneGeometry(s.w * 1.2, 3 + s.y * 0.5), basic(s.color, { map: blob, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })), fx); r.rotation.set(-Math.PI / 2, 0, m.rotation.y); r.position.set(s.x + s.nx * (1.6 + s.y * 0.2), 0.035, s.z + s.nz * (1.6 + s.y * 0.2)); noHook(r); }
-      this.signs.push({ m, halo, t: rnd() * 10, flicker: rnd() < 0.22 });
+      const flicker = rnd() < 0.22; if (flicker) { skip.add(m); skip.add(halo); }
+      this.signs.push({ m, halo, t: rnd() * 10, flicker });
     }
     // Hologramas gigantes en las torres (aditivos, con barrido y fallos)
     const scanC = canvas(4, 64); for (let y = 0; y < 64; y += 4) { scanC.g.fillStyle = "rgba(255,255,255,0.5)"; scanC.g.fillRect(0, y, 4, 1); }
     const scanT = tex(scanC.c, true);
     d.holos.forEach((h, k) => {
-      const mat = basic(h.color, { map: holoTex(HOLO_ADS[h.ad], h.color, k), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const mat = basic(h.color, { map: holoTex(HOLO_ADS[h.ad], h.color, k), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }, true);
       const m = add(new THREE.Mesh(new THREE.PlaneGeometry(h.w, h.h), mat), fx) as THREE.Mesh;
       m.position.set(h.x, h.y, h.z); m.rotation.y = Math.atan2(h.nx, h.nz); noHook(m);
       const st = scanT.clone(); st.repeat.set(1, h.h / 2); st.needsUpdate = true;
-      const scan = add(new THREE.Mesh(new THREE.PlaneGeometry(h.w, h.h), basic(h.color, { map: st, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })), fx) as THREE.Mesh;
+      const scan = add(new THREE.Mesh(new THREE.PlaneGeometry(h.w, h.h), basic(h.color, { map: st, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }, true)), fx) as THREE.Mesh;
       scan.position.copy(m.position).add(new THREE.Vector3(h.nx * 0.05, 0, h.nz * 0.05)); scan.rotation.y = m.rotation.y; noHook(scan);
-      this.holos.push({ m, scan, base: m.position.clone(), t: 2 + rnd() * 4, glitch: 0 });
+      skip.add(m); skip.add(scan); this.holos.push({ m, scan, base: m.position.clone(), t: 2 + rnd() * 4, glitch: 0 });
     });
     // Puestos callejeros: mostrador, toldo de color y tira de luz
     for (const s of d.stalls) {
@@ -266,20 +279,22 @@ export class CloneHunt {
     // Rejillas de vapor
     const grate = std(0x262c30, 0.5, 0.8);
     for (const v of d.vents) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.8), grate)); m.position.set(v.x, 0.03, v.z); }
-    const steamMat = new THREE.SpriteMaterial({ map: blob, color: 0x9fb8c8, transparent: true, opacity: 0.12, depthWrite: false });
-    const per = this.hooks.low ? 2 : 4;
-    for (const v of d.vents) for (let k = 0; k < per; k++) {
-      const s = new THREE.Sprite(steamMat.clone()); s.position.set(v.x, 0.2, v.z); noHook(s); fx.add(s);
-      this.steam.push({ s, v: new THREE.Vector3(v.x, 0, v.z), t: (k / per) * 3, life: 3 });
-    }
+    // (una malla instanciada: cada bocanada mira a la cámara y se apaga con el color de su instancia, en aditivo)
+    const per = this.hooks.low ? 2 : 4, nSteam = d.vents.length * per;
+    const steam = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blob, color: 0x9fb8c8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), nSteam);
+    steam.instanceMatrix.setUsage(THREE.DynamicDrawUsage); steam.frustumCulled = false; noHook(steam); fx.add(steam); skip.add(steam);
+    for (let i = 0; i < nSteam; i++) steam.setColorAt(i, new THREE.Color(0, 0, 0));
+    d.vents.forEach((v, j) => { for (let k = 0; k < per; k++) this.steam.push({ i: j * per + k, v: new THREE.Vector3(v.x, 0, v.z), t: (k / per) * 3, life: 3 }); });
+    this.steamMesh = steam;
     // Terminales: consola, pantalla, anillo y haz vertical que se ve desde lejos
     const ringGeo = new THREE.RingGeometry(HUNT.termR - 0.15, HUNT.termR, 40);
     for (const p of d.terminals) {
       const at = new THREE.Vector3(p.x, 0, p.z);
       const body = add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.5), std(0x232a31, 0.5, 0.6))); body.position.set(p.x, 0.6, p.z);
-      const screen = basic(0x36e0ff); const sc = add(new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.35), screen)); sc.position.set(p.x, 1.05, p.z + 0.26);
-      const ring = add(new THREE.Mesh(ringGeo, basic(0x36e0ff, { transparent: true, opacity: 0.7, side: THREE.DoubleSide })), fx) as THREE.Mesh; ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.04, p.z); noHook(ring);
+      const screen = basic(0x36e0ff, {}, true); const sc = add(new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.35), screen)); sc.position.set(p.x, 1.05, p.z + 0.26); skip.add(sc);
+      const ring = add(new THREE.Mesh(ringGeo, basic(0x36e0ff, { transparent: true, opacity: 0.7, side: THREE.DoubleSide }, true)), fx) as THREE.Mesh; ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.04, p.z); noHook(ring);
       const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 60, 8, 1, true), basic(0x36e0ff, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), fx) as THREE.Mesh; beam.position.set(p.x, 30, p.z); noHook(beam);
+      skip.add(ring); skip.add(beam);
       collide(p.x, 0, p.z, 0.7, 1.2, 0.5);
       this.terms.push({ at: at.add(HUNT_ORIGIN), ring, beam, screen, t: 0, used: false });
     }
@@ -287,7 +302,7 @@ export class CloneHunt {
     { const p = d.extract;
       const ring = add(new THREE.Mesh(new THREE.RingGeometry(HUNT.exR - 0.2, HUNT.exR, 48), basic(0xff8a2a, { transparent: true, opacity: 0.75, side: THREE.DoubleSide })), fx) as THREE.Mesh; ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.045, p.z); noHook(ring);
       const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 80, 10, 1, true), basic(0xff8a2a, { transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), fx); beam.position.set(p.x, 40, p.z); noHook(beam);
-      this.exit = { at: new THREE.Vector3(p.x, 0, p.z).add(HUNT_ORIGIN), ring, t: 0 }; }
+      skip.add(ring); skip.add(beam); this.exit = { at: new THREE.Vector3(p.x, 0, p.z).add(HUNT_ORIGIN), ring, t: 0 }; }
     // Lluvia de datos: segmentos cian alrededor de la cámara (algunos más brillantes y largos)
     const n = this.hooks.low ? HUNT.rainLow : HUNT.rain, pos = new Float32Array(n * 6), col = new Float32Array(n * 6);
     for (let i = 0; i < n; i++) {
@@ -300,8 +315,10 @@ export class CloneHunt {
     rain.frustumCulled = false; noHook(rain); this.scene.add(rain); this.fx.userData.rain = rain;
     this.rain = { mesh: rain, pos, n };
     // Fusión de lo estático (por material) y registro para las balas
-    mergeStatic(g);
-    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.shoot.push(o); this.hooks.shootables.push(o); } });
+    mergeStatic(g, skip); mergeStatic(fx, skip);
+    noHook(fx);
+    g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && ((m.material as THREE.Material).blending === THREE.AdditiveBlending || m.material === cableMat)) m.userData.noHook = true; });
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.noHook) { this.shoot.push(o); this.hooks.shootables.push(o); } });
   }
 
   /** Niebla, cielo y luces globales de la ciudad (on) o las de antes (off). */
@@ -494,10 +511,15 @@ export class CloneHunt {
       h.m.position.copy(h.base); if (g) h.m.position.x += (Math.random() - 0.5) * 0.8;
       h.m.scale.x = g ? 1 + (Math.random() - 0.5) * 0.08 : 1;
     }
-    for (const s of this.steam) {
-      s.t += dt; if (s.t > s.life) s.t -= s.life;
-      const k = s.t / s.life; s.s.position.set(s.v.x + Math.sin(k * 4 + s.v.z) * 0.3, 0.2 + k * 3.2, s.v.z); s.s.scale.setScalar(0.8 + k * 2.6);
-      (s.s.material as THREE.SpriteMaterial).opacity = 0.14 * Math.sin(Math.PI * k);
+    if (this.steamMesh) {
+      const sm = this.steamMesh, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+      for (const s of this.steam) {
+        s.t += dt; if (s.t > s.life) s.t -= s.life;
+        const k = s.t / s.life; P.set(s.v.x + Math.sin(k * 4 + s.v.z) * 0.3, 0.2 + k * 3.2, s.v.z);
+        Q.setFromAxisAngle(up, Math.atan2(eye.x - (P.x + HUNT_ORIGIN.x), eye.z - (P.z + HUNT_ORIGIN.z))); S.setScalar(0.8 + k * 2.6);
+        sm.setMatrixAt(s.i, M.compose(P, Q, S)); sm.setColorAt(s.i, C.set(0x9fb8c8).multiplyScalar(0.14 * Math.sin(Math.PI * k)));
+      }
+      sm.instanceMatrix.needsUpdate = true; if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
     }
     if (this.rain) { // cae y se recicla alrededor de la cámara
       const r = this.rain, P = r.pos, R = HUNT.rainR, fall = 26 * dt, drift = 2.5 * dt, first = !this.rainOn; this.rainOn = true;
