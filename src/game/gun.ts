@@ -451,6 +451,7 @@ export class Gun {
   private casings: { mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number }[] = [];
   /** Lo que la mano izquierda lleva durante la recarga: cargador rápido (revólver) y cartucho (escopeta). */
   private inHand: { loader: THREE.Group; shell: THREE.Mesh } | null = null;
+  private cylBox = new WeakMap<THREE.Object3D, THREE.Box3>();
   private lastPhaseId = "";
 
   constructor(private camera: THREE.PerspectiveCamera, private scene: THREE.Scene, private asm: WeaponAssembler, private world: THREE.Object3D[], readonly hooks: ShotHooks) {
@@ -1729,6 +1730,17 @@ export class Gun {
     const camQ = this.camera.getWorldQuaternion(new THREE.Quaternion());
     this.casings.push({ mesh: c, vel: new THREE.Vector3(-0.2, -0.6, 0.15).applyQuaternion(camQ), spin: new THREE.Vector3(2 + Math.random() * 3, Math.random(), 3 + Math.random() * 3), t: 4 });
   }
+  /** Centro de la cara trasera del tambor, en coordenadas del arma (por la caja de sus mallas, en su propio espacio). */
+  private cylFace(cyl: THREE.Object3D, gun: THREE.Object3D): THREE.Vector3 | null {
+    let box = this.cylBox.get(cyl);
+    if (!box) {
+      cyl.updateMatrixWorld(true); const inv = cyl.matrixWorld.clone().invert(); box = new THREE.Box3();
+      cyl.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); box!.union(g.boundingBox!.clone().applyMatrix4(o.matrixWorld.clone().premultiply(inv))); });
+      if (box.isEmpty()) return null; this.cylBox.set(cyl, box);
+    }
+    const c = box.getCenter(new THREE.Vector3()); c.x = box.min.x;
+    cyl.updateMatrixWorld(true); return gun.worldToLocal(cyl.localToWorld(c));
+  }
   /** Cargador rápido del revólver y cartucho de escopeta en la mano izquierda, en las fases en que se llevan. */
   private updateInHand(m: AssembledWeapon, ph: Phase | null, style: string) {
     if (!this.inHand) {
@@ -1910,7 +1922,17 @@ export class Gun {
     if (this.inHand && this.spec?.type === "revolver" && ks.action === "reload") {
       const show = ks.t > 0.5 && ks.t < 0.72;
       this.inHand.loader.visible = show;
-      if (show) this.inHand.loader.position.copy(m.group.worldToLocal(this.camera.localToWorld(out.pos.clone().add(V(0, 0.015, -0.035).applyQuaternion(out.orient)))));
+      if (show) {
+        const inHand = m.group.worldToLocal(this.camera.localToWorld(out.pos.clone().add(V(0, 0.015, -0.035).applyQuaternion(out.orient))));
+        // Se alinea con el eje del tambor por detrás y entra recto (pegado a la mano caía fuera del eje y las balas
+        // no «acertaban», notas 04/12): 0,5–0,6 desde la mano a 4 cm detrás; 0,6–0,68 empuja hasta la cara del tambor.
+        const face = this.mag ? this.cylFace(this.mag.object, m.group) : null;
+        if (face) {
+          const behind = face.clone().add(V(-0.04, 0, 0)), seated = face.clone().add(V(-0.005, 0, 0));
+          const p = ks.t < 0.6 ? inHand.lerp(behind, ease((ks.t - 0.5) / 0.1)) : behind.lerp(seated, ease(Math.min(1, (ks.t - 0.6) / 0.08)));
+          this.inHand.loader.position.copy(p);
+        } else this.inHand.loader.position.copy(inHand);
+      }
     }
     return out;
   }
