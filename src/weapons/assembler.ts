@@ -77,6 +77,13 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
   return new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y + (b.max.y - b.min.y) * 0.45, 0);
 }
 
+/**
+ * Cuerpos con el alza fundida en la malla (orejas en U al fondo del cajón, estilo subfusil compacto): no llevan las
+ * miras de hierro de serie —se veían dos alzas y la propia, pegada al ojo, tapaba media pantalla al apuntar (bloque 7,
+ * kestrel-9)—; se apunta por el lomo, por encima de esas orejas.
+ */
+const REAR_IN_BODY = new Set<string>(["x-k-kestrel-9"]);
+
 export interface AssembledPart { object: THREE.Object3D; role: PartRole; from: AssetEntry; explode: THREE.Vector3; base: THREE.Vector3 }
 /** Punto de anclaje de cada ranura de accesorio (óptica, boca, bajo el cañón y módulo), en coordenadas del grupo;
  *  null si el arma no tiene esa montura; Módulo usa el cajón si no hay raíl. El taller proyecta estos puntos. */
@@ -584,7 +591,7 @@ export class WeaponAssembler {
     // Miras de hierro de serie: un arma larga sin mira (ni accesorio ni la propia del modelo) monta las de su era en el
     // raíl, para apuntar a través de ellas en vez de con un simple zoom. No cuentan como accesorio (no cambian el arma).
     const handgunT = spec.type === "pistol" || spec.type === "revolver";
-    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && spec.layout !== "proc-long" && !this.gen.byId.get(spec.parts[0].from)?.ownSight
+    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && spec.layout !== "proc-long" && !this.gen.byId.get(spec.parts[0].from)?.ownSight && !REAR_IN_BODY.has(spec.parts[0].from)
       ? (() => { const all = (this.gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id)); const era = all.filter((j) => j.eras.includes(spec.era ?? "modern")); const l = era.length ? era : all; return l.length ? l[(spec.seed >>> 0) % l.length] : undefined; })()
       : undefined;
     const ironSet = isIron(spec.optic) ? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;

@@ -61,13 +61,12 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - ✅ (04/12, como pidió el usuario, al estilo de Garry's Mod) Explota con algo de daño y congela en el sitio 2,5 s, sin elevar (la que suspende es la súper); al acabar se vuelven a mover, sin daño ni aturdimiento. Quien muere dentro se queda suspendido: el ragdoll, sin gravedad y frenado, en la postura en la que murió; los robots y drones, a su altura. Al reanudarse el tiempo caen con el impulso que llevaban. Pendiente: el sonido y la lente (en el hall la cúpula ya se ve bien).
    - El tirón al morir la primera vez en el móvil.
    - **Detalles de armas conocidos:**
-     - varilla bajo el cañón (whisper-6 con morava-52);
+     - ✅ varilla bajo el cañón: era el cañón fino y largo de la propia whisper-6, que solo tapa su corredera; whisper-6 fuera como base (04/12);
      - helvet-5 con el frente de escopeta inclinado;
-     - kestrel-9 con el alza muy grande al apuntar;
-     - mpk con un cargador de 3.400 triángulos;
-     - el cañón de la sako;
-     - el bípode apoyado, sin volver a revisar;
-     - el pulgar izquierdo del ML-308.
+     - ✅ kestrel-9 con el alza muy grande al apuntar: lleva el alza en U fundida en el cajón y además se le montaba la mirilla de serie (dos alzas; la mirilla, pegada al ojo, tapaba media pantalla). Ya no lleva miras de serie y se apunta por el lomo (04/12, `REAR_IN_BODY` en `assembler.ts`);
+     - mpk con un cargador de 3.400 triángulos y el cañón de la sako: no aplica, solo existen en `raw/pack19_kermet` (sin integrar);
+     - ✅ el bípode plegable revisado en primera persona (04/12): patas abiertas bajo el guardamanos, sin atravesar arma ni mano;
+     - el pulgar izquierdo del ML-308: no aplica, también es de `raw/pack19_kermet`.
    - **Mano derecha muy alta al apuntar** (puede tapar la mira) en 8 armas: x-pistol-1, x-p3-gl-18s, x-k-whisper-6, x-k-judge-44, x-p2-vk-45, x-mp9, x-subfusil-2 y x-subfusil-1.
      - ✅ (04/12) Regla general en `gun.ts` (`palmCap`): el centro de la palma de disparo queda como mínimo 2 cm bajo el cajón o la corredera, medido en la columna de la empuñadura (la Sparrow, que estaba bien, ya iba así). Las 8 quedan entre 1,5 y 2,1 cm; la C-7746H ya enseña la mira. La Ratchet (whisper-6, pistola muy pequeña) mejora poco: el puño sigue casi a la altura del punto de mira.
    - El punto 16 de la lista: los módulos que faltan del catálogo aprobado.
