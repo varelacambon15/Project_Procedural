@@ -1163,7 +1163,7 @@ async function boot() {
     $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
     creditsHud();
   }
-  const ch = $("crosshair");
+  const ch = $("crosshair"), hm = $("hitmark");
   function hud() {
     const it = gun.item, s = it?.spec;
     $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
@@ -1199,6 +1199,7 @@ async function boot() {
     ch.style.opacity = state !== "play" || sniperHidden ? "0" : player.sprinting ? "0.9" : String(1 - gun.aimT * (gun.sight === "iron" ? 0.35 : 1));
     ch.classList.toggle("sprint", state === "play" && player.sprinting);
     ch.classList.toggle("hit", gun.hitmarker > 0); ch.classList.toggle("crit", gun.critmarker > 0); ch.classList.toggle("kill", gun.killmarker > 0);
+    { const k = state !== "play" ? "" : gun.killmarker > 0 ? "kill" : gun.critmarker > 0 ? "crit" : gun.hitmarker > 0 ? "hit" : ""; if (hm.className !== k) hm.className = k; } // (4d: X de impacto, también apuntando)
     document.body.classList.toggle("in-menu", state !== "play");
   }
 

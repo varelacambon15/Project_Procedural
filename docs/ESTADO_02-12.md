@@ -155,6 +155,18 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
        - el JavaScript no los causa: el bucle cuesta 6–17 ms en los picos y el trabajo síncrono más largo es de 47 ms (entrar en incursión);
        - los picos grandes son de presentación y compilación en el navegador sin ventana, que ya va lento hasta en reposo: 6,4 s la primera vez que se entra al hall y 0,7 s al volver tras morir;
        - queda medirlo en el juego real con «Mostrar FPS», sobre todo la primera entrada al hall.
+   - ✅ **Segunda tanda, gunplay (04/12):**
+     - **Revisado y se deja:**
+       - el retroceso se recupera según el manejo;
+       - el fogonazo y el disparo salen en el mismo fotograma;
+       - los tiempos de apuntar y sacar ya están por clase y manejo en `gunfeel.ts`, medidos contra referencias.
+     - **Marcador de impacto:** al apuntar la retícula se oculta, así que los impactos y las bajas no se veían.
+       - Ahora una X propia (`#hitmark`) aparece siempre sobre el centro: blanca al impactar, amarilla en crítico y roja y más grande en baja.
+       - Sale al instante y se funde en 0,1 s. Comprobado en capturas a 1280×720 y 960×470, en cadera y con miras de hierro.
+     - **Sonidos de manejo:** se usan las muestras del pack que estaban sin usar.
+       - Al sacar el arma: la de hombro para francotirador, ametralladora y lanzador; las pistolas, más agudas y bajas.
+       - Al subir y bajar la mira (bajar, más suave). Con visor de aumento suma el clic del zoom.
+       - Los valores están en `gun.ts` (`drawSound`, `aimSound`).
    - **Método:**
      1. medir antes y después (tiempos de fotograma, latencia de entrada a disparo);
      2. pasar una lista de comprobación por sistema;

@@ -505,6 +505,7 @@ export class Gun {
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4)); }
     this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(item.spec.type, item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
     this.equipT = this.equipDur;
+    if (item) this.drawSound(item.spec.type, seq);
     // Vaciar la mano del todo (no solo el modelo conocido): si dos cargas se cruzaban, quedaban dos armas apiladas
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
     this.model = null; this.mag = null; this.moving = {};
@@ -648,6 +649,25 @@ export class Gun {
   /** Barrido de aire de un puño o una patada que no da en nada: ruido grave filtrado, sin el silbido metálico. */
   /** Tarea 7: efectos del pack sin repetir la misma muestra seguida y con un poco de variación de tono. */
   private fxPick = new NoRepeat();
+  /** (4d, 04/12) Tela y metal al sacar el arma y al subir/bajar la mira: muestras del pack que no se usaban. Las cortas
+   *  usan las de pistola; las de hombro (francotirador, ametralladora, lanzador) la de hombro. Volúmenes bajos: es
+   *  información, no un efecto. Se cargan la primera vez y, si aún no están, suenan en cuanto llegan (o se omiten). */
+  private static readonly SHORT = new Set<WeaponType>(["pistol", "revolver"]);
+  private static readonly SHOULDER = new Set<WeaponType>(["sniper", "lmg", "launcher"]);
+  private drawSound(type: WeaponType, seq: number) {
+    const l = soundManifest?.efectos.sacar_arma; if (!l?.length) return;
+    const f = l[Gun.SHOULDER.has(type) ? Math.min(1, l.length - 1) : 0], short = Gun.SHORT.has(type), t0 = performance.now();
+    const play = () => playSample(sample(f), short ? 0.22 : 0.32, (short ? 1.25 : 1) * pitchVar());
+    if (sample(f)) play(); else void loadSamples([f]).then(() => { if (seq === this.equipSeq && performance.now() - t0 < 150) play(); });
+  }
+  private aimWant = false;
+  private aimSound(up: boolean, type: WeaponType) {
+    const l = soundManifest?.efectos.apuntar; if (!l?.length) return;
+    const f = l[Gun.SHORT.has(type) ? Math.min(1, l.length - 1) : 0];
+    if (!sample(f)) { void loadSamples([f, ...(soundManifest?.efectos.zoom_mira ?? [])]); return; }
+    playSample(sample(f), up ? 0.26 : 0.14, (up ? 1 : 1.12) * pitchVar());
+    if (up && this.sight === "scope") { const z = soundManifest?.efectos.zoom_mira; if (z?.length) playSample(sample(z[0]), 0.18, pitchVar(), audio().currentTime + 0.06); }
+  }
   private playFx(key: string, gain: number, rate = 1, when = 0) {
     const f = this.fxPick.pick(key, soundManifest?.efectos[key]);
     return f ? playSample(sample(f), gain, rate * pitchVar(), when) : null;
@@ -1162,6 +1182,7 @@ export class Gun {
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
     const adsSpeed = adsRate(adsTime(s?.type ?? "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
     this.aimT += ((c.aim && canAim ? 1 : 0) - this.aimT) * Math.min(1, dt * adsSpeed);
+    { const w = !!(c.aim && canAim); if (w !== this.aimWant) { this.aimWant = w; if (s) this.aimSound(w, s.type); } }
     // (02/12: alza de mirilla —diópter, anillo—: a 13–17 cm del ojo su disco tapaba el blanco; al apuntar del todo se
     //  oculta, como el desenfoque real, y el punto de mira manda)
     if (this.rearIron) this.rearIron.visible = this.aimT < 0.85;
