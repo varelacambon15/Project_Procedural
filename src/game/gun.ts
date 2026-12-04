@@ -458,10 +458,13 @@ export class Gun {
   private rearIron: THREE.Object3D | null = null;
   get vmNear(): number {
     if (this.sight !== "irons" || !this.model) return 0.02;
+    // (notas 04/12: «atravieso el arma al apuntar», en pistolas: el corte se comía la corredera delante del ojo. Su alza es
+    //  una muesca abierta que no tapa el blanco: sin corte.)
+    if (this.spec?.type === "pistol" || this.spec?.type === "revolver") return 0.02;
     // (auditoría 4c, 04/12) Solo hasta justo delante del alza, no 12 cm fijos: en el bullpup el alza va a ~20 cm y el
     // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
     const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
-    const d = -p.z, far = d < 0.12 ? THREE.MathUtils.clamp(d + 0.025, 0.02, 0.12) : 0.02; // (alza lejana: ya no tapa el blanco y no se recorta)
+    const d = -p.z, far = d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02; // (alza lejana: ya no tapa el blanco y no se recorta)
     return THREE.MathUtils.lerp(0.02, far, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95));
   }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
@@ -1168,7 +1171,8 @@ export class Gun {
 
   update(dt: number, c: Control) {
     const s = this.spec, it = this.item;
-    this.cooldown -= dt; if (this.model || !this.item) this.equipT = Math.max(0, this.equipT - dt); // (4d: el gesto de sacar empieza cuando el arma ya está en la mano; antes, la primera vez, aparecía a medio subir) this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
+    // (4d: el gesto de sacar empieza cuando el arma ya está en la mano; antes, la primera vez, aparecía a medio subir)
+    this.cooldown -= dt; if (this.model || !this.item) this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
     this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
