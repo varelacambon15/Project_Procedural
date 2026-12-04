@@ -13,6 +13,7 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
 | **Hall:** relleno aprobado (comprable donde toca; pieza central = simulación estilo Coded Arms) | `497bfe0` |
 | **Taller, tanda 4:** ajuste fino por copia de accesorio (distancia ocular, ajuste de boca, cierre del choke, posición) | `ee68969` |
 | **Taller, tanda 5:** configuraciones con nombre (guardar, aplicar con plan previo y deshacer, sobrescribir, borrar; máx. 12). Incluye un arreglo: la barra espaciadora ya escribe espacios en los campos de texto | `cb8ba15` |
+| **ProcNet 10×5 (04/12):** 10 etapas (nuevas: archivo vertical, reactor, azoteas, nexo y ciudadela; la legendaria pasa al jefe de e10). Salas de varias alturas: atrio con balcones y puente, plaza con edificios escalables, foso que quema con puente y pasos; impulsores, puertas anchas y enemigos apostados en alto | `f3b98ee` |
 
 ## 🔄 En marcha ahora (agentes trabajando)
 
