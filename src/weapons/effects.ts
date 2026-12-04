@@ -79,7 +79,12 @@ export type FxAction<T, V> =
   // Tanda 2 (04/12): botín extra y enemigos a la vista a través de las paredes
   | { type: "loot"; target: T }
   | { type: "reveal"; at: V; radius: number; seconds: number }
-  | { type: "overfill"; n: number; cap: number };
+  | { type: "overfill"; n: number; cap: number }
+  // Tanda 3 (04/12): carga de súper, mina que detona tras un instante y proyectiles buscadores
+  | { type: "super"; n: number }
+  | { type: "mine"; at: V; delay: number; dmg: number; radius: number }
+  | { type: "mark"; target: T; seconds: number }
+  | { type: "floatGun"; shot: number; blast: number; seconds: number; every: number; range: number };
 
 /**
  * Cambios de estadística de los efectos-receta (bonus pasivos y contrapartidas), para computeStats. Con suelos: el
@@ -127,6 +132,9 @@ export class EffectRunner<T, V> {
   private tracked = new Map<T, number>(); private charge = 0;
   // Tanda 2: escáner (tiempo apuntando y enfriamiento) y racha del cañón al rojo
   private scanT = 0; private scanCd = 0; private hot = 0;
+  // Tanda 3: reflejos (tras recibir daño), ruptura (pilas por objetivo), mina de bala y marca de presa
+  private reflexT = 0; private rupture = new Map<T, { n: number; until: number }>(); private mineN = 0;
+  private quarry: T | null = null; private quarryUntil = 0; private quarryT = 0;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -208,6 +216,7 @@ export class EffectRunner<T, V> {
     this.killT = dec(this.killT); this.killclipT = dec(this.killclipT); this.frenzyT = dec(this.frenzyT);
     this.rampageT = dec(this.rampageT); if (this.rampageT <= 0) this.rampage = 0;
     this.tallyT = dec(this.tallyT); if (this.tallyT <= 0) this.tally = 0;
+    this.reflexT = dec(this.reflexT); this.quarryT = dec(this.quarryT);
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
     for (const [k, b] of this.buffs) { b.t -= dt; if (b.t <= 0) this.buffs.delete(k); }
     for (const [k, t] of this.cds) this.cds.set(k, Math.max(0, t - dt));
@@ -233,13 +242,19 @@ export class EffectRunner<T, V> {
   rateMult(): number {
     let m = 1;
     if (this.frenzyT > 0) m *= 1 + P("frenzy", "rate", 50) / 100;
+    if (this.reflexT > 0) m *= 1 + P("reflexes", "rate", 15) / 100;
     if (this.sig === "spinup") m *= 1 + this.spin / 100;
     const rb = this.statBonus("rate"); if (rb) m *= 1 + rb / 100;
     return m;
   }
 
+  /** El jugador recibe daño (reflejos: más cadencia un momento). */
+  hurt() { if (this.has("reflexes")) this.reflexT = P("reflexes", "seconds", 2); }
+  /** Bonus de la presa abatida en curso (s), para la interfaz y las pruebas. */
+  get quarryBonus() { return this.quarryT; }
+
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */
-  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number }): ShotMods {
+  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
     const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, recoilV: 1, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
     // Módulos internos de la ranura Módulo (selectores y piezas de control).
@@ -260,6 +275,8 @@ export class EffectRunner<T, V> {
     if (this.sig === "deadhand" && this.deadhand) { m.dmg *= 3; m.forceCrit = true; this.deadhand = false; }
     if (this.has("hotbarrel")) { this.hot = (c.sinceShot ?? 9) < P("hotbarrel", "window", 1) ? this.hot + 1 : 0; m.dmg *= 1 + Math.min(P("hotbarrel", "max", 25), this.hot * P("hotbarrel", "perShot", 2.5)) / 100; }
     if (this.has("doubletap")) m.dmg *= P("doubletap", "dmg", 60) / 100;
+    if (this.quarryT > 0) m.dmg *= 1 + P("quarry", "bonus", 30) / 100;
+    if (this.has("bulwark") && c.crouched) { m.dmg *= 1 + P("bulwark", "bonus", 10) / 100; m.recoil *= 1 - P("bulwark", "recoil", 20) / 100; }
     if (this.has("highcal")) { m.dmg *= 1 + P("highcal", "bonus", 12) / 100; m.recoil *= 1 + P("highcal", "recoil", 15) / 100; }
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
@@ -301,6 +318,7 @@ export class EffectRunner<T, V> {
     if (this.has("disruptor") && t.mech) m *= 1 + P("disruptor", "bonus", 25) / 100;
     if (this.has("heavyhit")) m *= 1 + P("heavyhit", "bonus", 8) / 100;
     if (t.target != null && t.now != null && (this.tracked.get(t.target) ?? 0) > t.now) m *= 1 + P("tracker", "bonus", 15) / 100;
+    if (t.target != null && t.now != null) { const r = this.rupture.get(t.target); if (r && r.until > t.now) m *= 1 + (r.n * P("rupture", "perStack", 6)) / 100; }
     if (this.has("instigator") && t.full) m *= 1 + P("instigator", "bonus", 20) / 100;
     if (this.has("giantslayer") && t.big) m *= 1 + P("giantslayer", "bonus", 25) / 100;
     // Recetas "contra objetivos grandes" (daño; el crítico se aplica si el impacto es crítico)
@@ -328,6 +346,16 @@ export class EffectRunner<T, V> {
       if (n >= 5) { this.marks.delete(h.target); out.push({ type: "explode", at: h.point, dmg: h.baseDmg * 1.5, element: null, color: 0xc040ff }); } else this.marks.set(h.target, n);
     }
     if (this.has("tracker")) this.tracked.set(h.target, h.now + P("tracker", "seconds", 4));
+    if (this.has("rupture")) { // (la pila sube tras el impacto: cuenta para los siguientes)
+      const r = this.rupture.get(h.target), n = r && r.until > h.now ? r.n : 0;
+      this.rupture.set(h.target, { n: Math.min(P("rupture", "stacks", 3), n + 1), until: h.now + P("rupture", "seconds", 4) });
+    }
+    if (this.has("bulletmine") && ++this.mineN % P("bulletmine", "every", 8) === 0)
+      out.push({ type: "mine", at: h.point, delay: P("bulletmine", "delay", 1.5), dmg: h.baseDmg * P("bulletmine", "mult", 2) + P("bulletmine", "flat", 40), radius: P("bulletmine", "radius", 3) });
+    if (this.sig === "quarry" && (this.quarry == null || h.now > this.quarryUntil)) { // (el primer enemigo que dañas es la presa)
+      this.quarry = h.target; this.quarryUntil = h.now + P("quarry", "mark", 30);
+      out.push({ type: "mark", target: h.target, seconds: P("quarry", "mark", 30) });
+    }
     if (this.has("heavyhit")) out.push({ type: "push", target: h.target, at: h.point, k: P("heavyhit", "push", 0.5) });
     if (this.has("fragment") && h.crit) out.push({ type: "shards", at: h.point, n: P("fragment", "n", 3), dmg: h.baseDmg * P("fragment", "damage", 30) / 100 });
     if (this.sig === "verdict" && h.crit) out.push({ type: "explode", at: h.point, dmg: h.dmg * 0.8, element: null, except: h.target, color: 0xffd060 });
@@ -341,7 +369,7 @@ export class EffectRunner<T, V> {
   }
 
   /** Acciones al matar. */
-  kill(k: { target: T; point: V; baseDmg: number; mag: number }): FxAction<T, V>[] {
+  kill(k: { target: T; point: V; baseDmg: number; mag: number; head?: boolean }): FxAction<T, V>[] {
     const out: FxAction<T, V>[] = [];
     this.killN++;
     this.killT = 3;
@@ -356,7 +384,10 @@ export class EffectRunner<T, V> {
     if (this.has("recon")) out.push({ type: "reveal", at: k.point, radius: P("recon", "radius", 20), seconds: P("recon", "seconds", 5) });
     if (this.has("recovery")) out.push({ type: "heal", n: P("recovery", "heal", 6) });
     if (this.sig === "hoarder") out.push({ type: "overfill", n: 1, cap: 1 + P("hoarder", "cap", 50) / 100 });
-    this.tracked.delete(k.target);
+    if (this.has("residue")) out.push({ type: "super", n: P("residue", k.head ? "head" : "kill", 1.5) / 100 });
+    if (this.has("coldhead") && k.head) out.push({ type: "ammo", n: Math.ceil(k.mag * P("coldhead", "refill", 50) / 100) });
+    if (this.sig === "quarry" && this.quarry === k.target) { this.quarry = null; this.quarryT = P("quarry", "seconds", 8); out.push({ type: "refill" }); }
+    this.tracked.delete(k.target); this.rupture.delete(k.target);
     if (this.sig === "deadhand") this.deadhand = true;
     if (this.sig === "stormcaller") out.push({ type: "strike", target: k.target, radius: 8, dmg: k.baseDmg * 1.2 });
     for (const { id, r } of this.recipes) {
@@ -391,7 +422,8 @@ export class EffectRunner<T, V> {
   reloadMult(ammoFrac = 0): number {
     let m = moduleReloadMult(this.spec.tweaks?.light?.id);
     if (this.has("tactical") && ammoFrac > 0) m *= 1 - P("tactical", "faster", 25) / 100;
-    if (this.sig === "throwaway" || this.sig === "bloodhound" || this.sig === "scatterbrain") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
+    if (this.has("emptyreload") && ammoFrac <= 0) m *= 1 - P("emptyreload", "faster", 20) / 100;
+    if (this.sig === "throwaway" || this.sig === "bloodhound" || this.sig === "scatterbrain" || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia
@@ -408,6 +440,7 @@ export class EffectRunner<T, V> {
     if (this.sig === "throwaway") return [{ type: "throwGun", dmg }];
     if (this.sig === "bloodhound") return [{ type: "throwGun", dmg, mode: "seek" }];      // (rueda hasta el enemigo más cercano)
     if (this.sig === "scatterbrain") return [{ type: "throwGun", dmg: dmg * 0.4, mode: "cluster" }]; // (4 cargas de racimo)
+    if (this.sig === "partingshot") return [{ type: "floatGun", shot: baseDmg * P("partingshot", "shot", 60) / 100, blast: baseDmg * P("partingshot", "blast", 3), seconds: P("partingshot", "seconds", 5), every: P("partingshot", "every", 0.2), range: P("partingshot", "range", 30) }];
     return [];
   }
   /** Fin de la recarga. */

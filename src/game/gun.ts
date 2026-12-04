@@ -46,6 +46,7 @@ const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
 const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo Solar)
+const MINE_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1.3, 0.55, 1.3); // (mina de bala: rombo achatado)
 const SCORCH_GEO = new THREE.CircleGeometry(0.12, 7);
 
 export interface ShotHooks {
@@ -60,10 +61,11 @@ export interface ShotHooks {
   hurt?(dmg: number): void;
   /** Cura al jugador (efecto «Recuperación»). */ heal?(n: number): void;
   /** Tirada de botín extra por la baja de `d` (efecto «Botín extra»). */ extraLoot?(d: Dummy): void;
+  /** Suma carga a la súper (fracción 0–1; efecto «Residuo»). */ superGain?(n: number): void;
   /** Embestida corta hacia el objetivo del cuerpo a cuerpo. */
   lunge?(dir: THREE.Vector3, dist: number): void;
 }
-export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
+export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
 
 /**
  * Recarga como máquina de fases con nombre. Duraciones en fracción del tiempo total de recarga, que ya se escala con
@@ -240,6 +242,9 @@ export class Gun {
   private fx: EffectRunner<Dummy, THREE.Vector3> | null = null;
   /** Último daño hecho por cada arma (para el efecto "relevo") y enemigos inestables (explotan al morir). */
   private lastDealt = new Map<number, number>();
+  private crouched = false;
+  /** El jugador recibe daño (efecto «Reflejos»). */
+  playerHurt() { this.fx?.hurt(); }
   private unstable = new Map<Dummy, number>();
   private sightY = 0.03;
   zoom = 1;
@@ -862,6 +867,66 @@ export class Gun {
     this.sfx("boom");
   }
 
+  /** Minas de bala (efecto B): rombo naranja que parpadea cada vez más rápido y detona tras `delay`. */
+  private mines: { mesh: THREE.Mesh; t: number; life: number; dmg: number; radius: number }[] = [];
+  private plantMine(at: THREE.Vector3, delay: number, dmg: number, radius: number) {
+    const mesh = new THREE.Mesh(MINE_GEO, new THREE.MeshBasicMaterial({ color: 0xff8a2a, toneMapped: false }));
+    mesh.position.copy(at); this.scene.add(mesh);
+    this.mines.push({ mesh, t: delay, life: delay, dmg, radius });
+  }
+  private updateMines(dt: number) {
+    for (let i = this.mines.length - 1; i >= 0; i--) {
+      const m = this.mines[i]; m.t -= dt; m.mesh.rotation.y += dt * 4;
+      const k = 1 - m.t / m.life; (m.mesh.material as THREE.MeshBasicMaterial).color.setHex(Math.sin(k * k * 60) > 0 ? 0xffd27a : 0xff5a1a);
+      if (m.t > 0) continue;
+      this.scene.remove(m.mesh); (m.mesh.material as THREE.Material).dispose(); this.mines.splice(i, 1);
+      this.explode(m.mesh.position, m.dmg, null, undefined, 0xff8a2a, false, m.radius);
+    }
+  }
+
+  /**
+   * Recarga detonante (legendaria «Parting Shot», idea 45 pedida por el usuario): al recargar, el arma se queda flotando
+   * delante de ti y dispara sola al enemigo visible más cercano durante unos segundos; después explota. Una a la vez.
+   */
+  private floats: { obj: THREE.Object3D; t: number; cd: number; shot: number; blast: number; every: number; range: number; base: THREE.Vector3 }[] = [];
+  private floatGun(shot: number, blast: number, seconds: number, every: number, range: number) {
+    const m = this.model; if (!m || this.floats.length) return;
+    const obj = m.group.clone(true); obj.scale.setScalar(1.15);
+    const eye = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)); // (arriba a la derecha: no tapa el arma de la mano)
+    obj.position.copy(eye).addScaledVector(dir, 2.2).addScaledVector(right, 0.45).add(new THREE.Vector3(0, 0.12, 0)); obj.quaternion.copy(this.camera.getWorldQuaternion(new THREE.Quaternion()));
+    obj.traverse((o) => { o.layers.set(0); o.userData.noHook = true; }); this.scene.add(obj);
+    this.floats.push({ obj, t: seconds, cd: 0.35, shot, blast, every, range, base: obj.position.clone() });
+    this.sfx("cycle");
+  }
+  private floatRay = new THREE.Raycaster();
+  private updateFloats(dt: number) {
+    for (let i = this.floats.length - 1; i >= 0; i--) {
+      const f = this.floats[i]; f.t -= dt; f.cd -= dt;
+      f.obj.position.copy(f.base).y += Math.sin(f.t * 5) * 0.05; // (flota)
+      const at = f.obj.position;
+      // Enemigo vivo más cercano a la vista (sin pared en medio)
+      let best: Dummy | null = null, bd = f.range;
+      for (const d of this.hooks.dummies()) {
+        if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd >= bd) continue;
+        const dir = d.center.clone().sub(at).normalize(); this.floatRay.set(at, dir); this.floatRay.far = dd - 0.4;
+        if (this.floatRay.intersectObjects(this.world, false).length) continue;
+        best = d; bd = dd;
+      }
+      if (best) { // apunta (el cañón del modelo mira a −Z) y dispara a ritmo fijo
+        const look = new THREE.Matrix4().lookAt(at, best.center, new THREE.Vector3(0, 1, 0));
+        f.obj.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(look), Math.min(1, dt * 12));
+        if (f.cd <= 0) {
+          f.cd = f.every; this.tracer(at, best.center, "#ffd27a", 0.06); this.sfx("shot");
+          this.applyHit(best, "body", best.center.clone(), f.shot, null, false, false);
+        }
+      } else f.obj.rotation.y += dt * 1.5;
+      if (f.t > 0) continue;
+      this.scene.remove(f.obj); this.floats.splice(i, 1);
+      this.explode(at.clone(), f.blast, "explosive", undefined, 0xff8a3a, false, 3.2);
+    }
+  }
+
   /** Armas lanzadas (legendaria «Throwaway»): una copia del arma sale girando, cae y explota al tocar algo. */
   private thrown: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; dmg: number; mode?: "seek" | "cluster"; rolling?: boolean }[] = [];
   private throwGun(dmg: number, mode?: "seek" | "cluster") {
@@ -1028,7 +1093,7 @@ export class Gun {
     const s = this.spec, it = this.item;
     this.cooldown -= dt; this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
-    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting });
+    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
     this.hitmarker = Math.max(0, this.hitmarker - dt); this.critmarker = Math.max(0, this.critmarker - dt); this.killmarker = Math.max(0, this.killmarker - dt);
@@ -1087,6 +1152,7 @@ export class Gun {
     this.updateUbgl(dt);
     this.updateOrbs(dt);
     this.updateThrown(dt);
+    this.updateMines(dt); this.updateFloats(dt);
     this.updateRevealed(dt);
 
     // Recuperación del retroceso
@@ -2563,7 +2629,7 @@ export class Gun {
     // Lo que cambian los efectos en este disparo (multiplicadores, perdigones, perforación, elemento…); sprayT = segundos sin disparar (gatillo de pelo)
     const origin0 = this.camera.getWorldPosition(new THREE.Vector3());
     const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin0) < 8).length;
-    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[s.type] ?? 1, moving, sinceShot: this.sprayT });
+    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[s.type] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched });
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
     const calKick = s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1;
@@ -2644,6 +2710,10 @@ export class Gun {
           break;
         }
         case "shockwave": this.explode(a.at, a.dmg, null, undefined, 0xd8f4f6); break;
+        case "super": this.hooks.superGain?.(a.n); break;
+        case "mine": this.plantMine(a.at, a.delay, a.dmg, a.radius); break;
+        case "mark": this.reveal(a.target.center, 0.05, a.seconds); break;
+        case "floatGun": this.floatGun(a.shot, a.blast, a.seconds, a.every, a.range); break;
         case "later": { const item = it; setTimeout(() => { if (this.item === item) this.runFx([a.action], moving); }, a.delay * 1000); break; }
         case "ammo": it.ammo = Math.max(it.ammo, Math.min(s.stats.cargador, it.ammo + a.n)); break;
         case "refill": it.ammo = Math.max(it.ammo, s.stats.cargador); break;
@@ -2688,7 +2758,7 @@ export class Gun {
       // Enemigo inestable (cadáver inestable): explota al morir
       const un = this.unstable.get(d); this.unstable.delete(d);
       if (un != null && performance.now() / 1000 < un) this.explode(d.center, s.stats.dano * 1.2, "explosive", d);
-      if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: s.stats.cargador }), 0);
+      if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: s.stats.cargador, head: zone === "head" }), 0);
     } else if (sound) this.hitSound(zone === "head" ? (d.helmeted ? "metal" : "head") : zone === "shield" || (zone === "body" && d.armored) ? "metal" : "body");
     // (tarea 7: el impacto de la bala en el enemigo: metal en blindaje, escudo y casco; carne en el resto)
     if (sound) { const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored); this.playFx(metal ? "bala_metal" : "bala_carne", 0.28); }

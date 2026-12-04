@@ -176,3 +176,47 @@ describe("tanda 2 de efectos (04/12)", () => {
     expect(R("scatterbrain").reloadMult(0)).toBeCloseTo(0.6);
   });
 });
+
+describe("tanda 3 de efectos (04/12)", () => {
+  const R = (...ids: string[]) => new EffectRunner<string, number>({ effects: ids.map((id) => ({ id, tier: effectDef(id)!.tier, family: effectDef(id)!.family, icon: "", color: "" })) } as unknown as WeaponSpec);
+  const shot = (r: EffectRunner<string, number>, crouched = false) => r.shot({ fullMag: false, ammoFrac: 0.6, aiming: false, nearCount: 0, pellets: 1, sinceShot: 5, crouched });
+  const hit = (r: EffectRunner<string, number>, target = "a", now = 0) => r.afterHit({ target, point: 0, dmg: 40, crit: false, baseDmg: 40, now });
+  const k = { target: "a", point: 0, baseDmg: 40, mag: 30 };
+  it("recarga de oportunidad, reflejos y parapeto", () => {
+    expect(R("emptyreload").reloadMult(0)).toBeCloseTo(0.8); expect(R("emptyreload").reloadMult(0.5)).toBe(1);
+    const rf = R("reflexes"); expect(rf.rateMult()).toBe(1); rf.hurt(); expect(rf.rateMult()).toBeCloseTo(1.15);
+    rf.tick(2.1, { aiming: false, firing: false, sprinting: false }); expect(rf.rateMult()).toBe(1);
+    const bw = R("bulwark"); expect(shot(bw).dmg).toBe(1); const m = shot(bw, true); expect(m.dmg).toBeCloseTo(1.1); expect(m.recoil).toBeCloseTo(0.8);
+  });
+  it("residuo y cabeza fría al matar", () => {
+    expect(R("residue").kill(k)).toContainEqual({ type: "super", n: 0.015 });
+    expect(R("residue").kill({ ...k, head: true })).toContainEqual({ type: "super", n: 0.04 });
+    expect(R("coldhead").kill(k).some((a) => a.type === "ammo")).toBe(false);
+    expect(R("coldhead").kill({ ...k, head: true })).toContainEqual({ type: "ammo", n: 15 });
+  });
+  it("ruptura apila hasta 3 y caduca; la mina sale cada 8 impactos", () => {
+    const ru = R("rupture"); expect(ru.hitMult({ full: false, big: false, target: "a", now: 0 })).toBe(1);
+    for (let i = 0; i < 5; i++) hit(ru, "a", i * 0.1);
+    expect(ru.hitMult({ full: false, big: false, target: "a", now: 0.5 })).toBeCloseTo(1.18);
+    expect(ru.hitMult({ full: false, big: false, target: "b", now: 0.5 })).toBe(1);
+    expect(ru.hitMult({ full: false, big: false, target: "a", now: 5 })).toBe(1);
+    const bm = R("bulletmine"); const mines = Array.from({ length: 16 }, () => hit(bm).filter((a) => a.type === "mine").length);
+    expect(mines.reduce((a, b) => a + b, 0)).toBe(2); expect(mines[7]).toBe(1);
+    expect(hit(R("bulletmine")).length).toBe(0);
+  });
+  it("marca de presa: la primera víctima es la presa; abatirla recarga y da +30 % 8 s", () => {
+    const q = R("quarry");
+    expect(hit(q, "a", 0)).toContainEqual({ type: "mark", target: "a", seconds: 30 });
+    expect(hit(q, "b", 1).some((a) => a.type === "mark")).toBe(false); // (solo una presa a la vez)
+    expect(q.kill({ ...k, target: "b" }).some((a) => a.type === "refill")).toBe(false);
+    expect(q.kill(k)).toContainEqual({ type: "refill" }); expect(q.quarryBonus).toBe(8);
+    expect(shot(q).dmg).toBeCloseTo(1.3);
+    q.tick(8.1, { aiming: false, firing: false, sprinting: false }); expect(shot(q).dmg).toBe(1);
+    expect(hit(q, "c", 2)).toContainEqual({ type: "mark", target: "c", seconds: 30 }); // (nueva presa)
+  });
+  it("recarga detonante deja el arma flotando y recarga más rápido", () => {
+    expect(R("partingshot").reloadStart(10, 40)).toEqual([{ type: "floatGun", shot: 24, blast: 120, seconds: 5, every: 0.2, range: 30 }]);
+    expect(R("partingshot").reloadMult(0)).toBeCloseTo(0.6);
+  });
+
+});

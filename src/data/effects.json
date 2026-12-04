@@ -68,6 +68,15 @@
     { "id": "doubletap", "tier": "B", "family": "trigger", "tags": [], "cost": 16, "events": ["onShot"], "params": { "dmg": 60, "delay": 0.07 }, "only": ["pistol", "revolver", "rifle", "sniper"], "icon": "‖" },
     { "id": "hotbarrel", "tier": "B", "family": "heatup", "tags": ["multiply"], "cost": 14, "events": ["onShot"], "params": { "perShot": 2.5, "max": 25, "window": 1 }, "icon": "♨" },
     { "id": "bloodhound", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Bloodhound", "icon": "★" },
-    { "id": "scatterbrain", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Scatterbrain", "icon": "★" }
+    { "id": "scatterbrain", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "name": "Scatterbrain", "icon": "★" },
+    { "id": "emptyreload", "tier": "A", "family": "reload", "tags": [], "cost": 6, "events": ["onReload"], "params": { "faster": 20 }, "icon": "↻" },
+    { "id": "residue", "tier": "A", "family": "supercharge", "tags": [], "cost": 7, "events": ["onKill"], "params": { "kill": 1.5, "head": 4 }, "icon": "✦" },
+    { "id": "reflexes", "tier": "A", "family": "rate", "tags": [], "cost": 7, "events": ["passive"], "params": { "rate": 15, "seconds": 2 }, "icon": "⚡" },
+    { "id": "bulwark", "tier": "A", "family": "stance", "tags": [], "cost": 7, "events": ["onShot"], "params": { "bonus": 10, "recoil": 20 }, "icon": "▙" },
+    { "id": "coldhead", "tier": "B", "family": "ammo", "tags": [], "cost": 13, "events": ["onKill"], "params": { "refill": 50 }, "icon": "❄" },
+    { "id": "bulletmine", "tier": "B", "family": "mine", "tags": [], "cost": 15, "events": ["onHit"], "params": { "every": 8, "delay": 1.5, "mult": 2, "flat": 40, "radius": 3 }, "icon": "✸" },
+    { "id": "rupture", "tier": "B", "family": "mark", "tags": [], "cost": 14, "events": ["onHit"], "params": { "perStack": 6, "stacks": 3, "seconds": 4 }, "icon": "⟡" },
+    { "id": "quarry", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onHit", "onKill"], "params": { "bonus": 30, "seconds": 8, "mark": 30 }, "name": "Quarry", "icon": "★" },
+    { "id": "partingshot", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onReload"], "params": { "seconds": 5, "every": 0.2, "shot": 60, "range": 30, "blast": 3 }, "name": "Parting Shot", "icon": "★" }
   ]
 }

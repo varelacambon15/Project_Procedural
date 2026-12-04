@@ -425,6 +425,7 @@ async function boot() {
     onShot() { sim.shots++; sim.lastShot = performance.now() / 1000; },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
+    superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
     extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
   });
   gun.env = weaponEnv;
@@ -1387,7 +1388,7 @@ async function boot() {
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
-    if (dmg > 0) lastFightT = performance.now() / 1000;
+    if (dmg > 0) { lastFightT = performance.now() / 1000; gun.playerHurt(); } // (efecto «Reflejos»)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
@@ -2332,7 +2333,7 @@ async function boot() {
         const on = gun.toggleDevice();
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
-      gun.update(dt, { kick: f.kick && !sfx.casting, fire: f.fire && !sfx.casting, aim: f.aim && !sfx.casting, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect });
+      gun.update(dt, { kick: f.kick && !sfx.casting, fire: f.fire && !sfx.casting, aim: f.aim && !sfx.casting, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);

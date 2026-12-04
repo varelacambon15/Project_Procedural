@@ -70,7 +70,12 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
   - **L:** Bloodhound / Sabueso (el arma lanzada al recargar rueda hasta el enemigo más cercano y explota) y Scatterbrain / Racimo (explota y suelta 4 cargas alrededor). Con «Usar y tirar» completan las tres de usar y tirar.
   - Los enemigos revelados llevan un rombo naranja sobre la cabeza que se ve a través de las paredes.
   - Descartados por ahora: subsónica y supresor de firma (el juego no tiene sistema de sigilo ni oído de enemigos).
-- Llevamos 19 de unos 38 efectos. Siguiente: tanda 3.
+- ✅ **Tanda 3 (04/12), 9 efectos** (de `.delegaciones/IDEAS_EFECTOS.md`):
+  - **A:** Recarga de oportunidad (−20 % de tiempo con el cargador vacío), Residuo (las bajas cargan la súper un 1,5 %; un 4 % a la cabeza), Reflejos (al recibir daño, +15 % de cadencia 2 s), Parapeto (agachado: +10 % de daño y −20 % de retroceso).
+  - **B:** Cabeza fría (las bajas a la cabeza rellenan medio cargador), Mina de bala (cada 8.º impacto planta una mina que detona a los 1,5 s), Ruptura (+6 % de daño recibido por pila, hasta 3, durante 4 s).
+  - **L:** Quarry / Marca de presa (el primer enemigo que dañas queda marcado; abatirlo llena el cargador y da +30 % de daño 8 s) y Parting Shot / Recarga detonante (idea 45, pedida por el usuario: al recargar, el arma flota delante y dispara sola al enemigo visible más cercano 5 s y luego explota).
+  - Cazador-asesino y Resonancia ya existían como legendarias de receta (`recipes.json`): no se duplican.
+- Llevamos 28 de unos 38 efectos. Siguiente: tanda 4.
 
 ## 3. Cacería con clon (L–XL): distrito procedural (elegido el 03/12)
 - Un clon con tu arma, tu equipamiento y tu súper que te caza mientras tú lo cazas a él.
