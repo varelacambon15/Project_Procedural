@@ -150,9 +150,16 @@ export function buildMuzzle(id: string, d: number, L: number): { group: THREE.Gr
     }
     case "acc:brake": {
       len = Math.max(0.045, L * 0.07);
-      g.add(tube(r * 1.4, len * 0.3, steel, 0));
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(len * 0.7, r * 2.2, r * 3.6), steel)).position.set(len * 0.62, 0, 0);
-      for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(len * 0.1, r * 2.3, r * 3.7), polymer()); s.position.set(len * (0.48 + i * 0.25), 0, 0); g.add(s); }
+      // Freno de dos cámaras: cuerpo redondo con lumbreras laterales oscuras y ranura arriba (la caja lisa de antes se
+      // leía como un cubo pegado al cañón, notas 04/12)
+      const R = r * 1.45, dark = new THREE.MeshStandardMaterial({ name: "Port", color: 0x060607, metalness: 0, roughness: 1 });
+      g.add(tube(r * 1.2, len * 0.2, steel, 0));
+      g.add(tube(R, len * 0.8, steel, len * 0.2, 20));
+      g.add(tube(R * 1.06, len * 0.05, steel, len * 0.95, 20));
+      for (let i = 0; i < 2; i++) for (const z of [-1, 1]) {
+        const port = new THREE.Mesh(new THREE.BoxGeometry(len * 0.2, R * 1.1, R * 0.5), dark); port.position.set(len * (0.42 + i * 0.3), 0, z * R * 0.77); g.add(port);
+      }
+      for (let i = 0; i < 2; i++) { const slot = new THREE.Mesh(new THREE.BoxGeometry(len * 0.16, R * 0.4, R * 0.45), dark); slot.position.set(len * (0.42 + i * 0.3), R * 0.8, 0); g.add(slot); }
       break;
     }
     default: { // flash hider
