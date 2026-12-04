@@ -97,6 +97,20 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - accesorios que atraviesan la malla.
    - **Salida:** hoja de capturas y lista priorizada. Primero se arreglan las reglas generales de montaje y encaje, que afectan a todas las armas, y después los casos sueltos. Lo que no encaje se omite (regla: ninguna arma entera).
    - **Incluye** las 8 armas con la mano derecha alta y los detalles de armas del bloque 7.
+   - ✅ **Auditoría hecha (04/12):** 51 armas de todas las familias (`muestra4c`), cadera y apuntando a 960×470 y 1280×720, más el encaje medido pieza a pieza (separación entre cajas, sin calcomanías).
+     - **Encaje (commit ecf3492):** el punto de mira se asienta sobre lo que hay debajo y los raíles que flotaban se recortan o se quitan. Las armas con alguna pieza flotando bajan de 9 a 4, y las que quedan son de menos de 1 cm: el láser del k-platform, la culata fina del pl-bdmr, el guardamanos de la x-k-mauler-b y el alza trasera de la x-k-borgia-f.
+     - **Bullpup al apuntar (regla general):**
+       - las largas por código con lomo liso, y los bullpup con banda, no tenían alza ni punto y se apuntaba por encima del cajón; ahora montan las miras de hierro de serie;
+       - el ojo va como mínimo a 20 cm de la empuñadura (`adsGrip`); antes iba a 10 cm y la mano derecha tapaba media vista;
+       - la mano de apoyo ya no retrocede hacia la cámara para salir del cono de la mira: solo baja la palma;
+       - la carrillera termina detrás del ojo, para que no quede como una artesa de madera bajo la mira.
+     - **Plano cercano al apuntar con miras de hierro:** antes estaba fijo a 12 cm y cortaba el cajón bajo el ojo, que se veía hueco y con la mano dentro. Ahora llega justo hasta delante del alza, y no corta nada si el alza está a más de 12 cm. Además, las mallas del arma se dibujan por las dos caras, así que cualquier corte se ve macizo.
+     - **Empuñadura vertical sin sección medida** (V-69 SD): el brazo no llegaba y la mano izquierda se quedaba junto a la derecha. Ahora se ancla como las demás.
+     - **Revisado sin cambios:**
+       - pistolas, revólveres, fusiles, subfusiles y francotiradores se ven bien en cadera;
+       - con miras telescópicas, al apuntar se oculta el arma (vista de la mira), como estaba previsto.
+     - **Pendiente menor:** en cadera, los bullpup y las ametralladoras se ven grandes y cerca; se deja porque el encuadre de cadera tiene sus propios tests. La placa oscura de la 505WD queda anotada.
+     - El objetivo de la mano izquierda en `gripcheck.mjs` está desfasado: no aplica los topes del segmento y marca 13–24 cm en fusiles que se ven bien. Para la mano izquierda solo valen las capturas.
    - ✅ **Regla de altura del guardamanos donante (03/12, commit 626f411):** el frente prestado alinea su boca con la del cajón (corrección de ±3,5 cm como máximo, solo si se desvía más de 1,2 cm). La x-p5-esc1 queda bien y el sniper:565 no cambia. Antes se probaron alinear la cara superior y medir con rayos, pero rompían los cerrojos con cajón escalonado.
 
 4d. **Fluidez y sensación de juego (pedida el 02/12):** que se sienta mejor hecho, sin tocar lo que ya gusta (balanceo al andar, respiración y dispersión de escopetas).

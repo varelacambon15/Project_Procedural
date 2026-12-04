@@ -602,10 +602,12 @@ export class WeaponAssembler {
     // Mira: la propia del arma o una de otra arma/accesorio, apoyada en el socket "optic" o en la parte superior.
     const optAcc = accessory(spec.optic);
     let ironRearX: number | null = spec.optic ? null : ownRearX;
+    // (auditoría 4c: las largas por código de lomo liso no traen alza ni punto, y en el bullpup la banda del cañón queda
+    //  por debajo del cajón —Lynx 9: se apuntaba por encima de un lomo vacío—; esas también montan las de serie)
     // Miras de hierro de serie: un arma larga sin mira (ni accesorio ni la propia del modelo) monta las de su era en el
     // raíl, para apuntar a través de ellas en vez de con un simple zoom. No cuentan como accesorio (no cambian el arma).
     const handgunT = spec.type === "pistol" || spec.type === "revolver";
-    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && spec.layout !== "proc-long" && !this.gen.byId.get(spec.parts[0].from)?.ownSight && !REAR_IN_BODY.has(spec.parts[0].from)
+    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || (spec.tweaks?.long?.top === "rib" && spec.type === "bullpup")) && !this.gen.byId.get(spec.parts[0].from)?.ownSight && !REAR_IN_BODY.has(spec.parts[0].from)
       ? (() => { const all = (this.gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id)); const era = all.filter((j) => j.eras.includes(spec.era ?? "modern")); const l = era.length ? era : all; return l.length ? l[(spec.seed >>> 0) % l.length] : undefined; })()
       : undefined;
     const ironSet = isIron(spec.optic) ? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;

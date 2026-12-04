@@ -225,8 +225,10 @@ export function longPolys(d: LongDesign): LPoly[] {
     }
   }
   if (d.extras.cheek && (S.kind !== "none" && S.kind !== "tube")) {
-    const cx0 = d.family === "bullpup" ? 0.02 : -S.len * 0.75, cx1 = d.family === "bullpup" ? d.grip.x - 0.12 : -S.len * 0.25, cy = d.family === "bullpup" ? top : top - S.drop * 0.5;
-    out.push({ role: "cheek", depth: w * 0.6, poly: [[cx0, cy - 0.004], [cx1, cy - 0.004], [cx1 - 0.01, cy + 0.016], [cx0 + 0.01, cy + 0.016]] });
+    // (auditoría 4c: en el bullpup la carrillera acaba 24 cm por detrás de la empuñadura; al apuntar el ojo va a 20 cm y
+    //  hasta 12 cm la tenía delante, como una artesa de madera bajo la mira)
+    const cx0 = d.family === "bullpup" ? 0.02 : -S.len * 0.75, cx1 = d.family === "bullpup" ? d.grip.x - 0.24 : -S.len * 0.25, cy = d.family === "bullpup" ? top : top - S.drop * 0.5;
+    if (cx1 - cx0 > 0.04) out.push({ role: "cheek", depth: w * 0.6, poly: [[cx0, cy - 0.004], [cx1, cy - 0.004], [cx1 - 0.01, cy + 0.016], [cx0 + 0.01, cy + 0.016]] });
   }
 
   // Cañón(es)

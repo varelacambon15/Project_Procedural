@@ -456,7 +456,14 @@ export class Gun {
    *  alza, que queda a ~9,5 cm de la cámara y tapaba el blanco (anillos y alzas gruesas: en 1 de cada 5 armas, más del 60 %
    *  del centro). El punto de mira, más lejos, sigue visible; como el desenfoque del alza en un tirador real. */
   private rearIron: THREE.Object3D | null = null;
-  get vmNear(): number { return this.sight === "irons" && this.model ? THREE.MathUtils.lerp(0.02, 0.12, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95)) : 0.02; }
+  get vmNear(): number {
+    if (this.sight !== "irons" || !this.model) return 0.02;
+    // (auditoría 4c, 04/12) Solo hasta justo delante del alza, no 12 cm fijos: en el bullpup el alza va a ~20 cm y el
+    // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
+    const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
+    const d = -p.z, far = d < 0.12 ? THREE.MathUtils.clamp(d + 0.025, 0.02, 0.12) : 0.02; // (alza lejana: ya no tapa el blanco y no se recorta)
+    return THREE.MathUtils.lerp(0.02, far, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95));
+  }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
   crossKick = 0;
   /** Dispersión actual en grados (la usa también la retícula). */
@@ -578,6 +585,12 @@ export class Gun {
         this.breakParts = bp.map((p) => ({ p, rz: p.object.rotation.z }));
       }
     }
+    // (auditoría 4c, 04/12) Mallas a dos caras: al apuntar con miras de hierro el plano cercano sube a 12 cm (`vmNear`) y
+    // corta el cajón que pasa bajo el ojo; a una cara el corte se veía hueco (bullpup: ni cajón, solo las manos y el suelo).
+    m.group.traverse((o) => {
+      const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+      for (const mt of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (mt && mt.side !== THREE.DoubleSide) { mt.side = THREE.DoubleSide; mt.needsUpdate = true; }
+    });
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
@@ -2471,7 +2484,9 @@ export class Gun {
         // Bajar la palma solo resuelve la mira, nunca el alcance: para eso se retrocede dentro del segmento.
         if (initialSight > 0) for (const d of [0.008, 0.016, 0.024, 0.036, 0.05, 0.065]) options.push({ t: t0, drop: d });
         const drops = initialSight > 0 && k > 0.35 ? [0, 0.016, 0.036, 0.065] : [0];
-        if (sNow !== "pump") for (let i = 1; i <= Math.ceil(t0 / 0.05); i++) for (const d of drops) options.push({ t: Math.max(0, t0 - i * 0.05), drop: d });
+        // (4c: en el bullpup el guardamanos queda justo bajo la línea de mira; retroceder acercaba la mano a la cámara y la
+        //  agrandaba hasta tapar la vista. Ahí solo se baja la palma.)
+        if (sNow !== "pump" && this.spec?.type !== "bullpup") for (let i = 1; i <= Math.ceil(t0 / 0.05); i++) for (const d of drops) options.push({ t: Math.max(0, t0 - i * 0.05), drop: d });
         const seen = new Set<string>();
         for (const o of options) {
           const id = `${o.t.toFixed(2)}:${o.drop}`; if (seen.has(id)) continue; seen.add(id);
@@ -2485,7 +2500,7 @@ export class Gun {
       // (sin reescribir leftLocal: guardar el candidato hacía que cada fotograma retrocediera desde el anterior)
       // Solo el candidato definitivo encola su ajuste por falanges; las pruebas ADS no ensucian la caché.
       leftPose = { ...(geoPose(-1, bestAt, loose, true, true, true) ?? best), support: true };
-    } else if (left && this.leftLocal) { const g = geoPose(-1, this.leftLocal, loose, leftRest); leftPose = g ? { ...g, anchored: leftRest } : pose(this.leftLocal, L, loose); }
+    } else if (left && this.leftLocal) { const g = geoPose(-1, this.leftLocal, loose, leftRest); leftPose = g ? { ...g, anchored: leftRest } : { ...pose(this.leftLocal, L, loose), anchored: leftRest }; } // (4c: sin sección medida —empuñadura vertical lejana de ametralladora— el hombro fijo no llegaba y la mano se quedaba junto a la derecha)
     if (leftPose && kind === "wrap" && handgun && this.drawIn <= 0 && this.inspectIn === null) {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
       const hp = V(...handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y));
