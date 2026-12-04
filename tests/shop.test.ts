@@ -90,3 +90,37 @@ describe("economía: simulación de una hora (05-D)", () => {
     const one = simulate(60, 5); expect(one.earned).toBeGreaterThan(1000);
   });
 });
+
+// 04/12: cinco cápsulas (común, avanzada, élite, equipo y piezas)
+import { CRATE_IDS, isWeaponCrate, rollGearKind, rollParts } from "../src/game/shop";
+describe("cápsulas nuevas (04/12)", () => {
+  it("cinco cápsulas; tres de armas", () => {
+    expect(CRATE_IDS).toEqual(["common", "advanced", "elite", "gear", "parts"]);
+    expect(CRATE_IDS.filter(isWeaponCrate)).toEqual(["common", "advanced", "elite"]);
+  });
+  it("élite: suelo morado y legendaria garantizada como mucho a la 5.ª, con su propia cuenta", () => {
+    const st: ShopState = { spent: 0, history: [] }, r = () => 0; // (r = 0: siempre la primera rareza, morada)
+    const got = Array.from({ length: 5 }, () => { const o = openCrate(st, 1e6, "elite", r); return o.ok ? o.rarity : null; });
+    expect(got.slice(0, 4).every((x) => x === "epica")).toBe(true); expect(got[4]).toBe("legendaria");
+    expect(st.pity ?? 0).toBe(0); expect(st.pityElite).toBe(0);
+    expect(crateOdds("elite").rara).toBe(0);
+  });
+  it("equipo: solo lo que cabe, null si no cabe nada; reparto 40/30/30", () => {
+    expect(rollGearKind({ grenade: false, gadget: false, armor: false }, Math.random)).toBeNull();
+    for (let i = 0; i < 50; i++) expect(rollGearKind({ grenade: false, gadget: true, armor: false }, Math.random)).toBe("gadget");
+    const r = mulberry32(5), n = { grenade: 0, gadget: 0, armor: 0 };
+    for (let i = 0; i < 4000; i++) n[rollGearKind({ grenade: true, gadget: true, armor: true }, r)!]++;
+    expect(n.grenade / 4000).toBeCloseTo(0.4, 1); expect(n.armor / 4000).toBeCloseTo(0.3, 1);
+  });
+  it("piezas: tres distintas que no estén en el banco; menos si no quedan", () => {
+    const pool = ["a", "b", "c", "d", "e"].map((id) => ({ id })), r = mulberry32(3);
+    const got = rollParts(pool, new Set(["a", "b"]), r);
+    expect(got).toHaveLength(3); expect(new Set(got.map((p) => p.id)).size).toBe(3); expect(got.some((p) => p.id === "a" || p.id === "b")).toBe(false);
+    expect(rollParts(pool, new Set(["a", "b", "c", "d"]), r).map((p) => p.id)).toEqual(["e"]);
+  });
+  it("la garantía de élite se guarda", () => {
+    const st: ShopState = { spent: 0, history: [], pityElite: 3 };
+    const back = parseSave(JSON.stringify({ version: SAVE_VERSION, savedAt: "", name: "x", playSeconds: 1, credits: 0, weapons: [], active: 0, bank: [], shop: st, settings: {}, lang: "es", pixelLevel: 64 }));
+    expect(back.ok && back.data.shop.pityElite).toBe(3);
+  });
+});

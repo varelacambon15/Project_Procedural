@@ -168,6 +168,7 @@ export function parseSave(text: string | null): LoadResult {
       shop.showcase = { seed: Number(sc.seed), round: Number(sc.round), refreshAt: Number(sc.refreshAt), sold: (sc.sold as unknown[]).map(Boolean) };
   }
   if (isObj(raw.shop) && Number.isFinite(Number(raw.shop.pity))) shop.pity = Math.max(0, Math.floor(Number(raw.shop.pity)));
+  if (isObj(raw.shop) && Number.isFinite(Number(raw.shop.pityElite))) shop.pityElite = Math.max(0, Math.floor(Number(raw.shop.pityElite)));
   const num = (x: unknown, def: number) => (typeof x === "number" && Number.isFinite(x) ? x : def);
   const data: SaveData = {
     version: SAVE_VERSION, savedAt: typeof raw.savedAt === "string" ? raw.savedAt : new Date(0).toISOString(), name: typeof raw.name === "string" ? raw.name.slice(0, 32) : "",

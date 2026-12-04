@@ -11,7 +11,7 @@ export type TierId = string;
 export interface ShopTier { id: TierId; price: number; floor: RarityId; unlock: number }
 /** Compra del historial: `tier` = de dónde salió (nivel de la máquina antigua, "shop:<ranura>" o "crate:<caja>"). */
 export interface Purchase { tier: TierId; rarity: RarityId; name: string; price: number; at: number }
-export interface ShopState { spent: number; history: Purchase[]; showcase?: ShowcaseState; pity?: number; /** Ya se usó la primera cápsula gratis. */ freeUsed?: boolean }
+export interface ShopState { spent: number; history: Purchase[]; showcase?: ShowcaseState; pity?: number; /** Garantía de la cápsula de élite. */ pityElite?: number; /** Ya se usó la primera cápsula gratis. */ freeUsed?: boolean }
 export const newShopState = (): ShopState => ({ spent: 0, history: [], freeUsed: false });
 
 export const TIERS = data.tiers as ShopTier[];
@@ -58,9 +58,13 @@ export function record(state: ShopState, p: Purchase) {
 
 // ---------- Escaparate y cajas (05-D): sustituyen a la máquina con niveles de arriba (que se conserva) ----------
 export interface ShowcaseState { seed: number; round: number; refreshAt: number; sold: boolean[] }
-export type CrateId = "common" | "advanced";
+export type CrateId = "common" | "advanced" | "elite" | "gear" | "parts";
+/** Orden en la tienda: las tres de armas, la de equipo y la de piezas (04/12). */
+export const CRATE_IDS: CrateId[] = ["common", "advanced", "elite", "gear", "parts"];
+/** Cápsulas que dan un arma (con revelación). */
+export const isWeaponCrate = (id: CrateId) => id === "common" || id === "advanced" || id === "elite";
 export const SHOWCASE = (data as unknown as { showcase: { refreshMinutes: number; slots: RarityId[][]; price: Record<string, number>; levelStep: number } }).showcase;
-export const CRATES = (data as unknown as { crates: Record<CrateId, { price: number; odds: Partial<Record<RarityId, number>>; pity?: number }> }).crates;
+export const CRATES = (data as unknown as { crates: Record<CrateId, { price: number; odds: Partial<Record<RarityId, number>>; pity?: number; count?: number }> }).crates;
 
 /** Escaparate al día: lo crea si no hay y lo renueva cuando pasa su tiempo (tiempo de juego; se pausa con el juego). */
 export function ensureShowcase(st: ShopState & { showcase?: ShowcaseState }, gameTime: number, seed = Math.floor(Math.random() * 2 ** 31)): ShowcaseState {
@@ -100,7 +104,7 @@ export function buyShowcase(sc: ShowcaseState, credits: number, i: number, price
 export function crateOdds(id: CrateId): Record<RarityId, number> {
   const o = CRATES[id].odds, out = {} as Record<RarityId, number>;
   const tot = Object.values(o).reduce((a, b) => a + (b ?? 0), 0);
-  for (const r of RARITIES) out[r.id] = (o[r.id] ?? 0) / tot;
+  for (const r of RARITIES) out[r.id] = tot > 0 ? (o[r.id] ?? 0) / tot : 0; // (piezas: sin rareza)
   return out;
 }
 export type CrateOpen = { ok: true; rarity: RarityId; price: number; pity: boolean } | { ok: false; reason: "credits" | "unknown" };
@@ -114,14 +118,33 @@ export function openCrate(st: ShopState & { pity?: number }, credits: number, id
   const o = crateOdds(id); let x = r(), rarity: RarityId = "comun";
   for (const k of ORDER) { if (x < o[k]) { rarity = k; break; } x -= o[k]; rarity = k; }
   let pity = false;
-  if (id === "advanced" && c.pity) {
-    const since = (st.pity ?? 0) + 1;
+  // Garantía de legendaria: la avanzada y la de élite llevan cada una su cuenta
+  if ((id === "advanced" || id === "elite") && c.pity) {
+    const key = id === "advanced" ? "pity" : "pityElite";
+    const since = ((st as ShopState)[key] ?? 0) + 1;
     if (rarity !== "legendaria" && since >= c.pity) { rarity = "legendaria"; pity = true; }
-    st.pity = rarity === "legendaria" ? 0 : since;
+    (st as ShopState)[key] = rarity === "legendaria" ? 0 : since;
   }
   return { ok: true, rarity, price: free ? 0 : c.price, pity };
 }
 /** La cápsula común es gratis la primera vez. */
 export const isFree = (st: ShopState, id: CrateId) => id === "common" && st.freeUsed === false;
 /** Cajas avanzadas que faltan, como mucho, para la legendaria garantizada. */
-export const pityLeft = (st: ShopState & { pity?: number }) => Math.max(1, (CRATES.advanced.pity ?? 0) - (st.pity ?? 0));
+export const pityLeft = (st: ShopState & { pity?: number }, id: "advanced" | "elite" = "advanced") =>
+  Math.max(1, (CRATES[id].pity ?? 0) - ((id === "advanced" ? st.pity : st.pityElite) ?? 0));
+
+export type GearKind = "grenade" | "gadget" | "armor";
+/** Qué trae la cápsula de equipo: granada 40 %, equipamiento 30 %, armadura 30 %, solo entre lo que tenga sitio
+ *  (null si no cabe nada: entonces no se cobra). */
+export function rollGearKind(room: Record<GearKind, boolean>, r: Rng): GearKind | null {
+  const w: [GearKind, number][] = ([["grenade", 0.4], ["gadget", 0.3], ["armor", 0.3]] as [GearKind, number][]).filter(([k]) => room[k]);
+  const tot = w.reduce((a, [, v]) => a + v, 0); if (!tot) return null;
+  let x = r() * tot; for (const [k, v] of w) { if (x < v) return k; x -= v; }
+  return w[w.length - 1][0];
+}
+/** Piezas de la cápsula de piezas: `n` distintas del catálogo que no estén ya en el banco (menos si no quedan). */
+export function rollParts<T extends { id: string }>(pool: T[], owned: Set<string>, r: Rng, n = CRATES.parts.count ?? 3): T[] {
+  const left = pool.filter((p) => !owned.has(p.id)), out: T[] = [];
+  while (out.length < n && left.length) out.push(left.splice(Math.floor(r() * left.length), 1)[0]);
+  return out;
+}

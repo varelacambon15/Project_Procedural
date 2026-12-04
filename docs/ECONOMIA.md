@@ -16,6 +16,9 @@ Todos los números viven en `src/data/shop.json` (tienda) y `src/data/loot.json`
 | Escaparate: renovación | cada 15 min de tiempo de juego (se guarda) |
 | Caja común | 120 · verde 68,5 % · azul 30 % · morada 1,5 % |
 | Caja avanzada | 850 · azul 68 % · morada 28 % · legendaria 4 % · legendaria garantizada tras 15 sin salir |
+| Caja de élite (04/12) | 2.600 · morada 82 % · legendaria 18 % · legendaria garantizada como mucho a la 5.ª (cuenta propia) |
+| Caja de equipo (04/12) | 300 · granada 40 % / equipamiento 30 % / armadura 30 % (solo de lo que quepa) · verde 55 % · azul 33 % · morada 10 % · legendaria 2 % |
+| Caja de piezas (04/12) | 250 · 3 accesorios o módulos distintos que aún no estén en el banco (nunca legendarios) |
 | Sin armas | arma básica gratis en la tienda (nunca sin salida) |
 | Pérdida por muerte (todos los modos) | 15 % de los créditos, mínimo 50 y máximo 5.000; el saldo nunca baja de 0. Si tienes menos de 50, pierdes lo que tienes. Se aplica en `main.ts` antes de guardar y se muestra en el resumen |
 | Zonas de tensión (Incursión y Ascensor) | +50 % de créditos ganados y +1 nivel de rareza en el 25 % del botín (épica → legendaria aumenta la probabilidad de legendaria). Al morir se pierde además la mochila no equipada; se conservan ranuras, almacén y legendarias de jefe |
@@ -84,4 +87,5 @@ las recompensas de cada modo (nivel superado, extracción, cacería…) estimada
   primera vez se queda). El jefe final sigue en 1.200 por ser el remate de la campaña.
 - La tienda y las cajas no cambian: con oleadas siguen en su objetivo (morada a los 30 min) y la campaña, que es el
   modo principal, sigue siendo la vía más rápida sin dejar la tienda sin papel.
-- Pendiente de tu decisión: qué cápsulas nuevas añadir (punto abierto de la lista larga).
+- Cápsulas: quedan cinco (común, avanzada, élite, equipo y piezas; ver la tabla de arriba). El jugador simulado no
+  usa las tres nuevas, así que las cifras de esta tabla no cambian.

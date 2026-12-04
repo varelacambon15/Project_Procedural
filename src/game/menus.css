@@ -337,7 +337,8 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .sell-row .meta { grid-row: 2; font-size: 11px; color: var(--t-dim); }
 .sell-row .btn { grid-row: 1 / span 2; grid-column: 2; }
 .inv2 .tiles.store { max-height: 30vh; overflow: auto; }
-.crates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.crates { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--gap); } /* (5 cápsulas, 04/12) */
+.crate .cdesc { font-size: 0.85em; opacity: 0.8; margin: 0.4em 0; }
 .hist { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
 .hist ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; overflow: auto; }
 .hist li { display: grid; gap: 2px; padding: 6px 8px; border-left: 3px solid var(--c); background: var(--t-panel2); font-size: 11px; color: var(--t-dim); }

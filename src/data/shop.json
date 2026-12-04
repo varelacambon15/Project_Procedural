@@ -68,6 +68,31 @@
         "legendaria": 0.04
       },
       "pity": 15
+    },
+    "_elite": "Cápsula de élite (04/12): suelo morado, legendaria en el 18 % y garantizada como mucho a la 5.ª sin salir.",
+    "elite": {
+      "price": 2600,
+      "odds": {
+        "epica": 0.82,
+        "legendaria": 0.18
+      },
+      "pity": 5
+    },
+    "_gear": "Cápsula de equipo (04/12): una granada (40 %), un equipamiento (30 %) o una pieza de armadura (30 %) de la rareza que salga; solo de lo que tenga sitio.",
+    "gear": {
+      "price": 300,
+      "odds": {
+        "poco": 0.55,
+        "rara": 0.33,
+        "epica": 0.1,
+        "legendaria": 0.02
+      }
+    },
+    "_parts": "Cápsula de piezas (04/12): 'count' accesorios o módulos distintos que aún no estén en el banco (nunca legendarios).",
+    "parts": {
+      "price": 250,
+      "odds": {},
+      "count": 3
     }
   },
   "_sell": "Venta en la tienda: créditos por rareza (unas 2,5 veces el desguace). Los accesorios montados pasan al banco.",

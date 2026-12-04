@@ -9,10 +9,14 @@ import { displayName } from "../../weapons/naming";
 import { GRENADE_RARITY, makeGrenade, type GrenadeKind, type GrenadeRarity } from "../grenades";
 import { grenadeThumb } from "../grenademodel";
 import { armorCard, gadgetCard, grenadeCard } from "./common";
-import { GADGET_RARITY, makeGadget } from "../gadgets";
+import { GADGET_RARITY, makeGadget, type GadgetRarity } from "../gadgets";
+import { ACCESSORIES, accessory } from "../../weapons/accessories";
+import { MODULES } from "../../weapons/modules";
+import { newAcc, type AccKind } from "../../weapons/accbank";
+import { accName } from "../../weapons/labels";
 import { fillArmorThumbs } from "../armormodel";
-import { ARMOR_RARITY, makeArmor, type ArmorSpec } from "../armor";
-import { CRATES, SHOP, SHOWCASE, isFree, sellPrice, buyShowcase, crateOdds, ensureShowcase, openCrate, pityLeft, record, showcasePrice, showcaseRarities, showcaseSeed, type CrateId, type ShopState } from "../shop";
+import { ARMOR_RARITY, makeArmor, type ArmorRarity, type ArmorSpec } from "../armor";
+import { CRATES, CRATE_IDS, SHOP, SHOWCASE, isFree, isWeaponCrate, rollGearKind, rollParts, sellPrice, buyShowcase, crateOdds, ensureShowcase, openCrate, pityLeft, record, showcasePrice, showcaseRarities, showcaseSeed, type CrateId, type ShopState } from "../shop";
 import type { Inventory, Item } from "../inventory";
 import { $, esc, keyHint, weaponCard, type Thumbnails } from "./common";
 
@@ -82,18 +86,20 @@ export class ShopScreen {
         <b class="nm">${esc(s.name)}</b><span class="meta">${t(`rarity.${s.rarity.id}`)} · ${t(`type.${s.type}`)} · ${t("label.level")} ${s.level}</span>
         <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
     }).join("") + extra;
-    const crates = (["common", "advanced"] as CrateId[]).map((id) => {
+    const crates = CRATE_IDS.map((id) => {
       const c = CRATES[id], o = crateOdds(id);
       const bars = RARITIES.filter((r) => o[r.id] > 0).map((r) => `<div class="odd"><span style="color:${r.color}">${t(`rarity.${r.id}`)}</span><i style="--w:${(o[r.id] * 100).toFixed(1)}%;--c:${r.color}"></i><b>${(o[r.id] * 100).toFixed(o[r.id] < 0.1 ? 1 : 0)}%</b></div>`).join("");
       const btn = isFree(st, id) ? `<button type="button" class="btn" data-crate="${id}">${t("shop.openFree")}</button>`
         : cr < c.price ? `<button type="button" class="btn ghost" disabled>${t("shop.short", { c: c.price - cr })}</button>`
         : `<button type="button" class="btn" data-crate="${id}" data-confirm="${t("shop.confirm", { c: c.price })}">${t("shop.open", { c: c.price })}</button>`;
-      const top = id === "common" ? "poco" : "rara";
+      const top: RarityId = id === "common" || id === "gear" ? "poco" : id === "elite" ? "epica" : id === "parts" ? "comun" : "rara";
+      // (equipo y piezas: una línea que dice qué traen; piezas sin rareza ni barras)
+      const desc = id === "gear" || id === "parts" ? `<div class="cdesc">${t(`shop.crate.${id}.desc`, { n: c.count ?? 3 })}</div>` : "";
+      const floor = id === "parts" ? "" : `<div class="floor">${t("shop.floor")} <b style="color:${color(top)}">${t(`rarity.${top}`)}</b>${id === "advanced" || id === "elite" ? ` · ${t("shop.pity", { n: pityLeft(st, id) })}` : ""}</div>`;
       return `<div class="tier crate" style="--c:${color(top)}">
         <div class="th"><span class="tn">${t("shop.crate")}</span><span class="tname">${t(`shop.crate.${id}`)}</span></div>
         <div class="price"><strong>${c.price}</strong> ${t("unit.cr")}</div>
-        <div class="floor">${t("shop.floor")} <b style="color:${color(top)}">${t(`rarity.${top}`)}</b>${id === "advanced" ? ` · ${t("shop.pity", { n: pityLeft(st) })}` : ""}</div>
-        <div class="odds">${bars}</div>${btn}</div>`;
+        ${desc}${floor}<div class="odds">${bars}</div>${btn}</div>`;
     }).join("");
     const ng = this.sel >= 0 ? this.nadeAt(this.sel) : null, gg = this.sel >= 0 && !ng ? this.gadgetAt(this.sel) : null, na = this.sel >= 0 && !ng && !gg ? this.armorAt(this.sel) : null;
     const detail = gg ? gadgetCard(gg, this.inv.gadget ? t("gd.compared") : "", this.inv.gadget) : na ? armorCard(na, this.inv.wornOf(na.slot) ? t("ui.compared") : "", this.inv.wornOf(na.slot)) : ng ? grenadeCard(ng, this.inv.grenade ? t("ui.compared") : "", this.inv.grenade) : this.sel >= 0 ? weaponCard(specs[this.sel], this.inv.current?.spec ?? null, this.inv.current ? t("ui.compared") : "") : `<p class="hint-sel">${t("shop.pick")}</p>`;
@@ -275,6 +281,7 @@ export class ShopScreen {
     const crateBtn = target.closest<HTMLElement>("[data-crate]");
     if (crateBtn) {
       const id = crateBtn.dataset.crate as CrateId;
+      if (!isWeaponCrate(id)) { this.openItemCrate(id); return; }
       const r = openCrate(this.state(), this.inv.credits, id, Math.random);
       if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
       this.inv.credits -= r.price; this.state().spent += r.price;
@@ -284,6 +291,52 @@ export class ShopScreen {
     }
     const tile = target.closest<HTMLElement>("[data-slot]");
     if (tile) { this.sel = Number(tile.dataset.slot); this.render(); }
+  }
+  /**
+   * Cápsulas de equipo y de piezas (04/12): se comprueba antes de cobrar que haya sitio (granadas 8, equipamiento 8,
+   * armaduras 12) o piezas nuevas; lo que sale va directo al inventario o al banco y se avisa con un aviso.
+   */
+  private openItemCrate(id: CrateId) {
+    const c = CRATES[id], st = this.state();
+    if (this.inv.credits < c.price) { this.hooks.toast(t("shop.err.credits")); return; }
+    if (id === "gear") {
+      const kind = rollGearKind({ grenade: this.inv.grenades.length < 8, gadget: this.inv.gadgets.length < 8, armor: this.inv.armors.length < 12 }, Math.random);
+      if (!kind) { this.hooks.toast(t("shop.err.gearFull")); return; }
+      const r = openCrate(st, this.inv.credits, id, Math.random); if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      let name = "";
+      if (kind === "grenade") { const g = makeGrenade(seed, undefined, r.rarity as GrenadeRarity); this.inv.grenades.push(g); if (this.inv.grenadeActive < 0) this.inv.grenadeActive = this.inv.grenades.length - 1; name = t(`gr.${g.kind}`); }
+      else if (kind === "gadget") { const g = makeGadget(seed, undefined, r.rarity as GadgetRarity); this.inv.gadgets.push(g); if (this.inv.gadgetActive < 0) this.inv.gadgetActive = this.inv.gadgets.length - 1; name = t(`gd.${g.kind}`); }
+      else { const a = makeArmor(seed, undefined, r.rarity as ArmorRarity); this.inv.armors.push(a); if (this.inv.worn[a.slot] == null) { this.inv.worn[a.slot] = a.uid; this.hooks.armorChanged?.(); } name = t(`ar.name.${a.slot}.${a.variant}`); }
+      this.inv.credits -= r.price; st.spent += r.price;
+      record(st, { tier: `crate:${id}`, rarity: r.rarity, name, price: r.price, at: Date.now() });
+      this.hooks.chime(Math.max(0, RARITIES.findIndex((x) => x.id === r.rarity) - 1));
+      this.hooks.toast(t("shop.gotGear", { n: name, r: t(`rarity.${r.rarity}`) })); this.render(); return;
+    }
+    // Piezas: el catálogo que se puede montar (ópticas, bocachas, bajo el cañón y módulos), sin legendarias ni miras de hierro
+    const owned = new Set(this.inv.bank.map((b) => b.id));
+    const got = rollParts(this.partsPool(), owned, Math.random);
+    if (!got.length) { this.hooks.toast(t("shop.err.allParts")); return; }
+    this.inv.credits -= c.price; st.spent += c.price;
+    for (const p of got) this.inv.bank.push(newAcc(p.kind, p.id));
+    const names = got.map((p) => accName(p.id)).join(", ");
+    record(st, { tier: `crate:${id}`, rarity: "comun", name: names, price: c.price, at: Date.now() });
+    this.hooks.chime(0); this.hooks.toast(t("shop.gotParts", { n: names })); this.render();
+  }
+  private poolCache: { id: string; kind: AccKind }[] | null = null;
+  private partsPool() {
+    if (this.poolCache) return this.poolCache;
+    const gen = this.gen, found = new Map<string, AccKind>();
+    for (const type of gen.types) for (let sd = 1; sd <= 30; sd++) {
+      try { const w = gen.generate(sd * 17 + 3, type); for (const id of gen.opticOptions(w)) found.set(id, "optic"); for (const id of gen.muzzleOptions(w)) found.set(id, "muzzle"); } catch { /* arma sin opciones */ }
+    }
+    const lights = new Set(gen.lightPool().map((x) => x.id));
+    for (const id of lights) found.set(id, "light");
+    for (const m of MODULES) found.set(m.id, "light");
+    for (const d of gen.kit.options("Device", "any")) if (!lights.has(d.id)) found.set(d.id, "device");
+    for (const a of ACCESSORIES) if (a.kind === "device" && !a.legendary) found.set(a.id, "device");
+    this.poolCache = [...found].filter(([id]) => !id.startsWith("iron:") && !accessory(id)?.legendary && !accessory(id)?.ubgl).map(([id, kind]) => ({ id, kind }));
+    return this.poolCache;
   }
   /** Muestra lo conseguido: las cajas con revelación corta (saltable); el escaparate, directo. */
   private show(got: { spec: WeaponSpec; where: string }, direct: boolean) {
