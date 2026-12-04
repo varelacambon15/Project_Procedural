@@ -177,7 +177,7 @@ export class ShopScreen {
       const w = this.inv.find(it.uid)!;
       return `<div class="sell-row" style="--c:${it.spec.rarity.color}"><span class="nm">${esc(displayName(it.spec))}</span>
         <span class="meta">${t(`rarity.${it.spec.rarity.id}`)} · ${t(`type.${it.spec.type}`)}${w.area === "equip" ? ` · ${t("ui.equipped")} ${w.index + 1}` : ""}</span>
-        <button type="button" class="btn sm" data-sell="${it.uid}">${t("shop.sellFor", { c: sellPrice(it.spec) })}</button></div>`;
+        <button type="button" class="btn sm" data-sell="${it.uid}" ${it.spec.fav ? "disabled" : ""}>${it.spec.fav ? `★ ${t("ui.fav")}` : t("shop.sellFor", { c: sellPrice(it.spec) })}</button></div>`;
     }).join("") + this.inv.grenades.map((g) => `<div class="sell-row" style="--c:${GRENADE_RARITY[g.rarity].color}"><span class="nm">${t("gr.title1")}: ${t(`gr.${g.kind}`)}</span>
         <span class="meta">${t(`rarity.${g.rarity}`)}${g === this.inv.grenade ? ` · ${t("ui.equipped")}` : ""}</span>
         <button type="button" class="btn sm" data-sellnade="${g.uid}">${t("shop.sellFor", { c: nadeSellPrice(g) })}</button></div>`).join("")
@@ -260,7 +260,7 @@ export class ShopScreen {
     const sellBtn = target.closest<HTMLElement>("[data-sell]");
     if (sellBtn) {
       const it = this.inv.byUid(Number(sellBtn.dataset.sell)), w = it && this.inv.find(it.uid);
-      if (!it || !w || w.area === "storage") return;
+      if (!it || !w || w.area === "storage" || it.spec.fav) return;
       // (vender = el arma se va con sus accesorios montados; al banco solo pasan los que se desmontan antes, o al desguazar)
       const price = sellPrice(it.spec);
       this.inv.credits += price; this.inv.remove(w);

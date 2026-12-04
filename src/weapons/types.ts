@@ -115,6 +115,10 @@ export interface WeaponSpec {
   modLevel?: number;
   /** Nombre elegido por el jugador (solo cosmético). Si falta, se muestra `name` (el generado, que se conserva). */
   customName?: string | null;
+  /** (4e, 04/12) Favorita: bloqueada contra desguazar, soltar y vender por error. */
+  fav?: boolean;
+  /** (4e) Momento en que llegó a tus manos (ms): orden «más reciente». */
+  got?: number;
   /** Perfil de agarre (05-E): mano de apoyo en cadera y al apuntar, y postura. Se guarda con el arma. */
   hold?: import("./grip").GripProfile | null;
   /** Forja digital (03/12): reforjas hechas (el coste sube) y si ya se subió de rareza (una vez por arma). */

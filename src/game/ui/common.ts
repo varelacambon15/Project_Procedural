@@ -67,7 +67,7 @@ export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", o
 export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean } = {}) {
   const s = it.spec;
   return `<button type="button" class="tile ${o.small ? "small" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} r-${s.rarity.id}" style="--c:${s.rarity.color}" data-uid="${it.uid}" data-nav>
-    ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : ""}
+    ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}
     <img class="thumb" data-thumb="${it.uid}" alt="">
     <span class="lbl">${typeName(s.type)} · ${eraName(s)}</span><span class="nm">${nameOf(s)}</span>
     <span class="dm">${damageText(s)} <span class="ty">${t("label.lv")} ${s.level}</span></span></button>`;

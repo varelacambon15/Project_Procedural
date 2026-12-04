@@ -11,7 +11,7 @@ import { ARMOR_RARITY } from "../armor";
 import { fillArmorThumbs } from "../armormodel";
 import type { ArmorSpec } from "../armor";
 import { RARITIES } from "../../weapons/generator";
-import { typeName } from "../../weapons/labels";
+import { accName, typeName } from "../../weapons/labels";
 /** Clase para filtrar: el bullpup va con los fusiles. */
 const cls = (t: string) => (t === "bullpup" ? "rifle" : t);
 import { accessoriesOf } from "../../weapons/accbank";
@@ -20,8 +20,8 @@ import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
 import { $, keyHint, softConfirm, tileHTML, weaponCard, type Thumbnails } from "./common";
 
-type Sort = "rarity" | "level" | "damage" | "class" | "era";
-const SORTS: Sort[] = ["rarity", "level", "damage", "class", "era"];
+type Sort = "rarity" | "level" | "damage" | "class" | "era" | "recent";
+const SORTS: Sort[] = ["rarity", "level", "damage", "class", "era", "recent"];
 const ORDER = RARITIES.map((r) => r.id);
 const ERAS = ["all", "classic", "modern", "rustic", "scifi"];
 
@@ -137,6 +137,7 @@ export class InventoryScreen {
         case "damage": return -s.stats.dano;
         case "class": return s.type;
         case "era": return s.era ?? "modern";
+        case "recent": return -(s.got ?? 0);
       }
     };
     return list.filter(ok).sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
@@ -307,27 +308,35 @@ export class InventoryScreen {
 
   private actions(it: Item) {
     const where = this.inv.find(it.uid)!, inPack = where.area === "pack";
+    // (4e, 04/12) Botones con su tecla y su botón del mando; favorita (candado); accesorios montados y valor de desguace
+    const g = (kb: string, pad: string) => `<kbd class="kb">${kb}</kbd><kbd class="pad">${pad}</kbd>`;
+    const fav = !!it.spec.fav, mounted = accessoriesOf(it.spec);
+    const favBtn = `<button type="button" class="btn ghost ${fav ? "on" : ""}" data-act="fav" aria-pressed="${fav}">${g("F", "LS")}${t(fav ? "ui.unfav" : "ui.favBtn")}</button>`;
+    const extra = `<p class="note acc-list">${mounted.length ? `${t("ui.mounted")}: ${mounted.map((a) => accName(a.id)).join(" · ")}` : t("ui.noMounted")} · ${t("ui.scrapValue", { s: scrap(it.spec).scrap })}</p>${fav ? `<p class="note">★ ${t("ui.favLocked")}</p>` : ""}`;
     if (where.area === "storage") return `<div class="actions">
       <button type="button" class="btn" data-act="fromstore" ${this.inv.pack.includes(null) ? "" : "disabled"}>${t("ui.toPack")}</button>
-      <button type="button" class="btn" data-act="eq0">${t("ui.equipTo", { n: 1 })}</button><button type="button" class="btn" data-act="eq1">${t("ui.equipTo", { n: 2 })}</button>
-      <button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button>
-    </div>`;
-    const value = scrap(it.spec).scrap, acc = accessoriesOf(it.spec).length;
+      <button type="button" class="btn" data-act="eq0">${g("1", "LT")}${t("ui.equipTo", { n: 1 })}</button><button type="button" class="btn" data-act="eq1">${g("2", "RT")}${t("ui.equipTo", { n: 2 })}</button>
+      <button type="button" class="btn ghost" data-act="rename">${g("R", "Ⓨ")}${t("ui.rename")}</button>
+      ${favBtn}
+    </div>${extra}`;
+    const value = scrap(it.spec).scrap, acc = mounted.length;
     const lastWeapon = this.inv.all.length <= 1;
     return `<div class="actions">
-      ${inPack ? `<button type="button" class="btn" data-act="eq0">${t("ui.equipTo", { n: 1 })}</button><button type="button" class="btn" data-act="eq1">${t("ui.equipTo", { n: 2 })}</button>`
+      ${inPack ? `<button type="button" class="btn" data-act="eq0">${g("1", "LT")}${t("ui.equipTo", { n: 1 })}</button><button type="button" class="btn" data-act="eq1">${g("2", "RT")}${t("ui.equipTo", { n: 2 })}</button>`
         : `<button type="button" class="btn" data-act="use" ${where.index === this.inv.active ? "disabled" : ""}>${t("ui.useNow")}</button><button type="button" class="btn ghost" data-act="store" ${this.inv.pack.includes(null) ? "" : "disabled"}>${t("ui.toPack")}</button>`}
       ${this.storageMode ? `<button type="button" class="btn" data-act="tostore" ${this.inv.storage.includes(null) ? "" : "disabled"}>${t("ui.toStorage")}</button>` : ""}
-      <button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button>
-      <button type="button" class="btn ghost" data-act="drop">${t("ui.drop")}</button>
-      <button type="button" class="btn danger" data-act="scrap" ${lastWeapon ? "disabled" : ""} data-confirm="${t("ui.scrapConfirm", { s: value, a: acc })}">${t("ui.scrapFor", { s: value })}</button>
-    </div>${acc ? `<p class="note">${t("ui.scrapKeepsAcc", { n: acc })}</p>` : ""}`;
+      <button type="button" class="btn ghost" data-act="rename">${g("R", "Ⓨ")}${t("ui.rename")}</button>
+      ${favBtn}
+      <button type="button" class="btn ghost" data-act="drop" ${fav ? "disabled" : ""}>${g("G", "RS")}${t("ui.drop")}</button>
+      <button type="button" class="btn danger" data-act="scrap" ${lastWeapon || fav ? "disabled" : ""} data-confirm="${t("ui.scrapConfirm", { s: value, a: acc })}">${g("X", "Ⓧ")}${t("ui.scrapFor", { s: value })}</button>
+    </div>${extra}${acc && !fav ? `<p class="note">${t("ui.scrapKeepsAcc", { n: acc })}</p>` : ""}`;
   }
 
   private select(uid: number, rerender = true) {
     if (this.selNade != null || this.selArmor != null || this.selGadget != null) { this.selNade = null; this.selArmor = null; this.selGadget = null; this.sel = null; }
     if (this.sel === uid) return;
     this.sel = uid;
+    { const it = this.inv.byUid(uid); if (it?.fresh) { it.fresh = false; this.el.querySelector(`.tile[data-uid="${uid}"] .fresh`)?.remove(); } } // (4e: vista = deja de ser nueva)
     if (rerender) { const f = document.activeElement as HTMLElement | null; const keep = f?.closest<HTMLElement>(".tile")?.dataset.uid; this.render(); if (keep) this.el.querySelector<HTMLElement>(`.tile[data-uid="${keep}"]`)?.focus({ preventScroll: true }); }
     else this.renderDetail();
   }
@@ -402,6 +411,8 @@ export class InventoryScreen {
     if (a === "tostore" && where.area !== "storage") { if (!this.storageMode) return; const free = this.inv.storage.indexOf(null); if (free < 0) return this.hooks.toast(t("ui.storageFull")); this.inv.move(where, { area: "storage", index: free }); if (where.area === "equip") this.hooks.changed(null); return; }
     if (a === "fromstore" && where.area === "storage") { const free = this.inv.pack.indexOf(null); if (free < 0) return this.hooks.toast(t("ui.packFull")); this.inv.move(where, { area: "pack", index: free }); return; }
     if (where.area === "storage" && (a === "drop" || a === "scrap" || a === "use" || a === "store")) return;
+    if (a === "fav") { it.spec.fav = !it.spec.fav || undefined; this.hooks.toast(t(it.spec.fav ? "ui.favOn" : "ui.favOff")); this.render(); return; }
+    if ((a === "drop" || a === "scrap") && it.spec.fav) return this.hooks.toast(t("ui.favLocked"));
     if (a === "rename") return this.hooks.rename(it);
     if (a === "drop") { this.inv.remove(where); this.hooks.drop(it); this.reselect(); this.render(); return; }
     if (a === "scrap") {
@@ -423,14 +434,14 @@ export class InventoryScreen {
   }
   key(code: string) {
     if (code === "KeyQ" || code === "KeyE") { this.cycleTab(code === "KeyQ" ? -1 : 1); return true; }
-    const map: Record<string, string> = { Digit1: "eq0", Digit2: "eq1", KeyR: "rename", KeyG: "drop", KeyX: "scrap" };
+    const map: Record<string, string> = { Digit1: "eq0", Digit2: "eq1", KeyR: "rename", KeyG: "drop", KeyX: "scrap", KeyF: "fav" };
     if (map[code]) { this.action(map[code]); return true; }
     return false;
   }
   pad(b: number) {
     // LB / RB: pestaña anterior / siguiente (Equipo, Armadura, Habilidades, Progreso)
     if (b === 4 || b === 5) { this.cycleTab(b === 4 ? -1 : 1); return true; }
-    const map: Record<number, string> = { 3: "rename", 11: "drop", 2: "scrap", 6: "eq0", 7: "eq1" };
+    const map: Record<number, string> = { 3: "rename", 11: "drop", 2: "scrap", 6: "eq0", 7: "eq1", 10: "fav" };
     if (map[b]) { this.action(map[b]); return true; }
     return false;
   }

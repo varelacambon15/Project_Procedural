@@ -3,7 +3,7 @@ import type { WeaponSpec } from "../weapons/types";
 import type { AccItem } from "../weapons/accbank";
 import type { PlacedFurniture } from "./furnplace";
 
-export interface Item { uid: number; spec: WeaponSpec; ammo: number }
+export interface Item { uid: number; spec: WeaponSpec; ammo: number; /** (4e) Recién conseguida y aún sin mirar en el inventario (no se guarda). */ fresh?: boolean }
 export type Area = "equip" | "pack" | "storage";
 export type Where = { area: Area; index: number };
 
@@ -59,6 +59,7 @@ export class Inventory {
 
   /** Añade a la primera ranura libre (equipo primero). Devuelve false si no cabe. */
   add(it: Item): boolean {
+    if (it.spec.got == null) { it.spec.got = Date.now(); it.fresh = true; } // (4e: lo que entra por primera vez es «nuevo»)
     const e = this.equip.indexOf(null);
     if (e >= 0) { this.equip[e] = it; if (!this.equip[this.active]) this.active = e; this.changed(); return true; }
     const p = this.pack.indexOf(null);

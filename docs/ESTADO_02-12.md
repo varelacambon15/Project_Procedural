@@ -197,6 +197,13 @@ Rama: `opus/campana`. Todo lo hecho está en commits locales; no se ha subido na
      - avisos claros cuando la mochila está llena, con opción de desguazar lo peor;
      - ficha del objeto más legible: efectos, accesorios montados y valor de desguace.
    - **Reglas:** sin migraciones (partidas desechables), textos en ES y EN, tests de la lógica pura y capturas a 960×470 y 1280×720.
+   - ✅ **Hecho (04/12):**
+     - **Auditoría:** ya existían la comparación con el arma equipada (flechas y marcas en las barras), el orden y los filtros, mover con una pulsación (clic derecho, 1/2, LT/RT), arrastrar y soltar y los glifos del mando en el pie.
+     - **Favorita con candado** (botón, <kbd>F</kbd> / LS): ★ en la loseta. No se puede desguazar, soltar ni vender, ni con atajos, ni arrastrándola al suelo, ni en la tienda. Se guarda con el arma, sin migración.
+     - **«Nueva»:** lo que entra por primera vez lleva una etiqueta que late hasta que la miras. Orden nuevo «Reciente», por fecha de llegada.
+     - **Ficha:** accesorios montados por nombre y valor de desguace; los botones de acción muestran su tecla o su botón del mando, según lo que uses.
+     - Test de la lógica pura (`tests/inventory4e.test.ts`). Capturas a 1280×720 y 960×470.
+     - **Queda:** selección múltiple, y desguazar lo peor desde el aviso de mochila llena (hoy el botín sobrante va al almacén sin perderse).
 
    Los demás puntos (gancho, forja, efectos de arma, mechas, modos nuevos, poses reales de todas las clases) son grandes o necesitan decisiones de diseño tuyas, así que se quedan en la lista larga.
 
