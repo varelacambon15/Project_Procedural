@@ -47,7 +47,7 @@ const range = (r: Rng, [a, b]: readonly [number, number]) => a + r() * (b - a);
 function cuts(r: Rng, a: number, b: number): [number, number][] {
   const out: [number, number][] = [];
   let x = a, i = 0;
-  for (;;) {
+  for (let guard = 0; guard < 4096; guard++) { // (tope: cada vuelta avanza al menos una calle; nunca se alcanza)
     const w = i % DISTRICT.avenueEvery === DISTRICT.avenueEvery - 1 ? DISTRICT.avenue : range(r, DISTRICT.street);
     out.push([x, x + w]); x += w; i++;
     const rest = b - x;
@@ -225,7 +225,7 @@ export function findPath(d: District, from: number, to: number): number[] {
   if (from === to) return [];
   const N = d.nodes.length, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
   dist[from] = 0;
-  for (;;) {
+  for (let it = 0; it <= N; it++) { // (Dijkstra cierra un nodo por vuelta: como mucho N)
     let u = -1, bu = Infinity;
     for (let i = 0; i < N; i++) if (!done[i] && dist[i] < bu) { bu = dist[i]; u = i; }
     if (u < 0 || u === to) break;

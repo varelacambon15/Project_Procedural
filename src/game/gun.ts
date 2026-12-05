@@ -2235,7 +2235,7 @@ export class Gun {
     search.next();
     this.clearJob = (function* (clear: Map<string, { hand: unknown; res: GripResolved }>): Generator<void, void> {
       yield* solid.work;
-      for (;;) { const r = search.next(); if (r.done) {
+      for (let step = 0; step < 1e6; step++) { const r = search.next(); if (r.done) { // (tope de seguridad: la búsqueda del agarre termina mucho antes)
         clear.set(key, { hand, res: r.value });
         // (tope de memoria: la caché guarda unas pocas entradas por arma; se va la más antigua)
         if (clear.size > 240) for (const k of clear.keys()) if (k !== key) { clear.delete(k); break; }

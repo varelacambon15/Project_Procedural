@@ -43,7 +43,9 @@ describe("pack 6 (x-p6-*)", () => {
       expect(e.file).toMatch(/^kit39\/x-p6-/);
       const conv = glb(`../assets/weapons/${e.file}`);
       expect(conv.triangles).toBeGreaterThanOrEqual(e.triangles);
-      expect(e.triangles).toBeLessThan(6000);
+      // (05/12: el arma convertida sin la mira de serie —tarea 86, raw/sin_miras— sube a ~6.500–6.700 en G-Series y FX-05;
+      //  el pack fuente sigue por debajo de 6.000, abajo)
+      expect(e.triangles).toBeLessThan(7500);
       // El pack fuente sigue las convenciones: manifest con las 8 anclas y ensamblada con nodos vacío por ancla
       const raw: { anclas: Record<string, number[]>; triangulos_total: number; accesorios_de_serie: unknown[] } =
         JSON.parse(readFileSync(new URL(`../raw/pack6/${e.label}/manifest.json`, import.meta.url), "utf8"));
