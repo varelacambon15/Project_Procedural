@@ -110,6 +110,25 @@ export class Physics {
   }
   remove(b: Body) { this.world.removeRigidBody(b); }
 
+  /**
+   * Precalentado: crea lejos de todo un muñeco de prueba con las mismas piezas que un ragdoll (cápsulas, esfera,
+   * articulaciones esférica y de bisagra), da unos pasos y lo retira. Así el primer muerto de la partida no paga la
+   * puesta en marcha del motor.
+   */
+  warm() {
+    const at = (x: number, y: number) => ({ x: 9000 + x, y: 500 + y, z: 9000 });
+    const torso = this.capsule(at(0, 0), 0.25, 0.15), head = this.sphere(at(0, 0.5), 0.12);
+    const arm = this.capsule(at(0.3, 0), 0.15, 0.05), fore = this.capsule(at(0.3, -0.35), 0.15, 0.05);
+    const bodies = [torso, head, arm, fore];
+    for (const b of bodies) this.setGroups(b, Physics.RAGDOLL_GROUPS);
+    this.spherical(torso, head, { x: 0, y: 0.35, z: 0 }, { x: 0, y: -0.15, z: 0 });
+    this.spherical(torso, arm, { x: 0.2, y: 0.2, z: 0 }, { x: 0, y: 0.18, z: 0 });
+    this.hinge(arm, fore, { x: 0, y: -0.18, z: 0 }, { x: 0, y: 0.18, z: 0 }, { x: 1, y: 0, z: 0 }, -2.4, 0);
+    this.applyImpulse(torso, { x: 0.5, y: 0, z: 0 }, { x: 9000, y: 500.2, z: 9000 });
+    for (let i = 0; i < 4; i++) this.world.step();
+    for (const b of bodies) this.remove(b);
+  }
+
   /** Impulso en un punto (disparo). */
   applyImpulse(b: Body, imp: V3, at?: V3) { if (at) b.applyImpulseAtPoint(imp, at, true); else b.applyImpulse(imp, true); }
   /** Explosión: a todos los cuerpos dinámicos dentro del radio, un cambio de velocidad radial (`f` m/s en el centro)

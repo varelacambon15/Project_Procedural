@@ -23,12 +23,16 @@ export class PhysicsLayer {
   private skipped = new WeakSet<Dummy>();
   private maxRags = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 6 : 24;
   private statics = new Map<THREE.Object3D, StaticRec>();
+  /** Mallas descartadas (pequeñas, sin geometría o de enemigos): no se vuelven a medir cada medio segundo. Con ~2.000
+   *  mallas en una incursión, medirlas otra vez costaba ~2 ms dos veces por segundo. */
+  private rejected = new WeakSet<THREE.Object3D>();
   private syncT = 0;
   /** Medidas para el informe: ms por paso, cuerpos y ragdolls activos. */
   readonly stats = { stepMs: 0, bodies: 0, ragdolls: 0, loadMs: 0 };
   constructor(private scene: THREE.Scene, private shootables: THREE.Object3D[], private camera: THREE.Camera, props = false) {
     void Physics.load().then((R) => {
       this.ph = new Physics(R); this.ph.addGround(0); this.stats.loadMs = Physics.loadMs;
+      this.ph.warm(); // (el primer ragdoll costaba ~14 ms más que los siguientes: tirón en la primera muerte)
       if (props) this.spawnProps();
       this.syncStatics();
     }).catch((e) => console.warn("Rapier no ha cargado", e)); // (sin física: las muertes de siempre)
@@ -71,15 +75,16 @@ export class PhysicsLayer {
     const shoot = new Set(this.shootables);
     for (const o of shoot) {
       const m = o as THREE.Mesh;
-      if (this.statics.has(m) || this.props.some((p) => p.mesh === m)) continue;
-      if (!(m as { isMesh?: boolean }).isMesh || !m.visible || !m.geometry || m.userData?.dummy) continue;
+      if (this.statics.has(m) || this.rejected.has(m) || this.props.some((p) => p.mesh === m)) continue;
+      if (!(m as { isMesh?: boolean }).isMesh || !m.geometry || m.userData?.dummy) { this.rejected.add(m); continue; }
+      if (!m.visible) continue; // (oculta: se vuelve a mirar cuando se vea)
       const box = new THREE.Box3().setFromObject(m);
       if (box.isEmpty()) continue;
       const s = box.getSize(new THREE.Vector3());
       // Suelos/plataformas grandes (aunque sean planos finos) y coberturas medianas; lo pequeño no merece colisión
       const floor = s.x >= 1.5 && s.z >= 1.5 && s.y <= 0.6;
       const cover = s.x >= 0.5 && s.z >= 0.5 && s.y >= 0.35;
-      if (!floor && !cover) continue;
+      if (!floor && !cover) { this.rejected.add(m); continue; }
       const c = box.getCenter(new THREE.Vector3());
       const hy = Math.max(s.y / 2, 0.05);
       const cy = s.y < 0.1 ? box.max.y - hy : c.y; // (los suelos planos: la cara superior a la altura del plano)
