@@ -33,9 +33,38 @@ export class PhysicsLayer {
     void Physics.load().then((R) => {
       this.ph = new Physics(R); this.ph.addGround(0); this.stats.loadMs = Physics.loadMs;
       this.ph.warm(); // (el primer ragdoll costaba ~14 ms más que los siguientes: tirón en la primera muerte)
+      this.warmRagdoll();
       if (props) this.spawnProps();
       this.syncStatics();
     }).catch((e) => console.warn("Rapier no ha cargado", e)); // (sin física: las muertes de siempre)
+  }
+
+  /**
+   * Precalentado del código de `Ragdoll` (06/12): tras `Physics.warm`, la primera muerte aún costaba ~6 ms más que las
+   * siguientes por compilar en caliente su JS (cajas de las piezas, articulaciones, límites y sincronía). Se monta un
+   * muñeco de cajas lejos de todo, se dan unos pasos con las mismas llamadas que en `update` y se deshace en el acto
+   * (antes de dibujar ningún fotograma).
+   */
+  private warmRagdoll() {
+    const ph = this.ph!;
+    const geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshBasicMaterial();
+    const box = (x: number, y: number, sx: number, sy: number) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, 0); m.scale.set(sx, sy, 0.2); return m; };
+    const limb = (x: number, y: number, len: number) => {
+      const top = new THREE.Group(); top.position.set(x, y, 0); top.add(box(0, -len / 2, 0.1, len));
+      const low = new THREE.Group(); low.position.set(0, -len, 0); low.add(box(0, -len / 2, 0.09, len)); top.add(low);
+      return [top, low] as [THREE.Object3D, THREE.Object3D];
+    };
+    const body = new THREE.Group(); body.position.set(-9000, 500, -9000);
+    body.add(box(0, 1.3, 0.4, 0.6));
+    const head = box(0, 1.8, 0.22, 0.24); body.add(head);
+    const arms = [limb(-0.28, 1.55, 0.3), limb(0.28, 1.55, 0.3)], legs = [limb(-0.12, 0.95, 0.45), limb(0.12, 0.95, 0.45)];
+    for (const [t] of [...arms, ...legs]) body.add(t);
+    try {
+      const r = new Ragdoll(ph, this.scene, { body, head: [head], arms, legs, isSevered: () => false }, new THREE.Vector3(2, 0.1, 0), null, (x, z, maxY) => this.groundAt(x, z, maxY));
+      for (let i = 0; i < 3; i++) { r.hold(false); r.guard(); r.limitCones(); r.settle(); ph.world.step(); r.sync(1 / 60); }
+      r.torso(); r.dispose();
+    } catch (e) { console.warn("precalentado del ragdoll", e); }
+    geo.dispose(); mat.dispose();
   }
 
   /** 6 cajas y 3 barriles junto al campo de tiro: reaccionan a las balas y a las explosiones. */
