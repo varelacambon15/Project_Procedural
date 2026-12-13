@@ -1768,7 +1768,11 @@ export function technicalName(spec: WeaponSpec): string {
   const mode = spec.fireMode === "burst" ? `B${spec.burst}` : spec.modeShift === "auto" || spec.archetype === "machine" ? "A" : spec.modeShift === "semi" ? "S" : spec.archetype === "marksman" ? "DMR" : "";
   const acc = accessory(spec.muzzle);
   const tags = (L > 1.3 ? "L" : L < 0.95 ? "C" : "") + mode;
-  const extra = (acc?.quiet ? " SD" : "") + (spec.optic && spec.optic !== body ? " O" : "");
+  const optic = spec.optic && spec.optic !== body ? " O" : "";
+  const sup = acc?.quiet ? " SD" : "";
+  // La marca de silenciada no se repite si la serie ya lo dice: antes salía «SD-45 SD» (SD 45 duplicada)
+  const seriesExtra = series === "SD" ? optic : sup + optic;
+  const extra = sup + optic;
   const mark = spec.rarity.id === "rara" ? " Mk II" : spec.rarity.id === "epica" ? " Mk III" : "";
   // Generador estable por arma: letras (1-4), números de largo variable, mezclas, o un nombre
   const q = mulberry32(h);
@@ -1780,7 +1784,7 @@ export function technicalName(spec: WeaponSpec): string {
   const word = pool[Math.floor(q() * pool.length)];
   const sfx = (tags ? (q() < 0.5 ? "-" : "") + tags : "") + extra + mark;
   const styles = [
-    () => `${series}-${cal}${tags}${extra}${mark}`,                          // AR-556B3 SD
+    () => `${series}-${cal}${tags}${seriesExtra}${mark}`,                    // AR-556B3 SD
     () => `${letters(nL())}${digits(nD())}${sfx}`,                           // K7, XRT4410
     () => `${letters(nL())}-${digits(nD())}${sfx}`,                          // MK-33
     () => `${letters(nL())}-${digits(nD())}${letters(1)}${extra}${mark}`,     // VS-121C

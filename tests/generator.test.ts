@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator, RARITIES, TYPE_INFO, EFFECTS_L, powerScore, computeStats } from "../src/weapons/generator";
+import { accessory } from "../src/weapons/accessories";
 import { NO_TWEAKS, type Manifest, type WeaponSpec } from "../src/weapons/types";
 import { similarity } from "../src/weapons/variation";
 
@@ -120,6 +121,27 @@ describe("WeaponGenerator", () => {
   it("los nombres son variados", () => {
     const names = many(400).filter((w) => w.rarity.id !== "legendaria").map((w) => w.name);
     expect(new Set(names).size / names.length).toBeGreaterThan(0.85);
+  });
+
+  // Pendiente del 05/12: la designación salía como «SD-45 SD» (el «SD» del silenciador repetido sobre una serie SD).
+  it("la serie SD no repite la marca de silenciada (SD 45 una sola vez)", () => {
+    const w = gen.generate(454, "smg");
+    expect(accessory(w.muzzle)?.quiet).toBe(true);
+    expect(w.name).toBe("SD-45");
+    for (const x of many(300, "smg")) expect((x.name.match(/SD/g) ?? []).length).toBeLessThanOrEqual(1);
+  });
+
+  // Pendiente del 05/12: «no se encontró semilla» para la L-1B; esta la saca (el sufijo es el marcador de rareza).
+  it("la base L-1B sale por semilla (fusil, 416)", () => {
+    const w = gen.generate(416, "rifle");
+    expect(w.type).toBe("rifle");
+    expect(w.name).toMatch(/^L-1B( |$)/);
+  });
+
+  it("el manifiesto no trae «SD 45» duplicada", () => {
+    const all = [...manifest.weapons, ...(manifest.kit ?? [])];
+    expect(new Set(all.map((x) => x.id)).size).toBe(all.length);
+    expect(manifest.weapons.filter((x) => /\bSD\b/.test(x.label))).toHaveLength(1); // «USP .45 SD» (pieza de la USP)
   });
 
   it("las rarezas salen en proporciones razonables", () => {
