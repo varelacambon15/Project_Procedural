@@ -14,7 +14,8 @@ export interface AnimParams {
   sway: { gain: number; maxX: number; maxY: number; lag: number; adsKeep: number };
   bob: { walk: number; sprint: number; x: number; y: number; roll: number };
   breath: { y: number; pitch: number };
-  sprint: { pos: V3; rot: V3; speed: number };
+  /** Esprint: pose base + ciclo de zancada (solo con `sprinting`; andar y respirar no cambian). `run` opcional. */
+  sprint: { pos: V3; rot: V3; speed: number; run?: { freq: number; x: number; y: number; pitch: number; yaw: number; roll: number } };
   draw: { drop: number; pitch: number; roll: number };
   holster: number;
   /** Colocar el arma en cadera por la empuñadura (altura de la mano igual en todas), no por el centro del modelo. */ gripAnchor?: boolean;
@@ -74,6 +75,26 @@ export function pumpCurve(t: number) {
   return { pull, slam: tri(t, 0.6, 0.85) };
 }
 export const tri = (x: number, a: number, b: number) => (x <= a || x >= b ? 0 : Math.sin(((x - a) / (b - a)) * Math.PI));
+/** Interpolación por claves (t, valor) con suavizado en cada tramo: 0..1 en el tiempo de la acción. */
+export function keys(x: number, ks: [number, number][]): number {
+  if (x <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) {
+    const [t1, v1] = ks[i];
+    if (x <= t1) { const [t0, v0] = ks[i - 1]; return lerp(v0, v1, ease((x - t0) / Math.max(1e-6, t1 - t0))); }
+  }
+  return ks[ks.length - 1][1];
+}
+/**
+ * Patada (0..1): anticipo corto (la pierna carga atrás), subida y extensión rápidas, brevísimo overshoot en el
+ * contacto y vuelta más lenta, como pide la referencia de principios de animación. Se separan rodilla (`drive`) y
+ * espinilla (`snap`) para que la pierna no viaje en línea recta (nada de teletransporte): primero sube, luego estira.
+ */
+export function kickCurve(t: number) {
+  const drive = keys(t, [[0, 0], [0.10, -0.10], [0.26, 0.72], [0.34, 1], [0.42, 1], [0.58, 0.9], [1, 0]]);
+  const snap = keys(t, [[0, 0], [0.12, -0.16], [0.29, 0.86], [0.35, 1.06], [0.44, 1], [0.62, 0.78], [1, 0]]);
+  const toe = keys(t, [[0, 0], [0.12, -0.35], [0.29, 0.75], [0.35, 1], [0.5, 0.88], [1, 0]]);
+  return { drive, snap, toe };
+}
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Cadera por la empuñadura (z local) y apartado de las muy altas, como antes del encargo 35 (sin alejamiento general). */
 const hipRawZ = (p: AnimParams, i: Pick<AnimInput, "length" | "gripX">) => i.gripX !== undefined && p.gripZ !== undefined ? Math.min(-p.gripZ + i.gripX, (p.rearMax ?? 0.34) - i.length * 0.5) : -(i.length * 0.5 + p.hip[2]);
@@ -120,7 +141,7 @@ export interface Pose {
 export class ViewAnimator {
   p: AnimParams = animParams("rifle");
   private kx = 0; private kv = 0; private roll = 0;
-  private sprint = 0; private bobT = 0; private landT = 0; private wasGrounded = true;
+  private sprint = 0; private runT = 0; private bobT = 0; private landT = 0; private wasGrounded = true;
   private swayX = 0; private swayY = 0; private lookVX = 0; private lookVY = 0;
   private shotT = 1;
   /** Recarga de esta vez (escopetas: cartucho a cartucho los que falten, o con cargador): sustituye a la de la clase. */
@@ -193,6 +214,18 @@ export class ViewAnimator {
     // Sprint: la mezcla entra y sale con curva (sin tirón al empezar ni al parar); el gesto inclina y baja el arma
     this.sprint = lerp(this.sprint, i.sprinting && i.reload === null ? 1 : 0, Math.min(1, dt * p.sprint.speed));
     { const sp = ease(this.sprint); for (let a = 0; a < 3; a++) { pos[a] += p.sprint.pos[a] * sp; rot[a] += p.sprint.rot[a] * sp; } }
+    // Ciclo de zancada al esprintar (referencia: paso con impulso en cada pisada, escala por el alpha del esprint).
+    // Solo con `sprinting`: el balanceo al andar y la respiración quedan intactos.
+    const rp = p.sprint.run;
+    if (rp) {
+      this.runT += dt * rp.freq * this.sprint;
+      const stepSin = Math.sin(this.runT), footfall = Math.cos(this.runT * 2); const sa = ease(this.sprint);
+      pos[0] += rp.x * stepSin * sa;
+      pos[1] += -rp.y * (0.5 + 0.5 * footfall) * sa; // baja en cada pisada (2× la zancada)
+      rot[0] += rp.pitch * footfall * sa;
+      rot[1] += rp.yaw * stepSin * sa;
+      rot[2] += rp.roll * stepSin * sa;
+    }
     // Balanceo al andar (en ocho), menor apuntando
     this.bobT += dt * (i.sprinting ? p.bob.sprint : p.bob.walk) * Math.min(1, i.moving);
     const bob = (1 - ads * 0.85) * Math.min(1, i.moving) * (i.sprinting ? 1.8 : 1) * (i.grounded ? 1 : 0.2);

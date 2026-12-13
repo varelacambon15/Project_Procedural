@@ -1,0 +1,1 @@
+Tiras de fotogramas del encargo 33 (LISTA_PENDIENTES): esprint con arma, esprint con puños y patada, a 960×470 y 1280×720. Generadas con tools/capture/animaciones33.mjs (servidor propio en el puerto 5237).

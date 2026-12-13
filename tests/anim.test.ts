@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANIM_CLASSES, ViewAnimator, animParams, phaseAt, type AnimInput } from "../src/game/anim";
+import { ANIM_CLASSES, ViewAnimator, animParams, kickCurve, phaseAt, type AnimInput } from "../src/game/anim";
 
 const idle = (o: Partial<AnimInput> = {}): AnimInput => ({ dt: 1 / 60, time: 0, ads: 0, moving: 0, sprinting: false, grounded: true, vy: 0, lookX: 0, lookY: 0, length: 0.7, sightY: 0.05, reload: null, draw: 0, holster: 0, inspect: null, cycle: null, empty: false, ...o });
 
@@ -59,6 +59,30 @@ describe("capa de animación procedural", () => {
     expect(a.update(idle({ sprinting: true })).rot[1]).toBeGreaterThan(0.5);
     const b = new ViewAnimator(); b.setClass("rifle");
     expect(Math.abs(b.update(idle({ ads: 1 })).pos[0])).toBeLessThan(0.01);
+  });
+});
+
+describe("patada y ciclo de esprint (encargo 33)", () => {
+  it("la patada anticipa, golpea con overshoot y vuelve más despacio", () => {
+    expect(kickCurve(0).drive).toBeCloseTo(0);
+    expect(kickCurve(0.1).drive).toBeLessThan(0);       // anticipo: la pierna carga atrás
+    expect(kickCurve(0.35).drive).toBeCloseTo(1, 2);     // contacto
+    expect(kickCurve(0.35).snap).toBeGreaterThan(1);     // estirón con overshoot corto
+    expect(kickCurve(0.62).drive).toBeGreaterThan(0.2);  // la vuelta es más lenta
+    expect(kickCurve(1)).toEqual({ drive: 0, snap: 0, toe: 0 });
+  });
+  it("el ciclo de zancada está declarado y solo se aplica al esprintar", () => {
+    const p = animParams("rifle");
+    expect(p.sprint.run?.freq).toBeGreaterThan(0);
+    expect(p.sprint.run?.x).toBeGreaterThan(0);
+    const run = new ViewAnimator(); run.setClass("rifle");
+    const xs: number[] = [];
+    for (let i = 0; i < 60; i++) xs.push(run.update(idle({ sprinting: true, moving: 1 })).pos[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.01); // el esprint mece el arma
+    const still = new ViewAnimator(); still.setClass("rifle");
+    const wx: number[] = [];
+    for (let i = 0; i < 60; i++) wx.push(still.update(idle()).pos[0]);
+    expect(Math.max(...wx) - Math.min(...wx)).toBeCloseTo(0); // parado (y sin esprint) el ciclo no actúa
   });
 });
 
