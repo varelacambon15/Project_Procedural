@@ -891,7 +891,7 @@ caja("placa_dorso", (0.052, 0.0050, 0.026), (0.0, 0.0174, -0.618), tira, bisel=0
 # refuerzo de palma #2c2f34 (zona de agarre, libre de la eminencia tenar)
 placa_mano("refuerzo_palma", [0.6030, 0.6145, 0.6260, 0.6370],
            [math.radians(a) for a in (-102.0, -82.0, -62.0, -42.0)],
-           0.0010, 0.0008, refuerzo, pesos_rigido("hand"), lado=-1)
+           0.0010, 0.0008, C.mat("palma_cuero", 0x4a3f34, rough=0.78, metal=0.0), pesos_rigido("hand"), lado=-1)
 
 # costuras del guante (cara palmar), pegadas a la superficie real
 for k, (s_c, phi_c, sz, an) in enumerate(((0.618, -0.42, 0.040, 0.0030),
