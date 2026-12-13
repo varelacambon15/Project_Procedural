@@ -366,6 +366,10 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .capsule span { position: absolute; bottom: -34px; font-family: var(--display); font-size: 20px; color: var(--t-dim); white-space: nowrap; }
 .capsule.open { animation: none; border-style: dashed; opacity: 0.6; }
 @keyframes shake { 50% { transform: translateX(1px) rotate(0.6deg); } }
+/* «Reducir destellos» (12/12): sin animaciones infinitas de parpadeo ni temblor */
+body.reduce-flash .screen h1::after,
+body.reduce-flash .capsule,
+body.reduce-flash #savedot::before { animation: none; }
 .reveal .skip { font-size: 11px; color: var(--t-dim); margin: 40px 0 0; text-align: center; }
 .reveal .result { display: grid; gap: 10px; }
 

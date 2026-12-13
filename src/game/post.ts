@@ -12,7 +12,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
-import { setSetting, settings, type Quality } from "./settings";
+import { onSettings, setSetting, settings, type Quality } from "./settings";
 
 // ---------- Lógica pura (con tests) ----------
 /** Qué entra en la cadena según el nivel de calidad. */
@@ -38,6 +38,10 @@ export function hitAberration(prev: number, dmg: number): number {
 /** Caída exponencial de un impulso hacia 0 (τ = constante de tiempo en segundos). */
 export function decayAberration(v: number, dt: number, tau = 0.12): number {
   return v <= 0 ? 0 : v * Math.exp(-Math.max(dt, 0) / tau);
+}
+/** Grano del último paso: muy tenue; con «Reducir destellos» se apaga del todo. */
+export function grainAmount(reduceFlash: boolean): number {
+  return reduceFlash ? 0 : 0.01;
 }
 
 // ---------- Cadena WebGL ----------
@@ -104,6 +108,7 @@ export class Post {
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.Camera, private vmCam: THREE.Camera, quality: Quality) {
     this.plan = postPlan(quality);
     if (this.plan.chain && !this.ensureChain()) this.fallback();
+    onSettings(() => this.applyReduceFlash());
   }
 
   /** ¿El dispositivo puede con la cadena (medio flotante para los destellos)? */
@@ -147,8 +152,13 @@ export class Post {
     if (this.finish) {
       this.finish.enabled = this.plan.chain && (this.plan.vignette || this.plan.grain || this.plan.aberration);
       // Grano muy tenue; con «Reducir destellos», estático (sin variación por fotograma)
-      this.finish.uniforms.uGrain.value = settings.reduceFlash ? 0 : 0.01;
+      this.finish.uniforms.uGrain.value = grainAmount(settings.reduceFlash);
     }
+  }
+  /** «Reducir destellos» en caliente, sin rehacer el plan de calidad: apaga el grano y corta la aberración en curso. */
+  private applyReduceFlash() {
+    if (this.finish) this.finish.uniforms.uGrain.value = grainAmount(settings.reduceFlash);
+    if (settings.reduceFlash) this.aber = 0;
   }
 
   /** Cambia el nivel de calidad (Bajo no usa cadena). */
