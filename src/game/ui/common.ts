@@ -1,6 +1,7 @@
 // Piezas comunes de la interfaz: ficha de arma, losetas, fotos de armas, visor 3D, cursor circular y navegación por
 // direcciones (mando y teclado). Estética de terminal de la simulación (ver menus.css).
 import { uiSound } from "../audio";
+import { silhouetteOf } from "../silhouette";
 import { overPenalty } from "../progress";
 import { GRENADE_RARITY, type GrenadeSpec } from "../grenades";
 import { STASIS } from "../timegrenade";
@@ -98,12 +99,13 @@ function backdropTexture() {
 }
 
 // ---------------------------------------------------------------------------
-/** Fotos de las armas: se renderizan una vez (vista lateral) y se guardan hasta que el arma cambia. */
+/** Miniaturas de las armas: silueta para las rejillas y foto 3D para la ficha; se dibujan una vez y se guardan. */
 export class Thumbnails {
   private renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
   private cache = new Map<number, Promise<string>>();
+  private flats = new Map<number, Promise<string>>();
   private queue: Promise<unknown> = Promise.resolve();
   /** Fondo suave de la miniatura: gris azulado más claro que el arma en sombra (se recoloca en cada foto). */
   private backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
@@ -123,10 +125,26 @@ export class Thumbnails {
     const rim = new THREE.DirectionalLight(0xdff4ff, 1.8); rim.position.set(0, 2, -3); this.scene.add(rim);
     this.scene.add(this.backdrop);
   }
-  forget(uid: number) { this.cache.delete(uid); }
+  forget(uid: number) { this.cache.delete(uid); this.flats.delete(uid); }
+  /** Silueta de perfil en el color de su rareza (rejillas de tienda, mochila y almacén). */
+  get(it: Item): Promise<string> {
+    if (!this.flats.has(it.uid)) {
+      const spec = structuredClone(it.spec);
+      const p = this.queue.then(async () => {
+        const built = await this.asm.assemble(spec); await built.ao;
+        await new Promise((r) => setTimeout(r, 0)); // (una miniatura por tramo: la interfaz no se congela)
+        built.group.rotation.set(0, 0, 0);
+        return silhouetteOf(built.group, spec.rarity.color);
+      });
+      this.queue = p.catch(() => undefined);
+      this.flats.set(it.uid, p);
+    }
+    return this.flats.get(it.uid)!;
+  }
   /** Dibuja un arma una vez (sin guardar nada) para compilar sus materiales antes de la primera miniatura. */
   warm(obj: THREE.Object3D) { const prev = obj.parent; this.scene.add(obj); this.renderer.render(this.scene, this.camera); this.scene.remove(obj); prev?.add(obj); }
-  get(it: Item): Promise<string> {
+  /** Foto 3D (la ficha del arma elegida en la tienda). */
+  photo(it: Item): Promise<string> {
     if (!this.cache.has(it.uid)) {
       const spec = structuredClone(it.spec);
       const p = this.queue.then(async () => {

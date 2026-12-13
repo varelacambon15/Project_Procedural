@@ -1,0 +1,57 @@
+// Siluetas 2D de un color sacadas del propio modelo 3D (estilo selector de armas de Half-Life 2 / Garry's Mod):
+// volumen en relleno tenue, bordes encendidos, resplandor y líneas de barrido. Sirve para cualquier categoría:
+// quien llama orienta el objeto (las armas, de perfil) y elige el color (rareza).
+import * as THREE from "three";
+
+const W = 640, H = 280;
+let kit: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; normals: THREE.MeshNormalMaterial } | null = null;
+
+function setup() {
+  if (kit) return kit;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.setSize(W, H, false);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x303030, 1.4));
+  const k = new THREE.DirectionalLight(0xffffff, 2.4); k.position.set(-2, 3, 4); scene.add(k);
+  return (kit = { r, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 40), normals: new THREE.MeshNormalMaterial() });
+}
+
+const canvas2d = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c.getContext("2d", { willReadFrequently: true })!; };
+
+/** Devuelve un PNG (data URL) con la silueta de `obj`, tal como esté orientado. El objeto vuelve a su padre. */
+export function silhouetteOf(obj: THREE.Object3D, color: string): string {
+  const { r, scene, cam, normals } = setup(), prev = obj.parent;
+  scene.add(obj); obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const half = Math.max(size.x / 2 / (W / H), size.y / 2, 0.001) * 1.14;
+  Object.assign(cam, { left: -half * (W / H), right: half * (W / H), top: half, bottom: -half });
+  cam.position.set(c.x, c.y, box.max.z + 5); cam.lookAt(c.x, c.y, c.z); cam.updateProjectionMatrix();
+  const grab = () => { r.render(scene, cam); const x = canvas2d(); x.drawImage(r.domElement, 0, 0); return x.getImageData(0, 0, W, H).data; };
+  const lit = grab();
+  scene.overrideMaterial = normals; const nor = grab(); scene.overrideMaterial = null;
+  scene.remove(obj); prev?.add(obj);
+
+  const lum = (i: number) => lit[i] * 0.3 + lit[i + 1] * 0.6 + lit[i + 2] * 0.1;
+  const vals: number[] = []; for (let i = 0; i < nor.length; i += 16) if (nor[i + 3] > 128) vals.push(lum(i));
+  vals.sort((a, b) => a - b);
+  const lo = vals[Math.floor(vals.length * 0.05)] ?? 0, hi = vals[Math.floor(vals.length * 0.95)] ?? 255, cut = Math.max(10, (hi - lo) * 0.2);
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : (y * W + x) * 4);
+  const edge = (i: number, j: number) => j < 0 || nor[j + 3] < 128
+    || Math.abs(nor[i] - nor[j]) + Math.abs(nor[i + 1] - nor[j + 1]) + Math.abs(nor[i + 2] - nor[j + 2]) > 55 || Math.abs(lum(i) - lum(j)) > cut;
+  const shape = canvas2d(), out = shape.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    out.data[i] = out.data[i + 1] = out.data[i + 2] = 255;
+    if (nor[i + 3] < 8) continue;
+    const e = edge(i, at(x + 2, y)) || edge(i, at(x - 1, y)) || edge(i, at(x, y + 2)) || edge(i, at(x, y - 1));
+    const v = Math.min(1, Math.max(0, (lum(i) - lo) / Math.max(1, hi - lo)));
+    out.data[i + 3] = e ? nor[i + 3] : nor[i + 3] * (0.1 + 0.55 * v * v);
+  }
+  shape.putImageData(out, 0, 0);
+  shape.globalCompositeOperation = "source-in"; shape.fillStyle = color; shape.fillRect(0, 0, W, H);
+  const end = canvas2d();
+  end.shadowColor = color; end.shadowBlur = 14; end.drawImage(shape.canvas, 0, 0); end.shadowBlur = 0;
+  end.globalCompositeOperation = "destination-out"; end.fillStyle = "rgba(0,0,0,.3)";
+  for (let y = 0; y < H; y += 5) end.fillRect(0, y, W, 2);
+  return end.canvas.toDataURL("image/png");
+}
