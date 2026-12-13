@@ -24,7 +24,7 @@ export interface GadgetHooks {
   /** Inyección temporal: todo menos tú va a `k` de velocidad durante `sec` s. */ slowTime(sec: number, k: number): void;
   /** Dirección en la que se mueve el jugador (propulsor); null si está quieto. */ moveDir(): THREE.Vector3 | null;
   teleport(p: THREE.Vector3): void;
-  sound(kind: "boom" | "zap" | "shot" | "swing"): void;
+  sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit"): void;
 }
 interface Live { kind: GadgetSpec["kind"]; g: GadgetSpec; root: THREE.Object3D; t: number; cd: number; dep: number; pos: THREE.Vector3; box?: THREE.Box3; vel?: THREE.Vector3 }
 
@@ -153,7 +153,7 @@ export class GadgetFx {
         const end = best ? best.center.clone() : eye.clone().addScaledVector(dir, 12);
         this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
         if (!best) return true;
-        if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, null); return true; }
+        if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, null); this.hooks.sound("knifeHit"); return true; }
         this.hooks.onHit(best, best.center, g.power, "electrico");
         for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.beam(best.center, d.center, c); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
         best.slow(g.duration, 0.1); return true;

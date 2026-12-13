@@ -630,6 +630,7 @@ async function boot() {
       if (k === "boom") { const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.45, 1.1); const g = e.explosion_grave; if (g?.length) playSample(sample(g[0]), 0.55); }
       else if (k === "zap") { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.3, 1.6); }
       else if (k === "swing") { const l = e.melee_cuchillo_swing; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5, 1.05 + Math.random() * 0.1); }
+      else if (k === "knifeHit") { const l = e.melee_cuchillo_golpe; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.6, 0.97 + Math.random() * 0.06); }
       else if (k === "shot") { // bala de la mini torreta: disparo lejano de pistola, agudo y bajo; si no, chasquido agudo
         const l = soundManifest?.tipos.pistol.lejano; const f = l?.length ? l[Math.floor(Math.random() * l.length)] : null;
         if (f && playSample(sample(f), 0.1, 2.1)) return;
@@ -1862,7 +1863,8 @@ async function boot() {
   const defense = new DefenseFx(scene, {
     enemies: () => mobs.list,
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
-    sound: (k) => { const e = soundManifest?.efectos; if (!e) return; if (k === "boom") { const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.25, 1.2); } else if (k === "zap") { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[0]), 0.12, 1.8); } },
+    sound: (k) => { const e = soundManifest?.efectos; if (!e) return; if (k === "boom") { const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.25, 1.2); } else if (k === "zap") { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[0]), 0.12, 1.8); } else if (k === "shot") { // torreta del bastión: disparo lejano de pistola, seco y bajo
+      const l = soundManifest?.tipos.pistol.lejano; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.14, 1.9 + Math.random() * 0.2); } },
   });
   let waveTerm: THREE.Group | null = null;
   function startDefense() {

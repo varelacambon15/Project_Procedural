@@ -533,6 +533,8 @@ export class Gun {
   private equipSeq = 0;
   private async doEquip(item: Item | null, rebuild: boolean) {
     const seq = ++this.equipSeq;
+    // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
+    if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4)); }
@@ -2796,6 +2798,11 @@ export class Gun {
     const quiet = !!accessory(s.muzzle)?.quiet;
     const sig = fx.sig;
     this.sfx("shot", s.type, quiet);
+    // Pistola semiautomática: la corredera recorre su ciclo tras cada disparo (antes el pack tenía la muestra y no sonaba)
+    if (s.type === "pistol" && s.fireMode !== "bolt") {
+      const f = soundManifest ? cycleSounds(soundManifest, s.type, "corredera") : [];
+      if (f.length) playSample(sample(f[Math.floor(Math.random() * f.length)]), 0.3, 0.96 + Math.random() * 0.08, audio().currentTime + 0.05);
+    }
     if (sig) this.sfx("sig");
     // Fogonazo propio: azul/tenue y corto (con «Reducir destellos», al mínimo)
     const red = settings.reduceFlash;
