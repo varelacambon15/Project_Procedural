@@ -59,6 +59,39 @@ export function pounceState(t: number, wind = 0.32, leap = 0.38): { phase: "crou
 
 
 /**
+ * Empuje anti-amontonamiento: aleja `self` de los aliados que estén a menos de `radius` m, más cuanto más encima.
+ * Devuelve el desplazamiento ya limitado a `maxPush` m. Con dos cuerpos exactamente en el mismo punto el empuje sale
+ * en una dirección fija (según el índice) para que nunca se queden pegados ni se queden quietos.
+ */
+export function separation(self: P2, others: readonly P2[], radius = 1.2, maxPush = 0.6): P2 {
+  let x = 0, z = 0;
+  others.forEach((o, i) => {
+    const dx = self.x - o.x, dz = self.z - o.z, d2 = dx * dx + dz * dz;
+    if (d2 >= radius * radius) return;
+    const d = Math.sqrt(d2);
+    if (d < 1e-3) { const a = i * 2.4; x += Math.cos(a) * 0.05; z += Math.sin(a) * 0.05; return; }
+    const k = (radius - d) / radius; // 0 en el borde, 1 encima del todo
+    x += (dx / d) * k; z += (dz / d) * k;
+  });
+  const l = Math.hypot(x, z);
+  if (l <= 1e-6) return { x: 0, z: 0 };
+  const s = Math.min(1, maxPush / l);
+  return { x: x * s, z: z * s };
+}
+
+/**
+ * Aviso antes de disparar a distancia (segundos): el humanoide levanta el arma y se le enciende el visor (`windT`
+ * reutiliza el mismo amago que el golpe cuerpo a cuerpo), así se ve venir y se puede esquivar o cortar pegándole.
+ * 0 = dispara sin amago: cuerpo a cuerpo, robots (ya avisan con `charge` o con su láser) y francotirador (láser).
+ */
+export function shotWind(shape: string | undefined, gun: string | undefined, range: number): number {
+  if (range <= 2.6) return 0;
+  if (shape && shape !== "humanoid") return 0;
+  if (gun === "sniper") return 0;
+  return 0.38;
+}
+
+/**
  * Puntos de impacto de una andanada (misiles del mech, bombas): el primero en `center` y el resto repartidos en un
  * anillo de radio `spread` (con un giro al azar), para que quedarse quieto no sirva y moverse sí.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blastDamage, chargeLevel, flankPoint, pickHealTarget, pounceState, strikePattern, turnToward } from "../src/game/enemyai";
+import { blastDamage, chargeLevel, flankPoint, pickHealTarget, pounceState, separation, shotWind, strikePattern, turnToward } from "../src/game/enemyai";
 import { MODEL_SHAPES, zoneOf } from "../src/game/enemymodels";
 
 describe("enemigos nuevos: lógica pura (tarea 2)", () => {
@@ -51,5 +51,28 @@ describe("enemigos nuevos: lógica pura (tarea 2)", () => {
     for (const p of pts.slice(1)) { const d = Math.hypot(p.x - 10, p.z - 5); expect(d).toBeGreaterThanOrEqual(2.25 - 1e-9); expect(d).toBeLessThanOrEqual(3 + 1e-9); }
     expect(blastDamage(0, 3, 20)).toBe(20); expect(blastDamage(1, 3, 20)).toBe(20);
     expect(blastDamage(2.999, 3, 20)).toBeCloseTo(6, 1); expect(blastDamage(3, 3, 20)).toBe(0);
+  });
+});
+
+describe("ajustes de comportamiento (anti-amontonamiento y aviso de disparo)", () => {
+  it("separación: dos que se pisan se apartan en sentidos opuestos, sin pasarse del tope", () => {
+    const a = { x: 0, z: 0 }, b = { x: 0.4, z: 0 };
+    const pa = separation(a, [a, b], 1.2, 0.2), pb = separation(b, [a, b], 1.2, 0.2);
+    expect(pa.x).toBeLessThan(0); expect(pb.x).toBeGreaterThan(0); // (cada uno hacia su lado)
+    expect(Math.hypot(pa.x, pa.z)).toBeLessThanOrEqual(0.2 + 1e-9);
+    expect(pa.z).toBeCloseTo(0, 6);
+    // lejos: no hay empuje
+    expect(separation({ x: 0, z: 0 }, [{ x: 5, z: 0 }])).toEqual({ x: 0, z: 0 });
+    // uno encima del otro: sale una dirección fija (no se quedan pegados ni girando)
+    const same = separation({ x: 1, z: 1 }, [{ x: 1, z: 1 }]);
+    expect(Math.hypot(same.x, same.z)).toBeGreaterThan(0);
+    expect(same).toEqual(separation({ x: 1, z: 1 }, [{ x: 1, z: 1 }]));
+  });
+  it("aviso de disparo: los humanoides a distancia cargan el gesto; robots y francotirador ya avisan por su cuenta", () => {
+    expect(shotWind(undefined, undefined, 1.6)).toBe(0); // cuerpo a cuerpo (lo lleva el amago del golpe)
+    expect(shotWind("humanoid", undefined, 17)).toBeGreaterThan(0.3); // lanzador
+    expect(shotWind(undefined, "rifle", 16)).toBeGreaterThan(0.3); // tirador
+    expect(shotWind("drone", undefined, 13)).toBe(0); // el dron ya brilla al cargar
+    expect(shotWind(undefined, "sniper", 42)).toBe(0); // el francotirador avisa con el láser
   });
 });

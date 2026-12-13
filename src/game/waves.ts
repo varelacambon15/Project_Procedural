@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
-import { blastDamage, pickHealTarget, strikePattern } from "./enemyai";
+import { blastDamage, pickHealTarget, separation, strikePattern } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad } from "./squad";
 import type { Radio } from "./radio";
@@ -325,6 +325,19 @@ export class Waves {
     if (Math.random() < 0.02) this.squad.prune(new Set(hum.map((d) => d.num)));
     this.squadMs += (performance.now() - t0 - this.squadMs) * 0.05;
   }
+  /** Separa a los enemigos que van a pie para que no se amontonen en el mismo punto (empuje suave, ≤2,2 m/s). */
+  private keepApart(dt: number) {
+    const ground = this.alive.filter((d) => d.alive && d.chase && !d.flyY && !d.kind.boss && !d.stasisB);
+    if (ground.length < 2) return;
+    const pts = ground.map((d) => ({ x: d.group.position.x, z: d.group.position.z }));
+    const maxPush = Math.min(0.12, 2.2 * dt);
+    for (let i = 0; i < ground.length; i++) {
+      const d = ground[i], p = separation(pts[i], pts, 1.2 * (d.kind.scale ?? 1), maxPush);
+      if (!p.x && !p.z) continue;
+      d.group.position.set(d.group.position.x + p.x, d.group.position.y, d.group.position.z + p.z);
+      pts[i] = { x: d.group.position.x, z: d.group.position.z };
+    }
+  }
   /** El jugador ha caído: lo celebra por radio el humanoide vivo más cercano (aviso «kill»). */
   playerDown() {
     const L = this.radio ? this.listener?.() : null; if (!L) return;
@@ -367,6 +380,7 @@ export class Waves {
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
+    this.keepApart(dt);
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }
