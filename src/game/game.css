@@ -111,10 +111,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #hint kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 5px; margin-right: 4px; font-family: var(--mono); font-size: 10px; }
 #prompt { left: 50%; top: 62%; transform: translateX(-50%); padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 #prompt kbd { color: #1a1206; background: var(--amber); padding: 1px 7px; margin-right: 8px; font-family: var(--display); font-weight: 700; }
-/* z-15: por debajo de las pantallas (.screen z-20, .screen.modal z-40); además no se muestra si hay alguna abierta */
+/* En juego, bajo las pantallas; con una abierta pasa abajo y pequeño para no tapar su contenido */
 #toast { z-index: 15; left: 50%; top: 22%; transform: translateX(-50%); font-family: var(--display); font-size: 20px; letter-spacing: 0; padding: 8px 16px; background: var(--panel); border: 1px solid var(--line); opacity: 0; transition: opacity .12s; }
 #toast.show { opacity: 1; }
-body:has(.screen:not([hidden])) #toast { visibility: hidden; }
+body:has(.screen:not([hidden])) #toast { z-index: 45; top: auto; bottom: 46px; font-size: 14px; padding: 6px 12px; }
 
 /* Tarjeta de botín */
 #loot { left: 50%; top: 24%; transform: translateX(-50%); width: 300px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--c); box-shadow: 0 0 40px -10px var(--c); opacity: 0; transition: opacity .3s, transform .3s; }
