@@ -14,6 +14,7 @@ import { loadSalaModel, preloadSalaModels } from "./salamodels";
 import { SUPER_IDS } from "./supers";
 import { isUnlocked, stageStars, stageDone, STAGE_COUNT } from "./campaign";
 import type { CampaignState } from "./campaign";
+import { settings } from "./settings";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -897,10 +898,10 @@ export function buildRange(scene: THREE.Scene): World {
       for (const cm of cams) { cm.phase += dt * 0.35; cm.head.rotation.y = cm.base + Math.sin(cm.phase) * 0.6; cm.rec.visible = Math.sin(cm.phase * 6) > -0.2; }
       if (new Date().getMinutes() !== clockMin) drawClock();
       { const p = motes.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.15 + (i % 7) * 0.03); if (y > 7) y = 0; p.setY(i, y); } p.needsUpdate = true; }
-      // Parpadeo: la mayoría estables; de vez en cuando una lámpara titila un instante
+      // Parpadeo: la mayoría estables; de vez en cuando una lámpara titila un instante (nunca por debajo de 0.6)
       for (const l of lamps) {
         l.phase += dt;
-        const flick = Math.sin(l.phase * 0.7) > 0.985 ? (Math.random() < 0.5 ? 0.25 : 1) : 1;
+        const flick = !settings.reduceFlash && Math.sin(l.phase * 0.7) > 0.985 ? 0.6 : 1;
         l.light.intensity = l.base * flick; (l.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6 * flick;
       }
       if (night) city.update(dt);

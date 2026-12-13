@@ -155,7 +155,7 @@ const weaponDarkness = (spec: WeaponSpec | null | undefined) => {
   const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   return Math.max(0, Math.min(1, (0.35 - lum) / 0.3));
 };
-const applyLook = () => { world.setNight(settings.night); rim.intensity = (settings.night ? 0.8 : 0.4) + darkBoost * 1.1; rim.color.set(settings.night ? 0xc8b0ff : 0xbfd8ff); fill.intensity = settings.night ? 0.5 : 0; envI = envIntensityFor(settings.quality, settings.night); applyEnvIntensity(scene, envI); post.setQuality(settings.quality); post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); renderer.toneMappingExposure = settings.night ? 1.25 : 1.0; };
+const applyLook = () => { world.setNight(settings.night); rim.intensity = (settings.night ? 0.8 : 0.4) + darkBoost * 1.1; rim.color.set(settings.night ? 0xc8b0ff : 0xbfd8ff); fill.intensity = settings.night ? 0.5 : 0; envI = envIntensityFor(settings.quality, settings.night); applyEnvIntensity(scene, envI); post.setQuality(settings.quality); post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); renderer.toneMappingExposure = settings.night ? 1.25 : 1.0; document.body.classList.toggle("reduce-flash", !!settings.reduceFlash); };
 applyLook(); onSettings(applyLook);
 // Resolución del render (ajuste) y contador de FPS
 const applyScale = () => { const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
@@ -1344,6 +1344,14 @@ async function boot() {
 
   // ---------- Oleadas de prueba y vida del jugador ----------
   const php = new PlayerHealth();
+  /** Velo rojo del daño: como mucho uno cada 150 ms (si no, parpadea con cada golpe). */
+  let lastDmgFlash = -1e9;
+  function dmgFlash() {
+    const now = performance.now();
+    if (now - lastDmgFlash < 150) return;
+    lastDmgFlash = now;
+    const el = $("dmgflash"); el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+  }
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
@@ -1358,7 +1366,7 @@ async function boot() {
       waveHurt = true;
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
       hurtPlayer(dmg, kind, from);
-      $("dmgflash").classList.remove("on"); void $("dmgflash").offsetWidth; $("dmgflash").classList.add("on");
+      dmgFlash();
     },
   });
   waves.playerLevel = () => inv.progress.level;
@@ -1462,7 +1470,7 @@ async function boot() {
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveEnd() {}, onAllDone() {}, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
-    onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); $("dmgflash").classList.remove("on"); void $("dmgflash").offsetWidth; $("dmgflash").classList.add("on"); },
+    onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });
   mobs.playerLevel = () => inv.progress.level;
   // Radio de la escuadra (02/12): una para todo el juego; voces en assets/sonidos/voces (si faltan, queda muda)

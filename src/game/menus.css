@@ -30,7 +30,7 @@
 .screen.modal { z-index: 40; background: rgba(2, 4, 5, 0.78); }
 .screen h1, .screen h2, .screen h3 { margin: 0; font-family: var(--display); font-weight: 400; }
 .screen h1 { font-size: 30px; letter-spacing: 0; text-transform: uppercase; line-height: 1; }
-.screen h1::after { content: "█"; display: inline-block; margin-left: 0.25em; font-size: 0.5em; vertical-align: 0.4em; color: var(--sim); animation: blink 1s steps(1) infinite; }
+.screen h1::after { content: "█"; display: inline-block; margin-left: 0.25em; font-size: 0.5em; vertical-align: 0.4em; color: var(--sim); animation: blink 1s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .screen h2 { font-size: 20px; color: var(--sim); letter-spacing: 0; text-transform: uppercase; display: flex; align-items: baseline; gap: 10px; }
 .screen h2 small { font-family: var(--mono); font-size: 12px; color: var(--t-dim); letter-spacing: 0; text-transform: none; }
@@ -66,7 +66,7 @@ button { font: inherit; color: inherit; }
 .btn.ghost:hover:not(:disabled), .btn.ghost:focus-visible { background: rgba(143, 230, 236, 0.1); border-color: var(--sim); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: 0.38; cursor: default; border-style: dashed; }
-.btn.armed { background: var(--bad); border-color: var(--bad); color: #1a0705; animation: armed .5s steps(2) infinite; }
+.btn.armed { background: var(--bad); border-color: var(--bad); color: #1a0705; animation: armed .5s ease-in-out infinite; }
 @keyframes armed { 50% { filter: brightness(1.3); } }
 :focus { outline: none; }
 :focus-visible, body.nav-keys :focus { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -361,11 +361,15 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .reveal { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: auto minmax(0, 520px); gap: 32px; place-content: center; align-items: center; background: rgba(3, 6, 7, 0.9); }
 .reveal:not(.open) { grid-template-columns: auto; justify-items: center; }
 .capsule { position: relative; width: 150px; height: 230px; border: 2px solid var(--c); border-radius: 70px; display: grid; place-items: center; box-shadow: 0 0 calc(30px + 40px * var(--k, 1)) -6px var(--c), inset 0 0 30px -8px var(--c);
-  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--c) 18%, transparent) 0 3px, transparent 3px 7px); animation: shake .12s steps(2) infinite; transition: border-color .08s, box-shadow .08s; }
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--c) 18%, transparent) 0 3px, transparent 3px 7px); animation: shake .12s ease-in-out infinite; transition: border-color .08s, box-shadow .08s; }
 .capsule i { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .capsule span { position: absolute; bottom: -34px; font-family: var(--display); font-size: 20px; color: var(--t-dim); white-space: nowrap; }
 .capsule.open { animation: none; border-style: dashed; opacity: 0.6; }
 @keyframes shake { 50% { transform: translateX(1px) rotate(0.6deg); } }
+/* «Reducir destellos» (12/12): sin animaciones infinitas de parpadeo ni temblor */
+body.reduce-flash .screen h1::after,
+body.reduce-flash .capsule,
+body.reduce-flash #savedot::before { animation: none; }
 .reveal .skip { font-size: 11px; color: var(--t-dim); margin: 40px 0 0; text-align: center; }
 .reveal .result { display: grid; gap: 10px; }
 
@@ -384,7 +388,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 
 /* Aviso discreto de guardado */
 #savedot { right: 22px; top: 18px; font-family: var(--display); font-size: 20px; color: var(--sim); opacity: 0.85; }
-#savedot::before { content: "▪ "; animation: blink .6s steps(1) infinite; }
+#savedot::before { content: "▪ "; animation: blink .6s ease-in-out infinite; }
 
 /* Pantallas bajas o estrechas */
 @media (max-height: 760px) {

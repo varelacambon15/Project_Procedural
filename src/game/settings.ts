@@ -21,6 +21,8 @@ export interface Settings {
   /** Escala de resolución del render (1 = nativa; menos = más rápido en equipos flojos). */ renderScale: number;
   /** Calidad gráfica (Bajo/Medio/Alto/Ultra), ver `Quality`. */ quality: Quality;
   /** Contador de fotogramas por segundo en pantalla. */ showFps: boolean;        // resplandor del neón y de los fogonazos (postproceso)
+  /** Destellos (12/12): atenúa fogonazos, brillos de impacto, velo de daño, estrobos, parpadeos y grano. Activado por defecto. */
+  reduceFlash: boolean;
   mapV: number;          // versión del mapa (migración de ajustes)
   /** Registro de sesión (solo con el modo desarrollador): capturas y notas para revisar después. */ sessionLog: boolean;
   dev: boolean;          // modo desarrollador: todos los súperes y su carga, y atajos para probar
@@ -45,7 +47,7 @@ function defaultQuality(): Quality {
     return bodyTouch || coarse ? "low" : "medium";
   } catch { return "medium"; }
 }
-const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, arms: true, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, padSens: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
+const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, arms: true, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, reduceFlash: true, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, padSens: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 const listeners = new Set<(s: Settings) => void>();
 
 function load(): Settings {

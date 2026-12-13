@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { Physics as PhysicsClass, type Body, type Physics } from "./physics";
 import { groundY } from "./ground";
+import { settings } from "./settings";
 
 const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 /** Topes (móvil / PC): cubitos a la vez, manchas en el suelo y piezas sueltas. */
@@ -135,6 +136,8 @@ export class Gore {
 
   update(dt: number) {
     if (!this.scene) return;
+    // Chispas aditivas sin brillo cegador (con «Reducir destellos», al mínimo)
+    if (this.glow) (this.glow.material as THREE.MeshBasicMaterial).opacity = settings.reduceFlash ? 0.35 : 0.5;
     // Cubitos
     const run = (list: Bit[], mesh: THREE.InstancedMesh, glow: boolean) => {
       let n = 0;
