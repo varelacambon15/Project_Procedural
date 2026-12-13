@@ -190,9 +190,9 @@ export class ViewAnimator {
     const rot: V3 = i.hip
       ? [i.hip.rot[0] * (1 - e), i.hip.rot[1] * (1 - e), i.hip.rot[2] * (1 - e) - p.adsRoll * tri(ads, 0, 1)]
       : [rest[0] * (1 - e) + ha[0], (rest[1] + (i.fit?.[3] ?? 0)) * (1 - e) + ha[1], rest[2] * (1 - e) + ha[2] - p.adsRoll * tri(ads, 0, 1)];
-    // Sprint
+    // Sprint: la mezcla entra y sale con curva (sin tirón al empezar ni al parar); el gesto inclina y baja el arma
     this.sprint = lerp(this.sprint, i.sprinting && i.reload === null ? 1 : 0, Math.min(1, dt * p.sprint.speed));
-    for (let a = 0; a < 3; a++) { pos[a] += p.sprint.pos[a] * this.sprint; rot[a] += p.sprint.rot[a] * this.sprint; }
+    { const sp = ease(this.sprint); for (let a = 0; a < 3; a++) { pos[a] += p.sprint.pos[a] * sp; rot[a] += p.sprint.rot[a] * sp; } }
     // Balanceo al andar (en ocho), menor apuntando
     this.bobT += dt * (i.sprinting ? p.bob.sprint : p.bob.walk) * Math.min(1, i.moving);
     const bob = (1 - ads * 0.85) * Math.min(1, i.moving) * (i.sprinting ? 1.8 : 1) * (i.grounded ? 1 : 0.2);

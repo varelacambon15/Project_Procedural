@@ -79,7 +79,7 @@ const pistolDraw: Key<Gun6>[] = [
   { t: 0.82, v: [0, -0.003, 0, -0.02, 0, -0.01], e: "io" },
   { t: 1, v: Z, e: "io" },
 ];
-const leftDraw: Key<LeftKey>[] = [{ t: 0, v: POUCH }, { t: 0.5, v: POUCH }, { t: 1, v: { at: "rest" }, e: "o" }];
+const leftDraw: Key<LeftKey>[] = [{ t: 0, v: POUCH }, { t: 0.16, v: POUCH }, { t: 0.46, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }];
 
 // ---------------------------------------------------------------- Revólver
 // Recarga (2,5–3,5 s): la izquierda entra; el arma rola a la izquierda y sube; se abre el tambor; boca arriba y
@@ -192,7 +192,7 @@ const longDraw: Track = {
     { t: 0.82, v: [0, -0.004, 0, -0.015, 0, -0.01], e: "io" },
     { t: 1, v: Z, e: "io" },
   ],
-  left: [{ t: 0, v: POUCH }, { t: 0.5, v: POUCH }, { t: 0.9, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
+  left: [{ t: 0, v: POUCH }, { t: 0.16, v: POUCH }, { t: 0.46, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
 };
 
 const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: number }> = {
