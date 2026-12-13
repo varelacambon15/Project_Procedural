@@ -58,7 +58,7 @@ export class IntensityTracker {
 }
 
 type Meta = Record<string, { dur: number; loopEnd: number }>;
-interface Deck { id: string; el: HTMLAudioElement; vol: number; target: number; rate: number; looped: boolean }
+interface Deck { id: string; el: HTMLAudioElement; vol: number; target: number; rate: number; looped: boolean; started: boolean }
 
 const XFADE = 2.5;       // fundido al cambiar de pista o al cerrar el bucle (s)
 const LAYER_XFADE = 1.2; // fundido entre capas del mismo modo (s)
@@ -71,8 +71,12 @@ export class MusicDirector {
   private duck = 1; private duckT = 0;
   private muted = false;
   private unlocked = false;
+  /** Copias ya descargándose de pistas que pueden tocar pronto: al entrar no empiezan a cargar en ese momento. */
+  private pool = new Map<string, HTMLAudioElement>();
   constructor(private readonly base = "./music/") {
     if (typeof fetch !== "undefined") void fetch(this.base + "musica.json").then((r) => (r.ok ? r.json() : {})).then((m: Meta) => { this.meta = m; }).catch(() => undefined);
+    // Precarga: las dos primeras pistas (título y carga) se piden ya, antes del primer gesto.
+    this.warm("t1"); this.warm("l1");
     if (typeof addEventListener !== "undefined") {
       const go = () => { this.unlocked = true; for (const d of this.decks) if (d.el.paused && !this.muted) void d.el.play().catch(() => undefined); };
       for (const ev of ["pointerdown", "keydown", "gamepadconnected"]) addEventListener(ev, go);
@@ -87,18 +91,24 @@ export class MusicDirector {
     if (id === "hall") id = this.muted ? null : HALL_PLAYLIST[this.hallIdx % HALL_PLAYLIST.length];
     if (id !== this.want) this.switchTo(id);
     // Bucles: antes del final (o del fundido que traiga la pista) entra otra copia desde el principio
-    const cur = this.decks.find((d) => d.target > 0);
+    const cur = this.decks.find((d) => d.target > 0 && d.started);
     if (cur && !cur.looped && isFinite(cur.el.duration) && cur.el.duration > 0) {
       const end = Math.min(this.meta[cur.id]?.loopEnd ?? cur.el.duration, cur.el.duration);
       if (cur.el.currentTime >= end - XFADE) {
         cur.looped = true;
         if (c.scene === "hall" && HALL_PLAYLIST.includes(cur.id as (typeof HALL_PLAYLIST)[number])) {
           this.hallIdx++; this.want = null; // siguiente de la lista
-        } else { this.fadeOut(cur, XFADE); this.addDeck(cur.id, 0, XFADE); }
+        } else { this.fadeOut(cur, XFADE); this.addDeck(cur.id, 0, XFADE); this.warm(cur.id); }
       }
     }
     if (this.duckT > 0) { this.duckT -= dt; if (this.duckT <= 0) this.duck = 1; }
     for (const d of this.decks) {
+      // La entrada solo avanza cuando el archivo ya está sonando: si el fundido corre mientras carga (o mientras
+      // el navegador aún bloquea el autoplay), la pista aparecía de golpe a volumen pleno ("entra cortada").
+      if (!d.started) {
+        if (d.el.paused || d.el.readyState < 2) continue;
+        d.started = true;
+      }
       const step = dt / Math.max(0.05, d.rate);
       d.vol = d.vol < d.target ? Math.min(d.target, d.vol + step) : Math.max(d.target, d.vol - step);
     }
@@ -119,22 +129,58 @@ export class MusicDirector {
   private applyVolumes() { const k = this.level() * this.duck; for (const d of this.decks) d.el.volume = Math.max(0, Math.min(1, d.vol * k)); }
   private fadeOut(d: Deck, s: number) { d.target = 0; d.rate = s; }
   private switchTo(id: string | null) {
-    const prev = this.decks.find((d) => d.target > 0);
+    const prev = this.decks.find((d) => d.target > 0 && d.started) ?? this.decks.find((d) => d.target > 0);
     this.want = id;
     const same = prev && id && layerGroup(prev.id) !== null && layerGroup(prev.id) === layerGroup(id);
     const fade = same ? LAYER_XFADE : XFADE;
     for (const d of this.decks) this.fadeOut(d, fade);
     if (!id) return;
-    // Capa del mismo modo: entra en el mismo punto para no romper el compás
-    const at = same && prev ? prev.el.currentTime : 0;
+    // Capa del mismo modo: entra en el mismo punto para no romper el compás. El punto se lee cuando la capa nueva
+    // ya tiene metadatos (no al pedirla), para que el tiempo de carga no la desfase.
+    const at = same && prev ? () => prev.el.currentTime : 0;
     this.addDeck(id, at, fade);
+    this.warmSoon(id);
   }
-  private addDeck(id: string, at: number, fade: number) {
-    if (typeof Audio === "undefined") return;
+  /** Deja una copia de `id` descargándose para la próxima entrada (bucle o cambio de capa). */
+  private warm(id: string) {
+    if (typeof Audio === "undefined" || this.pool.has(id)) return;
     const el = new Audio(this.base + id + ".ogg"); el.preload = "auto"; el.volume = 0;
-    if (at > 0) el.addEventListener("loadedmetadata", () => { el.currentTime = Math.min(at, Math.max(0, el.duration - XFADE * 2)); }, { once: true });
-    const d: Deck = { id, el, vol: 0, target: 1, rate: fade, looped: false };
+    this.pool.set(id, el);
+  }
+  /** Precarga las pistas que pueden sonar en los próximos segundos (hermanas de capa y siguiente del hall). */
+  private warmSoon(id: string) {
+    const g = layerGroup(id);
+    if (g === "raid") ["i1", "i2", "i3"].forEach((t) => this.warm(t));
+    else if (g === "procnet") ["p1", "p2", "p3", "p4"].forEach((t) => this.warm(t));
+    else if (g === "boss") ["j1", "j2"].forEach((t) => this.warm(t));
+    else if (g === "defense") ["d1", "d2"].forEach((t) => this.warm(t));
+    else if (id.startsWith("ambient-") || id === "h1") HALL_PLAYLIST.forEach((t) => this.warm(t));
+    this.warm(id); // copia para el siguiente bucle
+  }
+  private addDeck(id: string, at: number | (() => number), fade: number) {
+    if (typeof Audio === "undefined") return;
+    const el = this.pool.get(id) ?? new Audio(this.base + id + ".ogg");
+    this.pool.delete(id);
+    el.preload = "auto"; el.volume = 0;
+    const d: Deck = { id, el, vol: 0, target: 1, rate: fade, looped: false, started: false };
     this.decks.push(d);
-    if (this.unlocked || !("userActivation" in navigator) || (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) void el.play().catch(() => undefined);
+    const start = () => {
+      // Capa sincronizada: fija el punto justo antes de sonar (si no, el seek tras el play sonaba a salto).
+      const t = typeof at === "function" ? at() : at;
+      if (t > 0) {
+        try { el.currentTime = Math.min(t, Math.max(0, (isFinite(el.duration) ? el.duration : t) - XFADE * 2)); }
+        catch { /* aún sin metadatos: se queda desde el principio */ }
+      }
+      this.play(el);
+    };
+    if (typeof at === "number" && at <= 0) start();
+    else if (el.readyState >= 1) start();
+    else el.addEventListener("loadedmetadata", start, { once: true });
+  }
+  /** Respeta el bloqueo de autoplay del navegador; si se rechaza, el gesto del jugador lo reintenta. */
+  private play(el: HTMLAudioElement) {
+    if (typeof navigator !== "undefined" && "userActivation" in navigator &&
+      !(navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive && !this.unlocked) return;
+    void el.play().catch(() => undefined);
   }
 }
