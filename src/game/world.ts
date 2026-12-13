@@ -158,7 +158,7 @@ export function buildRange(scene: THREE.Scene): World {
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), dark); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
   const dayOnly: THREE.Object3D[] = [];
   // (13/12, nota del usuario «mira la cantidad de luces arriba») dos filas de luminarias; las cerchas son del kit
-  for (let z = BACK - 4; z > 4; z -= 8) for (const x of [-9, 9]) box(3.2, 0.06, 0.7, x, H - 0.05, z - 4, panelLight, false, false);
+  // (un solo sistema de luces: los focos de las cerchas del kit; sin paneles de techo en el hall)
   const cams: { head: THREE.Object3D; base: number; phase: number; rec: THREE.Mesh }[] = [];
   const clockCv = document.createElement("canvas"), clockTex = new THREE.CanvasTexture(clockCv);
   let clockMin = -1;
