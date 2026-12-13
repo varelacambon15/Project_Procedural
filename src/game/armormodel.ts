@@ -4,6 +4,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ARMOR_RARITY, type ArmorRarity, type ArmorSlot, type ArmorVariant } from "./armor";
+import { bolts, cyl, cyl2, palette, put, rbox, sph, torus } from "./iconkit";
+import { renderIcon } from "./iconstudio";
 
 /**
  * Piloto 22b: la variante estándar («Mediana») ya tiene modelo de Blender
@@ -68,18 +70,123 @@ export function armorObject(slot: ArmorSlot, variant: ArmorVariant, rarity: Armo
   return g;
 }
 
+/**
+ * Icono de armadura (solo las fotos de la interfaz): casco con visor, coraza con hombreras y portaplacas, o pareja de
+ * piernas con rodillera y bota. La variante cambia volumen y piezas; la rareza tiñe visor y franjas.
+ */
+export function armorIcon(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity): THREE.Group {
+  const p = palette(ARMOR_RARITY[rarity].color);
+  const g = new THREE.Group();
+  const k = variant === "light" ? 0.9 : variant === "heavy" ? 1.16 : 1;
+  const heavy = variant === "heavy", light = variant === "light";
+
+  if (slot === "head") {
+    // Casco: casquete, ceja frontal, visera ancha, carrilleras y aro de cuello.
+    const shell = put(g, new THREE.Mesh(new THREE.SphereGeometry(0.29 * k, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), p.mid), 0, 0, 0);
+    shell.scale.set(1.02, 1.04, 1.12);
+    const brow = put(g, new THREE.Mesh(rbox(0.42 * k, 0.12, 0.16, 0.03), p.mid), 0, 0.08, 0.16 * k);
+    brow.rotation.x = -0.28;
+    const visor = put(g, new THREE.Mesh(new THREE.CylinderGeometry(0.3 * k, 0.3 * k, 0.15, 32, 1, true, -1.05, 2.1), p.glow), 0, -0.035, 0);
+    visor.scale.set(1.03, 1, 1.13);
+    put(g, new THREE.Mesh(rbox(0.31 * k, 0.07, 0.12, 0.02), p.dark), 0, -0.14, 0.16 * k);
+    for (const s of [-1, 1]) {
+      put(g, new THREE.Mesh(rbox(0.09 * k, 0.2, 0.19 * k, 0.03), p.dark), s * 0.25 * k, -0.07, 0.09, 0, 0, s * 0.12);
+      put(g, new THREE.Mesh(cyl(0.075 * k, 0.05, 18), p.dark), s * 0.29 * k, -0.02, 0, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(sph(0.026, 10, 8), p.light), s * 0.32 * k, -0.02, 0);
+    }
+    put(g, new THREE.Mesh(torus(0.2 * k, 0.02, 40), p.light), 0, -0.22, 0, Math.PI / 2);
+    if (heavy) {
+      // Cresta, ceja doble y carrilleras grandes.
+      put(g, new THREE.Mesh(rbox(0.07, 0.15, 0.48 * k, 0.03), p.mid), 0, 0.28 * k, -0.02);
+      put(g, new THREE.Mesh(rbox(0.36 * k, 0.07, 0.1, 0.02), p.light), 0, 0.15 * k, 0.2 * k);
+      for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.05, 0.18, 0.3 * k, 0.02), p.mid), s * 0.31 * k, -0.06, 0.02);
+      put(g, new THREE.Mesh(cyl(0.018, 0.14, 10), p.light), 0.13, 0.3, 0.12, 0.4, 0, 0.3);
+    } else if (light) {
+      // Antena y módulo lateral.
+      put(g, new THREE.Mesh(cyl(0.008, 0.28, 8), p.light), 0.2, 0.24, -0.08, 0.3, 0, 0.15);
+      put(g, new THREE.Mesh(sph(0.022, 8, 6), p.glow), 0.27, 0.37, -0.08);
+      put(g, new THREE.Mesh(rbox(0.05, 0.09, 0.13, 0.015), p.dark), 0.29, 0.02, -0.06);
+      put(g, new THREE.Mesh(rbox(0.2, 0.05, 0.09, 0.015), p.light), 0, 0.22 * k, 0.16);
+    } else {
+      put(g, new THREE.Mesh(rbox(0.18, 0.06, 0.26, 0.015), p.mid), 0, 0.24 * k, 0);
+      put(g, new THREE.Mesh(rbox(0.16, 0.035, 0.1, 0.01), p.glow), 0, 0.1, 0.27 * k);
+    }
+  } else if (slot === "torso") {
+    // Coraza: peto con placas pectorales, portaplacas, hombreras y correas.
+    put(g, new THREE.Mesh(rbox(0.54 * k, 0.52, 0.34 * k, 0.06), p.mid), 0, 0, 0);
+    for (const s of [-1, 1]) {
+      const pec = put(g, new THREE.Mesh(rbox(0.24 * k, 0.24, 0.07, 0.025), p.light), s * 0.13 * k, 0.07, 0.18 * k);
+      pec.rotation.y = s * 0.12;
+    }
+    put(g, new THREE.Mesh(rbox(0.025, 0.36, 0.05, 0.01), p.dark), 0, 0.02, 0.19 * k);
+    put(g, new THREE.Mesh(rbox(0.4 * k, 0.16, 0.08, 0.02), p.dark), 0, -0.16, 0.17 * k);
+    for (const x of [-0.13, 0, 0.13]) put(g, new THREE.Mesh(rbox(0.09 * k, 0.1, 0.07, 0.015), p.mid), x * k, -0.13, 0.22 * k);
+    put(g, new THREE.Mesh(rbox(0.32 * k, 0.03, 0.025, 0.01), p.glow), 0, 0.16, 0.22 * k);
+    for (const s of [-1, 1]) {
+      const pa = put(g, new THREE.Mesh(rbox(0.24 * k, 0.14, 0.3 * k, 0.05), p.mid), s * 0.33 * k, 0.2, 0);
+      pa.rotation.z = -s * 0.28;
+      put(g, new THREE.Mesh(rbox(0.16 * k, 0.04, 0.22 * k, 0.02), p.light), s * 0.33 * k, 0.28, 0);
+      put(g, new THREE.Mesh(rbox(0.05, 0.36, 0.04, 0.012), p.dark), s * 0.22 * k, 0.02, 0.19 * k);
+    }
+    put(g, new THREE.Mesh(cyl2(0.14 * k, 0.16 * k, 0.1, 24), p.dark), 0, 0.28, 0);
+    if (heavy) {
+      for (const y of [-0.03, -0.17]) put(g, new THREE.Mesh(rbox(0.48 * k, 0.09, 0.05, 0.02), p.light), 0, y, 0.22 * k);
+      put(g, new THREE.Mesh(rbox(0.36 * k, 0.3, 0.16, 0.04), p.dark), 0, 0.0, -0.26 * k);
+      put(g, new THREE.Mesh(rbox(0.1 * k, 0.42, 0.22 * k, 0.04), p.mid), -0.35 * k, 0.02, 0);
+      put(g, new THREE.Mesh(rbox(0.1 * k, 0.42, 0.22 * k, 0.04), p.mid), 0.35 * k, 0.02, 0);
+    } else if (light) {
+      put(g, new THREE.Mesh(rbox(0.5 * k, 0.05, 0.03, 0.01), p.light), 0, 0.05, 0.23 * k);
+      for (const x of [-0.1, 0.1]) put(g, new THREE.Mesh(rbox(0.05, 0.44, 0.03, 0.01), p.dark), x, 0.02, 0.225 * k);
+      put(g, new THREE.Mesh(rbox(0.12, 0.16, 0.08, 0.02), p.glow), 0.18, -0.1, 0.24 * k);
+      put(g, new THREE.Mesh(cyl2(0.05, 0.08, 0.1, 14), p.mid), 0.2, 0.18, 0.16);
+    } else {
+      put(g, new THREE.Mesh(rbox(0.46 * k, 0.06, 0.04, 0.015), p.light), 0, -0.17, 0.225 * k);
+      put(g, new THREE.Mesh(rbox(0.1, 0.1, 0.06, 0.015), p.glow), -0.18, -0.02, 0.24 * k);
+    }
+    bolts(g, [[-0.2 * k, 0.17, 0.23 * k], [0.2 * k, 0.17, 0.23 * k], [-0.22 * k, -0.18, 0.23 * k], [0.22 * k, -0.18, 0.23 * k]], 0.013);
+  } else {
+    // Piernas en pareja: muslo, rodillera, espinillera y bota con puntera. Cada pierna se abre un poco.
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Group();
+      put(g, leg, s * 0.18 * k, 0, 0);
+      leg.rotation.z = s * 0.07;
+      put(leg, new THREE.Mesh(rbox(0.21 * k, 0.3, 0.23 * k, 0.05), p.mid), 0, 0.21, 0);
+      put(leg, new THREE.Mesh(rbox(0.17 * k, 0.19, 0.045, 0.015), p.light), 0, 0.24, 0.11 * k);
+      put(leg, new THREE.Mesh(rbox(0.21 * k, 0.09, 0.24 * k, 0.03), p.dark), 0, 0.37, 0);
+      put(leg, new THREE.Mesh(rbox(0.23 * k, 0.15, 0.22 * k, 0.04), p.dark), 0, 0.03, 0.02);
+      put(leg, new THREE.Mesh(rbox(0.16 * k, 0.03, 0.03, 0.01), p.glow), 0, 0.05, 0.13 * k);
+      put(leg, new THREE.Mesh(rbox(0.18 * k, 0.28, 0.19 * k, 0.04), p.mid), 0, -0.17, -0.01);
+      put(leg, new THREE.Mesh(rbox(0.05, 0.2, 0.032, 0.01), p.light), 0, -0.17, 0.1 * k);
+      put(leg, new THREE.Mesh(rbox(0.2 * k, 0.04, 0.2 * k, 0.01), p.mid), 0, -0.29, 0);
+      const boot = put(leg, new THREE.Mesh(rbox(0.21 * k, 0.14, 0.38 * k, 0.045), p.dark), 0, -0.37, 0.1);
+      boot.rotation.x = -0.06;
+      put(leg, new THREE.Mesh(rbox(0.22 * k, 0.045, 0.39 * k, 0.015), p.light), 0, -0.44, 0.1);
+      if (heavy) {
+        put(leg, new THREE.Mesh(rbox(0.24 * k, 0.14, 0.18 * k, 0.03), p.light), 0, 0.34, 0.07);
+        put(leg, new THREE.Mesh(rbox(0.21 * k, 0.07, 0.04, 0.02), p.glow), 0, -0.06, 0.03);
+        put(leg, new THREE.Mesh(rbox(0.23 * k, 0.2, 0.26 * k, 0.03), p.dark), 0, 0.19, -0.11);
+        put(leg, new THREE.Mesh(cyl(0.06 * k, 0.05, 16), p.light), s * 0.11 * k, 0.03, 0.02, 0, 0, Math.PI / 2);
+      } else if (light) {
+        put(leg, new THREE.Mesh(rbox(0.17 * k, 0.04, 0.19 * k, 0.012), p.glow), 0, 0.1, 0);
+        put(leg, new THREE.Mesh(rbox(0.16 * k, 0.04, 0.14 * k, 0.012), p.mid), 0, -0.27, 0.06);
+      } else {
+        put(leg, new THREE.Mesh(rbox(0.19 * k, 0.045, 0.2 * k, 0.015), p.glow), 0, -0.08, 0.02);
+      }
+    }
+    put(g, new THREE.Mesh(rbox(0.52 * k, 0.09, 0.24 * k, 0.03), p.dark), 0, 0.41, -0.02);
+    put(g, new THREE.Mesh(rbox(0.16 * k, 0.07, 0.26 * k, 0.02), p.light), 0, 0.41, -0.02);
+    bolts(g, [[-0.18 * k, 0.44, 0.06], [0.18 * k, 0.44, 0.06]], 0.012);
+  }
+  return g;
+}
+
 /** Foto de una pieza (tienda, inventario, suelo): se dibuja una vez por ranura, variante y rareza y se guarda. */
 const thumbs = new Map<string, string>();
-let rr: THREE.WebGLRenderer | null = null;
 export function armorThumb(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity): string {
   const key = `${slot}:${variant}:${rarity}`;
   const done = thumbs.get(key); if (done) return done;
-  rr ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  rr.setSize(320, 140); rr.setClearColor(0x000000, 0);
-  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x404040, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(2, 3, 4); sc.add(d);
-  const o = armorObject(slot, variant, rarity); o.rotation.set(0.2, -0.6, 0); sc.add(o);
-  const cam = new THREE.PerspectiveCamera(24, 320 / 140, 0.1, 10); cam.position.set(0, 0.03, slot === "torso" ? 1.45 : slot === "head" ? 1.0 : 1.5); cam.lookAt(0, 0, 0);
-  rr.render(sc, cam); const url = rr.domElement.toDataURL("image/png"); thumbs.set(key, url); return url;
+  const url = renderIcon(armorIcon(slot, variant, rarity), { fill: slot === "legs" ? 1.2 : 1.25 });
+  thumbs.set(key, url); return url;
 }
 /** Pone la foto en sus <img data-armorthumb="ranura:variante:rareza">. */
 export function fillArmorThumbs(root: HTMLElement) {
