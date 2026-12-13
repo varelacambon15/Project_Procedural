@@ -844,12 +844,12 @@ export function buildRange(scene: THREE.Scene): World {
     // Mojado de noche: muy pulido, pero no un espejo (0.32 quemaba el reflejo del neón con bloom)
     floor.roughness = on ? 0.45 : 0.55; floor.metalness = on ? 0.35 : 0.15; wall.needsUpdate = floor.needsUpdate = true;
     // Ambiente: luna fría y neblina violeta de noche; luz de día clara
-    hemi.color.set(on ? 0x8a7ab8 : 0xe8eef4); hemi.groundColor.set(on ? 0x3a2a48 : 0x8a8478); hemi.intensity = on ? 1.5 : 2.2;
+    hemi.color.set(on ? 0x8a7ab8 : 0xe8eef4); hemi.groundColor.set(on ? 0x3a2a48 : 0x8a8478); hemi.intensity = on ? 0.85 : 0.95; // (13/12) menos luz plana: el volumen lo dan la clave y la oclusion
     // Noche legible: carteles atenuados (no deslumbran con el resplandor) y sala de oleadas con luz más suave
     for (const m of signMats) { m.emissiveIntensity = on ? 0.06 : 0.25; m.color.setScalar(on ? 0.75 : 1); }
     for (const m of boardMats) m.color.setScalar(on ? 0.55 : 1);
     roomPanel.emissiveIntensity = on ? 0.45 : 1.1;
-    key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 0.8 : 1.6;
+    key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 1.3 : 3.4;
     key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12); keyOff.copy(key.position).sub(key.target.position.set(0, 0, 20));
     // Las lámparas de la sala pasan a ser la luz de los rótulos y farolas (mismo número de luces: sin coste extra)
     // (de noche, las cuatro del campo de tiro pasan a ser las luces de la calle; las del hall y la arena siguen)
@@ -860,7 +860,7 @@ export function buildRange(scene: THREE.Scene): World {
       else { l.light.position.copy(lampHome[i]); l.light.color.set(0xfff4e6); l.base = 22; l.light.distance = 24; l.light.decay = 1.4; }
     });
     const bg = on ? 0x1a1430 : 0xb9c0c7; (scene.background as THREE.Color).set(bg);
-    scene.fog = new THREE.Fog(on ? 0x2a1f40 : bg, on ? 35 : 70, on ? 130 : 160);
+    scene.fog = new THREE.Fog(on ? 0x2a1f40 : 0x8b99a6, on ? 35 : 25, on ? 130 : 140); // bruma: separa planos y da profundidad
   };
   rg.updateMatrixWorld(true); for (const m of rgMeshes) colliders.push(new THREE.Box3().setFromObject(m));
   // Rendimiento: lo estático se fusiona por material (cientos de mallas → unas decenas de llamadas de dibujo). Quedan
