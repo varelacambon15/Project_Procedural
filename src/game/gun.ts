@@ -1727,7 +1727,7 @@ export class Gun {
         back = back.lerp(new THREE.Vector3(side * 0.25, 0.96, 0.1), ext); // (02/12-e, «¿quién pega torciendo el puño? es con el nudillo»: golpe recto, palma abajo y dorso arriba; antes el dorso iba al frente y el puño se torcía hacia dentro)
       } else if (this.punchT > 0) pos = base.clone().add(new THREE.Vector3(-side * 0.015 * ext, -0.012 * ext, -0.06 * ext)); // la otra se recoge y acompaña al hombro, que avanza 6 cm con el golpe
       const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.12, 0.06, -0.99), hitting ? ext : 0); // (nudillos hacia el blanco: la muñeca sigue al antebrazo)
-      return { pos, orient: handBasis(fingersDir, back), curl: fistCurl(side), thumbTurn: 1.0, thumbSwing: 1.0, anchored: true, girth: 1, handScale: ARMS_V2 ? 1.1 : 1.15, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
+      return { pos, orient: handBasis(fingersDir, back), curl: fistCurl(side), thumbTurn: 1.0, thumbSwing: 1.0, anchored: true, girth: 1.08, handScale: ARMS_V2 ? 1.24 : 1.28, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) };
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);

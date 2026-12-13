@@ -9,10 +9,10 @@
   "frame": "glTF/three.js Y-up, metros. -Z = frente, +Y = arriba, palma = -Y, dorso = +Y. Exportado con export_yup=False (sin conversion): las coordenadas de Blender YA son las del juego.",
   "lados": "el izquierdo es un espejo NATIVO (x -> -x, winding invertido, misma escala positiva y los mismos nombres de hueso).",
   "triangulos": {
-    "por_brazo": 3222,
+    "por_brazo": 3486,
     "limite": 4000,
-    "derecho": 3222,
-    "izquierdo": 3222,
+    "derecho": 3486,
+    "izquierdo": 3486,
     "por_pieza": {
       "tunica": 790,
       "costura_inferior": 38,
@@ -29,18 +29,29 @@
       "ribete_hombro": 60,
       "guante_muneca": 100,
       "palma": 308,
-      "guarda_nudillos": 72,
+      "nudillera_index": 44,
+      "nudillera_middle": 44,
+      "nudillera_ring": 44,
+      "nudillera_pinky": 44,
+      "placa_dorso": 44,
+      "reloj_correa": 12,
+      "reloj_caja": 44,
+      "reloj_esfera": 12,
       "refuerzo_palma": 42,
       "costura_g1": 12,
       "costura_g2": 12,
       "velcro": 44,
       "index_dedo": 240,
+      "index_placa": 12,
       "index_costura": 12,
       "middle_dedo": 240,
+      "middle_placa": 12,
       "middle_costura": 12,
       "ring_dedo": 240,
+      "ring_placa": 12,
       "ring_costura": 12,
       "pinky_dedo": 220,
+      "pinky_placa": 12,
       "pinky_costura": 12,
       "thumb_dedo": 240,
       "thenar": 80
@@ -198,12 +209,12 @@
       "nombre": "index_1",
       "padre": "hand",
       "cabeza_reposo": [
-        -0.029,
+        -0.0336,
         0.0,
         -0.658
       ],
       "cola_reposo": [
-        -0.029,
+        -0.0336,
         0.0,
         -0.704
       ],
@@ -227,12 +238,12 @@
       "nombre": "index_2",
       "padre": "index_1",
       "cabeza_reposo": [
-        -0.029,
+        -0.0336,
         0.0,
         -0.704
       ],
       "cola_reposo": [
-        -0.029,
+        -0.0336,
         0.0,
         -0.732
       ],
@@ -256,12 +267,12 @@
       "nombre": "index_3",
       "padre": "index_2",
       "cabeza_reposo": [
-        -0.029,
+        -0.0336,
         0.0,
         -0.732
       ],
       "cola_reposo": [
-        -0.029,
+        -0.0336,
         0.0,
         -0.754
       ],
@@ -285,12 +296,12 @@
       "nombre": "middle_1",
       "padre": "hand",
       "cabeza_reposo": [
-        -0.0097,
+        -0.0113,
         0.0,
         -0.658
       ],
       "cola_reposo": [
-        -0.0097,
+        -0.0113,
         0.0,
         -0.706
       ],
@@ -314,12 +325,12 @@
       "nombre": "middle_2",
       "padre": "middle_1",
       "cabeza_reposo": [
-        -0.0097,
+        -0.0113,
         0.0,
         -0.706
       ],
       "cola_reposo": [
-        -0.0097,
+        -0.0113,
         0.0,
         -0.736
       ],
@@ -343,12 +354,12 @@
       "nombre": "middle_3",
       "padre": "middle_2",
       "cabeza_reposo": [
-        -0.0097,
+        -0.0113,
         0.0,
         -0.736
       ],
       "cola_reposo": [
-        -0.0097,
+        -0.0113,
         0.0,
         -0.76
       ],
@@ -372,12 +383,12 @@
       "nombre": "ring_1",
       "padre": "hand",
       "cabeza_reposo": [
-        0.0097,
+        0.0112,
         0.0,
         -0.658
       ],
       "cola_reposo": [
-        0.0097,
+        0.0112,
         0.0,
         -0.704
       ],
@@ -401,12 +412,12 @@
       "nombre": "ring_2",
       "padre": "ring_1",
       "cabeza_reposo": [
-        0.0097,
+        0.0112,
         0.0,
         -0.704
       ],
       "cola_reposo": [
-        0.0097,
+        0.0112,
         0.0,
         -0.733
       ],
@@ -430,12 +441,12 @@
       "nombre": "ring_3",
       "padre": "ring_2",
       "cabeza_reposo": [
-        0.0097,
+        0.0112,
         0.0,
         -0.733
       ],
       "cola_reposo": [
-        0.0097,
+        0.0112,
         0.0,
         -0.756
       ],
@@ -459,12 +470,12 @@
       "nombre": "pinky_1",
       "padre": "hand",
       "cabeza_reposo": [
-        0.0285,
+        0.0328,
         0.0,
         -0.658
       ],
       "cola_reposo": [
-        0.0285,
+        0.0328,
         0.0,
         -0.694
       ],
@@ -488,12 +499,12 @@
       "nombre": "pinky_2",
       "padre": "pinky_1",
       "cabeza_reposo": [
-        0.0285,
+        0.0328,
         0.0,
         -0.694
       ],
       "cola_reposo": [
-        0.0285,
+        0.0328,
         0.0,
         -0.718
       ],
@@ -517,12 +528,12 @@
       "nombre": "pinky_3",
       "padre": "pinky_2",
       "cabeza_reposo": [
-        0.0285,
+        0.0328,
         0.0,
         -0.718
       ],
       "cola_reposo": [
-        0.0285,
+        0.0328,
         0.0,
         -0.737
       ],
@@ -748,7 +759,7 @@
     "diametro_codo": 0.105,
     "diametro_antebrazo_mitad": 0.095,
     "diametro_puno": 0.085,
-    "ancho_palma": 0.085,
+    "ancho_palma": 0.098,
     "largos_visibles_66c": {
       "index": 0.089,
       "middle": 0.095,
@@ -805,7 +816,7 @@
       "index": [
         27.0,
         82.0,
-        54.0
+        48.0
       ],
       "middle": [
         45.0,
@@ -818,9 +829,9 @@
         48.0
       ],
       "pinky": [
-        63.0,
-        64.0,
-        48.0
+        73.0,
+        57.6,
+        54.0
       ],
       "thumb": [
         19.0,
