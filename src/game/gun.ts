@@ -2310,7 +2310,11 @@ export class Gun {
     // (variedad: cada pistola trae su agarre de serie, a una o a dos manos; ya no se fuerza a una mano)
     // (91) Empuñadura vertical fuera del alcance cómodo (junto a la boca): la mano coge el guardamanos, no el aire detrás.
     const vFar = fin(A.vgrip) && !!h.supportSegment && A.vgrip.x - h.grip.x > 0.38; // (02/12 tarde: el generador ya los pone a ≤32 cm; más lejos —armas guardadas antes— el brazo de 57 cm no llega desde la cadera y la mano coge el guardamanos) (02/12: a 0,4 una de cada tres empuñaduras verticales quedaba sin agarrar; nota del usuario «la mano tiene que agarrar la empuñadura vertical»)
-    const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && vFar ? "front" : s;
+    // (ED-410) La escopeta de dos cañones (familia coach) puede traer el perfil «vgrip» solo por el interruptor de extras,
+    // sin una empuñadura vertical real que agarrar (su anclaje caía sobre el lomo de los cañones): la mano de apoyo va
+    // BAJO el guardamanos de madera, como en la referencia, así que ese perfil se resuelve como «front» en esta familia.
+    const doubleBarrel = this.spec?.archetype === "double";
+    const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && (doubleBarrel || vFar) ? "front" : s;
     const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
     const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
     let base: THREE.Vector3 | null = hipP && adsP ? hipP.lerp(adsP, k) : adsP ? (k < 0.03 ? null : rest.clone().lerp(adsP, k)) : hipP ? (k > 0.97 ? null : hipP.lerp(rest, k)) : null;
