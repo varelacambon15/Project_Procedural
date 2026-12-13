@@ -97,4 +97,37 @@ describe("pasillos en codo", () => {
     expect(bends).toBeGreaterThan(8);
     expect(bad.slice(0, 10)).toEqual([]);
   });
+
+  it("cada tramo de cada codo tiene techo y pilares (el segundo no queda pelado)", () => {
+    const CH = 4.2; // altura de los pasillos (la misma que en raid.ts)
+    const bad: string[] = [];
+    let legs = 0;
+    for (const seed of SEEDS) {
+      const { hooks, map } = build(seed);
+      for (const c of map.corridors) {
+        if (!c.bend || !c.sides) continue;
+        const a = map.rooms[c.a], b = map.rooms[c.b], W = c.width;
+        legsOf(a, b, c.bend, c.sides).forEach((leg, i) => {
+          legs++;
+          // Tramo recto del codo: de la puerta al borde del cuadrado del giro por el lado de esa puerta
+          const edge = leg.uBend - leg.dir * (W / 2), span = Math.abs(edge - leg.uDoor);
+          // Techo: rayo vertical desde el punto medio del tramo, en el eje del pasillo
+          const [x, z] = at(leg.alongZ, (leg.uDoor + edge) / 2, leg.v);
+          const up = new THREE.Raycaster(new THREE.Vector3(RAID_ORIGIN.x + x, 1, RAID_ORIGIN.z + z), new THREE.Vector3(0, 1, 0), 0, CH + 2);
+          const hit = up.intersectObjects(hooks.shootables, false)[0];
+          if (!hit || hit.point.y < CH - 0.5) bad.push(`semilla ${seed} codo ${c.a}-${c.b} tramo ${i}: sin techo en el punto medio`);
+          // Pilares: rayo a lo largo del tramo pegado a cada pared (0,15 m de la cara: dentro del saliente de 0,18), a media altura
+          for (const side of [-1, 1]) {
+            const [ox, oz] = at(leg.alongZ, leg.uDoor + leg.dir * 1.8, leg.v + side * (W / 2 - 0.15));
+            const [dx, dz] = at(leg.alongZ, leg.dir, 0);
+            const ray = new THREE.Raycaster(new THREE.Vector3(RAID_ORIGIN.x + ox, 2, RAID_ORIGIN.z + oz), new THREE.Vector3(dx, 0, dz), 0, span - 2.4);
+            const n = ray.intersectObjects(hooks.shootables, false).length;
+            if (n < 3) bad.push(`semilla ${seed} codo ${c.a}-${c.b} tramo ${i} pared ${side}: ${n} pilares`);
+          }
+        });
+      }
+    }
+    expect(legs).toBeGreaterThan(16); // (dos tramos por codo)
+    expect(bad.slice(0, 10)).toEqual([]);
+  });
 });

@@ -532,7 +532,8 @@ export class Raid {
         const rawL = Math.abs(leg.u1 - leg.u0);
         const chic = !c.bend && rawL >= 12 && rr() < 0.55, m = chic ? Math.min(10, rawL * 0.55) : 0, W2 = W + 6, mc = (leg.u0 + leg.u1) / 2;
         const segs: [number, number][] = chic ? [[u0, mc - m / 2], [mc + m / 2, u1]] : [[u0, u1]];
-        // (el atrezo del codo no entra en el cuadrado del giro: se corta en su esquina interior)
+        // (el atrezo del codo no entra en el cuadrado del giro: se corta en la esquina del cuadrado más cercana a la
+        // puerta, que es `u1 - dir*W/2` en los dos tramos y en los dos sentidos de marcha)
         const dEnd = bnd ? leg.u1 - dir * (W / 2) : u1;
         const dm: Record<DecorMat, THREE.Material> = { beam: beamMat, dark: rackMat, plate: coverMat, accent: accentMat, pipe: pipeMat };
         const decorate = (start: number, length: number, width: number) => {
@@ -555,7 +556,10 @@ export class Raid {
             wall(-dirOth, leg.u1 - dir * (W / 2));
           }
           // Relieve (13/12): pilares, zócalos, paneles y conductos; sin colisión y fuera de shootables (no paran balas)
-          { const de = bnd ? dEnd : s1, d0 = Math.min(s0, de), dl = Math.abs(de - s0); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false); }
+          // (14/12: en el codo el atrezo va de la cara interior del muro de la sala a la esquina del cuadrado del giro.
+          // Antes se medía desde s0, que según el sentido de marcha es la puerta… o el cuadrado: en dos de los cuatro
+          // casos el atrezo caía sobre el cuadrado del giro o medía cero, y el tramo quedaba pelado)
+          { const dA = bnd ? uDoorEnd : s0, dB = bnd ? dEnd : s1, d0 = Math.min(dA, dB), dl = Math.abs(dB - dA); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false); }
         }
         if (chic) {
           PL(m, W2, mc, 0, alongZ ? floorFor(W2, m) : floorFor(m, W2)); PL(m, W2 + 2, mc, CH, ceilMat, false);
