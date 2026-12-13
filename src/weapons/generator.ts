@@ -88,6 +88,12 @@ export const RARITIES: Rarity[] = [
   { id: "epica", weight: 10, budget: 0.2, tiers: ["B", "A"], accessories: [1, 2], color: "#a866f0" },
   { id: "legendaria", weight: 4, budget: 0.32, tiers: ["B", "A", "L"], accessories: [1, 2], color: "#f08a24" },
 ];
+/**
+ * Probabilidad de que un arma generada lleve accesorio bajo el cañón (empuñadura vertical o bípode: pieza
+ * `device` o añadidos del diseño). Decisión del usuario: nada en común, poco común y rara; en épicas y
+ * legendarias, pocas veces. Las piezas que ya forman parte del modelo base no cuentan ni se tocan.
+ */
+export const UNDERBARREL_CHANCE: Partial<Record<RarityId, number>> = { epica: 0.15, legendaria: 0.3 };
 /** Peso de cada estadística en la puntuación de poder (para repartir el presupuesto y comprobar las bandas). */
 export const POWER_WEIGHTS: Record<StatKey, number> = { dano: 0.35, cadencia: 0.25, precision: 0.12, alcance: 0.1, manejo: 0.1, cargador: 0.08 };
 /** Puntuación de poder: media ponderada de cada estadística respecto a la base de su tipo. */
@@ -638,8 +644,15 @@ export class WeaponGenerator {
     // Añadidos de era y de modernización (con adaptadores); el parecido se mide de nuevo con ellos
     // (tampoco añadidos de era en el kit del usuario: solo cinta y parches, que no cambian la forma)
     tweaks.eraAdds = layout === "modular-pistol" || layout === "proc-long" ? null : body.pack === "kit39" ? kit39Era(this.eraAddons(r, era, modLevel, type, layout, parts, tweaks, barrelLength)) : this.eraAddons(r, era, modLevel, type, layout, parts, tweaks, barrelLength);
-    const changes = [...varied2.changes, ...eraChanges(tweaks.eraAdds)];
     const simNow = tweaks.eraAdds ? similarity(this.baseSilhouette(layout, parts), this.silhouette(layout, parts, tweaks, barrelLength)) : varied2.similarity;
+    // Accesorio bajo el cañón: solo en épicas y legendarias, y no siempre. La tirada va la última, cuando ya no queda
+    // ninguna otra, para no alterar el orden de las tiradas existentes. Las piezas que ya forman parte del modelo base
+    // (bípode o empuñadura del arquetipo) no se cuentan ni se tocan.
+    let changes = [...varied2.changes, ...eraChanges(tweaks.eraAdds)];
+    if (r() >= (UNDERBARREL_CHANCE[rarity.id] ?? 0)) {
+      const gone = stripUnderbarrel(parts, tweaks);
+      changes = changes.filter((c) => !gone.has(c));
+    }
     const lineage = { base: layout === "modular-pistol" ? ppArchId(parts[0].from) : parts[0].from, swaps: this.swapsOf(layout, parts), changes, ops: tweaks, similarity: +simNow.toFixed(3), era, modLevel };
     const spec: WeaponSpec = { seed, type, archetype: arch.id, fireMode, modeShift: shift?.mode ?? null, burst, layout, parts, barrelLength, muzzle, optic, rarity, paint, level, stats: { ...info.base }, effects, name, statSeed, bonus, tweaks, lineage, era, modLevel };
     return this.refresh(spec);
@@ -1446,6 +1459,26 @@ function eraChanges(a: Tweaks["eraAdds"]): string[] {
   if (a.cover) c.push("cover"); if (a.cell) c.push("poly-mag"); if (a.display) c.push("side-rail");
   if (a.tapes?.length) c.push("tape"); if (a.patches?.length) c.push("patch");
   return c;
+}
+
+/**
+ * Quita de un arma recién generada los accesorios bajo el cañón que añadió la generación (empuñadura
+ * vertical, bípode, pieza `device`). Respeta el modelo base: solo deshace lo que una tirada añadió.
+ * Devuelve las etiquetas de cambio que dejan de ser ciertas.
+ */
+function stripUnderbarrel(parts: PartPick[], tw: Tweaks): Set<string> {
+  const gone = new Set<string>();
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === "device") { parts.splice(i, 1); gone.add("swap:device"); }
+  if (tw.device) { tw.deviceZone = tw.device.at; tw.device = null; gone.add("device"); }
+  if (tw.bipod) { tw.bipod = null; gone.add("bipod"); }
+  if (tw.adds?.some((a) => a.kind === "bipod")) { tw.adds = tw.adds.filter((a) => a.kind !== "bipod"); gone.add("bipod"); }
+  // Diseños por código: si el arquetipo (modelo base) no traía bípode ni empuñadura, se deshace el añadido.
+  if (tw.long) {
+    const base = longArchDesign(tw.long.arch, tw.long.era);
+    if (tw.long.extras.bipod && !base.extras.bipod) { tw.long.extras.bipod = false; gone.add("bipod"); }
+    if (tw.long.extras.vgrip && !base.extras.vgrip) { tw.long.extras.vgrip = false; gone.add("vgrip"); }
+  }
+  return gone;
 }
 
 /** Lista legible de los cambios de un arma respecto a su base (piezas cambiadas y cambios de forma). */
