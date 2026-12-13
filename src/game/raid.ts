@@ -496,8 +496,10 @@ export class Raid {
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
     for (const [ci, c] of map.corridors.entries()) {
       const a = map.rooms[c.a], b = map.rooms[c.b];
-      // Tramos rectos: las conexiones normales son uno; los pasillos en codo (punto 31) son dos hasta el punto de giro.
-      const legs: { alongZ: boolean; v: number; u0: number; u1: number }[] = [];
+      // Tramos rectos: las conexiones normales son uno; los pasillos en codo (punto 31) son dos hacia el punto de giro.
+      // En el codo se guarda la puerta del tramo (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
+      // hacia el giro decide qué pared (interior/exterior) llega al borde del cuadrado del giro y qué suelo lo cubre.
+      const legs: { alongZ: boolean; v: number; u0: number; u1: number; bend?: { first: boolean } }[] = [];
       if (c.bend && c.sides) {
         const [sA, sB] = c.sides;
         const ax = sA === "e" ? a.cx + a.w / 2 + 1 : sA === "w" ? a.cx - a.w / 2 - 1 : a.cx;
@@ -505,9 +507,9 @@ export class Raid {
         const bx = sB === "e" ? b.cx + b.w / 2 + 1 : sB === "w" ? b.cx - b.w / 2 - 1 : b.cx;
         const bz = sB === "n" ? b.cz + b.d / 2 + 1 : sB === "s" ? b.cz - b.d / 2 - 1 : b.cz;
         const alongZ1 = sA === "n" || sA === "s", ua = alongZ1 ? az : ax, ub = alongZ1 ? c.bend[1] : c.bend[0];
-        legs.push({ alongZ: alongZ1, v: alongZ1 ? a.cx : a.cz, u0: Math.min(ua, ub), u1: Math.max(ua, ub) });
+        legs.push({ alongZ: alongZ1, v: alongZ1 ? a.cx : a.cz, u0: ua, u1: ub, bend: { first: true } });
         const alongZ2 = sB === "n" || sB === "s", vb = alongZ2 ? bz : bx, wb = alongZ2 ? c.bend[1] : c.bend[0];
-        legs.push({ alongZ: alongZ2, v: alongZ2 ? b.cx : b.cz, u0: Math.min(vb, wb), u1: Math.max(vb, wb) });
+        legs.push({ alongZ: alongZ2, v: alongZ2 ? b.cx : b.cz, u0: vb, u1: wb, bend: { first: false } });
       } else {
         const alongZ = a.cell[0] === b.cell[0];
         const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
@@ -515,14 +517,23 @@ export class Raid {
       }
       for (const [li, leg] of legs.entries()) {
         // Ejes del tramo: u a lo largo, v de través (para escribirlo una vez para los dos sentidos)
-        const { alongZ, v: v0, u0, u1 } = leg, L = u1 - u0;
+        const { alongZ, v: v0 } = leg, W = c.width, rr = rng(map.seed * 31 + ci * 977 + li * 131);
+        // Codo: la dirección de marcha desde la puerta hasta el giro y los extremos del tramo. El primer tramo cubre el
+        // cuadrado del giro (suelo y techo) y su pared exterior llega al borde exterior; el segundo arranca en ese borde.
+        const bnd = leg.bend, dir = bnd ? Math.sign(leg.u1 - leg.u0) || 1 : 1;
+        const uDoorEnd = bnd ? leg.u0 - dir : leg.u0 - 1;
+        const uFar = bnd ? leg.u1 + (bnd.first ? dir : -dir) * (W / 2) : leg.u1 + 1;
+        const u0 = Math.min(uDoorEnd, uFar), u1 = Math.max(uDoorEnd, uFar);
         const at = (u: number, v: number) => (alongZ ? [v, u] : [u, v]) as [number, number];
         const B = (lu: number, lv: number, h: number, u: number, v: number, y: number, m: THREE.Material, col = true) => { const [x, z] = at(u, v); return alongZ ? box(lv, h, lu, x, y, z, m, col) : box(lu, h, lv, x, y, z, m, col); };
         const PL = (lu: number, lv: number, u: number, y: number, m: THREE.Material, up = true) => { const [x, z] = at(u, v0); return alongZ ? plane(lv, lu, x, y, z, m, up) : plane(lu, lv, x, y, z, m, up); };
-        const W = c.width, rr = rng(map.seed * 31 + ci * 977 + li * 131);
         // Chicane: algunos pasillos rectos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
-        const chic = !c.bend && L >= 12 && rr() < 0.55, m = chic ? Math.min(10, L * 0.55) : 0, W2 = W + 6, mc = (u0 + u1) / 2;
-        const segs: [number, number][] = chic ? [[u0 - 1, mc - m / 2], [mc + m / 2, u1 + 1]] : [[u0 - 1, u1 + 1]];
+        // (sus medidas salen del tramo sin los 2 m de solape con las salas, como siempre)
+        const rawL = Math.abs(leg.u1 - leg.u0);
+        const chic = !c.bend && rawL >= 12 && rr() < 0.55, m = chic ? Math.min(10, rawL * 0.55) : 0, W2 = W + 6, mc = (leg.u0 + leg.u1) / 2;
+        const segs: [number, number][] = chic ? [[u0, mc - m / 2], [mc + m / 2, u1]] : [[u0, u1]];
+        // (el atrezo del codo no entra en el cuadrado del giro: se corta en su esquina interior)
+        const dEnd = bnd ? leg.u1 - dir * (W / 2) : u1;
         const dm: Record<DecorMat, THREE.Material> = { beam: beamMat, dark: rackMat, plate: coverMat, accent: accentMat, pipe: pipeMat };
         const decorate = (start: number, length: number, width: number) => {
           for (const d of corridorDecor(length, width, CH)) {
@@ -532,11 +543,19 @@ export class Raid {
         };
         for (const [s0, s1] of segs) {
           const len = s1 - s0, uc = (s0 + s1) / 2;
-          PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, W + 2, uc, CH, ceilMat, false);
-          for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
+          PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, bnd ? W : W + 2, uc, CH, ceilMat, false);
+          if (!bnd) for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
+          else {
+            // En el giro la pared exterior (la del lado contrario al que tuerce el pasillo) sigue hasta el borde
+            // exterior del cuadrado y cierra la esquina convexa; la interior acaba en la esquina cóncava, donde empieza
+            // la del otro tramo (antes ambas se metían en el paso del tramo contrario y dejaban hueco el codo).
+            const oth = legs[1 - li], dirOth = Math.sign(oth.u1 - oth.u0) || 1;
+            const wall = (sign: number, far: number) => { const lo = Math.min(uDoorEnd, far), hi = Math.max(uDoorEnd, far), l = hi - lo; if (l > 0.01) B(l, 1, CH, (lo + hi) / 2, v0 + sign * (W / 2 + 0.5), CH / 2, wallFor(l, CH)); };
+            wall(dirOth, leg.u1 + dir * (W / 2));
+            wall(-dirOth, leg.u1 - dir * (W / 2));
+          }
           // Relieve (13/12): pilares, zócalos, paneles y conductos; sin colisión y fuera de shootables (no paran balas)
-          decorate(s0, len, W);
-          for (let u = s0 + 2; u < s1 - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false);
+          { const de = bnd ? dEnd : s1, d0 = Math.min(s0, de), dl = Math.abs(de - s0); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false); }
         }
         if (chic) {
           PL(m, W2, mc, 0, alongZ ? floorFor(W2, m) : floorFor(m, W2)); PL(m, W2 + 2, mc, CH, ceilMat, false);
