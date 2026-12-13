@@ -238,7 +238,7 @@ def w_arm(s):
     return w
 
 
-def pesos_dedo(nom, js, hw=(0.0075, 0.0075, 0.0065)):
+def pesos_dedo(nom, js, hw=(0.0125, 0.0120, 0.0095)):
     puntos = [(js[0] - hw[0], {"hand": 1.0}),
               (js[0] + hw[0], {nom + "_1": 1.0}),
               (js[1] - hw[1], {nom + "_1": 1.0}),
@@ -778,7 +778,7 @@ def _radio_dedo(js, d0, d1, u, a=0.0):
         w = (u - j) / 0.0055
         if -1.9 < w < 1.9:
             r += 0.0011 * math.exp(-w * w)                         # nudillo
-            r -= 0.0010 * math.exp(-((abs(w) - 1.0) / 0.30) ** 2)  # pliegue
+            r -= 0.0004 * math.exp(-((abs(w) - 1.0) / 0.30) ** 2)  # pliegue
     cerca = min(abs(u - j) for j in js[:3])
     r *= 1.0 + 0.050 * math.exp(-(cerca / 0.0055) ** 2) * math.cos(a * 5.0)
     if u > js[3] - 0.011:                            # yema redondeada (domo)
@@ -791,7 +791,7 @@ def _estaciones_dedo(s_ini, js):
     punta = js[3] - 0.011
     clave = [s_ini, js[0]]
     for j in js[1:3]:
-        clave += [j - 0.0055, j, j + 0.0055]
+        clave += [j - 0.011, j - 0.0055, j, j + 0.0055, j + 0.011]
     clave = sorted(c for c in clave if c <= punta - 0.004)
     est = [clave[0]]
     for a, b in zip(clave, clave[1:]):
@@ -921,7 +921,6 @@ for nom, x, lens, cs in DEDOS:
                    _estaciones_dedo(0.642, js),
                    lambda u, a, js=js, d0=d0, d1=d1: _radio_dedo(js, d0, d1, u, a),
                    guante, fn)
-    caja("%s_placa" % nom, (d0 * 0.66, 0.0030, (js[1] - js[0]) * 0.38), (x, 0.5 * d0 - 0.0012, -(js[0] + js[1]) / 2.0), refuerzo, bisel=0, fn=fn)
     # costura en el dorso del dedo (falanges proximal y media)
     rm = _radio_dedo(js, d0, d1, (js[0] + js[2]) / 2.0)
     caja("%s_costura" % nom, (0.0036, 0.0024, (js[2] - js[0]) * 0.60),
