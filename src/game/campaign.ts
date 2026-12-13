@@ -65,11 +65,11 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
 
 /**
  * Etapas de la campaña: la tabla de `campaign.json` es la única fuente (qué escenario y qué jefe lleva cada una: el
- * nivel 5 de la etapa e es su jefe, y `bossReward.once` marca la legendaria garantizada del jefe final).
+ * nivel 10 de la etapa e es su jefe, y `bossReward.once` marca la legendaria garantizada del jefe final).
  */
 export const STAGES: readonly CampaignStage[] = data.stages as CampaignStage[];
 export const STAGE_COUNT = STAGES.length;
-export const LEVELS_PER_STAGE = 5;
+export const LEVELS_PER_STAGE = 10;
 /** Estrellas de cada nivel: una por opcional, y cuentan por POSICIÓN (hueco 0..2), aunque los opcionales se sorteen. */
 export const STARS_PER_LEVEL = 3;
 
@@ -81,7 +81,7 @@ export function levelPos(id: string): LevelPos | null {
   const e = Number(m[1]), n = Number(m[2]);
   return e >= 1 && e <= STAGE_COUNT && n >= 1 && n <= LEVELS_PER_STAGE ? { e, n } : null;
 }
-/** Índice lineal en la campaña (e1-l1 = 0, e10-l5 = 49): mide el avance con el que escala la dificultad. */
+/** Índice lineal en la campaña (e1-l1 = 0, e10-l10 = 99): mide el avance con el que escala la dificultad. */
 export const linearIndex = (e: number, n: number) => (e - 1) * LEVELS_PER_STAGE + (n - 1);
 /** Siguiente nivel en el orden de desbloqueo: e-l(n+1); tras el jefe, e(k+1)-l1. Null tras el último. */
 export function nextLevel(e: number, n: number): LevelPos | null {
@@ -114,8 +114,9 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const r = rng((seed ^ Math.imul(stage, 0x9e3779b1) ^ Math.imul(n, 0x85ebca77)) >>> 0);
   const g = linearIndex(stage, n), t = g / linearIndex(STAGE_COUNT, LEVELS_PER_STAGE); // avance 0..1
   const boss = n === LEVELS_PER_STAGE;
+  const m = Math.ceil((n * 5) / LEVELS_PER_STAGE); // tramo 1..5 dentro de la etapa: objetivos y salas suben cada dos niveles
   // Objetivos de sala: cuántos y cuáles (distintos: nunca el mismo tipo dos veces seguido)
-  const k = boss ? 1 + (r() < 0.5 ? 1 : 0) : Math.min(4, Math.max(2, n + (r() < 0.4 ? 1 : 0)));
+  const k = boss ? 1 + (r() < 0.5 ? 1 : 0) : Math.min(4, Math.max(2, m + (r() < 0.4 ? 1 : 0)));
   const w = (type: ObjectiveType) => (!ADVANCED.includes(type) ? 1 : g === 0 ? 0 : g < LEVELS_PER_STAGE ? 0.5 : 1);
   const objectives: Objective[] = drawDistinct(r, boss ? SHORT_POOL : OBJ_POOL, k, w).map((type) => {
     switch (type) {
@@ -130,10 +131,10 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   objectives.push(boss ? { type: "boss", boss: st.boss } : { type: "extract" });
   // Salas de combate: más con el nivel y con la etapa; siempre una por objetivo de sala (el jefe va en la última)
   const inRoom = k + (boss ? 1 : 0);
-  const rooms = Math.max(3, Math.min(6, Math.max(inRoom, (boss ? k + 2 : 2 + n) + Math.floor((stage - 1) / 2) + (r() < 0.5 ? 0 : 1))));
+  const rooms = Math.max(3, Math.min(6, Math.max(inRoom, (boss ? k + 2 : 2 + m) + Math.floor((stage - 1) / 2) + (r() < 0.5 ? 0 : 1))));
   const difficulty = st.difficulty; // (sube con la etapa; el jefe ya es el reto de su nivel)
   // Modificador: nunca en el nivel del jefe (ya es el reto); la probabilidad sube con el avance (5 % → 60 % como mucho)
-  const mod: WaveModifier | null = boss ? null : r() < Math.min(0.6, 0.05 + 0.022 * g) ? MOD_IDS[Math.floor(r() * MOD_IDS.length)] : null;
+  const mod: WaveModifier | null = boss ? null : r() < Math.min(0.6, 0.05 + (0.022 * g * 5) / LEVELS_PER_STAGE) ? MOD_IDS[Math.floor(r() * MOD_IDS.length)] : null;
   // Opcionales (los 3, en orden sorteado: las estrellas cuentan por posición) con límites según lo que dura el nivel
   const long = objectives.filter((o) => LONG_TYPES.includes(o.type)).length;
   const limit = 60 * (rooms + 1) + 30 * long + (boss ? 120 : 0), max = 60 + Math.round((90 * t) / 10) * 10;
@@ -141,7 +142,7 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const reward = boss
     // (con `once` la rareza del jefe se GARANTIZA solo la primera vez: finishLevel la sube entonces)
     ? { credits: st.bossReward.credits, rarity: st.bossReward.once ? st.reward.rarity : st.bossReward.rarity, firstBonus: st.reward.firstBonus }
-    : { credits: st.reward.credits + st.reward.creditsStep * (n - 1), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus };
+    : { credits: st.reward.credits + Math.round((st.reward.creditsStep * (n - 1) * 3) / (LEVELS_PER_STAGE - 2)), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus };
   return { id: levelId(stage, n), theme: st.theme, rooms, difficulty, mod, objectives, optionals, reward };
 }
 
@@ -195,8 +196,10 @@ export interface CampaignState {
   levels: Record<string, LevelRecord>;
   /** De la versión anterior (legendaria del jefe final ya entregada): se conserva al migrar. La garantía actual es «primera vez que se supera el jefe de la última etapa». */
   finalReward: boolean;
+  /** Niveles por etapa con los que se guardó (para mover el progreso al cambiar la campaña). */
+  per?: number;
 }
-export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false });
+export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false, per: LEVELS_PER_STAGE });
 const emptyStars = (): (OptionalType | null)[] => Array(STARS_PER_LEVEL).fill(null);
 const rec = (s: CampaignState, id: string): LevelRecord => s.levels[id] ?? { done: false, stars: emptyStars(), bestTime: null, runs: 0 };
 
@@ -281,6 +284,14 @@ export function migrateCampaign(raw: unknown): CampaignState {
   };
   for (const key of LEGACY_IDS) read(key, true);
   for (const key of Object.keys(lv)) if (!LEGACY_IDS.includes(key)) read(key, false);
+  // Guardados de cuando había 5 niveles por etapa: el jefe era el 5. Su récord pasa al 10 y los intermedios quedan
+  // superados sin estrellas, para que una etapa vencida siga vencida y no se cuenten dos veces las estrellas.
+  if (o.per !== LEVELS_PER_STAGE) for (let e = 1; e <= STAGE_COUNT; e++) {
+    const old = s.levels[levelId(e, 5)];
+    if (!old?.done || s.levels[levelId(e, LEVELS_PER_STAGE)]?.done) continue;
+    s.levels[levelId(e, LEVELS_PER_STAGE)] = old;
+    for (let n = 5; n < LEVELS_PER_STAGE; n++) if (n === 5 || !s.levels[levelId(e, n)]?.done) s.levels[levelId(e, n)] = { done: true, stars: emptyStars(), bestTime: null, runs: 0 };
+  }
   // (un nivel completado sin el anterior completado no puede existir: se respeta lo hecho, no se quita progreso)
   return s;
 }
