@@ -611,11 +611,14 @@ export class Gun {
     this.breakParts = [];
     if (item.spec.archetype === "double") {
       const rp = m.parts.find((p) => p.role === "receiver" || p.role === "body");
-      const bp = m.parts.filter((p) => ["barrel", "front", "top", "muzzle"].includes(p.role));
-      if (rp && bp.length) {
+      const fixed = ["receiver", "body", "stock", "grip", "trigger", "magazine", "charging", "pump"];
+      if (rp) {
         const rb = new THREE.Box3().setFromObject(rp.object), inv = m.group.matrixWorld.clone().invert(); rb.applyMatrix4(inv);
         this.hinge.set(rb.max.x - 0.005, rb.min.y + (rb.max.y - rb.min.y) * 0.25, 0);
-        this.breakParts = bp.map((p) => ({ p, rz: p.object.rotation.z }));
+        const centre = new THREE.Vector3();
+          // Lo que cuelga de una pieza delantera pero queda detras de la bisagra (alza) se queda en el cajon: si no, al bascular sube flotando
+          for (const p of m.parts) if (!fixed.includes(p.role)) for (const c of [...p.object.children]) if (new THREE.Box3().setFromObject(c).applyMatrix4(inv).getCenter(centre).x < this.hinge.x) m.group.attach(c);
+          this.breakParts = m.parts.filter((p) => ["barrel", "front", "top", "muzzle"].includes(p.role) || (!fixed.includes(p.role) && new THREE.Box3().setFromObject(p.object).applyMatrix4(inv).getCenter(centre).x > this.hinge.x)).map((p) => ({ p, rz: p.object.rotation.z }));
       }
     }
     // (auditoría 4c, 04/12) Mallas a dos caras: al apuntar con miras de hierro el plano cercano sube a 12 cm (`vmNear`) y
@@ -1307,7 +1310,7 @@ export class Gun {
     if (this.breakParts.length) {
       const ph = pose.phase, st = this.anim.reloadOverride?.style;
       const ang = st === "break" && ph ? (ph.id === "open" ? ease(ph.t) : ph.id === "eject" || ph.id === "load" ? 1 : ph.id === "close" ? 1 - ease(Math.min(1, ph.t * 1.6)) : 0) : 0;
-      const a = -0.55 * ang, c = Math.cos(a), sn = Math.sin(a); this.breakAng = a;
+      const a = -0.75 * ang, c = Math.cos(a), sn = Math.sin(a); this.breakAng = a;
       for (const { p, rz } of this.breakParts) {
         const d = p.base.clone().sub(this.hinge);
         p.object.position.set(this.hinge.x + d.x * c - d.y * sn, this.hinge.y + d.x * sn + d.y * c, p.base.z);
@@ -1927,6 +1930,17 @@ export class Gun {
       this.inHand.shell.visible = show;
       if (show) this.inHand.shell.position.copy(m.group.worldToLocal(this.camera.localToWorld(out.pos.clone().add(V(0, 0.012, -0.04).applyQuaternion(out.orient)))));
     }
+    // Basculante: un cartucho en los dedos en cada fase de carga, hasta que entra en la recámara
+    if (this.anim.reloadOverride?.style === "break" && !this.inHand) this.updateInHand(m, null, "break");
+    if (this.inHand && this.anim.reloadOverride?.style === "break" && ks.action === "reload") {
+      let acc = 0, show = false;
+      for (const [id, frac] of this.anim.reloadOverride.phases ?? []) {
+        if (this.reloadProg < acc + frac) { const k = (this.reloadProg - acc) / frac; show = id === "load" && k > 0.08 && k < 0.72; break; }
+        acc += frac;
+      }
+      this.inHand.shell.visible = show; this.inHand.shell.scale.setScalar(1.4);
+      if (show) this.inHand.shell.position.copy(m.group.worldToLocal(this.camera.localToWorld(out.pos.clone().add(V(0, 0.018, -0.045).applyQuaternion(out.orient)))));
+    }
     // Revólver: el cargador rápido va en la mano izquierda mientras viene y se mete
     if (this.inHand && this.spec?.type === "revolver" && ks.action === "reload") {
       const show = ks.t > 0.5 && ks.t < 0.72;
@@ -2374,7 +2388,7 @@ export class Gun {
       // Basculante: la mano baja los cañones (empuja el guardamanos), va a la canana y mete los cartuchos en la
       // recámara, y sube los cañones para cerrar
       const ang = ph.id === "open" ? ease(ph.t) : ph.id === "eject" || ph.id === "load" ? 1 : ph.id === "close" ? 1 - ease(Math.min(1, ph.t * 1.6)) : 0;
-      const a = -0.55 * ang, d = sup.clone().sub(this.hinge), onFore = new THREE.Vector3(this.hinge.x + d.x * Math.cos(a) - d.y * Math.sin(a), this.hinge.y + d.x * Math.sin(a) + d.y * Math.cos(a), sup.z);
+      const a = -0.75 * ang, d = sup.clone().sub(this.hinge), onFore = new THREE.Vector3(this.hinge.x + d.x * Math.cos(a) - d.y * Math.sin(a), this.hinge.y + d.x * Math.sin(a) + d.y * Math.cos(a), sup.z);
       const breech = this.hinge.clone().add(new THREE.Vector3(0.02, 0.03, 0));
       if (ph.id === "load") left = ph.t < 0.5 ? onFore.clone().lerp(pouch, ease(ph.t * 2)) : pouch.clone().lerp(breech, ease((ph.t - 0.5) * 2));
       else if (ph.id === "close") left = breech.clone().lerp(onFore, ease(Math.min(1, ph.t * 2)));

@@ -517,7 +517,7 @@ export class Raid {
         const len = s1 - s0, uc = (s0 + s1) / 2;
         PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, W + 2, uc, CH, ceilMat, false);
         for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
-        // Relieve (13/12): pilares, zÃ³calos, paneles y conductos; sin colisiÃ³n y fuera de shootables (no paran balas)
+        // Relieve (13/12): pilares, zócalos, paneles y conductos; sin colisión y fuera de shootables (no paran balas)
         decorate(s0, len, W);
         for (let u = s0 + 2; u < s1 - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false);
       }
