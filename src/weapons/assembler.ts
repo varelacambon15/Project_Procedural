@@ -8,7 +8,7 @@ import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magScaleCap, pie
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
-import { applyFinish, currentFinishQuality } from "./finish";
+import { applyFinish, currentFinishQuality, WEAPON_MAX_ENV, WEAPON_MIN_ROUGH } from "./finish";
 import { brassDetail, qualityProfile, rarityTicks } from "./finish-data";
 import { roughnessTexture } from "./textures";
 import { contactAO, contactAOAsync } from "./ao";
@@ -1404,12 +1404,12 @@ function finish(src: THREE.Material): THREE.Material {
   }
   if (wood) { m.metalness = 0.0; m.roughness = 0.72; }
   else if (polymer) { m.metalness = 0.12; m.roughness = 0.72; } // polímero mate
-  else { m.metalness = Math.max(m.metalness, 0.75); m.roughness = Math.min(m.roughness, 0.4); } // acero
+  else { m.metalness = Math.max(m.metalness, 0.75); m.roughness = Math.max(Math.min(m.roughness, 0.4), WEAPON_MIN_ROUGH); } // acero, sin brillo de espejo
   // Variación de rugosidad compartida (mapa pequeño de lienzo, cacheado por clase): acero, polímero y madera
   // devuelven la luz con matices en vez de un acabado plano
   if (!m.roughnessMap) m.roughnessMap = roughnessTexture(wood ? "wood" : polymer ? "polymer" : "steel");
-  m.envMapIntensity = 0.9;
-  m.userData.envBoost = 1.5; // las armas mantienen su brillo aunque baje la intensidad del entorno
+  m.envMapIntensity = Math.min(m.envMapIntensity, WEAPON_MAX_ENV); // tope de brillo (encargo arma quemada)
+  m.userData.envBoost = 1; // sin sobreprecio de entorno: el arma FP usa el envMapIntensity de creación
   return m;
 }
 
