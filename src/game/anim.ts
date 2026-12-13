@@ -81,6 +81,7 @@ const hipBulkZ = (p: AnimParams, i: Pick<AnimInput, "length" | "gripX" | "bulk">
 
 export interface AnimInput {
   dt: number; time: number;
+  /** Ojo pegado al alza, como antes del 13/12 (bullpups). */ nearEye?: boolean;
   /** 0 cadera … 1 apuntando. */ ads: number;
   moving: number; sprinting: boolean; grounded: boolean; vy: number;
   lookX: number; lookY: number;
@@ -161,11 +162,11 @@ export class ViewAnimator {
     // (con miras de hierro, el ojo justo detrás del alza: si no, la culata quedaba delante de una línea de mira tan baja)
     // (si con eso la mano de la empuñadura quedaba casi en el plano de la cámara, tapaba toda la vista: el ojo se
     // retrasa hasta 6 cm por detrás de la empuñadura)
-    const OPTIC_EYE = 0.085; // (ojo a 8,5 cm detrás de la lente trasera de una óptica montada)
-    const EYE = 0.065; // (ojo a 6,5 cm detrás del alza: a 2,5 cm cualquier milímetro de desajuste se veía enorme)
+    const OPTIC_EYE = 0.18; // (13/12: antes 8,5 cm, el arma llenaba la pantalla; ojo detrás de la lente trasera de una óptica montada)
+    const EYE = 0.16; // (13/12: antes 6,5 cm; el cajás del alza: a 2,5 cm cualquier milímetro de desajuste se veía enorme)
     // Con óptica montada el ojo va detrás de su lente trasera (antes se colocaba por el largo del arma y una constante por clase, y una
     // óptica adelantada en el raíl dejaba el arma lejos y fina al apuntar)
-    const rearX = i.sightX ?? i.opticX, eye = i.sightX !== undefined ? EYE : OPTIC_EYE;
+    const rearX = i.sightX ?? i.opticX, eye = i.sightX !== undefined ? (i.nearEye ? 0.065 : EYE) : (i.nearEye ? 0.085 : OPTIC_EYE); // (bullpup: alza muy atrasada; alejar el ojo le metia la manga en pantalla)
     const eyeX = rearX === undefined ? 0 : i.gripX !== undefined && rearX - eye < i.gripX + (p.adsGrip ?? 0.06) - 0.015 ? Math.min(rearX - eye, i.gripX - (p.adsGrip ?? 0.06)) : rearX - eye;
     const adsZ = rearX !== undefined ? eyeX : -(i.length * 0.5 + p.aimZ);
     // (las muy altas —miras grandes, tambores, cuerpos voluminosos— un poco más lejos: no tapan la vista; las normales,

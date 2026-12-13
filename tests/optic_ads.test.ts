@@ -7,9 +7,9 @@ const base = (o: Partial<AnimInput> = {}): AnimInput => ({ dt: 1 / 60, time: 0, 
 const adsZ = (type: string, o: Partial<AnimInput>) => { const a = new ViewAnimator(); a.setClass(type); for (let i = 0; i < 60; i++) a.update(base(o)); return a.update(base(o)).pos[2]; };
 
 describe("apuntar con óptica montada", () => {
-  it("el ojo queda a 8,5 cm detrás de la lente trasera, sea cual sea el largo del arma", () => {
+  it("el ojo queda a 18 cm detrás de la lente trasera, sea cual sea el largo del arma", () => {
     const corto = adsZ("rifle", { length: 0.5, opticX: 0.02 }), largo = adsZ("rifle", { length: 1.1, opticX: 0.02 });
-    expect(corto).toBeCloseTo(0.02 - 0.085, 2);
+    expect(corto).toBeCloseTo(0.02 - 0.18, 2);
     expect(largo).toBeCloseTo(corto, 2);
   });
 
@@ -18,8 +18,13 @@ describe("apuntar con óptica montada", () => {
     expect(b - a).toBeCloseTo(0.12, 2);
   });
 
-  it("con miras de hierro sigue mandando el alza (a 6,5 cm detrás de ella)", () => {
-    expect(adsZ("rifle", { length: 0.7, sightX: -0.05 })).toBeCloseTo(-0.05 - 0.065, 2);
+  it("con miras de hierro sigue mandando el alza (a 16 cm detrás de ella)", () => {
+    expect(adsZ("rifle", { length: 0.7, sightX: -0.05 })).toBeCloseTo(-0.05 - 0.16, 2);
+  });
+
+  it("en los bullpups el ojo sigue pegado al alza y a la lente", () => {
+    expect(adsZ("bullpup", { length: 0.7, sightX: -0.05, nearEye: true })).toBeCloseTo(-0.05 - 0.065, 2);
+    expect(adsZ("bullpup", { length: 0.7, opticX: 0.02, nearEye: true })).toBeCloseTo(0.02 - 0.085, 2);
   });
 
   it("sin datos de óptica ni de alza se conserva la colocación de siempre, que sí depende del largo", () => {

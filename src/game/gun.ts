@@ -478,7 +478,7 @@ export class Gun {
     // (auditoría 4c, 04/12) Solo hasta justo delante del alza, no 12 cm fijos: en el bullpup el alza va a ~20 cm y el
     // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
     const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
-    const d = -p.z, far = d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02; // (alza lejana: ya no tapa el blanco y no se recorta)
+    const d = -p.z, far = this.spec?.type === "bullpup" ? (d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02) : Math.max(0.02, d - 0.004); // (13/12) siempre hasta el alza: lo que queda entre el ojo y ella tapaba el blanco
     return THREE.MathUtils.lerp(0.02, far, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95));
   }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
@@ -1272,7 +1272,7 @@ export class Gun {
     }
     const pose = this.anim.update({
       dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: c.vy,
-      lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, sightX: this.sight === "irons" ? this.model?.sightX : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
+      lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup", sightX: this.sight === "irons" ? this.model?.sightX : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
       reload: this.reloadT > 0 && s ? 1 - this.reloadT / this.reloadDur : null,
       draw: this.equipT > 0 ? this.equipT / this.equipDur : 0,
       holster: this.pending ? 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster) : 0,
