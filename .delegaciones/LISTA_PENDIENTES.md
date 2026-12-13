@@ -45,6 +45,7 @@ commit que lo haga; no está comprobado en el juego.
 32. Mejora gráfica importante: que parezca un juego profesional y serio, no plano. PRIORIDAD.
 33. Mejorar las animaciones de correr y de la patada.
 34. Diseño y gráficos del hall y de las distintas salas.
+35. Auditar y pulir todos los apartados del juego: subida importante de calidad y solidez.
 
 **Decisiones del usuario pendientes:** umbrales de Spirit Nova, el desafío y la ficha 21. Munición de reserva: aparcada.
 **Descartado o cerrado:** asalto a jefes, poses reales remapeadas de otros juegos, retículas (ya unificadas), Steam Deck (no lo lleva el agente).
@@ -148,3 +149,4 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 32. Plantel de enemigos: pulir todos y añadir variedad (ver .delegaciones/PLAN_ENEMIGOS.md; encargos 40, 39, 42, 43 y de integración en src).
 33. Mejorar las animaciones de correr y de la patada.
 34. Diseño y gráficos del hall y de las distintas salas.
+35. Auditar y pulir todos los apartados del juego: subida importante de calidad y solidez.
