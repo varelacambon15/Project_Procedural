@@ -1427,10 +1427,11 @@ export class Dummy {
     if (!this.ragdolled) for (const h of this.heads) h.m.position.z = h.z - this.headKick;
     this.limpT = Math.max(0, this.limpT - dt); const limp = Math.sin(Math.min(1, this.limpT / 0.45) * Math.PI);
     // Muerte: cae hacia donde le dispararon (rodillas que ceden, golpe contra el suelo con un pequeño rebote)
-    if (!this.alive && this.deathTilt === 0 && !this.kind.shape) this.deathTilt = 0.01; // (muertes sin disparo: fuego, súper…)
+    const topples = !this.kind.shape || String(this.kind.shape) === "mech", heavy = topples && (!!this.kind.boss || !!this.kind.shape); // los robots grandes de suelo tambien caen
+    if (!this.alive && this.deathTilt === 0 && topples) { this.deathTilt = 0.01; if (Math.abs(this.deathDir.x) + Math.abs(this.deathDir.y) < 0.1) this.deathDir.y = -1; } // (muertes sin disparo: fuego, súper…)
     if (!this.alive && this.deathTilt > 0 && !this.ragdolled) {
-      const k = Math.min(1, this.deadT / 0.62), fall = k < 0.85 ? Math.pow(k / 0.85, 1.8) : 1 - Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.06;
-      this.deathTilt = 0.01 + fall * (this.kind.shape ? 0.5 : 1.42);
+      const k = Math.min(1, this.deadT / (heavy ? 0.85 : 0.62)), fall = k < 0.85 ? Math.pow(k / 0.85, 1.8) : 1 - Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.06;
+      this.deathTilt = 0.01 + fall * (topples ? (heavy ? 1.48 : 1.42) : 0.5);
       this.deathOff.addScaledVector(this.deathV, dt); this.deathV.multiplyScalar(Math.max(0, 1 - 4 * dt));
       this.legs.forEach((l) => (l.rotation.x = -Math.min(0.9, k * 1.6) * 0.6));
     }
@@ -1449,7 +1450,7 @@ export class Dummy {
       let h = this.top;
       // (primero cae; luego se desintegra de arriba abajo)
       // (con ragdoll, el cuerpo cae con física y se funde más tarde, a los 4–5 s)
-      const late = this.ragdolled ? 3.4 : 0;
+      const late = this.ragdolled ? 3.4 : heavy ? 1 : 0; // el peso pesado queda tumbado antes de desintegrarse
       if (this.deadT < 0.85 + late) h = this.top + 1;
       else if (this.deadT < 1.55 + late) h = this.top * (1 - (this.deadT - 0.85 - late) / 0.7);
       else if (this.deadT < 4.0) h = 0;
