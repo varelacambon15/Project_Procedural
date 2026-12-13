@@ -454,7 +454,7 @@ export class Gun {
   /** Patada: pierna en primera persona que entra desde abajo; golpe fuerte con empuje (vale con puños o con arma). */
   private kickT = 0; private kickCd = 0; private kickDone = false; private leg: THREE.Group | null = null;
   private punchT = 0; private punchDur = 0.34; private punchSide: 1 | -1 = -1; private punchHeavy = false; private punchDone = false;
-  private fistCd = 0; private fistTime = 0;
+  private fistCd = 0; private fistTime = 0; private fistRun = 0;
   private reloadPhase: Phase | null = null;
   private sprayIndex = 0; private sprayT = 0;
   private casings: { mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number }[] = [];
@@ -1703,7 +1703,7 @@ export class Gun {
   /** Pose de los puños en guardia (espacio de la cámara) y animación del golpe, del esprint y de sacarlos. */
   private updateFists(dt: number) {
     this.fistTime += dt;
-    const tm = this.fistTime, sp = this.sprintT;
+    const tm = this.fistTime, sp = this.sprintT; this.fistRun += dt * 11.5 * sp; // zancada al correr
     const raise = this.equipDur > 0 ? ease(1 - this.equipT / this.equipDur) : 1;
     const breathe = Math.sin(tm * 1.7) * 0.006;
     const k = this.punchT > 0 ? this.punchT / this.punchDur : 0;
@@ -1716,8 +1716,8 @@ export class Gun {
       // vertical, «una cosa torcida»). Cerca y algo más grande que antes («se ven pequeños y finos»).
       const base = new THREE.Vector3(side * 0.19, -0.11 + breathe - 0.3 * (1 - raise) + (side > 0 ? 0.006 : 0), -0.36);
       // (02/12, nota del usuario «al correr la animación se vuelve loca»: el vaivén solo sube/baja y abre un poco)
-      const swing = Math.sin(tm * 9 + (side > 0 ? 0 : Math.PI));
-      base.y += (-0.03 + 0.02 * swing) * sp; base.x += side * 0.006 * swing * sp;
+      const run = Math.sin(this.fistRun + (side > 0 ? 0 : Math.PI)); // un puno adelante mientras el otro va atras
+      base.z -= 0.075 * run * sp; base.y += (-0.045 + 0.028 * run) * sp; base.x += side * 0.012 * sp; // bombeo de carrera, sin vaiven lateral
       const hitting = this.punchT > 0 && side === this.punchSide;
       let pos = base, back = new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2]);
       if (hitting) {
@@ -3029,7 +3029,7 @@ const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
  *  los dedos se metían en la palma y el puño se leía como un bulto. */
 /** (02/12-d) Nudillo algo más cerrado que la falange media (con 1,9–1,95 en la media los dedos se veían como varillas) y
  *  pulgar recogido bajo el puño: oposición 1,2 sin separación (antes asomaba como un bulto junto a la muñeca). */
-const fistCurl = (side: 1 | -1): Curl => ({ fingers: [1.6, 1.6, 1.6, 1.6], thumb: 1, phal: [[1.65, 1.6, 0.9], [1.7, 1.65, 0.9], [1.75, 1.65, 0.9], [1.8, 1.65, 0.9]], thumbPhal: [1.2 * side, 0.9, 0.6, 0] });
+const fistCurl = (side: 1 | -1): Curl => ({ fingers: [1.45, 1.45, 1.45, 1.45], thumb: 0.9, phal: [[1.35, 1.45, 0.7], [1.4, 1.5, 0.7], [1.45, 1.5, 0.7], [1.5, 1.5, 0.7]], thumbPhal: [0.9 * side, 0.9, 0.6, 0] });
 const FIST_DIR = [0.4, 0.85, -0.35] as const, FIST_BACK = [0.243, 0.465, 0.851] as const, FIST_FORE = [0.22, -0.55, 0.8] as const;
 type HandKind = "under" | "wrap" | "vgrip" | "grab";
 /** Cierres de la mano izquierda que usan las pistas de poses clave. */
