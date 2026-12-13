@@ -1492,7 +1492,7 @@ async function boot() {
       if (zoneLoss) for (const s of zoneLoss.lost) inv.set({ area: "pack", index: s.index }, null);
       deathLoss = { credits: lostCr, items: zoneLoss ? zoneLoss.lost.map((s) => displayName(s.item.spec)) : [] };
       // Animación de muerte (la mano se desintegra) y, al acabar, lo que toque según dónde estés
-      session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => {
+      session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => { rematPending = true;
         if (shaft.active) { const best = shaft.s?.best ?? 0, d = shaft.die(); toast(t("sh.died", { n: best, c: d?.lostCredits ?? 0 })); shaftEnd(null, best); return; }
         if (hunt.active) { huntEnd("lost"); return; }
         if (raid.active && raid.campaign) { campaignEnd(); return; }
@@ -1548,6 +1548,8 @@ async function boot() {
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
+  /** Tras morir: en cuanto se vuelve a jugar (sin menús delante), el brazo se materializa. */
+  let rematPending = false, rematWait = 0;
   /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
   let summaryPending = false;
   const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; deathLoss = null; };
@@ -2526,6 +2528,7 @@ async function boot() {
       if (!dialog.isOpen && nav.current === null && document.activeElement?.closest("#dialog") === null) nav.setRoot($(state === "pause" || state === "title" ? "start" : state === "workbench" ? "workbench" : state));
     }
     player.applyCamera(camera, gun.recoil);
+    if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
     { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
