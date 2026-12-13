@@ -4,6 +4,11 @@
 son cada mapa por separado, a más tamaño. Se generan con `npx vite-node tools/niveles/capturas.ts` (el «antes» usa la
 copia congelada `tools/niveles/raidgen_antes.ts`, el generador anterior al encargo).
 
+Segunda pasada (punto 31, 13/12): plantas octogonales, anillos con centro cerrado y salas de dos niveles con balcón,
+pasillos en codo y más circuitos. Las cifras antes/después (rectangulares, bucles y formas) salen de
+`npx vite-node tools/niveles/compare.ts`, que compara `src/game/raidgen.ts` con la copia congelada en HEAD
+`tools/niveles/raidgen_head.ts`; el detalle por semilla, con `npx vite-node tools/niveles/metricas.ts 20`.
+
 | Semilla | Tema      |
 |---------|-----------|
 | 1       | arena     |

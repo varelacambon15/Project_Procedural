@@ -20,7 +20,9 @@ describe("incursión: generador de mapas", () => {
       for (const r of m.rooms) { expect(r.w).toBeLessThan(CELL - 4); expect(r.d).toBeLessThan(CELL - 4); }
       for (const c of m.corridors) {
         const a = m.rooms[c.a], b = m.rooms[c.b];
-        expect(Math.abs(a.cell[0] - b.cell[0]) + Math.abs(a.cell[1] - b.cell[1])).toBe(1);
+        const dx = Math.abs(a.cell[0] - b.cell[0]), dz = Math.abs(a.cell[1] - b.cell[1]);
+        if (c.bend) { expect([dx, dz]).toEqual([1, 1]); expect(c.sides).toBeTruthy(); } // (pasillo en codo: salas en diagonal)
+        else expect(dx + dz).toBe(1);
       }
       const doors = m.rooms.reduce((n, r) => n + doorsOf(m, r).length, 0);
       expect(doors).toBe(m.corridors.length * 2);
