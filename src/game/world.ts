@@ -157,10 +157,8 @@ export function buildRange(scene: THREE.Scene): World {
   box(W + 2, H, 1, 0, H / 2, -0.5, wall);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), dark); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
   const dayOnly: THREE.Object3D[] = [];
-  for (let z = BACK - 4; z > 0; z -= 8) {
-    box(W, 0.3, 0.3, 0, H - 0.15, z, steel, false, false);
-    for (const x of [-18, -9, 0, 9, 18]) box(5, 0.06, 1.4, x, H - 0.05, z - 4, panelLight, false, false);
-  }
+  // (13/12, nota del usuario «mira la cantidad de luces arriba») dos filas de luminarias; las cerchas son del kit
+  for (let z = BACK - 4; z > 4; z -= 8) for (const x of [-9, 9]) box(3.2, 0.06, 0.7, x, H - 0.05, z - 4, panelLight, false, false);
   const cams: { head: THREE.Object3D; base: number; phase: number; rec: THREE.Mesh }[] = [];
   const clockCv = document.createElement("canvas"), clockTex = new THREE.CanvasTexture(clockCv);
   let clockMin = -1;
@@ -233,15 +231,11 @@ export function buildRange(scene: THREE.Scene): World {
 
     // ---------- Techo: casetones (vigas longitudinales que cruzan las transversales), conductos y bandejas de cables ----------
     const duct = new THREE.MeshStandardMaterial({ color: 0xa8b0b8, roughness: 0.45, metalness: 0.65, roughnessMap: roughnessTexture("steel") });
-    for (const x of [-16, -8, 8, 16]) box(0.25, 0.32, BACK, x, H - 0.16, BACK / 2, steel, false, false);
+    for (const x of [-16, 16]) box(0.25, 0.32, BACK, x, H - 0.16, BACK / 2, steel, false, false);
     for (const x of [-20.5, 20.5]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, BACK - 0.6, 18), duct); c.rotation.x = Math.PI / 2; c.position.set(x, H - 0.75, BACK / 2); scene.add(c);
       for (let z = 2; z < BACK; z += 4) { box(0.05, 0.4, 0.05, x, H - 0.2, z, steel, false, false); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 6, 18), steel); ring.position.set(x, H - 0.75, z); scene.add(ring); }
     }
-    { const tray = box(0.5, 0.05, BACK - 1, 12, H - 0.55, BACK / 2, dark, false, false); void tray;
-      const cabCols = [0x2a2a2a, 0xc8402e, 0x2a6ad8, 0xe0a030];
-      cabCols.forEach((col, i) => { const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, BACK - 1.2, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })); cb.rotation.x = Math.PI / 2; cb.position.set(11.82 + i * 0.12, H - 0.5, BACK / 2); scene.add(cb); });
-      for (let z = 3; z < BACK; z += 5) box(0.04, 0.5, 0.04, 12, H - 0.28, z, steel, false, false); }
 
     // ---------- Suelo: pasarela de rejilla metálica desde la entrada hasta la puerta del campo de tiro ----------
     {
