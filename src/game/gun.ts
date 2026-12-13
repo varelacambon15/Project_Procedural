@@ -23,7 +23,7 @@ import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type Recarga
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
-import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, phaseAt, pumpCurve, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, pumpCurve, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
 // true = se usa la animación procedural de antes en todas las clases menos el fusil; false = se reactivan los recorridos reales.
@@ -1629,7 +1629,8 @@ export class Gun {
       this.airWhoosh(0.9);
     }
     const DUR = 0.55;
-    if (this.kickT > 0) { this.kickT += dt; if (!this.kickDone && this.kickT >= DUR * 0.38) { this.kickDone = true; this.meleeHit(2.5, 55, 2.4, true); } if (this.kickT >= DUR) this.kickT = 0; }
+    // (el impacto se resuelve en el contacto del gesto —35 % de la acción—, no al final del anticipo)
+    if (this.kickT > 0) { this.kickT += dt; if (!this.kickDone && this.kickT >= DUR * 0.35) { this.kickDone = true; this.meleeHit(2.5, 55, 2.4, true); } if (this.kickT >= DUR) this.kickT = 0; }
     // Pierna: muslo y bota que suben desde abajo, se estiran al frente y vuelven
     if (!this.leg) {
       // (en el espacio de la pierna: el tobillo en el origen, la espinilla hacia +Z (hacia el jugador), la bota hacia −Z)
@@ -1642,12 +1643,20 @@ export class Gun {
       const lace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.12), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.9 })); lace.position.set(0, 0.052, -0.04); g.add(lace);
       g.traverse((o) => { o.renderOrder = 9; }); g.visible = false; this.camera.add(g); this.leg = g;
     }
-    const k = this.kickT > 0 ? this.kickT / DUR : 0, ext = k <= 0 ? 0 : k < 0.38 ? ease(k / 0.38) : 1 - ease((k - 0.38) / 0.62);
+    const k = this.kickT > 0 ? this.kickT / DUR : 0, cur = k > 0 ? kickCurve(k) : { drive: 0, snap: 0, toe: 0 };
+    const { drive, snap, toe } = cur;
     this.leg.visible = k > 0 && !this.hidden;
     // (la pierna apunta hacia abajo con la bota abajo; al patear gira hacia delante y sube hasta el centro de la vista)
-    // (sube desde abajo y se estira al frente, con la puntera algo hacia arriba en el golpe)
-    this.leg.position.set(0.12 - 0.07 * ext, -0.85 + 0.55 * ext, -0.35 - 0.4 * ext);
-    this.leg.rotation.set(-0.9 + 1.05 * ext, -0.05, 0.1 - 0.08 * ext);
+    // Anticipo: la pierna carga atrás y abajo (drive negativo) antes de subir; después la rodilla sube y la espinilla
+    // estira con un overshoot corto en el contacto; la vuelta es más lenta y asienta sin salto al desaparecer.
+    this.leg.position.set(
+      0.12 - 0.07 * drive,
+      -0.85 + 0.55 * drive - 0.02 * snap,
+      -0.30 - 0.24 * drive - 0.05 * snap);
+    // (la bota sube hacia el centro de la vista y se ve su planta/perfil, no el tubo de la espinilla de canto)
+    this.leg.rotation.set(-1.05 + 1.62 * drive + 0.10 * toe, -0.05 + 0.03 * drive, 0.1 - 0.08 * drive - 0.04 * toe);
+    // (la bota se acerca un poco al extender —lectura en primera persona— sin que la espinilla cruce la cámara)
+    this.leg.scale.setScalar(1 + 0.16 * Math.max(0, drive));
   }
   /** Golpe cuerpo a cuerpo genérico (patada): rayos en abanico delante de la cámara. */
   private meleeHit(reach: number, dmg: number, push: number, kick: boolean) {
@@ -1719,8 +1728,10 @@ export class Gun {
       // vertical, «una cosa torcida»). Cerca y algo más grande que antes («se ven pequeños y finos»).
       const base = new THREE.Vector3(side * 0.19, -0.11 + breathe - 0.3 * (1 - raise) + (side > 0 ? 0.006 : 0), -0.36);
       // (02/12, nota del usuario «al correr la animación se vuelve loca»: el vaivén solo sube/baja y abre un poco)
-      const run = Math.sin(this.fistRun + (side > 0 ? 0 : Math.PI)); // un puno adelante mientras el otro va atras
-      base.z -= 0.075 * run * sp; base.y += (-0.045 + 0.028 * run) * sp; base.x += side * 0.012 * sp; // bombeo de carrera, sin vaiven lateral
+      const run = Math.sin(this.fistRun + (side > 0 ? 0 : Math.PI)); // un puño adelante mientras el otro va atrás
+      const heave = 0.5 + 0.5 * Math.cos(this.fistRun * 2); // dos pisadas por zancada: el cuerpo baja en cada apoyo
+      // (la guardia se mantiene visible: al esprintar sube ~2 cm en vez de hundirse fuera de pantalla)
+      base.z -= 0.075 * run * sp; base.y += (0.022 + 0.024 * run - 0.012 * heave) * sp; base.x += side * 0.012 * sp; // bombeo de carrera, sin vaivén lateral
       const hitting = this.punchT > 0 && side === this.punchSide;
       let pos = base, back = new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2]);
       if (hitting) {
@@ -1736,7 +1747,9 @@ export class Gun {
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
     const left = gk && gc && this.gesture.side === -1 ? this.gestureHand(fl, -1, gc, gk) : fl;
     const right = gk && gc && this.gesture.side === 1 ? this.gestureHand(fr, 1, gc, gk) : fr;
-    this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(left)), dt, shoulder: new THREE.Vector3(0, 0, -0.06 * ext) });
+    // (esprint: los hombros acompañan la zancada —traslado lateral corto y bajada en cada pisada— sin abrir los codos)
+    const sway = 0.01 * Math.sin(this.fistRun) * sp, bounce = 0.008 * (0.5 + 0.5 * Math.cos(this.fistRun * 2)) * sp;
+    this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(left)), dt, shoulder: new THREE.Vector3(sway, -bounce, -0.06 * ext) });
   }
   /** El cargador vacío cae al suelo (copia del real, con física simple como los casquillos). */
   private dropMag() {
