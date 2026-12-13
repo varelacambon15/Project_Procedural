@@ -8,6 +8,7 @@ import { ARMOR_RARITY, type ArmorSpec } from "../armor";
 import { GADGET_RARITY, type GadgetSpec } from "../gadgets";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { backdropTexture, studioSetup } from "../iconstudio";
 import { TYPE_INFO } from "../../weapons/generator";
 import type { WeaponAssembler, WeaponMounts } from "../../weapons/assembler";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
@@ -81,22 +82,6 @@ export function softConfirm(btn: HTMLElement, label: string, ms = 3000): boolean
   return false;
 }
 
-/**
- * Textura del fondo de las miniaturas: degradado vertical gris azulado que aclara el centro (donde va el arma) y se
- * desvanece hacia los bordes para integrarse en el panel de la tienda o en las losetas del inventario.
- */
-function backdropTexture() {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 112;
-  const g = c.getContext("2d")!, grd = g.createLinearGradient(0, 0, 0, c.height);
-  grd.addColorStop(0, "rgba(74, 90, 110, 1)"); grd.addColorStop(0.5, "rgba(52, 64, 80, 1)"); grd.addColorStop(1, "rgba(38, 47, 59, 1)");
-  g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
-  // borde suave (alfa): se funde con el fondo del contenedor, sea el panel del escaparate o una loseta
-  const fade = g.createLinearGradient(0, 0, c.width, 0);
-  fade.addColorStop(0, "rgba(0, 0, 0, 1)"); fade.addColorStop(0.12, "rgba(0, 0, 0, 0)"); fade.addColorStop(0.88, "rgba(0, 0, 0, 0)"); fade.addColorStop(1, "rgba(0, 0, 0, 1)");
-  g.globalCompositeOperation = "destination-out"; g.fillStyle = fade; g.fillRect(0, 0, c.width, c.height);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
 // ---------------------------------------------------------------------------
 /** Fotos de las armas: se renderizan una vez (vista lateral) y se guardan hasta que el arma cambia. */
 export class Thumbnails {
@@ -112,15 +97,8 @@ export class Thumbnails {
   constructor(private asm: WeaponAssembler) {
     this.renderer.setSize(320, 140, false);
     this.renderer.setPixelRatio(1);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.25; // (solo la miniatura: el arma es oscura y el panel, casi negro)
-    this.scene.environment = new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-    // Estudio propio de la miniatura (no toca las luces del juego): clave arriba a la izquierda, relleno suave
-    // desde abajo a la derecha y contorno frío por detrás para separar el perfil del fondo.
-    this.scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x2a3038, 0.9));
-    const k = new THREE.DirectionalLight(0xfff4e2, 2.4); k.position.set(-2, 3, 4); this.scene.add(k);
-    const fill = new THREE.DirectionalLight(0xaebfd6, 1.1); fill.position.set(3, -1, 3); this.scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xdff4ff, 1.8); rim.position.set(0, 2, -3); this.scene.add(rim);
+    // Estudio propio de la miniatura (no toca las luces del juego), compartido con los iconos del resto de objetos.
+    studioSetup(this.scene, this.renderer);
     this.scene.add(this.backdrop);
   }
   forget(uid: number) { this.cache.delete(uid); }
