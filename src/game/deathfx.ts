@@ -155,9 +155,9 @@ totalEmissiveRadiance += vec3(0.0, 0.2, 0.45) * dWarm + vec3(0.1, 0.95, 1.45) * 
     // Sube con rebote, tiembla (senos, no ruido por fotograma) y cada vez más débil se hunde
     const up = deathRise(t), tremble = 0.0045 * Math.max(0, 1 - t / 2.2), sag = smooth((t - 1.8) / 1.4);
     const jolt = t > 0.55 && t < 0.68 ? Math.sin((t - 0.55) / 0.13 * Math.PI) : 0;
-    this.hand.position.set(0.06 + Math.sin(t * 41) * tremble + jolt * 0.012, -0.55 + 0.52 * up - 0.06 * sag - jolt * 0.015 + Math.sin(t * 53) * tremble, -0.43 + 0.025 * jolt);
+    this.hand.position.set(0.24 + Math.sin(t * 41) * tremble + jolt * 0.012, -0.57 + 0.43 * up - 0.06 * sag - jolt * 0.015 + Math.sin(t * 53) * tremble, -0.46 + 0.025 * jolt); // (13/12, «muy centrada») abajo a la derecha, sin tapar el centro
     this.hand.rotation.set(-0.15 - 0.25 * sag, 0.55 - 0.3 * smooth(t / 1.4), -0.3 + 0.22 * smooth(t / 1.0) + 0.12 * sag);
-    this.hand.scale.setScalar(1.45);
+    this.hand.scale.setScalar(1.3);
     // Dedos: se abren de golpe y luego se van crispando
     const curl = smooth((t - 0.45) / 1.0);
     for (let f = 0; f < this.fingers.length; f++) {
