@@ -72,7 +72,7 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 const FLASH_GEO = (() => { const a = new THREE.PlaneGeometry(1, 1), b = new THREE.PlaneGeometry(1, 1); b.rotateY(Math.PI / 2); return merge([a, b]); })();
 const PLANE_GEO = new THREE.PlaneGeometry(1, 1);
-const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
+const SPARK_GEO = new THREE.BoxGeometry(0.018, 0.018, 0.018);
 const ROD_GEO = new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true);
 const BEAM_GEO = new THREE.CylinderGeometry(0.022, 0.022, 1, 8, 1, true);
 const CASING_GEO: Record<CasingKind, THREE.CylinderGeometry> = {

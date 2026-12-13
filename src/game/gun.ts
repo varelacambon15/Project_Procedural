@@ -21,6 +21,7 @@ import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample,
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
+import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, phaseAt, pumpCurve, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -1256,6 +1257,7 @@ export class Gun {
     this.kickInput(dt, c);
     this.triggerHeld = c.fire;
     this.sprayT += dt; if (this.sprayT > 0.35) this.sprayIndex = 0;
+    if (this.combatFx) { this.combatFx.setCameraQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); this.combatFx.update(dt); }
     this.updateCasings(dt);
     this.updateUbgl(dt);
     this.updateOrbs(dt);
@@ -1797,15 +1799,10 @@ export class Gun {
     // Casquillo al caer al suelo (efectos del pack)
     { const l = soundManifest?.efectos.casquillo; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.25, 0.95 + Math.random() * 0.1, audio().currentTime + 0.35 + Math.random() * 0.15); }
     const big = s.type === "sniper" || s.type === "shotgun";
-    const geo = s.type === "shotgun" ? casingGeo.shell : big ? casingGeo.big : casingGeo.small;
-    const mesh = new THREE.Mesh(geo, s.type === "shotgun" ? shellMat : brassMat);
     const port = m.group.localToWorld(m.handles.charge.clone().add(new THREE.Vector3(0.02, -0.01, 0)));
-    mesh.position.copy(port);
     const camQ = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const vel = new THREE.Vector3(1.6 + Math.random() * 0.6, 1.2 + Math.random() * 0.6, 0.4).applyQuaternion(camQ);
-    this.scene.add(mesh);
-    this.casings.push({ mesh, vel, spin: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), t: 2.5 });
-    if (this.casings.length > 40) { const old = this.casings.shift()!; this.scene.remove(old.mesh); }
+    this.combat.casing(port, vel, s.type === "shotgun" ? "shell" : big ? "big" : "small");
   }
   private updateCasings(dt: number) {
     for (let i = this.casings.length - 1; i >= 0; i--) {
@@ -2982,10 +2979,10 @@ export class Gun {
     }
   }
 
+  private combatFx: CombatFx | null = null;
+  private get combat() { return (this.combatFx ??= new CombatFx(this.scene, settings.quality)); }
   private tracer(a: THREE.Vector3, b: THREE.Vector3, color: string, life = 0.07) {
-    const g = new THREE.BufferGeometry().setFromPoints([a, b]);
-    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1 }));
-    this.scene.add(line); this.tracers.push({ line, t: life, max: life });
+    this.combat.tracer(a, b, color, Math.max(0.05, life));
   }
   /** Impacto en la sala: agujero cuadrado oscuro (se desvanece), marca de rejilla que destella y chispas de datos. */
   private lastImpactT = 0;
@@ -2995,6 +2992,13 @@ export class Gun {
     if (!settings.impactFx) return; // ajuste: marcas y chispas de impacto
     if (!hit.face) return;
     const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    if (!scorch) {
+      const mt = (hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined, one = Array.isArray(mt) ? mt[0] : mt;
+      const surf = String(surfaceOf({ tag: hit.object.userData.surface, metalness: one?.metalness, roughness: one?.roughness, transparent: one?.transparent, opacity: one?.opacity, color: one?.color?.getHex() }));
+      const metal = /metal|rejilla|cristal/.test(surf), color = /cristal/.test(surf) ? 0xbfe8ff : /madera/.test(surf) ? 0xb08050 : undefined;
+      this.combat.impact(hit.point, n, metal ? "metal" : "concrete", { count: metal ? 9 : 7, color, decal: false });
+      if (!metal) this.combat.smoke(hit.point.clone().addScaledVector(n, 0.05));
+    }
     const g = new THREE.Group();
     const hole = new THREE.Mesh(scorch ? SCORCH_GEO : DECAL_GEO, new THREE.MeshBasicMaterial({ color: scorch ? 0x24140b : 0x0b0c0d, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     const glyph = new THREE.Mesh(GLYPH_GEO, new THREE.MeshBasicMaterial({ color: 0x8fe6ec, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 }));
@@ -3002,7 +3006,6 @@ export class Gun {
     g.position.copy(hit.point).addScaledVector(n, 0.003); g.lookAt(hit.point.clone().add(n)); g.rotateZ(Math.random() * 0.3);
     this.scene.add(g); this.decals.push({ mesh: g, t: 0, glyph });
     if (this.decals.length > 120) { const old = this.decals.shift()!; this.scene.remove(old.mesh); }
-    this.spark(hit.point, n, 5);
   }
   /** Chispas de datos: cuadraditos claros que saltan del impacto y caen. */
   spark(at: THREE.Vector3, n: THREE.Vector3, count: number, color = 0xcff6f8) {

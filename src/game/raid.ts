@@ -510,7 +510,7 @@ export class Raid {
       const decorate = (start: number, length: number, width: number) => {
         for (const d of corridorDecor(length, width, CH)) {
           const [x, z] = at(start + d.u, v0 + d.v), mesh = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? d.lv : d.lu, d.h, alongZ ? d.lu : d.lv), dm[d.m]);
-          mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh);
+          mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh); if (d.y > 0.02) this.hooks.shootables.push(mesh);
         }
       };
       for (const [s0, s1] of segs) {
