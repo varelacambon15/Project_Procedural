@@ -143,7 +143,7 @@ export class ShopScreen {
     const g = this.gadgetAt(i)!, cr = this.inv.credits, price = GADGET_RARITY[g.rarity].price, col = GADGET_RARITY[g.rarity].color;
     const btn = sold ? `<span class="soldtag">${t("shop.soldOut")}</span>` : cr < price ? `<button type="button" class="btn ghost sm" disabled>${t("shop.short", { c: price - cr })}</button>`
       : `<button type="button" class="btn sm" data-buygadget="${i}">${t("shop.buy", { c: price })}</button>`;
-    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${col}"><div class="img gd-img"><img data-gadgetthumb="${g.kind}" alt=""></div>
+    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${col}"><div class="img gd-img"><img data-gadgetthumb="${g.kind}:${g.rarity}" alt=""></div>
       <b class="nm">${t(`gd.${g.kind}`)}</b><span class="meta">${t(`rarity.${g.rarity}`)} · ${t("gd.title1")} · ${g.charges}× · ${g.recharge} s</span>
       <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
   }
@@ -383,7 +383,7 @@ export const SHOWCASE_SIZE = SHOWCASE.slots.length;
 export function fillNadeThumbs(root: HTMLElement) {
   root.querySelectorAll<HTMLImageElement>("img[data-nadethumb]").forEach((img) => {
     const [k, r] = img.dataset.nadethumb!.split(":") as [GrenadeKind, GrenadeRarity];
-    void grenadeThumb(k, r).then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
+    void grenadeThumb(k, r, !img.closest(".nadebig")).then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
   });
 }
 

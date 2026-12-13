@@ -77,6 +77,7 @@ export function rarityBase(g: THREE.Object3D, color: THREE.ColorRepresentation):
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 64), new THREE.MeshStandardMaterial({
     color: c, metalness: 0.4, roughness: 0.35, emissive: c, emissiveIntensity: 0.45,
   }));
+  ring.name = "peana";
   ring.rotation.x = Math.PI / 2;
   ring.position.set((box.min.x + box.max.x) / 2, box.min.y - 0.015, (box.min.z + box.max.z) / 2);
   g.add(ring);

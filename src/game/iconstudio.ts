@@ -1,3 +1,4 @@
+import { silhouetteOf } from "./silhouette";
 // Estudio fotográfico común de los iconos de la interfaz. Es el mismo que usan las miniaturas de armas: entorno de
 // estudio, clave arriba a la izquierda, relleno frío desde abajo a la derecha, contorno por detrás y fondo gris azulado
 // que se funde con los bordes. Un único encuadre ortográfico a 3/4 para que todos los iconos se lean igual.
@@ -72,4 +73,11 @@ export function renderIcon(object: THREE.Object3D, o: IconRenderOptions = {}): s
   const url = r.domElement.toDataURL("image/png");
   sc.remove(g);
   return url;
+}
+
+/** Silueta de un icono (rejillas): mismo giro que la foto y sin la peana de rareza. */
+export function flatIcon(object: THREE.Object3D, color: string, o: IconRenderOptions = {}): string {
+  object.getObjectByName("peana")?.removeFromParent();
+  const g = new THREE.Group(); g.add(object); g.rotation.set(o.pitch ?? 0.14, o.yaw ?? -0.52, o.roll ?? 0);
+  return silhouetteOf(g, color);
 }

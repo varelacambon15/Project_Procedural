@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ARMOR_RARITY, type ArmorRarity, type ArmorSlot, type ArmorVariant } from "./armor";
 import { bolts, cyl, cyl2, palette, put, rbox, sph, torus } from "./iconkit";
-import { renderIcon } from "./iconstudio";
+import { renderIcon, flatIcon } from "./iconstudio";
 
 /**
  * Piloto 22b: la variante estándar («Mediana») ya tiene modelo de Blender
@@ -182,15 +182,15 @@ export function armorIcon(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorR
 
 /** Foto de una pieza (tienda, inventario, suelo): se dibuja una vez por ranura, variante y rareza y se guarda. */
 const thumbs = new Map<string, string>();
-export function armorThumb(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity): string {
-  const key = `${slot}:${variant}:${rarity}`;
+export function armorThumb(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity, flat = false): string {
+  const key = `${slot}:${variant}:${rarity}:${flat}`;
   const done = thumbs.get(key); if (done) return done;
-  const url = renderIcon(armorIcon(slot, variant, rarity), { fill: slot === "legs" ? 1.2 : 1.25 });
+  const url = flat ? flatIcon(armorIcon(slot, variant, rarity), ARMOR_RARITY[rarity].color) : renderIcon(armorIcon(slot, variant, rarity), { fill: slot === "legs" ? 1.2 : 1.25 });
   thumbs.set(key, url); return url;
 }
 /** Pone la foto en sus <img data-armorthumb="ranura:variante:rareza">. */
 export function fillArmorThumbs(root: HTMLElement) {
-  root.querySelectorAll<HTMLImageElement>("img[data-armorthumb]").forEach((img) => { const [s, v, r] = img.dataset.armorthumb!.split(":") as [ArmorSlot, ArmorVariant, ArmorRarity]; try { img.src = armorThumb(s, v, r); img.classList.add("ready"); } catch { /* sin WebGL */ } });
+  root.querySelectorAll<HTMLImageElement>("img[data-armorthumb]").forEach((img) => { const [s, v, r] = img.dataset.armorthumb!.split(":") as [ArmorSlot, ArmorVariant, ArmorRarity]; try { img.src = armorThumb(s, v, r, !img.closest(".nadebig")); img.classList.add("ready"); } catch { /* sin WebGL */ } });
 }
 
 let auraTex: THREE.CanvasTexture | null = null;

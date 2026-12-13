@@ -7,7 +7,7 @@ import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
 import { GRENADE_KINDS, GRENADE_RARITY, isGadgetGrenade, type GadgetGrenadeKind, type GrenadeKind, type GrenadeRarity } from "./grenades";
 import { gadgetThumb } from "./gadgetthumb";
 import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
-import { renderIcon } from "./iconstudio";
+import { renderIcon, flatIcon } from "./iconstudio";
 
 let base: Promise<THREE.Group | null> | null = null;
 /** Carga el modelo (centrado, con 1 de alto y el eje hacia arriba). null si falla: se usa una esfera. */
@@ -283,10 +283,10 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
 
 /** Foto de la granada (tienda, inventario): se dibuja una vez por tipo y rareza y se guarda. */
 const thumbs = new Map<string, Promise<string>>();
-export function grenadeThumb(kind: GrenadeKind, rarity: GrenadeRarity): Promise<string> {
+export function grenadeThumb(kind: GrenadeKind, rarity: GrenadeRarity, flat = false): Promise<string> {
   // Los 5 reclasificados no son piñas: reutilizan la figura 2D que ya tenían como equipamiento.
-  if (isGadgetGrenade(kind)) return gadgetThumb(kind);
-  const key = `${kind}:${rarity}`;
-  if (!thumbs.has(key)) thumbs.set(key, Promise.resolve().then(() => renderIcon(grenadeIcon(kind, rarity))).catch(() => ""));
+  if (isGadgetGrenade(kind)) return gadgetThumb(kind, "rara", flat);
+  const key = `${kind}:${rarity}:${flat}`;
+  if (!thumbs.has(key)) thumbs.set(key, Promise.resolve().then(() => (flat ? flatIcon(grenadeIcon(kind, rarity), GRENADE_RARITY[rarity].color) : renderIcon(grenadeIcon(kind, rarity)))).catch(() => ""));
   return thumbs.get(key)!;
 }

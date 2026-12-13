@@ -1,9 +1,10 @@
+import { GADGET_RARITY } from "./gadgets";
 // Foto 2D del equipamiento (inventario, ranura de Gear): cada tipo se compone con volumen real (biseles, aros,
 // tornillos) y se dibuja una vez con el estudio común de las miniaturas. Solo interfaz: el modelo del juego es el GLB.
 import * as THREE from "three";
 import { GADGET_KINDS, type GadgetKind, type GadgetRarity } from "./gadgets";
 import { bolts, cone, cyl, cyl2, disc, extrude, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
-import { renderIcon } from "./iconstudio";
+import { renderIcon, flatIcon } from "./iconstudio";
 
 /** Icono de cada tipo: silueta reconocible a 64 px con un único acento emisivo. */
 export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THREE.Group {
@@ -279,15 +280,16 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
 
 const cache = new Map<string, Promise<string>>();
 /** Foto del tipo (PNG con fondo de estudio), dibujada una sola vez. La rareza solo tiñe el aro del icono. */
-export function gadgetThumb(kind: GadgetKind, rarity: GadgetRarity = "rara"): Promise<string> {
-  const key = `${kind}:${rarity}`;
-  if (!cache.has(key)) cache.set(key, Promise.resolve().then(() => renderIcon(gadgetIcon(kind, rarity))).catch(() => ""));
+export function gadgetThumb(kind: GadgetKind, rarity: GadgetRarity = "rara", flat = false): Promise<string> {
+  const key = `${kind}:${rarity}:${flat}`;
+  if (!cache.has(key)) cache.set(key, Promise.resolve().then(() => (flat ? flatIcon(gadgetIcon(kind, rarity), GADGET_RARITY[rarity].color) : renderIcon(gadgetIcon(kind, rarity)))).catch(() => ""));
   return cache.get(key)!;
 }
 
 /** Pone la foto en cada <img data-gadgetthumb="tipo">. */
 export function fillGadgetThumbs(root: HTMLElement) {
   root.querySelectorAll<HTMLImageElement>("img[data-gadgetthumb]").forEach((img) => {
-    void gadgetThumb(img.dataset.gadgetthumb as GadgetKind).then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
+    const [k, r] = img.dataset.gadgetthumb!.split(":") as [GadgetKind, GadgetRarity | undefined];
+    void gadgetThumb(k, r ?? "rara", !img.closest(".nadebig")).then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
   });
 }
