@@ -87,13 +87,27 @@ let hideTimer: ReturnType<typeof setTimeout> | null = null;
 let removeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const SKULL_SVG = `<svg class="tension-skull" viewBox="0 0 120 120" aria-hidden="true">
-  <path d="M47 7 60 0.5 108 28V92L73 112M47 112 12 92V28L34 15" fill="none" stroke="#ff6a3c" stroke-width="3.5"/>
-  <path d="M55 8 60 5.5 66 9M55 114 60 117 65 114" fill="none" stroke="#ff6a3c" stroke-width="3.5"/>
-  <path fill="#ece3d0" fill-rule="evenodd" d="M60 17 80 22 92 35 95 52 91 66 94 72 90 78 80 79 78 94 71 101H49L42 94 40 79 30 78 26 72 29 66 25 52 28 35 40 22ZM33 49 55 60 52 70 41 71 34 64ZM87 49 65 60 68 70 79 71 86 64ZM60 68 67 81 61.5 79 60 82 58.5 79 53 81ZM49 87H52V101H49ZM58.5 88H61.5V101H58.5ZM68 87H71V101H68Z"/>
-  <path fill="#000" opacity=".22" d="M60 17 80 22 92 35 95 52 91 66 94 72 90 78 80 79 78 94 71 101H60V82L61.5 79 67 81 60 68ZM87 49 65 60 68 70 79 71 86 64Z"/>
-  <path d="M30 44 56 57 60 55 64 57 90 44" fill="none" stroke="#14100e" stroke-width="3"/>
-  <path d="M71 19 66 29 73 35 68 45" fill="none" stroke="#14100e" stroke-width="2"/>
-  <path d="M42 79 50 85 70 85 78 79" fill="none" stroke="#14100e" stroke-width="2"/>
+  <defs>
+    <g id="tsk">
+      <path d="M47 7 60 0.5 108 28V92L73 112M47 112 12 92V28L34 15" fill="none" stroke="#ff6a3c" stroke-width="3.5"/>
+      <path d="M55 8 60 5.5 66 9M55 114 60 117 65 114" fill="none" stroke="#ff6a3c" stroke-width="3.5"/>
+      <path fill="#ece3d0" fill-rule="evenodd" d="M60 17 80 22 92 35 95 52 91 66 94 72 90 78 80 79 78 94 71 101H49L42 94 40 79 30 78 26 72 29 66 25 52 28 35 40 22ZM33 49 55 60 52 70 41 71 34 64ZM87 49 65 60 68 70 79 71 86 64ZM60 68 67 81 61.5 79 60 82 58.5 79 53 81ZM49 87H52V101H49ZM58.5 88H61.5V101H58.5ZM68 87H71V101H68Z"/>
+      <path fill="#000" opacity=".22" d="M60 17 80 22 92 35 95 52 91 66 94 72 90 78 80 79 78 94 71 101H60V82L61.5 79 67 81 60 68ZM87 49 65 60 68 70 79 71 86 64Z"/>
+      <path d="M30 44 56 57 60 55 64 57 90 44" fill="none" stroke="#14100e" stroke-width="3"/>
+      <path d="M71 19 66 29 73 35 68 45" fill="none" stroke="#14100e" stroke-width="2"/>
+      <path d="M42 79 50 85 70 85 78 79" fill="none" stroke="#14100e" stroke-width="2"/>
+    </g>
+    <clipPath id="tsa"><path d="M0 0H120V38H0ZM0 45H120V76H0ZM0 82H120V120H0Z"/></clipPath>
+    <clipPath id="tsb"><rect y="38" width="120" height="7"/></clipPath>
+    <clipPath id="tsc"><rect y="76" width="120" height="6"/></clipPath>
+  </defs>
+  <use href="#tsk" clip-path="url(#tsa)"/>
+  <g class="ts-g1"><use href="#tsk" clip-path="url(#tsb)" transform="translate(6 0)"/></g>
+  <g class="ts-g2"><use href="#tsk" clip-path="url(#tsc)" transform="translate(-5 0)"/></g>
+  <g class="ts-px" fill="#ff6a3c">
+    <path d="M113 38h6v6h-6zM112 52h3v3h-3zM116 62h4v4h-4zM1 70h5v5H1zM6 80h3v3H6z"/>
+    <path fill="#35e0ff" d="M112 46h4v4h-4zM0 44h4v4H0zM5 36h3v3H5zM113 74h3v3h-3z"/>
+  </g>
 </svg>`;
 
 function injectStyle() {
@@ -105,12 +119,18 @@ function injectStyle() {
 .tension-warning.show{opacity:1}
 .tension-warning.out{opacity:0}
 .tension-card{margin-top:19vh;box-sizing:border-box;width:min(92vw,720px);padding:14px 22px 16px;text-align:center;font-family:var(--display);color:#f4ede0;background:linear-gradient(180deg,rgba(8,10,12,.94),rgba(8,10,12,.86));border:1px solid rgba(255,105,56,.6);box-shadow:0 12px 40px rgba(0,0,0,.7);text-shadow:0 0 18px rgba(255,75,45,.6),0 2px 4px #000;animation:tensionIn .55s steps(6,end) both}
-.tension-skull{width:104px;height:auto;display:block;margin:0 auto 6px;filter:drop-shadow(0 0 12px rgba(255,80,40,.8))}
+.tension-skull{width:112px;height:auto;display:block;margin:0 auto 6px;filter:drop-shadow(-2.5px 0 0 rgba(53,224,255,.8)) drop-shadow(2.5px 0 0 rgba(255,45,85,.8));-webkit-mask-image:repeating-linear-gradient(180deg,#000 0 2px,rgba(0,0,0,.5) 2px 3px);mask-image:repeating-linear-gradient(180deg,#000 0 2px,rgba(0,0,0,.5) 2px 3px)}
+.ts-g1{animation:tsGlitch 1.3s steps(1,end) infinite}
+.ts-g2{animation:tsGlitch 1.3s steps(1,end) -.55s infinite}
+.ts-px{animation:tsPix 1.3s steps(2,end) infinite}
+@keyframes tsGlitch{0%,62%{transform:none}68%{transform:translateX(-9px)}76%{transform:translateX(4px)}84%,100%{transform:none}}
+@keyframes tsPix{0%,100%{transform:none}50%{transform:translateY(-2px)}}
+body:has(.tension-warning) #toast{top:auto!important;bottom:17vh!important}
 .tension-card b{display:block;font-size:clamp(26px,5vw,56px);letter-spacing:.16em;color:#ff6a3c}
 .tension-card span{display:block;font-size:clamp(12px,1.7vw,16px);letter-spacing:.06em;margin-top:4px;color:#ece6da}
 .tension-card i{display:block;font-size:12px;margin-top:8px;color:#ffb08c;letter-spacing:.04em}
 @keyframes tensionIn{0%{opacity:0;transform:translateY(-14px) scaleX(1.08);filter:brightness(2.4)}35%{opacity:1;transform:translateY(2px) scaleX(.96)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}100%{opacity:1;transform:none;filter:none}}
-@media(max-height:520px){.tension-card{margin-top:13vh}.tension-skull{width:70px}}`;
+@media(max-height:520px){.tension-card{margin-top:13vh}.tension-skull{width:74px}}`;
   document.head.appendChild(st);
 }
 
