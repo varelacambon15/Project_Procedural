@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { dataPanel, hexFloor } from "./simtex";
 import { mergeStatic } from "./merge";
+import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
@@ -505,18 +506,28 @@ export class Raid {
       // Chicane: algunos pasillos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
       const chic = L >= 12 && rr() < 0.55, m = chic ? Math.min(10, L * 0.55) : 0, W2 = W + 6, mc = (u0 + u1) / 2;
       const segs: [number, number][] = chic ? [[u0 - 1, mc - m / 2], [mc + m / 2, u1 + 1]] : [[u0 - 1, u1 + 1]];
+      const dm: Record<DecorMat, THREE.Material> = { beam: beamMat, dark: rackMat, plate: coverMat, accent: accentMat, pipe: pipeMat };
+      const decorate = (start: number, length: number, width: number) => {
+        for (const d of corridorDecor(length, width, CH)) {
+          const [x, z] = at(start + d.u, v0 + d.v), mesh = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? d.lv : d.lu, d.h, alongZ ? d.lu : d.lv), dm[d.m]);
+          mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh);
+        }
+      };
       for (const [s0, s1] of segs) {
         const len = s1 - s0, uc = (s0 + s1) / 2;
         PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, W + 2, uc, CH, ceilMat, false);
-        for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallMat);
+        for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
+        // Relieve (13/12): pilares, zÃ³calos, paneles y conductos; sin colisiÃ³n y fuera de shootables (no paran balas)
+        decorate(s0, len, W);
         for (let u = s0 + 2; u < s1 - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false);
       }
       if (chic) {
         PL(m, W2, mc, 0, alongZ ? floorFor(W2, m) : floorFor(m, W2)); PL(m, W2 + 2, mc, CH, ceilMat, false);
         for (const sv of [-1, 1]) {
-          B(m, 1, CH, mc, v0 + sv * (W2 / 2 + 0.5), CH / 2, wallMat);                                  // paredes del tramo ancho
+          B(m, 1, CH, mc, v0 + sv * (W2 / 2 + 0.5), CH / 2, wallFor(m, CH));                                  // paredes del tramo ancho
           for (const su of [-1, 1]) B(1, (W2 - W) / 2, CH, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), CH / 2, wallMat); // escalones de la boca
         }
+        decorate(mc - m / 2, m, W2);
         // Muro central, desplazado a un lado (el paso queda en zigzag) con franja luminosa
         const side = rr() < 0.5 ? -1 : 1, mw = W2 - 3.2;
         B(1.2, mw, CH, mc, v0 + side * (W2 / 2 - mw / 2), CH / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
