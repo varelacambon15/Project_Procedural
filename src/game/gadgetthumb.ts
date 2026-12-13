@@ -1,74 +1,288 @@
-// Foto 2D del equipamiento (inventario, ranura de Gear): cada tipo se compone con formas sencillas, se dibuja una vez
-// con luz de estudio y se guarda como imagen (como las granadas y las armas), así el motor no carga con nada en pantalla.
+// Foto 2D del equipamiento (inventario, ranura de Gear): cada tipo se compone con volumen real (biseles, aros,
+// tornillos) y se dibuja una vez con el estudio común de las miniaturas. Solo interfaz: el modelo del juego es el GLB.
 import * as THREE from "three";
 import { GADGET_KINDS, type GadgetKind, type GadgetRarity } from "./gadgets";
+import { bolts, cone, cyl, cyl2, disc, extrude, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
+import { renderIcon } from "./iconstudio";
 
-const M = (c: number, o: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.5, roughness: 0.4, ...o });
-const glow = (c: number) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2 });
-const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const cyl = (r: number, h: number, s = 20) => new THREE.CylinderGeometry(r, r, h, s);
-const cone = (r: number, h: number) => new THREE.ConeGeometry(r, h, 18);
-const sph = (r: number) => new THREE.SphereGeometry(r, 18, 14);
-const rot = <T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0): T => { o.rotation.set(x, y, z); return o; };
+/** Icono de cada tipo: silueta reconocible a 64 px con un único acento emisivo. */
+export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THREE.Group {
+  const p = palette(GADGET_KINDS[kind].color);
+  const g = new THREE.Group();
+  const rarityTone = new THREE.Color({ comun: 0xc9c9c9, poco: 0x5fc26a, rara: 0x4a90e8, epica: 0xa35cf0, legendaria: 0xf2a541 }[rarity]);
 
-/** Figura de cada tipo, de ~1 de lado, con el color del tipo. */
-function figure(kind: GadgetKind): THREE.Object3D {
-  const c = GADGET_KINDS[kind].color, dark = 0x2a2f38, mid = 0x5a626e, g = new THREE.Group();
-  const add = (...o: THREE.Object3D[]) => o.forEach((x) => g.add(x));
-  const ring = (r: number, col = c, rx = 0) => rot(mesh(new THREE.TorusGeometry(r, 0.025, 8, 40), glow(col)), Math.PI / 2 + rx);
+  const tripod = (h = 0.34, spread = 0.26) => {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      put(g, new THREE.Mesh(cyl(0.02, h, 10), p.mid), Math.cos(a) * spread, -h / 2, Math.sin(a) * spread, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+      put(g, new THREE.Mesh(sph(0.028, 10, 8), p.dark), Math.cos(a) * spread * 1.25, -h + 0.02, Math.sin(a) * spread * 1.25);
+    }
+  };
+
   switch (kind) {
-    case "turret": add(mesh(cyl(0.34, 0.12), M(mid), 0, -0.4), mesh(cyl(0.08, 0.5), M(dark), 0, -0.14), mesh(sph(0.26), M(c), 0, 0.12), rot(mesh(cyl(0.05, 0.7), M(dark), 0.3, 0.12), 0, 0, Math.PI / 2)); break;
-    case "shield": add(mesh(box(0.08, 0.95, 0.75), M(0x3a5a8a, { transparent: true, opacity: 0.8 })), mesh(box(0.1, 0.1, 0.8), M(dark), 0, 0.5), mesh(box(0.1, 0.1, 0.8), M(dark), 0, -0.5), mesh(box(0.12, 0.9, 0.08), glow(c), 0, 0, 0.4)); g.rotation.y = -0.8; break;
-    case "dome": add(mesh(new THREE.SphereGeometry(0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), M(c, { transparent: true, opacity: 0.5, metalness: 0.1 }), 0, -0.1), mesh(cyl(0.52, 0.06), M(dark), 0, -0.13), ring(0.5)); break;
-    case "orb": add(mesh(sph(0.34), glow(c)), ring(0.5, 0xffffff, 0.5), ring(0.44, c, -0.7)); break;
-    case "hook": add(mesh(cyl(0.12, 0.5), M(mid), 0, -0.25), rot(mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20, Math.PI * 1.3), M(c), 0, 0.2), 0, 0, Math.PI * 0.85), rot(mesh(cone(0.09, 0.22), M(c), -0.28, 0.02), 0, 0, 0.6)); break;
-    case "mine": add(mesh(cyl(0.45, 0.16, 28), M(0x3a3f48)), mesh(cyl(0.2, 0.1), M(mid), 0, 0.1), mesh(sph(0.07), glow(0xff3030), 0, 0.2)); g.rotation.x = 0.5; break;
-    case "gravity": add(mesh(sph(0.16), glow(c)), ring(0.3, c, 0.3), ring(0.45, c, -0.5), ring(0.58, mid, 1)); break;
-    case "slowfield": add(mesh(cyl(0.12, 0.3), M(mid), 0, -0.3), mesh(sph(0.5), M(c, { transparent: true, opacity: 0.3, metalness: 0 })), ring(0.5, c, 0.2)); break;
-    case "jump": add(mesh(cyl(0.5, 0.14, 28), M(mid), 0, -0.25), mesh(cyl(0.38, 0.06, 28), glow(c), 0, -0.16), mesh(cone(0.18, 0.3), glow(c), 0, 0.12), mesh(cone(0.14, 0.24), glow(c), 0, 0.4)); break;
-    case "beacon": add(mesh(cyl(0.05, 0.9), M(mid), 0, -0.05), mesh(sph(0.15), glow(c), 0, 0.5), mesh(cyl(0.2, 0.1), M(dark), 0, -0.5), ring(0.28, c)); break;
-    case "knife": add(mesh(box(0.8, 0.18, 0.03), M(0xcfd6de, { metalness: 0.9, roughness: 0.2 }), 0.2, 0), mesh(box(0.34, 0.14, 0.12), M(0x2a2a2e), -0.4, 0), mesh(box(0.05, 0.28, 0.1), M(c), -0.22, 0)); g.rotation.z = 0.5; break;
-    case "chain": for (let k = 0; k < 3; k++) add(rot(mesh(cyl(0.13, 0.34, 16), M(k === 1 ? c : 0xa84a20), -0.36 + k * 0.36, 0), 0, 0, Math.PI / 2), mesh(sph(0.05), glow(0xffd060), -0.36 + k * 0.36, 0.17)); break;
-    case "harpoon": add(rot(mesh(cyl(0.03, 1.1), M(mid)), 0, 0, Math.PI / 2), rot(mesh(cone(0.12, 0.34), glow(c), 0.6, 0), 0, 0, -Math.PI / 2), mesh(box(0.1, 0.34, 0.03), M(c), -0.5, 0)); g.rotation.z = 0.4; break;
-    case "decoy": add(mesh(cyl(0.3, 0.08), M(dark), 0, -0.4), mesh(new THREE.CapsuleGeometry(0.18, 0.5, 6, 12), M(c, { transparent: true, opacity: 0.6, metalness: 0 }), 0, 0.02), mesh(sph(0.14), M(c, { transparent: true, opacity: 0.65 }), 0, 0.42)); break;
-    case "glitch": add(mesh(sph(0.34), M(dark)), mesh(box(0.9, 0.08, 0.08), glow(c), 0, 0.12, 0.34), mesh(box(0.6, 0.07, 0.08), glow(0xff40c0), 0.12, -0.08, 0.36), mesh(box(0.4, 0.07, 0.08), glow(c), -0.15, -0.26, 0.3)); break;
-    case "ammo": add(mesh(box(0.86, 0.5, 0.5), M(0x4a5a3a)), mesh(box(0.88, 0.1, 0.52), M(c), 0, 0.12), mesh(box(0.3, 0.06, 0.52), M(0xf0f0f0), 0, -0.1)); g.rotation.set(0.35, 0.5, 0); break;
-    case "inject": add(rot(mesh(cyl(0.1, 0.7), M(0xdfe8ee, { transparent: true, opacity: 0.8 })), 0, 0, 1.1), rot(mesh(cyl(0.07, 0.4), glow(c)), 0, 0, 1.1), rot(mesh(cyl(0.02, 0.4), M(0xcfd6de), -0.62, 0.31), 0, 0, 1.1), rot(mesh(cyl(0.12, 0.06), M(dark), 0.36, -0.18), 0, 0, 1.1)); break;
-    case "thrust": add(mesh(cyl(0.16, 0.7), M(mid)), rot(mesh(cone(0.2, 0.3), M(dark), 0, -0.45), Math.PI), rot(mesh(cone(0.14, 0.45), glow(c), 0, -0.75), Math.PI), mesh(cyl(0.18, 0.06), M(c), 0, 0.18)); g.rotation.z = 0.5; break;
-    case "teleport": add(mesh(new THREE.TorusGeometry(0.4, 0.07, 12, 32), glow(c)), mesh(new THREE.CircleGeometry(0.34, 28), M(c, { transparent: true, opacity: 0.4, side: THREE.DoubleSide })), mesh(sph(0.1), glow(0xffffff))); break;
-    case "chrono": add(mesh(new THREE.TorusGeometry(0.4, 0.06, 12, 32), M(mid)), mesh(box(0.04, 0.3, 0.04), glow(c), 0, 0.12), mesh(box(0.22, 0.04, 0.04), glow(c), 0.1, 0), rot(mesh(cyl(0.44, 0.04, 32), M(c, { transparent: true, opacity: 0.25, metalness: 0 })), Math.PI / 2)); break;
+    case "turret": {
+      // Trípode, pedestal giratorio, torreta con dos cañones y sensor.
+      tripod(0.32, 0.24);
+      put(g, new THREE.Mesh(cyl2(0.18, 0.24, 0.1, 28), p.dark), 0, -0.05, 0);
+      put(g, new THREE.Mesh(torus(0.2, 0.018, 40), p.light), 0, -0.09, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(rbox(0.34, 0.24, 0.3, 0.06), p.mid), 0, 0.13, 0);
+      put(g, new THREE.Mesh(sph(0.11, 18, 12), p.dark), 0, 0.2, 0.1);
+      put(g, new THREE.Mesh(sph(0.05, 12, 8), p.glow), 0, 0.22, 0.19);
+      for (const x of [-0.07, 0.07]) {
+        put(g, new THREE.Mesh(cyl(0.028, 0.34, 14), p.light), x, 0.16, 0.3, Math.PI / 2, 0, 0);
+        put(g, new THREE.Mesh(cyl(0.034, 0.05, 14), p.dark), x, 0.16, 0.47, Math.PI / 2, 0, 0);
+      }
+      put(g, new THREE.Mesh(rbox(0.3, 0.03, 0.04, 0.01), p.glow), 0, 0.02, 0.16);
+      break;
+    }
+    case "shield": {
+      // Panel de energía con marco, dos patas de apoyo y costillas.
+      put(g, new THREE.Mesh(rbox(0.56, 0.72, 0.06, 0.03), p.mid), 0, 0.06, 0);
+      put(g, new THREE.Mesh(rbox(0.46, 0.62, 0.03, 0.02), p.glass), 0, 0.06, 0.045);
+      for (const x of [-0.24, 0.24]) put(g, new THREE.Mesh(rbox(0.05, 0.74, 0.1, 0.02), p.dark), x, 0.06, 0);
+      for (const y of [0.4, -0.28]) put(g, new THREE.Mesh(rbox(0.52, 0.05, 0.1, 0.02), p.dark), 0, y, 0);
+      for (const x of [-0.17, 0, 0.17]) put(g, new THREE.Mesh(rbox(0.012, 0.5, 0.01, 0.004), p.glow), x, 0.06, 0.065);
+      for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.05, 0.34, 0.05, 0.02), p.light), s * 0.26, -0.34, -0.12, 0.5 * s, 0, 0);
+      bolts(g, [[-0.24, 0.38, 0.055], [0.24, 0.38, 0.055], [-0.24, -0.26, 0.055], [0.24, -0.26, 0.055]], 0.013);
+      g.rotation.y = 0.18;
+      break;
+    }
+    case "dome": {
+      // Emisor con cúpula translúcida y costillas.
+      put(g, new THREE.Mesh(cyl2(0.3, 0.34, 0.12, 32), p.dark), 0, -0.2, 0);
+      put(g, new THREE.Mesh(torus(0.3, 0.02, 44), p.glow), 0, -0.14, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(new THREE.SphereGeometry(0.36, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), p.glass), 0, -0.12, 0);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        put(g, new THREE.Mesh(torus(0.36, 0.012, 32, Math.PI), p.mid), 0, -0.12, 0, 0, a, 0);
+      }
+      put(g, new THREE.Mesh(cyl(0.035, 0.2, 12), p.light), 0, -0.02, 0);
+      bolts(g, [[0.22, -0.19, 0.18], [-0.22, -0.19, 0.18], [0.22, -0.19, -0.18], [-0.22, -0.19, -0.18]], 0.012);
+      break;
+    }
+    case "orb": {
+      put(g, new THREE.Mesh(sph(0.2, 26, 18), p.glow), 0, 0, 0);
+      put(g, new THREE.Mesh(torus(0.28, 0.02, 56), p.mid), 0, 0, 0);
+      put(g, new THREE.Mesh(torus(0.28, 0.02, 56), p.mid), 0, 0, 0, Math.PI / 2, 0, 0);
+      put(g, new THREE.Mesh(torus(0.28, 0.02, 56), p.mid), 0, 0, 0, 0, Math.PI / 2, 0);
+      put(g, new THREE.Mesh(disc(0.08, 0.05, 20), p.dark), 0, 0.28, 0);
+      put(g, new THREE.Mesh(disc(0.08, 0.05, 20), p.dark), 0, -0.28, 0);
+      break;
+    }
+    case "hook": {
+      // Garfio de tres uñas, eje y cable enrollado.
+      put(g, new THREE.Mesh(cyl2(0.055, 0.08, 0.3, 16), p.mid), 0, 0.02, 0);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        put(g, new THREE.Mesh(torus(0.13, 0.026, 28, Math.PI * 1.15), p.light), Math.cos(a) * 0.11, 0.23, Math.sin(a) * 0.11, Math.PI / 2, -a, 0.4);
+        put(g, new THREE.Mesh(cone(0.03, 0.09, 10), p.light), Math.cos(a) * 0.22, 0.22, Math.sin(a) * 0.22, 0, 0, -0.5);
+      }
+      put(g, new THREE.Mesh(torus(0.13, 0.022, 32), p.mid), 0, -0.16, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(torus(0.1, 0.018, 28), p.mid), 0, -0.22, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(torus(0.07, 0.014, 24), p.mid), 0, -0.27, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(sph(0.03, 10, 8), p.glow), 0, 0.2, 0);
+      break;
+    }
+    case "mine": {
+      put(g, new THREE.Mesh(disc(0.3, 0.09, 36), p.dark), 0, 0, 0);
+      put(g, new THREE.Mesh(torus(0.28, 0.022, 48), p.mid), 0, 0.02, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(disc(0.2, 0.1, 28), p.mid), 0, 0.08, 0);
+      put(g, new THREE.Mesh(sph(0.1, 16, 12), p.glass), 0, 0.16, 0);
+      put(g, new THREE.Mesh(sph(0.045, 12, 8), p.glow), 0, 0.2, 0);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        put(g, new THREE.Mesh(cyl(0.018, 0.2, 10), p.light), Math.cos(a) * 0.28, -0.08, Math.sin(a) * 0.28, Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+        put(g, new THREE.Mesh(sph(0.03, 10, 8), p.dark), Math.cos(a) * 0.33, -0.18, Math.sin(a) * 0.33);
+      }
+      bolts(g, [[0.18, 0.05, 0.18], [-0.18, 0.05, 0.18], [0.18, 0.05, -0.18], [-0.18, 0.05, -0.18]], 0.012);
+      break;
+    }
+    case "gravity": {
+      // Emisor con núcleo brillante y anillos de contención concéntricos.
+      put(g, new THREE.Mesh(cyl2(0.16, 0.24, 0.12, 28), p.dark), 0, -0.34, 0);
+      put(g, new THREE.Mesh(cyl(0.035, 0.22, 12), p.light), 0, -0.22, 0);
+      put(g, new THREE.Mesh(sph(0.14, 24, 16), p.glow), 0, 0, 0);
+      for (const [r, rx, ry] of [[0.25, 0.4, 0.2], [0.33, 1.2, 0.5], [0.41, -0.4, 1.1]] as const) {
+        put(g, new THREE.Mesh(torus(r, 0.021, 48), p.light), 0, 0, 0, rx, ry, 0);
+      }
+      put(g, new THREE.Mesh(torus(0.19, 0.014, 40), p.glow), 0, 0, 0, 0.3, 0.7, 0);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        put(g, new THREE.Mesh(sph(0.02, 8, 6), p.glow), Math.cos(a) * 0.32, Math.sin(a) * 0.12, Math.sin(a) * 0.28);
+      }
+      break;
+    }
+    case "slowfield": {
+      put(g, new THREE.Mesh(cyl2(0.16, 0.24, 0.26, 28), p.dark), 0, -0.24, 0);
+      put(g, new THREE.Mesh(sph(0.42, 26, 18), p.glass), 0, 0, 0);
+      put(g, new THREE.Mesh(torus(0.42, 0.014, 48), p.glow), 0, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(torus(0.32, 0.012, 44), p.mid), 0, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(cyl(0.03, 0.3, 12), p.light), 0, -0.05, 0);
+      put(g, new THREE.Mesh(sph(0.035, 10, 8), p.glow), 0, 0.12, 0);
+      bolts(g, [[0.12, -0.35, 0.12], [-0.12, -0.35, 0.12], [0.12, -0.35, -0.12], [-0.12, -0.35, -0.12]], 0.011);
+      break;
+    }
+    case "jump": {
+      // Plataforma de lanzamiento con rejillas y dos flechas de impulso.
+      put(g, new THREE.Mesh(cyl2(0.34, 0.38, 0.12, 36), p.dark), 0, -0.2, 0);
+      put(g, new THREE.Mesh(torus(0.34, 0.024, 48), p.mid), 0, -0.14, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(cyl(0.28, 0.05, 32), p.glow), 0, -0.13, 0);
+      for (const s of [-1, 1]) {
+        const arrow = extrude([[-0.12, 0], [0.12, 0], [0.12, 0.1], [0, 0.2], [-0.12, 0.1]], 0.03, 0.006);
+        put(g, new THREE.Mesh(arrow, p.light), s * 0.1, 0.0, 0, 0, 0, 0);
+        put(g, new THREE.Mesh(extrude([[-0.08, 0], [0.08, 0], [0.08, 0.07], [0, 0.14], [-0.08, 0.07]], 0.03, 0.005), p.glow), s * 0.1, 0.24, 0, 0, 0, 0);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        put(g, new THREE.Mesh(cyl(0.012, 0.08, 8), p.mid), Math.cos(a) * 0.24, -0.1, Math.sin(a) * 0.24, Math.PI / 2, 0, 0);
+      }
+      break;
+    }
+    case "beacon": {
+      // Baliza con trípode, mástil y emisor luminoso con corona de aros.
+      tripod(0.3, 0.18);
+      put(g, new THREE.Mesh(cyl(0.035, 0.68, 12), p.mid), 0, 0.12, 0);
+      put(g, new THREE.Mesh(sph(0.13, 20, 14), p.light), 0, 0.5, 0);
+      put(g, new THREE.Mesh(sph(0.075, 14, 10), p.glow), 0, 0.53, 0.07);
+      for (const y of [0.43, 0.57]) put(g, new THREE.Mesh(torus(0.13, 0.018, 36), p.mid), 0, y, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(cyl(0.012, 0.26, 8), p.light), 0, 0.68, 0);
+      put(g, new THREE.Mesh(cone(0.14, 0.18, 18), p.mid), 0, -0.04, 0);
+      put(g, new THREE.Mesh(cyl2(0.14, 0.18, 0.06, 20), p.dark), 0, -0.14, 0);
+      bolts(g, [[0.1, 0.0, 0.1], [-0.1, 0.0, 0.1]], 0.01);
+      break;
+    }
+    case "knife": {
+      const blade = extrude([[0, 0.055], [0.36, 0.05], [0.52, 0.015], [0.45, -0.045], [0, -0.05]], 0.028, 0.007);
+      put(g, new THREE.Mesh(blade, p.light), 0.04, 0.02, -0.014);
+      put(g, new THREE.Mesh(rbox(0.44, 0.016, 0.012, 0.005), p.glow), 0.27, -0.045, 0);
+      put(g, new THREE.Mesh(rbox(0.03, 0.15, 0.075, 0.012), p.dark), 0.02, 0.02, 0);
+      put(g, new THREE.Mesh(rbox(0.22, 0.1, 0.06, 0.02), p.dark), -0.12, 0.02, 0);
+      for (const x of [-0.06, -0.12, -0.18]) put(g, new THREE.Mesh(rbox(0.012, 0.09, 0.065, 0.004), p.mid), x, 0.02, 0);
+      put(g, new THREE.Mesh(sph(0.045, 14, 10), p.light), -0.25, 0.02, 0);
+      g.rotation.z = 0.42;
+      break;
+    }
+    case "chain": {
+      for (const x of [-0.31, 0.31]) {
+        put(g, new THREE.Mesh(sph(0.16, 22, 16), p.dark), x, 0, 0);
+        put(g, new THREE.Mesh(torus(0.155, 0.016, 36), p.glow), x, 0, 0, Math.PI / 2);
+        put(g, new THREE.Mesh(cyl(0.05, 0.1, 14), p.light), x, 0.16, 0);
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = -0.2 + i * 0.1;
+        put(g, new THREE.Mesh(torus(0.05, 0.016, 24), i % 2 ? p.mid : p.light), x, 0, 0, i % 2 ? Math.PI / 2 : 0, 0, 0);
+      }
+      break;
+    }
+    case "harpoon": {
+      put(g, new THREE.Mesh(cyl(0.018, 0.86, 12), p.light), 0, 0, 0, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(cone(0.065, 0.2, 16), p.light), 0.5, 0, 0, 0, 0, -Math.PI / 2);
+      put(g, new THREE.Mesh(sph(0.03, 10, 8), p.glow), 0.62, 0, 0);
+      for (const s of [-1, 1]) put(g, new THREE.Mesh(cone(0.045, 0.2, 12), p.glow), 0.32, s * 0.1, 0, 0, 0, s * 1.1);
+      put(g, new THREE.Mesh(rbox(0.2, 0.06, 0.06, 0.02), p.dark), -0.2, 0, 0);
+      put(g, new THREE.Mesh(torus(0.09, 0.018, 32), p.mid), -0.36, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(torus(0.07, 0.015, 28), p.mid), -0.42, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(torus(0.05, 0.012, 24), p.mid), -0.48, 0, 0, Math.PI / 2);
+      g.rotation.z = 0.38;
+      break;
+    }
+    case "decoy": {
+      // Proyector con trípode y holograma translúcido encima.
+      tripod(0.24, 0.16);
+      put(g, new THREE.Mesh(cyl2(0.1, 0.16, 0.12, 24), p.dark), 0, -0.04, 0);
+      put(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.3, 4, 14), p.glass), 0, 0.22, 0);
+      put(g, new THREE.Mesh(sph(0.11, 16, 12), p.glass), 0, 0.5, 0);
+      put(g, new THREE.Mesh(torus(0.16, 0.014, 36), p.glow), 0, 0.02, 0, Math.PI / 2);
+      bolts(g, [[0.09, -0.05, 0.09], [-0.09, -0.05, 0.09]], 0.01);
+      break;
+    }
+    case "glitch": {
+      // Esfera oscura con barras de interferencia.
+      put(g, new THREE.Mesh(sph(0.27, 24, 18), new THREE.MeshStandardMaterial({ color: 0x14161c, metalness: 0.8, roughness: 0.25 })), 0, 0, 0);
+      for (const [y, w, x] of [[0.13, 0.44, 0.05], [-0.02, 0.32, -0.08], [-0.16, 0.26, 0.06]] as const) {
+        put(g, new THREE.Mesh(rbox(w, 0.03, 0.02, 0.006), p.glow), x, y, 0.26);
+      }
+      for (const [x, y] of [[0.2, 0.22], [-0.18, -0.1], [0.14, -0.24]] as const) put(g, new THREE.Mesh(rbox(0.09, 0.03, 0.02, 0.005), p.glow), x, y, 0.2);
+      break;
+    }
+    case "ammo": {
+      // Caja de munición con tapa, asa y cartuchos asomando.
+      put(g, new THREE.Mesh(rbox(0.56, 0.36, 0.42, 0.03), p.mid), 0, -0.02, 0);
+      put(g, new THREE.Mesh(rbox(0.58, 0.1, 0.44, 0.03), p.dark), 0, 0.18, 0);
+      put(g, new THREE.Mesh(torus(0.14, 0.02, 30, Math.PI), p.light), 0, 0.28, 0, 0, Math.PI / 2, 0);
+      put(g, new THREE.Mesh(rbox(0.5, 0.05, 0.02, 0.01), p.glow), 0, -0.06, 0.22);
+      for (const x of [-0.16, 0, 0.16]) {
+        put(g, new THREE.Mesh(cyl(0.035, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.85, roughness: 0.3 })), x, 0.28, 0);
+        put(g, new THREE.Mesh(cone(0.035, 0.06, 12), p.light), x, 0.37, 0);
+      }
+      bolts(g, [[-0.24, 0.13, 0.22], [0.24, 0.13, 0.22], [-0.24, -0.16, 0.22], [0.24, -0.16, 0.22]], 0.012);
+      break;
+    }
+    case "inject": {
+      // Autoinyector: cuerpo de cristal, émbolo, aguja y tapón.
+      put(g, new THREE.Mesh(cyl(0.09, 0.5, 20), p.glass), 0, 0.02, 0, 0, 0, 0.35);
+      put(g, new THREE.Mesh(cyl(0.055, 0.42, 16), p.glow), 0, 0.02, 0, 0, 0, 0.35);
+      put(g, new THREE.Mesh(cyl(0.11, 0.1, 20), p.dark), -0.11, 0.27, 0, 0, 0, 0.35);
+      put(g, new THREE.Mesh(cyl(0.02, 0.1, 8), p.light), 0.02, 0.37, 0, 0, 0, 0.35);
+      put(g, new THREE.Mesh(rbox(0.05, 0.16, 0.16, 0.02), p.mid), -0.2, 0.38, 0, 0, 0, 0.35);
+      put(g, new THREE.Mesh(cyl(0.008, 0.2, 8), p.light), 0.08, -0.2, 0, 0, 0, 0.35);
+      put(g, new THREE.Mesh(cyl(0.1, 0.03, 20), p.glow), 0.01, 0.14, 0, 0, 0, 0.35);
+      break;
+    }
+    case "thrust": {
+      // Tobera: cuerpo, anillo de admisión y llama de escape.
+      put(g, new THREE.Mesh(cyl2(0.14, 0.2, 0.44, 24), p.mid), 0, 0.06, 0);
+      put(g, new THREE.Mesh(torus(0.16, 0.03, 36), p.light), 0, 0.28, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(cyl2(0.11, 0.2, 0.1, 24), p.dark), 0, -0.17, 0);
+      put(g, new THREE.Mesh(cone(0.13, 0.3, 20), p.glow), 0, -0.36, 0, Math.PI, 0, 0);
+      put(g, new THREE.Mesh(cone(0.08, 0.22, 18), p.glow), 0, -0.5, 0, Math.PI, 0, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        put(g, new THREE.Mesh(rbox(0.02, 0.3, 0.02, 0.006), p.dark), Math.cos(a) * 0.15, 0.06, Math.sin(a) * 0.15);
+      }
+      bolts(g, [[0.12, 0.29, 0.12], [-0.12, 0.29, 0.12], [0.12, 0.29, -0.12], [-0.12, 0.29, -0.12]], 0.01);
+      break;
+    }
+    case "teleport": {
+      // Anillo de portal con compuerta de energía y baliza central.
+      put(g, new THREE.Mesh(torus(0.34, 0.05, 56), p.mid), 0, 0, 0);
+      put(g, new THREE.Mesh(torus(0.28, 0.02, 48), p.glow), 0, 0, 0);
+      put(g, new THREE.Mesh(new THREE.CircleGeometry(0.27, 36), p.glass), 0, 0, 0.01);
+      put(g, new THREE.Mesh(sph(0.08, 16, 12), p.glow), 0, 0, 0.05);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        put(g, new THREE.Mesh(rbox(0.06, 0.14, 0.08, 0.015), p.light), Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0, 0, 0, a);
+      }
+      g.rotation.y = 0.1;
+      break;
+    }
+    case "chrono": {
+      // Cronómetro con corona, bisel y agujas.
+      put(g, new THREE.Mesh(cyl(0.32, 0.1, 40), p.dark), 0, 0, 0, Math.PI / 2, 0, 0);
+      put(g, new THREE.Mesh(torus(0.32, 0.03, 48), p.mid), 0, 0, 0.02);
+      put(g, new THREE.Mesh(cyl(0.27, 0.03, 40), p.light), 0, 0, 0.055, Math.PI / 2, 0, 0);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        put(g, new THREE.Mesh(rbox(0.012, 0.035, 0.01, 0.003), p.dark), Math.cos(a) * 0.23, Math.sin(a) * 0.23, 0.072, 0, 0, a);
+      }
+      put(g, new THREE.Mesh(rbox(0.012, 0.16, 0.012, 0.004), p.glow), 0, 0.07, 0.075, 0, 0, 0.35);
+      put(g, new THREE.Mesh(rbox(0.012, 0.11, 0.012, 0.004), p.light), 0.04, -0.02, 0.078, 0, 0, -1.2);
+      put(g, new THREE.Mesh(cyl(0.04, 0.08, 16), p.mid), 0, 0.34, 0, 0, 0, 0);
+      put(g, new THREE.Mesh(cyl(0.03, 0.06, 12), p.mid), 0.34, 0, 0, 0, 0, Math.PI / 2);
+      g.rotation.x = -0.08;
+      break;
+    }
   }
+  rarityBase(g, rarityTone);
   return g;
 }
 
 const cache = new Map<string, Promise<string>>();
-let rr: THREE.WebGLRenderer | null = null;
-/** Foto del tipo (PNG con fondo transparente), dibujada una sola vez. La rareza solo se ve en el borde del botón. */
-export function gadgetThumb(kind: GadgetKind, _rarity?: GadgetRarity): Promise<string> {
-  if (!cache.has(kind)) cache.set(kind, loadPhoto(kind).catch(() => null).then((url) => url ?? drawFigure(kind)));
-  return cache.get(kind)!;
-}
-
-/** Foto renderizada en Blender (assets/equipo/<tipo>.png); si no está, se usa la figura procedural. */
-function loadPhoto(kind: GadgetKind): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => { img.decode().then(() => resolve(img.src), () => resolve(img.src)); };
-    img.onerror = () => reject(new Error("sin foto"));
-    img.src = `./equipo/${kind}.png`;
-  });
-}
-
-function drawFigure(kind: GadgetKind): Promise<string> {
-  return Promise.resolve().then(() => {
-    rr ??=new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    rr.setSize(320, 160); rr.setClearColor(0x000000, 0);
-    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x404858, 2.4)); const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(2, 3, 4); sc.add(d);
-    const o = figure(kind); o.rotation.y -= 0.5; o.rotation.x += 0.15; sc.add(o);
-    const cam = new THREE.PerspectiveCamera(28, 2, 0.1, 20); cam.position.set(0, 0.1, 3.3); cam.lookAt(0, 0, 0);
-    rr.render(sc, cam); return rr.domElement.toDataURL("image/png");
-  });
+/** Foto del tipo (PNG con fondo de estudio), dibujada una sola vez. La rareza solo tiñe el aro del icono. */
+export function gadgetThumb(kind: GadgetKind, rarity: GadgetRarity = "rara"): Promise<string> {
+  const key = `${kind}:${rarity}`;
+  if (!cache.has(key)) cache.set(key, Promise.resolve().then(() => renderIcon(gadgetIcon(kind, rarity))).catch(() => ""));
+  return cache.get(key)!;
 }
 
 /** Pone la foto en cada <img data-gadgetthumb="tipo">. */

@@ -15,6 +15,7 @@ import { MODULES } from "../../weapons/modules";
 import { newAcc, type AccKind } from "../../weapons/accbank";
 import { accName } from "../../weapons/labels";
 import { fillArmorThumbs } from "../armormodel";
+import { fillGadgetThumbs } from "../gadgetthumb";
 import { ARMOR_RARITY, makeArmor, type ArmorRarity, type ArmorSpec } from "../armor";
 import { CRATES, CRATE_IDS, SHOP, SHOWCASE, isFree, isWeaponCrate, rollGearKind, rollParts, sellPrice, buyShowcase, crateOdds, ensureShowcase, openCrate, pityLeft, record, showcasePrice, showcaseRarities, showcaseSeed, type CrateId, type ShopState } from "../shop";
 import type { Inventory, Item } from "../inventory";
@@ -106,7 +107,7 @@ export class ShopScreen {
     $("shop-tiers").innerHTML = `<div class="sc-head"><h2>${t("shop.showcase")}</h2><span class="timer">${t("shop.refreshIn", { t: mmss(Math.max(0, sc.refreshAt - this.hooks.gameTime())) })}</span></div>
       <div class="sc-row">${tiles}</div><div class="crates">${crates}</div>${this.sellHTML()}`;
     $("shop-detail").innerHTML = detail;
-    fillNadeThumbs(this.el); fillArmorThumbs(this.el);
+    fillNadeThumbs(this.el); fillArmorThumbs(this.el); fillGadgetThumbs(this.el);
     // Imagen fija de cada arma del escaparate (miniatura; se cachea por semilla, ronda y ranura)
     specs.forEach((s, i) => {
       const it = { uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + i + 1), spec: s } as unknown as Item;
@@ -140,7 +141,7 @@ export class ShopScreen {
     const g = this.gadgetAt(i)!, cr = this.inv.credits, price = GADGET_RARITY[g.rarity].price, col = GADGET_RARITY[g.rarity].color;
     const btn = sold ? `<span class="soldtag">${t("shop.soldOut")}</span>` : cr < price ? `<button type="button" class="btn ghost sm" disabled>${t("shop.short", { c: price - cr })}</button>`
       : `<button type="button" class="btn sm" data-buygadget="${i}">${t("shop.buy", { c: price })}</button>`;
-    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${col}"><div class="img gd-img"><span style="color:${col}">◈</span></div>
+    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${col}"><div class="img gd-img"><img data-gadgetthumb="${g.kind}" alt=""></div>
       <b class="nm">${t(`gd.${g.kind}`)}</b><span class="meta">${t(`rarity.${g.rarity}`)} · ${t("gd.title1")} · ${g.charges}× · ${g.recharge} s</span>
       <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
   }
