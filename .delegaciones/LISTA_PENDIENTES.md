@@ -1,4 +1,48 @@
-# Lista de pendientes (22/11/2026, noche; prioridades actualizadas 29/11)
+# Lista de pendientes
+
+## ★★ ESTADO AL 05/12/2026 (lista de referencia; lo de debajo es histórico)
+Cruce de esta lista, `.delegaciones/TRASPASO_05-12.md` y los commits hasta e63314e (v0.25.1). «Sin rastro» = no hay
+commit que lo haga; no está comprobado en el juego.
+
+**Del traspaso del 05/12**
+1. Rendimiento en móvil con ~50 enemigos dormidos (salas pobladas) y el desmembramiento: sin medir.
+2. Jugar a mano los enemigos nuevos, las salas pobladas y el desmembramiento: nadie lo ha hecho.
+3. Brazos: deformación; agarres de subfusiles y pistolas ametralladoras con las referencias del usuario. 06/12: hoja `docs/capturas/agarres_smg/smg.jpg` (12 subfusiles): en la mitad la mano izquierda no toca el arma (cadera y ADS). Sonda: `.delegaciones/pack_kermet/hojas/smg.mjs <tipo> <n> <salida> <semilla0>`.
+4. Agarre de la L-1B (no se encontró semilla que la saque); SD 45 duplicada.
+5. Cortar un cadáver que ya es ragdoll. Captura del robot cortado mal encuadrada.
+6. Fusionar `opus/campana` en la rama por defecto (preguntar al usuario).
+
+**Pedido por el usuario y sin hacer**
+7. Física de cuerpos (05/12, commit siguiente a b41878b): revisión de mallas 2 -> 0,55 ms cada 0,5 s y primera racha de muertes 20 -> 12 ms; con 16 ragdolls ~1-2 ms por fotograma. 06/12 (05c2ecd): precalentado del código de Ragdoll, primer ragdoll 7 -> 4 ms. El pico de ~12 ms de esa racha ya no es física (ph < 1 ms): son los efectos de muerte. Queda medir en móvil. Medidor: `.delegaciones/pack_kermet/hojas/fis.mjs`.
+8. Mano con volumen y suavizado reales (la 68f sigue «por pulir»).
+
+**De esta lista, sin rastro en commits**
+9. Mobiliario del hall (79): radio/MP3 por internet, música local, TV con vídeo local y YouTube (almacén y colocar, hechos).
+10. Miras telescópicas metidas en la malla (Sentry, Longshot, ED-16, T-5J).
+11. Recarga de escopetas de doble cañón.
+12. Diseño de armas: SPAS-12 sin variación, GB3, 3KB, Basilisk, K79-RB.
+13. Caída hacia atrás de los enemigos grandes (hay tambaleo, no caída).
+14. Efectos de combate: fogonazo, casquillos, trazadoras, impactos por material.
+15. Fichas de súper cada 5 niveles y Spirit Nova secreta (con sus umbrales: decisión del usuario).
+16. Las 4 legendarias de mecánica nueva (Tediore ×3, cargador creciente); efectos A/B: ~21 de ~38.
+17. Montura de raíl instalable.
+18. Donantes M4A1, AK15, AR-15 Hera y el LAM del MK23 (los silenciadores ya están).
+19. Reclasificar 5 tipos de equipamiento a granadas; cuarto slot de Gear; animaciones de lanzar y activar equipamiento.
+20. Combo de puños de 3 golpes.
+21. Conectar los 70 sonidos (pasos, salto, puños, rebotes).
+22. Equipamiento con modelos de Blender (dron, torreta, pilón, escudo, cúpula, mina, gancho).
+23. Personajes con esqueleto (mechas, soldado azul) y pasillos sci-fi.
+24. Armaduras de Blender por categoría y rareza (solo está el piloto de la mediana).
+25. Encuadre de la mano de apoyo y anclajes de pistola con culata, bombeo y vgrip (en parte con la auditoría 4c).
+26. Barrido de armas por categoría (en parte con 4c).
+27. Probar el registro de sesión (F10).
+28. IA de enemigos fases 2 y 3; jefes y escenarios de la ProcNet más allá de las 10 etapas.
+
+**Decisiones del usuario pendientes:** umbrales de Spirit Nova, el desafío y la ficha 21. Munición de reserva: aparcada.
+**Descartado o cerrado:** asalto a jefes, poses reales remapeadas de otros juegos, retículas (ya unificadas), Steam Deck (no lo lleva el agente).
+
+---
+# (Histórico) Lista de pendientes (22/11/2026, noche; prioridades actualizadas 29/11)
 
 ## ★ ORDEN ACTUAL (29/11/2026, decidido con el usuario)
 1. Brazos v2 en ADS (68d) · 2. ProcNet 5×5 (74) · 3. Sala de mando (75a/75b) · 4. **Pantallas de carga** (78) ·
@@ -44,13 +88,16 @@ Ruleta de armas; 6 legendarias nuevas con contador (22 firmas); taller estilo Gu
 15. Tienda y cápsulas: calibrar con la simulación económica y añadir cápsulas nuevas. M (yo la simulación; Go los datos).
 
 ## 4. Armas, accesorios y efectos
-16. Módulos: catálogo, exclusividad con lanzadores, cargador rápido y ampliado, selector de disparo (T recorre modos), telémetro, láser, estabilizador. L (3 tandas).
+16. Módulos: catálogo, exclusividad con lanzadores, cargador rápido y ampliado, selector de disparo (T recorre modos), telémetro, láser, estabilizador. L (3 tandas). **29/11, el usuario: la ranura Módulo en TODAS las armas** (no solo láser/linterna). 83a en marcha (zona en todas + cargador ampliado/rápido, estabilizador, telémetro). 83b: selectores de disparo como TRES módulos fijos al estilo Sulfur (no un botón; el usuario, 29/11): «Selector ráfaga», «Selector semi» y «Selector auto», cada uno convierte el arma a ese modo mientras está montado; contador de bajas (pantallita en el arma), sensor de latidos, marcador de objetivo. Aprobado también (29/11): indicador digital de munición. La batería de sobrecarga NO es módulo: pasa a legendaria (punto 20). Descartado: inyector de munición especial. Más módulos aprobados (29/11): cerrojo ligero (+cadencia, +retroceso), amortiguador de retroceso (−retroceso vertical, −daño leve), gatillo de pelo (1.er disparo tras pausa más preciso), alerta de flanco (pitido + flecha si te atacan por detrás/lado), cambio rápido (sacar/apuntar más rápido, −alcance). Las demás ideas (recarga táctica, racha, último cartucho, recuperación, calor, escáner, supresor de firma, subsónica, rebote, doble gatillo, núcleo inestable) van como HABILIDADES/EFECTOS DE ARMA (punto 20), no como módulos. Ajustes del usuario (29/11, noche): el CARGADOR RÁPIDO solo sube la velocidad de recarga (como en 83a; NADA de cargador doble); el SENSOR DE LATIDOS se basa en el de MW2 (pantallita en el arma con pulsos periódicos de enemigos cercanos, atraviesa paredes, no muestra a los silenciosos/quietos); escáner de ondas descartado (redundante); ASA DE DESENFUNDE aprobada (sacar y apuntar mucho más rápido) y absorbe al «cambio rápido». Ventajas tipo CoD como munición perforante/fragmentaria/disruptora, golpe pesado, calibre alto, reconocimiento, rastreador, culatazo rápido, botín extra y ejecutor = HABILIDADES DE ARMA (punto 20), no módulos (el usuario, 29/11). UN SOLO MÓDULO POR ARMA (confirmado, 29/11). **83c: los accesorios SIN rarezas** (el usuario, 29/11): una sola versión por accesorio; migrar bancos y armas guardadas (fusionar duplicados), valor fijo de desguace, quitar colores de rareza en el taller; después de 83a.
 17. Lanzadores bajo el cañón (lanzagranadas, masterkey, lanzabolas), legendarios, con recarga propia. L.
 18. Accesorios nuevos (~11: bocas de revólver, pistola y escopeta, chokes, bípode) y quitar los duplicados de «Bajo el cañón». M. **En cola (29/11): encargos 77a (Blender) y 77b (integración).**
 19. Variedad real de ópticas (hoy 5 perfiles de estadísticas) y montura de raíl instalable (más adelante). M.
-20. Efectos de arma: ~38 efectos A/B/L nuevos + las 4 legendarias que faltan (Tediore ×3 y cargador creciente; esta familia es mecánica nueva). L–XL.
+20. Efectos de arma (29/11, legendaria nueva pedida por el usuario: arma que dispara esferas de energía de mucho daño y se sobrecalienta; ver también las ideas de habilidades del punto 16): ~38 efectos A/B/L nuevos + las 4 legendarias que faltan (Tediore ×3 y cargador creciente; esta familia es mecánica nueva). L–XL.
 21. Armas donantes y accesorios de los duplicados (M4A1, AK15, AR-15 Hera; LAM y silenciador del MK23; supresor y holográfica del SMGSUPP). M.
 22. Auditoría de armas deformes (continuación) y revisión de las bases. M.
+
+## 4b. Armaduras (pedido del usuario, 29/11)
+22b. **Pulir muchísimo las armaduras:** (1) diseños mucho mejores, modelados en Blender con la calidad de `_comun.py` (casco, torso y piernas, variantes ligera/pesada, por rareza); (2) efectos: las piezas violetas (épicas) y legendarias dan efectos únicos y divertidos (no solo +estadísticas), con bonus de conjunto si encaja; (3) efectos visuales al activarse. Primero catálogo de efectos propuesto al usuario, luego piloto de 1 conjunto en Blender. L–XL. **Listón de calidad (el usuario):** como las armaduras de nuestros soldados de Blender (`raw/pack18_soldados_seg/`, capturas `docs/capturas/soldados72/`). Referencias de diseño (solo inspiración, no copiar): `Aportes propios/Animaciones y fotos de inspiracion/Diseños/` → `futuristic_blue_soldier_armored_sci-fi_character.glb`, `sci-fi_soldier__futuristic_combat_trooper.glb`, `scifi_soldier_character_low-poly.glb` (y mechas para piezas pesadas). Presupuesto equipamiento ≤3.000 tri por pieza. **Tres categorías: ligera, mediana y pesada** (hoy solo ligera/pesada: añadir mediana en código, botín y guardado con migración). Guía de diseño por categoría: `.delegaciones/referencias_armaduras/GUIA_DISENO.md`.
 
 ## 5. Animaciones y sonido
 23. Poses reales de manos: piloto en la recarga de fusil (encargo 23) y luego el resto de clases, sacar, inspección y dedos. L.
@@ -67,6 +114,9 @@ Pasos 15 (HUD), 16 (animación y sensación), 06 (campo de tiro), 17 (atmósfera
 ## 8. Cierre
 28. Commit de lo pendiente y versión 0.21 (notas, exe local, subida): con tu OK. S.
 29. Documentar la noche como «Ronda» en `docs/ESTADO.md`. S.
+
+## Ideas a largo plazo (el usuario, 29/11)
+Ensamblar armas por piezas (y con ello kits de conversión tipo MW3: fusil→bullpup, pistola→carabina): «para cuando el juego esté mucho más evolucionado». No proponerlo antes.
 
 ## Decisiones tuyas pendientes
 Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia); el desafío y la ficha 21; qué cápsulas añadir; si hay modo cacería y de qué tipo; cuándo hacer commit y versión.
