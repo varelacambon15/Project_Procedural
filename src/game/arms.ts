@@ -977,6 +977,9 @@ export async function armV2Ready() { v2ready = await loadV2Templates(); return v
 const FINGER_W = [0.45, 0.35, 0.2], FINGER_TOTAL = 2.6, FINGER_MAX = [1.6, 1.75, 1.2];
 
 /** Mano v2 sobre el esqueleto: los dedos reciben los mismos cierres que la v1 (encargo 68 hará el agarre real). */
+/** Recorrido real de cada articulación (rad): más allá, la malla se pliega y el dedo se ve roto. */
+const FLEX_DEDO: [number, number][] = [[-0.25, 1.5], [-0.05, 1.6], [-0.05, 1.15]];
+const lim = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v));
 export class HandV2 {
   /** Pivotes [dedo 0-3][falange 0-2] (índice … meñique). */
   readonly fingers: THREE.Bone[][] = [];
@@ -999,16 +1002,16 @@ export class HandV2 {
   /** Malla de la mano y su antebrazo (para que la otra mano la rodee). */
   get skin(): THREE.Object3D { return this.scene; }
   private poseFinger(ch: THREE.Bone[], ang: number[]) {
-    for (let k = 0; k < 3; k++) ch[k].quaternion.copy(this.rest.get(ch[k])!).multiply(qx(ang[k])); // (positivo sobre X local = hacia la palma)
-    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(ang[3])).multiply(qx(ang[0])); // (91e: abre o cierra el dedo en el plano de la palma)
+    for (let k = 0; k < 3; k++) ch[k].quaternion.copy(this.rest.get(ch[k])!).multiply(qx(lim(ang[k], FLEX_DEDO[k]))); // (positivo sobre X local = hacia la palma)
+    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(lim(ang[3], [-0.35, 0.35]))).multiply(qx(lim(ang[0], FLEX_DEDO[0]))); // (91e: abre o cierra el dedo en el plano de la palma)
   }
   /** Pulgar: oposición (Z local; en la izquierda el giro se invierte) y flexión de las falanges (X local). */
   private poseThumb(c: number, turn: number, swing: number, phal?: number[]) {
     const opp = phal ? phal[0] : (c * 1.15 + turn * 0.8) * this.side;
-    this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!).multiply(qz(opp));
+    this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!).multiply(qz(lim(opp, [-1.1, 1.1])));
     if (phal?.[3]) this.thumb[0].quaternion.multiply(qx(phal[3])); // (91e: separación de la palma, para rodear por fuera)
-    this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx((phal?.[1] ?? c * 0.85) + swing * 0.45));
-    this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(phal?.[2] ?? c * 0.5));
+    this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx(lim((phal?.[1] ?? c * 0.85) + swing * 0.45, [-0.25, 0.95])));
+    this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(lim(phal?.[2] ?? c * 0.5, [-0.2, 1.05])));
   }
   /** Cierre suavizado hacia la pose (igual que v1). */
   setCurl(p: HandPose, k: number) {

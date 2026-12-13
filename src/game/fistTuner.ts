@@ -6,8 +6,8 @@ import { handBasis } from "./arms";
 
 // Punto de partida: la postura que el usuario dio por buena de base (ajuste por puntos a su referencia).
 const BASE = {
-  R: { pos: [0.161, -0.095, -0.267], rv: [-0.989, 1.265, -0.511], swing: 1.094, turn: 0.8, th: [1.599, 0.016, 0.152], open: 0.006, palm: 0, rest: [0.19, -0.104, -0.36] },
-  L: { pos: [-0.169, -0.097, -0.312], rv: [-1.095, -1.337, 0.628], swing: -0.17, turn: 0.858, th: [1.555, 0.125, 0.933], open: 0.028, palm: 0, rest: [-0.19, -0.11, -0.36] },
+  R: { pos: [0.161, -0.095, -0.267], rv: [-0.989, 1.265, -0.511], swing: 1.094, turn: 0.8, th: [1.05, 0.016, 0.152], open: 0.006, palm: 0, rest: [0.19, -0.104, -0.36] },
+  L: { pos: [-0.169, -0.097, -0.312], rv: [-1.095, -1.337, 0.628], swing: -0.17, turn: 0.858, th: [1.05, 0.125, 0.8], open: 0.028, palm: 0, rest: [-0.19, -0.11, -0.36] },
 } as const;
 
 /** [clave, texto, paso, ¿se invierte en la mano izquierda?] */
