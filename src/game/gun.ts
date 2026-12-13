@@ -486,7 +486,7 @@ export class Gun {
     // (auditoría 4c, 04/12) Solo hasta justo delante del alza, no 12 cm fijos: en el bullpup el alza va a ~20 cm y el
     // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
     const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
-    const d = -p.z, far = this.spec?.type === "bullpup" ? (d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02) : Math.max(0.02, d - 0.004); // (13/12) siempre hasta el alza: lo que queda entre el ojo y ella tapaba el blanco
+    const d = -p.z, far = this.spec?.type === "bullpup" ? (d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02) : Math.max(0.02, d - 0.05); // (13/12) siempre hasta el alza: lo que queda entre el ojo y ella tapaba el blanco
     return THREE.MathUtils.lerp(0.02, far, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95));
   }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
