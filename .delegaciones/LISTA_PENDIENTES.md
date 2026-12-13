@@ -38,6 +38,12 @@ commit que lo haga; no está comprobado en el juego.
 27. Probar el registro de sesión (F10).
 28. IA de enemigos fases 2 y 3; jefes y escenarios de la ProcNet más allá de las 10 etapas.
 
+**Añadido por el usuario el 13/12**
+29. La música dinámica entra cortada a veces: revisar entradas y transiciones.
+30. Pulir los enemigos actuales en comportamiento y diseño.
+31. Más variedad en la generación de niveles: que no parezca todo el mismo pasillo.
+32. Mejora gráfica importante: que parezca un juego profesional y serio, no plano. PRIORIDAD.
+
 **Decisiones del usuario pendientes:** umbrales de Spirit Nova, el desafío y la ficha 21. Munición de reserva: aparcada.
 **Descartado o cerrado:** asalto a jefes, poses reales remapeadas de otros juegos, retículas (ya unificadas), Steam Deck (no lo lleva el agente).
 
