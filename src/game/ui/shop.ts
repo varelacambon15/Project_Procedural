@@ -102,10 +102,12 @@ export class ShopScreen {
         ${desc}${floor}<div class="odds">${bars}</div>${btn}</div>`;
     }).join("");
     const ng = this.sel >= 0 ? this.nadeAt(this.sel) : null, gg = this.sel >= 0 && !ng ? this.gadgetAt(this.sel) : null, na = this.sel >= 0 && !ng && !gg ? this.armorAt(this.sel) : null;
-    const detail = gg ? gadgetCard(gg, this.inv.gadget ? t("gd.compared") : "", this.inv.gadget) : na ? armorCard(na, this.inv.wornOf(na.slot) ? t("ui.compared") : "", this.inv.wornOf(na.slot)) : ng ? grenadeCard(ng, this.inv.grenade ? t("ui.compared") : "", this.inv.grenade) : this.sel >= 0 ? weaponCard(specs[this.sel], this.inv.current?.spec ?? null, this.inv.current ? t("ui.compared") : "") : `<p class="hint-sel">${t("shop.pick")}</p>`;
+    const detail = gg ? gadgetCard(gg, this.inv.gadget ? t("gd.compared") : "", this.inv.gadget) : na ? armorCard(na, this.inv.wornOf(na.slot) ? t("ui.compared") : "", this.inv.wornOf(na.slot)) : ng ? grenadeCard(ng, this.inv.grenade ? t("ui.compared") : "", this.inv.grenade) : this.sel >= 0 ? `<div class="nadebig"><img data-photo alt=""></div>` + weaponCard(specs[this.sel], this.inv.current?.spec ?? null, this.inv.current ? t("ui.compared") : "") : `<p class="hint-sel">${t("shop.pick")}</p>`;
     $("shop-tiers").innerHTML = `<div class="sc-head"><h2>${t("shop.showcase")}</h2><span class="timer">${t("shop.refreshIn", { t: mmss(Math.max(0, sc.refreshAt - this.hooks.gameTime())) })}</span></div>
       <div class="sc-row">${tiles}</div><div class="crates">${crates}</div>${this.sellHTML()}`;
     $("shop-detail").innerHTML = detail;
+    const sold = this.sel >= 0 ? specs[this.sel] : null, photo = this.el.querySelector<HTMLImageElement>("img[data-photo]");
+    if (sold && photo) void this.thumbs.photo({ uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + this.sel + 1), spec: sold } as unknown as Item).then((url) => { photo.src = url; }).catch(() => undefined);
     fillNadeThumbs(this.el); fillArmorThumbs(this.el);
     // Imagen fija de cada arma del escaparate (miniatura; se cachea por semilla, ronda y ranura)
     specs.forEach((s, i) => {
