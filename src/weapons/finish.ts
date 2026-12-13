@@ -78,7 +78,7 @@ float f21Bare; float f21Edge;`)
   vec3 ar = abs(vObjN);
   vec2 uvr = ar.x > ar.y && ar.x > ar.z ? vObj.zy : ar.y > ar.z ? vObj.xz : vObj.xy;
   vec4 dr = texture2D(uDetail, uvr / uTile);
-  roughnessFactor = clamp(roughnessFactor * mix(1.18, 0.80, dr.b), 0.05, 1.0);
+  roughnessFactor = clamp(roughnessFactor * mix(1.18, 0.80, dr.b), ${WEAPON_MIN_ROUGH}, 1.0);
   roughnessFactor = mix(roughnessFactor, 0.34 + (1.0 - uBare) * 0.45, clamp(f21Edge * 0.55 + dr.g * uWear * 0.18, 0.0, 0.7));
 }`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
@@ -90,6 +90,15 @@ metalnessFactor = clamp(metalnessFactor + f21Bare * 0.25, 0.0, 1.0);`);
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 /** Luminancia mínima (sRGB) de cualquier color de acabado. */
 export const MIN_LUM = 0.16;
+/** Tope de brillo del arma: la rugosidad efectiva nunca baja de aquí y el entorno del arma nunca sube de aquí.
+ *  Un metal casi espejo con envMapIntensity alto devuelve blanco quemado el entorno de estudio al apuntar
+ *  (smg n=7 18,5 % de píxeles saturados; lmg n=1-4-10 caras blancas). OJO: el arma en primera persona se
+ *  renderiza por vmCam (capa 1) y applyEnvIntensity(scene) no la alcanza, así que el tope se fija en
+ *  envMapIntensity al crear el material, no vía userData.envBoost (que solo manda en el arma vista en el mundo). */
+export const WEAPON_MIN_ROUGH = 0.48;
+/** Metal casi espejo (0,85-0,92) = blanco quemado al apuntar: el metal pintado no pasa de aqui. */
+export const WEAPON_MAX_METAL = 0.55;
+export const WEAPON_MAX_ENV = 0.7;
 function slotColor(f: Paint, slot: Slot, styles: WeaponStyles): RGB {
   if (slot === "primary") return (f.color ?? [0.18, 0.19, 0.2]) as RGB;
   if (slot === "metal") {
@@ -119,9 +128,12 @@ function material(f: Paint, slot: Slot, styles: WeaponStyles, bright = 1, tex?: 
     m = new THREE.MeshStandardMaterial({
       name: slot === "wood" ? "Wood" : slot === "engrave" ? "Engrave" : slot,
       vertexColors: true, color: new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace), flatShading: true,
-      roughness: style.roughness, metalness: style.metalness,
+      roughness: Math.max(style.roughness, WEAPON_MIN_ROUGH), metalness: slot === "highlight" ? style.metalness : Math.min(style.metalness, WEAPON_MAX_METAL),
     });
-    m.userData.envBoost = 1.5; // armas en primera persona: reflejan algo más que el mundo
+    // Tope de entorno fijado en el material (el arma FP no pasa por applyEnvIntensity): el latón de las
+    // legendarias (highlight) conserva su brillo y su boost; el resto acota el reflejo del entorno
+    m.envMapIntensity = slot === "highlight" ? 1 : WEAPON_MAX_ENV;
+    m.userData.envBoost = slot === "highlight" ? 1.5 : 1; // sin sobreprecio si applyEnvIntensity alcanza al material
     addTexture(m, style, styles.quality, kind, slot === "engrave" ? TILE * 0.45 : TILE);
     cache.set(key, m);
   }
