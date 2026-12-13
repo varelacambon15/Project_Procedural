@@ -43,6 +43,8 @@ commit que lo haga; no está comprobado en el juego.
 30. Pulir los enemigos actuales en comportamiento y diseño.
 31. Más variedad en la generación de niveles: que no parezca todo el mismo pasillo.
 32. Mejora gráfica importante: que parezca un juego profesional y serio, no plano. PRIORIDAD.
+33. Mejorar las animaciones de correr y de la patada.
+34. Diseño y gráficos del hall y de las distintas salas.
 
 **Decisiones del usuario pendientes:** umbrales de Spirit Nova, el desafío y la ficha 21. Munición de reserva: aparcada.
 **Descartado o cerrado:** asalto a jefes, poses reales remapeadas de otros juegos, retículas (ya unificadas), Steam Deck (no lo lleva el agente).
@@ -144,3 +146,5 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 30. Taller (workbench) a lo Modern Warfare Gunsmith: auditar `src/game/ui/workshop.ts` frente a Gunsmith (vista 3D rotable, ranuras alrededor, lista de accesorios con efecto en estadísticas, comparación en vivo, ajustes, guardado de configuraciones) y proponer piezas por tamaño. Encargo de auditoría sin tocar código tras el 31. M para la auditoría, L para el resultado.
 31. Barrido de armas por categoría y arreglo por tandas (encargo 38).
 32. Plantel de enemigos: pulir todos y añadir variedad (ver .delegaciones/PLAN_ENEMIGOS.md; encargos 40, 39, 42, 43 y de integración en src).
+33. Mejorar las animaciones de correr y de la patada.
+34. Diseño y gráficos del hall y de las distintas salas.
