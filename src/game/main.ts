@@ -314,7 +314,9 @@ const applySens = () => {
 applySens(); onSettings(applySens);
 
 let toastTimer = 0;
-function toast(msg: string) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = 2.2; }
+/** Aviso de juego: con un menú/pantalla abierta (título, pausa, tienda…) no se muestra — quedaría encima de la pantalla
+ *  (el CSS también lo oculta y lo deja bajo .screen). En «furnmode» sí: es colocación en el mundo, sin pantalla abierta. */
+function toast(msg: string) { if (state !== "play" && state !== "furnmode") return; const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = 2.2; }
 
 async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();

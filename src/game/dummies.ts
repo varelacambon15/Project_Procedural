@@ -12,6 +12,7 @@ import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
 import { gore, sideOf } from "./gore";
 import { settings } from "./settings";
+import { layoutBossBars } from "./bossbar";
 /** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
 const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento"]);
 let dummyNum = 0;
@@ -1470,9 +1471,14 @@ export class Dummy {
     b.querySelector<HTMLElement>(".lag")!.style.width = `${Math.max(hpW, this.lagW)}%`;
     b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB);
     if (this.kind.boss) {
-      // Barra del jefe arriba, solo durante el combate con él (se oculta 12 s después del último golpe)
+      // Barra del jefe arriba, solo durante el combate con él (se oculta 12 s después del último golpe).
+      // Como mucho 2 a la vista: aquí se marca el deseo (dataset.want) y layoutBossBars reparte los huecos y el «+N».
       this.engagedT = Math.max(0, this.engagedT - dt);
-      b.style.display = this.engagedT > 0 || this.alwaysBar || (!this.alive && this.deadT < 2) ? "" : "none"; b.style.opacity = this.alive ? "1" : "0.4"; return;
+      const want = this.engagedT > 0 || this.alwaysBar || (!this.alive && this.deadT < 2);
+      b.dataset.want = want ? "1" : "";
+      b.style.opacity = this.alive ? "1" : "0.4";
+      if (b.parentElement) layoutBossBars(b.parentElement); else b.style.display = want ? "" : "none";
+      return;
     }
     const top = this.group.localToWorld(new THREE.Vector3(0, (this.kind.top ?? 2.45) * (this.kind.scale ?? 1), 0));
     const dist = top.distanceTo(camera.position);
