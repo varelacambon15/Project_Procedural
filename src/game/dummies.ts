@@ -6,7 +6,7 @@ import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
-import { chargeLevel, flankPoint, pounceState, turnToward } from "./enemyai";
+import { chargeLevel, flankPoint, pounceState, shotWind, turnToward } from "./enemyai";
 import { segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
@@ -1121,7 +1121,9 @@ export class Dummy {
       }
       case "caster": {
         P.dip = Math.sin(w * 0.8) * 0.03; // (balanceo de canalización)
-        ease(L, -0.3 - 1.3 * a, 0.25 - 0.2 * a, 12); ease(R, -0.3 - 1.3 * a, -0.25 + 0.2 * a, 12);
+        // Amago del lanzamiento: recoge los brazos un momento antes de soltar la esfera (aviso, se puede esquivar)
+        const wk = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0;
+        ease(L, -0.3 - 1.3 * a + 0.8 * wk, 0.25 - 0.2 * a, 12); ease(R, -0.3 - 1.3 * a + 0.8 * wk, -0.25 + 0.2 * a, 12);
         break;
       }
       case "medic": {
@@ -1346,7 +1348,7 @@ export class Dummy {
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
         if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
-          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range);
+          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range);
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; }
         }
