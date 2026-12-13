@@ -1356,7 +1356,7 @@ async function boot() {
   const waveObj = new WaveObjective();
   /** Baja para la racha: paga los umbrales y avisa. Se llama desde el onKill común (armas, granadas y súperes). */
   function streakKill(d: Dummy) {
-    if (d.respawn) return;
+    if (d.respawn || dailyRun.active) return;
     const mode = dmode.active ? "defense" : raid.active ? "raid" : "survival";
     const tier = streak.kill(gameTime, mode);
     if (!tier) return;
@@ -1392,7 +1392,7 @@ async function boot() {
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) inv.records.survival = i + 1; chain("wave", i + 1); // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
-      php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); waveObjStart(i + 1); },
+      php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); if (!dailyRun.active) waveObjStart(i + 1); }, // (reto diario sin cambios: decision del usuario pendiente)
     onWaveEnd: (i, last, reward) => {
       waveObjEnd();
       contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
