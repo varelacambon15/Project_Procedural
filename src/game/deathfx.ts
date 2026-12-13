@@ -2,13 +2,14 @@
 // los dedos hasta el antebrazo con un frente irregular incandescente; de la superficie saltan píxeles y esquirlas.
 // La cámara cae cuando empieza a deshacerse. Sin luces nuevas ni destellos. Los tiempos están en deathtimeline.ts.
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { playDeathSound } from "./deathsound";
 import { DEATH_DURATION, DISSOLVE_START, PIXEL_LIFE, deathCut, deathRise, smooth } from "./deathtimeline";
 
 const GLOVE = 0x5a4a3c, PLATE = 0x2b3038, SLEEVE = 0x55627a, PATCH = 0xd9822b;
 const PIXELS = 900, SHARDS = 70;
 
-interface Bit { mesh: THREE.Mesh; local: THREE.Vector3; at: THREE.Vector3; v: THREE.Vector3; born: number; s: number; spin: number }
+interface Bit { mesh: THREE.Mesh; idx: number; local: THREE.Vector3; at: THREE.Vector3; v: THREE.Vector3; born: number; s: number; spin: number }
 
 export class DeathFx {
   active = false;
@@ -24,7 +25,11 @@ export class DeathFx {
   private done: (() => void) | null = null;
   private dummy = new THREE.Object3D();
   private v = new THREE.Vector3();
+  private q = new THREE.Quaternion();
+  private ex = new THREE.Vector3(1, 0, 0);
   private col = new THREE.Color();
+  /** Guante real (GLB de los brazos): huesos de los dedos con su reposo. Vacío = mano de respaldo. */
+  private glove: { bone: THREE.Object3D; rest: THREE.Quaternion; finger: number; k: number }[] = [];
 
   constructor(camera: THREE.Camera) {
     const glove = this.material(GLOVE, 0.7), plate = this.material(PLATE, 0.45), sleeve = this.material(SLEEVE, 0.85), patch = this.material(PATCH, 0.6);
@@ -58,6 +63,7 @@ export class DeathFx {
     add(this.hand, new THREE.CylinderGeometry(0.052, 0.052, 0.022, 16, 1), plate, 0, -0.112, 0);
     add(this.hand, new THREE.BoxGeometry(0.03, 0.02, 0.012), patch, 0.012, -0.112, 0.05);
     add(this.hand, new THREE.CylinderGeometry(0.052, 0.066, 0.32, 16, 10), sleeve, 0, -0.285, 0);
+    if (typeof window !== "undefined") this.loadGlove();
     this.hand.visible = false;
     camera.add(this.hand);
 
@@ -69,6 +75,34 @@ export class DeathFx {
     this.chips = this.seed(SHARDS, 0.007, 0.014);
     for (let i = 0; i < PIXELS; i++) this.pixels.setColorAt(i, this.col.set(0xffffff));
     for (let i = 0; i < SHARDS; i++) this.shards.setColorAt(i, this.col.set([GLOVE, PLATE, SLEEVE, 0x8fe8ff][i % 4]));
+  }
+
+  /** Sustituye la mano de piezas sueltas por el guante que lleva el jugador (13/12, «parece un conjunto de formas»). */
+  private loadGlove() {
+    new GLTFLoader().load("./equipo3d/brazo_v2_R.glb", (g) => {
+      const scene = g.scene, hand = scene.getObjectByName("hand"); if (!hand) return;
+      scene.updateMatrixWorld(true);
+      const skinned: THREE.Mesh[] = [];
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const src = ([] as THREE.Material[]).concat(m.material)[0] as THREE.MeshStandardMaterial;
+        m.material = this.material(src.color?.getHex() ?? GLOVE, src.roughness ?? 0.7);
+        m.frustumCulled = false; m.renderOrder = 9; skinned.push(m);
+      });
+      if (!skinned.length) return;
+      // muñeca bajo el origen, dedos hacia arriba y dorso hacia la cámara (marco del hueso: dedos -Z, dorso +Y)
+      const want = new THREE.Matrix4().makeTranslation(0, -0.055, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+      const holder = new THREE.Group();
+      want.multiply(hand.matrixWorld.clone().invert()).decompose(holder.position, holder.quaternion, holder.scale);
+      holder.add(scene);
+      for (const c of [...this.hand.children]) if (c !== this.pixels && c !== this.shards) this.hand.remove(c);
+      this.hand.add(holder);
+      this.meshes = skinned; this.fingers = [];
+      ["index", "middle", "ring", "pinky", "thumb"].forEach((n, finger) => {
+        for (let k = 1; k <= 3; k++) { const bone = scene.getObjectByName(`${n}_${k}`); if (bone) this.glove.push({ bone, rest: bone.quaternion.clone(), finger, k: k - 1 }); }
+      });
+      this.bits = this.seed(PIXELS, 0.0035, 0.0085); this.chips = this.seed(SHARDS, 0.007, 0.014);
+    }, undefined, () => { /* sin GLB: queda la mano de respaldo */ });
   }
 
   /** Material con desintegración: se descarta lo que queda por encima del frente y el borde brilla. */
@@ -105,7 +139,7 @@ totalEmissiveRadiance += vec3(0.0, 0.2, 0.45) * dWarm + vec3(0.1, 0.95, 1.45) * 
       let k = Math.floor(Math.random() * total), mesh = this.meshes[0];
       for (const m of this.meshes) { const c = m.geometry.attributes.position.count; if (k < c) { mesh = m; break; } k -= c; }
       const local = new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute, k);
-      return { mesh, local, at: new THREE.Vector3(), v: new THREE.Vector3(), born: -1, s: min + Math.random() * (max - min), spin: (Math.random() - 0.5) * 14 };
+      return { mesh, idx: k, local, at: new THREE.Vector3(), v: new THREE.Vector3(), born: -1, s: min + Math.random() * (max - min), spin: (Math.random() - 0.5) * 14 };
     });
   }
 
@@ -124,7 +158,8 @@ totalEmissiveRadiance += vec3(0.0, 0.2, 0.45) * dWarm + vec3(0.1, 0.95, 1.45) * 
       const b = list[i];
       if (b.born < 0 && t > DISSOLVE_START) {
         // posición actual de ese punto de la superficie, en el espacio de la mano
-        this.v.copy(b.local).applyMatrix4(b.mesh.matrixWorld).applyMatrix4(this.uni.uInv.value);
+        this.v.copy(b.local); const sk = b.mesh as THREE.SkinnedMesh; if (sk.isSkinnedMesh) sk.applyBoneTransform(b.idx, this.v);
+        this.v.applyMatrix4(b.mesh.matrixWorld).applyMatrix4(this.uni.uInv.value);
         if (this.v.y > cut) {
           b.born = t; b.at.copy(this.v);
           const out = new THREE.Vector3(this.v.x * 3, 0.2, this.v.z * 4).normalize();
@@ -166,6 +201,11 @@ totalEmissiveRadiance += vec3(0.0, 0.2, 0.45) * dWarm + vec3(0.1, 0.95, 1.45) * 
         const twitch = Math.sin(t * (23 + f * 5) + i) * 0.07 * Math.max(0, 1 - t / 1.8);
         j[i].rotation.x = (thumb ? 0.25 : 0.18 + i * 0.22) * curl * (1 + f * 0.14) + 0.55 * jolt * (i ? 1 : 0.4) + twitch;
       }
+    }
+    for (const j of this.glove) {
+      const twitch = Math.sin(t * (23 + j.finger * 5) + j.k) * 0.07 * Math.max(0, 1 - t / 1.8);
+      const a = (j.finger === 4 ? 0.12 : 0.18 + j.k * 0.2) * curl * (1 + j.finger * 0.16) - 0.12 * jolt + twitch;
+      j.bone.quaternion.copy(j.rest).multiply(this.q.setFromAxisAngle(this.ex, a));
     }
     this.hand.updateMatrixWorld(true);
     this.uni.uInv.value.copy(this.hand.matrixWorld).invert();
