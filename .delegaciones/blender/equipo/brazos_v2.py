@@ -887,10 +887,6 @@ for _nom, _x, _lens, _cs in DEDOS:
     caja("nudillera_" + _nom, (0.0215 if _nom != "pinky" else 0.0180, 0.0078, 0.0190), (_x * 0.97, 0.0172, -0.6490),
          refuerzo, bisel=0.0018, fn=pesos_rigido("hand"))
 caja("placa_dorso", (0.052, 0.0050, 0.026), (0.0, 0.0174, -0.618), tira, bisel=0.0016, fn=pesos_rigido("hand"))
-# reloj tactico: caja, esfera y correa
-caja("reloj_correa", (0.066, 0.0060, 0.017), (0.0, 0.0268, -0.550), tira, bisel=0, fn=pesos_rigido("hand"))
-caja("reloj_caja", (0.033, 0.0115, 0.031), (0.0, 0.0318, -0.550), borde_m, bisel=0.0030, fn=pesos_rigido("hand"))
-caja("reloj_esfera", (0.022, 0.0020, 0.021), (0.0, 0.0385, -0.550), refuerzo, bisel=0, fn=pesos_rigido("hand"))
 
 # refuerzo de palma #2c2f34 (zona de agarre, libre de la eminencia tenar)
 placa_mano("refuerzo_palma", [0.6030, 0.6145, 0.6260, 0.6370],

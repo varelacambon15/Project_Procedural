@@ -9,10 +9,10 @@
   "frame": "glTF/three.js Y-up, metros. -Z = frente, +Y = arriba, palma = -Y, dorso = +Y. Exportado con export_yup=False (sin conversion): las coordenadas de Blender YA son las del juego.",
   "lados": "el izquierdo es un espejo NATIVO (x -> -x, winding invertido, misma escala positiva y los mismos nombres de hueso).",
   "triangulos": {
-    "por_brazo": 3486,
+    "por_brazo": 3418,
     "limite": 4000,
-    "derecho": 3486,
-    "izquierdo": 3486,
+    "derecho": 3418,
+    "izquierdo": 3418,
     "por_pieza": {
       "tunica": 790,
       "costura_inferior": 38,
@@ -34,9 +34,6 @@
       "nudillera_ring": 44,
       "nudillera_pinky": 44,
       "placa_dorso": 44,
-      "reloj_correa": 12,
-      "reloj_caja": 44,
-      "reloj_esfera": 12,
       "refuerzo_palma": 42,
       "costura_g1": 12,
       "costura_g2": 12,
