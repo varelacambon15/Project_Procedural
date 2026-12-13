@@ -14,6 +14,8 @@ export const GALLERY = {
   duration: 60, slots: 12, base: 100, head: 2, fast: 1.5, reactMax: 60, reactWindow: 1.2,
   streakStep: 0.1, streakMax: 3, hostage: -300, hostageShare: 0.12, armoredShare: 0.14, fastShare: 0.18,
   /** Créditos al batir el récord: base + 1 por cada 100 puntos (con tope). */ prizeBase: 40, prizeCap: 400,
+  /** Bonificaciones de fin de ronda (punto 36): ronda limpia, puntería y respetar a los rehenes. */
+  bonusPerfect: 500, bonusAccuracy: 250, bonusNoHostage: 150, accuracyGood: 0.9,
 } as const;
 
 function rng(seed: number) {
@@ -90,4 +92,22 @@ export class GalleryRound {
 
   /** Premio en créditos si se bate el récord anterior (0 si no). */
   prize(record: number) { return this.score > record ? Math.min(GALLERY.prizeCap, GALLERY.prizeBase + Math.floor(this.score / 100)) : 0; }
+
+  /** Bonificaciones de fin de ronda: se aplican una sola vez (idempotente) y se devuelven para el aviso. */
+  finalize(): { key: string; points: number }[] {
+    if (this.finalized) return this.finalBonuses;
+    this.finalized = true;
+    const out: { key: string; points: number }[] = [];
+    const targets = this.plan.filter((s) => s.kind !== "hostage").length;
+    const reached = targets - this.missed;
+    // (ronda perfecta: no se escapó ningún blanco y no se tocó a ningún rehén)
+    if (targets > 0 && reached >= targets && this.hostagesHit === 0) out.push({ key: "gl.b.perfect", points: GALLERY.bonusPerfect });
+    else if (reached > 0 && reached / Math.max(1, targets) >= GALLERY.accuracyGood) out.push({ key: "gl.b.accuracy", points: GALLERY.bonusAccuracy });
+    if (this.hostagesHit === 0 && this.hits > 0) out.push({ key: "gl.b.noHostage", points: GALLERY.bonusNoHostage });
+    this.finalBonuses = out;
+    for (const b of out) this.score += b.points;
+    return out;
+  }
+  private finalized = false;
+  private finalBonuses: { key: string; points: number }[] = [];
 }
