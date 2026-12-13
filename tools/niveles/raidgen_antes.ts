@@ -1,0 +1,329 @@
+// COPIA CONGELADA del generador anterior al encargo «que no parezca todo el mismo pasillo» (13/12/2026).
+// Solo sirve para generar las capturas «antes» con tools/niveles/capturas.ts y comparar la variedad de plantas.
+// No se importa desde el juego: la fuente viva es src/game/raidgen.ts.
+// Generador del mapa de una incursión (puro, sin three): una cadena de salas unidas por pasillos sobre una
+// cuadrícula, con salas laterales de botín de vez en cuando, coberturas dentro de cada sala de combate y el
+// jefe en la última. Todo sale de la semilla: la misma semilla da siempre el mismo mapa.
+
+export type RoomKind = "start" | "fight" | "loot" | "boss";
+/** Distribución de una sala: cajas sueltas, bosque de pilares, filas de servidores o un ruedo con barreras bajas. */
+export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ring" | "atrium" | "plaza" | "pit";
+/**
+ * Estilos «de recorrido» (04/12, ProcNet 10×5: «que no sean simples pasillos y áreas que aburren»): salas grandes con
+ * varias alturas. atrium = balcones a los lados unidos por un puente (escalera a uno, impulsor al otro); plaza = nave
+ * alta con edificios bajos cuyas azoteas se suben por escalera o impulsor; pit = foso de energía que quema en el suelo,
+ * con un puente, una isla central y pasos para saltar. Los enemigos a distancia se apuestan en lo alto.
+ */
+export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
+/** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas o limpiarla a contrarreloj (premio extra). */
+export type RoomGoal = "purge" | "waves" | "timed";
+export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape }
+/** Caja en el plano (centro, medidas) y altura. */
+export interface RaidBox {
+  x: number; z: number; w: number; d: number; h: number;
+  kind?: "crate" | "pillar" | "rack" | "barrier" | "wall" | "notch" | "platform" | "step" | "deck" | "block" | "pad" | "hazard";
+  /** Altura de la base (0 = el suelo). deck = losa flotante (balcón, puente) que se cruza por debajo; las coberturas pueden ir encima de otra. */
+  y?: number;
+  /** pad (impulsor): hacia dónde empuja en horizontal (unitario en el plano). */
+  aim?: [number, number];
+}
+/** ¿Se puede estar de pie encima? (balcones, puentes, azoteas, pasarelas y escalones) */
+export const isSurface = (c: RaidBox) => c.kind === "deck" || c.kind === "block" || c.kind === "platform" || c.kind === "step";
+/** Cara de arriba de una caja (base + alto). */
+export const topOf = (c: RaidBox) => (c.y ?? 0) + c.h;
+export interface RaidCorridor { a: number; b: number; x0: number; z0: number; x1: number; z1: number; width: number }
+/**
+ * Tema de la incursión: decide el carácter de todo el mapa (formas de sala, estilos de cobertura, tamaños, paleta y
+ * densidad de detalle), para que cada incursión se sienta distinta aunque compartan piezas.
+ */
+export interface RaidTheme { id: string; /** Probabilidad de pasarela elevada con escalera en una sala grande. */ platforms?: number; styles: RoomStyle[]; shapes: number; size: [number, number]; palettes: number[]; columns: number; corridorW: [number, number] }
+export const RAID_THEMES: RaidTheme[] = [
+  { id: "datacore", platforms: 0.3, styles: ["racks", "halls", "racks", "ring", "atrium"], shapes: 0.5, size: [18, 34], palettes: [1, 0], columns: 1, corridorW: [5, 6] },     // centro de datos: filas de servidores, columnas de datos
+  { id: "foundry", platforms: 0.7, styles: ["crates", "pillars", "arena", "crates", "pit", "plaza"], shapes: 0.7, size: [22, 40], palettes: [2, 4], columns: 0.3, corridorW: [6, 9] }, // fundición: naves grandes y oxidadas
+  { id: "labyrinth", platforms: 0.2, styles: ["halls", "halls", "ring", "pillars", "atrium"], shapes: 0.9, size: [16, 28], palettes: [0, 3], columns: 0.5, corridorW: [5, 5] }, // laberinto: salas recortadas y estrechas
+  { id: "arena", platforms: 0.6, styles: ["arena", "ring", "pillars", "arena", "plaza", "pit"], shapes: 0.2, size: [28, 40], palettes: [4, 0], columns: 0.6, corridorW: [7, 9] },      // circuito de combate: ruedos amplios
+  { id: "biolab", platforms: 0.45, styles: ["pillars", "crates", "halls", "ring", "pit"], shapes: 0.6, size: [18, 32], palettes: [3, 1], columns: 0.8, corridorW: [5, 7] },  // laboratorio: verde químico
+  // (ProcNet 6–10, 04/12: escenarios de varias alturas; casi todas las salas son de recorrido y las bocas, anchas)
+  { id: "archive", platforms: 0.5, styles: ["atrium", "atrium", "racks", "atrium", "halls"], shapes: 0.3, size: [26, 38], palettes: [1, 3], columns: 0.9, corridorW: [6, 8] },    // archivo: atrios con balcones y puentes
+  { id: "reactor", platforms: 0.4, styles: ["pit", "pit", "pillars", "pit", "arena"], shapes: 0.2, size: [28, 40], palettes: [2, 4], columns: 0.4, corridorW: [7, 9] },        // reactor: fosos de energía con pasos
+  { id: "skyline", platforms: 0.6, styles: ["plaza", "plaza", "atrium", "plaza", "arena"], shapes: 0.1, size: [32, 41], palettes: [0, 4], columns: 0.2, corridorW: [8, 10] },  // azoteas: plazas con edificios para escalar
+  { id: "nexus", platforms: 0.5, styles: ["atrium", "pit", "plaza", "halls", "ring"], shapes: 0.4, size: [26, 40], palettes: [1, 2, 3], columns: 0.7, corridorW: [6, 9] },     // nexo: de todo, mezclado
+  { id: "citadel", platforms: 0.6, styles: ["plaza", "atrium", "pit", "arena", "pit", "atrium"], shapes: 0.2, size: [30, 41], palettes: [4, 2], columns: 0.5, corridorW: [8, 10] }, // ciudadela: el asalto final
+];
+/** Forma de la planta (recortes de suelo a techo en esquinas o lados). */
+export type RoomShape = "box" | "L" | "T" | "cross" | "U";
+export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string }
+
+export const CELL = 46;
+export const DOOR_W = 5;
+
+/** PRNG pequeño y estable (mulberry32). */
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+const DIRS: [number, number][] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+
+/** Enemigos de una sala de combate según su posición en la cadena y la dificultad. */
+export function roomEnemies(r: () => number, step: number, total: number, difficulty: number): string[] {
+  const n = 5 + step + difficulty * 2 + Math.floor(r() * 3);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = r(), late = step / Math.max(1, total);
+    out.push(x < 0.2 ? "small" : x < 0.38 ? "basic" : x < 0.48 ? "drone" : x < 0.56 ? "spider" : x < 0.63 ? "roller" : x < 0.68 ? "turret" : x < 0.73 ? "gunner" : x < 0.76 ? "sniper" : x < 0.79 ? "medic" : x < 0.82 ? "glitch" : x < 0.84 ? "caster" : x < 0.89 ? "sturdy" : x < 0.93 ? "guardian" : x < 0.96 + late * 0.02 ? "large" : "elite");
+  }
+  return out;
+}
+
+export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
+  const r = rng(seed), total = Math.max(3, Math.min(10, opt.rooms));
+  // (con tema fijo se consume igual el número al azar: el resto del mapa sale idéntico para la misma semilla)
+  const pick = Math.floor(r() * RAID_THEMES.length), theme = RAID_THEMES.find((x) => x.id === opt.theme) ?? RAID_THEMES[pick];
+  // Camino principal: paseo aleatorio por la cuadrícula sin repetir celdas (preferencia por avanzar en +Z)
+  let path: [number, number][] = [];
+  for (let tries = 0; tries < 200 && path.length < total; tries++) {
+    path = [[0, 0]]; const used = new Set(["0,0"]);
+    while (path.length < total) {
+      const [x, z] = path[path.length - 1];
+      const opts = DIRS.filter(([dx, dz]) => !used.has(`${x + dx},${z + dz}`)).map((d) => ({ d, w: d[1] === 1 ? 3 : d[1] === -1 ? 0.4 : 1.4 }));
+      if (!opts.length) break;
+      let k = r() * opts.reduce((a, o) => a + o.w, 0), pick = opts[0].d;
+      for (const o of opts) { k -= o.w; if (k <= 0) { pick = o.d; break; } }
+      const c: [number, number] = [x + pick[0], z + pick[1]]; path.push(c); used.add(`${c[0]},${c[1]}`);
+    }
+  }
+  const used = new Set(path.map(([x, z]) => `${x},${z}`));
+  const rooms: RaidRoom[] = [], corridors: RaidCorridor[] = [];
+  const mk = (cell: [number, number], kind: RoomKind): RaidRoom => {
+    // (variedad: cada lado por separado, salas alargadas o anchas, de pasillo largo a nave grande)
+    const [lo, hi] = kind === "boss" ? [32, 40] : kind === "start" ? [16, 22] : kind === "loot" ? [12, 20] : theme.size;
+    const w = lo + Math.floor(r() * (hi - lo + 1)), d = lo + Math.floor(r() * (hi - lo + 1));
+    return { i: rooms.length, kind, goal: "purge", limit: 0, cx: cell[0] * CELL, cz: cell[1] * CELL, w, d, cell, covers: [], enemies: [], style: "crates", h: 6, shape: "box" };
+  };
+  path.forEach((c, i) => rooms.push(mk(c, i === 0 ? "start" : i === path.length - 1 ? "boss" : "fight")));
+  const link = (a: RaidRoom, b: RaidRoom) => corridors.push({ a: a.i, b: b.i, x0: a.cx, z0: a.cz, x1: b.cx, z1: b.cz, width: theme.corridorW[0] + Math.floor(r() * (theme.corridorW[1] - theme.corridorW[0] + 1)) });
+  for (let i = 1; i < rooms.length; i++) link(rooms[i - 1], rooms[i]);
+  // Salas laterales de botín (callejones sin salida) colgando de alguna sala de combate
+  const fights = rooms.filter((x) => x.kind === "fight");
+  for (const f of fights) {
+    if (r() > 0.35) continue;
+    const free = DIRS.map(([dx, dz]) => [f.cell[0] + dx, f.cell[1] + dz] as [number, number]).filter(([x, z]) => !used.has(`${x},${z}`));
+    if (!free.length) continue;
+    const c = free[Math.floor(r() * free.length)]; used.add(`${c[0]},${c[1]}`);
+    const lr = mk(c, "loot"); rooms.push(lr); link(f, lr);
+  }
+  // Coberturas según el estilo de cada sala, lejos de las puertas y del centro de paso
+  const STYLES: RoomStyle[] = ["crates", "pillars", "racks", "arena", "halls", "ring"];
+  for (const room of rooms) {
+    room.h = room.kind === "boss" ? 9 + Math.floor(r() * 3) : room.kind === "loot" || room.kind === "start" ? 5 : 5 + Math.floor(r() * 7) * 0.8;
+    if (room.kind === "start" || room.kind === "loot") continue;
+    room.style = room.kind === "boss" ? "pillars" : theme.styles[Math.floor(r() * theme.styles.length)]; void STYLES;
+    // Salas de recorrido (varias alturas): crecen lo que necesiten y llevan su propio montaje
+    if (VERTICAL_STYLES.includes(room.style)) { verticalRoom(room, r, doorsOf({ seed, rooms, corridors, palette: 0, theme: theme.id }, room)); continue; }
+    // Planta recortada (L, T, U o cruz): bloques de suelo a techo en las esquinas o lados, sin tapar las puertas
+    if (room.kind === "fight" && room.w >= 20 && room.d >= 20 && r() < theme.shapes) {
+      const shapes: RoomShape[] = ["L", "T", "cross", "U"]; room.shape = shapes[Math.floor(r() * shapes.length)];
+      const nw = room.w * (0.26 + r() * 0.08), nd = room.d * (0.26 + r() * 0.08), H = room.h;
+      const corner = (sx: number, sz: number) => room.covers.push({ x: room.cx + sx * (room.w - nw) / 2, z: room.cz + sz * (room.d - nd) / 2, w: nw, d: nd, h: H, kind: "notch" });
+      const pick = Math.floor(r() * 4), C: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      if (room.shape === "L") corner(...C[pick]);
+      else if (room.shape === "T") { corner(...C[pick]); corner(...C[(pick + 1) % 4]); }
+      else if (room.shape === "cross") for (const c of C) corner(...c);
+      else if ((() => { const dz = pick < 2 ? (pick % 2 ? 1 : -1) : 0, dx = pick < 2 ? 0 : (pick % 2 ? 1 : -1); const s2 = pick < 2 ? (dz > 0 ? "n" : "s") : (dx > 0 ? "e" : "w"); return doorsOf({ seed, rooms, corridors, palette: 0, theme: theme.id }, room).includes(s2 as never); })()) room.shape = "box";
+      else { const side = pick % 2 ? [1, -1] : [-1, 1]; room.covers.push(pick < 2 ? { x: room.cx, z: room.cz + side[0] * (room.d / 2 - nd / 2), w: room.w * 0.34, d: nd, h: H, kind: "notch" } : { x: room.cx + side[0] * (room.w / 2 - nw / 2), z: room.cz, w: nw, d: room.d * 0.34, h: H, kind: "notch" }); }
+      // (las esquinas recortadas nunca tapan una puerta: las puertas van en el centro de cada lado; la U deja libre su lado)
+    }
+    const doorFree = (x: number, z: number, m = 5) => !(Math.abs(x - room.cx) < DOOR_W && Math.abs(z - room.cz) > room.d / 2 - m || Math.abs(z - room.cz) < DOOR_W && Math.abs(x - room.cx) > room.w / 2 - m);
+    if (room.style === "pillars") {
+      const step = 6 + Math.floor(r() * 2);
+      for (let x = room.cx - room.w / 2 + step / 2 + 1; x < room.cx + room.w / 2 - 2; x += step) for (let z = room.cz - room.d / 2 + step / 2 + 1; z < room.cz + room.d / 2 - 2; z += step) {
+        if (Math.hypot(x - room.cx, z - room.cz) < (room.kind === "boss" ? 8 : 3) || !doorFree(x, z) || r() < 0.2) continue;
+        room.covers.push({ x, z, w: 1.2, d: 1.2, h: room.h, kind: "pillar" });
+      }
+      continue;
+    }
+    if (room.style === "racks") {
+      // Filas de servidores con huecos para pasar (y por la mitad, un pasillo)
+      for (let z = room.cz - room.d / 2 + 4; z < room.cz + room.d / 2 - 3; z += 4.5) for (let x = room.cx - room.w / 2 + 3.5; x < room.cx + room.w / 2 - 3; x += 5) {
+        if (Math.abs(x - room.cx) < 2.5 || !doorFree(x, z, 6) || r() < 0.25) continue;
+        room.covers.push({ x, z, w: 3.6, d: 0.9, h: 2.6, kind: "rack" });
+      }
+      continue;
+    }
+    if (room.style === "halls") {
+      // Galerías: muros interiores de suelo a techo, con un hueco en medio para cruzar (el eje central queda libre)
+      const alongZ = room.d >= room.w, L = alongZ ? room.d : room.w, W = alongZ ? room.w : room.d;
+      for (const s of W > 22 ? [-1, 1] : [r() < 0.5 ? -1 : 1]) {
+        const off = s * W * (0.22 + r() * 0.06), gap = 2.6 + r() * 1.2, a0 = -L / 2 + 3, a1 = L / 2 - 3;
+        for (const [p0, p1] of [[a0, -gap], [gap, a1]] as const) {
+          const len = p1 - p0, c = (p0 + p1) / 2; if (len < 2) continue;
+          room.covers.push(alongZ ? { x: room.cx + off, z: room.cz + c, w: 0.6, d: len, h: room.h, kind: "wall" } : { x: room.cx + c, z: room.cz + off, w: len, d: 0.6, h: room.h, kind: "wall" });
+        }
+      }
+    } else if (room.style === "ring") {
+      // Anillo: un gran bloque en el centro (hay que rodearlo) y columnas en las esquinas
+      const bw = room.w * (0.22 + r() * 0.1), bd = room.d * (0.22 + r() * 0.1);
+      room.covers.push({ x: room.cx, z: room.cz, w: bw, d: bd, h: room.h, kind: "wall" });
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) if (r() < 0.6) room.covers.push({ x: room.cx + sx * room.w * 0.32, z: room.cz + sz * room.d * 0.32, w: 1.2, d: 1.2, h: room.h, kind: "pillar" });
+      continue;
+    }
+    if (room.style === "arena") {
+      // Ruedo: un anillo de barreras bajas alrededor del centro con cuatro entradas, y alguna caja fuera
+      const R = Math.min(room.w, room.d) * 0.3;
+      for (const [dx, dz, w, d] of [[-1, 0, 0.6, R * 0.8], [1, 0, 0.6, R * 0.8], [0, -1, R * 0.8, 0.6], [0, 1, R * 0.8, 0.6]] as const) {
+        for (const s of [-1, 1]) room.covers.push(dx ? { x: room.cx + dx * R, z: room.cz + s * R * 0.55, w, d: d * 0.6, h: 1.15, kind: "barrier" } : { x: room.cx + s * R * 0.55, z: room.cz + dz * R, w: w * 0.6, d, h: 1.15, kind: "barrier" });
+      }
+    }
+    const n = room.style === "arena" ? 2 : room.kind === "boss" ? 6 : 3 + Math.floor(r() * 5);
+    for (let k = 0, tries = 0; k < n && tries < 60; tries++) {
+      const pillar = r() < 0.3, w = pillar ? 1.2 : 1.4 + r() * 2.6, d = pillar ? 1.2 : 1 + r() * 1.6, h = pillar ? 4 : 1.1 + r() * 0.5;
+      const x = room.cx + (r() - 0.5) * (room.w - 6), z = room.cz + (r() - 0.5) * (room.d - 6);
+      const nearDoor = Math.abs(x - room.cx) < DOOR_W && Math.abs(z - room.cz) > room.d / 2 - 5 || Math.abs(z - room.cz) < DOOR_W && Math.abs(x - room.cx) > room.w / 2 - 5;
+      const clash = room.covers.some((c) => Math.abs(c.x - x) < (c.w + w) / 2 + 1.5 && Math.abs(c.z - z) < (c.d + d) / 2 + 1.5);
+      if (nearDoor || clash || (room.style !== "halls" && Math.hypot(x - room.cx, z - room.cz) < 3)) continue;
+      room.covers.push({ x, z, w, d, h, kind: pillar ? "pillar" : "crate" }); k++;
+    }
+  }
+  // Pasarelas elevadas: a lo largo de una pared sin puerta, con escalera de escalones de 0,4 m en un extremo
+  for (const room of rooms) {
+    if ((room.kind !== "fight" && room.kind !== "boss") || VERTICAL_STYLES.includes(room.style) || room.w < 24 || room.d < 24 || r() > (theme.platforms ?? 0)) continue;
+    const doors = doorsOf({ seed, rooms, corridors, palette: 0, theme: theme.id }, room);
+    const sides = (["n", "s", "e", "w"] as const).filter((sd) => !doors.includes(sd)); if (!sides.length) continue;
+    const sd = sides[Math.floor(r() * sides.length)], alongX = sd === "n" || sd === "s", sg = sd === "n" || sd === "e" ? 1 : -1;
+    const side = alongX ? room.w : room.d, depth = 3.4, H = 2.4, steps = Math.round(H / 0.4), sl = 0.9;
+    const len = Math.min(side * (0.5 + r() * 0.2), side - 2 * ((steps - 1) * sl + 2.5)); if (len < 6) continue; // (la escalera cabe entera dentro de la sala)
+    const off = (alongX ? room.d : room.w) / 2 - depth / 2, a0 = -len / 2;
+    const P = (along: number, out: number, w: number, d: number, h: number, kind: "platform" | "step"): RaidBox => alongX ? { x: room.cx + along, z: room.cz + sg * out, w, d, h, kind } : { x: room.cx + sg * out, z: room.cz + along, w: d, d: w, h, kind };
+    // (fuera lo que estorbe en esa franja: coberturas sueltas pegadas a la pared)
+    room.covers = room.covers.filter((c) => { const along = alongX ? c.x - room.cx : c.z - room.cz, out = alongX ? (c.z - room.cz) * sg : (c.x - room.cx) * sg; return !(out > off - depth / 2 - 2.5 && Math.abs(along) < len / 2 + steps * sl + 2); });
+    // (si un recorte de la planta quedaba en esa franja, la sala vuelve a ser una caja)
+    if (!room.covers.some((c) => c.kind === "notch")) room.shape = "box";
+    room.covers.push(P(0, off, len, depth, H, "platform"));
+    for (let k = 1; k <= steps - 1; k++) room.covers.push(P(a0 - k * sl + sl / 2, off + depth / 2 - 0.8, sl, 1.6, H - k * 0.4, "step"));
+  }
+  const nFights = fights.length;
+  fights.forEach((f, k) => (f.enemies = roomEnemies(r, k, nFights, opt.difficulty)));
+  // Objetivos: la primera sala siempre «limpiar»; luego, alguna a contrarreloj
+  fights.forEach((f, k) => {
+    if (k === 0) return; const x = r();
+    if (x < 0.3) { f.goal = "timed"; f.limit = Math.round(18 + f.enemies.length * 3.2); }
+  });
+  const boss = rooms.find((x) => x.kind === "boss")!;
+  for (const f of fights) if (f.enemies.length >= 9 && r() < 0.4) f.enemies[0] = "commander";
+  boss.enemies = ["warden", ...roomEnemies(r, nFights, nFights, opt.difficulty).slice(0, 3 + opt.difficulty * 2)];
+  return { seed, rooms, corridors, palette: theme.palettes[Math.floor(r() * theme.palettes.length)], theme: theme.id };
+}
+
+/** Altura de los balcones y puentes (cara de arriba) y grueso de la losa: por debajo se pasa de pie (1,8 m < 2,8 m). */
+export const DECK_TOP = 3.2, DECK_T = 0.4, STEP_H = 0.4;
+
+/**
+ * Monta una sala de recorrido (atrium, plaza o pit) dentro de `room`: la agranda si hace falta, fija su altura y añade
+ * losas, edificios, escaleras, impulsores, foso y coberturas. Nada pisa las bocas de las puertas (franja de 9 m).
+ */
+export function verticalRoom(room: RaidRoom, r: () => number, doors: ("n" | "s" | "e" | "w")[]) {
+  const min = room.style === "plaza" ? 32 : 28;
+  room.w = Math.max(room.w, min); room.d = Math.max(room.d, min); room.shape = "box";
+  room.h = room.style === "plaza" ? 11 : 8;
+  const { cx, cz, w, d } = room, C = room.covers;
+  // Bocas de las puertas: rectángulo de 11 m de ancho y 9 m hacia dentro desde cada puerta
+  const lanes = doors.map((s) => s === "n" ? [cx, cz + d / 2 - 4.5, 11, 9] : s === "s" ? [cx, cz - d / 2 + 4.5, 11, 9] : s === "e" ? [cx + w / 2 - 4.5, cz, 9, 11] : [cx - w / 2 + 4.5, cz, 9, 11]);
+  const hits = (x: number, z: number, bw: number, bd: number, m = 0) => lanes.some(([lx, lz, lw, ld]) => Math.abs(x - lx) < (bw + lw) / 2 + m && Math.abs(z - lz) < (bd + ld) / 2 + m);
+  const clash = (x: number, z: number, bw: number, bd: number, m = 1.5) => C.some((c) => c.kind !== "deck" && c.kind !== "hazard" && Math.abs(c.x - x) < (c.w + bw) / 2 + m && Math.abs(c.z - z) < (c.d + bd) / 2 + m);
+  const pad = (x: number, z: number, ax: number, az: number) => C.push({ x, z, w: 1.8, d: 1.8, h: 0.08, kind: "pad", aim: [ax, az] });
+  // Coberturas sueltas en el suelo (cajas y barreras bajas), fuera de las bocas y de lo ya puesto
+  const floorCover = (n: number, keepOut?: (x: number, z: number) => boolean) => {
+    for (let k = 0, t = 0; k < n && t < 80; t++) {
+      const barrier = r() < 0.4, bw = barrier ? 2.4 + r() * 1.6 : 1.3 + r() * 1.6, bd = barrier ? 0.6 : 1 + r() * 1.2, h = barrier ? 1.15 : 1.1 + r() * 0.5;
+      const [ww, dd] = r() < 0.5 ? [bw, bd] : [bd, bw];
+      const x = cx + (r() - 0.5) * (w - 6), z = cz + (r() - 0.5) * (d - 6);
+      if (hits(x, z, ww, dd) || clash(x, z, ww, dd) || keepOut?.(x, z)) continue;
+      C.push({ x, z, w: ww, d: dd, h, kind: barrier ? "barrier" : "crate" }); k++;
+    }
+  };
+  // Balcón pegado a la pared `side` (losa a DECK_TOP); con escalera en un extremo o impulsor delante
+  const balcony = (side: "n" | "s" | "e" | "w", access: "stairs" | "pad", len0 = 1) => {
+    const alongX = side === "n" || side === "s", sg = side === "n" || side === "e" ? 1 : -1, L = (alongX ? w : d) * len0, D = 4;
+    const off = (alongX ? d : w) / 2 - D / 2, steps = Math.round((DECK_TOP - DECK_T) / STEP_H), sl = 0.9, run = steps * sl;
+    const a = -L / 2 + 1, b = L / 2 - 1 - (access === "stairs" ? run + 0.4 : 0);
+    const P = (along: number, out: number, la: number, lo: number, h: number, kind: RaidBox["kind"], y?: number): RaidBox => alongX ? { x: cx + along, z: cz + sg * out, w: la, d: lo, h, kind, y } : { x: cx + sg * out, z: cz + along, w: lo, d: la, h, kind, y };
+    C.push(P((a + b) / 2, off, b - a, D, DECK_T, "deck", DECK_TOP - DECK_T));
+    if (access === "stairs") for (let k = steps; k >= 1; k--) C.push(P(b + (steps - k) * sl + sl / 2, off + D / 2 - 0.9, sl, 1.8, k * STEP_H, "step"));
+    else { const along = (a + b) / 2 + (r() - 0.5) * (b - a) * 0.4, [px, pz] = alongX ? [cx + along, cz + sg * (off - D / 2 - 2.2)] : [cx + sg * (off - D / 2 - 2.2), cz + along]; pad(px, pz, alongX ? 0 : sg, alongX ? sg : 0); }
+    // Parapetos en el borde del balcón (cobertura arriba)
+    for (const t of [-0.25, 0.25]) C.push(P((a + b) / 2 + t * (b - a), off - D / 2 + 0.35, 2.4, 0.5, 1.0, "barrier", DECK_TOP));
+    return { alongX, sg, off, D, a, b };
+  };
+  if (room.style === "atrium") {
+    // Dos balcones enfrentados y un puente entre ellos (por debajo se pasa); escalera a uno e impulsor al otro
+    const alongX = r() < 0.5, [s1, s2] = alongX ? (["n", "s"] as const) : (["e", "w"] as const);
+    const up = r() < 0.5, A = balcony(up ? s1 : s2, "stairs"), B = balcony(up ? s2 : s1, "pad"); void B;
+    const L = alongX ? w : d, at = (r() - 0.5) * L * 0.3, span = 2 * (A.off - A.D / 2) + 0.2;
+    C.push(alongX ? { x: cx + at, z: cz, w: 3, d: span, h: DECK_T, kind: "deck", y: DECK_TOP - DECK_T } : { x: cx, z: cz + at, w: span, d: 3, h: DECK_T, kind: "deck", y: DECK_TOP - DECK_T });
+    // (pilares bajo el puente y un parapeto en el centro: cobertura arriba y abajo)
+    for (const s of [-1, 1]) { const o = s * (A.off - A.D / 2 - 3.5); C.push(alongX ? { x: cx + at, z: cz + o, w: 1.2, d: 1.2, h: DECK_TOP - DECK_T, kind: "pillar" } : { x: cx + o, z: cz + at, w: 1.2, d: 1.2, h: DECK_TOP - DECK_T, kind: "pillar" }); }
+    C.push(alongX ? { x: cx + at + 1.1, z: cz, w: 0.5, d: 2.4, h: 1, kind: "barrier", y: DECK_TOP } : { x: cx, z: cz + at + 1.1, w: 2.4, d: 0.5, h: 1, kind: "barrier", y: DECK_TOP });
+    floorCover(4 + Math.floor(r() * 3));
+  } else if (room.style === "plaza") {
+    // Edificios bajos (azoteas a 2,8 o 3,6 m): escalera hacia el centro de la sala o impulsor delante de la fachada
+    const nB = 3 + Math.floor(r() * 3);
+    for (let k = 0, t = 0; k < nB && t < 60; t++) {
+      const bw = 5 + r() * 3, bd = 5 + r() * 3, bh = r() < 0.5 ? 2.8 : 3.6, n = Math.round(bh / STEP_H);
+      const x = cx + (r() - 0.5) * (w - bw - 6), z = cz + (r() - 0.5) * (d - bd - 6);
+      // fachada hacia el centro: por ahí se sube
+      const toX = Math.abs(cx - x) > Math.abs(cz - z), sx = toX ? Math.sign(cx - x) || 1 : 0, sz = toX ? 0 : Math.sign(cz - z) || 1;
+      const run = (n - 1) * 0.8, stairs = r() < 0.6;
+      const fx = x + sx * (bw / 2 + (stairs ? run / 2 : 1.6)), fz = z + sz * (bd / 2 + (stairs ? run / 2 : 1.6)), fw = toX ? (stairs ? run : 3.2) : 2.4, fd = toX ? 2.4 : (stairs ? run : 3.2);
+      if (Math.hypot(x - cx, z - cz) < 6 || hits(x, z, bw, bd, 1) || hits(fx, fz, fw, fd) || clash(x, z, bw, bd, 2.5) || clash(fx, fz, fw, fd, 1)) continue;
+      C.push({ x, z, w: bw, d: bd, h: bh, kind: "block" });
+      if (stairs) for (let j = 1; j < n; j++) { const dist = (n - j - 0.5) * 0.8; C.push({ x: x + sx * (bw / 2 + dist), z: z + sz * (bd / 2 + dist), w: toX ? 0.8 : 1.8, d: toX ? 1.8 : 0.8, h: j * STEP_H, kind: "step" }); }
+      else pad(x + sx * (bw / 2 + 2), z + sz * (bd / 2 + 2), -sx, -sz);
+      // parapetos en los dos bordes laterales de la azotea
+      for (const s of [-1, 1]) C.push(toX ? { x, z: z + s * (bd / 2 - 0.3), w: bw * 0.6, d: 0.5, h: 0.95, kind: "barrier", y: bh } : { x: x + s * (bw / 2 - 0.3), z, w: 0.5, d: bd * 0.6, h: 0.95, kind: "barrier", y: bh });
+      k++;
+    }
+    // Un balcón alto en una pared sin puerta (si hay), con impulsor: la posición de tirador
+    const free = (["n", "s", "e", "w"] as const).filter((sd) => !doors.includes(sd));
+    if (free.length && r() < 0.7) { const sd = free[Math.floor(r() * free.length)], alongX = sd === "n" || sd === "s", sg = sd === "n" || sd === "e" ? 1 : -1, off = (alongX ? d : w) / 2 - 2; if (!clash(alongX ? cx : cx + sg * off, alongX ? cz + sg * off : cz, alongX ? w * 0.5 : 8, alongX ? 8 : d * 0.5, 0)) balcony(sd, "pad", 0.5); }
+    floorCover(5 + Math.floor(r() * 3));
+  } else {
+    // Foso: el suelo del centro quema; un puente con isla en medio lo cruza y, de través, pasos para saltar
+    const hw = w * 0.3, hd = d * 0.3, alongZ = doors.includes("n") || doors.includes("s") ? true : doors.length ? false : r() < 0.5;
+    C.push({ x: cx, z: cz, w: hw * 2, d: hd * 2, h: 0.04, kind: "hazard" });
+    const BH = 3 * STEP_H, half = (alongZ ? hd : hw) + 1;
+    C.push(alongZ ? { x: cx, z: cz, w: 2.6, d: half * 2, h: BH, kind: "block" } : { x: cx, z: cz, w: half * 2, d: 2.6, h: BH, kind: "block" });
+    for (const s of [-1, 1]) for (let j = 1; j <= 2; j++) { const u = s * (half + (3 - j - 0.5) * 0.8); C.push(alongZ ? { x: cx, z: cz + u, w: 2.6, d: 0.8, h: j * STEP_H, kind: "step" } : { x: cx + u, z: cz, w: 0.8, d: 2.6, h: j * STEP_H, kind: "step" }); }
+    C.push({ x: cx, z: cz, w: 5.5, d: 5.5, h: BH, kind: "block" });
+    for (const s of [-1, 1]) C.push(alongZ ? { x: cx + s * 2.2, z: cz, w: 0.5, d: 2.6, h: 1, kind: "barrier", y: BH } : { x: cx, z: cz + s * 2.2, w: 2.6, d: 0.5, h: 1, kind: "barrier", y: BH });
+    // pasos (de 0,4 m; el último, junto a la isla, de 0,8 m): hay que saltar entre ellos
+    const hc = alongZ ? hw : hd;
+    for (const s of [-1, 1]) for (let p = 2.75 + 1.2 + 0.75, j = 0; p + 0.75 < hc + 0.6; p += 2.6, j++) { const h = j === 0 ? 2 * STEP_H : STEP_H; C.push(alongZ ? { x: cx + s * p, z: cz, w: 1.5, d: 1.5, h, kind: "step" } : { x: cx, z: cz + s * p, w: 1.5, d: 1.5, h, kind: "step" }); }
+    // Un balcón con impulsor en una pared sin puerta: se dispara desde arriba al foso
+    const free = (["n", "s", "e", "w"] as const).filter((sd) => !doors.includes(sd));
+    if (free.length) balcony(free[Math.floor(r() * free.length)], r() < 0.5 ? "pad" : "stairs", 0.55);
+    floorCover(4 + Math.floor(r() * 3), (x, z) => Math.abs(x - cx) < hw + 1 && Math.abs(z - cz) < hd + 1);
+  }
+}
+
+/** Ancho de la puerta del lado `side` de una sala: el de su pasillo (bocas anchas en los temas grandes), mínimo DOOR_W. */
+export function doorWidth(map: RaidMap, room: RaidRoom, side: "n" | "s" | "e" | "w"): number {
+  for (const c of map.corridors) {
+    if (c.a !== room.i && c.b !== room.i) continue;
+    const o = map.rooms[c.a === room.i ? c.b : c.a], dx = o.cell[0] - room.cell[0], dz = o.cell[1] - room.cell[1];
+    if ((dz > 0 ? "n" : dz < 0 ? "s" : dx > 0 ? "e" : "w") === side) return Math.max(DOOR_W, c.width);
+  }
+  return DOOR_W;
+}
+
+/** Lados de una sala por los que entra un pasillo ("n" = +Z, "s" = −Z, "e" = +X, "w" = −X). */
+export function doorsOf(map: RaidMap, room: RaidRoom): ("n" | "s" | "e" | "w")[] {
+  const out: ("n" | "s" | "e" | "w")[] = [];
+  for (const c of map.corridors) {
+    if (c.a !== room.i && c.b !== room.i) continue;
+    const o = map.rooms[c.a === room.i ? c.b : c.a], dx = o.cell[0] - room.cell[0], dz = o.cell[1] - room.cell[1];
+    out.push(dz > 0 ? "n" : dz < 0 ? "s" : dx > 0 ? "e" : "w");
+  }
+  return out;
+}
