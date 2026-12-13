@@ -55,4 +55,32 @@ describe("galería de tiro", () => {
     expect(r.prize(4000)).toBe(GALLERY.prizeBase + 50);
     r.score = 1e6; expect(r.prize(0)).toBe(GALLERY.prizeCap);
   });
+
+  it("bonifica la ronda perfecta (sin escapados ni rehenes) una sola vez", () => {
+    const r = new GalleryRound(42);
+    for (let i = 0; i < 60 * 70 && !r.done; i++) {
+      const ev = r.update(1 / 60);
+      for (const s of ev.raise) if (s.kind !== "hostage") while (r.isUp(s.id)) { const h = r.hit(s.id, true); if (!h || h.down) break; }
+    }
+    expect(r.done).toBe(true);
+    const before = r.score;
+    const b = r.finalize();
+    expect(b.map((x) => x.key)).toEqual(["gl.b.perfect", "gl.b.noHostage"]);
+    expect(r.score).toBe(before + GALLERY.bonusPerfect + GALLERY.bonusNoHostage);
+    // (idempotente: main puede llamarlo dos veces sin pagar dos veces)
+    expect(r.finalize()).toBe(b);
+    expect(r.score).toBe(before + GALLERY.bonusPerfect + GALLERY.bonusNoHostage);
+  });
+
+  it("con algún escapado da la bonificación de puntería pero no la perfecta", () => {
+    const r = new GalleryRound(7);
+    for (let i = 0; i < 60 * 70 && !r.done; i++) {
+      const ev = r.update(1 / 60);
+      for (const s of ev.raise) if (s.kind !== "hostage" && r.missed === 0 && r.hits < 55) while (r.isUp(s.id)) { const h = r.hit(s.id, true); if (!h || h.down) break; }
+    }
+    const keys = r.finalize().map((x) => x.key);
+    expect(keys).not.toContain("gl.b.perfect");
+    expect(r.missed).toBeGreaterThan(0);
+    if (r.hits / (r.hits + r.missed) >= GALLERY.accuracyGood) expect(keys).toContain("gl.b.accuracy");
+  });
 });
