@@ -6,6 +6,7 @@ import { dataPanel, hexFloor } from "./simtex";
 import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import type { DecoRole } from "./roomsets";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
 import type { Objective } from "./campaign";
@@ -367,6 +368,12 @@ export class Raid {
     const hazardMat = new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: hazCol, emissiveIntensity: 0.9, map: hazardTex(), emissiveMap: hazardTex(), roughness: 0.4 });
     const warnMat = new THREE.MeshStandardMaterial({ color: 0x2a2208, emissive: 0xffc83a, emissiveIntensity: 0.8 });
     const ledA = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x3aff8a, emissiveIntensity: 1.2 }), ledB = new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: pal.accent, emissiveIntensity: 1.2 });
+    // Acento propio de cada sala temática (roomsets.ts): materiales emisivos, sin luces nuevas.
+    const setAccent = new Map<number, THREE.MeshStandardMaterial>();
+    const accentFor = (c: number) => { let m = setAccent.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 }); setAccent.set(c, m); } return m; };
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.26, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, emissive: 0x1a4a20, emissiveIntensity: 0.5, roughness: 0.8 });
+    const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
     const O = RAID_ORIGIN, g = this.group;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
@@ -487,6 +494,22 @@ export class Raid {
         } else if (c.kind === "barrier") {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
+      }
+      // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
+      if (room.deco?.length) {
+        const roomAccent = accentFor(room.accent ?? pal.accent);
+        const dmat: Record<DecoRole, THREE.Material> = { metal: coverMat, dark: rackMat, pipe: pipeMat, glass: glassMat, accent: roomAccent, screen: screenMat, glow: panel, green: greenMat, warm: warmMat };
+        for (const s of room.deco) {
+          let m: THREE.Mesh;
+          if (s.shape === "plane") m = new THREE.Mesh(new THREE.PlaneGeometry(s.w ?? 1, s.d ?? 1), dmat[s.role]);
+          else if (s.shape === "cyl") m = new THREE.Mesh(new THREE.CylinderGeometry(s.r ?? 0.2, s.r ?? 0.2, s.h ?? 1, 12), dmat[s.role]);
+          else if (s.shape === "torus") m = new THREE.Mesh(new THREE.TorusGeometry(s.r ?? 0.5, s.r2 ?? 0.08, 6, 22), dmat[s.role]);
+          else m = new THREE.Mesh(new THREE.BoxGeometry(s.w ?? 1, s.h ?? 1, s.d ?? 1), dmat[s.role]);
+          if (s.shape === "plane" && !s.rot) m.rotation.x = -Math.PI / 2;
+          if (s.rot) m.rotation.set(s.rot[0], s.rot[1], s.rot[2]);
+          m.position.set(O.x + s.x, s.y, O.z + s.z); m.receiveShadow = true; m.userData.noBlock = true;
+          g.add(m); this.hooks.shootables.push(m);
+        }
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);

@@ -34,7 +34,7 @@ import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_G
 import { StreakTracker } from "./streaks";
 import { WaveObjective } from "./waveobjectives";
 import { DefenseFx, type Pad } from "./defensefx";
-import { rng as seedRng, roomEnemies } from "./raidgen";
+import { rng as seedRng, roomEnemies, type RoomStyle } from "./raidgen";
 import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
@@ -1772,7 +1772,9 @@ async function boot() {
       session.event("inicio", { modo: "incursion" });
       beginRun("raid");
       mobs.mod = null; php.noRegen = false;
-      const at = raid.start((Math.random() * 2 ** 31) | 0, raidOpt);
+      // (?sala=trial fuerza una sala temática concreta: capturas y pruebas manuales)
+      const forced = new URLSearchParams(location.search).get("sala");
+      const at = raid.start((Math.random() * 2 ** 31) | 0, forced ? { ...raidOpt, forceStyle: forced as RoomStyle } : raidOpt);
       creditsHud();
       mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
