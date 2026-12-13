@@ -22,7 +22,7 @@ export const KIT_BOX: Record<KitPiece, [number, number, number, number, number, 
 export interface KitPlacement { piece: KitPiece; pos: [number, number, number]; rotY: number; scaleZ?: number; collide?: boolean }
 
 /** Medidas del hall de `buildRange` (si cambian allí, cambian aquí). Puertas: [desde, hasta] sobre la pared. */
-export const HALL = { W: 48, BACK: 28, H: 7.5, doorLeft: [20, 24], doorRight: [16, 20], doorBack: [-2, 2] } as const;
+export const HALL = { W: 48, BACK: 28, H: 7.5, doorRight: [16, 20], doorBack: [-2, 2] } as const;
 
 const inDoor = (a: number, b: number, d: readonly [number, number]) => a < d[1] - 1e-6 && b > d[0] + 1e-6;
 
@@ -39,7 +39,7 @@ export function hallKitLayout(): KitPlacement[] {
   const back = -0.12;
   // Laterales (módulos de 4 m a lo largo de z), saltando el de la puerta
   for (let z = 2; z < BACK; z += 4) {
-    if (!inDoor(z - 2, z + 2, HALL.doorLeft)) out.push({ piece: wall(busyL, z), pos: [-X + back, 0, z], rotY: 0, collide: true });
+    out.push({ piece: wall(busyL, z), pos: [-X + back, 0, z], rotY: 0, collide: true });
     if (!inDoor(z - 2, z + 2, HALL.doorRight)) out.push({ piece: wall(busyR, z), pos: [X - back, 0, z], rotY: Math.PI, collide: true });
   }
   // Fondo (z = BACK, puerta de 4 m al campo de tiro en el centro) y frente (z = 0, cerrado)
@@ -49,11 +49,12 @@ export function hallKitLayout(): KitPlacement[] {
   }
   // Medios módulos (2 m) a los lados de la puerta del fondo
   for (const s of [-1, 1]) out.push({ piece: "pared_modulo", pos: [s * 3, 0, BACK - back], rotY: Math.PI / 2, scaleZ: 0.5, collide: true });
-  // Pilares: esquinas y cada 8 m, fuera de los huecos de puerta, apoyados en la cara de los paneles
+  // Pilares: esquinas y cada 8 m, fuera de los huecos de puerta y de los puestos (punto 34: ninguno delante de un
+  // cartel o una interacción; la pared izquierda es la armería y la frontal, el almacén), apoyados en la cara de los paneles
   const pin = 0.50;
   for (const [x, z] of [[-X + pin, pin], [X - pin, pin], [-X + pin, BACK - pin], [X - pin, BACK - pin],
-    [-X + pin, 8], [-X + pin, 16], [X - pin, 8], [X - pin, 24],
-    [-16, pin], [-8, pin], [8, pin], [16, pin], [-16, BACK - pin], [-8, BACK - pin], [8, BACK - pin], [16, BACK - pin]] as const) {
+    [-X + pin, 9.5], [-X + pin, 22], [X - pin, 10], [X - pin, 24],
+    [-13, pin], [-6, pin], [5, pin], [13, pin], [-16, BACK - pin], [-8, BACK - pin], [8, BACK - pin], [16, BACK - pin]] as const) {
     out.push({ piece: "pilar_hangar", pos: [x, 0, z], rotY: 0, collide: true });
   }
   // Vigas del techo sobre las antiguas (z = 24, 16, 8), de pared a pared
