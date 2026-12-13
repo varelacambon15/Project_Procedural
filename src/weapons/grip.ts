@@ -73,14 +73,17 @@ export function gripTraits(spec: Pick<WeaponSpec, "type" | "layout" | "tweaks" |
   const pistolLen = d ? d.slide.len + (d.barrel.ext ?? 0) : 0;
   const parts = spec.parts ?? [];
   const vgrip = (!!(d?.frame.vgrip && d.frame.vgrip !== "none") && pistolLen >= 0.17) || !!tw?.device?.id?.includes("foregrip")
-    || parts.some((p) => p.role === "device" && /foregrip/.test(p.from)) || !!tw?.long?.extras?.vgrip
-    || parts.some((p) => (p.role === "front" || p.role === "body") && KIT39_VGRIP.has(p.from));
+    || parts.some((p) => p.role === "device" && /foregrip/.test(p.from)) || parts.some((p) => (p.role === "front" || p.role === "body") && KIT39_VGRIP.has(p.from));
   const stock = !!tw?.pstock && !tw.nostock;
   const front = !!tw?.pfront || !!d?.barrel.guard;
   const frontMag = d?.mag.kind === "front";
   const heavyCal = d?.cyl?.cal === "heavy" || d?.cyl?.cal === "magnum";
   const lightCal = d?.cyl?.cal === "light";
-  return { vgrip, stock, front, frontMag, heavyCal, lightCal, pump: spec.fireMode === "pump" };
+  // Armas largas por código: el interruptor de extras puede quedar encendido cuando un ajuste cambia el guardamanos a
+  // bomba, funda o ninguno (ahí no se dibuja la empuñadura vertical). Sin malla no hay agarre: no se ofrece ese perfil.
+  const long = tw?.long;
+  const longVgrip = !!long?.extras.vgrip && long.fore.kind !== "none" && long.fore.kind !== "pump" && long.fore.kind !== "jacket" && Math.min(long.fore.len, long.barrel.len) > 0.09;
+  return { vgrip: vgrip || longVgrip, stock, front, frontMag, heavyCal, lightCal, pump: spec.fireMode === "pump" };
 }
 
 /** Variantes de agarre compatibles con las piezas y accesorios del arma (la primera es la preferida). */

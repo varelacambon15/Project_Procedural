@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { WeaponAssembler } from "../src/weapons/assembler";
-import { gripChoices, sampleSupportSegment, supportParameter } from "../src/weapons/grip";
+import { gripChoices, gripTraits, sampleSupportSegment, supportParameter } from "../src/weapons/grip";
 import type { Manifest, WeaponType } from "../src/weapons/types";
 import type { Support } from "../src/weapons/grip";
 
@@ -53,7 +53,7 @@ describe("mano de apoyo (encargo 30)", () => {
 
   it("300 armas de cada clase: los anclajes de la mano de apoyo existen y son finitos", async () => {
     const asm = new WeaponAssembler(gen, "./weapons/");
-    let bad = 0, assembled = 0, failed = 0, missing = 0;
+    let bad = 0, assembled = 0, failed = 0, missing = 0, frameMissing = 0;
     for (const type of CLASSES) {
       for (let s = 0; s < 300; s++) {
         const w = gen.generate(s * 11 + 1, type);
@@ -70,6 +70,9 @@ describe("mano de apoyo (encargo 30)", () => {
         // En armas largas y cortas con culata el anclaje del perfil de agarre siempre existe: si la pieza no lo da, se
         // usa el guardamanos (nunca la empuñadura, que dejaba la mano izquierda encima de la derecha)
         const twoHanded = w.type !== "pistol" && w.type !== "revolver" || w.hold?.stance !== "hip";
+        // El anclaje `frame` (perfil de las pistolas con culata) se lee del armazón, el cajón o el cuerpo: en armas por
+        // código y del kit faltaba (el cuerpo llega como `receiver`) y acababa copiando el guardamanos.
+        if (twoHanded && (!h.anchors.frame || !fin(h.anchors.frame))) frameMissing++;
         if (twoHanded) {
           for (const sup of [w.hold?.hip, w.hold?.ads]) {
             if (!sup || sup === "none" || sup === "custom") continue;
@@ -82,7 +85,32 @@ describe("mano de apoyo (encargo 30)", () => {
     expect(failed).toBeLessThan(CLASSES.length * 20);
     expect(bad).toBe(0);
     expect(missing).toBe(0);
+    expect(frameMissing).toBe(0);
   }, 900000);
+
+  it("empuñadura vertical delantera (por código): el anclaje cae en ella, no en el guardamanos", async () => {
+    const asm = new WeaponAssembler(gen, "./weapons/");
+    let n = 0;
+    for (const type of ["shotgun", "lmg", "bullpup"] as WeaponType[]) {
+      let found = 0;
+      for (let s = 0; s < 300 && found < 2; s++) {
+        const w = gen.generate(s * 19 + 3, type);
+        // (solo las de código: en las del kit la empuñadura vertical va fundida en el guardamanos y no se puede aislar)
+        if (w.layout !== "proc-long" || !gripTraits(w).vgrip) continue;
+        const a = await asm.assemble(w);
+        const v = a.handles.anchors.vgrip, f = a.handles.anchors.front;
+        expect(v, `${type} semilla ${s}`).toBeTruthy();
+        expect(fin(v), `${type} semilla ${s}`).toBe(true);
+        // (distinta del guardamanos: antes el anclaje ausente copiaba `front` y la mano no agarraba la empuñadura)
+        if (f) expect(v!.distanceTo(f), `${type} semilla ${s}`).toBeGreaterThan(0.004);
+        expect(v!.x - a.handles.grip.x, `${type} semilla ${s}`).toBeGreaterThan(0.05);
+        expect(v!.y, `${type} semilla ${s}`).toBeLessThan(a.muzzle.y);
+        found++; n++;
+      }
+      expect(found, type).toBeGreaterThan(0);
+    }
+    expect(n).toBeGreaterThan(2);
+  }, 600000);
 });
 
 describe("segmento de apoyo por geometría (encargo 88)", () => {

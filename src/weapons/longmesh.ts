@@ -88,7 +88,10 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       case "cheek": G("stock").add(loft(p, M.furn === "procwood" ? "procwood" : "proctape", 0.8, 0.3, 2, 10)); break;
       case "grip": {
         const g = G("grip"); const xs = p.poly.map((q) => q[0]), ys = p.poly.map((q) => q[1]);
-        if (Math.max(...ys) < -0.03 && Math.min(...xs) > f.x1) {
+        // (anclajes: la delantera se separa por su X, delante del cajón; el umbral de Y que había aquí la dejaba dentro
+        //  del grupo de la empuñadura trasera en las que cuelgan menos de 3 cm —sus dos cajas se fundían en una y el
+        //  anclaje `vgrip` acababa copiando el guardamanos—)
+        if (Math.min(...xs) > f.x1) {
           // Empuñadura vertical delantera (rol "device": las manos la distinguen de la empuñadura)
           G("device").add(loft(p, "proctape", 0.8, 0.8, 3, 10, { origin: [(xs[0] + xs[1]) / 2, ys[0]], angle: -Math.PI / 2 }));
         } else {

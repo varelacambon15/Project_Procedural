@@ -1170,7 +1170,9 @@ export class WeaponAssembler {
     const fb = fp ? boxOf(fp.object) : null;
     // Piezas del cuerpo, el armazón, el agarre delantero y la corredera de bombeo (también para los anclajes)
     const dev = part("device"), db = dev ? boxOf(dev.object) : null;
-    const fr = part("frame") ?? part("body"), frb = fr ? boxOf(fr.object) : null;
+    // (anclajes: las armas por código traen el cuerpo como `receiver`, no como `body`; sin él, el anclaje `frame` de las
+    //  pistolas con culata del kit y de todas las armas largas salía nulo y copiaba el guardamanos)
+    const fr = part("frame") ?? part("receiver") ?? part("body"), frb = fr ? boxOf(fr.object) : null;
     const pump = part("pump"), pb = pump ? boxOf(pump.object) : null;
     const front = part("front"), fb2 = front ? boxOf(front.object) : null;
     let support = handgun
