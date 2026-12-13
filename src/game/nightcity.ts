@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { decal } from "./world";
 import { roughnessTexture } from "../weapons/textures";
+import { settings } from "./settings";
 
 export interface NightCity {
   group: THREE.Group;
@@ -354,8 +355,8 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
     group: g, wallMap, floorMap, spots, keyLights,
     update(dt: number) {
       t += dt;
-      // Rótulos: casi siempre fijos; de vez en cuando uno titila un instante
-      for (const f of flickers) { f.ph += dt * f.rate; f.m.opacity = Math.sin(f.ph * 3.1) > 0.985 ? 0.25 + Math.random() * 0.5 : 1; }
+      // Rótulos: casi siempre fijos; de vez en cuando uno titila un instante (nunca por debajo de 0.6)
+      for (const f of flickers) { f.ph += dt * f.rate; f.m.opacity = !settings.reduceFlash && Math.sin(f.ph * 3.1) > 0.985 ? 0.6 : 1; }
       stars.material.opacity = 0.7 + 0.1 * Math.sin(t * 0.5);
       rainT += dt; if (rainT > 0.06) { drawRain(rainT); rainT = 0; }
       beams.forEach((b, i) => { b.opacity = 0.45 + 0.12 * Math.sin(t * 1.3 + i * 2); });

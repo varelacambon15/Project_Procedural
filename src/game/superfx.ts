@@ -7,6 +7,7 @@ import type { HandPose } from "./arms";
 import { SUPERS, sampleHand, track, type SuperId } from "./supers";
 import { falloff } from "./grenades";
 import { buildSentryFallback, loadSentryModel, preloadSentryModel, sentryModelNow } from "./sentrymodel";
+import { settings } from "./settings";
 
 export interface SuperHooks {
   dummies(): Dummy[];
@@ -39,7 +40,7 @@ interface SentryState {
   antenna: THREE.Object3D | null; legs: THREE.Object3D | null; legsBase: number;
 }
 
-const add = (color: number, side: THREE.Side = THREE.FrontSide) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side });
+const add = (color: number, side: THREE.Side = THREE.FrontSide) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side });
 const ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), sphereGeo = new THREE.SphereGeometry(1, 20, 14), boltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
 const discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), missileGeo = new THREE.SphereGeometry(0.12, 8, 6);
 const shardGeo = new THREE.OctahedronGeometry(0.09, 0);
@@ -179,7 +180,9 @@ export class SuperFx {
       else if (v.kind === "spin") { v.mesh.rotation.y += dt * 5; v.mesh.scale.setScalar(v.r * (0.85 + 0.15 * Math.sin(v.t * 9))); }
       else if (v.kind === "beam") v.mesh.scale.x = v.mesh.scale.z = v.r * (1 - k * 0.7);
       const fade = v.kind === "mark" || v.kind === "spin" ? Math.min(1, (1 - k) * 5) : 1 - k;
-      (v.mesh.material as THREE.MeshBasicMaterial).opacity = (v.mesh.userData.op ?? 0.8) * fade * (v.kind === "bolt" ? (Math.random() > 0.3 ? 1 : 0.4) : 1);
+      // Opacidad aditiva con tope y sin parpadeo aleatorio por fotograma
+      const cap = settings.reduceFlash ? 0.35 : 0.5;
+      (v.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(cap, (v.mesh.userData.op ?? 0.5) * fade);
       if (k >= 1) { this.scene.remove(v.mesh); (v.mesh.material as THREE.Material).dispose(); this.vfx.splice(this.vfx.indexOf(v), 1); }
     }
   }

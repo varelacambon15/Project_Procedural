@@ -12,7 +12,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
-import { setSetting, type Quality } from "./settings";
+import { setSetting, settings, type Quality } from "./settings";
 
 // ---------- Lógica pura (con tests) ----------
 /** Qué entra en la cadena según el nivel de calidad. */
@@ -30,10 +30,10 @@ export function postPlan(q: Quality): PostPlan {
   return { chain: false, bloomScale: 0, vignette: false, grain: false, aberration: false, fxaa: false };
 }
 /** Tope de la aberración cromática (desplazamiento en UV hacia la esquina). */
-export const ABER_MAX = 0.012;
+export const ABER_MAX = 0.005;
 /** Impulso de aberración al recibir `dmg` de daño: se acumula con tope. */
 export function hitAberration(prev: number, dmg: number): number {
-  return Math.min(ABER_MAX, Math.max(prev, 0) + 0.005 + Math.min(Math.max(dmg, 0), 60) * 0.00008);
+  return Math.min(ABER_MAX, Math.max(prev, 0) + 0.002 + Math.min(Math.max(dmg, 0), 60) * 0.00005);
 }
 /** Caída exponencial de un impulso hacia 0 (τ = constante de tiempo en segundos). */
 export function decayAberration(v: number, dt: number, tau = 0.12): number {
@@ -57,7 +57,7 @@ const FinishShader = {
     tDiffuse: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
     uVignette: { value: 0.26 },
-    uGrain: { value: 0.03 },
+    uGrain: { value: 0.01 },
     uAber: { value: 0 },
   },
   vertexShader: /* glsl */`
@@ -93,6 +93,7 @@ export class Post {
   private plan: PostPlan;
   /** La cadena falló: se queda en Bajo el resto de la partida. */ private fallen = false;
   private aber = 0;
+  private lastHit = -9;
   private time = 0;
   private bloomOn = true;
   private bloomStrength = 0.3;
@@ -143,7 +144,11 @@ export class Post {
   private sync() {
     if (this.bloom) { this.bloom.scale = this.plan.bloomScale; this.bloom.enabled = this.plan.chain && this.bloomOn && this.plan.bloomScale > 0; this.bloom.strength = this.bloomStrength; }
     if (this.fxaa) this.fxaa.enabled = this.plan.fxaa;
-    if (this.finish) this.finish.enabled = this.plan.chain && (this.plan.vignette || this.plan.grain || this.plan.aberration);
+    if (this.finish) {
+      this.finish.enabled = this.plan.chain && (this.plan.vignette || this.plan.grain || this.plan.aberration);
+      // Grano muy tenue; con «Reducir destellos», estático (sin variación por fotograma)
+      this.finish.uniforms.uGrain.value = settings.reduceFlash ? 0 : 0.01;
+    }
   }
 
   /** Cambia el nivel de calidad (Bajo no usa cadena). */
@@ -170,8 +175,14 @@ export class Post {
     this.bloomOn = on; this.bloomStrength = strength;
     if (this.bloom) { this.bloom.strength = strength; this.bloom.enabled = this.plan.chain && on && this.plan.bloomScale > 0; }
   }
-  /** Al recibir daño: la aberración cromática sube un momento y se deshace sola. */
-  hit(dmg: number) { if (this.plan.aberration) this.aber = hitAberration(this.aber, dmg); }
+  /** Al recibir daño: la aberración cromática sube un momento y se deshace sola (nunca dos veces en 150 ms;
+   *  con «Reducir destellos» no se dispara). */
+  hit(dmg: number) {
+    if (settings.reduceFlash || !this.plan.aberration) return;
+    if (this.time - this.lastHit < 0.15) return;
+    this.lastHit = this.time;
+    this.aber = hitAberration(this.aber, dmg);
+  }
   /** Tamaño de la ventana (la escala de render ya viene en el pixelRatio del renderizador). */
   setSize(w: number, h: number) {
     this.w = w; this.h = h;

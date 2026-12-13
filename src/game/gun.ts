@@ -391,7 +391,15 @@ export class Gun {
   /** Largo del láser hasta el primer obstáculo (raycast cada fotograma) y punto de impacto. */
   private updateDevice(dt = 0) {
     const d0 = this.devFx;
-    if (d0 && this.strobe && this.deviceOn && d0.cone) { this.strobeT += dt; d0.cone.visible = Math.sin(this.strobeT * 70) > 0; }
+    if (d0 && this.strobe && this.deviceOn && d0.cone) {
+      // Estrobo: parpadeo suave de 3 Hz (antes 11 Hz duros); con «Reducir destellos» se apaga
+      this.strobeT += dt;
+      if (settings.reduceFlash) d0.cone.visible = false;
+      else {
+        d0.cone.visible = true;
+        (d0.cone.material as THREE.MeshBasicMaterial).opacity = 0.07 + 0.07 * (0.5 + 0.5 * Math.sin(this.strobeT * Math.PI * 6));
+      }
+    }
     const d = this.devFx; if (!d || !d.beam || !this.deviceOn) return;
     d.beam.visible = this.viewmodel.visible;
     const o = d.beam.getWorldPosition(new THREE.Vector3()), q = d.beam.getWorldQuaternion(new THREE.Quaternion());
@@ -932,7 +940,8 @@ export class Gun {
       }
     } else {
       this.spawnUbglShot(u.def.kind, muzzle, dir);
-      (this.flash.material as THREE.MeshBasicMaterial).opacity = 0.9; this.flashLight.intensity = 3;
+      const red = settings.reduceFlash;
+      (this.flash.material as THREE.MeshBasicMaterial).opacity = red ? 0.22 : 0.55; this.flashLight.intensity = red ? 0.6 : 1.5;
     }
     if (ubglEmpty(s)) this.ubglOn = false; // sin carga ni reserva: vuelve sola al arma
   }
@@ -1358,10 +1367,10 @@ export class Gun {
     if (this.superPose) { this.arms.update({ right: this.v2Clean(this.superPose.right)!, left: this.v2Clean(this.superPose.left), dt }); this.arms.visible = !this.hidden; }
     this.viewmodel.position.y = this.superPose ? -0.75 * this.superPose.lower : 0;
 
-    // Efectos
+    // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
     const fm = this.flash.material as THREE.MeshBasicMaterial;
-    fm.opacity = Math.max(0, fm.opacity - dt * 22); this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 120);
-    this.flash.scale.setScalar(0.7 + Math.random() * 0.6);
+    fm.opacity = Math.max(0, fm.opacity - dt * 9.2); this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 25);
+    this.flash.scale.setScalar(1);
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const tr = this.tracers[i]; tr.t -= dt; (tr.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, tr.t / tr.max);
       if (tr.t <= 0) { this.scene.remove(tr.line); tr.line.geometry.dispose(); this.tracers.splice(i, 1); }
@@ -2777,7 +2786,10 @@ export class Gun {
     const sig = fx.sig;
     this.sfx("shot", s.type, quiet);
     if (sig) this.sfx("sig");
-    (this.flash.material as THREE.MeshBasicMaterial).opacity = quiet ? 0.2 : 1; this.flashLight.intensity = quiet ? 0.6 : 4;
+    // Fogonazo propio: azul/tenue y corto (con «Reducir destellos», al mínimo)
+    const red = settings.reduceFlash;
+    (this.flash.material as THREE.MeshBasicMaterial).opacity = quiet ? (red ? 0.08 : 0.12) : (red ? 0.22 : 0.55);
+    this.flashLight.intensity = quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 1.5);
     // Lo que cambian los efectos en este disparo (multiplicadores, perdigones, perforación, elemento…); sprayT = segundos sin disparar (gatillo de pelo)
     const origin0 = this.camera.getWorldPosition(new THREE.Vector3());
     const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin0) < 8).length;
