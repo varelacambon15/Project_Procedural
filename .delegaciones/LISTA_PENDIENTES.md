@@ -46,6 +46,7 @@ commit que lo haga; no está comprobado en el juego.
 33. Mejorar las animaciones de correr y de la patada.
 34. Diseño y gráficos del hall y de las distintas salas.
 35. Auditar y pulir todos los apartados del juego: subida importante de calidad y solidez.
+36. Más contenido y diversión en los modos de juego que ya existen.
 
 **Decisiones del usuario pendientes:** umbrales de Spirit Nova, el desafío y la ficha 21. Munición de reserva: aparcada.
 **Descartado o cerrado:** asalto a jefes, poses reales remapeadas de otros juegos, retículas (ya unificadas), Steam Deck (no lo lleva el agente).
@@ -150,3 +151,4 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 33. Mejorar las animaciones de correr y de la patada.
 34. Diseño y gráficos del hall y de las distintas salas.
 35. Auditar y pulir todos los apartados del juego: subida importante de calidad y solidez.
+36. Más contenido y diversión en los modos de juego que ya existen.
