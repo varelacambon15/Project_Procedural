@@ -11,6 +11,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { onSettings, setSetting, settings, type Quality } from "./settings";
 
@@ -63,13 +64,14 @@ const FinishShader = {
     uVignette: { value: 0.26 },
     uGrain: { value: 0.01 },
     uAber: { value: 0 },
+    uGrade: { value: 1 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uAber;
+    uniform float uTime, uVignette, uGrain, uAber, uGrade;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -83,6 +85,12 @@ const FinishShader = {
         col.g = texture2D(tDiffuse, vUv).g;
         col.b = texture2D(tDiffuse, vUv - o).b;
       } else col = texture2D(tDiffuse, vUv).rgb;
+      // Etalonaje: curva de contraste en S, sombras frias y luces calidas
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.55);
+      g += vec3(-0.020, 0.002, 0.028) * (1.0 - smoothstep(0.0, 0.6, l)) + vec3(0.030, 0.010, -0.024) * smoothstep(0.45, 1.0, l);
+      g = mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.08);
+      col = mix(col, clamp(g, 0.0, 1.0), uGrade);
       col *= 1.0 - uVignette * smoothstep(0.25, 1.05, r2 * 2.0);
       if (uGrain > 0.0) col += (hash(vUv * 917.0 + fract(uTime * 7.31) * 113.0) - 0.5) * uGrain;
       gl_FragColor = vec4(col, 1.0);
@@ -93,6 +101,7 @@ export class Post {
   /** Bloom (null si la cadena no llegó a montarse). */ bloom: ScaledBloom | null = null;
   private composer: EffectComposer | null = null;
   private fxaa: ShaderPass | null = null;
+  /** Oclusion ambiental en pantalla (solo Alto/Ultra): sombra de contacto en esquinas y bajo los objetos. */ private gtao: GTAOPass | null = null;
   private finish: ShaderPass | null = null;
   private plan: PostPlan;
   /** La cadena falló: se queda en Bajo el resto de la partida. */ private fallen = false;
@@ -122,6 +131,10 @@ export class Post {
     try {
       const composer = new EffectComposer(this.renderer);
       composer.addPass(new RenderPass(this.scene, this.camera));
+      const gtao = new GTAOPass(this.scene, this.camera, this.w, this.h);
+      gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1.2, scale: 2.2, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+      gtao.blendIntensity = 1; composer.addPass(gtao); this.gtao = gtao;
       const vmPass = new ViewmodelPass(this.scene, this.vmCam); vmPass.clear = false; vmPass.clearDepth = true;
       composer.addPass(vmPass);
       const bloom = new ScaledBloom(new THREE.Vector2(this.w, this.h), 0.8, 0.5, 0.82);
@@ -148,6 +161,7 @@ export class Post {
   /** Activa cada efecto según el plan (el bloom además sigue el ajuste «Resplandor del neón»). */
   private sync() {
     if (this.bloom) { this.bloom.scale = this.plan.bloomScale; this.bloom.enabled = this.plan.chain && this.bloomOn && this.plan.bloomScale > 0; this.bloom.strength = this.bloomStrength; }
+    if (this.gtao) this.gtao.enabled = this.plan.chain && this.plan.bloomScale >= 1;
     if (this.fxaa) this.fxaa.enabled = this.plan.fxaa;
     if (this.finish) {
       this.finish.enabled = this.plan.chain && (this.plan.vignette || this.plan.grain || this.plan.aberration);
