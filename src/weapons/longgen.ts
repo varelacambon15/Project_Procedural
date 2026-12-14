@@ -260,12 +260,16 @@ export function longPolys(d: LongDesign): LPoly[] {
   }
 
   // Alimentación
+  // (montaje: ningún cargador puede nacer sobre el guardamonte ni atravesar la empuñadura; su borde trasero arranca
+  //  por delante del guardamonte. Antes la caja de cinta de las ametralladoras y algún tambor lo cruzaban —nota del
+  //  usuario «el cargador atraviesa el handgrip del gatillo»—)
   const A = d.feed;
+  const guardX = d.grip.kind === "pistol" ? d.grip.x + 0.09 : 0;
   if (A.kind === "tube") {
     const ty = BORE - br - A.w / 2 - 0.002;
     out.push({ role: "tube", depth: A.w, poly: rect(x1 - 0.004, ty - A.w / 2, x1 + A.len, ty + A.w / 2) });
   } else if (A.kind === "box" || A.kind === "curved") {
-    const a = d.family === "bullpup" ? 0.12 : 0.08, p0: Pt = [A.x, bot + 0.004];
+    const a = d.family === "bullpup" ? 0.12 : 0.08, p0: Pt = [Math.max(A.x, guardX), bot + 0.004];
     if (A.kind === "curved") {
       const n = 6, fr: Pt[] = [], bk: Pt[] = [];
       for (let i = 0; i <= n; i++) {
@@ -283,12 +287,12 @@ export function longPolys(d: LongDesign): LPoly[] {
     const p0: Pt = [A.x, top - 0.004];
     out.push({ role: "mag", depth: A.w, poly: [[p0[0] - 0.03, p0[1]], [p0[0] + 0.03, p0[1]], [p0[0] + 0.05, p0[1] + A.len * 0.5], [p0[0] + 0.075, p0[1] + A.len], [p0[0] + 0.02, p0[1] + A.len + 0.006], [p0[0] - 0.008, p0[1] + A.len * 0.5]] });
   } else if (A.kind === "drum" || A.kind === "cylinder") {
-    const R0 = A.len, cx = A.x, cy = bot - R0 * 0.85 - 0.01, poly: Pt[] = [];
+    const R0 = A.len, cx = Math.max(A.x, guardX + R0 * 0.9), cy = bot - R0 * 0.85 - 0.01, poly: Pt[] = [];
     for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; poly.push([cx + Math.cos(t) * R0, cy + Math.sin(t) * R0]); }
     out.push({ role: "mag", depth: A.w, poly });
     out.push({ role: "mag", depth: A.w * 0.5, poly: rect(cx - 0.022, cy + R0 * 0.6, cx + 0.022, bot + 0.004) });
   } else if (A.kind === "belt") {
-    const bx0 = A.x - 0.06, by1 = bot - 0.004;
+    const bx0 = Math.max(A.x - 0.06, guardX), by1 = bot - 0.004;
     out.push({ role: "mag", depth: A.w, poly: [[bx0, by1], [bx0 + A.len, by1], [bx0 + A.len, by1 - A.len * 0.9], [bx0 + 0.01, by1 - A.len * 0.95], [bx0, by1 - A.len * 0.85]] });
   } else if (A.kind === "pan") {
     out.push({ role: "mag", depth: A.w, poly: rect(A.x - A.len * 0.75, top + 0.004, A.x + A.len * 0.75, top + 0.004 + A.w) });
