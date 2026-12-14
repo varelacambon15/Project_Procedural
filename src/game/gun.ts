@@ -275,7 +275,7 @@ export class Gun {
   private tracers: { line: THREE.Line; t: number; max: number }[] = [];
   private decals: { mesh: THREE.Object3D; t: number; glyph: THREE.Mesh }[] = [];
   private sparks: { mesh: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
-  private bursts: { mesh: THREE.Mesh; t: number }[] = [];
+  private bursts: { mesh: THREE.Mesh; t: number; own?: boolean }[] = [];
   private ray = new THREE.Raycaster();
   private audio: AudioContext | null = null;
   hitmarker = 0; critmarker = 0; killmarker = 0;
@@ -1210,7 +1210,7 @@ export class Gun {
       }
       p.mesh.position.copy(next);
       if (boom || p.t <= 0) {
-        this.scene.remove(p.mesh); this.ubglShots.splice(this.ubglShots.indexOf(p), 1);
+        this.scene.remove(p.mesh); p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); this.ubglShots.splice(this.ubglShots.indexOf(p), 1);
         if (p.kind === "plasma") this.explode(next, UBGL_PLASMA.damage, "explosive", undefined, 0x36e0ff, false, UBGL_PLASMA.radius);
         else this.explode(next, UBGL_GRENADE.damage, "explosive", undefined, 0xffb060, false, UBGL_GRENADE.radius);
       }
@@ -1412,16 +1412,21 @@ export class Gun {
       const d = this.decals[i]; d.t += dt;
       (d.glyph.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - d.t * 1.2);
       if (d.t > 15) { const o = Math.max(0, 1 - (d.t - 15) / 3); d.mesh.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && x !== d.glyph) m.opacity = 0.85 * o; }); }
-      if (d.t > 18) { this.scene.remove(d.mesh); this.decals.splice(i, 1); }
+      if (d.t > 18) { this.scene.remove(d.mesh); d.mesh.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.Material | undefined; m?.dispose(); }); this.decals.splice(i, 1); }
     }
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const p = this.sparks[i]; p.t -= dt; p.v.y -= 9 * dt; p.mesh.position.addScaledVector(p.v, dt);
       (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, p.t * 4);
-      if (p.t <= 0) { this.scene.remove(p.mesh); this.sparks.splice(i, 1); }
+      if (p.t <= 0) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); this.sparks.splice(i, 1); }
     }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i]; b.t -= dt; b.mesh.scale.setScalar(1 + (0.35 - b.t) * 9); (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.35);
-      if (b.t <= 0) { this.scene.remove(b.mesh); this.bursts.splice(i, 1); }
+      if (b.t <= 0) {
+        this.scene.remove(b.mesh);
+        (b.mesh.material as THREE.Material).dispose();
+        if (b.own) b.mesh.geometry.dispose(); // (las explosiones crean geometría propia: liberarla o la GPU se llena)
+        this.bursts.splice(i, 1);
+      }
     }
   }
 
@@ -3028,10 +3033,10 @@ export class Gun {
   /** Explosión: destello, onda y daño a los enemigos cercanos (`fxOnly`: solo el efecto, p. ej. bombas enemigas). */
   explode(at: THREE.Vector3, dmg: number, element: Element, except?: Dummy, color = 0xffb060, fxOnly = false, radius = 2.2) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false }));
-    m.position.copy(at); this.scene.add(m); this.bursts.push({ mesh: m, t: 0.35 });
+    m.position.copy(at); this.scene.add(m); this.bursts.push({ mesh: m, t: 0.35, own: true });
     // Onda de choque: anillo que se abre a ras de suelo
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); this.scene.add(ring); this.bursts.push({ mesh: ring, t: 0.35 });
+    ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); this.scene.add(ring); this.bursts.push({ mesh: ring, t: 0.35, own: true });
     ring.scale.setScalar(Math.max(1, radius / 2.2));
     this.sfx("boom");
     if (fxOnly) return;
@@ -3078,7 +3083,7 @@ export class Gun {
     g.add(hole, glyph);
     g.position.copy(hit.point).addScaledVector(n, 0.003); g.lookAt(hit.point.clone().add(n)); g.rotateZ(Math.random() * 0.3);
     this.scene.add(g); this.decals.push({ mesh: g, t: 0, glyph });
-    if (this.decals.length > 120) { const old = this.decals.shift()!; this.scene.remove(old.mesh); }
+    if (this.decals.length > 120) { const old = this.decals.shift()!; this.scene.remove(old.mesh); old.mesh.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.Material | undefined; m?.dispose(); }); }
   }
   /** Chispas de datos: cuadraditos claros que saltan del impacto y caen. */
   spark(at: THREE.Vector3, n: THREE.Vector3, count: number, color = 0xcff6f8) {
@@ -3089,7 +3094,7 @@ export class Gun {
       const v = n.clone().multiplyScalar(1.2 + Math.random() * 1.5).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 1.2, (Math.random() - 0.5) * 1.6));
       this.scene.add(m); this.sparks.push({ mesh: m, v, t: 0.3 + Math.random() * 0.2 });
     }
-    while (this.sparks.length > 80) { const o = this.sparks.shift()!; this.scene.remove(o.mesh); }
+    while (this.sparks.length > 80) { const o = this.sparks.shift()!; this.scene.remove(o.mesh); (o.mesh.material as THREE.Material).dispose(); }
   }
 }
 

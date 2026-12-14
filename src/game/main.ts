@@ -245,6 +245,10 @@ const session = new SessionRecorder((globalThis as unknown as { ppSession?: Sess
   });
   window.addEventListener("error", (e) => session.error(`${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`));
   window.addEventListener("unhandledrejection", (e) => session.error(`promesa rechazada: ${String(e.reason).slice(0, 160)}`));
+  // Pérdida del contexto WebGL (driver reiniciado, GPU sin memoria): al registro, para saber por qué se quedó la
+  // pantalla congelada sin error de JavaScript (notas-bugs, punto del cuelgue). Preventdefault deja que se restaure.
+  renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); session.error("WebGL: contexto perdido (posible cuelgue de GPU)"); });
+  renderer.domElement.addEventListener("webglcontextrestored", () => session.event("webgl-restaurado"));
   setInterval(() => { dot.hidden = !session.active; }, 500);
 }
 const draw = (dt: number) => {
