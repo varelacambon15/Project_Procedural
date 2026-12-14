@@ -65,14 +65,17 @@ export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", o
   </div>`;
 }
 
-/** Loseta de arma (rejilla de inventario, lista del taller). */
-export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean } = {}) {
+/** Loseta de arma (rejilla de inventario, lista del taller). Con `cmp` enseña la diferencia de daño respecto a esa arma. */
+export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean; cmp?: WeaponSpec | null } = {}) {
   const s = it.spec;
+  const dd = o.cmp ? s.stats.dano - o.cmp.stats.dano : 0;
+  const cmpChip = o.cmp && Math.abs(dd) >= 0.5 ? `<span class="cmpv ${dd > 0 ? "up" : "down"}" title="${t("ui.vsEquipped")}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : "";
   return `<button type="button" class="tile ${o.small ? "small" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} r-${s.rarity.id}" style="--c:${s.rarity.color}" data-uid="${it.uid}" data-nav>
     ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}
     <img class="thumb" data-thumb="${it.uid}" alt="">
+    <span class="rlabel">${rarityName(s)}</span>
     <span class="lbl">${typeName(s.type)} · ${eraName(s)}</span><span class="nm">${nameOf(s)}</span>
-    <span class="dm">${damageText(s)} <span class="ty">${t("label.lv")} ${s.level}</span></span></button>`;
+    <span class="dm">${damageText(s)} ${cmpChip}<span class="ty">${t("label.lv")} ${s.level}</span></span></button>`;
 }
 
 /** Botón que pide una segunda pulsación para confirmar (confirmación suave). Devuelve true en la segunda. */
@@ -385,7 +388,7 @@ export function grenadeCard(g: GrenadeSpec, title = "", cmp: GrenadeSpec | null 
 export function grenadeTile(g: GrenadeSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GRENADE_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-nadethumb="${g.kind}:${g.rarity}" alt="">
-    <span class="lbl">${t("gr.title1")} · ${t(`rarity.${g.rarity}`)}</span><span class="nm">${t(`gr.${g.kind}`)}</span>
+    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gr.title1")}</span><span class="nm">${t(`gr.${g.kind}`)}</span>
     <span class="dm">${g.damage} <span class="ty">${t("gr.chargesShort", { c: g.charges })}</span></span></button>`;
 }
 
@@ -412,7 +415,7 @@ export function armorCard(a: ArmorSpec, title = "", cmp: ArmorSpec | null = null
 export function armorTile(a: ArmorSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${a.rarity}" style="--c:${ARMOR_RARITY[a.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-armorthumb="${a.slot}:${a.variant}:${a.rarity}" alt="">
-    <span class="lbl">${t(`ar.slot.${a.slot}`)} · ${t(`rarity.${a.rarity}`)}</span><span class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</span>
+    <span class="rlabel">${t(`rarity.${a.rarity}`)}</span><span class="lbl">${t(`ar.slot.${a.slot}`)} · ${t(`ar.var.${a.variant}`)}</span><span class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</span>
     <span class="dm">${Math.round(a.reduction * 1000) / 10} % <span class="ty">${t("ar.short")}</span></span></button>`;
 }
 
@@ -434,6 +437,6 @@ export function gadgetCard(g: GadgetSpec, title = "", cmp: GadgetSpec | null = n
 export function gadgetTile(g: GadgetSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GADGET_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-gadgetthumb="${g.kind}:${g.rarity}" alt="">
-    <span class="lbl">${t("gd.title1")} · ${t(`rarity.${g.rarity}`)}</span><span class="nm">${t(`gd.${g.kind}`)}</span>
+    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gd.title1")}</span><span class="nm">${t(`gd.${g.kind}`)}</span>
     <span class="dm">${g.charges} <span class="ty">${t("gr.k.charges")}</span></span></button>`;
 }

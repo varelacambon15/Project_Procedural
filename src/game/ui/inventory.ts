@@ -249,7 +249,7 @@ export class InventoryScreen {
           <div class="slotwrap" data-gadgetslot>${i.gadget ? this.gadgetTileHTML(i.gadget, true) : `<div class="tile empty"><span class="slotno">E</span>${t("gd.slot")}</div>`}</div></div>
 
         <h2>${t("ui.backpack")} <small>${18 - free}/18</small></h2>
-        <div class="tiles" data-packzone>${packItems.map((x) => tileHTML(x, { sel: x.uid === this.sel })).join("")}${i.grenades.filter((g) => g !== i.grenade).map((g) => this.nadeTileHTML(g, false)).join("")}${i.gadgets.filter((g) => g !== i.gadget).map((g) => this.gadgetTileHTML(g, false)).join("")}${packItems.length || i.grenades.length > (i.grenade ? 1 : 0) ? "" : `<div class="tile empty wide">${i.pack.some(Boolean) ? t("ui.noMatch") : t("ui.packEmpty")}</div>`}</div>
+        <div class="tiles" data-packzone>${packItems.map((x) => tileHTML(x, { sel: x.uid === this.sel, cmp: cur && cur !== x ? cur.spec : null })).join("")}${i.grenades.filter((g) => g !== i.grenade).map((g) => this.nadeTileHTML(g, false)).join("")}${i.gadgets.filter((g) => g !== i.gadget).map((g) => this.gadgetTileHTML(g, false)).join("")}${packItems.length || i.grenades.length > (i.grenade ? 1 : 0) ? "" : `<div class="tile empty wide">${i.pack.some(Boolean) ? t("ui.noMatch") : t("ui.packEmpty")}</div>`}</div>
         <div class="dropzone" data-dropzone>${t("ui.dropZone")}</div>
         ${this.storageMode ? this.storageHTML() : ""}
       </section>
