@@ -549,6 +549,23 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .summary .sumrow { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .summary .sumrow span { color: #9db3b6; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
 .summary .sumrow b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--t-ink); font-variant-numeric: tabular-nums; }
+/* Pantalla de fin de nivel: recuento animado, botín por piezas y barra de experiencia (sin destellos). */
+.sumterm .termbar .sumskip { margin-left: auto; color: #9db3b6; font-size: 12px; letter-spacing: 0.08em; opacity: 0.75; }
+.sumterm .summary { max-width: 580px; }
+.sumrows { display: flex; flex-direction: column; }
+.summary .reveal { opacity: 0; transform: translateY(10px); transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.summary .reveal.in { opacity: 1; transform: none; }
+.sumloot-title { margin: 6px 0 2px; }
+.sumloot { display: flex; flex-direction: column; gap: 6px; }
+.sumloot-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--c); border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 10%, rgba(0, 0, 0, 0.25)); opacity: 0; transform: translateY(8px) scale(0.98); transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.sumloot-item.in { opacity: 1; transform: none; }
+.sumloot-icon { color: var(--c); font-size: 16px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 60%, transparent)); }
+.sumloot-name { font-family: var(--display); font-size: 17px; color: var(--c); }
+.sumxp { display: flex; flex-direction: column; gap: 6px; padding: 10px 6px 2px; }
+.sumxp-top { display: flex; justify-content: space-between; align-items: baseline; color: #9db3b6; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+.sumxp-top em { color: var(--amber); font-style: normal; }
+.sumxp-bar { height: 12px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--t-line); overflow: hidden; }
+.sumxp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sim), #7affc8); }
 .hktrail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 6px; }
 .hktrail i { font-style: normal; width: 24px; height: 24px; display: grid; place-items: center; font-size: 11px; border: 2px solid #3fd0d8; background: rgba(63,208,216,0.12); }
 .hktrail i.elite { border-color: #ff4a8a; } .hktrail i.loot { border-color: #f2a541; } .hktrail i.cipher { border-color: #a35cf0; } .hktrail i.guardian { border-color: #ff5a3a; background: rgba(255,90,58,0.25); }
