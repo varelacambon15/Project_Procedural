@@ -2367,7 +2367,10 @@ async function boot() {
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     for (const i of [...world.interactables, ...hallProps.activeProps()] as Interactable[]) {
       const to = i.position.clone().sub(player.pos); to.y = 0;
-      if (to.length() < i.radius && (to.length() < 1 || to.normalize().dot(fwd) > 0.3)) return i;
+      // Radio mínimo común: todas las pantallas y puestos se usan desde ~2,5 m mirándolos (antes había que pegarse,
+      // y en la mesa del ProNet el cerco dejaba el disparador justo en el borde)
+      const r = Math.max(i.radius, 3.2);
+      if (to.length() < r && (to.length() < 1 || to.normalize().dot(fwd) > 0.3)) return i;
     }
     return null;
   }
