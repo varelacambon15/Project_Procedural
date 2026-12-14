@@ -157,6 +157,18 @@ export function longFrame(d: LongDesign) {
 }
 
 const MIN_BARREL_D: Record<LFamily, number> = { lmg: 0.025, shotgun: 0.022, bullpup: 0.017 };
+/**
+ * X efectiva del brocal de las alimentaciones que cuelgan (caja, curva, cinta, tambor, cilindro).
+ * Siempre queda por delante del guardamonte: si el cargador nacía sobre la empuñadura atravesaba el
+ * guardamonte/empuñadura (notas-bugs, punto 5). La holgura de 3 mm evita también el «pegado».
+ */
+export function longFeedX(d: LongDesign): number {
+  const k = d.feed.kind;
+  if (k !== "box" && k !== "curved" && k !== "belt" && k !== "drum" && k !== "cylinder") return d.feed.x;
+  const halfW = k === "belt" ? 0.06 : k === "drum" || k === "cylinder" ? d.feed.len : k === "curved" ? 0.025 : d.family === "shotgun" ? 0.035 : 0.025;
+  const guardFront = d.grip.kind === "pistol" ? d.grip.x + 0.062 : 0.06;
+  return Math.max(d.feed.x, guardFront + halfW + 0.003);
+}
 export function longPolys(d: LongDesign): LPoly[] {
   const out: LPoly[] = [];
   const R = d.recv, f = longFrame(d), w = R.w;
@@ -265,7 +277,7 @@ export function longPolys(d: LongDesign): LPoly[] {
     const ty = BORE - br - A.w / 2 - 0.002;
     out.push({ role: "tube", depth: A.w, poly: rect(x1 - 0.004, ty - A.w / 2, x1 + A.len, ty + A.w / 2) });
   } else if (A.kind === "box" || A.kind === "curved") {
-    const a = d.family === "bullpup" ? 0.12 : 0.08, p0: Pt = [A.x, bot + 0.004];
+    const a = d.family === "bullpup" ? 0.12 : 0.08, p0: Pt = [longFeedX(d), bot + 0.004];
     if (A.kind === "curved") {
       const n = 6, fr: Pt[] = [], bk: Pt[] = [];
       for (let i = 0; i <= n; i++) {
@@ -283,12 +295,12 @@ export function longPolys(d: LongDesign): LPoly[] {
     const p0: Pt = [A.x, top - 0.004];
     out.push({ role: "mag", depth: A.w, poly: [[p0[0] - 0.03, p0[1]], [p0[0] + 0.03, p0[1]], [p0[0] + 0.05, p0[1] + A.len * 0.5], [p0[0] + 0.075, p0[1] + A.len], [p0[0] + 0.02, p0[1] + A.len + 0.006], [p0[0] - 0.008, p0[1] + A.len * 0.5]] });
   } else if (A.kind === "drum" || A.kind === "cylinder") {
-    const R0 = A.len, cx = A.x, cy = bot - R0 * 0.85 - 0.01, poly: Pt[] = [];
+    const R0 = A.len, cx = longFeedX(d), cy = bot - R0 * 0.85 - 0.01, poly: Pt[] = [];
     for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; poly.push([cx + Math.cos(t) * R0, cy + Math.sin(t) * R0]); }
     out.push({ role: "mag", depth: A.w, poly });
     out.push({ role: "mag", depth: A.w * 0.5, poly: rect(cx - 0.022, cy + R0 * 0.6, cx + 0.022, bot + 0.004) });
   } else if (A.kind === "belt") {
-    const bx0 = A.x - 0.06, by1 = bot - 0.004;
+    const bx0 = longFeedX(d) - 0.06, by1 = bot - 0.004;
     out.push({ role: "mag", depth: A.w, poly: [[bx0, by1], [bx0 + A.len, by1], [bx0 + A.len, by1 - A.len * 0.9], [bx0 + 0.01, by1 - A.len * 0.95], [bx0, by1 - A.len * 0.85]] });
   } else if (A.kind === "pan") {
     out.push({ role: "mag", depth: A.w, poly: rect(A.x - A.len * 0.75, top + 0.004, A.x + A.len * 0.75, top + 0.004 + A.w) });
@@ -350,7 +362,7 @@ export function longEntry(id: string, d: LongDesign): AssetEntry {
     parts: [{ role: "receiver", node: "body", source: "proc" }, ...(d.top === "optic" ? [{ role: "scope" as const, node: "top", source: "proc" }] : [])],
     sockets: {
       muzzle: { pos: [f.muzzleX, BORE, 0], diameter: d.barrel.d },
-      ...(magBelow ? { magazine: { pos: [d.feed.x, f.bot, 0], size: [d.feed.w, d.feed.len] } } : {}),
+      ...(magBelow ? { magazine: { pos: [longFeedX(d), f.bot, 0], size: [d.feed.w, d.feed.len] } } : {}),
       top: { pos: [d.recv.len * 0.5, f.top, 0] },
       ...(d.top === "rail" ? { rail: { pos: [d.recv.len * 0.5, f.top + 0.009, 0], length: d.recv.len * 0.8 } } : {}),
     } as AssetEntry["sockets"],

@@ -5,7 +5,7 @@
 //   clásica = acero pavonado y madera; moderna = polímero, raíles y ranuras; rústica = chapa, óxido, cinta y remiendos;
 //   sci-fi = carcasas anguladas con juntas de panel y carenados (sin luces salvo en legendarias).
 import * as THREE from "three";
-import { longFrame, longPolys, type LongDesign, type LPoly, type Pt } from "./longgen";
+import { longFeedX, longFrame, longPolys, type LongDesign, type LPoly, type Pt } from "./longgen";
 import { cutPoly, loftPoly, sweep } from "./loft";
 import type { PartRole } from "./types";
 
@@ -46,7 +46,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         g.add(box(0.07, 0.02, 0.001, ex, 0.004, w / 2 + 0.0004, "procpad"));
         // Junta entre cajón superior e inferior, brocal del cargador, selector, retén y pasadores (se lee como un arma)
         if (d.family !== "bullpup") for (const z of [-1, 1]) g.add(box(f.x1 * 0.96, 0.0016, 0.0008, f.x1 * 0.5, -0.002, z * (w / 2 + 0.0003), "procpad"));
-        if (["box", "curved"].includes(d.feed.kind)) { const mx = d.feed.x; g.add(box(0.052, 0.012, w * 1.06, mx + 0.004, f.bot - 0.002, 0, M.body)); for (const z of [-1, 1]) g.add(box(0.008, 0.006, 0.002, mx + 0.032, f.bot + 0.006, z * (w / 2 + 0.001), "procmetal")); }
+        if (["box", "curved"].includes(d.feed.kind)) { const mx = longFeedX(d); g.add(box(0.052, 0.012, w * 1.06, mx + 0.004, f.bot - 0.002, 0, M.body)); for (const z of [-1, 1]) g.add(box(0.008, 0.006, 0.002, mx + 0.032, f.bot + 0.006, z * (w / 2 + 0.001), "procmetal")); }
         if (d.grip.kind === "pistol") { const sx = d.grip.x - 0.012; for (const z of [-1, 1]) { g.add(disc(0.0045, 0.0016, sx, f.bot + 0.012, z * (w / 2 + 0.0006), "procmetal", 10)); g.add(box(0.008, 0.0024, 0.001, sx + 0.004, f.bot + 0.014, z * (w / 2 + 0.0014), "procmetal")); } for (const px of [d.grip.x + 0.02, d.grip.x + 0.05]) screws(g, px, f.bot + 0.006, w / 2, 0.0016); }
         if (d.family !== "bullpup" && era !== "classic") for (const z of [-1, 1]) g.add(box(f.x1 * 0.3, (f.top - f.bot) * 0.32, 0.0014, f.x1 * 0.32, (f.top + f.bot) / 2 + 0.006, z * (w / 2 + 0.0005), M.body)); // panel en relieve
         if (d.family === "bullpup") { const c = (f.top + f.bot) / 2; for (const z of [-1, 1]) { g.add(box(d.grip.x - 0.16, (f.top - f.bot) * 0.5, 0.0014, (d.grip.x - 0.16) / 2 + 0.03, c - 0.01, z * (w / 2 + 0.0005), "proctape")); g.add(box(0.012, 0.03, 0.002, 0.02, c - 0.02, z * (w / 2 + 0.001), "procpad")); } }
