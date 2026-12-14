@@ -1,6 +1,8 @@
 // Modo de colocación libre del mobiliario del hall: fantasma que sigue la mirada, rejilla, giro, verde/rojo,
 // colocar, recoger y mover. Sin lógica de escena propia: el fantasma lo presta `hallprops` y las poses se validan
 // con las matemáticas puras de `furnplace`.
+// (nota t2≈260) HUD estilo Fallout 4: retícula de edición, pieza apuntada resaltada en ámbar, estado de colocación,
+// teclas visibles abajo (elegir, girar, colocar, recoger, mover, guardar en almacén, rejilla) y rejilla opcional.
 import * as THREE from "three";
 import { t } from "../i18n";
 import { FURNITURE } from "./hallprops";
@@ -24,36 +26,55 @@ export function storedFurniture(owned: Set<string>, placed: PlacedFurniture[]): 
   return FURNITURE.filter((f) => isFloorFurniture(f.id) && !used.has(f.id) && owned.has(f.id)).map((f) => f.id);
 }
 
+const GREEN = "#7aff9a", RED = "#ff6a6a", AMBER = "#f2a541";
+
 export class FurnMode {
   active = false;
   private sel = 0;
   private rot = 0;
+  private grid = true;
   private ghost: THREE.Object3D | null = null;
   private ghostId: string | null = null;
   private mat: THREE.MeshBasicMaterial | null = null;
+  /** Clon ámbar del mueble que se está apuntando (resaltado, como en Fallout 4). */
+  private hi: THREE.Object3D | null = null;
+  private hiId: string | null = null;
+  private hiMat: THREE.MeshBasicMaterial | null = null;
   private pose: FurnPose | null = null;
   private valid = false;
+  private aimPlaced: PlacedFurniture | null = null;
   private prevFire = true;
   private padRot = 0;
+  private sig = "";
+  private hud: HTMLDivElement;
   private bar: HTMLDivElement;
   private touchBar: HTMLDivElement;
+  private reticle: HTMLDivElement;
   private touchOn = false;
 
   constructor(private scene: THREE.Scene, private camera: THREE.Camera, private hooks: FurnModeHooks) {
+    // HUD superior: pieza elegida y estado de colocación (Fallout 4 enseña el objeto y si cabe).
+    this.hud = document.createElement("div"); this.hud.id = "furnhud"; this.hud.hidden = true;
+    // Barra inferior: teclas visibles y huecos 1–9 del almacén.
     this.bar = document.createElement("div"); this.bar.id = "furnbar"; this.bar.hidden = true;
-    this.bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px 10px;background:rgba(6,10,14,.86);font:13px monospace;color:#cfe8d8;pointer-events:none";
+    // Retícula de edición (cursor): anillo + punto, verde/rojo/ámbar según lo apuntado.
+    this.reticle = document.createElement("div"); this.reticle.id = "furncursor"; this.reticle.hidden = true;
+    this.reticle.innerHTML = `<i class="ring"></i><i class="dot"></i><i class="tk" style="--a:0deg"></i><i class="tk" style="--a:90deg"></i><i class="tk" style="--a:180deg"></i><i class="tk" style="--a:270deg"></i>`;
+    // Botones táctiles (móvil y mando): girar, colocar, recoger y salir.
     this.touchBar = document.createElement("div"); this.touchBar.id = "furntouch"; this.touchBar.hidden = true;
-    this.touchBar.style.cssText = "position:fixed;right:10px;bottom:64px;z-index:61;display:flex;gap:8px;pointer-events:auto";
-    this.touchBar.innerHTML = `<button type="button" data-fb="l" style="width:44px;height:44px;border-radius:50%;border:1px solid #7aff9a;background:rgba(10,20,16,.8);color:#7aff9a;font:20px monospace">⟲</button>
-      <button type="button" data-fb="r" style="width:44px;height:44px;border-radius:50%;border:1px solid #7aff9a;background:rgba(10,20,16,.8);color:#7aff9a;font:20px monospace">⟳</button>
-      <button type="button" data-fb="place" style="width:44px;height:44px;border-radius:50%;border:1px solid #7aff9a;background:rgba(10,30,20,.85);color:#7aff9a;font:20px monospace">✓</button>
-      <button type="button" data-fb="pick" style="width:44px;height:44px;border-radius:50%;border:1px solid #f2c040;background:rgba(30,24,10,.85);color:#f2c040;font:18px monospace">✋</button>
-      <button type="button" data-fb="exit" style="width:44px;height:44px;border-radius:50%;border:1px solid #ff5a5a;background:rgba(30,10,10,.85);color:#ff5a5a;font:18px monospace">✕</button>`;
-    document.body.append(this.bar, this.touchBar);
+    this.touchBar.innerHTML = `<button type="button" data-fb="l" aria-label="⟲">⟲</button>
+      <button type="button" data-fb="r" aria-label="⟳">⟳</button>
+      <button type="button" data-fb="place" aria-label="${t("fs.key.place")}">✓</button>
+      <button type="button" data-fb="pick" aria-label="${t("fs.key.store")}">✋</button>
+      <button type="button" data-fb="exit" aria-label="${t("fs.key.exit")}">✕</button>`;
+    document.body.append(this.hud, this.bar, this.reticle, this.touchBar);
     this.touchOn = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
     this.bar.addEventListener("click", (e) => {
-      const s = (e.target as HTMLElement).closest<HTMLElement>("[data-fsel]");
+      const tg = e.target as HTMLElement;
+      const s = tg.closest<HTMLElement>("[data-fsel]");
       if (s) this.select(Number(s.dataset.fsel));
+      const b = tg.closest<HTMLElement>("[data-fb]")?.dataset.fb;
+      if (b === "store") this.pick(false); else if (b === "grid") { this.grid = !this.grid; this.render(); }
     });
     this.touchBar.addEventListener("pointerdown", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fb]")?.dataset.fb;
@@ -65,6 +86,12 @@ export class FurnMode {
       else if (b === "pick") this.pick(false);
       else if (b === "exit") this.stop();
     });
+    // Teclas propias del modo: T rejilla, G guardar en el almacén.
+    addEventListener("keydown", (e) => {
+      if (!this.active) return;
+      if (e.code === "KeyT") { e.preventDefault(); this.grid = !this.grid; this.hooks.beep?.(this.grid ? 760 : 420, 0.05); this.render(); }
+      else if (e.code === "KeyG") { e.preventDefault(); this.pick(false); }
+    });
   }
 
   /** Muestra los botones táctiles (si el dispositivo es táctil o si el juego los activa). */
@@ -75,18 +102,24 @@ export class FurnMode {
     this.active = true; this.sel = 0; this.rot = 0; this.prevFire = true; this.padRot = 0;
     const items = this.items();
     if (preselect) { const i = items.indexOf(preselect); if (i >= 0) this.sel = i; }
-    this.bar.hidden = false; this.touchBar.hidden = !this.touchOn;
-    this.ghostId = null; this.refreshGhost(); this.render();
+    this.hud.hidden = false; this.bar.hidden = false; this.reticle.hidden = false;
+    this.touchBar.hidden = !this.touchOn;
+    this.ghostId = null; this.hiId = null; this.clearHi(); this.refreshGhost(); this.render(true);
   }
   stop() {
     if (!this.active) return;
-    this.active = false; this.bar.hidden = true; this.touchBar.hidden = true;
-    this.clearGhost(); this.hooks.save();
+    this.active = false; this.hud.hidden = true; this.bar.hidden = true; this.reticle.hidden = true; this.touchBar.hidden = true;
+    this.clearGhost(); this.clearHi(); this.sig = ""; this.hooks.save();
   }
   private clearGhost() {
     if (!this.ghost) return;
     this.scene.remove(this.ghost);
     this.mat?.dispose(); this.mat = null; this.ghost = null; this.ghostId = null;
+  }
+  private clearHi() {
+    if (!this.hi) return;
+    this.scene.remove(this.hi);
+    this.hiMat?.dispose(); this.hiMat = null; this.hi = null; this.hiId = null;
   }
   private refreshGhost() {
     const id = this.items()[this.sel] ?? null;
@@ -101,17 +134,20 @@ export class FurnMode {
   }
   private select(i: number) {
     const n = this.items().length; if (!n) return;
-    this.sel = ((i % n) + n) % n; this.refreshGhost(); this.render();
+    const next = ((i % n) + n) % n;
+    if (next === this.sel) return;
+    this.sel = next; this.refreshGhost(); this.render(true);
   }
   rotate(dir: number) { this.rot = (this.rot + dir * 15 + 360) % 360; }
 
-  /** Punto del suelo bajo la mirada (máximo 8 m) ajustado a la rejilla; null si no se mira al suelo. */
+  /** Punto del suelo bajo la mirada (máximo 8 m); con la rejilla puesta se ajusta a 0,25 m y 15°. */
   private aim(): FurnPose | null {
     const o = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3());
     if (dir.y > -0.02) return null;
     const d = Math.min(8, -o.y / dir.y);
     if (!(d > 0) || d > 8) return null;
     const p = o.addScaledVector(dir, d);
+    if (!this.grid) return { x: p.x, z: p.z, rot: (this.rot % 360 + 360) % 360 };
     return snap(p.x, p.z, this.rot);
   }
 
@@ -133,6 +169,9 @@ export class FurnMode {
 
     const pose = this.aim();
     this.pose = pose;
+    this.aimPlaced = pose ? pickAt(pose.x, pose.z, this.hooks.placed()) : null;
+    this.syncHi();
+
     if (!this.ghost || !pose) { if (this.ghost) this.ghost.visible = false; this.valid = false; this.render(); return; }
     this.ghost.visible = true;
     this.ghost.position.set(pose.x, 0, pose.z);
@@ -142,12 +181,31 @@ export class FurnMode {
     this.render();
   }
 
+  /** Resaltado ámbar del mueble ya colocado que se está apuntando (se recoge con R/G, se mueve con F). */
+  private syncHi() {
+    const hit = this.aimPlaced;
+    if (!hit) { this.clearHi(); return; }
+    if (hit.id === this.hiId && this.hi) {
+      this.hi.position.set(hit.x, 0, hit.z); this.hi.rotation.y = hit.rot * Math.PI / 180; this.hi.visible = true;
+      return;
+    }
+    this.clearHi();
+    this.hiId = hit.id;
+    this.hi = this.hooks.ghost(hit.id);
+    if (!this.hi) return;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf2a541, transparent: true, opacity: 0.5, depthWrite: false });
+    this.hiMat = mat;
+    this.hi.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = mat; });
+    this.hi.position.set(hit.x, 0, hit.z); this.hi.rotation.y = hit.rot * Math.PI / 180;
+    this.scene.add(this.hi);
+  }
+
   private place() {
     const id = this.ghostId, pose = this.pose;
     if (!id || !pose || !this.valid) { this.hooks.toast(t("fs.noFit")); this.hooks.beep?.(180, 0.1); return; }
     this.hooks.setPlaced([...this.hooks.placed().filter((p) => p.id !== id), { id, ...pose }]);
     this.hooks.toast(t("fs.placedOk", { n: t(`fs.n.${id}`) })); this.hooks.beep?.(880, 0.08);
-    this.sel = 0; this.refreshGhost(); this.render();
+    this.sel = 0; this.refreshGhost(); this.render(true);
   }
   /** Recoge el mueble mirado (vuelve al almacén); `move` lo deja listo para colocarlo en otro sitio. */
   private pick(move: boolean) {
@@ -157,16 +215,36 @@ export class FurnMode {
     this.hooks.setPlaced(this.hooks.placed().filter((p) => p.id !== hit.id));
     this.rot = hit.rot;
     const items = this.items(), i = items.indexOf(hit.id);
-    this.sel = i >= 0 ? i : 0; this.ghostId = null; this.refreshGhost();
+    this.sel = i >= 0 ? i : 0; this.ghostId = null; this.clearHi(); this.refreshGhost();
     this.hooks.toast(t(move ? "fs.moveOk" : "fs.picked", { n: t(`fs.n.${hit.id}`) }));
     this.hooks.beep?.(520, 0.07);
-    this.render();
+    this.render(true);
   }
 
-  private render() {
+  private render(force = false) {
     const items = this.items();
-    const slots = items.slice(0, 9).map((id, i) => `<span data-fsel="${i}" style="pointer-events:auto;padding:4px 7px;border:1px solid ${i === this.sel ? "#7aff9a" : "rgba(255,255,255,.18)"};border-radius:4px;opacity:${i === this.sel ? 1 : 0.7}"><kbd>${i + 1}</kbd> ${t(`fs.n.${id}`)}</span>`).join("");
-    const state = this.pose ? (this.valid ? t("fs.ok") : t("fs.noFit")) : "";
-    this.bar.innerHTML = `<b style="color:#7aff9a">${t("fs.modeTitle")}</b>${slots || `<span style="opacity:.7">${t("fs.storeEmpty")}</span>`}<span style="opacity:.75">${t("fs.modeHelp")}</span><span style="color:${this.valid ? "#7aff9a" : "#ff8a8a"}">${state}</span>`;
+    const id = items[this.sel] ?? null;
+    const hitId = this.aimPlaced?.id ?? null;
+    const state = !id ? t("fs.storeEmpty") : this.pose ? (this.valid ? t("fs.ok") : t("fs.noFit")) : "";
+    const sig = `${items.join(",")}|${this.sel}|${this.ghostId ?? ""}|${this.pose ? 1 : 0}|${this.valid}|${hitId}|${this.grid}`;
+    if (!force && sig === this.sig) return;
+    this.sig = sig;
+    const key = (k: string, label: string) => `<span class="fh-k"><kbd>${k}</kbd>${label}</span>`;
+    const slots = items.slice(0, 9).map((fid, i) => `<span data-fsel="${i}" class="fh-slot${i === this.sel ? " on" : ""}"><kbd>${i + 1}</kbd>${t(`fs.n.${fid}`)}</span>`).join("");
+    const storeLabel = t("fs.key.store");
+    const gridLabel = t(this.grid ? "fs.gridOn" : "fs.gridOff");
+    this.bar.innerHTML = `<div class="fh-keys">${key("1–9", t("fs.key.select"))}${key("Q/E", t("fs.key.rotate"))}${key(t("fs.key.click"), t("fs.key.place"))}${key("R", t("fs.key.pick"))}${key("F", t("fs.key.move"))}${key("G", storeLabel)}${key("T", gridLabel)}${key("Esc", t("fs.key.exit"))}</div>
+      <div class="fh-slots">${slots || `<span class="fh-empty">${t("fs.storeEmpty")}</span>`}</div>`;
+    const status = hitId ? t("fs.hudHit", { n: t(`fs.n.${hitId}`) }) : state;
+    const statusColor = hitId || !this.pose ? AMBER : this.valid ? GREEN : RED;
+    this.hud.innerHTML = `<div class="fh-head">${t("fs.modeTitle")}</div>
+      <div class="fh-name">${id ? t(`fs.n.${id}`) : t("fs.none")}</div>
+      <div class="fh-status" style="color:${statusColor}">${status}</div>
+      <div class="fh-btns"><button type="button" data-fb="store" ${hitId ? "" : "disabled"}>${storeLabel}</button><button type="button" data-fb="grid" class="${this.grid ? "on" : ""}">${t("fs.key.grid")}: ${gridLabel}</button></div>`;
+    // Retícula de edición: ámbar si apuntas a un mueble, verde/rojo si cabe/no cabe, atenuada si no hay nada.
+    const color = hitId ? AMBER : !id || !this.pose ? "rgba(242,165,65,.55)" : this.valid ? GREEN : RED;
+    this.reticle.style.setProperty("--rc", color);
+    this.reticle.classList.toggle("hit", !!hitId);
+    this.reticle.classList.toggle("bad", !hitId && !!id && !!this.pose && !this.valid);
   }
 }

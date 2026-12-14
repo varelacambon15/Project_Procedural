@@ -6,6 +6,11 @@ export const MENUS_EN: Record<string, string> = {
   "fs.storeEmpty": "Storage is empty", "fs.boughtStore": "{n} bought: it's in storage, place it from the Storage tab", "fs.noFit": "Doesn't fit here", "fs.ok": "Fits",
   "fs.placedOk": "{n} placed", "fs.nothing": "Nothing to pick up there", "fs.moveOk": "{n} picked up: place it again", "fs.picked": "{n} back in storage",
   "fs.modeTitle": "PLACEMENT", "fs.modeHelp": "1–9 choose · Q/E/wheel rotate · click place · R pick up · F move · Esc exit",
+  // (t2≈260) HUD de edición estilo Fallout 4: retícula, resaltado y barra de teclas
+  "fs.hudHit": "Aiming: {n}", "fs.none": "Storage empty",
+  "fs.key.select": "choose", "fs.key.rotate": "rotate", "fs.key.click": "click", "fs.key.place": "place",
+  "fs.key.pick": "pick up", "fs.key.move": "move", "fs.key.store": "Back to storage", "fs.key.grid": "Grid", "fs.key.exit": "exit",
+  "fs.gridOn": "on", "fs.gridOff": "off",
   "ui.intro": "A simulated firing range to test procedural weapons. Buy weapons at the vending terminal, fit and swap their accessories at the workbench and try them on targets and short test waves.",
   "ui.pauseIntro": "Simulation paused. Your weapon stays as you left it.",
   "ui.simBuild": "Simulation build", "ui.simReady": "Simulation ready",
@@ -92,6 +97,11 @@ export const MENUS_ES: Record<string, string> = {
   "fs.storeEmpty": "Almacén vacío", "fs.boughtStore": "{n} comprado: está en el almacén, colócalo desde la pestaña Almacén", "fs.noFit": "No cabe aquí", "fs.ok": "Cabe",
   "fs.placedOk": "{n} colocado", "fs.nothing": "Ahí no hay nada que recoger", "fs.moveOk": "{n} recogido: vuelve a colocarlo", "fs.picked": "{n} vuelve al almacén",
   "fs.modeTitle": "COLOCACIÓN", "fs.modeHelp": "1–9 elegir · Q/E/rueda girar · clic colocar · R recoger · F mover · Esc salir",
+  // (t2≈260) HUD de edición estilo Fallout 4: retícula, resaltado y barra de teclas
+  "fs.hudHit": "Apuntando: {n}", "fs.none": "Almacén vacío",
+  "fs.key.select": "elegir", "fs.key.rotate": "girar", "fs.key.click": "clic", "fs.key.place": "colocar",
+  "fs.key.pick": "recoger", "fs.key.move": "mover", "fs.key.store": "Guardar en almacén", "fs.key.grid": "Rejilla", "fs.key.exit": "salir",
+  "fs.gridOn": "sí", "fs.gridOff": "no",
   "ui.intro": "Un campo de tiro simulado para probar armas procedurales. Compra armas en el terminal expendedor, monta y cambia sus accesorios en el banco y pruébalas contra blancos y oleadas cortas de prueba.",
   "ui.pauseIntro": "Simulación en pausa. Tu arma sigue como la dejaste.",
   "ui.simBuild": "Versión de la simulación", "ui.simReady": "Simulación lista",
