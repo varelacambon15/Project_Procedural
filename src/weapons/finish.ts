@@ -82,7 +82,16 @@ float f21Bare; float f21Edge;`)
   roughnessFactor = mix(roughnessFactor, 0.34 + (1.0 - uBare) * 0.45, clamp(f21Edge * 0.55 + dr.g * uWear * 0.18, 0.0, 0.7));
 }`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-metalnessFactor = clamp(metalnessFactor + f21Bare * 0.25, 0.0, 1.0);`);
+metalnessFactor = clamp(metalnessFactor + f21Bare * 0.25, 0.0, 1.0);`)
+      // Relieve suave del acabado (encargo texturas): el grano del detalle inclina la normal un poco; sin textura de
+      // normales aparte y sin UV (los derivados de pantalla dan el relieve a cualquier distancia de la mira).
+      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
+{
+  vec3 an2 = abs(vObjN);
+  vec2 uvn = an2.x > an2.y && an2.x > an2.z ? vObj.zx : an2.y > an2.z ? vObj.xz : vObj.xy;
+  float wb = texture2D(uDetail, uvn / uTile).r;
+  normal = normalize(normal + vec3(-dFdx(wb), -dFdy(wb), 0.0) * 2.2);
+}`);
   };
   m.customProgramCacheKey = () => `f21|${quality}|${tile === TILE ? "n" : "e"}`;
 }
