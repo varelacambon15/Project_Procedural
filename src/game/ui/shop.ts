@@ -61,8 +61,14 @@ export class ShopScreen {
     const sc = ensureShowcase(this.state(), this.hooks.gameTime());
     const key = `${sc.seed}:${sc.round}:${this.hooks.playerLevel?.() ?? 0}`;
     if (this.stock?.key !== key) {
+      // (nota del usuario «me salen siempre las mismas armas feas»: el escaparate enseñaba a veces varios modelos del
+      //  mismo tipo; ahora cada ranura evita repetir el tipo de las anteriores)
+      const used = new Set<string>();
       this.stock = { key, specs: showcaseRarities(sc).map((r, i) => {
-        const seed = showcaseSeed(sc, i), w = this.gen.generate(seed, undefined, r);
+        const seed0 = showcaseSeed(sc, i);
+        let seed = seed0, w = this.gen.generate(seed, undefined, r);
+        for (let k = 1; k < 6 && used.has(w.type); k++) { seed = (seed0 + k * 7919) % 2 ** 31; w = this.gen.generate(seed, undefined, r); }
+        used.add(w.type);
         if (this.hooks.weaponLevel) { w.level = this.hooks.weaponLevel(seed); this.gen.refresh(w); }
         return w;
       }) };
