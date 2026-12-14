@@ -41,13 +41,21 @@ const STATS: [StatKey, (v: number) => string][] = [
  */
 /** Nivel del jugador (para avisar en la ficha de las armas de nivel superior). */
 export const CARD = { playerLevel: 0 };
-export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", opts: { wide?: boolean } = {}) {
+/** Barras de estadísticas con la marca de `cmp` y la diferencia numérica: se reutiliza en la vista previa del taller. */
+export function statsHTML(s: WeaponSpec, cmp?: WeaponSpec | null) {
   const base = TYPE_INFO[s.type as keyof typeof TYPE_INFO].base;
   const delta = (k: StatKey) => {
     if (!cmp) return `<span class="d"></span>`;
     const d = s.stats[k] - cmp.stats[k]; if (Math.abs(d) < 0.5) return `<span class="d">=</span>`;
     return `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${Math.round(d)}</span>`;
   };
+  return STATS.map(([k, f]) => {
+    const pct = Math.max(4, Math.min(100, (s.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100));
+    const cpct = cmp ? Math.max(4, Math.min(100, (cmp.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100)) : null;
+    return `<span class="k">${t(`stat.${k}`)}</span><span class="meter"><i style="width:${pct}%"></i>${cpct !== null ? `<b style="left:${cpct}%"></b>` : ""}</span><span class="v">${f(s.stats[k])}</span>${delta(k)}`;
+  }).join("");
+}
+export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", opts: { wide?: boolean } = {}) {
   const dd = cmp ? s.stats.dano - cmp.stats.dano : 0;
   const renamed = s.customName ? `<span class="orig">${esc(s.name)}</span>` : "";
   return `<div class="card ${opts.wide ? "wide" : ""}" style="--c:${s.rarity.color}">
@@ -56,11 +64,7 @@ export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", o
     <span class="nm">${nameOf(s)}</span>${renamed}${CARD.playerLevel && s.level > CARD.playerLevel ? `<span class="over">${t("label.over", { p: Math.round((1 - overPenalty(s.level, CARD.playerLevel)) * 100) })}</span>` : ""}
     <span class="meta">${archName(s)} · ${modeName(s)}${calName(s) ? ` · ${calName(s)}` : ""}${s.hold ? ` · ${holdName(s)}` : ""}</span>
     <div class="big"><strong>${damageText(s)}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 0.5 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
-    <div class="stats">${STATS.map(([k, f]) => {
-      const pct = Math.max(4, Math.min(100, (s.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100));
-      const cpct = cmp ? Math.max(4, Math.min(100, (cmp.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100)) : null;
-      return `<span class="k">${t(`stat.${k}`)}</span><span class="meter"><i style="width:${pct}%"></i>${cpct !== null ? `<b style="left:${cpct}%"></b>` : ""}</span><span class="v">${f(s.stats[k])}</span>${delta(k)}`;
-    }).join("")}</div>
+    <div class="stats">${statsHTML(s, cmp)}</div>
     ${s.effects.length ? `<div class="fxs">${s.effects.map((e) => `<div class="fx tier-${e.tier}"><span class="ico" style="color:${e.color}">${e.icon}</span><div><b style="color:${e.color}">${esc(effectName(e))}</b><small><span class="bonus">${esc(effectDesc(e))}</span>${effectCost(e) ? ` <span class="cost">${esc(effectCost(e))}</span>` : ""}</small></div></div>`).join("")}</div>` : `<div class="fxs none">${t("ui.noEffects")}</div>`}
   </div>`;
 }

@@ -14,7 +14,7 @@ import { paints, repaint } from "../../weapons/workshop";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
-import { $, esc, keyHint, softConfirm, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
+import { $, esc, keyHint, softConfirm, statsHTML, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
 import { RETICLE_COLORS, isReticleColor, isReticleId, reticleFor, reticleSvg, type ReticleColor } from "../reticles";
 import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reticlecustom";
 
@@ -88,7 +88,8 @@ export class WorkshopScreen {
       if (r.dataset.tune && this.sel) this.tuneBase = structuredClone(this.sel.spec);
       this.explain(r);
     });
-    this.el.addEventListener("mouseover", (e) => this.explain(e.target as HTMLElement));
+    this.el.addEventListener("mouseover", (e) => { const target = e.target as HTMLElement; this.explain(target); this.previewStats(target); });
+    this.el.addEventListener("mouseleave", () => this.previewStats(null));
   }
 
   open() {
@@ -219,6 +220,21 @@ export class WorkshopScreen {
     }
   }
 
+  /** Vista previa de estadísticas al pasar por encima de un accesorio del banco: barras y diferencia respecto al arma actual. */
+  private previewStats(el: HTMLElement | null) {
+    const card = this.el.querySelector<HTMLElement>("#ws-card .card .stats");
+    if (!card || !this.sel || this.pending || this.showBefore) return;
+    const b = el?.closest<HTMLElement>(".bankitem.fit");
+    if (!b || b.dataset.acc == null) {
+      if (card.dataset.pv === "1") { card.innerHTML = statsHTML(this.sel.spec, null); card.classList.remove("preview"); delete card.dataset.pv; }
+      return;
+    }
+    const a = this.inv.bank.find((x) => x.uid === Number(b.dataset.acc)); if (!a) return;
+    try {
+      const spec = structuredClone(this.sel.spec); attach(this.gen, spec, a); spec.stats = computeStats(spec);
+      card.innerHTML = statsHTML(spec, this.sel.spec); card.classList.add("preview"); card.dataset.pv = "1";
+    } catch { /* (si no encaja, se queda la ficha actual) */ }
+  }
   /** Muestra en la línea de ayuda por qué un accesorio no encaja (al pasar por encima o con el foco). */
   private explain(el: HTMLElement) {
     const b = el.closest<HTMLElement>(".bankitem, [data-detach]"); const why = document.getElementById("ws-why"); if (!why || this.pending) return;

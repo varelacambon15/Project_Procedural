@@ -154,6 +154,9 @@ body.touch .actions .btn kbd { display: none !important; }
 .stats .v { text-align: right; font-variant-numeric: tabular-nums; }
 .stats .d { text-align: right; font-variant-numeric: tabular-nums; color: var(--t-dim); }
 .stats .d.up { color: var(--ok); } .stats .d.down { color: var(--bad); }
+.stats.preview .meter i { background: var(--sim); }
+.stats.preview .meter b { background: var(--amber); box-shadow: 0 0 4px var(--amber); }
+.stats.preview { background: color-mix(in srgb, var(--sim) 6%, transparent); outline: 1px dashed color-mix(in srgb, var(--sim) 40%, transparent); outline-offset: 4px; }
 .fxs { display: grid; gap: 6px; border-top: 1px solid var(--t-line); padding-top: 8px; }
 .fxs.none { color: var(--t-dim); font-size: 11px; }
 .fx { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; }
@@ -246,16 +249,16 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .ws #ws-card .card .stats { grid-column: 2; grid-row: 1 / span 6; align-self: start; }
 .ws #ws-card .card .fxs { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .ws .side { display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; overflow: auto; }
-.zones { display: grid; gap: 4px; }
-.zone { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--t-line); background: var(--t-panel2); }
-.zone.off { opacity: 0.55; border-style: dashed; }
+.zones { display: grid; gap: 6px; }
+.zone { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--t-line); border-left: 3px solid var(--sim); background: var(--t-panel2); }
+.zone.off { opacity: 0.5; border-style: dashed; border-left-style: dashed; }
 .zone[data-zone] { cursor: pointer; }
-.zone[data-zone]:hover, .zone[data-zone]:focus-visible { border-color: var(--sim); }
-.zone.sel { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); }
-.zone > b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--sim); white-space: nowrap; }
+.zone[data-zone]:hover, .zone[data-zone]:focus-visible { border-color: var(--sim); background: color-mix(in srgb, var(--sim) 7%, var(--t-panel2)); }
+.zone.sel { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); background: color-mix(in srgb, var(--sim) 10%, var(--t-panel2)); }
+.zone > b { font-family: var(--display); font-weight: 400; font-size: 19px; letter-spacing: 0.04em; color: var(--sim); white-space: nowrap; text-transform: uppercase; }
 .zone .zv { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
-.zone .acc { color: var(--t-ink); }
-.zone .empty, .zone .why { color: var(--t-dim); font-size: 11px; }
+.zone .acc { color: var(--t-ink); font-size: 14px; }
+.zone .empty, .zone .why { color: var(--t-dim); font-size: 12px; }
 /* Ajuste fino por copia (tanda 4): deslizador bajo la ranura elegida, con el valor y lo que mueve en verde/rojo. */
 .tune { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--t-line); background: var(--t-panel2); }
 .tune h3 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sim); }
@@ -270,12 +273,12 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .slotlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 .slotlines line { stroke: var(--t-line2); stroke-width: 1; }
 .slotbtns { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.slotbtn { pointer-events: auto; position: absolute; display: grid; gap: 1px; justify-items: start; padding: 5px 10px 6px; border: 1px solid var(--t-line); background: var(--t-panel2); cursor: pointer; text-align: left; transition: border-color .1s, opacity .1s; }
-.slotbtn .zn { font-family: var(--display); font-size: 14px; color: var(--sim); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
-.slotbtn .zst { font-size: 10px; color: var(--t-dim); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slotbtn:hover:not(:disabled), .slotbtn:focus-visible { border-color: var(--sim); }
-.slotbtn.sel { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); }
-.slotbtn.off { opacity: 0.45; border-style: dashed; }
+.slotbtn { pointer-events: auto; position: absolute; display: grid; gap: 2px; justify-items: start; min-width: 140px; max-width: 210px; padding: 9px 14px 10px; border: 1px solid var(--t-line2); border-left: 3px solid var(--sim); background: color-mix(in srgb, var(--t-panel2) 92%, transparent); backdrop-filter: blur(2px); cursor: pointer; text-align: left; transition: border-color .1s, opacity .1s, background-color .1s; }
+.slotbtn .zn { font-family: var(--display); font-size: 18px; color: var(--sim); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+.slotbtn .zst { font-size: 12px; color: var(--t-ink); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slotbtn:hover:not(:disabled), .slotbtn:focus-visible { border-color: var(--sim); background: color-mix(in srgb, var(--sim) 10%, var(--t-panel2)); }
+.slotbtn.sel { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); background: color-mix(in srgb, var(--sim) 12%, var(--t-panel2)); }
+.slotbtn.off { opacity: 0.4; border-style: dashed; border-left-style: dashed; }
 #ws-slot-optic { left: 12px; top: 44px; } /* (bajo la fila de etiquetas, sin tocarla) */
 #ws-slot-muzzle { right: 12px; top: 44px; justify-items: end; text-align: right; }
 #ws-slot-device { left: 12px; bottom: 12px; }
