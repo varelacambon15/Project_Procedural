@@ -31,7 +31,9 @@ type Key = (typeof PARAMS)[number][0];
 type Deltas = { R: Partial<Record<Key, number>>; L: Partial<Record<Key, number>> };
 const STORE = "pp-punos-ajuste-2";
 /** Guardia elegida por el usuario en el juego (14/12) más lo que pidió encima: dedos y pulgar apretados y puño grueso. */
-const BAKE: Record<string, number> = { pitch: 0.65, yaw: -0.42, roll: -1.33, y: 0.024, z: 0.02, th0: -0.55, th1: -0.1, th2: -0.1, swing: 0.35, turn: 0, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18, sym: 1 };
+const BAKE: Record<string, number> = { pitch: 0.65, yaw: -0.42, roll: -1.33, y: 0.024, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
+/** Pulgar cruzado sobre los dedos con la base cerrada (14/12, medido sobre los huesos). */
+const THUMB_BASE = { R: [0.2058, -0.1306, 0.2834, 0.9275], L: [0.2058, 0.1306, -0.2834, 0.9275] } as const;
 const HANDS = ["las dos", "derecha", "izquierda"] as const;
 
 let d: Deltas = { R: {}, L: {} };
@@ -111,7 +113,6 @@ export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false):
     orient = guard.clone().slerp(hit, ext); fore = eje;
   }
   const phal = p.curl.phal?.map((f) => (f ? [(f[0] ?? 0) + x("knu"), (f[1] ?? 0) + x("mid"), (f[2] ?? 0) + x("tip")] : f)) as typeof p.curl.phal;
-  const tb = x("sym") === 1 ? BASE.R : x("sym") === 2 ? BASE.L : b; // (pulgar igual en las dos manos)
-  const curl = { ...p.curl, phal, thumbPhal: [(tb.th[0] + get("th0")) * side, tb.th[1] + x("th1"), tb.th[2] + get("th2"), 0] as [number, number, number, number] };
-  return { ...p, pos, orient, foreDir: fore, foreMix: Math.min(1, ext * 1.3), curl, thumbSwing: tb.swing + get("swing"), thumbTurn: tb.turn + get("turn"), open: b.open, handScale: x("scale") };
+  const curl = { ...p.curl, phal, thumbBase: THUMB_BASE[s], thumbPhal: [get("th0") * side, 0.17 + x("th1"), 0.3 + get("th2"), 0] as [number, number, number, number] };
+  return { ...p, pos, orient, foreDir: fore, foreMix: Math.min(1, ext * 1.3), curl, thumbSwing: get("swing"), thumbTurn: get("turn"), open: b.open, handScale: x("scale") };
 }
