@@ -82,9 +82,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 
 /* HUD inferior */
 .hud { position: fixed; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
-#weaponhud { right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); text-align: right; display: grid; gap: 4px; justify-items: end; }
+#weaponhud { right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); text-align: right; display: grid; gap: 4px; justify-items: end; padding: 6px 8px; background: linear-gradient(to left, rgba(4,8,10,0.55), rgba(4,8,10,0)); }
 #wname { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: 0; }
-#wtype { color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+#wtype { color: #bdb5a6; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
 #ammo { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
 #ammo small { font-size: 20px; color: var(--dim); }
 #ammo.low { color: var(--health); }
@@ -104,10 +104,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #ubglmark { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.65); border-radius: 50%; pointer-events: none; z-index: 12; }
 #ubglmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; }
 #slots { display: flex; gap: 6px; margin-top: 4px; }
-#slots span { min-width: 120px; padding: 4px 8px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 11px; text-align: left; border-left: 3px solid var(--c, var(--dim)); opacity: .55; }
+#slots span { min-width: 120px; padding: 4px 8px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 12px; text-align: left; border-left: 3px solid var(--c, var(--dim)); opacity: .7; }
 #slots span.on { opacity: 1; background: rgba(0,0,0,.6); }
 #slots kbd { color: var(--amber); margin-right: 6px; font-family: var(--mono); }
-#hint { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); color: var(--dim); font-size: 11px; line-height: 1.7; }
+#hint { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); color: #bdb5a6; font-size: 12px; line-height: 1.7; }
 #hint kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 5px; margin-right: 4px; font-family: var(--mono); font-size: 10px; }
 #prompt { left: 50%; top: 62%; transform: translateX(-50%); padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 #prompt kbd { color: #1a1206; background: var(--amber); padding: 1px 7px; margin-right: 8px; font-family: var(--display); font-weight: 700; }
@@ -115,6 +115,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #toast { z-index: 15; left: 50%; top: 22%; transform: translateX(-50%); font-family: var(--display); font-size: 20px; letter-spacing: 0; padding: 8px 16px; background: var(--panel); border: 1px solid var(--line); opacity: 0; transition: opacity .12s; }
 #toast.show { opacity: 1; }
 body:has(.screen:not([hidden])) #toast { z-index: 45; top: auto; bottom: 46px; font-size: 14px; padding: 6px 12px; }
+/* Menú de modo o resultados: el aviso va abajo a la izquierda (el HUD está oculto en menús) para no tapar la tabla ni el botón. */
+body:has(#raidmenu:not([hidden])) #toast { left: max(16px, env(safe-area-inset-left, 0px)); right: auto; bottom: 12px; top: auto; transform: none; max-width: 42vw; font-size: 13px; }
 
 /* Tarjeta de botín */
 #loot { left: 50%; top: 24%; transform: translateX(-50%); width: 300px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--c); box-shadow: 0 0 40px -10px var(--c); opacity: 0; transition: opacity .3s, transform .3s; }
@@ -149,14 +151,14 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #reddot svg { display: block; width: 100%; height: 100%; }
 
 /* Vida del jugador (solo en oleadas) y destello de daño */
-#phealth { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); width: min(300px, 55vw); text-align: left; }
-#phealth span { display: block; font-size: 13px; font-family: var(--display); letter-spacing: 0.12em; color: #9fe3e8; margin-bottom: 4px; text-transform: uppercase; }
-#phealth .track { height: 8px; background: rgba(255,255,255,0.12); border: 1px solid rgba(159,227,232,0.35); }
+#phealth { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); width: min(320px, 58vw); text-align: left; padding: 5px 8px 6px; background: rgba(4,8,10,0.55); border-left: 2px solid rgba(159,227,232,0.6); }
+#phealth span { display: block; font-size: 14px; font-family: var(--display); letter-spacing: 0.08em; color: #d2f3f5; margin-bottom: 5px; text-transform: uppercase; }
+#phealth .track { height: 10px; background: rgba(255,255,255,0.12); border: 1px solid rgba(159,227,232,0.35); }
 #phealth i { display: block; height: 100%; width: 100%; background: #d8f4f6; transition: width 0.12s linear; }
 /* Objetivo de la campaña: panel propio arriba a la izquierda (debajo del XP) */
 #cpobj { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(44px + env(safe-area-inset-top, 0px)); width: min(320px, 60vw); text-align: left; display: grid; gap: 3px; padding: 5px 8px; background: rgba(6,10,14,0.55); border-left: 2px solid rgba(159,227,232,0.6); }
-#cpobj b { font-family: var(--display); font-weight: 400; font-size: 12px; letter-spacing: 0.12em; color: #9fe3e8; text-transform: uppercase; }
-#cpobj span { font-family: var(--display); font-size: 13px; line-height: 1.25; letter-spacing: 0.12em; color: #9fe3e8; text-transform: uppercase; }
+#cpobj b { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: 0.08em; color: #d2f3f5; text-transform: uppercase; }
+#cpobj span { font-family: var(--display); font-size: 14px; line-height: 1.3; letter-spacing: 0.08em; color: #d2f3f5; text-transform: uppercase; }
 #cpobj .cpch { font-family: var(--display); font-style: normal; font-size: 11px; line-height: 1.2; letter-spacing: 0.1em; color: #ffd36e; text-transform: uppercase; }
 #cpobj .cptrack { height: 4px; background: rgba(255,255,255,0.12); border: 1px solid rgba(159,227,232,0.35); margin-top: 1px; }
 #cpobj .cptrack i { display: block; height: 100%; width: 0; background: #9fe3e8; transition: width 0.12s linear; }
@@ -171,16 +173,17 @@ body.reduce-flash #dmgflash.on { animation: dmgflash-soft 0.4s ease-out; }
 
 /* Créditos en el HUD y HUD oculto en menús */
 #crhud { font-family: var(--display); font-size: 20px; color: var(--amber); }
-#tensionrisk { font-family: var(--display); font-size: 11px; color: #e89264; letter-spacing: .04em; opacity: .85; }
+#tensionrisk { font-family: var(--display); font-size: 12px; color: #f0a070; letter-spacing: .04em; opacity: .9; }
 body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-menu #bossbar, body.in-menu #bars, body.in-menu #numbers, body.in-menu #phealth, body.in-menu #cpobj, body.in-menu #ubglmark { visibility: hidden; }
 
 /* Selector de niveles de la campaña (ordenador de modos) */
 #raidmenu .cp-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0; }
-#raidmenu .cp-lv { min-height: 84px; padding: 9px; gap: 3px; }
+#raidmenu .cp-lv { min-height: 96px; padding: 9px; gap: 3px; font-size: 13px; line-height: 1.35; }
+#raidmenu .cp-lv b { font-size: 18px; line-height: 1.05; }
 #raidmenu .cp-lv .cpchcount { color: #7affc8; font-size: 13px; letter-spacing: 0.08em; }
 #raidmenu .cp-lv .cpkind { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sim); }
 #raidmenu .cp-lv .cpkindw { font-family: var(--mono); font-size: 9px; line-height: 1.15; color: var(--t-dim); display: block; overflow-wrap: anywhere; }
-#raidmenu .cp-lv.dim { opacity: 0.45; }
+#raidmenu .cp-lv.dim { opacity: 0.55; }
 
 /* ---------- Controles táctiles (móvil / APK) ---------- */
 #touch { position: fixed; inset: 0; z-index: 30; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }

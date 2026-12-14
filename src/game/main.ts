@@ -901,6 +901,7 @@ async function boot() {
 
   function openStart(panel?: "saves") {
     state = inGame ? "pause" : "title"; input.unlock(); if (inGame) autosave(); // guardar al pausar
+    $("toast").classList.remove("show"); // (encargo interfaz: los avisos transitorios no deben quedar sobre el menú)
     start.open(panel); nav.setRoot($("start")); setTimeout(() => (panel ? undefined : $("start").querySelector<HTMLElement>(".mainmenu button")?.focus()), 0);
   }
   function resume() {
@@ -924,7 +925,10 @@ async function boot() {
     inv.gadgets = []; inv.gadgetActive = -1; hallProps.apply(new Set(inv.furniture), inv.placed); // (03/12: se empieza sin nada, tampoco equipamiento)
     inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true;
     applyPerks(); inv.changed(); php.reset();
-    toast(t("ui.practiceTip"));
+    // El aviso de prácticas no debe quedar flotando sobre el inicio/pausa: espera a estar en juego.
+    let tipTries = 0;
+    const tip = () => { if ((start.isOpen || state !== "play") && tipTries++ < 20) { setTimeout(tip, 800); return; } toast(t("ui.practiceTip")); };
+    setTimeout(tip, 350);
   }
   // Ruleta de armas (supervivencia, opcional): cada 30 s las armas equipadas se cambian por otras al azar; al salir vuelven las tuyas.
   const survOpt = { roulette: false, theme: "ruin" as ArenaThemeId };
@@ -1615,6 +1619,7 @@ async function boot() {
     const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
     const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.challenge ? row(t("cp.sum.challenge"), r.challenge) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : r.mode === "hunt" ? "" : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
+    $("toast").classList.remove("show"); // (el aviso de la partida no debe tapar el resumen)
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
       <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
       ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${loss?.credits ? row(t("tension.lostCredits"), `−${loss.credits} ${t("unit.cr")}`) : ""}${loss?.items.length ? row(t("tension.lostItems"), loss.items.join(", ")) : ""}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
@@ -2133,6 +2138,7 @@ async function boot() {
   function openRaidMenu(mode: typeof modeMenu = modeMenu) {
     modeMenu = mode;
     state = "raidmenu"; input.unlock();
+    $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
     const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : t("hk.title");
@@ -2143,7 +2149,7 @@ async function boot() {
       <p class="note">${t(`rd.diffd${raidOpt.difficulty}`)}</p>
       <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>
       <h2>${t("hu.title")}</h2><p class="note">${t("hu.desc")}</p>
-      <div class="actions"><button type="button" class="btn" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
+      <div class="actions"><button type="button" class="btn ghost" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
       : mode === "survival" ? `<p class="note">${t("sv.desc")}</p>
       <h2>${t("sv.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("stheme", i, survOpt.theme === id, t(`ar.${id}`))).join("")}</div>
       <p class="note">${t(`ar.d.${survOpt.theme}`)}</p>
@@ -2187,8 +2193,9 @@ async function boot() {
       })();
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <section class="panel ct-list">${body}</section></div>`;
-    // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable)
-    nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
+    // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
+    // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
+    nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
   }
   function closeRaidMenu() { $("raidmenu").hidden = true; cpStage = 0; resume(); }
   $("raidmenu").addEventListener("click", (e) => {
