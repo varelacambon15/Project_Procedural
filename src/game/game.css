@@ -232,11 +232,17 @@ body.in-menu #touch { display: none; }
 body.touch #hint { display: none; }
 body.touch #weaponhud { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
 
-/* Granada equipada: icono, cargas y recarga (junto al arma) */
-#nadehud { position: fixed; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); font-family: var(--display); font-size: 18px; color: #fff; text-shadow: 0 1px 3px #000; display: flex; gap: 6px; align-items: center; pointer-events: none; }
-#nadehud .pip { width: 12px; height: 12px; border: 1px solid currentColor; } #nadehud .pip.on { background: currentColor; }
-#nadehud .rc { width: 40px; height: 4px; background: rgba(255,255,255,.2); } #nadehud .rc i { display: block; height: 100%; background: #fff; }
-body.in-menu #nadehud { visibility: hidden; }
+/* Equipo: granada y gadget como iconos con contador y tecla pequena, en fila sobre el arma */
+#eqdock { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(174px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: stretch; pointer-events: none; }
+#nadehud, #gadgethud { position: relative; display: flex; align-items: center; gap: 7px; padding: 4px 8px 5px 7px; background: rgba(4,8,10,.58); border: 1px solid rgba(255,255,255,.1); border-bottom: 2px solid currentColor; font-family: var(--display); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85); overflow: hidden; }
+#nadehud .eqicon, #gadgethud .eqicon { width: 24px; height: 24px; display: block; color: currentColor; flex: none; }
+#nadehud .eqicon svg, #gadgethud .eqicon svg { width: 100%; height: 100%; display: block; }
+#nadehud .eqcount, #gadgethud .eqcount { font-size: 19px; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+#nadehud .eqcount small, #gadgethud .eqcount small { font-size: 11px; color: var(--dim); }
+#nadehud .eqkey, #gadgethud .eqkey { font-family: var(--mono); font-size: 9px; line-height: 1; padding: 2px 4px; border: 1px solid rgba(255,255,255,.3); border-radius: 2px; color: #d9d3c5; opacity: .85; background: rgba(0,0,0,.35); }
+#nadehud .eqrc, #gadgethud .eqrc { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.14); }
+#nadehud .eqrc i, #gadgethud .eqrc i { display: block; height: 100%; background: currentColor; }
+body.in-menu #eqdock { visibility: hidden; }
 
 /* Súper: barra de carga en pantalla y pestañas del inventario */
 #superhud { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 14px; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; opacity: .85; }
@@ -271,10 +277,7 @@ body.chrono::after { content: ""; position: fixed; inset: 0; pointer-events: non
 .dmg.bump { animation: dmgbump .16s ease-out; } @keyframes dmgbump { 0% { filter: brightness(2); } 100% { filter: none; } }
 #prompt kbd.hold { background: linear-gradient(90deg, rgba(255,208,112,.55) var(--p), transparent var(--p)); }
 
-#gadgethud { position: fixed; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(178px + env(safe-area-inset-bottom, 0px)); font-family: var(--display); font-size: 18px; color: #fff; text-shadow: 0 1px 3px #000; display: flex; gap: 6px; align-items: center; pointer-events: none; }
-#gadgethud .pip { width: 12px; height: 12px; border: 1px solid currentColor; } #gadgethud .pip.on { background: currentColor; }
-#gadgethud .rc { width: 40px; height: 4px; background: rgba(255,255,255,0.2); } #gadgethud .rc i { display: block; height: 100%; background: currentColor; }
-body.in-menu #gadgethud { visibility: hidden; }
+
 
 /* Arma cogida con el mando: resaltada y las ranuras de equipo invitan a soltarla */
 #inventory .tile.grab { outline: 2px dashed #f2c040; outline-offset: 2px; transform: scale(1.04); }

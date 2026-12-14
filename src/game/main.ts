@@ -583,16 +583,39 @@ async function boot() {
   const GADGET_THROW: ReadonlySet<GadgetKind> = new Set<GadgetKind>(["orb", "knife", "mine", "chain", "harpoon", "teleport"]);
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
   const syncGadget = () => { if (gpouch.g !== (inv.gadget as unknown)) { const fresh = gpouch.g == null; gpouch.equip(inv.gadget as never); if (fresh && inv.gadget) gpouch.charges = inv.gadget.charges; } };
+  const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (PAD_NAMES[input.padBinds[action]] ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
+  const EQ_GLYPH: Record<string, string> = {
+    frag: '<path d="M9 2h6v2h-2v2l2 2H9l2-2V4H9z"/><circle cx="12" cy="14.5" r="7"/>',
+    bolt: '<path d="M13 1 4 13h6l-2 10 9-12h-6z"/>',
+    flame: '<path d="M12 1c3 4 6 7 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/>',
+    orb: '<circle cx="12" cy="12" r="6"/><path d="M12 2a10 10 0 0 0 0 20v-3a7 7 0 0 1 0-14z"/>',
+    smoke: '<circle cx="9" cy="10" r="4"/><circle cx="15" cy="9" r="4.5"/><circle cx="12" cy="14" r="4"/><rect x="4" y="14" width="16" height="4" rx="2"/>',
+    diamond: '<path d="M12 2l9 10-9 10L3 12z"/>',
+    knife: '<path d="M4 20l5-5 10-12 2 2-12 10-5 5z"/>',
+    mine: '<circle cx="12" cy="14" r="6.5"/><path d="M12 2v4M5 5l3 3M19 5l-3 3"/>',
+    turret: '<path d="M4 9h11v3h6v3h-6v2H9v-2H4z"/><path d="M7 18h10v4h-3v-2H10v2H7z"/>',
+    shield: '<path d="M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z"/>',
+    hook: '<path d="M12 1l9 9h-5v8a4 4 0 0 1-8 0v-8H3z"/>',
+    ammo: '<path d="M5 8h3v2h8V8h3v13h-3v-9H8v9H5z"/>',
+    cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+    ring: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/>',
+    arrow: '<path d="M12 2l8 10h-5v10H9V12H4z"/>',
+  };
+  const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "mine" ? "mine" : "frag";
+  const gadgetGlyph = (k: string): string => k === "turret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
+  const eqIcon = (g: string): string => `<span class="eqicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">${EQ_GLYPH[g] ?? EQ_GLYPH.diamond}</g></svg></span>`;
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color;
-    el.innerHTML = g.kind === "hook" ? `<span>${t(`gd.${g.kind}`)}</span>${hookCd > 0 ? `<span class="rc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `<span>${t(`gd.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < gpouch.charges ? " on" : ""}"></span>`).join("")}${gpouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
+    el.title = t(`gd.${g.kind}`);
+    el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${hookCd > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => { if (pouch.g !== inv.grenade) { const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges; } };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
     el.style.color = GRENADE_RARITY[g.rarity].color;
-    el.innerHTML = `<span>${t(`gr.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < pouch.charges ? " on" : ""}"></span>`).join("")}${pouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
+    el.title = t(`gr.${g.kind}`);
+    el.innerHTML = `${eqIcon(grenadeGlyph(g.kind))}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces)
