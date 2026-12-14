@@ -8,6 +8,9 @@ import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
+import type { LevelEvent, LevelEventKind } from "./campaign";
+import { levelPos } from "./campaign";
+import { applyEliteMix } from "./elitevariants";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
@@ -27,6 +30,8 @@ export interface RaidHooks {
   /** Fase nueva del jefe (2 o 3): golpe de efecto en main. */ onBossPhase?(n: number): void;
   /** Campaña: un objetivo de la cadena se ha cumplido (para el aviso y el sonido). */ onObjective?(): void;
   /** Campaña: la partida se ha perdido por un objetivo (dron destruido, mensajero escapado, mecha agotada…). */ onFail?(): void;
+  /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
+  /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
 }
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
@@ -47,6 +52,8 @@ interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue:
   switches?: THREE.Group[]; switchOrder?: number[]; switchNext?: number; switchCd?: number;
   coreG?: THREE.Group; coreMark?: THREE.Object3D; coreT?: number; coreOpen?: boolean;
   captive?: THREE.Group; captiveHp?: number; captiveMax?: number;
+  /** Campaña: suceso de nivel asignado a esta sala y registro recogible de la etapa. */
+  cpEv?: LevelEvent; recordG?: THREE.Group;
 }
 
 const PALETTES = [
@@ -243,7 +250,7 @@ export class Raid {
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
-    this.ally = null; this.failedSent = false;
+    this.ally = null; this.failedSent = false; this.convoy = null;
   }
 
   // ---------- Campaña Hack (tarea 3) ----------
@@ -254,6 +261,8 @@ export class Raid {
   private coreItem: THREE.Group | null = null;
   /** Aliado rescatado: dispara con el jugador mientras dure su compañía. */
   private ally: { g: THREE.Group; t: number; cd: number } | null = null;
+  /** Convoy (tipo de nivel): dron aliado que debe sobrevivir hasta la salida. */
+  private convoy: Dummy | null = null;
   /** La partida ya se ha dado por perdida por un objetivo (una sola vez). */
   private failedSent = false;
   /**
@@ -261,8 +270,11 @@ export class Raid {
    * si no hay jefe, la de salida). Cada objetivo va en su sala; las demás son de solo combate.
    */
   startCampaign(run: CampaignRun, seed: number): { pos: THREE.Vector3; yaw: number } {
-    const L = run.level, hasBoss = L.objectives.some((o) => o.type === "boss");
-    const at = this.start(seed, { rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme }, (map) => {
+    const L = run.level, hasBoss = L.objectives.some((o) => o.type === "boss"), kind = L.kind ?? "normal";
+    const at = this.start(seed, {
+      rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme,
+      vertical: kind === "tower" || kind === "platform", horde: kind === "horde",
+    }, (map) => {
       const path = map.rooms.filter((r) => r.kind === "fight" || r.kind === "boss").sort((a, b) => a.i - b.i);
       const fightRooms = hasBoss ? path : path.slice(0, -1);
       fightRooms.forEach((room, k) => {
@@ -275,10 +287,22 @@ export class Raid {
         // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
         if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
         if (room.kind === "fight") room.enemies = room.enemies.filter((e) => e !== "warden");
+        // Variantes de élite de la etapa (escudo / veloz / sanador / artillero), distintas en cada etapa.
+        if (room.kind === "fight") room.enemies = applyEliteMix(room.enemies, levelPos(run.level.id)?.e ?? 1, k);
       });
+      // Duelo de élite: la sala central de combate baja a un único élite con un par de acompañantes.
+      if (kind === "duel" && fightRooms.length) {
+        const mid = fightRooms[Math.floor(fightRooms.length / 2)];
+        if (mid && mid.kind === "fight") mid.enemies = ["elite", "small", "small"];
+      }
       if (!hasBoss) { const ex = path[path.length - 1]; ex.kind = "start"; ex.enemies = []; ex.covers = ex.covers.filter((c) => c.kind === "notch"); }
     }, () => this.setupCampaign(run));
     this.campaign = run;
+    // Convoy: dron aliado que acompaña al jugador; si lo destruyen, se pierde el nivel.
+    if ((L.kind ?? "normal") === "convoy") {
+      const d = this.hooks.mobs.spawnAt("drone", at.pos.clone().add(new THREE.Vector3(1.4, 0, 1.4)));
+      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + L.difficulty * 60; this.convoy = d;
+    }
     return at;
   }
   private setupCampaign(run: CampaignRun) {
@@ -286,6 +310,18 @@ export class Raid {
     const hasBoss = run.level.objectives.some((o) => o.type === "boss");
     const fights = hasBoss ? path : path.slice(0, -1);
     fights.forEach((st, k) => { st.obj = run.roomObjective(k + 1); });
+    // Sucesos del nivel: cada uno queda asignado a su sala de combate (1..rooms).
+    for (const ev of run.level.events ?? []) { const st = fights[ev.room - 1]; if (st) st.cpEv = ev; }
+    // Registro recogible de la etapa: en una sala de combate al azar (determinista por la semilla del plan).
+    if (run.level.record && fights.length) {
+      const r = rng((run.plan.seed ^ 0x6d2b79f5) >>> 0), st = fights[Math.floor(r() * fights.length)];
+      const room = st.room, at = new THREE.Vector3(O.x + room.cx + (r() - 0.5) * (room.w - 6), 0, O.z + room.cz + (r() - 0.5) * (room.d - 6));
+      at.y = this.floorAt(at.x, at.z) + 1.15;
+      const g = new THREE.Group(); g.position.copy(at);
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.6), new THREE.MeshStandardMaterial({ color: 0x143038, emissive: 0x3fd0d8, emissiveIntensity: 1.6 })));
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 6, 22), new THREE.MeshBasicMaterial({ color: 0x3fd0d8 })));
+      g.userData.noMerge = true; this.group.add(g); st.recordG = g;
+    }
     // Salida: baliza de luz en el centro de la última sala
     if (!hasBoss) {
       const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
@@ -313,6 +349,30 @@ export class Raid {
     g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
     g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
     this.group.add(g); this.coreItem = g;
+  }
+  /** Suceso de nivel al entrar en su sala: refuerzos, emboscada, cofre secreto… y aviso en pantalla. */
+  private fireCampaignEvent(st: RoomState, ev: LevelEvent, player: THREE.Vector3) {
+    const run = this.campaign!;
+    if (run.firedEvents.has(ev.kind)) return;
+    run.firedEvents.add(ev.kind);
+    this.hooks.announce(`cp.ev.${ev.kind}`);
+    const r = st.room, O = RAID_ORIGIN, extra = () => roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 3);
+    switch (ev.kind) {
+      case "ambush": case "reinforcements": {
+        const n = ev.kind === "ambush" ? 4 + this.opt.difficulty : 3 + this.opt.difficulty;
+        for (let i = 0; i < n; i++) st.queue.push(extra()[0] ?? "basic");
+        break;
+      }
+      case "secret": case "stash": {
+        if (!st.chest) { st.chest = this.chest(new THREE.Vector3(O.x + r.cx, 0, O.z + r.cz), 0xffd040); st.chest.userData.campaign = true; }
+        if (ev.kind === "stash") for (let i = 0; i < 4; i++) st.queue.push(extra()[0] ?? "basic");
+        break;
+      }
+      case "lowgrav": case "blackout": case "merchant":
+        this.hooks.onLevelEvent?.(ev.kind);
+        break;
+    }
+    void player;
   }
   /** Lógica de campaña de la sala en curso; devuelve true si la sala NO debe darse por despejada aún. */
   private campaignTick(st: RoomState, dt: number, player: THREE.Vector3): boolean {
@@ -896,6 +956,7 @@ export class Raid {
 
   private begin(st: RoomState, player: THREE.Vector3) {
     st.started = true; st.queue = st.pre ? [] : [...st.room.enemies]; st.spawnT = 0.6; st.t = 0;
+    if (this.campaign && st.cpEv) this.fireCampaignEvent(st, st.cpEv, player);
     // Jefe final de la campaña «El Núcleo»: aparece en el centro de la sala y monta su pelea (fases en coreboss.ts)
     if (st.room.enemies.includes("core")) {
       st.queue = st.queue.filter((k) => k !== "core");
@@ -996,6 +1057,27 @@ export class Raid {
   private campaignWorld(dt: number, player: THREE.Vector3) {
     const run = this.campaign!; run.tick(dt);
     this.updateAlly(dt);
+    // Sigilo: si algún enemigo vivo te ve cerca, la alarma sube; al llenarse llegan refuerzos.
+    if (run.kind === "stealth") {
+      const seen = this.hooks.mobs.list.some((d) => d.alive && !d.kind.boss && d.group.position.distanceTo(player) < 18);
+      if (run.stealthTick(dt, seen)) {
+        this.hooks.announce("cp.alarmFull");
+        const st = this.current; if (st) for (let i = 0; i < 4 + this.opt.difficulty; i++) st.queue.push(roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty)[0] ?? "basic");
+      }
+    }
+    // Convoy: el dron aliado sigue al jugador y encaja daño de los enemigos cercanos; si cae, el nivel se pierde.
+    if (run.kind === "convoy" && this.convoy) {
+      const d = this.convoy;
+      if (!d.alive) { run.fail(); } else {
+        if (d.group.position.distanceTo(player) > 7) d.group.position.lerp(player.clone().setY(d.group.position.y), Math.min(1, dt * 0.9));
+        const foes = this.hooks.mobs.list.filter((m) => m.alive && m !== d && m.group.position.distanceTo(d.group.position) < 9).length;
+        if (foes) d.damage(foes * 3 * dt, null, false, d.center);
+      }
+    }
+    // Registros recogibles de la etapa: al acercarse, se guardan y se avisa con su texto.
+    for (const s of this.states) if (s.recordG && s.recordG.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8) {
+      this.group.remove(s.recordG); s.recordG = undefined; this.hooks.onRecord?.(run.level.record ?? "");
+    }
     if (run.failed) this.failRun();
     const c = this.coreItem;
     if (c) { c.rotation.y += dt * 1.5; c.position.y = (c.userData.base ?? 0) + 1.1 + Math.sin(run.t * 2) * 0.12; if (c.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8 && run.complete("retrieve")) { this.group.remove(c); this.coreItem = null; this.hooks.onObjective?.(); this.hooks.announce("cp.done.retrieve"); } }

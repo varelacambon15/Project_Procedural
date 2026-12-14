@@ -33,10 +33,29 @@ export interface Objective {
 }
 export type OptionalType = "chest" | "time" | "nodamage";
 export interface Optional { type: OptionalType; /** time: s */ limit?: number; /** nodamage: daño máximo */ max?: number }
+/**
+ * Tipo de nivel: cada uno añade una regla propia encima de la cadena de objetivos (encargo «que haya de todo»).
+ * `normal` no añade nada. Los especiales se reparten de forma fija por etapa (`STAGE_KINDS`), nunca dos seguidos y
+ * nunca en el nivel del jefe (el 10). El tipo se conoce sin semilla, así que el selector de niveles puede avisarlo.
+ */
+export type LevelKind = "normal" | "horde" | "timer" | "stealth" | "platform" | "vault" | "tower" | "duel" | "convoy";
+export const LEVEL_KINDS: readonly LevelKind[] = ["normal", "horde", "timer", "stealth", "platform", "vault", "tower", "duel", "convoy"];
+/** Los 8 especiales (sin `normal`); base del reparto por etapas. */
+export const SPECIAL_KINDS: readonly LevelKind[] = ["horde", "timer", "stealth", "platform", "vault", "tower", "duel", "convoy"];
+/** Suceso a mitad de nivel: efecto anunciado en pantalla, 0–2 por nivel. */
+export type LevelEventKind = "blackout" | "ambush" | "reinforcements" | "merchant" | "secret" | "lowgrav" | "stash";
+export const LEVEL_EVENT_KINDS: readonly LevelEventKind[] = ["blackout", "ambush", "reinforcements", "merchant", "secret", "lowgrav", "stash"];
+export interface LevelEvent { kind: LevelEventKind; /** Sala de combate (1..rooms) en la que salta. */ room: number }
 export interface CampaignLevel {
   id: string; theme: string; rooms: number; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   objectives: Objective[]; optionals: Optional[];
   reward: { credits: number; rarity: RarityId; firstBonus: number };
+  /** Tipo de nivel (regla propia). Opcional para no romper datos/fixtures antiguos: sin él se trata como `normal`. */
+  kind?: LevelKind;
+  /** Sucesos de mitad de nivel (0–2), deterministas por semilla. */
+  events?: LevelEvent[];
+  /** Registro recogible de la etapa (`e1`..`e10`). */
+  record?: string;
 }
 
 export interface StageReward { /** Créditos del nivel 1; cada nivel sube `creditsStep`. */ credits: number; creditsStep: number; rarity: RarityId; /** Multiplica los créditos la primera vez. */ firstBonus: number }
@@ -85,6 +104,11 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
     if (last !== "extract" && last !== "boss") err.push(`${at}: debe acabar en extract o boss`);
     if (!RARITY_IDS.includes(l.reward.rarity)) err.push(`${at}: rareza ${l.reward.rarity}`);
     if (!(l.reward.credits > 0)) err.push(`${at}: créditos`);
+    if (l.kind !== undefined && !LEVEL_KINDS.includes(l.kind)) err.push(`${at}: tipo ${l.kind}`);
+    for (const ev of l.events ?? []) {
+      if (!LEVEL_EVENT_KINDS.includes(ev.kind)) err.push(`${at}: suceso ${ev.kind}`);
+      if (!(Number.isInteger(ev.room) && ev.room >= 1 && ev.room <= l.rooms)) err.push(`${at}: suceso en sala ${ev.room}`);
+    }
     for (const o of l.optionals) {
       if (o.type === "time" && !((o.limit ?? 0) > 0)) err.push(`${at}: opcional time sin límite`);
       if (o.type === "nodamage" && !((o.max ?? -1) >= 0)) err.push(`${at}: opcional nodamage sin máximo`);
@@ -102,6 +126,31 @@ export const STAGE_COUNT = STAGES.length;
 export const LEVELS_PER_STAGE = 10;
 /** Estrellas de cada nivel: una por opcional, y cuentan por POSICIÓN (hueco 0..2), aunque los opcionales se sorteen. */
 export const STARS_PER_LEVEL = 3;
+
+// ---------- Tipos de nivel: reparto fijo por etapa (sin semilla, para poder avisarlo en el selector) ----------
+/**
+ * Reparto de los 8 tipos especiales por etapa: 4 especiales cada una, en niveles separados de dos en dos (nunca dos
+ * seguidos), el nivel 1 siempre `normal` y el 10 también (es el jefe). Rotando el punto de partida por etapa, los 8
+ * tipos aparecen repartidos a lo largo de la campaña. Determinista: misma etapa → mismo reparto para siempre.
+ */
+function buildStageKinds(stage: number): LevelKind[] {
+  const r = rng((0x51ed2701 ^ Math.imul(stage, 0x2545f491)) >>> 0);
+  const out: LevelKind[] = Array.from({ length: LEVELS_PER_STAGE }, () => "normal" as LevelKind);
+  const start = 2 + Math.floor(r() * 2); // (niveles 2–3 como primera posición especial)
+  const positions: number[] = [];
+  for (let p = start; p <= LEVELS_PER_STAGE - 1; p += 2) positions.push(p);
+  const offset = (stage - 1) % SPECIAL_KINDS.length;
+  const picked = positions.map((_, i) => SPECIAL_KINDS[(offset + i * 2) % SPECIAL_KINDS.length]);
+  const shuffled = shuffle(r, picked);
+  positions.forEach((p, i) => (out[p - 1] = shuffled[i]));
+  return out;
+}
+/** Tipos de los 10 niveles de cada etapa (índice 0 = nivel 1). */
+export const STAGE_KINDS: readonly (readonly LevelKind[])[] = STAGES.map((_, i) => buildStageKinds(i + 1));
+/** Tipo del nivel `n` de la etapa `e` (1..10 / 1..10). */
+export function levelKindAt(e: number, n: number): LevelKind {
+  return STAGE_KINDS[e - 1]?.[n - 1] ?? "normal";
+}
 
 export interface LevelPos { e: number; n: number }
 export const levelId = (e: number, n: number) => `e${e}-l${n}`;
@@ -198,7 +247,24 @@ function stageObjectiveTypes(stage: number, seed: number): ObjectiveType[][] {
 }
 
 /**
- * Nivel `n` (1..10) de la etapa `stage` (1..10) para una semilla: mismo (etapa, nivel, semilla) → mismo nivel. Los
+ * Sucesos de un nivel (0–2, el del jefe como mucho 1): deterministas por semilla. Cada suceso lleva la sala de combate
+ * (1..rooms) en la que se dispara; nunca dos en la misma sala.
+ */
+function levelEvents(stage: number, n: number, seed: number, rooms: number, boss: boolean): LevelEvent[] {
+  const r = rng((seed ^ Math.imul(stage, 0x27d4eb2d) ^ Math.imul(n, 0x165667b1)) >>> 0);
+  const roll = r(), count = roll < 0.3 ? 0 : roll < 0.65 ? 1 : boss ? 1 : 2;
+  const out: LevelEvent[] = [], used = new Set<number>();
+  for (let i = 0; i < count; i++) {
+    let room = 1 + Math.floor(r() * rooms);
+    for (let t = 0; t < rooms && used.has(room); t++) room = (room % rooms) + 1;
+    if (used.has(room)) break;
+    used.add(room);
+    out.push({ kind: LEVEL_EVENT_KINDS[Math.floor(r() * LEVEL_EVENT_KINDS.length)], room });
+  }
+  return out;
+}
+
+/** Nivel `n` (1..10) de la etapa `stage` (1..10) para una semilla: mismo (etapa, nivel, semilla) → mismo nivel. Los
  * niveles 1–9 sortean 2–4 objetivos distintos del pool (siempre acaban en extract); el 10 lleva 1–2 objetivos cortos y
  * el jefe de la etapa. Salas (3–6), parámetros, modificador y límites de los opcionales crecen con la etapa y el número
  * de nivel; la dificultad es la de la etapa. La variedad (firma, sin combinaciones seguidas y 8+ distintos) se decide
@@ -236,9 +302,12 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
     }
   });
   objectives.push(boss ? { type: "boss", boss: st.boss } : { type: "extract" });
+  // Tipo de nivel (reparto fijo por etapa), nunca especial en el jefe.
+  const kind: LevelKind = boss ? "normal" : levelKindAt(stage, n);
   // Salas de combate: más con el nivel y con la etapa; siempre una por objetivo de sala (el jefe va en la última)
   const inRoom = k + (boss ? 1 : 0);
-  const rooms = Math.max(3, Math.min(6, Math.max(inRoom, (boss ? k + 2 : 2 + m) + Math.floor((stage - 1) / 2) + (r() < 0.5 ? 0 : 1))));
+  let rooms = Math.max(3, Math.min(6, Math.max(inRoom, (boss ? k + 2 : 2 + m) + Math.floor((stage - 1) / 2) + (r() < 0.5 ? 0 : 1))));
+  if (kind === "tower" || kind === "platform") rooms = Math.min(6, rooms + 1); // (ascentos y saltos piden más salas)
   const difficulty = st.difficulty; // (sube con la etapa; el jefe ya es el reto de su nivel)
   // Modificador: nunca en el nivel del jefe (ya es el reto); la probabilidad sube con el avance (5 % → 60 % como mucho)
   const mod: WaveModifier | null = boss ? null : r() < Math.min(0.6, 0.05 + (0.022 * g * 5) / LEVELS_PER_STAGE) ? MOD_IDS[Math.floor(r() * MOD_IDS.length)] : null;
@@ -246,11 +315,12 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const long = objectives.filter((o) => LONG_TYPES.includes(o.type)).length;
   const limit = 60 * (rooms + 1) + 30 * long + (boss ? 120 : 0), max = 60 + Math.round((90 * t) / 10) * 10;
   const optionals: Optional[] = shuffle(r, OPTIONAL_POOL).map((type) => (type === "time" ? { type, limit } : type === "nodamage" ? { type, max } : { type }));
+  const events = levelEvents(stage, n, seed, rooms, boss);
   const reward = boss
     // (con `once` la rareza del jefe se GARANTIZA solo la primera vez: finishLevel la sube entonces)
     ? { credits: st.bossReward.credits, rarity: st.bossReward.once ? st.reward.rarity : st.bossReward.rarity, firstBonus: st.reward.firstBonus }
     : { credits: st.reward.credits + Math.round((st.reward.creditsStep * (n - 1) * 3) / (LEVELS_PER_STAGE - 2)), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus };
-  return { id: levelId(stage, n), theme: st.theme, rooms, difficulty, mod, objectives, optionals, reward };
+  return { id: levelId(stage, n), theme: st.theme, rooms, difficulty, mod, objectives, optionals, reward, kind, events, record: st.id };
 }
 
 /** Sortea `k` elementos distintos de `pool` (ponderados, en el orden en que salen). */
@@ -303,10 +373,20 @@ export interface CampaignState {
   levels: Record<string, LevelRecord>;
   /** De la versión anterior (legendaria del jefe final ya entregada): se conserva al migrar. La garantía actual es «primera vez que se supera el jefe de la última etapa». */
   finalReward: boolean;
+  /** Registros recogibles encontrados (`e1`..`e10`), sin repetidos. */
+  records: string[];
   /** Niveles por etapa con los que se guardó (para mover el progreso al cambiar la campaña). */
   per?: number;
 }
-export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false, per: LEVELS_PER_STAGE });
+export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false, records: [], per: LEVELS_PER_STAGE });
+/** Registros que existen (uno por etapa). */
+export const RECORD_IDS: readonly string[] = STAGES.map((s) => s.id);
+/** Añade un registro a la colección (idempotente; ignora ids desconocidos). Devuelve el estado nuevo. */
+export function collectRecord(s: CampaignState, id: string): CampaignState {
+  if (!RECORD_IDS.includes(id) || (s.records ?? []).includes(id)) return s;
+  return { ...s, records: [...(s.records ?? []), id] };
+}
+export const hasRecord = (s: CampaignState, id: string) => (s.records ?? []).includes(id);
 const emptyStars = (): (OptionalType | null)[] => Array(STARS_PER_LEVEL).fill(null);
 const rec = (s: CampaignState, id: string): LevelRecord => s.levels[id] ?? { done: false, stars: emptyStars(), bestTime: null, runs: 0 };
 
@@ -353,7 +433,8 @@ export function finishLevel(s: CampaignState, level: CampaignLevel, r: RunResult
   const firstClear = !old.done, guaranteed = firstClear && pos.n === LEVELS_PER_STAGE && STAGES[pos.e - 1].bossReward.once === true;
   const best = typeof old.bestTime === "number" ? Math.min(old.bestTime, r.seconds) : r.seconds;
   state.levels[id] = { done: true, stars, bestTime: best, runs: (old.runs || 0) + 1 };
-  const credits = Math.round(level.reward.credits * (firstClear ? level.reward.firstBonus : 1) * (1 + 0.25 * newStars.length));
+  const vault = level.kind === "vault" ? 1.5 : 1; // (cámara acorazada: más botín por el mismo riesgo)
+  const credits = Math.round(level.reward.credits * (firstClear ? level.reward.firstBonus : 1) * (1 + 0.25 * newStars.length) * vault);
   const next = firstClear ? nextLevel(pos.e, pos.n) : null;
   return { state, rewards: { credits, rarity: guaranteed ? STAGES[pos.e - 1].bossReward.rarity : level.reward.rarity, guaranteed, newStars, firstClear, unlocked: next ? levelId(next.e, next.n) : null } };
 }
@@ -374,6 +455,7 @@ export function migrateCampaign(raw: unknown): CampaignState {
   if (!raw || typeof raw !== "object") return s;
   const o = raw as Record<string, unknown>;
   s.finalReward = o.finalReward === true;
+  if (Array.isArray(o.records)) for (const id of o.records) if (typeof id === "string" && RECORD_IDS.includes(id) && !s.records.includes(id)) s.records.push(id);
   const lv = o.levels && typeof o.levels === "object" ? (o.levels as Record<string, unknown>) : {};
   const read = (key: string, legacy: boolean) => {
     const id = legacy ? levelId(1, LEGACY_IDS.indexOf(key) + 1) : key;

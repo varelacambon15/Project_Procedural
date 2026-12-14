@@ -175,8 +175,10 @@ body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-me
 
 /* Selector de niveles de la campaña (ordenador de modos) */
 #raidmenu .cp-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0; }
-#raidmenu .cp-lv { min-height: 96px; }
+#raidmenu .cp-lv { min-height: 84px; padding: 9px; gap: 3px; }
 #raidmenu .cp-lv .cpstars { color: #7affc8; font-size: 15px; letter-spacing: 0.18em; }
+#raidmenu .cp-lv .cpkind { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sim); }
+#raidmenu .cp-lv .cpkindw { font-family: var(--mono); font-size: 9px; line-height: 1.15; color: var(--t-dim); display: block; overflow-wrap: anywhere; }
 #raidmenu .cp-lv.dim { opacity: 0.45; }
 
 /* ---------- Controles táctiles (móvil / APK) ---------- */

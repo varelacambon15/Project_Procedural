@@ -60,7 +60,7 @@ void loadArmorModels();
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { CloneHunt } from "./clonehunt";
-import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
+import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
 import { CampaignRun } from "./campaignrun";
 import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
 import { Player } from "./player";
@@ -1527,6 +1527,24 @@ async function boot() {
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
     onFail: () => { if (raid.campaign) { toast(t("cp.objectiveFailed")); campaignEnd(); } },
+    onLevelEvent: (kind) => {
+      if (kind === "lowgrav") {
+        player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
+        toast(t("cp.ev.lowgravOn"));
+      } else if (kind === "blackout") {
+        renderer.toneMappingExposure = (settings.night ? 1.25 : 1) * 0.45; setTimeout(() => applyLook(), 14000);
+        toast(t("cp.ev.blackoutOn"));
+      } else if (kind === "merchant") {
+        php.value = Math.min(php.max, php.value + php.max * 0.5);
+        for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador;
+        inv.changed(); toast(t("cp.ev.merchantOn"));
+      }
+    },
+    onRecord: (id) => {
+      if (!id) return;
+      camp = collectRecord(camp, id); inv.changed(); autosave();
+      toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
+    },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     onChest: (at) => { if (Math.random() < MODULE_CHANCE.raidChest) grantModule(); for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0))); toast(t("rd.chest")); },
     onWin: () => {
@@ -1690,8 +1708,9 @@ async function boot() {
       mobs.mod = L.mod; php.noRegen = L.mod === "noregen";
       const spawn = raid.startCampaign(cr, seed);
       mobs.index = L.difficulty * 5 + (at.e - 1) * 2 + (at.n - 1); // (nivel de los enemigos: sube con cada etapa y cada nivel)
-      player.pos.copy(spawn.pos); player.vel.set(0, 0, 0); player.yaw = spawn.yaw; player.pitch = 0;
+      player.pos.copy(spawn.pos); player.vel.set(0, 0, 0); player.yaw = spawn.yaw; player.pitch = 0; player.gravityMult = 1;
       php.reset(); waves.stop(); toast(t("cp.start", { e: at.e, n: at.n, name: t(`cp.st.e${at.e}`) }));
+      if (L.kind && L.kind !== "normal") setTimeout(() => { if (raid.campaign) toast(t("cp.kindStart", { k: t(`cp.kind.${L.kind}`), w: t(`cp.kindw.${L.kind}`) })); }, 1600);
       if (L.mod) setTimeout(() => { if (raid.campaign && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
       return true;
     });
@@ -1710,6 +1729,7 @@ async function boot() {
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
     if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    if (R.rarity && cr.level.kind === "vault") { const extra = makeItem(rollWeapon(R.rarity)); stow(extra); setTimeout(() => toast(t("cp.vaultLoot", { n: extra.spec.name })), 900); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
     gainData(FORGE.campaignPerLevel * (at?.e ?? 1) * (R.firstClear ? 2 : 1));
@@ -2091,8 +2111,11 @@ async function boot() {
         const levels = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
           const n = k + 1, id = levelId(sel, n);
           const open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, stars = starsOf(camp, id), max = maxStars(id);
+          const kind = n === LEVELS_PER_STAGE ? "normal" : levelKindAt(sel, n);
           return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${id}" ${open ? "" : "disabled"} ${id === focusId ? 'data-go="1"' : ""} data-nav>
             <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: t(`dummy.${st.boss}`) }) : t("cp.lvN", { n })}</b>
+            ${n === LEVELS_PER_STAGE ? "" : `<span class="cpkind">${t(`cp.kind.${kind}`)}</span>`}
+            ${kind !== "normal" ? `<span class="cpkindw">${t(`cp.kindw.${kind}`)}</span>` : ""}
             <span class="cpstars">${"★".repeat(stars)}${"☆".repeat(Math.max(0, max - stars))}</span>
             ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
           </button>`;
@@ -2143,7 +2166,7 @@ async function boot() {
     const h = cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
     if (typeof p.k === "string") p.k = t(`dummy.${p.k}`);
     el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
-    el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p);
+    el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p) + (cr.kindHud() ? ` · ${t(cr.kindHud()!.key, cr.kindHud()!.p)}` : "");
     const bar = el.querySelector<HTMLElement>(".cptrack")!;
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
