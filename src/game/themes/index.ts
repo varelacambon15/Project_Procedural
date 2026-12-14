@@ -3,9 +3,17 @@ import type { ThemeFactory, ThemeKit } from "./kit";
 import { genericKit } from "./generic";
 import { foundryKit } from "./foundry";
 import { skylineKit } from "./skyline";
+import { datacoreKit } from "./datacore";
+import { biolabKit } from "./biolab";
+import { labyrinthKit } from "./labyrinth";
+import { archiveKit } from "./archive";
 
 const KITS: Record<string, ThemeFactory> = {
+  datacore: datacoreKit,
   foundry: foundryKit,
+  biolab: biolabKit,
+  labyrinth: labyrinthKit,
+  archive: archiveKit,
   skyline: skylineKit,
 };
 

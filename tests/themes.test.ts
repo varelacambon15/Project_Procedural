@@ -26,12 +26,26 @@ describe("kits de ambientación", () => {
     }
   });
 
-  it("foundry y skyline tienen kit propio y los demás el genérico", () => {
+  it("los cuatro temas nuevos tienen kit propio; arena, reactor, nexus y citadel siguen con el genérico", () => {
     const pal = { floor: "#4e545c", wall: "#5e646d", trim: 0xff4a8a, accent: 0x3fd0d8 };
-    expect(kitFor("foundry", pal).id).toBe("foundry");
-    expect(kitFor("skyline", pal).id).toBe("skyline");
-    expect(kitFor("datacore", pal).id).toBe("generic");
-    expect(kitFor("biolab", pal).id).toBe("generic");
+    for (const id of ["datacore", "foundry", "biolab", "labyrinth", "archive", "skyline"]) expect(kitFor(id, pal).id).toBe(id);
+    expect(kitFor("arena", pal).id).toBe("generic");
+    expect(kitFor("reactor", pal).id).toBe("generic");
+    expect(kitFor("nexus", pal).id).toBe("generic");
+    expect(kitFor("citadel", pal).id).toBe("generic");
+  });
+
+  it("cada tema nuevo trae al menos 3 paredes y 2 suelos distintos (no solo color)", () => {
+    const pal = { floor: "#4e545c", wall: "#5e646d", trim: 0xff4a8a, accent: 0x3fd0d8 };
+    for (const id of ["datacore", "biolab", "labyrinth", "archive"]) {
+      const k = kitFor(id, pal);
+      expect(k.wallVariants).toBeGreaterThanOrEqual(3);
+      expect(k.floorVariants).toBeGreaterThanOrEqual(2);
+      const w0 = k.wall(0, 8, 4), w1 = k.wall(1, 8, 4), w2 = k.wall(2, 8, 4);
+      expect(w0).not.toBe(w1); expect(w1).not.toBe(w2); expect(w0).not.toBe(w2);
+      const f0 = k.floor(0, 8, 8), f1 = k.floor(1, 8, 8);
+      expect(f0).not.toBe(f1);
+    }
   });
 
   it("foundry añade su canal de metal fundido (peligro de firma) y skyline no pone techo", () => {

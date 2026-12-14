@@ -147,6 +147,67 @@ export function startAmbience(id: string) {
         } catch { /* sin audio */ }
       };
       timers.push(setInterval(clang, 4200) as unknown as number);
+    } else if (id === "datacore") {
+      // zumbido de servidores y discos girando
+      filt.type = "lowpass"; filt.frequency.value = 240; ng.gain.value = 0.7; noise.start();
+      for (const f of [60, 120, 180]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.value = 0.022; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+      const tick = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "square"; o.frequency.value = 1800 + Math.random() * 900;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.012, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.06);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(tick, 380) as unknown as number);
+    } else if (id === "biolab") {
+      // goteo y burbujas en líquido
+      filt.type = "bandpass"; filt.frequency.value = 320; filt.Q.value = 1.4; ng.gain.value = 0.35; noise.start();
+      const drip = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(900 + Math.random() * 500, at); o.frequency.exponentialRampToValueAtTime(260, at + 0.12);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.035, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.28);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(drip, 2600) as unknown as number);
+      // burbujeo continuo
+      const bub = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(120 + Math.random() * 80, at); o.frequency.exponentialRampToValueAtTime(300 + Math.random() * 120, at + 0.18);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.018, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.22);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(bub, 700) as unknown as number);
+    } else if (id === "labyrinth") {
+      // silencio y resonancia: casi nada de ruido, un tono grave muy bajo y ecos metálicos lejanos
+      filt.type = "lowpass"; filt.frequency.value = 110; ng.gain.value = 0.22; noise.start();
+      const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = 38; g.gain.value = 0.03; o.connect(g); g.connect(bus); o.start(); sources.push(o);
+      const echo = () => {
+        try {
+          const at = a.currentTime, os = a.createOscillator(), gs = a.createGain();
+          os.type = "sine"; os.frequency.value = 210 + Math.random() * 320;
+          gs.gain.setValueAtTime(0.0001, at); gs.gain.exponentialRampToValueAtTime(0.02, at + 0.02); gs.gain.exponentialRampToValueAtTime(0.0001, at + 1.6);
+          os.connect(gs); gs.connect(bus); os.start(at); os.stop(at + 1.7);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(echo, 9000) as unknown as number);
+    } else if (id === "archive") {
+      // papel, relojes y ecos de sala grande
+      filt.type = "bandpass"; filt.frequency.value = 1500; filt.Q.value = 0.7; ng.gain.value = 0.3; noise.start();
+      const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 500; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
+      const clock = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "triangle"; o.frequency.value = 1200;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.02, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.07);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(clock, 1000) as unknown as number);
     } else if (id === "skyline") {
       // viento filtrado y rumor de ciudad
       filt.type = "bandpass"; filt.frequency.value = 620; filt.Q.value = 0.6; ng.gain.value = 0.7; noise.start();
