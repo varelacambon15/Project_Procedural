@@ -8,6 +8,141 @@ type Assignment = { role: Role; side?: 1 | -1 };
 const dist = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
+ * Papel de combate visible por tipo (LISTA 28). El asalto presiona, el francotirador busca línea larga y se muda
+ * tras `SNIPER_RELOAD_SHOTS`, el escudo avanza de frente cubriendo, el médico va al herido, el artillero (caster)
+ * se posiciona y avisa al suelo y el gunner/demás apoyan desde cobertura.
+ */
+export type Tactic = "press" | "flank" | "cover" | "snipe" | "shield" | "heal" | "support";
+/** Como mucho dos enemigos presionando a la vez (asalto o escudo avanzando); el resto flanquea o cubre. */
+export const MAX_PRESSING = 2;
+/** Disparos que aguanta un francotirador en un puesto antes de cambiarse de sitio. */
+export const SNIPER_RELOAD_SHOTS = 2;
+/** Radio en el que un enemigo reacciona a una granada cercana (se aparta del punto de caída). */
+export const GRENADE_ALERT_RADIUS = 4.5;
+/** Radio en el que la muerte de un élite se convierte en aviso y repliegue para los suyos. */
+export const ELITE_DOWN_ALERT_RADIUS = 14;
+/** Margen de lectura antes de un ataque: pose + sonido llegan al menos medio segundo antes. */
+export const TELEGRAPH_SECONDS = 0.5;
+/** Tipos que presionan si les toca (los especialistas nunca consumen plaza de presión salvo el escudo). */
+const ASSAULT = /^(small|basic|large|sturdy|elite)$/;
+const ELITE = /^(elite|commander|boss|warden)$/;
+
+export interface TacticOrder { tactic: Tactic; pressing: boolean; side?: 1 | -1; target?: P2 }
+export interface TacticMember { id: number; pos: P2; alive: boolean; kind: string; hurt?: number }
+
+/** Papel base que pide cada tipo (antes de repartir plazas de presión y flancos). */
+export function baseTactic(kind: string): Tactic {
+  if (kind === "sniper") return "snipe";
+  if (kind === "medic") return "heal";
+  if (kind === "guardian") return "shield";
+  if (kind === "gunner" || kind === "caster") return "support";
+  if (ASSAULT.test(kind)) return "press";
+  return "cover";
+}
+
+/**
+ * Reparte papeles con un tope de `MAX_PRESSING` enemigos presionando. Los especialistas (francotirador, médico,
+ * artillero) conservan su papel; los de asalto que no caben flanquean por lados opuestos y el resto cubre.
+ */
+export function assignTactics(members: readonly TacticMember[], player: P2): Map<number, TacticOrder> {
+  const out = new Map<number, TacticOrder>();
+  const alive = members.filter((m) => m.alive);
+  if (!alive.length) return out;
+
+  const pressCapable = alive.filter((m) => { const b = baseTactic(m.kind); return b === "press" || b === "shield"; })
+    .sort((a, b) => {
+      // El escudo tiene prioridad para avanzar de frente; el asalto que no cabe flanquea.
+      const sa = baseTactic(a.kind) === "shield" ? 0 : 1, sb = baseTactic(b.kind) === "shield" ? 0 : 1;
+      return sa - sb || dist(a.pos, player) - dist(b.pos, player);
+    });
+  const pressing = new Set(pressCapable.slice(0, MAX_PRESSING).map((m) => m.id));
+
+  // Lados de flanco: se reparten según el costado real respecto a la línea al jugador (determinista por orden).
+  const flanks = new Map<number, 1 | -1>();
+  const flankers = alive.filter((m) => !pressing.has(m.id) && (baseTactic(m.kind) === "press" || baseTactic(m.kind) === "cover"));
+  flankers.slice(0, 2).forEach((m, i) => {
+    if (i === 0) {
+      const dx = player.x - m.pos.x, dz = player.z - m.pos.z;
+      const lateral = -dz * (m.pos.x - player.x) + dx * (m.pos.z - player.z);
+      flanks.set(m.id, lateral >= 0 ? 1 : -1);
+    } else {
+      flanks.set(m.id, (flanks.get(flankers[0].id) ?? 1) === 1 ? -1 : 1);
+    }
+  });
+
+  const wounded = alive.filter((m) => (m.hurt ?? 0) > 0.02).sort((a, b) => (b.hurt ?? 0) - (a.hurt ?? 0));
+
+  for (const m of alive) {
+    const base = baseTactic(m.kind);
+    if (base === "snipe") { out.set(m.id, { tactic: "snipe", pressing: false }); continue; }
+    if (base === "heal") { const t = wounded.find((w) => w.id !== m.id); out.set(m.id, { tactic: "heal", pressing: false, target: t ? { ...t.pos } : undefined }); continue; }
+    if (base === "support") { out.set(m.id, { tactic: "support", pressing: false }); continue; }
+    if (base === "shield") {
+      if (pressing.has(m.id)) out.set(m.id, { tactic: "shield", pressing: true });
+      else out.set(m.id, { tactic: "cover", pressing: false });
+      continue;
+    }
+    if (pressing.has(m.id)) { out.set(m.id, { tactic: "press", pressing: true }); continue; }
+    if (flanks.has(m.id)) { out.set(m.id, { tactic: "flank", pressing: false, side: flanks.get(m.id) }); continue; }
+    out.set(m.id, { tactic: "cover", pressing: false });
+  }
+  return out;
+}
+
+/** Cuántos miembros están presionando (para verificar el tope en tests y depuración). */
+export function pressingCount(orders: ReadonlyMap<number, TacticOrder>): number {
+  let n = 0; for (const o of orders.values()) if (o.pressing) n++;
+  return n;
+}
+
+/** El francotirador cambia de puesto tras `SNIPER_RELOAD_SHOTS` disparos (0..1 = avance del cambio, para la pose). */
+export function sniperRelocate(shots: number): { move: boolean; k: number } {
+  if (shots < SNIPER_RELOAD_SHOTS) return { move: false, k: 0 };
+  return { move: true, k: Math.min(1, (shots - SNIPER_RELOAD_SHOTS + 1) / SNIPER_RELOAD_SHOTS) };
+}
+
+/**
+ * Reacción a una granada: los vivos dentro del radio se apartan del punto de caída (dirección radial, distancia
+ * suficiente para salir del área) para que un lanzamiento no los deje quietos.
+ */
+export function grenadeReaction(members: readonly TacticMember[], at: P2, radius = GRENADE_ALERT_RADIUS): { id: number; flee: P2 }[] {
+  const out: { id: number; flee: P2 }[] = [];
+  for (const m of members) {
+    if (!m.alive) continue;
+    const dx = m.pos.x - at.x, dz = m.pos.z - at.z, d = Math.hypot(dx, dz);
+    if (d > radius) continue;
+    const nx = d < 1e-3 ? 1 : dx / d, nz = d < 1e-3 ? 0 : dz / d;
+    out.push({ id: m.id, flee: { x: at.x + nx * (radius + 1), z: at.z + nz * (radius + 1) } });
+  }
+  return out;
+}
+
+/** Aviso al morir un élite: el compañero vivo más cercano ordena replegarse. `null` si no era élite o no hay quién hable. */
+export function eliteDownAlert(members: readonly TacticMember[], deadKind: string, at: P2, radius = ELITE_DOWN_ALERT_RADIUS): { situacion: string; num: number } | null {
+  if (!ELITE.test(deadKind)) return null;
+  let best: TacticMember | null = null;
+  for (const m of members) {
+    if (!m.alive) continue;
+    if (dist(m.pos, at) > radius) continue;
+    if (!best || dist(m.pos, at) < dist(best.pos, at)) best = m;
+  }
+  return best ? { situacion: "order_retreat", num: best.id } : null;
+}
+
+/** Pista de lectura (pose + sonido) que cada papel anuncia antes de actuar; `wind` en segundos. */
+export function roleTelegraph(tactic: Tactic): { wind: number; pose: string; cue: string } {
+  switch (tactic) {
+    case "press": return { wind: TELEGRAPH_SECONDS, pose: "lean_blade", cue: "charge" };
+    case "shield": return { wind: TELEGRAPH_SECONDS, pose: "brace_front", cue: "order_advance" };
+    case "snipe": return { wind: TELEGRAPH_SECONDS, pose: "kneel_scope", cue: "spot" };
+    case "heal": return { wind: TELEGRAPH_SECONDS, pose: "reach_emitter", cue: "healing" };
+    case "support": return { wind: TELEGRAPH_SECONDS, pose: "shoulder_gun", cue: "suppress" };
+    case "flank": return { wind: TELEGRAPH_SECONDS, pose: "crouch_run", cue: "order_flank" };
+    case "cover": return { wind: TELEGRAPH_SECONDS, pose: "low_brace", cue: "order_advance" };
+  }
+}
+
+/**
  * Reparte roles entre los vivos. Los flancos se miden sobre la línea del que avanza al jugador; los empates se
  * resuelven por el orden de entrada. Sin datos de visibilidad, `suppress` usa un gunner libre o el más alejado.
  */
@@ -16,10 +151,13 @@ export function assignRoles(members: Member[], player: P2): Map<number, Assignme
   const alive = members.filter((m) => m.alive);
   if (!alive.length) return out;
 
-  let advance = alive[0];
-  for (const m of alive.slice(1)) if (dist(m.pos, player) < dist(advance.pos, player)) advance = m;
-  out.set(advance.id, { role: "advance" });
-  let remaining = alive.filter((m) => m !== advance);
+  // Hasta `MAX_PRESSING` presionan a la vez (squads grandes); con pocos, uno solo. Se eligen los más cercanos.
+  const maxPress = Math.min(MAX_PRESSING, alive.length >= 6 ? 2 : 1);
+  const order = [...alive].sort((a, b) => dist(a.pos, player) - dist(b.pos, player));
+  const advanceList = order.slice(0, maxPress);
+  for (const m of advanceList) out.set(m.id, { role: "advance" });
+  const advance = advanceList[0];
+  let remaining = alive.filter((m) => !out.has(m.id));
 
   const dx = player.x - advance.pos.x, dz = player.z - advance.pos.z, len = Math.hypot(dx, dz);
   if (len > 1e-6) {

@@ -1,10 +1,10 @@
 // Escuadra de humanoides (02/12, bloque 2): reparte roles con squadai, da a cada uno un destino (flanco o cobertura),
 // decide granadas y avisos por radio. Lógica pura sobre una interfaz mínima (Waves la alimenta con sus Dummy).
 import type { P2 } from "./enemyai";
-import { assignRoles, flankTarget, pickCover, shouldThrowGrenade, GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, type Role } from "./squadai";
+import { assignRoles, assignTactics, eliteDownAlert, flankTarget, pickCover, roleTelegraph, shouldThrowGrenade, GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, type Role, type Tactic, type TacticOrder } from "./squadai";
 
 /** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). */
-export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number }
+export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number }
 export interface Callout { situacion: string; num: number }
 export interface SquadOut {
   /** Destino de escuadra por miembro (null: persecución normal). */ goals: Map<number, P2 | null>;
@@ -24,6 +24,8 @@ const d2 = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.z - b.z);
 export class Squad {
   private roleT = 0;
   private roles = new Map<number, { role: Role; side?: 1 | -1 }>();
+  private tactics = new Map<number, TacticOrder>();
+  private seenTactic = new Map<number, Tactic>();
   private goals = new Map<number, P2 | null>();
   private still = 0; private ref: P2 | null = null;
   private squadCd = 0; private selfCd = new Map<number, number>();
@@ -46,10 +48,12 @@ export class Squad {
     if (this.roleT <= 0) {
       this.roleT = ROLE_EVERY;
       this.roles = assignRoles(members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key })), player);
+      this.tactics = assignTactics(members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key, hurt: m.hurt })), player);
       const boxes = alive.length > 1 ? covers() : [], taken: P2[] = [];
       this.goals = new Map();
       for (const m of alive) {
         const r = this.roles.get(m.num);
+        const t = this.tactics.get(m.num);
         let g: P2 | null = null;
         if (r?.role === "flank" && r.side) g = flankTarget(m.pos, player, r.side);
         else if ((r?.role === "suppress" || r?.role === "hold") && (m.reach ?? 0) > 0) {
@@ -57,7 +61,26 @@ export class Squad {
           if (g && d2(g, player) > (m.reach ?? 0)) g = null; // (desde ahí no llegaría a disparar)
           if (g) taken.push(g);
         }
+        // Papeles especialistas (LISTA 28): cada tipo hace lo suyo, no solo «avanzar o cubrirse».
+        if (t?.tactic === "snipe") {
+          // Busca línea larga: si está cerca, retrocede a ~22 m del jugador por su mismo radial.
+          if (d2(m.pos, player) < 18) {
+            const dx = m.pos.x - player.x, dz = m.pos.z - player.z, l = Math.hypot(dx, dz) || 1;
+            g = { x: player.x + (dx / l) * 22, z: player.z + (dz / l) * 22 };
+          } else g = null;
+        } else if (t?.tactic === "heal") {
+          // Va a por el herido; si ya está encima, se queda curando.
+          g = t.target && d2(m.pos, t.target) > 2.5 ? { ...t.target } : null;
+        } else if (t?.tactic === "shield") {
+          // Avanza de frente, cubriendo a los que van detrás: nunca se queda en cobertura.
+          g = null;
+        }
         this.goals.set(m.num, g);
+        // Anuncio del papel al asignarse (voz/gesto); los mudos y la cobertura no hablan de más.
+        if (t && !MUTE.has(m.key) && t.tactic !== "cover" && this.seenTactic.get(m.num) !== t.tactic) {
+          out.callouts.push({ situacion: roleTelegraph(t.tactic).cue, num: m.num });
+        }
+        if (t) this.seenTactic.set(m.num, t.tactic);
       }
       out.goals = this.goals;
       // Órdenes del comandante cuando cambia el reparto de flancos
@@ -75,6 +98,9 @@ export class Squad {
       if (was && !m.alive) { // baja: lo dice el compañero vivo más cercano
         let best: SquadMember | null = null; for (const o of talkers) if (!best || d2(o.pos, m.pos) < d2(best.pos, m.pos)) best = o;
         if (best) out.callouts.push({ situacion: "man_down", num: best.num });
+        // La muerte de un élite hace repliegue: los suyos reaccionan (LISTA 28).
+        const alert = eliteDownAlert(members.map((x) => ({ id: x.num, pos: x.pos, alive: x.alive, kind: x.key })), m.key, m.pos);
+        if (alert) out.callouts.push(alert);
       }
       this.wasAlive.set(m.num, m.alive);
       if (!m.alive) continue;
