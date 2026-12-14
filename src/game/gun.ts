@@ -684,7 +684,7 @@ export class Gun {
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, kind === "boom" ? 1.5 : type === "sniper" ? 2 : 3.5);
         const src = a.createBufferSource(); src.buffer = buf;
         const f = a.createBiquadFilter(); f.type = "lowpass";
-        f.frequency.value = kind === "boom" ? 500 : quiet ? 900 : ({ pistol: 2600, revolver: 1700, smg: 3000, sniper: 1400, shotgun: 1300, lmg: 2100, launcher: 600, flamethrower: 500 } as Record<string, number>)[type ?? "rifle"] ?? 2400;
+        f.frequency.value = kind === "boom" ? 500 : quiet ? 900 : ({ pistol: 2600, revolver: 1700, smg: 3000, sniper: 1400, shotgun: 1300, lmg: 2100, launcher: 600, flamethrower: 500, harpoon: 800 } as Record<string, number>)[type ?? "rifle"] ?? 2400;
         src.connect(f); f.connect(g); g.gain.value = kind === "boom" ? 0.4 : quiet ? 0.1 : 0.3; src.start(t);
       } else {
         const o = a.createOscillator();
@@ -2895,6 +2895,33 @@ export class Gun {
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
     const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[s.type] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
+    // Lanza arpones: un solo arpón por disparo; al clavar a un enemigo lo deja sujeto unos segundos y se queda
+    // clavado en el punto de impacto (con su cable hasta la boca).
+    if (s.type === "harpoon") {
+      const dir = new THREE.Vector3(0, 0, -1);
+      const a = THREE.MathUtils.degToRad(spreadDeg) * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
+      dir.x = Math.tan(a) * Math.cos(th); dir.y = Math.tan(a) * Math.sin(th); dir.normalize().applyQuaternion(q);
+      this.ray.set(origin, dir); this.ray.far = 80;
+      const hits = this.ray.intersectObjects(targets, false);
+      let end = origin.clone().addScaledVector(dir, 80), pinned = false;
+      for (const hit of hits) {
+        const dummy = hit.object.userData.dummy as Dummy | undefined;
+        if (dummy ? dummy.intangible : ghostHit(hit.object)) continue;
+        end = hit.point; this.pinHarpoon(muzzle, hit.point, dir);
+        if (!dummy) { (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point); this.decal(hit); break; }
+        const zone = hit.object.userData.zone as Zone;
+        const dmg = s.stats.dano * dmgMult * (zone === "head" ? critMult : zone === "limb" ? 0.8 : 1);
+        this.applyHit(dummy, zone, hit.point, dmg, null, zone === "head", true);
+        dummy.slow(2.6, 0); // clavado: no se mueve mientras dura el arpón
+        this.sfx("cycle");
+        pinned = true;
+        break;
+      }
+      this.tracer(muzzle, end, "#d8e6ea", 0.12);
+      if (!pinned) this.sfx("cycle");
+      this.runFx(fx.afterShot({ shotCount: this.shotCount, firstHit: hits.length ? end : null, echo, baseDmg: s.stats.dano, hitAny: pinned, firstTarget: null }), moving);
+      return;
+    }
     const tracerColor = sig ? "#ffb347" : element === "fuego" ? "#ff7a2a" : element === "electrico" ? "#8fd8ff" : s.rarity.id === "comun" ? "#e9dcc0" : s.rarity.color;
     // Núcleo Solar: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
     if (fx.orbs()) {
@@ -3054,6 +3081,29 @@ export class Gun {
   private get combat() { return (this.combatFx ??= new CombatFx(this.scene, settings.quality)); }
   private tracer(a: THREE.Vector3, b: THREE.Vector3, color: string, life = 0.07) {
     this.combat.tracer(a, b, color, Math.max(0.05, life));
+  }
+  /** Arpón clavado en el punto de impacto: vástago, punta y cable hasta la boca del arma (se retira solo). */
+  private pinHarpoon(from: THREE.Vector3, at: THREE.Vector3, dir: THREE.Vector3) {
+    const g = new THREE.Group();
+    const steel = new THREE.MeshStandardMaterial({ color: 0x23272c, metalness: 0.8, roughness: 0.38 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.75, 8), steel);
+    shaft.rotation.x = Math.PI / 2; shaft.position.z = 0.2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.14, 6), steel);
+    head.rotation.x = Math.PI / 2; head.position.z = -0.25;
+    const barb = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.006, 0.03), steel);
+    barb.position.z = -0.18;
+    g.add(shaft, head, barb);
+    g.position.copy(at);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize());
+    this.scene.add(g);
+    const cableGeo = new THREE.BufferGeometry().setFromPoints([from.clone(), at.clone()]);
+    const cable = new THREE.Line(cableGeo, new THREE.LineBasicMaterial({ color: 0x9a7a4a, transparent: true, opacity: 0.9 }));
+    this.scene.add(cable);
+    setTimeout(() => {
+      this.scene.remove(g); this.scene.remove(cable);
+      g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+      steel.dispose(); cableGeo.dispose(); (cable.material as THREE.Material).dispose();
+    }, 6000);
   }
   /** Impacto en la sala: agujero cuadrado oscuro (se desvanece), marca de rejilla que destella y chispas de datos. */
   private lastImpactT = 0;

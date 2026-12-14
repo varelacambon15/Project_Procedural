@@ -152,6 +152,9 @@ export const TYPE_INFO: Record<BaseType, TypeInfo> = {
   ] },
   launcher: { letter: "L", base: { dano: 280, cadencia: 30, precision: 58, alcance: 70, manejo: 30, cargador: 1 }, calibers: ["40", "66", "84"], archetypes: [{ id: "standard", mode: "semi", w: 1 }] },
   flamethrower: { letter: "Q", base: { dano: 8, cadencia: 900, precision: 30, alcance: 9, manejo: 50, cargador: 100 }, calibers: ["1", "2"], archetypes: [{ id: "standard", mode: "auto", w: 1 }] },
+  harpoon: { letter: "H", base: { dano: 190, cadencia: 40, precision: 62, alcance: 38, manejo: 46, cargador: 1 }, calibers: ["ARP"], archetypes: [
+    { id: "spear", mode: "bolt", w: 1 },
+  ] },
   lmg: { letter: "M", base: { dano: 25, cadencia: 760, precision: 46, alcance: 50, manejo: 34, cargador: 100 }, calibers: ["556", "762", "308"], archetypes: [
     { id: "standard", mode: "auto", w: 3 },
     { id: "heavy", mode: "auto", w: 2, dano: 1.25, cadencia: 0.8, manejo: -6 },
@@ -334,7 +337,7 @@ const PP_HINTS: Record<string, { arch?: string; strict?: boolean }> = {
 const ppBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return archDesign(a, e as PEra); };
 /** Armas largas generadas por código (06-G): parte de bullpups, ametralladoras y escopetas (las bases de modelo de esos
  * tipos son muy pocas y se repetían). El resto sale de modelos y del kit. */
-const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.82, lmg: 0.85, shotgun: 0.6 };
+const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.82, lmg: 0.85, shotgun: 0.6, harpoon: 1 };
 /** Arquetipo de arma larga a partir del id: pl-<arquetipo>-<era>[-<huella>]. */
 export const plArchId = (id: string) => id.split("-").slice(0, 2).join("-");
 const plBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return longArchDesign(a, e as LEra); };
@@ -372,6 +375,13 @@ export class WeaponGenerator {
     // Pistolas modulares generadas por código: cada arquetipo en cada era es una "base" (recurso virtual)
     for (const a of PISTOL_ARCHES) for (const era of a.eras) { const id = `pp-${a.id}-${era}`; this.byId.set(id, designEntry(id, archDesign(a.id, era))); }
     for (const a of LONG_ARCHES) for (const era of a.eras) { const id = `pl-${a.id}-${era}`; this.byId.set(id, longEntry(id, longArchDesign(a.id, era))); }
+    // Lanza arpones (encargo cañones): arma por código sin modelo base. El pozo del tipo necesita una entrada para
+    // que el botín y la tienda puedan pedirla; su cuerpo real es el diseño procedural (`pl-spear-*`).
+    if (!this.byType.has("harpoon")) {
+      const stub = { id: "pl-spear-modern", label: "Harpoon", pack: "proc", type: "harpoon", file: "", parts: [], sockets: {}, bounds: { min: [-0.4, -0.08, -0.03], max: [0.5, 0.08, 0.03] }, triangles: 0 } as unknown as AssetEntry;
+      this.byType.set("harpoon", [stub]);
+      if (!this.byId.has(stub.id)) this.byId.set(stub.id, stub);
+    }
   }
 
   /** Recurso virtual del diseño de un arma generada por código (se registra al generarla y al cargar una partida). */
@@ -417,7 +427,7 @@ export class WeaponGenerator {
   muzzleOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
     const type = spec.type, bodyId = spec.parts[0]?.from;
     if (isKit(bodyId)) return kitMuzzleOptions(this.kit, spec);
-    if (type === "launcher" || type === "flamethrower" || (bodyId && INTEGRATED_MUZZLE.has(bodyId))) return [];
+    if (type === "launcher" || type === "flamethrower" || type === "harpoon" || (bodyId && INTEGRATED_MUZZLE.has(bodyId))) return [];
     // Revólveres: solo compensador y las piezas 77a de revólver (frenos y apagallamas de fusil quedaban desproporcionados en un cañón corto)
     // Bocachas de serie del modelo del pack (supresor de la APB, freno de la QB327…): siempre valen en su propia arma
     const own = serie(this.kit, bodyId ? this.byId.get(bodyId) : undefined, "bocachas");
@@ -1577,7 +1587,7 @@ const RETIRED = new Set<string>(["x-k-valdern-s", "x-k-tidal-12", "x-k-anvil-50"
   "p-submachine-gun-3", // (placa fina de la familia pmw; smg 38 de la auditoría 22a)
   "x-fusil-2", // (02/12: cajón de 55 cm de alto y frente de 40: en mano tapaba media pantalla)
 ]);
-export const TYPE_LENGTH: Partial<Record<WeaponType, number>> = { pistol: 0.22, revolver: 0.26, smg: 0.5, rifle: 0.9, bullpup: 0.75, shotgun: 1.0, sniper: 1.2, lmg: 1.15, launcher: 1.1, flamethrower: 0.95 };
+export const TYPE_LENGTH: Partial<Record<WeaponType, number>> = { pistol: 0.22, revolver: 0.26, smg: 0.5, rifle: 0.9, bullpup: 0.75, shotgun: 1.0, sniper: 1.2, lmg: 1.15, launcher: 1.1, flamethrower: 0.95, harpoon: 0.95 };
 const within = (v: number, lo: number, hi: number) => v >= lo && v <= hi;
 /** Escala con la que una pieza encaja en la junta del cajón (relación de secciones). */
 export function jointScale(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "front" | "grip"): number {
@@ -1784,6 +1794,7 @@ const NAME_WORDS: Record<string, string[]> = {
   lmg: ["Longhorn", "Bastion", "Rhino", "Juggernaut", "Mastodon", "Behemoth", "Bison", "Ox", "Rampart", "Sawtooth", "Thunderhide", "Bulwark"],
   launcher: ["Ember", "Tinker", "Hammerhead", "Bandit", "Pike", "Dustrunner"],
   flamethrower: ["Coyote", "Badger", "Wolverine", "Prowler", "Tumbleweed", "Drifter"],
+  harpoon: ["Skewer", "Gaff", "Barb", "Trident", "Impaler", "Hooked"],
 };
 
 /**

@@ -36,7 +36,7 @@ const en: Dict = {
   "ui.lootDrop": "{r} drop: {n}", "ui.lootAcc": "Accessory found: {n}",
   "rarity.comun": "Common", "rarity.poco": "Uncommon", "rarity.rara": "Rare", "rarity.epica": "Epic", "rarity.legendaria": "Legendary",
   "type.pistol": "Pistol", "type.revolver": "Revolver", "type.smg": "SMG", "type.rifle": "Rifle", "type.bullpup": "Rifle",
-  "type.shotgun": "Shotgun", "type.sniper": "Sniper Rifle", "type.launcher": "Launcher", "type.flamethrower": "Flamethrower", "type.lmg": "Machine Gun",
+  "type.shotgun": "Shotgun", "type.sniper": "Sniper Rifle", "type.launcher": "Launcher", "type.flamethrower": "Flamethrower", "type.lmg": "Machine Gun", "type.harpoon": "Harpoon Launcher",
   // Variantes (arquetipos)
   "rc.stat.dmg": "damage", "rc.stat.rate": "fire rate", "rc.stat.crit": "crit damage", "rc.stat.spread": "spread", "rc.stat.recoil": "recoil", "rc.stat.reload": "reload time", "rc.stat.mag": "magazine size", "rc.stat.range": "range",
   "rc.Stat.dmg": "Damage", "rc.Stat.rate": "Fire rate", "rc.Stat.crit": "Crits", "rc.Stat.spread": "Tight spread", "rc.Stat.recoil": "Steady", "rc.Stat.reload": "Fast reload", "rc.Stat.mag": "Big magazine", "rc.Stat.range": "Long reach",
@@ -193,7 +193,7 @@ const es: Dict = {
   "ui.lootDrop": "Botín {r}: {n}", "ui.lootAcc": "Accesorio encontrado: {n}",
   "rarity.comun": "Común", "rarity.poco": "Poco común", "rarity.rara": "Rara", "rarity.epica": "Épica", "rarity.legendaria": "Legendaria",
   "type.pistol": "Pistola", "type.revolver": "Revólver", "type.smg": "Subfusil", "type.rifle": "Fusil", "type.bullpup": "Fusil",
-  "type.shotgun": "Escopeta", "type.sniper": "Francotirador", "type.launcher": "Lanzacohetes", "type.flamethrower": "Lanzallamas", "type.lmg": "Ametralladora",
+  "type.shotgun": "Escopeta", "type.sniper": "Francotirador", "type.launcher": "Lanzacohetes", "type.flamethrower": "Lanzallamas", "type.lmg": "Ametralladora", "type.harpoon": "Lanza arpones",
   "rc.stat.dmg": "daño", "rc.stat.rate": "cadencia", "rc.stat.crit": "daño crítico", "rc.stat.spread": "dispersión", "rc.stat.recoil": "retroceso", "rc.stat.reload": "tiempo de recarga", "rc.stat.mag": "capacidad del cargador", "rc.stat.range": "alcance",
   "rc.Stat.dmg": "Daño", "rc.Stat.rate": "Cadencia", "rc.Stat.crit": "Críticos", "rc.Stat.spread": "Agrupación", "rc.Stat.recoil": "Firmeza", "rc.Stat.reload": "Recarga ágil", "rc.Stat.mag": "Cargador grande", "rc.Stat.range": "Largo alcance",
   "rc.up": "+{v} % de {s}", "rc.down": "−{v} % de {s}", "rc.buff": "{b} durante {d} s",

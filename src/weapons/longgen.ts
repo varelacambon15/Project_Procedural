@@ -8,7 +8,7 @@ import type { AssetEntry } from "./types";
 import type { Profile } from "./variation";
 import type { Rng } from "./rng";
 
-export type LFamily = "bullpup" | "lmg" | "shotgun";
+export type LFamily = "bullpup" | "lmg" | "shotgun" | "harpoon";
 export type LEra = "classic" | "modern" | "rustic" | "scifi";
 export type Pt = [number, number];
 export type LRole = "body" | "stock" | "grip" | "guard" | "barrel" | "barrel2" | "front" | "pump" | "mag" | "tube" | "top" | "muzzle" | "bipod" | "carry" | "cheek" | "jacket";
@@ -78,6 +78,8 @@ export const LONG_ARCHES: LArch[] = [
   { id: "coach", label: "Coach", family: "shotgun", eras: ["classic", "rustic", "modern"], d: sg({ recv: { len: 0.09, up: 0.03, down: 0.04, w: 0.045, style: "round", rearSlope: 0.15 }, stock: { kind: "wood", len: 0.26, drop: 0.06, h: 0.09 }, grip: { x: 0.0, angle: 0.55, len: 0.08, kind: "pistol" }, feed: { kind: "none", x: 0, len: 0, w: 0 }, barrel: { len: 0.34, d: 0.024, profile: "ou", muzzle: "none" }, fore: { kind: "wood", len: 0.14, h: 0.045 }, top: "rib" }) },
   { id: "sdrum", label: "Drum", family: "shotgun", eras: ["modern", "rustic", "scifi"], d: sg({ recv: { len: 0.24, up: 0.04, down: 0.04, w: 0.05, style: "slab", rearSlope: 0.3 }, stock: { kind: "folding", len: 0.28, drop: 0.03, h: 0.08 }, feed: { kind: "cylinder", x: 0.18, len: 0.07, w: 0.09 }, barrel: { len: 0.32, d: 0.021, profile: "plain", muzzle: "comp" }, fore: { kind: "heatshield", len: 0.2, h: 0.055 }, top: "rail", extras: { bipod: false, carry: false, cheek: false, vgrip: true } }) },
   { id: "sbox", label: "Box", family: "shotgun", eras: ["modern", "scifi", "rustic"], d: sg({ recv: { len: 0.34, up: 0.05, down: 0.04, w: 0.056, style: "angular", rearSlope: 0.15 }, stock: { kind: "solid", len: 0.26, drop: 0.015, h: 0.1 }, grip: { x: 0.12, angle: 0.3, len: 0.1, kind: "pistol" }, feed: { kind: "box", x: 0.22, len: 0.13, w: 0.05 }, barrel: { len: 0.3, d: 0.022, profile: "heavy", muzzle: "brake" }, fore: { kind: "slot", len: 0.22, h: 0.06 }, top: "rail", extras: { bipod: false, carry: true, cheek: false, vgrip: false } }) },
+  // ---- Lanza arpones: un solo tiro, cañón grueso y guía de cable bajo el tubo; sin cargador ----
+  { id: "spear", label: "Spear", family: "harpoon", eras: ["modern", "rustic", "scifi", "classic"], d: sg({ recv: { len: 0.3, up: 0.05, down: 0.045, w: 0.055, style: "round", rearSlope: 0.2 }, stock: { kind: "solid", len: 0.26, drop: 0.02, h: 0.09 }, grip: { x: 0.1, angle: 0.3, len: 0.1, kind: "pistol" }, feed: { kind: "none", x: 0, len: 0, w: 0 }, barrel: { len: 0.44, d: 0.03, profile: "heavy", muzzle: "none" }, fore: { kind: "tube", len: 0.24, h: 0.06 }, top: "rail", extras: { bipod: false, carry: true, cheek: false, vgrip: false } }) },
 ];
 export const longArchOf = (id: string) => LONG_ARCHES.find((a) => a.id === id) ?? LONG_ARCHES[0];
 export const longArchesFor = (f: LFamily) => LONG_ARCHES.filter((a) => a.family === f);
@@ -109,7 +111,7 @@ export const LONG_MUTATIONS: Mut[] = [
   { id: "top", structural: true, run: (d, r) => { d.top = pickOther(r, ERA_RULES[d.era].tops, d.top); } },
   { id: "recv-style", structural: true, run: (d, r) => { d.recv.style = pickOther(r, ERA_RULES[d.era].styles, d.recv.style); d.recv.rearSlope = 0.1 + r() * 0.45; } },
   { id: "feed", structural: true, run: (d, r) => {
-    const by: Record<LFamily, LongDesign["feed"]["kind"][]> = { bullpup: ["box", "curved"], lmg: d.era === "classic" ? ["belt", "topbox", "pan", "drum"] : ["belt", "drum", "box"], shotgun: d.barrel.profile === "sbs" || d.barrel.profile === "ou" ? ["none"] : ["tube", "box", "cylinder"] };
+    const by: Record<LFamily, LongDesign["feed"]["kind"][]> = { bullpup: ["box", "curved"], lmg: d.era === "classic" ? ["belt", "topbox", "pan", "drum"] : ["belt", "drum", "box"], shotgun: d.barrel.profile === "sbs" || d.barrel.profile === "ou" ? ["none"] : ["tube", "box", "cylinder"], harpoon: ["none"] };
     const k = pickOther(r, by[d.family], d.feed.kind); d.feed.kind = k;
     if (k === "tube") { d.feed.len = d.barrel.len * (0.65 + r() * 0.2); d.feed.w = 0.02; if (d.fore.kind !== "pump" && d.fore.kind !== "wood") d.fore.kind = "pump"; }
     else if (k === "drum" || k === "cylinder") { d.feed.len = 0.065 + r() * 0.015; d.feed.w = k === "cylinder" ? 0.09 : 0.07; d.feed.x = Math.min(d.recv.len * 0.6, d.feed.x || 0.18); if (d.fore.kind === "pump") d.fore.kind = "heatshield"; }
@@ -156,7 +158,7 @@ export function longFrame(d: LongDesign) {
   return { top, bot, x1, bx, muzzleX, gx, gy, twin };
 }
 
-const MIN_BARREL_D: Record<LFamily, number> = { lmg: 0.025, shotgun: 0.022, bullpup: 0.017 };
+const MIN_BARREL_D: Record<LFamily, number> = { lmg: 0.025, shotgun: 0.022, bullpup: 0.017, harpoon: 0.024 };
 export function longPolys(d: LongDesign): LPoly[] {
   const out: LPoly[] = [];
   const R = d.recv, f = longFrame(d), w = R.w;

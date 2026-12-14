@@ -1,6 +1,6 @@
 // Tipos compartidos del sistema de armas. Los textos visibles se obtienen con i18n a partir de los ids.
 
-export type WeaponType = "pistol" | "revolver" | "smg" | "rifle" | "bullpup" | "shotgun" | "sniper" | "launcher" | "flamethrower" | "lmg" | "accessory";
+export type WeaponType = "pistol" | "revolver" | "smg" | "rifle" | "bullpup" | "shotgun" | "sniper" | "launcher" | "flamethrower" | "lmg" | "harpoon" | "accessory";
 export type PartRole = "body" | "slide" | "frame" | "barrel" | "magazine" | "scope" | "muzzle" | "receiver" | "stock" | "grip" | "front" | "trigger" | "charging" | "pump" | "device" | "accessory";
 export type FireMode = "auto" | "semi" | "burst" | "pump" | "bolt";
 
