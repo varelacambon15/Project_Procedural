@@ -2,9 +2,11 @@
 import type { ThemeFactory, ThemeKit } from "./kit";
 import { genericKit } from "./generic";
 import { foundryKit } from "./foundry";
+import { skylineKit } from "./skyline";
 
 const KITS: Record<string, ThemeFactory> = {
   foundry: foundryKit,
+  skyline: skylineKit,
 };
 
 /** Kit del tema: el suyo si existe; si no, el genérico con su paleta (no cambia nada). */
