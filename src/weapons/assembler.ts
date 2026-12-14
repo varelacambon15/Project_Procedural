@@ -766,6 +766,18 @@ export class WeaponAssembler {
         parts.push({ object: glb, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: glb.position.clone() });
         muzzle = muzzle.clone().add(new THREE.Vector3((bb.max.x - bb.min.x) * k, 0, 0));
       } else {
+      // Cañón sustituto «corto»: recorta el tramo delantero (cuerpo, guardamanos o cañón) y monta la boca en el corte
+      if (muzAcc.barrel?.trim && muzzle) {
+        const cut = muzzle.x - muzAcc.barrel.trim;
+        for (const p of parts) {
+          if (p.role !== "barrel" && p.role !== "body" && p.role !== "front") continue;
+          p.object.updateMatrixWorld(true);
+          const lx = p.object.worldToLocal(new THREE.Vector3(cut, muzzle.y, muzzle.z)).x;
+          p.object.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry = clipX(m.geometry, lx, "below"); });
+        }
+        muzzle = new THREE.Vector3(cut, muzzle.y, muzzle.z);
+        mounts.muzzle = muzzle.clone();
+      }
       // Dispositivo de boca propio, del diámetro exacto del cañón
       // Revólver clásico: el compensador se dibuja como un contrapeso liso de cañón (sin ranuras modernas)
       const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0);

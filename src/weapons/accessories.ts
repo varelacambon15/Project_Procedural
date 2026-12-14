@@ -5,7 +5,7 @@ import type { Stats } from "./types";
 
 /** Munición propia de un lanzador bajo el cañón (93): cargador y reserva máxima. */
 export interface UbglDef { kind: "grenade" | "shotgun" | "plasma"; mag: number; reserve: number }
-export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** El GLB no trae el origen en la boca (piezas de las armas donantes): se recoloca con su cara trasera en la boca y centrado en el eje. */ center?: boolean; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef }
+export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** El GLB no trae el origen en la boca (piezas de las armas donantes): se recoloca con su cara trasera en la boca y centrado en el eje. */ center?: boolean; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef; /** Cañón sustituto (encargo cañones): largo añadido, grosor relativo y recorte del cañón original. */ barrel?: { len: number; thick: number; trim?: number } }
 
 // Unos accesorios son mejora pura; otros tienen un pequeño compromiso (las miras de aumento pesan algo más).
 /** Tipos que admiten lanzador bajo el cañón (armas largas: nunca pistolas ni revólveres). */
@@ -16,6 +16,11 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:compensator", kind: "muzzle", mods: { manejo: 6, precision: 2 } },
   { id: "acc:brake", kind: "muzzle", mods: { manejo: 8, precision: 1 } },
   { id: "acc:flashhider", kind: "muzzle", mods: { precision: 3, manejo: 2 } },
+  // Cañones sustitutivos (encargo cañones): cambian el arma de verdad, no solo la boca.
+  // Pesado: más daño y un cañón largo y grueso; largo: solo alarga (alcance y precisión); corto: recorta el cañón y gana manejo.
+  { id: "acc:barrel-heavy", kind: "muzzle", mods: { dano: 10, alcance: 4, precision: 3, manejo: -6 }, for: ["pistol", "smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.14, thick: 1.8 } },
+  { id: "acc:barrel-long", kind: "muzzle", mods: { alcance: 12, precision: 4, manejo: -4 }, for: ["pistol", "smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.18, thick: 1.1 } },
+  { id: "acc:barrel-short", kind: "muzzle", mods: { manejo: 9, cadencia: 3, alcance: -12, precision: -3 }, for: ["pistol", "smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.03, thick: 1.3, trim: 0.09 } },
   // Piezas 77a (encargo 77b): modelos GLB propios, a una clase por pieza y dentro de la banda ±5 %.
   // (el freno «+ruido» y el apagallamas «−destello» son de presentación: sin stat equivalente; el bípode
   // «menos oscilación y retroceso apuntando parado/agachado» es condicional: lo aplica el 68d en gun.ts)
@@ -160,6 +165,36 @@ export function buildMuzzle(id: string, d: number, L: number): { group: THREE.Gr
         const port = new THREE.Mesh(new THREE.BoxGeometry(len * 0.2, R * 1.1, R * 0.5), dark); port.position.set(len * (0.42 + i * 0.3), 0, z * R * 0.77); g.add(port);
       }
       for (let i = 0; i < 2; i++) { const slot = new THREE.Mesh(new THREE.BoxGeometry(len * 0.16, R * 0.4, R * 0.45), dark); slot.position.set(len * (0.42 + i * 0.3), R * 0.8, 0); g.add(slot); }
+      break;
+    }
+    case "acc:barrel-heavy": { // cañón pesado: tubo grueso con acanaladuras y collarín
+      const def = accessory(id)!.barrel!;
+      len = Math.max(def.len, L * 0.16);
+      const R = Math.max(r * def.thick, 0.011);
+      g.add(tube(r * 1.2, len * 0.05, steel, 0));
+      g.add(tube(R, len * 0.86, steel, len * 0.05, 20));
+      for (const t of [0.12, 0.3, 0.48]) { const ring = tube(R * 1.04, len * 0.035, steel, len * t, 20); g.add(ring); }
+      g.add(tube(R * 1.08, len * 0.06, steel, len * 0.9, 20));
+      g.add(tube(r * 0.95, len * 0.04, steel, len * 0.96));
+      break;
+    }
+    case "acc:barrel-long": { // cañón largo y fino: solo alarga, con abrazaderas
+      const def = accessory(id)!.barrel!;
+      len = Math.max(def.len, L * 0.24);
+      const R = Math.max(r * def.thick, 0.0075);
+      g.add(tube(r * 1.12, len * 0.04, steel, 0));
+      g.add(tube(R, len * 0.92, steel, len * 0.04, 18));
+      for (const t of [0.28, 0.62]) g.add(tube(R * 1.22, len * 0.035, steel, len * t, 18));
+      g.add(tube(R * 1.3, len * 0.045, steel, len * 0.925, 18));
+      break;
+    }
+    case "acc:barrel-short": { // cañón corto: muñón grueso y roscado (el recorte lo hace el ensamblador)
+      const def = accessory(id)!.barrel!;
+      len = Math.max(def.len, L * 0.035);
+      const R = Math.max(r * def.thick, 0.009);
+      g.add(tube(R, len * 0.8, steel, 0, 18));
+      g.add(tube(R * 1.12, len * 0.2, steel, len * 0.8, 18));
+      for (let i = 0; i < 3; i++) g.add(tube(R * 1.16, len * 0.05, steel, len * (0.85 + i * 0.05), 18));
       break;
     }
     default: { // flash hider
