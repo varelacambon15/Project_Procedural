@@ -121,6 +121,16 @@ const en: Dict = {
   "rt.title": "Reticle", "rt.shape": "Shape", "rt.color": "Colour", "rt.unlocked": "New reticle unlocked: {n}", "rt.locked": "Locked: {k} kills with a {f} optic ({h}/{k})", "rt.noOptic": "Mount an optic to choose its reticle", "rt.next": "Next: {n} — {h}/{k} kills with a {f} optic", "rt.n.dot": "Dot", "rt.n.ring": "Ring", "rt.n.ring-dot": "Ring and dot", "rt.n.chevron": "Chevron", "rt.n.chevron-bdc": "Chevron BDC", "rt.n.cross": "Cross", "rt.n.cross-dot": "Cross and dot", "rt.n.mildot": "Mil-dot", "rt.n.triangle": "Triangle", "rt.n.crosshair-gap": "Open crosshair", "rt.n.dot-ring-ticks": "Ticked ring", "rt.n.t-dot": "T and dot", "rt.n.circle-cross": "Circle cross", "rt.n.bracket": "Brackets", "rt.n.triangle-dot": "Triangle and dot", "rt.n.diamond": "Diamond", "rt.n.horseshoe": "Horseshoe", "rt.n.crosshair-dot": "Crosshair and dot", "rt.n.chevron-dot": "Open chevron", "rt.n.dots-vertical": "Drop dots", "rt.c.rojo": "Red", "rt.c.verde": "Green", "rt.c.azul": "Blue", "rt.c.blanco": "White", "rt.c.amarillo": "Yellow", "rt.c.cian": "Cyan", "rt.f.punto": "red dot", "rt.f.holo": "holographic", "rt.f.aumentos": "magnified", "rt.f.visor": "scope",
   // Campaña, fase d: jefe final «El Núcleo»
   "dummy.core": "The Core", "dummy.coremod": "Core module",
+  // Stage bosses 3/4/7/9 (stageboss.ts)
+  "dummy.carrion": "Carrion Bloom", "dummy.butcher": "The Butcher", "dummy.overcharge": "Overcharge Spawn", "dummy.polymorph": "Polymorph",
+  "dummy.nodule": "Carrion nodule", "dummy.condenser": "Capacitor", "dummy.mirror": "Mirror clone",
+  "sb.carrion.goal": "Burn its three nodules: while one is left, it regenerates",
+  "sb.butcher.goal": "Knock the Butcher down while it runs along the walls",
+  "sb.overcharge.goal": "Destroy its three capacitors to shut it down",
+  "sb.polymorph.goal": "Kill the clone to leave the Polymorph exposed",
+  "sb.phase2": "The boss shifts to its second phase!", "sb.phase3": "The boss is enraged: final phase!",
+  "sb.down": "Knocked down: hit it now!", "sb.exposed": "The boss is exposed!", "sb.parts.broken": "Nodule burned",
+  "sb.condenser.broken": "Capacitor destroyed", "sb.clone.down": "Clone destroyed",
   "core.goal": "The Core awakens", "core.open": "The Core opens: its heart is exposed!",
   "core.phase2": "The Core unleashes shockwaves!", "core.phase3": "The Core is failing: its modules return!",
   "core.modules": "Core modules online",
@@ -248,6 +258,16 @@ const es: Dict = {
   "rt.title": "Retícula", "rt.shape": "Forma", "rt.color": "Color", "rt.unlocked": "Nueva retícula desbloqueada: {n}", "rt.locked": "Bloqueada: {k} bajas con óptica {f} ({h}/{k})", "rt.noOptic": "Monta una óptica para elegir su retícula", "rt.next": "Siguiente: {n} — {h}/{k} bajas con óptica {f}", "rt.n.dot": "Punto", "rt.n.ring": "Aro", "rt.n.ring-dot": "Aro y punto", "rt.n.chevron": "Chevrón", "rt.n.chevron-bdc": "Chevrón con caída", "rt.n.cross": "Cruz", "rt.n.cross-dot": "Cruz y punto", "rt.n.mildot": "Mil-dot", "rt.n.triangle": "Triángulo", "rt.n.crosshair-gap": "Cruz abierta", "rt.n.dot-ring-ticks": "Aro con marcas", "rt.n.t-dot": "T y punto", "rt.n.circle-cross": "Círculo y cruz", "rt.n.bracket": "Corchetes", "rt.n.triangle-dot": "Triángulo y punto", "rt.n.diamond": "Rombo", "rt.n.horseshoe": "Herradura", "rt.n.crosshair-dot": "Cruz fina y punto", "rt.n.chevron-dot": "Chevrón abierto", "rt.n.dots-vertical": "Puntos de caída", "rt.c.rojo": "Rojo", "rt.c.verde": "Verde", "rt.c.azul": "Azul", "rt.c.blanco": "Blanco", "rt.c.amarillo": "Amarillo", "rt.c.cian": "Cian", "rt.f.punto": "punto rojo", "rt.f.holo": "holográfica", "rt.f.aumentos": "de aumentos", "rt.f.visor": "visor",
   // Campaña, fase d: jefe final «El Núcleo»
   "dummy.core": "El Núcleo", "dummy.coremod": "Módulo del núcleo",
+  // Jefes de las etapas 3/4/7/9 (stageboss.ts)
+  "dummy.carrion": "Flor de carroña", "dummy.butcher": "El Verdugo", "dummy.overcharge": "Engendro de sobrecarga", "dummy.polymorph": "Polymorph",
+  "dummy.nodule": "Nódulo de carroña", "dummy.condenser": "Condensador", "dummy.mirror": "Clon espejo",
+  "sb.carrion.goal": "Quema sus tres nódulos: mientras quede uno, se regenera",
+  "sb.butcher.goal": "Derriba al Verdugo mientras corre por las paredes",
+  "sb.overcharge.goal": "Destruye sus tres condensadores para apagarlo",
+  "sb.polymorph.goal": "Mata al clon para dejar expuesto al Polymorph",
+  "sb.phase2": "¡El jefe cambia a su segunda fase!", "sb.phase3": "¡El jefe se enfurece: última fase!",
+  "sb.down": "¡Derribado: dispárale ahora!", "sb.exposed": "¡El jefe está expuesto!", "sb.parts.broken": "Nódulo quemado",
+  "sb.condenser.broken": "Condensador destruido", "sb.clone.down": "Clon destruido",
   "core.goal": "El Núcleo despierta", "core.open": "¡El Núcleo se abre: su corazón queda al descubierto!",
   "core.phase2": "¡El Núcleo desata ondas de choque!", "core.phase3": "¡El Núcleo falla: vuelven los módulos!",
   "core.modules": "Módulos del núcleo en línea",

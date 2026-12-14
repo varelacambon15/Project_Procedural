@@ -21,8 +21,8 @@ describe("campaña Into the ProcNet: tabla de etapas", () => {
     expect(STAGE_COUNT).toBe(10); expect(LEVELS_PER_STAGE).toBe(10); expect(STARS_PER_LEVEL).toBe(3);
     expect(STAGES.map((s) => s.id)).toEqual(["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10"]);
     expect(STAGES.map((s) => s.theme)).toEqual(["datacore", "foundry", "biolab", "labyrinth", "arena", "archive", "reactor", "skyline", "nexus", "citadel"]);
-    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "warden", "warden", "core", "mech", "warden", "mech", "warden", "core"]);
-    expect(STAGES.filter((s) => s.bossTodo).map((s) => s.id)).toEqual(["e3", "e4", "e7", "e9"]); // (jefes provisionales)
+    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "carrion", "butcher", "core", "mech", "overcharge", "mech", "polymorph", "core"]);
+    expect(STAGES.filter((s) => s.bossTodo).map((s) => s.id)).toEqual([]); // (jefes propios: ya no queda ninguno provisional)
     expect(STAGES.map((s) => s.difficulty)).toEqual([0, 0, 1, 1, 2, 2, 2, 2, 2, 2]);
     // jefe de e1–e9: épica garantizada; jefe final (e10): legendaria garantizada solo la primera vez
     expect(STAGES.slice(0, 9).every((s) => s.bossReward.rarity === "epica" && !s.bossReward.once)).toBe(true);

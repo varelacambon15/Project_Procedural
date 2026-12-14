@@ -62,6 +62,16 @@ export const KINDS: Record<string, Kind> = {
   // Campaña, fase d: jefe final «El Núcleo». Esfera blindada flotante (Ø 2,44 m; origen abajo, centro a 1,2 m del
   // origen → 2,7 m del suelo) y sus módulos, que orbitan a 1,8 m. La lógica de fases vive en coreboss.ts.
   core: { key: "core", health: 12000, level: 25, shape: "core", boss: true, fly: 2.0, cy: 1.2, top: 2.4 },
+  // Jefes propios de las etapas 3, 4, 7 y 9 (encargo jefes, stageboss.ts): su mecánica vive ahí; aquí solo la ficha
+  // (vida, silueta y colores) para que tengan barra propia y reciban daño como cualquier muñeco.
+  carrion: { key: "carrion", health: 9000, level: 25, scale: 2.4, boss: true, cy: 1.1, top: 1.95, paint: { suit: 0x4a6a2a, dark: 0x1a2414, vest: 0x6a8a3a } },
+  butcher: { key: "butcher", health: 8500, level: 25, scale: 2.0, boss: true, cy: 1.1, top: 1.95, paint: { suit: 0x3a3a44, dark: 0x14161a, vest: 0x5a5a68 } },
+  overcharge: { key: "overcharge", health: 10000, level: 25, shape: "core", boss: true, fly: 1.4, cy: 1.2, top: 2.4 },
+  polymorph: { key: "polymorph", health: 9500, level: 25, scale: 1.05, boss: true, cy: 1.05, top: 1.85, paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
+  // Partes de esos jefes: nódulos del carrion y condensadores del overcharge (destruibles), y el clon del polymorph
+  nodule: { key: "nodule", health: 900, level: 20, shape: "coremod", fly: 1.0, cy: 0.45, top: 1.0 },
+  condenser: { key: "condenser", health: 1000, level: 20, shape: "coremod", cy: 1.2, top: 2.6 },
+  mirror: { key: "mirror", health: 1300, level: 20, scale: 1.0, cy: 1.05, top: 1.85, paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
   // (el módulo mide 0,93 m: su centro queda a 0,45 m del origen; así al caer se apoya en el suelo en vez de hundirse)
   coremod: { key: "coremod", health: 700, level: 18, shape: "coremod", fly: 1.8, cy: 0.45, top: 1.0 },
   // Pesados y tiradores
@@ -115,6 +125,11 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   medic: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a, accent: 0x4aff9a, visor: 0x4aff9a },
   commander: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e, accent: 0xffb040, visor: 0xffb040 },
   glitch: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8, accent: 0x3fd0ff, visor: 0x3fd0ff },
+  // Jefes de etapa (stageboss.ts): carroña verdosa, verdugo de hierro y clon/espejo cian frente al polymorph violeta
+  carrion: { suit: 0x4a5a2a, dark: 0x141c10, vest: 0x6a7a30, accent: 0xaaff4a, visor: 0xaaff4a },
+  butcher: { suit: 0x2e2a2a, dark: 0x0e0c0c, vest: 0x4a2020, accent: 0xff5a2a, visor: 0xff5a2a },
+  polymorph: { suit: 0x2a2a4a, dark: 0x101018, vest: 0x4a3a6a, accent: 0xb07aff, visor: 0xb07aff },
+  mirror: { suit: 0x1a4a4a, dark: 0x0a1616, vest: 0x2a7a7a, accent: 0x4affff, visor: 0x4affff },
 };
 /** Venas de luz (los «víricos» de la simulación): lanzadores, élites y fallos de código. */
 function veinMat(kind: { key: string }) {
