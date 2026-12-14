@@ -28,24 +28,30 @@ export interface PistolDesign {
   hammer: "none" | "spur" | "ring" | "bobbed";
   extra: { cell: boolean; rivets: boolean; wrap: boolean; patch?: boolean; fairing?: boolean };
 }
-export type RevolverCal = "light" | "medium" | "heavy" | "magnum";
+export type RevolverCal = "micro" | "light" | "medium" | "heavy" | "magnum" | "super";
 /**
  * Efecto de cada calibre de revólver (05-E) además de su variante de estadísticas (ligero → rápida, medio → estándar,
  * pesado y mágnum → pesada): un ajuste fino que deja el poder base casi igual (más daño = menos cadencia, más
  * retroceso y peor manejo, que alarga la recarga). `recoil` multiplica el retroceso al disparar. Nombre del calibre.
  */
 export const CAL_EFFECT: Record<RevolverCal, { arch: string; mods: { dano?: number; cadencia?: number; cargador?: number; manejo?: number }; recoil: number; label: string }> = {
+  // Micro: bala pequeña y ligera; dispara rápido, cabe una más y apenas patea
+  micro: { arch: "quick", mods: { dano: 0.86, cadencia: 1.18, cargador: 8 / 6, manejo: 3 }, recoil: 0.55, label: "32" },
   light: { arch: "quick", mods: { dano: 0.95, cargador: 7 / 6 }, recoil: 0.75, label: "38" },
   medium: { arch: "standard", mods: {}, recoil: 1, label: "357" },
   heavy: { arch: "heavy", mods: {}, recoil: 1.3, label: "454" },
   magnum: { arch: "heavy", mods: { dano: 1.1, cadencia: 0.86, manejo: -5, cargador: 5 / 6 }, recoil: 1.6, label: "500" },
+  // Super: el más grande; daño y pateo muy altos a cambio de cadencia, capacidad y manejo
+  super: { arch: "heavy", mods: { dano: 1.22, cadencia: 0.75, manejo: -8, cargador: 4 / 6 }, recoil: 2, label: "600" },
 };
 /** Medidas por calibre de revólver (radio y largo del tambor, diámetro del cañón, alto del armazón). */
 export const REVOLVER_CAL: Record<RevolverCal, { r: number; len: number; d: number; h: number }> = {
+  micro: { r: 0.013, len: 0.03, d: 0.0095, h: 0.013 },
   light: { r: 0.0155, len: 0.034, d: 0.012, h: 0.014 },
   medium: { r: 0.0185, len: 0.04, d: 0.014, h: 0.015 },
   heavy: { r: 0.021, len: 0.045, d: 0.017, h: 0.016 },
   magnum: { r: 0.0245, len: 0.052, d: 0.02, h: 0.017 },
+  super: { r: 0.028, len: 0.06, d: 0.023, h: 0.019 },
 };
 
 // ---------- Arquetipos (bases) ----------
@@ -87,10 +93,12 @@ export const PISTOL_ARCHES: Arch[] = [
   // Carbina de pistola: cañón largo con guardamanos
   { id: "carbine", label: "Carbine", family: "carbine", eras: ["modern", "scifi", "rustic"], d: base({ slide: { len: 0.2, top: "rail" }, barrel: { ext: 0.13, d: 0.014, guard: true }, mag: { kind: "ext", len: 0.035 } }) },
   // Revólveres por calibre (ligero, medio, pesado y mágnum)
+  { id: "rmicro", label: "Pocket Revolver", family: "revolver", eras: ["classic", "modern", "rustic"], d: rev("micro", 0.035, { hammer: "bobbed", grip: { len: 0.066, depth: 0.03, shape: "bird" } }) },
   { id: "rlight", label: "Snub", family: "revolver", eras: ["classic", "modern", "rustic"], d: rev("light", 0.05, { hammer: "bobbed" }) },
   { id: "rmedium", label: "Revolver", family: "revolver", eras: ["classic", "modern", "rustic"], d: rev("medium", 0.1, { cyl: { lug: "half", rib: "solid" } }) },
   { id: "rheavy", label: "Heavy Revolver", family: "revolver", eras: ["modern", "rustic", "scifi"], d: rev("heavy", 0.13, { cyl: { lug: "full", rib: "solid" }, grip: { shape: "flared", panels: "polymer", angle: 0.48, len: 0.078 } }) },
   { id: "rmagnum", label: "Magnum", family: "revolver", eras: ["modern", "classic", "scifi"], d: rev("magnum", 0.165, { cyl: { lug: "full", rib: "vent" }, grip: { shape: "flared", panels: "polymer", angle: 0.48, len: 0.082 } }) },
+  { id: "rsuper", label: "Hand Cannon", family: "revolver", eras: ["modern", "rustic", "scifi"], d: rev("super", 0.19, { cyl: { lug: "full", rib: "vent" }, barrel: { profile: "bull" }, grip: { shape: "flared", panels: "polymer", angle: 0.5, len: 0.088 }, hammer: "spur" }) },
 ];
 export const archOf = (id: string) => PISTOL_ARCHES.find((a) => a.id === id) ?? PISTOL_ARCHES[0];
 export const archIdOf = (assetId: string) => assetId.replace(/^pp-/, "").split("-")[0];
@@ -149,7 +157,7 @@ export const PISTOL_MUTATIONS: Mutation[] = [
   { id: "lug", structural: true, run: (d, r) => { if (d.cyl) d.cyl.lug = other(r, ["none", "half", "full"] as const, d.cyl.lug); } },
   // Revólver: cañón con camisa gruesa (tetón completo y banda) o fino de origen
   { id: "rshroud", structural: true, run: (d) => { if (!d.cyl) return; const on = d.barrel.profile !== "bull"; d.barrel.profile = on ? "bull" : "round"; d.cyl.lug = on ? "full" : "none"; d.cyl.rib = on ? "vent" : "none"; } },
-  { id: "cyl", structural: true, run: (d, r) => { if (!d.cyl) return; const k = other(r, ["light", "medium", "heavy", "magnum"] as const, d.cyl.cal); const c = REVOLVER_CAL[k]; d.cyl = { ...d.cyl, cal: k, r: c.r, len: c.len }; d.barrel.d = c.d; d.frame.h = c.h; d.slide.h = c.r * 2 + 0.008; d.slide.len = c.len + 0.045; } },
+  { id: "cyl", structural: true, run: (d, r) => { if (!d.cyl) return; const k = other(r, ["micro", "light", "medium", "heavy", "magnum", "super"] as const, d.cyl.cal); const c = REVOLVER_CAL[k]; d.cyl = { ...d.cyl, cal: k, r: c.r, len: c.len }; d.barrel.d = c.d; d.frame.h = c.h; d.slide.h = c.r * 2 + 0.008; d.slide.len = c.len + 0.045; } },
   // --- De medida o detalle ---
   { id: "slide-len", structural: false, run: (d, r, a) => (d.slide.len = Math.min(0.27, Math.max(0.13, d.slide.len * away(r, 1 - 0.2 * a, 1 + 0.3 * a, 0.1)))) },
   { id: "slide-h", structural: false, run: (d, r, a) => (d.slide.h = Math.min(0.045, Math.max(0.025, d.slide.h * away(r, 1 - 0.12 * a, 1 + 0.2 * a, 0.07)))) },
