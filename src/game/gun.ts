@@ -11,7 +11,7 @@ import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
-import { paintAmmoScreen, paintHeartScreen } from "./modulepaint";
+import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
 import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
@@ -398,7 +398,7 @@ export class Gun {
   private sideMount(m: AssembledWeapon, xOff: number, yFrac: number): { x: number; y: number; z: number } {
     m.group.updateMatrixWorld(true);
     const inv = m.group.matrixWorld.clone().invert(), hx = m.handles.grip.x + xOff, v = new THREE.Vector3();
-    let zMin = 0, yTop = -1, yBot = 1;
+    let zMin = 0, yTop = -1, yBot = 1, found = false;
     for (const p of m.parts) {
       if (["magazine", "scope", "accessory", "device", "muzzle", "stock"].includes(p.role)) continue;
       p.object.traverse((o) => {
@@ -406,9 +406,15 @@ export class Gun {
         const pos = me.geometry.attributes.position;
         for (let i = 0; i < pos.count; i += 2) {
           v.fromBufferAttribute(pos, i).applyMatrix4(me.matrixWorld).applyMatrix4(inv);
-          if (Math.abs(v.x - hx) < 0.02) { zMin = Math.min(zMin, v.z); yTop = Math.max(yTop, v.y); yBot = Math.min(yBot, v.y); }
+          if (Math.abs(v.x - hx) < 0.02) { found = true; zMin = Math.min(zMin, v.z); yTop = Math.max(yTop, v.y); yBot = Math.min(yBot, v.y); }
         }
       });
+    }
+    // (arma corta o cajón sin puntos en esa columna: se usa la caja del cajón, nunca una pantalla flotando)
+    if (!found) {
+      const core = m.parts.find((p) => ["receiver", "body", "frame"].includes(p.role)) ?? m.parts[0];
+      const b = new THREE.Box3().setFromObject(core.object).applyMatrix4(inv);
+      if (!b.isEmpty()) { zMin = b.min.z; yTop = b.max.y; yBot = b.min.y; }
     }
     return { x: hx, y: yBot + (yTop - yBot) * yFrac, z: zMin };
   }
@@ -449,6 +455,10 @@ export class Gun {
       // Contador digital: pantalla fina y alargada proyectada sobre el cajón, en verde fósforo
       this.mountScreen(m, id, this.sideMount(m, 0.07, 0.84), 192, 64, 0.052, 0.0173, 0.056, 0.021,
         (g) => paintAmmoScreen(g, 192, 64, 0, 0, "ok"));
+    } else {
+      // Marcador de objetivo: chip diminuto con micro-pantalla y LED de estado
+      this.mountScreen(m, id, this.sideMount(m, 0.135, 0.52), 40, 24, 0.016, 0.0096, 0.024, 0.017,
+        (g) => paintMarkChip(g, 40, 24, 0, false), [0.0075, 0.004]);
     }
     if (this.modScreen) m.group.userData.infoScreen = this.modScreen;
   }
@@ -466,6 +476,14 @@ export class Gun {
     const key = `${ammo}/${mag}/${level}`; if (key === s.key) return; s.key = key;
     paintAmmoScreen(s.ctx, s.cv.width, s.cv.height, ammo, mag, level);
     s.tex.needsUpdate = true;
+  }
+  /** Chip marcador: LED ámbar mientras adquiere y verde cuando la marca está activa. */
+  drawInfoMark(progress: number, locked: boolean) {
+    const s = this.modScreen; if (!s || s.kind !== "mod-targetmark") return;
+    const key = `${locked ? 1 : 0}:${Math.round(progress * 20)}`; if (key === s.key) return; s.key = key;
+    paintMarkChip(s.ctx, s.cv.width, s.cv.height, progress, locked);
+    s.tex.needsUpdate = true;
+    s.led?.color.set(locked ? 0x5cff9a : progress > 0 ? 0xffb43a : 0x1d6b62);
   }
   // ---------- Módulos de información (83d-B) ----------
   private anchorV = new THREE.Vector3();

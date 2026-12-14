@@ -1,7 +1,7 @@
 ﻿// Pantallitas físicas de los módulos de información (83d-C): el dibujo es puro, así que se prueba con un
 // contexto de lienzo falso que apunta cada operación (colores, textos y arcos) sin necesitar DOM.
 import { describe, expect, it } from "vitest";
-import { paintAmmoScreen, paintHeartScreen } from "../src/game/modulepaint";
+import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "../src/game/modulepaint";
 
 type Call = { op: string; args: unknown[] };
 
@@ -45,5 +45,21 @@ describe("pantalla del contador digital de munición", () => {
     expect(red.calls.some((x) => x.op === "fillText" && x.args[0] === "0")).toBe(true);
     expect(red.calls.some((x) => x.op === "fillText" && x.args[0] === "/0")).toBe(true);
     expect(uses(red.calls, "#ff5a4e")).toBe(true);
+  });
+});
+
+describe("chip marcador de objetivo", () => {
+  it("LED verde al marcar y ámbar mientras adquiere", () => {
+    const locked = fakeCtx();
+    paintMarkChip(locked.ctx, 40, 24, 1, true);
+    expect(uses(locked.calls, "#5cff9a")).toBe(true);
+    expect(locked.calls.some((x) => x.op === "fillText" && x.args[0] === "TM")).toBe(true);
+
+    const seeking = fakeCtx();
+    paintMarkChip(seeking.ctx, 40, 24, 0.5, false);
+    expect(uses(seeking.calls, "#ffb43a")).toBe(true);
+    const idle = fakeCtx();
+    paintMarkChip(idle.ctx, 40, 24, 0, false);
+    expect(uses(idle.calls, "#1d6b62")).toBe(true);
   });
 });

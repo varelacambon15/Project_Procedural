@@ -1355,6 +1355,7 @@ async function boot() {
       const watched = st.locked ? st.id : aimed; // (el corchete sigue al marcado, o al que se está adquiriendo)
       const d = watched ? dummies.find((x) => x.id === watched && x.alive) : undefined;
       modHud.drawMark(d ? toScreen(d.center, camera) : null, { progress: st.progress, locked: st.locked, k: st.left / MARK_HOLD });
+      gun.drawInfoMark(st.progress, st.locked); // (el LED del chip del arma)
     } else if (mod === "mod-ammogauge") {
       const it = gun.item!;
       const anchor = gun.hudAnchor;

@@ -59,3 +59,17 @@ export function paintAmmoScreen(g: CanvasRenderingContext2D, w: number, h: numbe
   g.fillStyle = col; g.fillRect(6, h - 7, (w - 12) * f, 3);
 }
 
+/** Chip marcador de objetivo: carcasa con una micro-pantalla, la etiqueta TM y un LED de estado. */
+export function paintMarkChip(g: CanvasRenderingContext2D, w: number, h: number, progress: number, locked: boolean): void {
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = "#06100e"; g.fillRect(0, 0, w, h);
+  // Texto grabado
+  g.font = `bold ${Math.round(h * 0.42)}px monospace`; g.textAlign = "left"; g.textBaseline = "middle";
+  g.fillStyle = "rgba(159,227,232,0.8)"; g.fillText("TM", 3, h * 0.5);
+  // LED de estado: apagado (cian tenue), adquiriendo (ámbar) o marcado (verde)
+  const led = locked ? "#5cff9a" : progress > 0 ? "#ffb43a" : "#1d6b62";
+  g.beginPath(); g.arc(w - 6, h * 0.5, Math.max(2, h * 0.2), 0, Math.PI * 2); g.fillStyle = led; g.fill();
+  // Barra fina de adquisición en el borde inferior
+  if (progress > 0 && !locked) { g.fillStyle = "#ffb43a"; g.fillRect(0, h - 2, w * Math.max(0, Math.min(1, progress)), 2); }
+}
+
