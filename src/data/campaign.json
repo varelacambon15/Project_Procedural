@@ -1,59 +1,166 @@
-﻿{
-  "_doc": "CampaÃ±a Â«Into the ProcNetÂ» (encargo 74, fase 1 de PLAN_PROCNET): 10 ETAPAS (`stages`; 04/12: de 5 a 10, las 6â€“10 con salas de varias alturas) Ã— 5 niveles GENERADOS por `generateLevel` (src/game/campaign.ts), deterministas por semilla; la semilla es nueva en cada intento y la elige quien llama. Id del nivel: `e{etapa}-l{n}`. Niveles 1â€“4: cadena de 2â€“4 objetivos sorteados del pool (clear = limpiar la sala, eliminate = objetivo prioritario 'target', hack = mantener el terminal 'hold' s, destroy = 'count' generadores con 'hp', retrieve = llevar el nÃºcleo a la salida, survive = aguantar 'waves' oleadas), sin repetir tipo, acabando en extract (llegar a la salida). Nivel 5: 1â€“2 objetivos cortos + boss con el `boss` de la etapa (sin extract). Todo escala con la etapa y el nÃºmero de nivel: salas (3â€“6), parÃ¡metros (hold, count/hp, waves, target) y `mod` (modificador de wavemods.ts; mÃ¡s probable cuanto mÃ¡s avanzado, nunca en el nivel del jefe). `difficulty` = dificultad de la etapa (sube con la etapa). Opcionales (estrellas, 3 por posiciÃ³n): chest (cofre oculto), time (acabar antes de 'limit' s), nodamage (recibir como mucho 'max' de daÃ±o), con lÃ­mites que tambiÃ©n escalan. `theme` = tema de raidgen. `reward` de los niveles 1â€“4: crÃ©ditos del nivel 1 ('credits') + 'creditsStep' por nivel, rareza del botÃ­n al terminar y 'firstBonus' (multiplica los crÃ©ditos la primera vez). `bossReward` (nivel 5): crÃ©ditos y rareza ('rarity'); con `once: true` esa rareza es GARANTIZADA solo la primera vez y luego sale la normal de la etapa (legendaria del jefe final de e10). `bossTodo: true` = jefe PROVISIONAL, pendiente del jefe propio de la etapa.",
+{
+  "_doc": "Campa├▒a ┬½Into the ProcNet┬╗ (encargo 74, fase 1 de PLAN_PROCNET): 10 ETAPAS (`stages`; 04/12: de 5 a 10, las 6ÔÇô10 con salas de varias alturas) ├ù 5 niveles GENERADOS por `generateLevel` (src/game/campaign.ts), deterministas por semilla; la semilla es nueva en cada intento y la elige quien llama. Id del nivel: `e{etapa}-l{n}`. Niveles 1ÔÇô4: cadena de 2ÔÇô4 objetivos sorteados del pool (clear = limpiar la sala, eliminate = objetivo prioritario 'target', hack = mantener el terminal 'hold' s, destroy = 'count' generadores con 'hp', retrieve = llevar el n├║cleo a la salida, survive = aguantar 'waves' oleadas), sin repetir tipo, acabando en extract (llegar a la salida). Nivel 5: 1ÔÇô2 objetivos cortos + boss con el `boss` de la etapa (sin extract). Todo escala con la etapa y el n├║mero de nivel: salas (3ÔÇô6), par├ímetros (hold, count/hp, waves, target) y `mod` (modificador de wavemods.ts; m├ís probable cuanto m├ís avanzado, nunca en el nivel del jefe). `difficulty` = dificultad de la etapa (sube con la etapa). Opcionales (estrellas, 3 por posici├│n): chest (cofre oculto), time (acabar antes de 'limit' s), nodamage (recibir como mucho 'max' de da├▒o), con l├¡mites que tambi├®n escalan. `theme` = tema de raidgen. `reward` de los niveles 1ÔÇô4: cr├®ditos del nivel 1 ('credits') + 'creditsStep' por nivel, rareza del bot├¡n al terminar y 'firstBonus' (multiplica los cr├®ditos la primera vez). `bossReward` (nivel 5): cr├®ditos y rareza ('rarity'); con `once: true` esa rareza es GARANTIZADA solo la primera vez y luego sale la normal de la etapa (legendaria del jefe final de e10). `bossTodo: true` = jefe PROVISIONAL, pendiente del jefe propio de la etapa.",
   "stages": [
     {
-      "id": "e1", "theme": "datacore", "boss": "warden", "difficulty": 0,
-      "reward": { "credits": 180, "creditsStep": 30, "rarity": "rara", "firstBonus": 2 },
-      "bossReward": { "credits": 300, "rarity": "epica" }
+      "id": "e1",
+      "theme": "datacore",
+      "boss": "warden",
+      "difficulty": 0,
+      "reward": {
+        "credits": 180,
+        "creditsStep": 30,
+        "rarity": "rara",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 300,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e2", "theme": "foundry", "boss": "mech", "difficulty": 0,
-      "reward": { "credits": 240, "creditsStep": 40, "rarity": "rara", "firstBonus": 2 },
-      "bossReward": { "credits": 380, "rarity": "epica" }
+      "id": "e2",
+      "theme": "foundry",
+      "boss": "mech",
+      "difficulty": 0,
+      "reward": {
+        "credits": 240,
+        "creditsStep": 40,
+        "rarity": "rara",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 380,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e3", "theme": "biolab", "boss": "carrion", "difficulty": 1,
-      "reward": { "credits": 300, "creditsStep": 40, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 470, "rarity": "epica" }
+      "id": "e3",
+      "theme": "biolab",
+      "boss": "carrion",
+      "difficulty": 1,
+      "reward": {
+        "credits": 300,
+        "creditsStep": 40,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 470,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e4", "theme": "labyrinth", "boss": "butcher", "difficulty": 1,
-      "reward": { "credits": 370, "creditsStep": 50, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 560, "rarity": "epica" }
+      "id": "e4",
+      "theme": "labyrinth",
+      "boss": "butcher",
+      "difficulty": 1,
+      "reward": {
+        "credits": 370,
+        "creditsStep": 50,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 560,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e5", "theme": "arena", "boss": "core", "difficulty": 2,
-      "reward": { "credits": 460, "creditsStep": 60, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 800, "rarity": "epica" }
+      "id": "e5",
+      "theme": "arena",
+      "boss": "core",
+      "difficulty": 2,
+      "reward": {
+        "credits": 460,
+        "creditsStep": 60,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 800,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e6", "theme": "archive", "boss": "mech", "difficulty": 2,
-      "reward": { "credits": 540, "creditsStep": 60, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 880, "rarity": "epica" }
+      "id": "e6",
+      "theme": "archive",
+      "boss": "mech",
+      "difficulty": 2,
+      "reward": {
+        "credits": 540,
+        "creditsStep": 60,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 880,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e7", "theme": "reactor", "boss": "overcharge", "difficulty": 2,
-      "reward": { "credits": 620, "creditsStep": 70, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 960, "rarity": "epica" }
+      "id": "e7",
+      "theme": "reactor",
+      "boss": "overcharge",
+      "difficulty": 2,
+      "reward": {
+        "credits": 620,
+        "creditsStep": 70,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 960,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e8", "theme": "skyline", "boss": "mech", "difficulty": 2,
-      "reward": { "credits": 700, "creditsStep": 70, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 1040, "rarity": "epica" }
+      "id": "e8",
+      "theme": "skyline",
+      "boss": "mech",
+      "difficulty": 2,
+      "reward": {
+        "credits": 700,
+        "creditsStep": 70,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 1040,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e9", "theme": "nexus", "boss": "polymorph", "difficulty": 2,
-      "reward": { "credits": 780, "creditsStep": 80, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 1120, "rarity": "epica" }
+      "id": "e9",
+      "theme": "nexus",
+      "boss": "polymorph",
+      "difficulty": 2,
+      "reward": {
+        "credits": 780,
+        "creditsStep": 80,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 1120,
+        "rarity": "epica"
+      }
     },
     {
-      "id": "e10", "theme": "citadel", "boss": "core", "difficulty": 2,
-      "reward": { "credits": 860, "creditsStep": 90, "rarity": "epica", "firstBonus": 2 },
-      "bossReward": { "credits": 1600, "rarity": "legendaria", "once": true }
+      "id": "e10",
+      "theme": "citadel",
+      "boss": "core",
+      "difficulty": 2,
+      "reward": {
+        "credits": 860,
+        "creditsStep": 90,
+        "rarity": "epica",
+        "firstBonus": 2
+      },
+      "bossReward": {
+        "credits": 1600,
+        "rarity": "legendaria",
+        "once": true
+      }
     }
   ]
 }
-
-
-
-
