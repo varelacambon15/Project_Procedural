@@ -73,7 +73,9 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 const FLASH_GEO = (() => { const a = new THREE.PlaneGeometry(1, 1), b = new THREE.PlaneGeometry(1, 1); b.rotateY(Math.PI / 2); return merge([a, b]); })();
 const PLANE_GEO = new THREE.PlaneGeometry(1, 1);
 const SPARK_GEO = new THREE.BoxGeometry(0.018, 0.018, 0.018);
-const ROD_GEO = new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true);
+// Trazadoras muy sutiles: finas, cortas y tenues (radio 3,2 mm y como máximo 14 m de recorrido).
+const TRACER_LEN = 14;
+const ROD_GEO = new THREE.CylinderGeometry(0.0032, 0.0032, 1, 6, 1, true);
 const BEAM_GEO = new THREE.CylinderGeometry(0.022, 0.022, 1, 8, 1, true);
 const CASING_GEO: Record<CasingKind, THREE.CylinderGeometry> = {
   small: new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 6),
@@ -206,10 +208,13 @@ export class CombatFx {
   }
 
   // ---------- Trazadora corta ----------
-  tracer(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation = 0xffe9c0, life = 0.045) {
+  tracer(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation = 0xe8e4da, life = 0.045) {
     const it = this.tracerPool.acquire(); if (!it) return;
-    it.from.copy(from); it.to.copy(to); it.t = it.max = life;
-    it.mat.color.set(color); it.mat.opacity = 1; rod(it.mesh, from, to); it.mesh.visible = true;
+    it.from.copy(from); it.to.copy(to);
+    const d = it.to.clone().sub(it.from), len = d.length();
+    if (len > TRACER_LEN) it.to.copy(it.from).addScaledVector(d.multiplyScalar(1 / len), TRACER_LEN);
+    it.t = it.max = life;
+    it.mat.color.set(color); it.mat.opacity = 0.3; rod(it.mesh, it.from, it.to); it.mesh.visible = true;
   }
 
   /** Haz continuo de energía: se refresca cada fotograma mientras se dispara (varias ranuras se solapan). */
@@ -302,7 +307,7 @@ export class CombatFx {
       it.t -= dt; if (it.t <= 0) { it.mesh.visible = false; pool.release(it); return; }
       const k = it.t / it.max; it.mat.opacity = peak * k; rod(it.mesh, it.from, it.to);
     });
-    rodTick(this.tracerPool, 1); rodTick(this.beamPool, 0.9);
+    rodTick(this.tracerPool, 0.3); rodTick(this.beamPool, 0.9);
     const partTick = (pool: Pool<PartItem>, gravity: number, billboard: boolean) => pool.forEach((it) => {
       it.t -= dt; if (it.t <= 0) { it.mesh.visible = false; pool.release(it); return; }
       const k = it.t / it.max;
