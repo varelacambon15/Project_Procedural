@@ -13,6 +13,7 @@ import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.j
 import { ARM_MODEL_LENGTHS, type ArmRig, armModelNow, armModelReady, preloadArmModel } from "./armmodel";
 import { VM_FOV } from "./anim";
 import { VM_BACK } from "./vmfit";
+import { dress } from "./surfmaps";
 
 /** Falange redondeada: cápsula a lo largo de -Z que empieza en el nudillo y mide `len` en total. */
 function phalanx(r: number, len: number, mat: THREE.Material, flat = 0.9) {
@@ -364,17 +365,25 @@ const fabricTex = pixTex(32, 32, (g) => {
   g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(15, 0, 1, 32); g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(16, 0, 1, 32);
 });
 fabricTex?.repeat.set(2, 3);
-/** Guante: material sintético con relieve fino. */
-const gloveTex = pixTex(16, 16, (g) => {
-  g.fillStyle = "#43392f"; g.fillRect(0, 0, 16, 16); // coyote oscuro
-  for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(255,255,255,${rnd() * 0.07})`; g.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1, 1); }
-  for (let y = 0; y < 16; y += 4) { g.fillStyle = "rgba(0,0,0,0.2)"; g.fillRect(0, y, 16, 1); }
+/** Guante: material sintético con relieve fino, costuras y desgaste en nudillos. */
+const gloveTex = pixTex(32, 32, (g) => {
+  g.fillStyle = "#43392f"; g.fillRect(0, 0, 32, 32); // coyote oscuro
+  for (let i = 0; i < 260; i++) { const v = rnd() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${rnd() * 0.06})`; g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 1); }
+  for (let y = 0; y < 32; y += 8) { g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, y, 32, 1); g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(0, y + 1, 32, 1); }
+  for (let x = 3; x < 32; x += 6) for (let y = 10; y < 30; y += 3) { g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(x, y, 1, 1); }
+  g.fillStyle = "rgba(230,225,210,0.12)"; g.fillRect(4, 4, 22, 3); // roce de los nudillos
 });
 const sleeve = new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.92 });
 const sleeveDark = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.95 });
 const glove = new THREE.MeshStandardMaterial({ map: gloveTex, roughness: 0.7, metalness: 0.05 });
 const gloveArmor = new THREE.MeshStandardMaterial({ color: 0x2c2f34, roughness: 0.5, metalness: 0.25 });
 const strap = new THREE.MeshStandardMaterial({ color: 0x2c2f34, roughness: 0.6 });
+// Rugosidad variable y normales suaves en manos y ropa (el guante deja de verse como plástico liso). Sin DOM (tests) no.
+if (typeof document !== "undefined") {
+  dress(sleeve, "concrete", 2, 3); dress(sleeveDark, "rubber", 2, 2); dress(glove, "rubber", 2, 2);
+  dress(gloveArmor, "painted", 2, 2); dress(strap, "rubber", 2, 2);
+  glove.normalScale?.set(0.85, 0.85); gloveArmor.normalScale?.set(0.7, 0.7);
+}
 const watchFace = new THREE.MeshStandardMaterial({ color: 0x101214, emissive: 0x6a4a2a, // (esfera ámbar: nada de verde en los brazos)
   emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.4 });
 const patchMat = new THREE.MeshStandardMaterial({ map: pixTex(8, 8, (g) => { g.fillStyle = "#2b3038"; g.fillRect(0, 0, 8, 8); g.fillStyle = "#e07a2a"; g.fillRect(1, 1, 6, 1); g.fillRect(1, 3, 4, 1); g.fillRect(1, 5, 5, 1); g.strokeStyle = "#1a1d22"; g.strokeRect(0.5, 0.5, 7, 7); }), roughness: 0.9 });
