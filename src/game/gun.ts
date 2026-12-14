@@ -24,7 +24,7 @@ import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type Recarga
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
-import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, pumpCurve, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, pumpCurve, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -83,6 +83,8 @@ export interface ShotHooks {
   /** Suma carga a la súper (fracción 0–1; efecto «Residuo»). */ superGain?(n: number): void;
   /** Embestida corta hacia el objetivo del cuerpo a cuerpo. */
   lunge?(dir: THREE.Vector3, dist: number): void;
+  /** Sacudida de cámara (retroceso de clases pesadas: revólveres, escopetas y francotiradores). */
+  shake?(n: number): void;
 }
 export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
 
@@ -1288,8 +1290,8 @@ export class Gun {
 
     // Recuperación del retroceso
     const handling = s?.stats.manejo ?? 50;
-    this.recoil += (0 - this.recoil) * Math.min(1, dt * (5 + handling / 12));
-    this.recoilYaw += (0 - this.recoilYaw) * Math.min(1, dt * 8);
+    this.recoil += (0 - this.recoil) * Math.min(1, dt * (5 + handling / 12) * recoilRecover(s?.type ?? ""));
+    this.recoilYaw += (0 - this.recoilYaw) * Math.min(1, dt * 8 * recoilRecover(s?.type ?? ""));
 
     // ---------- Animación (capa procedural: src/game/anim.ts) ----------
     // (encuadre por arma desactivado: empeoraba la mayoría; la pose de cadera es la de cada clase, como en la 0.16.0)
@@ -2881,14 +2883,17 @@ export class Gun {
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
     const calKick = s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1;
-    const kickPower = RECOIL_SCALE * rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * this.perks.armorRecoil;
+    // (revólveres, escopetas y francotiradores: más retroceso y contundencia según calibre/daño, con retorno suave)
+    const kickPower = RECOIL_SCALE * rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * recoilPunch(s.type, s.stats.dano) * this.perks.armorRecoil;
     // Patrón de retroceso propio del arma: subida dominante + deriva lateral determinista (con un poco de ruido)
     const pat = recoilPattern(s.statSeed), i = Math.min(this.sprayIndex++, pat.length - 1);
     const lateral = accessory(s.muzzle)?.id === "acc:compensator" || accessory(s.muzzle)?.id === "acc:brake" ? 0.55 : 1;
     this.recoil += rp.vertical * kickPower * mods.recoilV * pat[i][0];
     this.recoilYaw += rp.horizontal * kickPower * (pat[i][1] * lateral + (Math.random() - 0.5) * 0.3);
+    const shakeN = recoilShake(s.type, s.stats.dano, calKick) * mods.recoil * (quiet ? 0.4 : 1);
+    if (shakeN > 0) this.hooks.shake?.(shakeN);
     this.sprayT = 0;
-    this.anim.shot(Math.min(1.4, kickPower / rp.power));
+    this.anim.shot(Math.min(2.2, kickPower / rp.power));
     const element = mods.element as Element;
     const pellets = mods.pellets;
     const spreadDeg = this.spread(moving) * mods.spread;

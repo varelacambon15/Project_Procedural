@@ -39,6 +39,33 @@ export function animParams(type: string): AnimParams {
 }
 export const ANIM_CLASSES = Object.keys(data.classes);
 
+/**
+ * Retroceso y contundencia extra de revólveres, escopetas y francotiradores (nota de juego: «más retroceso y punch,
+ * especialmente los de mayor calibre o potencia»). `ref` = daño base de la clase: el daño del arma multiplica el
+ * retroceso respecto a esa referencia (así el magnum patea más que el .38 y el 12 más que el .410).
+ * `recover` frena la vuelta del retroceso de cámara para que el retorno sea suave; `shake` es la sacudida por disparo.
+ */
+const HEAVY_RECOIL: Record<string, { ref: number; mult: number; shake: number; recover: number }> = {
+  revolver: { ref: 62, mult: 1.45, shake: 0.05, recover: 0.72 },
+  shotgun: { ref: 15, mult: 1.35, shake: 0.075, recover: 0.68 },
+  sniper: { ref: 150, mult: 1.5, shake: 0.11, recover: 0.62 },
+};
+const dmgKick = (dano: number, ref: number) => (dano > 0 ? Math.pow(clamp(dano / ref, 0.65, 1.9), 0.55) : 1);
+/** Multiplicador de retroceso de cámara/patada visual por clase y daño (calibre). 1 en el resto de clases. */
+export function recoilPunch(type: string, dano = 0, cal = 1): number {
+  const h = HEAVY_RECOIL[type];
+  if (!h) return 1;
+  return h.mult * dmgKick(dano, h.ref) * clamp(cal, 0.5, 1.8);
+}
+/** Multiplicador de la velocidad de retorno del retroceso de cámara (menor = vuelta más suave y pesada). */
+export function recoilRecover(type: string): number { return HEAVY_RECOIL[type]?.recover ?? 1; }
+/** Sacudida de cámara por disparo de las clases pesadas, en proporción a su calibre/daño (0 en el resto). */
+export function recoilShake(type: string, dano = 0, cal = 1): number {
+  const h = HEAVY_RECOIL[type];
+  if (!h) return 0;
+  return h.shake * dmgKick(dano, h.ref) * clamp(cal, 0.5, 1.8);
+}
+
 export function phaseAt(phases: [string, number][], p: number): Phase {
   let acc = 0;
   for (let i = 0; i < phases.length; i++) { const [id, d] = phases[i]; if (p <= acc + d) return { id, t: clamp((p - acc) / d, 0, 1), index: i }; acc += d; }
