@@ -243,3 +243,37 @@ export function surfaceMat(mat: THREE.MeshStandardMaterial, kind: SurfKind, tile
   mat.userData.surf = { kind, tile };
   return dress(mat, kind, 1, 1);
 }
+
+/** Tono (0..360) y saturación (0..1) de un color, para clasificar el material por su aspecto. */
+function hueSat(c: THREE.Color): [number, number] {
+  const r = c.r, g = c.g, b = c.b, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d > 0) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx > 0 ? d / mx : 0];
+}
+
+/** Tipo de superficie de un material de atrezo según metal, rugosidad y color. */
+function classify(mat: THREE.MeshStandardMaterial): SurfKind {
+  if ((mat.metalness ?? 0) >= 0.45) return "steel";
+  const [hue, sat] = hueSat(mat.color);
+  if (hue >= 15 && hue <= 46 && sat >= 0.28) return "wood";
+  if ((mat.roughness ?? 1) >= 0.85) return "concrete";
+  return "painted";
+}
+
+/**
+ * Viste el atrezo de un grupo: a cada malla opaca sin textura propia le pone color/rugosidad/normales y le genera UV en
+ * metros según su tipo (metal, madera, pintura, hormigón). Los emisivos, cristales y pantallas se dejan como están.
+ */
+export function dressObject(root: THREE.Object3D, tile = 1) {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (!mat.isMeshStandardMaterial || mat.transparent || mat.emissive.getHex() !== 0) return;
+    if (mat.userData.dressed || mat.map) return;
+    if (!m.geometry.userData.surfUV) { projectUV(m.geometry, tile); m.geometry.userData.surfUV = true; }
+    dress(mat, classify(mat), 1, 1);
+  });
+}

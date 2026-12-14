@@ -9,7 +9,7 @@ import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, do
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
-import { dress, projectUV, surfaceMat } from "./surfmaps";
+import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
 import { startAmbience, stopAmbience } from "./audio";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
@@ -653,6 +653,9 @@ export class Raid {
       const kind = flat ? (m.rotation.x < 0 ? "tile" : "ceiling") : "painted";
       dress(mat, kind, mat.map.repeat.x || 1, mat.map.repeat.y || 1);
     });
+    // Atrezo y coberturas de los kits (madera, piedra, chapa) que iban en color plano: también con rugosidad y
+    // normales, con UV en metros. Los emisivos, cristales y pantallas no se tocan.
+    dressObject(g, 0.9);
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));

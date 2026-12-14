@@ -11,6 +11,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t } from "../i18n";
 import { audio, out, setMusicOn } from "./audio";
 import { settings } from "./settings";
+import { dressObject } from "./surfmaps";
 import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
@@ -246,6 +247,8 @@ export class HallProps {
       it.propLocal = it.props.map((p) => p.position.clone().applyMatrix4(inv));
     }
     this.shootables = shootables;
+    // Atrezo: rugosidad variable y normales suaves también en los objetos del hall (antes eran colores planos).
+    for (const it of this.items.values()) dressObject(it.group, 0.8);
     this.apply(new Set());
   }
 
