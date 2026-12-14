@@ -252,7 +252,10 @@ export function longPolys(d: LongDesign): LPoly[] {
       const px0 = x1 + 0.03, px1 = Math.min(px0 + F.len * 0.75, bx + B.len - 0.02);
       out.push({ role: "pump", depth: w * 0.95, poly: [[px0, ty - 0.012], [px1, ty - 0.012], [px1 + 0.006, ty + 0.002], [px1, BORE + br * 0.3], [px0, BORE + br * 0.3], [px0 - 0.006, ty]] });
     } else if (F.kind === "jacket") {
-      out.push({ role: "jacket", depth: fh, poly: rect(fx0, BORE - fh / 2, fx1, BORE + fh / 2) });
+      // Camisa de refrigeración ceñida (antes medía 8,5 cm de diámetro sobre un cañón de 2: se leía como un andamio
+      // hueco, «increíble lo deforme», nota t2≈148). Queda 1-2 cm por fuera del cañón.
+      const jh = Math.min(fh, br * 2 + 0.03);
+      out.push({ role: "jacket", depth: jh, poly: rect(fx0, BORE - jh / 2, fx1, BORE + jh / 2) });
     } else {
       const lo = BORE - fh * (F.kind === "heatshield" ? 0.25 : 0.55), hi = BORE + fh * (F.kind === "heatshield" ? 0.6 : 0.45);
       out.push({ role: "front", depth: w * (F.kind === "tube" ? 0.8 : 0.92), poly: [[fx0, lo], [fx1 - 0.01, lo], [fx1, lo + 0.008], [fx1, hi], [fx0, hi]] });
