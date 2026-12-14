@@ -13,7 +13,7 @@ import { isLight, lightKind } from "../weapons/lights";
 const FIT_ENABLED = false;
 import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
-import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, reloadUbgl, shotgunPelletDamage, ubglEmpty, ubglOf, ubglState } from "./ubgl";
+import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, reloadUbgl, shotgunPelletDamage, ubglEmpty, ubglOf, ubglState } from "./ubgl";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
@@ -136,6 +136,8 @@ export class Gun {
   ubglOn = false;
   /** Recarga propia del lanzador (no toca la del arma). */
   private ubglReloadT = 0; private ubglReloadDur = 1;
+  /** Acumulador (s) de la regeneración lenta de la reserva del lanzador. */
+  private ubglRegenT = 0;
   /** Pivotes del lanzador para animar su recarga (`mov_tubo`, `mov_corredera`, `mov_nucleo`). */
   private ubglPivots: { o: THREE.Object3D; rot: THREE.Euler; pos: THREE.Vector3 }[] = [];
   /** Proyectiles del lanzador (granada en parábola y bola de plasma que rebota); el masterkey es instantáneo. */
@@ -617,7 +619,7 @@ export class Gun {
     this.moving = {};
     for (const role of ["slide", "pump", "charging"] as MovingPart[]) { const part = m.parts.find((p) => p.role === role); if (part) this.moving[role] = part; }
     // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
-    this.ubglOn = false; this.ubglReloadT = 0; this.ubglPivots = [];
+    this.ubglOn = false; this.ubglReloadT = 0; this.ubglRegenT = 0; this.ubglPivots = [];
     for (const p of this.ubglShots) this.scene.remove(p.mesh);
     this.ubglShots = [];
     for (const n of ["mov_tubo", "mov_corredera", "mov_nucleo"]) {
@@ -1178,6 +1180,9 @@ export class Gun {
       this.poseUbgl(tri(f, 0, 1));
       if (this.ubglReloadT <= 0 && s) reloadUbgl(s);
     } else this.poseUbgl(0);
+    // Regeneración lenta de la reserva del lanzador mientras el arma esté en la mano
+    if (s && ubglOf(s)) { const r = regenUbglReserve(s, dt, this.ubglRegenT); this.ubglRegenT = r.acc; }
+    else this.ubglRegenT = 0;
     if (this.ubglOn && s && ubglEmpty(s)) this.ubglOn = false;
     // Proyectiles: avanzan, chocan con enemigos, paredes o suelo; el plasma rebota antes de estallar
     for (const p of [...this.ubglShots]) {
