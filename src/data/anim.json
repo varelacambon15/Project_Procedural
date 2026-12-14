@@ -307,7 +307,7 @@
       "rest": [0, 0, 0]
     },
     "rifle": {
-      "frame": {"bulk": 0.24, "depthMax": 0.58, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.4},
+      "frame": {"bulk": 0.24, "depthMax": 0.58, "grip": [0.655, 0.89], "muzzle": [0.52, 0.565], "depth": 0.4},
       "cycle": {
         "part": "charging",
         "travel": 0.01,
@@ -406,7 +406,7 @@
       "rest": [0, 0, 0]
     },
     "sniper": {
-      "frame": {"bulk": 0.24, "depthMax": 0.6, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.42},
+      "frame": {"bulk": 0.24, "depthMax": 0.6, "grip": [0.655, 0.89], "muzzle": [0.52, 0.565], "depth": 0.42},
       "hip": [0.15, -0.13, 0.08], "hipYaw": 0.185, "hipPitch": 0.045,
       "hipScale": 0.82, "adsHip": [0.14, -0.14],
       "kick": {
