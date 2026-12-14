@@ -122,14 +122,15 @@ export function labyrinthKit(_pal: ThemePalette): ThemeKit {
       }
       // Paneles lejanos que se deslizan despacio (movimiento), sin colisión.
       if (s.variant === 2) for (let t = -s.len / 2 + 8; t < s.len / 2 - 4; t += 14) {
-        const px = s.alongX ? s.x + t : inner - s.inward * 0.5, pz = s.alongX ? inner - s.inward * 0.5 : s.z + t;
+        // Paneles enrasados en la cara del muro, deslizando A LO LARGO (antes cruzaban su grosor y podían atravesar al jugador)
+        const px = s.alongX ? s.x + t : s.fixed + s.inward * 0.42, pz = s.alongX ? s.fixed + s.inward * 0.42 : s.z + t;
         const panel = new THREE.Mesh(new THREE.BoxGeometry(s.alongX ? 3.2 : 0.18, s.h * 0.8, s.alongX ? 0.18 : 3.2), world.glow(0x565854));
         panel.position.set(world.O.x + px, s.h * 0.4, world.O.z + pz); panel.userData.noMerge = true; world.g.add(panel);
         const ph = hash(px, pz) * 6.28;
         world.tick((t0) => {
           const d = Math.sin(t0 * 0.25 + ph) * 1.6;
-          panel.position.x = world.O.x + px + (s.alongX ? 0 : d);
-          panel.position.z = world.O.z + pz + (s.alongX ? d : 0);
+          panel.position.x = world.O.x + px + (s.alongX ? d : 0);
+          panel.position.z = world.O.z + pz + (s.alongX ? 0 : d);
         });
       }
     },

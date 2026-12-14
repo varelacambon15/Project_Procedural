@@ -42,7 +42,13 @@ export interface RaidHooks {
   /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
   /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
+  /** Aspecto de la etapa (tema actual o null al salir): main ajusta exposición y bloom para que no deslumbre. */
+  onLook?(theme: string | null): void;
 }
+/** Temas con suelo/emisivos que se quemaban en blanco (notas): se atenúan reflejos y emisivos, y bajan bloom/exposición. */
+const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
+/** Temas que seguían apagados: se les levanta la lectura del mapa con un emisivo suave sobre la propia textura. */
+const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -236,6 +242,7 @@ export class Raid {
     this.tickers = []; this.animT = 0;
     stopAmbience();
     if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
+    this.hooks.onLook?.(null);
     this.hooks.mobs.stop();
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
@@ -1085,6 +1092,30 @@ export class Raid {
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));
+    // Aspecto de los temas que deslumbraban (encargo «suelo, cajas y aspecto plano»): reflejos de entorno y emisivos
+    // contenidos (el suelo pulido devolvía el estudio en blanco y alimentaba el bloom) y, en datacore/ciudadela, un
+    // leve emisivo sobre la propia textura para que muros y suelos se lean sin encender luces nuevas.
+    const dim = DIMMED[map.theme] ?? 1, lift = !!LIFTED[map.theme];
+    if (dim < 1) {
+      const done = new Set<THREE.Material>();
+      g.traverse((o) => {
+        const me = o as THREE.Mesh; if (!me.isMesh) return;
+        const isFloor = Math.abs(me.rotation.x) > 1 && (me.rotation.x < 0);
+        for (const mm of ([] as THREE.Material[]).concat(me.material)) {
+          if (done.has(mm)) continue; done.add(mm);
+          const sm = mm as THREE.MeshStandardMaterial;
+          if (sm.isMeshStandardMaterial) {
+            if (isFloor) { sm.userData.envBoost = 0.12; sm.roughness = Math.max(sm.roughness, 0.58); sm.metalness = Math.min(sm.metalness, 0.2); }
+            else sm.userData.envBoost = Math.min((sm.userData.envBoost as number | undefined) ?? 0.7, 0.65);
+            if (sm.emissiveIntensity > 0) sm.emissiveIntensity = Math.min(0.8, sm.emissiveIntensity * dim);
+            if (lift && sm.map && sm.emissive.getHex() === 0 && !sm.transparent) {
+              sm.emissive = new THREE.Color(0xffffff); sm.emissiveMap = sm.map; sm.emissiveIntensity = isFloor ? 0.14 : 0.2;
+            }
+          }
+        }
+      });
+    }
+    this.hooks.onLook?.(map.theme);
     enemyGround.at = this.surfaces.length ? (x, z, y) => this.floorAt(x, z, y) : null;
     this.scene.add(g);
   }
