@@ -16,7 +16,7 @@ import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
-import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
+import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { GRAPPLE, arriveRope, reelIn, releaseVelocity } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
@@ -879,7 +879,10 @@ async function boot() {
       if (w) {
         const fx = w.effects.map((e, i) => `<div class="ct-row fg-c"><span class="ct-what" style="color:${e.color}">${effectName(e)}<br><small class="note">${effectDesc(e)}</small></span><span class="ct-cr fg-b">${e.tier === "L" ? t("fg.signature") : canReforge(w, i) ? btn(`data-fgfx="${i}"`, t("fg.reforge"), reforgeCost(w)) : t("fg.noPool")}</span></div>`).join("") || `<p class="note">${t("fg.noFx")}</p>`;
         const to = upgradeTarget(w), up = to ? btn('data-fgup="1"', t("fg.upgrade", { r: t(`rarity.${to}`) }), upgradeCost(w)) : `<p class="note">${t(w.forge?.upgraded ? "fg.upDone" : "fg.upMax")}</p>`;
-        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${typeName(w.type)} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
+        const lvlTo = levelUpTarget(w, inv.progress.level);
+        const lvl = lvlTo ? btn('data-fglvl="1"', t("fg.levelUp"), levelUpCost(w)) : `<p class="note">${t("fg.levelCap", { n: w.level, cap: levelCap(inv.progress.level) })}</p>`;
+        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${typeName(w.type)} · ${t("fg.lvl", { n: w.level })} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
+          <h2>${t("fg.level")}</h2><div class="actions">${lvl}</div>
           <h2>${t("fg.effects")}</h2>${fx}<h2>${t("fg.rarity")}</h2><div class="actions">${up}</div>`;
       }
       body = `<section class="panel ct-list fg-list">${list || `<p class="note">${t("fg.noWeapon")}</p>`}</section><section class="panel ct-list">${detail}</section>`;
@@ -909,6 +912,11 @@ async function boot() {
     if (tg.closest("[data-fgup]") && it) {
       const c = upgradeCost(it.spec);
       if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
+      openForge(); return;
+    }
+    if (tg.closest("[data-fglvl]") && it) {
+      const c = levelUpCost(it.spec);
+      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
       openForge(); return;
     }
     const cr = tg.closest<HTMLElement>("[data-fgcraft]");
@@ -1642,7 +1650,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
+  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -1650,27 +1658,88 @@ async function boot() {
   let rematPending = false, rematWait = 0;
   /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
   let summaryPending = false;
-  const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; deathLoss = null; };
+  /** Parar la animación del resumen y quitar sus atajos (al cerrarlo). */
+  let sumCleanup: (() => void) | null = null;
+  const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level, xp0: inv.progress.xp, uids0: new Set(inv.all.map((x) => x.uid)) }; deathLoss = null; };
   /** «Etapa · Nivel n» a partir del id de un nivel de campaña (para el resumen). */
   const cpLevelLabel = (id: string) => { const at = levelPos(id); return at ? `${t(`cp.st.e${at.e}`)} · ${t("cp.lvN", { n: at.n })}` : id; };
   function showRunSummary() {
-    summaryPending = false;
+    summaryPending = false; sumCleanup?.(); sumCleanup = null;
     const r = run, loss = deathLoss; run = null; deathLoss = null; if (!r) return;
-    const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+    const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0));
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
-    const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
-    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.challenge ? row(t("cp.sum.challenge"), r.challenge) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : r.mode === "hunt" ? "" : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
     $("toast").classList.remove("show"); // (el aviso de la partida no debe tapar el resumen)
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
-      <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
-      ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${loss?.credits ? row(t("tension.lostCredits"), `−${loss.credits} ${t("unit.cr")}`) : ""}${loss?.items.length ? row(t("tension.lostItems"), loss.items.join(", ")) : ""}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
-      ${r.loot ? `<div class="sumrow"><span>${t("sum.loot")}</span><b style="color:${r.lootColor}">${r.loot}</b></div>` : ""}
+    // Recuento animado: filas que entran una a una con la cifra subiendo; el tiempo en mm:ss.
+    const fmt = (n: number, kind?: string) => kind === "time" ? `${Math.floor(n / 60)}:${String(Math.round(n) % 60).padStart(2, "0")}` : kind === "plus" ? `+${Math.round(n)}` : String(Math.round(n));
+    const credits = Math.max(0, inv.credits - r.cr0);
+    const lv = inv.progress.level, capped = lv >= MAX_LEVEL, need = Math.max(1, xpToNext(Math.min(lv, MAX_LEVEL - 1)));
+    const pct = capped ? 100 : Math.max(0, Math.min(100, (inv.progress.xp / need) * 100));
+    const fromPct = lv > r.lv0 ? 0 : capped ? 100 : Math.max(0, Math.min(100, ((r.xp0 ?? 0) / need) * 100));
+    // Botín: piezas que no estaban en el inventario al empezar la partida (se revelan una a una).
+    const drops = res === "won" || res === "extracted"
+      ? inv.all.filter((x) => !r.uids0?.has(x.uid)).map((x) => ({ name: displayName(x.spec), color: x.spec.rarity.color, id: x.spec.rarity.id }))
+      : [];
+    if (!drops.length && r.loot && (res === "won" || res === "extracted")) drops.push({ name: r.loot, color: r.lootColor ?? "#e8e8e8", id: "rara" });
+    const rows: { k: string; num?: number; kind?: string; txt?: string }[] = [];
+    if (r.mode === "campaign") { rows.push({ k: t("cp.sum.level"), txt: cpLevelLabel(r.level ?? "") }); if (r.challenge) rows.push({ k: t("cp.sum.challenge"), txt: r.challenge }); }
+    else if (r.mode === "raid") rows.push({ k: t("sum.rooms"), txt: `${r.rooms ?? 0} / ${r.fights || "—"}` });
+    else if (r.mode === "hack") rows.push({ k: t("sum.depth"), txt: String(hack.depth) });
+    rows.push({ k: t("sum.time"), num: secs, kind: "time" }, { k: t("sum.kills"), num: r.kills }, { k: t("sum.heads"), num: r.heads }, { k: t("sum.credits"), num: credits, kind: "plus" });
+    if (loss?.credits) rows.push({ k: t("tension.lostCredits"), txt: `−${loss.credits} ${t("unit.cr")}` });
+    if (loss?.items.length) rows.push({ k: t("tension.lostItems"), txt: loss.items.join(", ") });
+    if (lv > r.lv0) rows.push({ k: t("sum.level"), txt: `${r.lv0} → ${lv}` });
+    const rowHtml = (x: typeof rows[number]) => `<div class="sumrow reveal"${x.num != null ? ` data-to="${x.num}" data-kind="${x.kind ?? "plain"}"` : ""}><span>${x.k}</span><b>${x.num != null ? fmt(0, x.kind) : x.txt ?? ""}</b></div>`;
+    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name">${d.name}</span></div>`).join("");
+    const lootBlock = drops.length ? `<h2 class="sumloot-title reveal">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
+    const xpBlock = `<div class="sumxp reveal"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
+    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
+      <section class="panel ct-list summary"><div class="sumrows">${rows.map(rowHtml).join("")}</div>${lootBlock}${xpBlock}
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
+    // Animación (sin destellos): filas, botín y barra de experiencia, con sonidos suaves.
+    const rowsEls = [...el.querySelectorAll<HTMLElement>(".sumrow")];
+    const cnts = [...el.querySelectorAll<HTMLElement>(".sumrow[data-to]")];
+    const lootEls = [...el.querySelectorAll<HTMLElement>(".sumloot-title, .sumloot-item")];
+    const xpEl = el.querySelector<HTMLElement>(".sumxp"), xpBar = el.querySelector<HTMLElement>("[data-xp]");
+    const rowStep = 120, lootStep = 320, lootStart = rowsEls.length * rowStep + 150, xpStart = lootStart + lootEls.length * lootStep + 150;
+    let raf = 0, finished = false;
+    const ease = (p: number) => 1 - Math.pow(1 - p, 3);
+    const finish = () => {
+      if (finished) return; finished = true; if (raf) cancelAnimationFrame(raf); raf = 0;
+      rowsEls.forEach((x) => x.classList.add("in"));
+      cnts.forEach((x) => { const b = x.querySelector("b"); if (b) b.textContent = fmt(Number(x.dataset.to || 0), x.dataset.kind); });
+      lootEls.forEach((x) => x.classList.add("in"));
+      if (xpEl) xpEl.classList.add("in");
+      if (xpBar) xpBar.style.width = `${pct}%`;
+    };
+    const start = performance.now();
+    const tick = (now: number) => {
+      const tt = now - start;
+      rowsEls.forEach((x, i) => { if (tt >= i * rowStep) x.classList.add("in"); });
+      cnts.forEach((x, i) => { const b = x.querySelector("b"); if (b) b.textContent = fmt(Number(x.dataset.to || 0) * ease(Math.min(1, Math.max(0, (tt - i * rowStep) / 650))), x.dataset.kind); });
+      lootEls.forEach((x, i) => {
+        if (tt >= lootStart + i * lootStep && !x.classList.contains("in")) {
+          x.classList.add("in"); const rar = Math.max(0, Math.min(4, Number(x.dataset.rarity ?? 0)));
+          lootChime(rar);
+        }
+      });
+      if (xpEl && tt >= xpStart) { xpEl.classList.add("in"); if (xpBar) xpBar.style.width = `${fromPct + (pct - fromPct) * ease(Math.min(1, (tt - xpStart) / 1000))}%`; }
+      if (tt < xpStart + 1050) raf = requestAnimationFrame(tick); else { finish(); uiSound("ok"); }
+    };
+    raf = requestAnimationFrame(tick);
+    // «Saltable con una tecla»: Espacio/Enter salta la animación; después, Enter/Space continúa.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Space" && e.code !== "Enter" && e.code !== "Escape") return;
+      e.preventDefault(); e.stopPropagation();
+      if (!finished) finish();
+      else if (e.code === "Enter" || e.code === "Space") (el.querySelector<HTMLElement>("[data-sumok]") as HTMLButtonElement | null)?.click();
+    };
+    addEventListener("keydown", onKey, true);
+    sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
   function returnHub(won: boolean) {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
