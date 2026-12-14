@@ -116,6 +116,183 @@ export function onMusicToggle(f: (on: boolean) => void) { musicHook = f; }
 export function setMusicOn(on: boolean) { musicOff = !on; musicHook?.(on); if (!music) return; if (on) void music.play().catch(() => undefined); else music.pause(); }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Ambiente procedural de cada etapa (Into the ProcNet): un zumbido/rugido grave propio del tema, sin muestras nuevas.
+// Se apaga al desmontar la incursión. Si no hay AudioContext (pruebas, navegador sin audio) no hace nada.
+let ambStop: (() => void) | null = null;
+/** Arranca el ambiente del tema (foundry: fragor y golpes metálicos; skyline: viento y ciudad). */
+export function startAmbience(id: string) {
+  stopAmbience();
+  try {
+    if (typeof AudioContext === "undefined") return;
+    const a = audio(), t = a.currentTime;
+    const bus = a.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(0.06, t + 1.2); bus.connect(out());
+    const sources: AudioScheduledSourceNode[] = [];
+    // ruido marrón en bucle (base de fragor y viento)
+    const len = Math.floor(a.sampleRate * 2), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    const noise = a.createBufferSource(); noise.buffer = buf; noise.loop = true; sources.push(noise);
+    const filt = a.createBiquadFilter(), ng = a.createGain(); noise.connect(filt); filt.connect(ng); ng.connect(bus);
+    const timers: number[] = [];
+    if (id === "foundry") {
+      // fragor grave + yunques lejanos
+      filt.type = "lowpass"; filt.frequency.value = 180; ng.gain.value = 0.9; noise.start();
+      for (const f of [41, 62, 93]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sawtooth"; o.frequency.value = f; g.gain.value = 0.035; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+      const clang = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(900 + Math.random() * 700, at); o.frequency.exponentialRampToValueAtTime(300, at + 0.35);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.55);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(clang, 4200) as unknown as number);
+    } else if (id === "datacore") {
+      // zumbido de servidores y discos girando
+      filt.type = "lowpass"; filt.frequency.value = 240; ng.gain.value = 0.7; noise.start();
+      for (const f of [60, 120, 180]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.value = 0.022; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+      const tick = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "square"; o.frequency.value = 1800 + Math.random() * 900;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.012, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.06);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(tick, 380) as unknown as number);
+    } else if (id === "biolab") {
+      // goteo y burbujas en líquido
+      filt.type = "bandpass"; filt.frequency.value = 320; filt.Q.value = 1.4; ng.gain.value = 0.35; noise.start();
+      const drip = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(900 + Math.random() * 500, at); o.frequency.exponentialRampToValueAtTime(260, at + 0.12);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.035, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.28);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(drip, 2600) as unknown as number);
+      // burbujeo continuo
+      const bub = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(120 + Math.random() * 80, at); o.frequency.exponentialRampToValueAtTime(300 + Math.random() * 120, at + 0.18);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.018, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.22);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(bub, 700) as unknown as number);
+    } else if (id === "labyrinth") {
+      // silencio y resonancia: casi nada de ruido, un tono grave muy bajo y ecos metálicos lejanos
+      filt.type = "lowpass"; filt.frequency.value = 110; ng.gain.value = 0.22; noise.start();
+      const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = 38; g.gain.value = 0.03; o.connect(g); g.connect(bus); o.start(); sources.push(o);
+      const echo = () => {
+        try {
+          const at = a.currentTime, os = a.createOscillator(), gs = a.createGain();
+          os.type = "sine"; os.frequency.value = 210 + Math.random() * 320;
+          gs.gain.setValueAtTime(0.0001, at); gs.gain.exponentialRampToValueAtTime(0.02, at + 0.02); gs.gain.exponentialRampToValueAtTime(0.0001, at + 1.6);
+          os.connect(gs); gs.connect(bus); os.start(at); os.stop(at + 1.7);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(echo, 9000) as unknown as number);
+    } else if (id === "archive") {
+      // papel, relojes y ecos de sala grande
+      filt.type = "bandpass"; filt.frequency.value = 1500; filt.Q.value = 0.7; ng.gain.value = 0.3; noise.start();
+      const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 500; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
+      const clock = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "triangle"; o.frequency.value = 1200;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.02, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.07);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(clock, 1000) as unknown as number);
+    } else if (id === "skyline") {
+      // viento filtrado y rumor de ciudad
+      filt.type = "bandpass"; filt.frequency.value = 620; filt.Q.value = 0.6; ng.gain.value = 0.7; noise.start();
+      const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 260; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
+      for (const f of [55, 82]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.value = 0.03; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+    } else if (id === "arena") {
+      // público lejano y bocina de estadio
+      filt.type = "bandpass"; filt.frequency.value = 900; filt.Q.value = 0.5; ng.gain.value = 0.32; noise.start();
+      const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.23; lg.gain.value = 260; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
+      const horn = () => {
+        try {
+          const at = a.currentTime;
+          for (const f of [196, 294]) {
+            const o = a.createOscillator(), g = a.createGain();
+            o.type = "sawtooth"; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * 0.94, at + 1.8);
+            g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.02, at + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, at + 2.4);
+            o.connect(g); g.connect(bus); o.start(at); o.stop(at + 2.5);
+          }
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(horn, 14000) as unknown as number);
+    } else if (id === "reactor") {
+      // pulso grave del núcleo y alarmas suaves lejanas
+      filt.type = "lowpass"; filt.frequency.value = 90; ng.gain.value = 0.6; noise.start();
+      const pulse = a.createOscillator(), pg = a.createGain(), plfo = a.createOscillator(), plg = a.createGain();
+      pulse.type = "sine"; pulse.frequency.value = 38; pg.gain.value = 0.035;
+      plfo.frequency.value = 0.45; plg.gain.value = 0.022; plfo.connect(plg); plg.connect(pg.gain);
+      pulse.connect(pg); pg.connect(bus); pulse.start(); plfo.start(); sources.push(pulse, plfo);
+      const alarm = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(690, at); o.frequency.exponentialRampToValueAtTime(520, at + 1.2);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.014, at + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.5);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 1.6);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(alarm, 11000) as unknown as number);
+    } else if (id === "nexus") {
+      // pads sintéticos y clics del vacío
+      filt.type = "bandpass"; filt.frequency.value = 2400; filt.Q.value = 2.2; ng.gain.value = 0.10; noise.start();
+      for (const f of [220, 277, 330]) {
+        const o = a.createOscillator(), g = a.createGain(), l = a.createOscillator(), lg2 = a.createGain();
+        o.type = "sine"; o.frequency.value = f; g.gain.value = 0.014;
+        l.frequency.value = 0.06 + f / 6000; lg2.gain.value = 0.008; l.connect(lg2); lg2.connect(g.gain);
+        o.connect(g); g.connect(bus); o.start(); l.start(); sources.push(o, l);
+      }
+      const click = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "square"; o.frequency.value = 2100 + Math.random() * 1400;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.008, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.05);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(click, 1700) as unknown as number);
+    } else if (id === "citadel") {
+      // motor gigantesco y sirenas lejanas
+      filt.type = "lowpass"; filt.frequency.value = 82; ng.gain.value = 0.75; noise.start();
+      for (const f of [33, 47, 66]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sawtooth"; o.frequency.value = f; g.gain.value = 0.026; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+      const siren = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(250, at); o.frequency.linearRampToValueAtTime(470, at + 2.4); o.frequency.linearRampToValueAtTime(250, at + 4.8);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.012, at + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, at + 5);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 5.1);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(siren, 22000) as unknown as number);
+    } else {
+      // temas sin ambiente propio todavía: solo un pulso grave muy suave
+      filt.type = "lowpass"; filt.frequency.value = 140; ng.gain.value = 0.5; noise.start();
+    }
+    ambStop = () => {
+      const now = a.currentTime;
+      for (const tm of timers) clearInterval(tm);
+      bus.gain.cancelScheduledValues(now); bus.gain.setValueAtTime(bus.gain.value, now); bus.gain.linearRampToValueAtTime(0, now + 0.5);
+      for (const s of sources) { try { s.stop(now + 0.6); } catch { /* ya parado */ } }
+      setTimeout(() => { try { bus.disconnect(); } catch { /* nada */ } }, 800);
+    };
+  } catch { /* sin audio: seguir sin ambiente */ }
+}
+/** Apaga el ambiente en curso. */
+export function stopAmbience() { if (ambStop) { ambStop(); ambStop = null; } }
+
+// ---------------------------------------------------------------------------------------------------------------
 // Muestras del pack de sonidos (assets/sonidos): AudioBuffer cargados bajo demanda (por tipo de arma al equiparla).
 // Si algo falla (sin red, sin decodificador), `sample()` devuelve null y quien llama usa la síntesis de siempre.
 import type { SoundManifest } from "./sounds";

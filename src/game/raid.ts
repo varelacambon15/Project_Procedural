@@ -2,10 +2,15 @@
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
 import * as THREE from "three";
-import { dataPanel, hexFloor } from "./simtex";
+import { dataPanel } from "./simtex";
 import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import type { DecoRole } from "./roomsets";
+import { kitFor } from "./themes";
+import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
+import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
+import { startAmbience, stopAmbience } from "./audio";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
@@ -83,24 +88,6 @@ function hazardTex() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado, como el resto). */
-function wallPanels(base: string) {
-  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
-  g.fillStyle = base; g.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 260; i++) { const v = Math.random() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.06})`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1); }
-  g.fillStyle = "rgba(0,0,0,0.38)"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); g.fillRect(31, 0, 1, 40); g.fillRect(0, 40, 64, 1);
-  g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(1, 1, 62, 1); g.fillRect(1, 41, 62, 1);
-  g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, 41, 64, 23);
-  for (const [x, y] of [[4, 4], [27, 4], [35, 4], [59, 4], [4, 36], [59, 36]]) { g.fillStyle = "rgba(0,0,0,0.4)"; g.fillRect(x, y, 2, 2); g.fillStyle = "rgba(255,255,255,0.15)"; g.fillRect(x, y, 1, 1); }
-  for (let x = 6; x < 58; x += 4) { g.fillStyle = "rgba(0,0,0,0.3)"; g.fillRect(x, 50, 2, 8); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function grid(base: string, line: string, rep: [number, number]) {
-  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!;
-  g.fillStyle = base; g.fillRect(0, 0, 32, 32);
-  for (let i = 0; i < 90; i++) { const v = Math.random() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.08})`; g.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1); }
-  g.fillStyle = line; g.fillRect(0, 0, 32, 1); g.fillRect(0, 0, 1, 32);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 
 export class Raid {
   active = false;
@@ -121,6 +108,13 @@ export class Raid {
   private pads: { x: number; z: number; aim: [number, number]; cd: number; ring: THREE.Object3D }[] = [];
   private hazards: { x0: number; x1: number; z0: number; z1: number }[] = [];
   private burnT = 0;
+  /** Kit de ambientación del tema y estado previo de fondo/niebla (se restaura al desmontar). */
+  private kit: ThemeKit | null = null;
+  private prevBg: THREE.Scene["background"] = null;
+  private prevFog: THREE.Scene["fog"] = null;
+  /** Animaciones de la etapa (aspas, cadenas, chispas, rachas). */
+  private tickers: ((t: number, dt: number) => void)[] = [];
+  private animT = 0;
   /** Suelo en (x, z): lo más alto de las superficies bajo el punto que no pase de `maxY` (0 = el piso). */
   floorAt(x: number, z: number, maxY = 99) {
     let g = 0;
@@ -231,6 +225,9 @@ export class Raid {
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
     this.populated = false; this.sleepers.clear();
+    this.tickers = []; this.animT = 0;
+    stopAmbience();
+    if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
     this.hooks.mobs.stop();
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
@@ -627,84 +624,122 @@ export class Raid {
   }
   private buildMap(map: RaidMap) {
     const pal = PALETTES[map.palette];
-    const floorTex = grid(pal.floor, "#00000030", [1, 1]);
-    // Rejilla luminosa del color de acento de la incursión (estética de simulación)
-    const gridTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, 32, 32); g.fillStyle = "#fff"; g.fillRect(0, 0, 32, 1); g.fillRect(0, 0, 1, 32); g.fillRect(0, 0, 2, 2); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; return t; })();
-    // (baldosas hexagonales con juntas del color de acento, como en las referencias)
-    const hx = hexFloor(pal.floor, "#25292f", [1, 1]); void floorTex; void gridTex;
-    const floorFor = (w: number, d: number) => { const t = hx.map.clone(), e = hx.emissive.clone(); t.repeat.set(w / 3.2, d / 5.5); e.repeat.set(w / 3.2, d / 5.5); t.needsUpdate = e.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0.3, emissive: pal.accent, emissiveMap: e, emissiveIntensity: 0.5 }); };
+    const kit = kitFor(map.theme, pal);
+    this.kit = kit;
+    // Cielo, niebla y fondo propios de la etapa (se restauran en end()).
+    this.prevBg = this.scene.background; this.prevFog = this.scene.fog;
+    if (kit.background !== undefined) this.scene.background = new THREE.Color(kit.background);
+    if (kit.fog) this.scene.fog = new THREE.FogExp2(kit.fog.color, kit.fog.density);
+    startAmbience(map.theme);
+    const floorFor = (w: number, d: number, v = 0) => kit.floor(v % Math.max(1, kit.floorVariants), w, d);
     const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 }), shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x401018, emissive: pal.trim, emissiveIntensity: 1.1 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall), roughness: 0.9 });
-    // Paredes con paneles: un material por tramo (la textura se repite cada 4 m × 3,2 m del tramo)
-    const panelTex = wallPanels(pal.wall), wallMats = new Map<string, THREE.MeshStandardMaterial>();
-    const wallFor = (len: number, h: number) => { const k = `${Math.round(len)}x${Math.round(h * 2)}`; let m = wallMats.get(k); if (!m) { const t = panelTex.clone(); t.repeat.set(Math.max(1, Math.round(len / 4)), Math.max(1, h / 3.2)); t.needsUpdate = true; m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0.15 }); wallMats.set(k, m); } return m; };
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x6a6450, roughness: 0.85 }), crateDark = new THREE.MeshStandardMaterial({ color: 0x3a3830, roughness: 0.9 });
-    const barrelMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.trim).multiplyScalar(0.45), roughness: 0.6, metalness: 0.3 });
+    const wallMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall), roughness: 0.9 }), "concrete", 1.6);
+    // Paredes y suelos del kit del tema (cada tema con su módulo y su relieve).
+    const wallFor = (len: number, h: number, v = 0) => kit.wall(v % Math.max(1, kit.wallVariants), len, h);
+    const crateMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x6a6450, roughness: 0.85 }), "crate", 1.0), crateDark = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x3a3830, roughness: 0.9 }), "wood", 1.2);
+    const barrelMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.trim).multiplyScalar(0.45), roughness: 0.6, metalness: 0.3 }), "painted", 1.0);
     const screenMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 97) });
-    const beamMat = new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.6, roughness: 0.5 });
+    const beamMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.6, roughness: 0.5 }), "steel", 1.6);
     const lineMat = new THREE.MeshBasicMaterial({ color: pal.trim, transparent: true, opacity: 0.55 });
-    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 1 });
-    const coverMat = new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 });
+    const ceilMat = kit.ceiling();
+    const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Luz del techo teñida según el tema (sin luces nuevas: los paneles son emisivos)
-    const TINT: Record<string, number> = { datacore: 0xbfe8ff, foundry: 0xffc890, labyrinth: 0xf4f6ff, arena: 0xffb8e0, biolab: 0xc8ffc8, archive: 0xd8e6ff, reactor: 0xffd6a8, skyline: 0xeef4ff, nexus: 0xc8fff0, citadel: 0xffc8c0 };
-    const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: TINT[map.theme] ?? 0xf4f6ff, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
+    const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: kit.tint, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
     const theme = RAID_THEMES.find((x) => x.id === map.theme) ?? RAID_THEMES[0];
     const holoMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 53), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, metalness: 0.6, roughness: 0.5 });
+    const pipeMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5a6068, metalness: 0.6, roughness: 0.5 }), "steel", 1.0);
     const accentMat = new THREE.MeshStandardMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.9 });
-    const rackMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.5, roughness: 0.5 });
-    const beamDark = new THREE.MeshStandardMaterial({ color: 0x23272d, metalness: 0.6, roughness: 0.5 });
+    const rackMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.5, roughness: 0.5 }), "painted", 1.0);
+    const beamDark = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x23272d, metalness: 0.6, roughness: 0.5 }), "steel", 1.6);
     const padMat = new THREE.MeshStandardMaterial({ color: 0x0a2a30, emissive: 0x5affe8, emissiveIntensity: 1.6 });
     // (foso: naranja de fundición/reactor; verde en el laboratorio)
     const hazCol = map.theme === "biolab" ? 0x7aff3a : map.theme === "archive" || map.theme === "nexus" ? 0x3ad8ff : 0xff5a1a;
     const hazardMat = new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: hazCol, emissiveIntensity: 0.9, map: hazardTex(), emissiveMap: hazardTex(), roughness: 0.4 });
     const warnMat = new THREE.MeshStandardMaterial({ color: 0x2a2208, emissive: 0xffc83a, emissiveIntensity: 0.8 });
     const ledA = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x3aff8a, emissiveIntensity: 1.2 }), ledB = new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: pal.accent, emissiveIntensity: 1.2 });
+    // Acento propio de cada sala temática (roomsets.ts): materiales emisivos, sin luces nuevas.
+    const setAccent = new Map<number, THREE.MeshStandardMaterial>();
+    const accentFor = (c: number) => { let m = setAccent.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 }); setAccent.set(c, m); } return m; };
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.26, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, emissive: 0x1a4a20, emissiveIntensity: 0.5, roughness: 0.8 });
+    const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
     const O = RAID_ORIGIN, g = this.group;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
+      const geo = new THREE.BoxGeometry(w, h, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
+      if (surf) projectUV(geo, surf.tile);
+      const m = new THREE.Mesh(geo, mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
       if (collide) { const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b); }
       else if (Math.min(w, h, d) <= 0.12) m.userData.noBlock = true; // (02/12: molduras, franjas, LED y barandillas sin colisión no paran las balas: «paredes invisibles»)
       this.hooks.shootables.push(m); return m;
     };
     const plane = (w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, up = true) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m); return m;
+      const geo = new THREE.PlaneGeometry(w, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
+      if (surf) projectUV(geo, surf.tile);
+      const m = new THREE.Mesh(geo, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m); return m;
     };
+    // Herramientas que el kit usa para construir su geometría (mismas piezas que el resto del mapa).
+    const glowCache = new Map<number, THREE.MeshStandardMaterial>();
+    const world: ThemeWorld = {
+      O, g, box, plane,
+      solid: (w, h, d, x, y, z, mat) => {
+        const mesh = box(w, h, d, x, y, z, mat, true);
+        const collider = this.boxes[this.boxes.length - 1];
+        mesh.userData.noMerge = true;
+        return { mesh, box: collider };
+      },
+      tick: (fn) => { this.tickers.push(fn); },
+      player: () => this.playerPos,
+      launch: (vy, vx, vz) => this.hooks.launch?.(vy, vx, vz),
+      toast: (m) => this.hooks.toast(m),
+      glow: (color, intensity = 1) => {
+        const key = ((color & 0xffffff) * 16) + Math.round(intensity * 4);
+        let m = glowCache.get(key);
+        if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); glowCache.set(key, m); }
+        return m;
+      },
+    };
+    const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
-      plane(w, d, cx, 0, cz, floorFor(w, d));
-      const H = room.h; // (cada sala con su altura)
-      plane(w, d, cx, H, cz, ceilMat, false);
-      for (let z = cz - d / 2 + 4; z < cz + d / 2; z += 8) for (let x = cx - w / 2 + 5; x < cx + w / 2; x += 10) box(4, 0.06, 1.2, x, H - 0.05, z, panel, false);
-      // Decoración de paredes: tuberías a lo largo y tiras de luz verticales (sin colisión)
-      for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
+      plane(w, d, cx, 0, cz, floorFor(w, d, room.i));
+      const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
+      if (!kit.openSky) {
+        plane(w, d, cx, H, cz, ceilMat, false);
+        for (let z = cz - d / 2 + 4; z < cz + d / 2; z += 8) for (let x = cx - w / 2 + 5; x < cx + w / 2; x += 10) box(4, 0.06, 1.2, x, H - 0.05, z, panel, false);
+      }
+      // Decoración genérica de paredes (los kits propios traen su propio relieve)
+      if (kit.plain) for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
         if (alongX) box(len - 1, 0.18, 0.18, cx, H - 0.9, cz + s * off, pipeMat, false); else box(0.18, 0.18, len - 1, cx + s * off, H - 0.9, cz, pipeMat, false);
         for (let t = -len / 2 + 3; t < len / 2 - 2; t += 7) { if (Math.abs(t) < Math.max(DOOR_W, doorWidth(map, room, alongX ? (s > 0 ? "n" : "s") : (s > 0 ? "e" : "w")) / 2 + 1)) continue; if (alongX) box(0.25, H - 2.2, 0.05, cx + t, (H - 2.2) / 2 + 0.6, cz + s * (off + 0.2), accentMat, false); else box(0.05, H - 2.2, 0.25, cx + s * (off + 0.2), (H - 2.2) / 2 + 0.6, cz + t, accentMat, false); }
       }
       // Paredes: con hueco de puerta donde llega un pasillo
-      const side = (s: "n" | "s" | "e" | "w") => {
+      const side = (s: "n" | "s" | "e" | "w", si: number) => {
         const alongX = s === "n" || s === "s", len = alongX ? w : d, pos = s === "n" ? cz + d / 2 + 0.5 : s === "s" ? cz - d / 2 - 0.5 : s === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
+        const variant = si % Math.max(1, kit.wallVariants), wallH = kit.parapet ?? H;
         const put = (a: number, b: number, y0: number, y1: number, collide = true) => {
           const c = (a + b) / 2, l = b - a; if (l <= 0.01) return;
-          const wm = wallFor(l, y1 - y0);
+          const wm = wallFor(l, y1 - y0, variant);
           if (alongX) box(l, y1 - y0, 1, cx + c, (y0 + y1) / 2, pos, wm, collide); else box(1, y1 - y0, l, pos, (y0 + y1) / 2, cz + c, wm, collide);
         };
         const half = len / 2 + 1;
         const DW = doorWidth(map, room, s);
-        if (doors.includes(s)) { put(-half, -DW / 2, 0, H); put(DW / 2, half, 0, H); put(-DW / 2, DW / 2, CH, H, false); }
-        else put(-half, half, 0, H);
+        if (doors.includes(s)) { put(-half, -DW / 2, 0, wallH); put(DW / 2, half, 0, wallH); put(-DW / 2, DW / 2, CH, wallH, false); }
+        else put(-half, half, 0, wallH);
         // franja de color a media altura (04/12: cortada en la puerta; antes cruzaba el hueco como una línea suelta)
-        for (const [a, b] of doors.includes(s) ? [[-len / 2, -DW / 2], [DW / 2, len / 2]] : [[-len / 2, len / 2]]) {
+        if (kit.id !== "skyline") for (const [a, b] of doors.includes(s) ? [[-len / 2, -DW / 2], [DW / 2, len / 2]] : [[-len / 2, len / 2]]) {
           const l = b - a, c = (a + b) / 2; if (l <= 0.01) continue;
           if (alongX) box(l, 0.2, 0.05, cx + c, 1.1, pos + (s === "n" ? -0.53 : 0.53), trimMat, false); else box(0.05, 0.2, l, pos + (s === "e" ? -0.53 : 0.53), 1.1, cz + c, trimMat, false);
         }
+        // Relieve propio del kit (vigas, petos, hornos...) a lo largo de este lado
+        const inward = s === "n" || s === "e" ? -1 : 1;
+        kit.wallRelief?.(world, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
       };
-      (["n", "s", "e", "w"] as const).forEach(side);
+      (["n", "s", "e", "w"] as const).forEach((s, si) => side(s, si));
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
-      if ((room.kind === "fight" || room.kind === "boss") && rng(room.i * 131 + map.seed)() < theme.columns) {
+      if (kit.plain && (room.kind === "fight" || room.kind === "boss") && rng(room.i * 131 + map.seed)() < theme.columns) {
         for (const [sx, sz] of [[1, -1], [-1, 1]] as const) {
           const x = cx + sx * (w / 2 - 3.2), z = cz + sz * (d / 2 - 3.2);
           if (room.covers.some((c) => Math.abs(c.x - x) < c.w / 2 + 1.5 && Math.abs(c.z - z) < c.d / 2 + 1.5)) continue;
@@ -715,12 +750,13 @@ export class Raid {
       for (const sd of doors) {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
         const DW = doorWidth(map, room, sd);
-        for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DW / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DW / 2 + 0.12), accentMat, false); }
-        if (alongX) box(DW + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DW + 0.5, pos, CH + 0.12, cz, accentMat, false);
+        if (kit.doorFrame) kit.doorFrame(world, { side: sd, x: alongX ? cx : pos, z: alongX ? pos : cz, alongX, inward: sd === "n" || sd === "e" ? -1 : 1, width: DW, h: Math.min(H, CH) });
+        else for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DW / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DW / 2 + 0.12), accentMat, false); }
+        if (!kit.doorFrame) { if (alongX) box(DW + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DW + 0.5, pos, CH + 0.12, cz, accentMat, false); }
       }
-      this.dress(room, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
+      if (kit.plain) this.dress(room, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
-      if (room.kind === "fight" || room.kind === "boss") {
+      if (kit.plain && (room.kind === "fight" || room.kind === "boss")) {
         for (const [sx, sz] of [[-1, -1], [1, 1]] as const) {
           const x = cx + sx * (w / 2 - 1.3), z = cz + sz * (d / 2 - 1.3);
           if (room.covers.some((c) => bulky(c) && Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)) continue; // (no tapa la pasarela ni su escalera)
@@ -735,6 +771,7 @@ export class Raid {
       for (const c of room.covers) {
         const y0 = c.y ?? 0;
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
+        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") { kit.cover(world, c, y0, room); continue; }
         if (c.kind === "deck") {
           // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
@@ -783,6 +820,27 @@ export class Raid {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
+      // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
+      if (room.deco?.length && kit.allowDeco !== false) {
+        const roomAccent = accentFor(room.accent ?? pal.accent);
+        const dmat: Record<DecoRole, THREE.Material> = { metal: coverMat, dark: rackMat, pipe: pipeMat, glass: glassMat, accent: roomAccent, screen: screenMat, glow: panel, green: greenMat, warm: warmMat };
+        for (const s of room.deco) {
+          let m: THREE.Mesh;
+          if (s.shape === "plane") m = new THREE.Mesh(new THREE.PlaneGeometry(s.w ?? 1, s.d ?? 1), dmat[s.role]);
+          else if (s.shape === "cyl") m = new THREE.Mesh(new THREE.CylinderGeometry(s.r ?? 0.2, s.r ?? 0.2, s.h ?? 1, 12), dmat[s.role]);
+          else if (s.shape === "torus") m = new THREE.Mesh(new THREE.TorusGeometry(s.r ?? 0.5, s.r2 ?? 0.08, 6, 22), dmat[s.role]);
+          else m = new THREE.Mesh(new THREE.BoxGeometry(s.w ?? 1, s.h ?? 1, s.d ?? 1), dmat[s.role]);
+          if (s.shape === "plane" && !s.rot) m.rotation.x = -Math.PI / 2;
+          if (s.rot) m.rotation.set(s.rot[0], s.rot[1], s.rot[2]);
+          m.position.set(O.x + s.x, s.y, O.z + s.z); m.receiveShadow = true; m.userData.noBlock = true;
+          g.add(m); this.hooks.shootables.push(m);
+        }
+      }
+      // Geometría propia del kit: cerchas de nave, torres lejanas, equipos de azotea...
+      kit.shell?.(world, room, H, doors);
+      // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
+      kit.emblem?.(world, room, doors, H);
+      if (SIGNATURE_HAZARDS) kit.signature?.(world, room, doors, hazardAt);
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
       if (room.kind === "boss") { const m = new THREE.Mesh(new THREE.RingGeometry(6, 6.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.6 })); m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
@@ -820,6 +878,7 @@ export class Raid {
         const uFar = bnd ? leg.u1 + (bnd.first ? dir : -dir) * (W / 2) : leg.u1 + 1;
         const u0 = Math.min(uDoorEnd, uFar), u1 = Math.max(uDoorEnd, uFar);
         const at = (u: number, v: number) => (alongZ ? [v, u] : [u, v]) as [number, number];
+        const HC = kit.corridorH ?? CH, WV = kit.parapet ?? HC, wv = (ci + li) % Math.max(1, kit.wallVariants);
         const B = (lu: number, lv: number, h: number, u: number, v: number, y: number, m: THREE.Material, col = true) => { const [x, z] = at(u, v); return alongZ ? box(lv, h, lu, x, y, z, m, col) : box(lu, h, lv, x, y, z, m, col); };
         const PL = (lu: number, lv: number, u: number, y: number, m: THREE.Material, up = true) => { const [x, z] = at(u, v0); return alongZ ? plane(lv, lu, x, y, z, m, up) : plane(lu, lv, x, y, z, m, up); };
         // Chicane: algunos pasillos rectos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
@@ -832,21 +891,29 @@ export class Raid {
         const dEnd = bnd ? leg.u1 - dir * (W / 2) : u1;
         const dm: Record<DecorMat, THREE.Material> = { beam: beamMat, dark: rackMat, plate: coverMat, accent: accentMat, pipe: pipeMat };
         const decorate = (start: number, length: number, width: number) => {
-          for (const d of corridorDecor(length, width, CH)) {
+          if (!kit.plain) return;
+          for (const d of corridorDecor(length, width, HC)) {
             const [x, z] = at(start + d.u, v0 + d.v), mesh = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? d.lv : d.lu, d.h, alongZ ? d.lu : d.lv), dm[d.m]);
             mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh); if (d.y > 0.02) this.hooks.shootables.push(mesh);
           }
         };
         for (const [s0, s1] of segs) {
           const len = s1 - s0, uc = (s0 + s1) / 2;
-          PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, bnd ? W : W + 2, uc, CH, ceilMat, false);
-          if (!bnd) for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
+          PL(len, W, uc, 0, alongZ ? floorFor(W, len, ci + li) : floorFor(len, W, ci + li));
+          if (!kit.openSky) PL(len, bnd ? W : W + 2, uc, HC, ceilMat, false);
+          if (!bnd) for (const sv of [-1, 1]) {
+            B(len, 1, WV, uc, v0 + sv * (W / 2 + 0.5), WV / 2, wallFor(len, WV, wv));
+            const fixed = v0 + sv * (W / 2 + 0.5);
+            kit.wallRelief?.(world, alongZ
+              ? { side: "corridor", x: fixed, z: uc, len, h: WV, alongX: false, inward: -sv, fixed, variant: wv }
+              : { side: "corridor", x: uc, z: fixed, len, h: WV, alongX: true, inward: -sv, fixed, variant: wv });
+          }
           else {
             // En el giro la pared exterior (la del lado contrario al que tuerce el pasillo) sigue hasta el borde
             // exterior del cuadrado y cierra la esquina convexa; la interior acaba en la esquina cóncava, donde empieza
             // la del otro tramo (antes ambas se metían en el paso del tramo contrario y dejaban hueco el codo).
             const oth = legs[1 - li], dirOth = Math.sign(oth.u1 - oth.u0) || 1;
-            const wall = (sign: number, far: number) => { const lo = Math.min(uDoorEnd, far), hi = Math.max(uDoorEnd, far), l = hi - lo; if (l > 0.01) B(l, 1, CH, (lo + hi) / 2, v0 + sign * (W / 2 + 0.5), CH / 2, wallFor(l, CH)); };
+            const wall = (sign: number, far: number) => { const lo = Math.min(uDoorEnd, far), hi = Math.max(uDoorEnd, far), l = hi - lo; if (l > 0.01) B(l, 1, WV, (lo + hi) / 2, v0 + sign * (W / 2 + 0.5), WV / 2, wallFor(l, WV, wv)); };
             wall(dirOth, leg.u1 + dir * (W / 2));
             wall(-dirOth, leg.u1 - dir * (W / 2));
           }
@@ -854,22 +921,40 @@ export class Raid {
           // (14/12: en el codo el atrezo va de la cara interior del muro de la sala a la esquina del cuadrado del giro.
           // Antes se medía desde s0, que según el sentido de marcha es la puerta… o el cuadrado: en dos de los cuatro
           // casos el atrezo caía sobre el cuadrado del giro o medía cero, y el tramo quedaba pelado)
-          { const dA = bnd ? uDoorEnd : s0, dB = bnd ? dEnd : s1, d0 = Math.min(dA, dB), dl = Math.abs(dB - dA); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false); }
+          if (kit.plain) { const dA = bnd ? uDoorEnd : s0, dB = bnd ? dEnd : s1, d0 = Math.min(dA, dB), dl = Math.abs(dB - dA); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, HC - 0.04, panel, false); }
         }
         if (chic) {
-          PL(m, W2, mc, 0, alongZ ? floorFor(W2, m) : floorFor(m, W2)); PL(m, W2 + 2, mc, CH, ceilMat, false);
+          PL(m, W2, mc, 0, alongZ ? floorFor(W2, m, ci) : floorFor(m, W2, ci));
+          if (!kit.openSky) PL(m, W2 + 2, mc, HC, ceilMat, false);
           for (const sv of [-1, 1]) {
-            B(m, 1, CH, mc, v0 + sv * (W2 / 2 + 0.5), CH / 2, wallFor(m, CH));                                  // paredes del tramo ancho
-            for (const su of [-1, 1]) B(1, (W2 - W) / 2, CH, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), CH / 2, wallMat); // escalones de la boca
+            B(m, 1, WV, mc, v0 + sv * (W2 / 2 + 0.5), WV / 2, wallFor(m, WV, wv));                                  // paredes del tramo ancho
+            for (const su of [-1, 1]) B(1, (W2 - W) / 2, WV, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), WV / 2, wallMat); // escalones de la boca
           }
           decorate(mc - m / 2, m, W2);
           // Muro central, desplazado a un lado (el paso queda en zigzag) con franja luminosa
           const side = rr() < 0.5 ? -1 : 1, mw = W2 - 3.2;
-          B(1.2, mw, CH, mc, v0 + side * (W2 / 2 - mw / 2), CH / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
-          for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, CH - 0.04, panel, false);
+          B(1.2, mw, WV, mc, v0 + side * (W2 / 2 - mw / 2), WV / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
+          if (kit.plain) for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, HC - 0.04, panel, false);
         }
       }
     }
+    // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
+    // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
+    // como plástico. Los materiales propios de arriba ya van vestidos y las UV en metros.
+    const seen = new Set<THREE.Material>();
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.dressed || !mat.map || mat.transparent || mat.emissive.getHex() !== 0) return;
+      seen.add(mat);
+      const flat = (m.geometry as THREE.BufferGeometry).type === "PlaneGeometry" && Math.abs(m.rotation.x) > 1;
+      const kind = flat ? (m.rotation.x < 0 ? "tile" : "ceiling") : "painted";
+      dress(mat, kind, mat.map.repeat.x || 1, mat.map.repeat.y || 1);
+    });
+    // Atrezo y coberturas de los kits (madera, piedra, chapa) que iban en color plano: también con rugosidad y
+    // normales, con UV en metros. Los emisivos, cristales y pantallas no se tocan.
+    dressObject(g, 0.9);
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));
@@ -958,6 +1043,7 @@ export class Raid {
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
     this.playerPos.copy(player);
+    if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
     this.terrain(dt, player);
     const here = this.roomAt(player);
     if (here) this.current = here;

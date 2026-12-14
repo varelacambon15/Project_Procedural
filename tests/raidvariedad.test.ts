@@ -3,7 +3,8 @@ import { CELL, DECK_TOP, DOOR_W, RAID_THEMES, STEP_H, doorWidth, doorsOf, genera
 
 // Variedad de plantas (encargo «que no parezca todo el mismo pasillo», 13/12): formas nuevas (nave, pasarela, foso),
 // rutas alternativas y salas de todos los tamaños — sin romper la jugabilidad (salas alcanzables, puertas libres).
-const MAPS = RAID_THEMES.flatMap((t) => Array.from({ length: 12 }, (_, s) => generateRaid(2000 + s * 37, { rooms: 6, difficulty: 2, theme: t.id })));
+// (noRoomsets: esta prueba mide la variedad clásica de plantas; las salas temáticas van en roomsets.test.ts)
+const MAPS = RAID_THEMES.flatMap((t) => Array.from({ length: 12 }, (_, s) => generateRaid(2000 + s * 37, { rooms: 6, difficulty: 2, theme: t.id, noRoomsets: true })));
 const fightRooms = MAPS.flatMap((m) => m.rooms.filter((r) => r.kind === "fight" || r.kind === "boss"));
 
 describe("incursión: variedad de plantas", () => {

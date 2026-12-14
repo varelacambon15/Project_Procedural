@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Paredes y suelos — temas (sin color)</title>
+<style>
+  html,body { margin:0; background:#000; color:#ddd; font:13px monospace; }
+  #hoja { padding:12px; }
+  .bloque { margin-bottom:16px; }
+  .tit { font-size:16px; font-weight:bold; color:#fff; letter-spacing:3px; text-transform:uppercase; margin:0 0 6px 4px; }
+  .fila { display:flex; gap:10px; margin-bottom:6px; }
+  .c { text-align:center; }
+  canvas { width:200px; height:150px; image-rendering:pixelated; border:1px solid #333; filter:grayscale(1); display:block; }
+  .l { font-size:11px; color:#aaa; margin-top:2px; }
+</style>
+</head>
+<body>
+<div id="hoja"></div>
+<script type="module">
+  const { kitFor } = await import("/src/game/themes/index.ts");
+  const pal = { floor: "#666666", wall: "#777777", trim: 0xffffff, accent: 0xffffff };
+  const themes = ["foundry", "skyline"];
+  const hoja = document.getElementById("hoja");
+  const draw = (mat, title) => {
+    const cam = document.createElement("div"); cam.className = "c";
+    const cv = document.createElement("canvas"); cv.width = 200; cv.height = 150;
+    const img = mat.map && mat.map.image;
+    if (img) { const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, img.width, img.height, 0, 0, 200, 150); }
+    const l = document.createElement("div"); l.className = "l"; l.textContent = title;
+    cam.appendChild(cv); cam.appendChild(l); return cam;
+  };
+  for (const id of themes) {
+    const k = kitFor(id, pal);
+    const b = document.createElement("div"); b.className = "bloque";
+    const t = document.createElement("div"); t.className = "tit"; t.textContent = id; b.appendChild(t);
+    const f1 = document.createElement("div"); f1.className = "fila";
+    const f2 = document.createElement("div"); f2.className = "fila";
+    for (let v = 0; v < 3; v++) f1.appendChild(draw(k.wall(v, 6, 4), `pared ${v + 1}`));
+    for (let v = 0; v < 3; v++) f2.appendChild(draw(k.floor(v, 8, 8), `suelo ${v + 1}`));
+    b.appendChild(f1); b.appendChild(f2); hoja.appendChild(b);
+  }
+  document.title = "listo";
+</script>
+</body>
+</html>

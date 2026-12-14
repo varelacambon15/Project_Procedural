@@ -2,9 +2,11 @@
 // cuadrícula, con salas laterales de botín de vez en cuando, coberturas dentro de cada sala de combate y el
 // jefe en la última. Todo sale de la semilla: la misma semilla da siempre el mismo mapa.
 
+import { buildRoomSet, isRoomSet, roomsetForTheme, type DecoSpec, type RoomSetStyle } from "./roomsets";
+
 export type RoomKind = "start" | "fight" | "loot" | "boss";
 /** Distribución de una sala: cajas sueltas, bosque de pilares, filas de servidores o un ruedo con barreras bajas. */
-export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ring" | "atrium" | "plaza" | "pit" | "depot";
+export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ring" | "atrium" | "plaza" | "pit" | "depot" | RoomSetStyle;
 /**
  * Estilos «de recorrido» (04/12, ProcNet 10×5: «que no sean simples pasillos y áreas que aburren»): salas grandes con
  * varias alturas. atrium = balcones a los lados unidos por un puente (escalera a uno, impulsor al otro); plaza = nave
@@ -14,7 +16,9 @@ export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ri
 export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
 /** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas o limpiarla a contrarreloj (premio extra). */
 export type RoomGoal = "purge" | "waves" | "timed";
-export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape }
+export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
+  /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
+  deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number }
 /** Caja en el plano (centro, medidas) y altura. */
 export interface RaidBox {
   x: number; z: number; w: number; d: number; h: number;
@@ -61,7 +65,7 @@ export const RAID_THEMES: RaidTheme[] = [
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
 export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean }
 
 export const CELL = 46;
 export const DOOR_W = 5;
@@ -168,6 +172,25 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     if (r() > 0.5) continue;
     linked.add(key!); link(lr, other);
   }
+  // Salas temáticas (roomsets.ts): cada incursión normal muestra al menos tres salas nuevas distintas y no repite
+  // la misma dos veces seguidas. Se planifican con su propio rng para no alterar el trazado del resto del mapa.
+  const stylePlan = new Map<number, RoomSetStyle>();
+  if (!opt.noRoomsets) {
+    const order = rooms.filter((x) => x.kind === "fight");
+    const allowed = roomsetForTheme(theme.id).slice();
+    const pr = rng(seed ^ 0x51ed270b);
+    for (let i = allowed.length - 1; i > 0; i--) { const j = Math.floor(pr() * (i + 1)); const t = allowed[i]; allowed[i] = allowed[j]; allowed[j] = t; }
+    const forced = opt.forceStyle && isRoomSet(opt.forceStyle) ? opt.forceStyle : null;
+    const used = new Set<RoomSetStyle>();
+    if (forced && order.length) { stylePlan.set(order[0].i, forced); used.add(forced); }
+    for (let k = 0; k < order.length; k++) {
+      if (stylePlan.has(order[k].i)) continue;
+      const want = forced ? used.size < 3 : k < 3, extra = !want && pr() < 0.35;
+      if (!want && !extra) continue;
+      const pick = allowed.find((s) => !used.has(s)) ?? allowed[0];
+      stylePlan.set(order[k].i, pick); used.add(pick);
+    }
+  }
   // Coberturas según el estilo de cada sala, lejos de las puertas y del centro de paso
   const view: RaidMap = { seed, rooms, corridors, palette: 0, theme: theme.id };
   for (const room of rooms) {
@@ -187,6 +210,15 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     room.style = room.kind === "boss" ? (r() < 0.45 ? "pillars" : bossStyles[Math.floor(r() * bossStyles.length)]) : theme.styles[Math.floor(r() * theme.styles.length)];
     // Campaña: torre / recorrido de saltos → todas las salas de combate son de varias alturas.
     if (opt.vertical && room.kind === "fight") room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
+    // Salas temáticas nuevas (roomsets.ts): se montan enteras y no pasan por el atrezo genérico.
+    // (en campaña vertical mandan las salas de varias alturas: las temáticas se saltan)
+    const themed = !(opt.vertical && room.kind === "fight") ? stylePlan.get(room.i) : undefined;
+    if (themed) {
+      room.style = themed; room.shape = "box";
+      const built = buildRoomSet(themed, room, doors, rng((seed ^ Math.imul(room.i + 1, 0x9e3779b1)) >>> 0));
+      room.covers = built.covers; room.deco = built.deco; room.accent = built.accent; room.h = built.h;
+      continue;
+    }
     // Salas de recorrido (varias alturas): crecen lo que necesiten y llevan su propio montaje
     if (VERTICAL_STYLES.includes(room.style)) { verticalRoom(room, r, doors); continue; }
     const doorFree = (x: number, z: number, m = 5) => !(Math.abs(x - room.cx) < DOOR_W && Math.abs(z - room.cz) > room.d / 2 - m || Math.abs(z - room.cz) < DOOR_W && Math.abs(x - room.cx) > room.w / 2 - m);
@@ -376,6 +408,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   // Pasarelas y balcones elevados: losa a lo largo de una pared sin puerta, con escalera de escalones de 0,4 m en un
   // extremo. El balcón (dos niveles, punto 31) queda a DECK_TOP y por debajo se pasa de pie.
   for (const room of rooms) {
+    if (isRoomSet(room.style)) continue; // (las salas temáticas ya traen su segundo nivel)
     const balcony = room.shape === "balcony", wanted = room.shape === "pasarela" || balcony;
     // (las plantas recortadas conservan sus esquinas: una pasarela aleatoria se las comería)
     if (!wanted && (room.shape === "L" || room.shape === "T" || room.shape === "cross" || room.shape === "U" || room.shape === "oct")) continue;

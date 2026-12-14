@@ -3,7 +3,8 @@ import { CELL, DECK_TOP, VERTICAL_STYLES, doorWidth, doorsOf, generateRaid, isSu
 
 // Salas de recorrido de la ProcNet 10×5 (04/12): atrios, plazas y fosos con varias alturas
 const THEMES = ["archive", "reactor", "skyline", "nexus", "citadel"];
-const maps = THEMES.flatMap((theme) => Array.from({ length: 30 }, (_, s) => generateRaid(1000 + s * 7, { rooms: 6, difficulty: 2, theme })));
+// (noRoomsets: mide las salas de recorrido clásicas; las temáticas van en roomsets.test.ts)
+const maps = THEMES.flatMap((theme) => Array.from({ length: 30 }, (_, s) => generateRaid(1000 + s * 7, { rooms: 6, difficulty: 2, theme, noRoomsets: true })));
 
 describe("incursión: salas de recorrido (varias alturas)", () => {
   it("los temas nuevos sacan sobre todo salas de recorrido, y caben en su celda", () => {
