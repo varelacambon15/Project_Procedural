@@ -130,8 +130,8 @@ class Build {
     const sd = free[Math.floor(this.rng() * free.length)], alongX = sd === "n" || sd === "s", sg = sd === "n" || sd === "e" ? 1 : -1;
     const side = alongX ? this.room.w : this.room.d;
     // (la escalera ocupa su propio tramo FUERA de la losa, dentro de la sala: se reserva ese largo)
-    const steps = Math.round(top / 0.4), sl = 0.8, run = steps * sl;
-    const len = Math.min(side * 0.6, side - 2 - run);
+    const steps = Math.round(top / 0.4), sl = 0.8, extent = (steps - 1) * sl + 0.1;
+    const len = Math.min(side * 0.6, side - 1.6 - 2 * extent);
     if (len < 4) return false;
     const off = (alongX ? this.room.d : this.room.w) / 2 - depth / 2 - 0.3;
     const c = this.room;
@@ -250,7 +250,7 @@ function freight(b: Build) {
     if (box(b, x, z, 3.2, 2.4, 2.4, "block")) {
       const y = 2.4;
       if (b.add({ x: x, z: z + 2.5, w: 3.0, d: 2.2, h: 2.2, kind: "crate", y })) b.decoBox(2.8, 0.15, 2.0, x, y + 2.2, z + 2.5, "accent");
-      b.stairs(x + s * 0.5, z - 2.2, 0, -1, 2.4, 1.6);
+      b.stairs(x + s * 0.4, z - 1.2, 0, -1, 2.4, 1.6);
     }
   }
   // (bidones y barreras sueltas)
