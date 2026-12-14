@@ -84,6 +84,21 @@ export const IMPACT_COLORS: Record<ImpactMaterial, number[]> = {
   flesh: [0xf0e6d8, 0xc0b4a4, 0xd2702e],
 };
 
+/** Color neutro por defecto de las trazadoras (gris cálido tenue): no llama la atención ni delata. */
+export const TRACER_NEUTRAL = "#e8e4da";
+/** Colores solo para armas con elemento. */
+export const TRACER_ELEMENT: Record<string, string> = { fuego: "#ff8a45", electrico: "#8fd8ff", explosive: "#ffb36b" };
+export interface TracerTint { element?: string | null; sig?: boolean | string | null; sigColor?: string | null }
+/**
+ * Elige el color de la trazadora: neutro salvo que el arma tenga un elemento (fuego/eléctrico/explosivo) o un efecto
+ * legendario (`sig`). La rareza por sí sola no tiñe la trazadora.
+ */
+export function tracerColor(o: TracerTint = {}): string {
+  if (o.sig) return o.sigColor || "#ffb347";
+  if (o.element && TRACER_ELEMENT[o.element]) return TRACER_ELEMENT[o.element];
+  return TRACER_NEUTRAL;
+}
+
 /** Elige un color de la paleta del material (rng inyectable para pruebas deterministas). */
 export function impactColor(material: ImpactMaterial, rnd: () => number = Math.random): number {
   const p = IMPACT_COLORS[material];

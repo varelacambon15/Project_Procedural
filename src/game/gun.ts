@@ -11,7 +11,7 @@ import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
 const FIT_ENABLED = false;
-import { EffectRunner, SUNCORE, type FxAction } from "../weapons/effects";
+import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, reloadUbgl, shotgunPelletDamage, ubglEmpty, ubglOf, ubglState } from "./ubgl";
 import type { Item } from "./inventory";
@@ -25,6 +25,7 @@ import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, pumpCurve, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { tracerColor as pickTracerColor } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -2902,7 +2903,7 @@ export class Gun {
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
     const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[s.type] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
-    const tracerColor = sig ? "#ffb347" : element === "fuego" ? "#ff7a2a" : element === "electrico" ? "#8fd8ff" : s.rarity.id === "comun" ? "#e9dcc0" : s.rarity.color;
+    const tracerColor = pickTracerColor({ element, sig, sigColor: sig ? effectDef(sig)?.color : undefined });
     // Núcleo Solar: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
     if (fx.orbs()) {
       for (let p = 0; p < pellets; p++) {
