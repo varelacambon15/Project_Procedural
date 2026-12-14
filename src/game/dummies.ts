@@ -200,6 +200,8 @@ export class Dummy {
   private windT = 0; private windDur = 0; private windDmg = 0; private staggerT = 0;
   private gunWrist: THREE.Object3D | null = null;
   private knock = new THREE.Vector3(); private strafeT = 0; private strafeDir = 0; private speedNow = 0; private aimW = 0;
+  /** Destino de escuadra suavizado (ver `update`). */
+  private sqGoalS = new THREE.Vector3(); private hasSqS = false;
   /** Empuje del cuerpo al morir, en la dirección del disparo, y caída hacia atrás. */
   private deathV = new THREE.Vector3(); private deathOff = new THREE.Vector3(); private deathTilt = 0; private deathDir = new THREE.Vector2(0, 1);
   /** Destello blanco de los materiales al recibir un impacto (más fuerte con críticos). */
@@ -1514,7 +1516,14 @@ export class Dummy {
       }
       const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
-      const sq = this.squadGoal ? new THREE.Vector3(this.squadGoal.x - this.group.position.x, 0, this.squadGoal.z - this.group.position.z) : null;
+      // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
+      //  en zigzag — notas-enemigos, punto 1)
+      let sq: THREE.Vector3 | null = null;
+      if (this.squadGoal) {
+        const want = new THREE.Vector3(this.squadGoal.x, 0, this.squadGoal.z);
+        if (this.hasSqS) this.sqGoalS.lerp(want, Math.min(1, dt * 2.5)); else { this.sqGoalS.copy(want); this.hasSqS = true; }
+        sq = new THREE.Vector3(this.sqGoalS.x - this.group.position.x, 0, this.sqGoalS.z - this.group.position.z);
+      } else this.hasSqS = false;
       const sqMove = !!sq && sq.length() > 0.5 && !this.squadHold;
       if (this.needsLos || this.squadGoal) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } }
       const inReach = d <= c.range || (this.squadHold && d <= c.range + 6);
