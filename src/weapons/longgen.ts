@@ -267,7 +267,7 @@ export function longPolys(d: LongDesign): LPoly[] {
   //  por delante del guardamonte. Antes la caja de cinta de las ametralladoras y algún tambor lo cruzaban —nota del
   //  usuario «el cargador atraviesa el handgrip del gatillo»—)
   const A = d.feed;
-  const guardX = d.grip.kind === "pistol" ? d.grip.x + 0.09 : 0;
+  const guardX = d.grip.kind === "pistol" && d.family !== "bullpup" ? d.grip.x + 0.09 : 0;
   if (A.kind === "tube") {
     const ty = BORE - br - A.w / 2 - 0.002;
     out.push({ role: "tube", depth: A.w, poly: rect(x1 - 0.004, ty - A.w / 2, x1 + A.len, ty + A.w / 2) });
