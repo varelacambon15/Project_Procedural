@@ -10,6 +10,8 @@ import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
+import { isInfoModule, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
+import { paintHeartScreen } from "./modulepaint";
 const FIT_ENABLED = false;
 import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
@@ -367,6 +369,8 @@ export class Gun {
   }
   /** Contador de bajas (estilo pantalla de 7 segmentos): una pantallita en el lado visible del accesorio. */
   private counter: { ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null = null;
+  /** Pantallita física del módulo de información montado (83d-C): sensor de latidos, contador de munición o chip. */
+  private modScreen: { kind: InfoModuleId; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; cv: HTMLCanvasElement; key: string; led: THREE.MeshBasicMaterial | null } | null = null;
   private buildCounter(m: AssembledWeapon, part: AssembledWeapon["parts"][number]) {
     m.group.updateMatrixWorld(true); part.object.visible = false;
     // (como en los shooters: la pantallita va en el costado del cajón, delante de la mano, donde se ve siempre)
@@ -388,6 +392,69 @@ export class Gun {
     g.fillStyle = "rgba(255,120,20,0.15)"; g.fillText("888888", 64, 26);
     g.fillStyle = "#ff8a1a"; g.fillText(String(n).padStart(6, "0"), 64, 26);
     c.tex.needsUpdate = true;
+  }
+  // ---------- Accesorios visibles de los módulos de información (83d-C) ----------
+  /** Punto del costado izquierdo del cajón (el que mira a la cámara) para pantallitas y chips. */
+  private sideMount(m: AssembledWeapon, xOff: number, yFrac: number): { x: number; y: number; z: number } {
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert(), hx = m.handles.grip.x + xOff, v = new THREE.Vector3();
+    let zMin = 0, yTop = -1, yBot = 1;
+    for (const p of m.parts) {
+      if (["magazine", "scope", "accessory", "device", "muzzle", "stock"].includes(p.role)) continue;
+      p.object.traverse((o) => {
+        const me = o as THREE.Mesh; if (!me.isMesh) return;
+        const pos = me.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i += 2) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(me.matrixWorld).applyMatrix4(inv);
+          if (Math.abs(v.x - hx) < 0.02) { zMin = Math.min(zMin, v.z); yTop = Math.max(yTop, v.y); yBot = Math.min(yBot, v.y); }
+        }
+      });
+    }
+    return { x: hx, y: yBot + (yTop - yBot) * yFrac, z: zMin };
+  }
+  /** Monta un bisel con una pantalla de canvas en el costado izquierdo del cajón (mira hacia la cámara). */
+  private mountScreen(m: AssembledWeapon, kind: InfoModuleId, at: { x: number; y: number; z: number },
+    cw: number, ch: number, sw: number, sh: number, bw: number, bh: number,
+    paint: (g: CanvasRenderingContext2D) => void, ledAt: [number, number] | null = null) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.008),
+      new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.5, metalness: 0.55 }));
+    frame.position.set(at.x, at.y, at.z - 0.003); m.group.add(frame);
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext("2d")!;
+    paint(ctx);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; m.group.add(sc);
+    let led: THREE.MeshBasicMaterial | null = null;
+    if (ledAt) {
+      led = new THREE.MeshBasicMaterial({ color: 0x1d6b62, toneMapped: false });
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), led);
+      dot.position.set(at.x + ledAt[0], at.y + ledAt[1], at.z - 0.0085); dot.renderOrder = 12; m.group.add(dot);
+    }
+    this.modScreen = { kind, ctx, tex, cv, key: "", led };
+  }
+  /** Accesorios visibles: el módulo montado en la ranura deja ver su aparato en el arma. */
+  private buildInfoModule(m: AssembledWeapon) {
+    this.modScreen = null;
+    const id = this.item?.spec.tweaks?.light?.id;
+    if (!isInfoModule(id) || id === "mod-flankalert") return;
+    // (el modelo se cachea por arma: no volver a montar la pantalla si ya estaba)
+    const prev = m.group.userData.infoScreen as Gun["modScreen"] | undefined;
+    if (prev && prev.kind === id) { this.modScreen = prev; return; }
+    if (id === "mod-heartbeat") {
+      // Sensor de latidos: pantallita lateral cuadrada con el radar (estilo MW2)
+      this.mountScreen(m, id, this.sideMount(m, 0.11, 0.66), 96, 96, 0.046, 0.046, 0.052, 0.052,
+        (g) => paintHeartScreen(g, 96, 96, [], 0));
+    }
+    if (this.modScreen) m.group.userData.infoScreen = this.modScreen;
+  }
+  /** Sensor de latidos: pinta en la pantallita del arma los blips y la fase del pulso. */
+  drawInfoHeart(blips: HeartBlip[], phase: number) {
+    const s = this.modScreen; if (!s || s.kind !== "mod-heartbeat") return;
+    const key = `${blips.length}:${Math.round(phase * 14)}:${blips.map((b) => `${b.id}${Math.round(b.angle)}${Math.round(b.dist)}`).join(",")}`;
+    if (key === s.key) return; s.key = key;
+    paintHeartScreen(s.ctx, s.cv.width, s.cv.height, blips, phase);
+    s.tex.needsUpdate = true;
   }
   // ---------- Módulos de información (83d-B) ----------
   private anchorV = new THREE.Vector3();
@@ -650,6 +717,7 @@ export class Gun {
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
+    this.buildInfoModule(m);
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
     // (4d, 04/12) La otra arma equipada se monta ya en segundo plano: el primer cambio no espera al montaje
     this.warmSpare();

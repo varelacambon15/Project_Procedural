@@ -1,0 +1,33 @@
+﻿// Pantallitas físicas de los módulos de información (83d-C): el dibujo es puro, así que se prueba con un
+// contexto de lienzo falso que apunta cada operación (colores, textos y arcos) sin necesitar DOM.
+import { describe, expect, it } from "vitest";
+import { paintHeartScreen } from "../src/game/modulepaint";
+
+type Call = { op: string; args: unknown[] };
+
+function fakeCtx() {
+  const calls: Call[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (_t, k) => (typeof k === "string" ? (...args: unknown[]) => { calls.push({ op: k, args }); } : undefined),
+    set: (_t, k, v) => { calls.push({ op: `set:${String(k)}`, args: [v] }); return true; },
+  });
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+}
+
+const arcs = (c: Call[]) => c.filter((x) => x.op === "arc");
+const uses = (c: Call[], color: string) => c.some((x) => x.op === "set:fillStyle" && x.args[0] === color);
+
+describe("pantallita del sensor de latidos", () => {
+  it("un punto por enemigo y el radar se dibuja aunque no haya nadie", () => {
+    const empty = fakeCtx();
+    paintHeartScreen(empty.ctx, 96, 96, [], 0);
+    expect(arcs(empty.calls).length).toBeGreaterThan(3); // marco, anillos, barrido y jugador
+    expect(uses(empty.calls, "#ff5a4e")).toBe(false);
+
+    const two = fakeCtx();
+    paintHeartScreen(two.ctx, 96, 96, [{ id: "a", angle: -20, dist: 5 }, { id: "b", angle: 40, dist: 18 }], 0.5);
+    expect(uses(two.calls, "#ff5a4e")).toBe(true);
+    // (un tono rojo por blip, además del halo translúcido)
+    expect(two.calls.filter((x) => x.op === "set:fillStyle" && x.args[0] === "#ff5a4e").length).toBe(2);
+  });
+});
