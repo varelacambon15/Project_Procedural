@@ -213,6 +213,69 @@ export function startAmbience(id: string) {
       filt.type = "bandpass"; filt.frequency.value = 620; filt.Q.value = 0.6; ng.gain.value = 0.7; noise.start();
       const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 260; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
       for (const f of [55, 82]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.value = 0.03; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+    } else if (id === "arena") {
+      // público lejano y bocina de estadio
+      filt.type = "bandpass"; filt.frequency.value = 900; filt.Q.value = 0.5; ng.gain.value = 0.32; noise.start();
+      const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.23; lg.gain.value = 260; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
+      const horn = () => {
+        try {
+          const at = a.currentTime;
+          for (const f of [196, 294]) {
+            const o = a.createOscillator(), g = a.createGain();
+            o.type = "sawtooth"; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * 0.94, at + 1.8);
+            g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.02, at + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, at + 2.4);
+            o.connect(g); g.connect(bus); o.start(at); o.stop(at + 2.5);
+          }
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(horn, 14000) as unknown as number);
+    } else if (id === "reactor") {
+      // pulso grave del núcleo y alarmas suaves lejanas
+      filt.type = "lowpass"; filt.frequency.value = 90; ng.gain.value = 0.6; noise.start();
+      const pulse = a.createOscillator(), pg = a.createGain(), plfo = a.createOscillator(), plg = a.createGain();
+      pulse.type = "sine"; pulse.frequency.value = 38; pg.gain.value = 0.035;
+      plfo.frequency.value = 0.45; plg.gain.value = 0.022; plfo.connect(plg); plg.connect(pg.gain);
+      pulse.connect(pg); pg.connect(bus); pulse.start(); plfo.start(); sources.push(pulse, plfo);
+      const alarm = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(690, at); o.frequency.exponentialRampToValueAtTime(520, at + 1.2);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.014, at + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.5);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 1.6);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(alarm, 11000) as unknown as number);
+    } else if (id === "nexus") {
+      // pads sintéticos y clics del vacío
+      filt.type = "bandpass"; filt.frequency.value = 2400; filt.Q.value = 2.2; ng.gain.value = 0.10; noise.start();
+      for (const f of [220, 277, 330]) {
+        const o = a.createOscillator(), g = a.createGain(), l = a.createOscillator(), lg2 = a.createGain();
+        o.type = "sine"; o.frequency.value = f; g.gain.value = 0.014;
+        l.frequency.value = 0.06 + f / 6000; lg2.gain.value = 0.008; l.connect(lg2); lg2.connect(g.gain);
+        o.connect(g); g.connect(bus); o.start(); l.start(); sources.push(o, l);
+      }
+      const click = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "square"; o.frequency.value = 2100 + Math.random() * 1400;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.008, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.05);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(click, 1700) as unknown as number);
+    } else if (id === "citadel") {
+      // motor gigantesco y sirenas lejanas
+      filt.type = "lowpass"; filt.frequency.value = 82; ng.gain.value = 0.75; noise.start();
+      for (const f of [33, 47, 66]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sawtooth"; o.frequency.value = f; g.gain.value = 0.026; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+      const siren = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(250, at); o.frequency.linearRampToValueAtTime(470, at + 2.4); o.frequency.linearRampToValueAtTime(250, at + 4.8);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.012, at + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, at + 5);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 5.1);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(siren, 22000) as unknown as number);
     } else {
       // temas sin ambiente propio todavía: solo un pulso grave muy suave
       filt.type = "lowpass"; filt.frequency.value = 140; ng.gain.value = 0.5; noise.start();

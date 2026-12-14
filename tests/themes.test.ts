@@ -26,18 +26,14 @@ describe("kits de ambientación", () => {
     }
   });
 
-  it("los cuatro temas nuevos tienen kit propio; arena, reactor, nexus y citadel siguen con el genérico", () => {
+  it("las 10 etapas tienen kit propio (ninguna queda con el genérico)", () => {
     const pal = { floor: "#4e545c", wall: "#5e646d", trim: 0xff4a8a, accent: 0x3fd0d8 };
-    for (const id of ["datacore", "foundry", "biolab", "labyrinth", "archive", "skyline"]) expect(kitFor(id, pal).id).toBe(id);
-    expect(kitFor("arena", pal).id).toBe("generic");
-    expect(kitFor("reactor", pal).id).toBe("generic");
-    expect(kitFor("nexus", pal).id).toBe("generic");
-    expect(kitFor("citadel", pal).id).toBe("generic");
+    for (const id of ["datacore", "foundry", "biolab", "labyrinth", "arena", "archive", "reactor", "skyline", "nexus", "citadel"]) expect(kitFor(id, pal).id).toBe(id);
   });
 
-  it("cada tema nuevo trae al menos 3 paredes y 2 suelos distintos (no solo color)", () => {
+  it("cada tema trae al menos 3 paredes y 2 suelos distintos (no solo color)", () => {
     const pal = { floor: "#4e545c", wall: "#5e646d", trim: 0xff4a8a, accent: 0x3fd0d8 };
-    for (const id of ["datacore", "biolab", "labyrinth", "archive"]) {
+    for (const id of ["datacore", "foundry", "biolab", "labyrinth", "arena", "archive", "reactor", "skyline", "nexus", "citadel"]) {
       const k = kitFor(id, pal);
       expect(k.wallVariants).toBeGreaterThanOrEqual(3);
       expect(k.floorVariants).toBeGreaterThanOrEqual(2);

@@ -18,6 +18,11 @@ export interface ThemeWorld {
   g: THREE.Group;
   box(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide?: boolean): THREE.Mesh;
   plane(w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, up?: boolean): THREE.Mesh;
+  /**
+   * Pieza sólida que se mueve (ascensor, puente que sube y baja): devuelve la malla y su colisionador para que el tick
+   * los desplace juntos. La malla no se fusiona (userData.noMerge).
+   */
+  solid(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material): { mesh: THREE.Mesh; box: THREE.Box3 };
   /** Registra una animación de la etapa (t = segundos desde el inicio, dt = paso). */
   tick(fn: (t: number, dt: number) => void): void;
   /** Posición actual del jugador en el mundo. */

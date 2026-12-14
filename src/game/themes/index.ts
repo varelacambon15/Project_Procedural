@@ -7,14 +7,22 @@ import { datacoreKit } from "./datacore";
 import { biolabKit } from "./biolab";
 import { labyrinthKit } from "./labyrinth";
 import { archiveKit } from "./archive";
+import { arenaKit } from "./arena";
+import { reactorKit } from "./reactor";
+import { nexusKit } from "./nexus";
+import { citadelKit } from "./citadel";
 
 const KITS: Record<string, ThemeFactory> = {
   datacore: datacoreKit,
   foundry: foundryKit,
   biolab: biolabKit,
   labyrinth: labyrinthKit,
+  arena: arenaKit,
   archive: archiveKit,
+  reactor: reactorKit,
   skyline: skylineKit,
+  nexus: nexusKit,
+  citadel: citadelKit,
 };
 
 /** Kit del tema: el suyo si existe; si no, el genérico con su paleta (no cambia nada). */

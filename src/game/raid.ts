@@ -383,6 +383,12 @@ export class Raid {
     const glowCache = new Map<number, THREE.MeshStandardMaterial>();
     const world: ThemeWorld = {
       O, g, box, plane,
+      solid: (w, h, d, x, y, z, mat) => {
+        const mesh = box(w, h, d, x, y, z, mat, true);
+        const collider = this.boxes[this.boxes.length - 1];
+        mesh.userData.noMerge = true;
+        return { mesh, box: collider };
+      },
       tick: (fn) => { this.tickers.push(fn); },
       player: () => this.playerPos,
       launch: (vy, vx, vz) => this.hooks.launch?.(vy, vx, vz),
