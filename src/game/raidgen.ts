@@ -61,7 +61,7 @@ export const RAID_THEMES: RaidTheme[] = [
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
 export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean }
 
 export const CELL = 46;
 export const DOOR_W = 5;
@@ -185,6 +185,8 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     // (13/12: el jefe ya no es siempre un bosque de pilares: varía con el tema; nunca con foso, que partiría el ruedo)
     const bossStyles = theme.styles.filter((s) => s !== "pit");
     room.style = room.kind === "boss" ? (r() < 0.45 ? "pillars" : bossStyles[Math.floor(r() * bossStyles.length)]) : theme.styles[Math.floor(r() * theme.styles.length)];
+    // Campaña: torre / recorrido de saltos → todas las salas de combate son de varias alturas.
+    if (opt.vertical && room.kind === "fight") room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
     // Salas de recorrido (varias alturas): crecen lo que necesiten y llevan su propio montaje
     if (VERTICAL_STYLES.includes(room.style)) { verticalRoom(room, r, doors); continue; }
     const doorFree = (x: number, z: number, m = 5) => !(Math.abs(x - room.cx) < DOOR_W && Math.abs(z - room.cz) > room.d / 2 - m || Math.abs(z - room.cz) < DOOR_W && Math.abs(x - room.cx) > room.w / 2 - m);
@@ -401,6 +403,11 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   }
   const nFights = fights.length;
   fights.forEach((f, k) => (f.enemies = roomEnemies(r, k, nFights, opt.difficulty)));
+  // Campaña «horda»: más enemigos en cada sala (sin tocar el resto de modos).
+  if (opt.horde) for (const f of fights) {
+    const extra = 2 + Math.floor(r() * (3 + opt.difficulty));
+    f.enemies.push(...roomEnemies(r, fights.length, nFights, opt.difficulty).slice(0, extra));
+  }
   // Objetivos: la primera sala siempre «limpiar»; luego, alguna a contrarreloj
   fights.forEach((f, k) => {
     if (k === 0) return; const x = r();

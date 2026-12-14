@@ -60,7 +60,7 @@ void loadArmorModels();
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { CloneHunt } from "./clonehunt";
-import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
+import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { CampaignRun } from "./campaignrun";
 import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
 import { Player } from "./player";
@@ -385,6 +385,10 @@ async function boot() {
   const SHOT_RUMBLE: Record<string, [number, number, number]> = { pistol: [0.1, 0.25, 55], revolver: [0.3, 0.3, 80], smg: [0.06, 0.2, 45], rifle: [0.14, 0.28, 55], bullpup: [0.14, 0.28, 55], lmg: [0.2, 0.3, 60], shotgun: [0.5, 0.4, 110], sniper: [0.6, 0.35, 130] };
   // Contratos: último impacto de cada enemigo (para saber con qué arma, a qué distancia y dónde murió)
   const lastHit = new WeakMap<object, { head: boolean; dist: number; weapon: string | null }>();
+  /** Bajas hechas cuerpo a cuerpo (puños o patada), para el desafío «solo cuerpo a cuerpo». */
+  const meleeKilled = new WeakSet<object>();
+  /** Variantes de élite de la campaña (enemigos normales reconvertidos por elitevariants.ts). */
+  const ELITE_KINDS = new Set(["elite", "guardian", "hound", "repairer", "gunroller"]);
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
     contracts = refreshContracts(contracts, new Date());
     if (dailyRun.active && e.type === "kill") dailyRun.kills++;
@@ -396,8 +400,9 @@ async function boot() {
     // (02/12: Raycaster no hereda la visibilidad del padre; los blancos ocultos quedan fuera también de los impactos)
     dummies: () => dummies.filter((d) => d.group.visible),
     lunge: (dir, dist) => player.lunge(dir, dist),
-    shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); }, // (armadura 22b: conjuntos ligero y mediano)
-    onHit(d, zone, point, dmg, element, crit) {
+    shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano)
+    onHit(d, zone, point, dmg, element, crit, melee) {
+      if (!notGun && !melee) raid.campaign?.hit();
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec?.type === "bullpup" ? "rifle" : gun.spec?.type ?? null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
       if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
@@ -427,6 +432,11 @@ async function boot() {
     onKill(d) {
       if (!d.respawn) { streakKill(d); if (!notGun) waveObj.hit(!!lastHit.get(d)?.head); }
       if (run && raid.active && !d.respawn) { run.kills++; if (lastHit.get(d)?.head) run.heads++; }
+      if (raid.campaign && !d.respawn) {
+        const h = lastHit.get(d), elite = ELITE_KINDS.has(d.kind.key), melee = meleeKilled.has(d);
+        const escortNear = elite && dummies.some((o) => o !== d && o.alive && !ELITE_KINDS.has(o.kind.key) && o.group.position.distanceTo(d.group.position) <= 10);
+        raid.campaign.kill({ head: !!h?.head && !melee, dist: h?.dist ?? CHALLENGE_CLOSE_RANGE + 1, melee, elite, escortNear });
+      }
       // Contador de bajas del arma (accesorio): solo las bajas hechas con ella, no con granadas ni súperes
       if (dmode.active && !d.respawn) dmode.credits += killReward(d.kind.key ?? "", !!d.kind.boss);
       if (!notGun && gun.item && !d.respawn) { gun.item.spec.kills = (gun.item.spec.kills ?? 0) + 1; gun.refreshCounter(); }
@@ -448,7 +458,8 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot() { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec?.type ?? ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); },
+    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec?.type ?? ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) raid.campaign?.shot(); },
+    onMelee(d) { meleeKilled.add(d); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
@@ -1482,6 +1493,7 @@ async function boot() {
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
+      raid.campaign?.diedNow();
       windUsed = false; streak.reset();
       waves.playerDown(); mobs.playerDown(); // (aviso «kill» por radio, 02/12)
       // Regla general (decisión del usuario, 29/11): morir cuesta créditos en TODOS los modos, ProcNet incluido
@@ -1517,8 +1529,14 @@ async function boot() {
   for (const w of [waves, mobs]) { w.radio = radio; w.listener = radioEar; }
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
   let raidOpt: { rooms: number; difficulty: 0 | 1 | 2 } = { rooms: 6, difficulty: 0 }, raidReturnT = -1;
-  /** Campaña Hack (tarea 3): niveles completados, estrellas y mejores tiempos (se guarda con la partida). */
+  /** Campaña Hack (tarea 3): niveles completados, desafíos superados y mejores tiempos (se guarda con la partida). */
   let camp: CampaignState = newCampaign();
+  /** Texto de un desafío con su umbral (los textos viven en i18n: es/en). */
+  const challengeText = (c: Challenge) => t(`cp.ch.${c.type}`, { n: c.goal });
+  /** Última arma equipada en una partida de campaña (para detectar cambios de arma). */
+  let campWeaponUid: number | null = null;
+  /** Vida del jugador en el fotograma anterior (para detectar cualquier curación real). */
+  let campHp = 0;
   const RAID_DIFF = [{ rarity: "rara", cr: 1, xp: 0.3 }, { rarity: "epica", cr: 1.6, xp: 0.45 }, { rarity: "legendaria", cr: 2.4, xp: 0.6 }] as const;
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
@@ -1526,6 +1544,25 @@ async function boot() {
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
+    onFail: () => { if (raid.campaign) { toast(t("cp.objectiveFailed")); campaignEnd(); } },
+    onLevelEvent: (kind) => {
+      if (kind === "lowgrav") {
+        player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
+        toast(t("cp.ev.lowgravOn"));
+      } else if (kind === "blackout") {
+        renderer.toneMappingExposure = (settings.night ? 1.25 : 1) * 0.45; setTimeout(() => applyLook(), 14000);
+        toast(t("cp.ev.blackoutOn"));
+      } else if (kind === "merchant") {
+        php.value = Math.min(php.max, php.value + php.max * 0.5);
+        for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador;
+        inv.changed(); toast(t("cp.ev.merchantOn"));
+      }
+    },
+    onRecord: (id) => {
+      if (!id) return;
+      camp = collectRecord(camp, id); inv.changed(); autosave();
+      toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
+    },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     onChest: (at) => { if (Math.random() < MODULE_CHANCE.raidChest) grantModule(); for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0))); toast(t("rd.chest")); },
     onWin: () => {
@@ -1545,7 +1582,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; stars?: string[]; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
+  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -1562,7 +1599,7 @@ async function boot() {
     const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
     const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
-    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.stars?.length ? row(t("cp.sum.stars"), r.stars.map((x) => `★ ${t(`cp.st.${x}`)}`).join(" · ")) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : r.mode === "hunt" ? "" : row(t("sum.depth"), String(hack.depth));
+    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.challenge ? row(t("cp.sum.challenge"), r.challenge) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : r.mode === "hunt" ? "" : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
       <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
@@ -1686,11 +1723,15 @@ async function boot() {
       session.event("inicio", { modo: "campana", nivel: id });
       beginRun("campaign"); if (run) run.level = id;
       const cr = new CampaignRun(L, planLevel(L, seed));
+      const ch = rollChallenge(L, (Math.random() * 2 ** 31) | 0); cr.setChallenge(ch);
       mobs.mod = L.mod; php.noRegen = L.mod === "noregen";
       const spawn = raid.startCampaign(cr, seed);
       mobs.index = L.difficulty * 5 + (at.e - 1) * 2 + (at.n - 1); // (nivel de los enemigos: sube con cada etapa y cada nivel)
-      player.pos.copy(spawn.pos); player.vel.set(0, 0, 0); player.yaw = spawn.yaw; player.pitch = 0;
+      player.pos.copy(spawn.pos); player.vel.set(0, 0, 0); player.yaw = spawn.yaw; player.pitch = 0; player.gravityMult = 1;
       php.reset(); waves.stop(); toast(t("cp.start", { e: at.e, n: at.n, name: t(`cp.st.e${at.e}`) }));
+      campWeaponUid = inv.current?.uid ?? null; campHp = php.value;
+      if (ch) setTimeout(() => { if (raid.campaign === cr) toast(t("cp.chStart", { c: challengeText(ch), r: ch.reward })); }, 900);
+      if (L.kind && L.kind !== "normal") setTimeout(() => { if (raid.campaign) toast(t("cp.kindStart", { k: t(`cp.kind.${L.kind}`), w: t(`cp.kindw.${L.kind}`) })); }, 1600);
       if (L.mod) setTimeout(() => { if (raid.campaign && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
       return true;
     });
@@ -1709,13 +1750,14 @@ async function boot() {
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
     if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    if (R.rarity && cr.level.kind === "vault") { const extra = makeItem(rollWeapon(R.rarity)); stow(extra); setTimeout(() => toast(t("cp.vaultLoot", { n: extra.spec.name })), 900); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
     gainData(FORGE.campaignPerLevel * (at?.e ?? 1) * (R.firstClear ? 2 : 1));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
-    R.newStars.forEach((x, i) => setTimeout(() => toast(t("cp.star", { s: t(`cp.st.${x}`) })), 1800 + i * 900));
+    if (R.challenge) setTimeout(() => toast(t("cp.chWon", { c: challengeText(R.challenge!), r: R.challenge!.reward })), 1800);
     if (R.unlocked) { const nx = levelPos(R.unlocked); setTimeout(() => toast(t("cp.unlocked", { n: nx?.n ?? 0, name: t(`cp.st.e${nx?.e ?? 1}`) })), 2400); }
-    if (run) { run.result = "won"; run.stars = R.newStars; }
+    if (run) { run.result = "won"; run.challenge = R.challenge ? challengeText(R.challenge) : undefined; }
     chain("raid", 1);
     raidReturnT = 6;
   }
@@ -2077,26 +2119,28 @@ async function boot() {
         // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
         const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
         const sel = cpStage >= 1 && cpStage <= STAGE_COUNT ? cpStage : levelPos(focusId)?.e ?? 1, st = STAGES[sel - 1];
-        const stageMax = LEVELS_PER_STAGE * STARS_PER_LEVEL;
         const stages = STAGES.map((s, i) => {
           const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e);
           return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}${e === sel ? " sel" : ""}" data-cpstage="${e}" ${open ? "" : "disabled"} data-nav>
             <b>${e} · ${t(`cp.st.e${e}`)}</b>
             <span>${t(`cp.sc.${s.theme}`)} · ${t("cp.stageBoss", { b: t(`dummy.${s.boss}`) })}</span>
-            <span class="cpstars">★ ${t("cp.stars", { n: stageStars(camp, e), max: stageMax })}</span>
+            <span class="cpchcount">${t("cp.chDone", { n: stageChallenges(camp, e) })}</span>
             ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
           </button>`;
         }).join("");
         const levels = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
           const n = k + 1, id = levelId(sel, n);
-          const open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, stars = starsOf(camp, id), max = maxStars(id);
+          const open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id);
+          const kind = n === LEVELS_PER_STAGE ? "normal" : levelKindAt(sel, n);
           return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${id}" ${open ? "" : "disabled"} ${id === focusId ? 'data-go="1"' : ""} data-nav>
             <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: t(`dummy.${st.boss}`) }) : t("cp.lvN", { n })}</b>
-            <span class="cpstars">${"★".repeat(stars)}${"☆".repeat(Math.max(0, max - stars))}</span>
+            ${n === LEVELS_PER_STAGE ? "" : `<span class="cpkind">${t(`cp.kind.${kind}`)}</span>`}
+            ${kind !== "normal" ? `<span class="cpkindw">${t(`cp.kindw.${kind}`)}</span>` : ""}
+            <span class="cpchcount">${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}</span>
             ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
           </button>`;
         }).join("");
-        return `<h2>${t("cp.menu.stages")} · ${t("cp.stars", { n: totalStars(camp), max: maxTotalStars })}</h2>
+        return `<h2>${t("cp.menu.stages")} · ${t("cp.chTotal", { n: totalChallenges(camp) })} · ${t("cp.chTypes", { n: totalChallengeTypes(camp), of: CHALLENGE_TYPES.length })}</h2>
           <div class="cp-levels">${stages}</div>
           <h2>${t("cp.menu.levels", { name: t(`cp.st.e${sel}`) })}</h2>
           <div class="cp-levels">${levels}</div>`;
@@ -2142,7 +2186,10 @@ async function boot() {
     const h = cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
     if (typeof p.k === "string") p.k = t(`dummy.${p.k}`);
     el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
-    el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p);
+    el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p) + (cr.kindHud() ? ` · ${t(cr.kindHud()!.key, cr.kindHud()!.p)}` : "");
+    const ch = cr.challengeState(), chEl = el.querySelector<HTMLElement>(".cpch")!;
+    chEl.hidden = !ch || !cr.challenge;
+    if (ch && cr.challenge) chEl.textContent = t("cp.ch.hud", { c: challengeText(cr.challenge), p: t(ch.key, ch.p) });
     const bar = el.querySelector<HTMLElement>(".cptrack")!;
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
@@ -2400,10 +2447,10 @@ async function boot() {
       grappleUpdate(dt, f);
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
-        else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) gun.gadgetGesture("activate"); // (segunda pulsación: viaje sin gastar carga)
-        else if (inv.gadget.kind === "hook") { if (hookCd > 0 || player.rope) { /* (recarga: 1,2 s desde que se suelta) */ } else if (gadgets.use(inv.gadget)) gun.gadgetGesture("activate"); else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
+        else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
+        else if (inv.gadget.kind === "hook") { if (hookCd > 0 || player.rope) { /* (recarga: 1,2 s desde que se suelta) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
-        else if (gadgets.use(inv.gadget)) { gpouch.use(); gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate"); } else toast(t("gd.fail"));
+        else if (gadgets.use(inv.gadget)) { gpouch.use(); gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail"));
       }
       if (f.grenade) {
         const g = inv.grenade;
@@ -2413,10 +2460,10 @@ async function boot() {
           if (pouch.charges > 0) {
             const d = GADGET_KINDS[g.kind];
             const spec: GadgetSpec = { uid: g.uid, kind: g.kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: d.duration, charges: g.charges, recharge: g.recharge };
-            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("throw"); }
+            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("throw"); raid.campaign?.useGrenade(); }
           }
         }
-        else if (pouch.use()) { gun.gadgetGesture("throw"); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
+        else if (pouch.use()) { gun.gadgetGesture("throw"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
       }
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
@@ -2574,6 +2621,13 @@ async function boot() {
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
       physicsTick(dt);
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime);
+      if (raid.active && raid.campaign && state === "play") {
+        if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
+        campHp = php.value;
+        const uid = inv.current?.uid ?? null;
+        if (campWeaponUid !== null && uid !== campWeaponUid) raid.campaign.swapWeapon();
+        campWeaponUid = uid;
+      }
     }
     { // Música: sitio, modo e intensidad (sube al momento, baja con retardo)
       const p = player.pos, now = performance.now() / 1000;

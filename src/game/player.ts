@@ -11,6 +11,8 @@ export class Player {
   readonly vel = new THREE.Vector3();
   yaw = Math.PI; pitch = 0; // (de cara al interior del hall)
   onGround = true;
+  /** Multiplicador de gravedad (sucesos de nivel «fallo de simulación»: gravedad baja un rato). */
+  gravityMult = 1;
   /** Segundos de vuelo de un impulsor (04/12): el aire casi no frena el empuje, para llegar al balcón o la azotea. */
   launchT = 0;
   readonly radius = 0.35;
@@ -86,7 +88,7 @@ export class Player {
       if (wish.lengthSq() > 0.01) { const w = wish.clone().setY(0).normalize(); this.vel.x += w.x * 2; this.vel.z += w.z * 2; }
     }
     if (this.floatT > 0) { this.floatT -= dt; this.vel.y = (this.floatH - this.pos.y) * 2.5; this.onGround = false; }
-    else if (!this.rope?.zip) this.vel.y -= 16 * dt;
+    else if (!this.rope?.zip) this.vel.y -= 16 * this.gravityMult * dt;
     this.move(this.vel.x * dt, 0); this.move(0, this.vel.z * dt);
     if (this.lungeT > 0) { const k = Math.min(dt, this.lungeT); this.lungeT -= dt; this.move(this.lungeV.x * k, 0); this.move(0, this.lungeV.z * k); }
     this.pos.y += this.vel.y * dt;
