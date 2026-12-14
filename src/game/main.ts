@@ -2247,6 +2247,23 @@ async function boot() {
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
   }
+  // Marcador discreto del objetivo de campana: rombo con distancia; se queda en el borde si el objetivo queda fuera de camara.
+  const objMark = document.createElement("div");
+  objMark.id = "objmark";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  document.body.appendChild(objMark);
+  function objMarkHud() {
+    const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
+    if (!g) { objMark.style.display = "none"; return; }
+    const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
+    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+    const off = v.z > 1 || sx < 44 || sx > W - 44 || sy < 44 || sy > H - 96;
+    if (off) { sx = Math.max(44, Math.min(W - 44, sx)); sy = Math.max(44, Math.min(H - 96, sy)); }
+    const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
+    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
+    objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
+    objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
+  }
 
   // ---------- Botín de enemigos ----------
   // Probabilidad, suelo, tope y rarezas en src/data/loot.json; la lógica (sin dibujo) en weapons/loot.ts.
@@ -2697,7 +2714,7 @@ async function boot() {
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
-    healthHud(); campaignHud(); xpHud(dt);
+    healthHud(); campaignHud(); objMarkHud(); xpHud(dt);
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();

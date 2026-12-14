@@ -339,8 +339,22 @@ export class Raid {
     // Salida: baliza de luz en el centro de la última sala
     if (!hasBoss) {
       const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40), new THREE.MeshBasicMaterial({ color: 0x7affc8, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 8, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7affc8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 4; g.add(beam);
+      const exC = 0x7affc8;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.7, 48), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+      const ring2 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.05; g.add(ring2);
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x13343a, emissive: exC, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.45 });
+      const frameGlow = new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.92 });
+      const PH = 4.6, PW = 4.4;
+      for (const sx of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, PH, 0.45), frameMat); post.position.set(sx * PW / 2, PH / 2, 0); g.add(post);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.1, PH - 0.6, 0.52), frameGlow); strip.position.set(sx * (PW / 2 - 0.24), PH / 2, 0); g.add(strip);
+      }
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.9, 0.5, 0.5), frameMat); lintel.position.set(0, PH + 0.2, 0); g.add(lintel);
+      const lstrip = new THREE.Mesh(new THREE.BoxGeometry(PW - 0.4, 0.12, 0.56), frameGlow); lstrip.position.set(0, PH + 0.02, 0); g.add(lstrip);
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(PW - 1.1, PH - 0.4), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); veil.position.set(0, PH / 2 - 0.1, 0); g.add(veil);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 24, 20, 1, true), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 12; g.add(beam);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 24, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })); core.position.y = 12; g.add(core);
+      for (const ch of g.children) ch.userData.noMerge = true;
       this.group.add(g); this.exit = { state: st, beacon: g };
     }
     // Cofre oculto (opcional): en una esquina de su sala, medio escondido
@@ -646,6 +660,32 @@ export class Raid {
 
   /** ¿Está este punto dentro del mapa de la incursión? */
   contains(p: THREE.Vector3) { return p.x > RAID_ORIGIN.x - CELL * 12; }
+
+  /** Punto guia del objetivo actual de campana (marcador discreto): terminal, nucleo, objetivo o salida. */
+  guideTarget(): { pos: THREE.Vector3; exit: boolean } | null {
+    const run = this.campaign, cur = run?.current; if (!run || !cur) return null;
+    const O = RAID_ORIGIN;
+    if (cur.type === "extract" || !this.states.some((s) => s.obj === cur && !s.cleared)) {
+      const ex = this.exit; if (!ex) return null;
+      return { pos: ex.beacon.position.clone().setY(ex.beacon.position.y + 2.4), exit: true };
+    }
+    const st = this.states.find((s) => s.obj === cur && !s.cleared)!;
+    let base: THREE.Vector3 | null = null;
+    if (this.terminal?.state === st) base = this.terminal.g.position.clone();
+    else if (st.target?.alive) base = st.target.group.position.clone();
+    else if (this.coreItem) base = this.coreItem.position.clone();
+    else if (st.pylons) { const p = st.pylons.find((x) => x.alive) ?? st.pylons[0]; if (p) base = p.group.position.clone(); }
+    else if (st.coreG) base = st.coreG.position.clone();
+    else if (st.chargeG?.length) base = st.chargeG[0].position.clone();
+    else if (st.frags?.length) base = st.frags[0].position.clone();
+    else if (st.drone) base = st.drone.group.position.clone();
+    else if (st.zoneG) base = st.zoneG.position.clone();
+    else if (st.courier) base = st.courier.group.position.clone();
+    else if (st.captive) base = st.captive.position.clone();
+    if (!base) base = new THREE.Vector3(O.x + st.room.cx, 2.2, O.z + st.room.cz);
+    base.y = Math.max(base.y + 1.2, 2.0);
+    return { pos: base, exit: false };
+  }
 
   private build(map: RaidMap) {
     const shot0 = this.hooks.shootables.length;
@@ -1303,7 +1343,7 @@ export class Raid {
     if (c) { c.rotation.y += dt * 1.5; c.position.y = (c.userData.base ?? 0) + 1.1 + Math.sin(run.t * 2) * 0.12; if (c.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8 && run.complete("retrieve")) { this.group.remove(c); this.coreItem = null; this.hooks.onObjective?.(); this.hooks.announce("cp.done.retrieve"); } }
     const ex = this.exit;
     if (ex) {
-      ex.beacon.visible = run.canExtract; ex.beacon.rotation.y += dt;
+      ex.beacon.visible = true;
       if (run.canExtract && Math.hypot(player.x - ex.beacon.position.x, player.z - ex.beacon.position.z) < 3 && run.complete("extract")) { this.hooks.onObjective?.(); if (!this.won) { this.won = true; this.hooks.onWin(); } }
     }
     if (this.terminal) this.terminal.ring.rotation.z += dt * 0.6;

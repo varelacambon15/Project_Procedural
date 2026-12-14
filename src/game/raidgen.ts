@@ -176,7 +176,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
         { cell: `${A.cell[0]},${B.cell[1]}`, bend: [A.cx, B.cz], sides: [dz > 0 ? "n" : "s", dx > 0 ? "w" : "e"] },
       ];
       const free = opts.filter((o) => !at.has(o.cell));
-      if (!free.length || r() > 0.5) continue;
+      if (layout === "patio" || !free.length || r() > 0.5) continue;
       const o = free[Math.floor(r() * free.length)];
       linked.add(key); link(A, B, { bend: o.bend, sides: o.sides });
     }

@@ -63,9 +63,10 @@ describe("salas con sentido: formas de nivel", () => {
       while (q.length) for (const n of adj.get(q.shift()!)!) if (!seen.has(n)) { seen.add(n); q.push(n); }
       expect(seen.size).toBe(m.rooms.length);
     }
-    // (el patio central queda vacio en la forma 'patio')
+    // (el patio central queda vacio en la forma 'patio', sin pasillos que lo crucen)
     const center = pat.rooms.some((r) => r.cell[0] === 0 && r.cell[1] === 1);
     expect(center).toBe(false);
+    expect(pat.corridors.some((c) => c.bend)).toBe(false);
     expect(DECK_TOP).toBeGreaterThan(2);
   });
 });
