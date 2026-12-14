@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import { BUILD, CORE_HP, type Build } from "./defense";
+import { ARENA_THEME_ACCENT, type ArenaThemeId } from "./arenagen";
 
 export interface DefenseHooks {
   enemies(): Dummy[];
@@ -21,19 +22,40 @@ interface Shot { m: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: numbe
 export class DefenseFx {
   readonly group = new THREE.Group();
   pads: Pad[] = [];
-  core = { pos: new THREE.Vector3(), hp: CORE_HP, max: CORE_HP, shield: 0, mesh: null as THREE.Group | null };
+  core = { pos: new THREE.Vector3(), hp: CORE_HP, max: CORE_HP, shield: 0, mesh: null as THREE.Group | null, color: 0x5affe0 };
   private fx: Fx[] = []; private shots: Shot[] = [];
   private time = 0;
+  /** Ambientación del núcleo (silueta, coberturas y pieza central). */
+  theme: ArenaThemeId = "hangar";
+  private extraBoxes: THREE.Box3[] = [];
+  private extraShots: THREE.Object3D[] = [];
+  private colliders: THREE.Box3[] | null = null;
+  private shootables: THREE.Object3D[] | null = null;
   constructor(private scene: THREE.Scene, private hooks: DefenseHooks) { scene.add(this.group); }
 
-  /** Monta el núcleo en `center` y las plataformas alrededor (en dos anillos). */
-  setup(center: THREE.Vector3, radius: number, rnd: () => number = Math.random, avoid: { x: number; z: number; r: number }[] = []) {
+  /** Monta el núcleo en `center`, las plataformas y el atrezo de la ambientación. */
+  setup(center: THREE.Vector3, radius: number, rnd: () => number = Math.random, avoid: { x: number; z: number; r: number }[] = [], theme: ArenaThemeId = "hangar", colliders?: THREE.Box3[], shootables?: THREE.Object3D[]) {
     this.clear(); this.core.pos.copy(center); this.core.hp = this.core.max = CORE_HP; this.core.shield = 0;
+    this.theme = theme; this.colliders = colliders ?? null; this.shootables = shootables ?? null;
+    this.core.color = ARENA_THEME_ACCENT[theme];
     const g = new THREE.Group(); g.position.copy(center);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 0.5, 8), metal(0x2c3036)); base.position.y = 0.25; g.add(base);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial({ color: 0x5affe0, toneMapped: false })); crystal.position.y = 1.6; crystal.name = "crystal"; g.add(crystal);
-    const halo = new THREE.Mesh(sphereGeo, add(0x3ad8c0, 0.25)); halo.scale.setScalar(1.2); halo.position.y = 1.6; g.add(halo);
-    for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.6, 0.18), metal(0x3a4048)); const a = (i / 4) * Math.PI * 2; p.position.set(Math.cos(a) * 1.15, 1, Math.sin(a) * 1.15); g.add(p); }
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial({ color: this.core.color, toneMapped: false })); crystal.position.y = 1.6; crystal.name = "crystal"; g.add(crystal);
+    const halo = new THREE.Mesh(sphereGeo, add(this.core.color, 0.25)); halo.scale.setScalar(1.2); halo.position.y = 1.6; halo.name = "halo"; g.add(halo);
+    // Halo e icono flotante: el icono gira despacio y se ve desde lejos, sin luces reales.
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.06, 8, 40).rotateX(Math.PI / 2), add(this.core.color, 0.55)); ring.position.y = 3.1; ring.name = "beacon"; g.add(ring);
+    const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), add(this.core.color, 0.9)); dia.position.y = 5.0; dia.name = "beaconDia"; g.add(dia);
+    // Columna de luz tenue (dos cilindros aditivos, sin PointLight).
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 26, 18, 1, true), add(this.core.color, 0.055)); col.position.y = 13; col.name = "lightcol"; g.add(col);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 26, 10, 1, true), add(this.core.color, 0.14)); inner.position.y = 13; g.add(inner);
+    if (theme === "ruin") { // chatarra inclinada alrededor de la base
+      for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5 + (i % 3) * 0.5, 0.14), metal(0x5a4638)); const a = (i / 5) * Math.PI * 2 + 0.3; p.position.set(Math.cos(a) * 1.65, 0.75, Math.sin(a) * 1.65); p.rotation.z = 0.25 + i * 0.08; p.rotation.y = a; g.add(p); }
+    } else if (theme === "substation") { // bobinas y aisladores
+      for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 10), metal(0x3a3f48)); c.position.set(sx * 1.4, 0.55 + i * 0.9, 0.2); g.add(c); }
+      const tor = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.07, 8, 36).rotateX(Math.PI / 2), add(this.core.color, 0.4)); tor.position.y = 1.1; g.add(tor);
+    } else { // hangar: patas de servicio
+      for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.6, 0.18), metal(0x3a4048)); const a = (i / 4) * Math.PI * 2; p.position.set(Math.cos(a) * 1.15, 1, Math.sin(a) * 1.15); g.add(p); }
+    }
     this.group.add(g); this.core.mesh = g;
     // Anillos de plataformas con número y giro al azar (y sin pisar los obstáculos de la sala)
     const rings: [number, number, number][] = [[radius * (0.28 + rnd() * 0.06), 5 + Math.floor(rnd() * 3), rnd() * Math.PI], [radius * (0.6 + rnd() * 0.06), 8 + Math.floor(rnd() * 4), rnd() * Math.PI], [radius * (0.86 + rnd() * 0.04), 10 + Math.floor(rnd() * 4), rnd() * Math.PI]]; // (tres anillos: la sala es grande)
@@ -44,11 +66,88 @@ export class DefenseFx {
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 6), metal(0x24282d)); plate.position.copy(pos).setY(0.03); this.group.add(plate);
       this.pads.push({ pos, marker, placed: null });
     }
+    this.ambient(center, radius, rnd, avoid);
   }
   clear() {
+    for (const b of this.extraBoxes) { const i = this.colliders?.indexOf(b) ?? -1; if (i >= 0) this.colliders!.splice(i, 1); }
+    for (const o of this.extraShots) { const i = this.shootables?.indexOf(o) ?? -1; if (i >= 0) this.shootables!.splice(i, 1); }
+    this.extraBoxes = []; this.extraShots = [];
     for (const c of [...this.group.children]) this.group.remove(c);
     for (const s of this.shots) this.scene.remove(s.m); for (const f of this.fx) this.scene.remove(f.m);
     this.pads = []; this.shots = []; this.fx = []; this.core.mesh = null;
+  }
+  /** Atrezo de la ambientación de Defensa: silueta en el perímetro y coberturas temáticas entre los anillos. */
+  private ambient(center: THREE.Vector3, radius: number, rnd: () => number, avoid: { x: number; z: number; r: number }[]) {
+    const th = this.theme, ring = radius + 1.2, g = this.group;
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, solid: boolean, ry = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true;
+      if (!solid) m.userData.noBlock = true;
+      g.add(m);
+      if (solid && this.colliders) { const b = new THREE.Box3().setFromObject(m); this.colliders.push(b); this.extraBoxes.push(b); }
+      if (this.shootables) { this.shootables.push(m); this.extraShots.push(m); }
+      return m;
+    };
+    const glow = add(this.core.color, 0.5), metalMat = metal(0x394048), rust = metal(0x5c4534), concrete = new THREE.MeshStandardMaterial({ color: 0x63676c, roughness: 0.95 });
+    // Silueta perimetral (pegada a las paredes, fuera del anillo de plataformas).
+    const n = th === "substation" ? 12 : 14, ry = (a: number) => -a - Math.PI / 2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = center.x + Math.cos(a) * ring, z = center.z + Math.sin(a) * ring;
+      const segW = Math.max(8, (2 * Math.PI * ring / n) * 1.12);
+      if (th === "ruin") {
+        box(segW, 5.2 + rnd() * 1.6, 0.75, x, (5.2 + rnd() * 1.2) / 2, z, concrete, false, ry(a));
+        for (let k = 0; k < 3; k++) box(1.4, 0.9, 0.1, x + Math.cos(a + Math.PI / 2) * (k - 1) * (segW / 3.2), 2.2 + (k % 2) * 1.6, z + Math.sin(a + Math.PI / 2) * (k - 1) * (segW / 3.2), new THREE.MeshBasicMaterial({ color: 0x0c1014 }), false, ry(a));
+        box(segW * 0.8, 0.5, 1.3, x + Math.cos(a + Math.PI / 2) * 1.5, 0.25, z + Math.sin(a + Math.PI / 2) * 1.5, concrete, false, ry(a));
+      } else if (th === "hangar") {
+        box(segW, 5.8, 0.6, x, 2.9, z, metalMat, false, ry(a));
+        box(segW, 0.16, 0.66, x, 4.6, z, glow, false, ry(a));
+        for (const s of [-0.5, 0.5]) box(0.55, 6.4, 0.55, x + Math.cos(a + Math.PI / 2) * s * segW, 3.2, z + Math.sin(a + Math.PI / 2) * s * segW, metalMat, false, ry(a));
+      } else {
+        box(segW, 2.3, 0.22, x, 1.15, z, metalMat, false, ry(a));
+        box(segW, 0.1, 0.26, x, 2.1, z, glow, false, ry(a));
+        for (const s of [-0.4, 0, 0.4]) box(0.5, 6.4, 0.5, x + Math.cos(a + Math.PI / 2) * s * segW, 3.2, z + Math.sin(a + Math.PI / 2) * s * segW, metalMat, false, ry(a));
+      }
+    }
+    // Coberturas temáticas entre anillos (sólidas y esquivando plataformas y atrezo de la sala).
+    const free = (x: number, z: number, r: number) =>
+      !this.pads.some((p) => Math.hypot(p.pos.x - x, p.pos.z - z) < 2.6 + r) &&
+      !avoid.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.6) &&
+      Math.hypot(center.x - x, center.z - z) > 7;
+    const slots = [0.44, 0.72];
+    for (const f of slots) for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + rnd() * 0.5 + f, x = center.x + Math.cos(a) * radius * f, z = center.z + Math.sin(a) * radius * f;
+      if (!free(x, z, 2.4)) continue;
+      const ry = -a;
+      if (th === "ruin") {
+        box(3.4, 1.25, 0.95, x, 0.62, z, concrete, true, ry);
+        box(0.8, 0.4, 0.8, x + 0.9, 0.2, z + 0.6, concrete, false, ry);
+      } else if (th === "hangar") {
+        box(2.9, 2.25, 1.3, x, 1.12, z, rust, true, ry);
+        box(2.94, 0.14, 1.34, x, 1.95, z, glow, false, ry);
+      } else {
+        box(2.8, 1.45, 1.0, x, 0.72, z, metalMat, true, ry);
+        box(2.5, 0.1, 1.04, x, 1.3, z, glow, false, ry);
+      }
+    }
+    // Hito grande de la ambientación (una sola pieza que se lee desde el núcleo).
+    const a = rnd() * Math.PI * 2, x = center.x + Math.cos(a) * radius * 0.56, z = center.z + Math.sin(a) * radius * 0.56;
+    if (free(x, z, 4.2)) {
+      if (th === "ruin") {
+        box(7.0, 4.6, 1.2, x, 2.3, z, concrete, true, -a);
+        for (let i = 0; i < 3; i++) box(1.5, 0.9, 0.08, x - 2.2 + i * 2.2, 2.1, z - 0.64, new THREE.MeshBasicMaterial({ color: 0x0c1014 }), false, -a);
+      } else if (th === "hangar") {
+        box(4.4, 2.4, 2.4, x, 1.2, z, rust, true, -a);
+        box(3.8, 1.9, 2.0, x, 3.35, z, metal(0x4a4f58), true, -a);
+        box(4.5, 0.14, 2.44, x, 2.3, z, glow, false, -a);
+      } else {
+        box(4.2, 0.5, 2.4, x, 0.25, z, metalMat, true, -a);
+        for (let i = -1; i <= 1; i++) {
+          const cx = x + Math.cos(a) * i * 1.3, cz = z + Math.sin(a) * i * 1.3;
+          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 2.2, 12), rust); c.position.set(cx, 1.55, cz); c.castShadow = true; g.add(c);
+          if (this.shootables) { this.shootables.push(c); this.extraShots.push(c); }
+          box(1.3, 0.08, 0.5, cx, 1.55, cz, glow, false, -a);
+        }
+      }
+    }
   }
   /** Plataforma más cercana a `p` (a menos de 1,8 m). */
   padNear(p: THREE.Vector3) { return this.pads.find((x) => Math.hypot(x.pos.x - p.x, x.pos.z - p.z) < 1.8) ?? null; }
@@ -121,6 +220,9 @@ export class DefenseFx {
   update(dt: number, waveOn: boolean) {
     this.time += dt;
     const cr = this.core.mesh?.getObjectByName("crystal"); if (cr) { cr.rotation.y += dt * 1.2; cr.position.y = 1.6 + Math.sin(this.time * 2) * 0.08; }
+    const ring = this.core.mesh?.getObjectByName("beacon"); if (ring) ring.rotation.z = this.time * 0.6;
+    const dia = this.core.mesh?.getObjectByName("beaconDia"); if (dia) { dia.rotation.y = this.time * 1.4; dia.position.y = 5.0 + Math.sin(this.time * 1.6) * 0.18; }
+    const halo = this.core.mesh?.getObjectByName("halo"); if (halo) halo.scale.setScalar(1.2 + Math.sin(this.time * 2.2) * 0.06);
     const foes = this.hooks.enemies().filter((d) => d.alive);
     for (const pad of this.pads) {
       const p = pad.placed; pad.marker.visible = !p;

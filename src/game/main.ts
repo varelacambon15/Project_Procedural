@@ -57,7 +57,7 @@ import { ArmorVis } from "./armorvis";
 import { GalleryFx } from "./galleryfx";
 import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorModels } from "./armormodel";
 void loadArmorModels();
-import { generateArena, mutateArena } from "./arenagen";
+import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { CloneHunt } from "./clonehunt";
 import { ALL_LEVEL_IDS, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, STARS_PER_LEVEL, finishLevel, generateLevel, isUnlocked, levelId, levelPos, maxStars, maxTotalStars, migrateCampaign, newCampaign, planLevel, stageDone, stageStars, starsOf, totalStars, type CampaignState } from "./campaign";
@@ -908,7 +908,9 @@ async function boot() {
     toast(t("ui.practiceTip"));
   }
   // Ruleta de armas (supervivencia, opcional): cada 30 s las armas equipadas se cambian por otras al azar; al salir vuelven las tuyas.
-  const survOpt = { roulette: false };
+  const survOpt = { roulette: false, theme: "ruin" as ArenaThemeId };
+  /** Ambientación elegida para Defensa del núcleo (misma lista de tres que Supervivencia). */
+  const defOpt = { theme: "hangar" as ArenaThemeId };
   const roulette = { active: false, t: 0, saved: [null, null] as (Item | null)[], savedActive: 0, uids: new Set<number>() };
   const ROULETTE_EVERY = 30, ROULETTE_FIRST = 5; // (la primera ruleta llega a los 5 s; las siguientes, cada 30)
   const ROULETTE_RARITY: [RarityId, number][] = [["comun", 30], ["poco", 30], ["rara", 22], ["epica", 14], ["legendaria", 4]];
@@ -1396,7 +1398,12 @@ async function boot() {
     onWaveEnd: (i, last, reward) => {
       waveObjEnd();
       contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
-      if ((i + 1) % BOSS_EVERY === 0 && arena.layout) { arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos); toast(t("ui.arenaShift")); } },
+      if ((i + 1) % BOSS_EVERY === 0 && arena.layout) { arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos); toast(t("ui.arenaShift")); }
+      else if ((i + 1) % 3 === 0 && arena.layout) {
+        // Supervivencia: el escenario cambia (derrumbe, niebla o línea de metro) además de mover coberturas.
+        arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos);
+        const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
+      } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
     onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
@@ -1643,7 +1650,7 @@ async function boot() {
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       // La arena se monta ahora, con la pantalla visible, en vez de aparecer en el primer fotograma jugable.
       if (daily) { dailyRun.active = true; dailyRun.kills = 0; waves.forceMod = daily.mod; dailyLoanStart(daily); }
-      php.reset(); arena.set(generateArena(daily ? daily.arena : (Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start();
+      php.reset(); arena.set(generateArena(daily ? daily.arena : (Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start();
       streak.reset(); waveObj.begin(0, gameTime);
       toast(daily ? t("ch.go", { m: t(`wm.${daily.mod}`), w: t(`type.${daily.weapon}`) }) : t("ui.wavesGo"));
       if (survOpt.roulette && !daily) rouletteStart();
@@ -1906,12 +1913,30 @@ async function boot() {
       const l = soundManifest?.tipos.pistol.lejano; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.14, 1.9 + Math.random() * 0.2); } },
   });
   let waveTerm: THREE.Group | null = null;
+  // Marcador del núcleo en pantalla: icono con distancia, en el borde inferior si queda fuera de cámara (sin luces).
+  const coreMark = document.createElement("div");
+  coreMark.id = "coremark";
+  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  document.body.appendChild(coreMark);
+  function coreMarkHud() {
+    if (!dmode.active || state !== "play") { coreMark.style.display = "none"; return; }
+    coreMark.style.display = "flex";
+    const v = defense.core.pos.clone().setY(2.2).project(camera), W = innerWidth, H = innerHeight;
+    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+    const off = v.z > 1 || sx < 38 || sx > W - 38 || sy < 38 || sy > H - 92;
+    if (off) { sx = W / 2; sy = H - 104; }
+    const dist = Math.round(player.pos.distanceTo(defense.core.pos));
+    coreMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
+    coreMark.style.color = `#${defense.core.color.toString(16).padStart(6, "0")}`;
+    coreMark.innerHTML = `<span style="font-size:17px;line-height:1">◆</span><span style="font-size:11px;letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
+  }
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
       session.event("inicio", { modo: "defensa" });
-      const seed = (Math.random() * 2 ** 31) | 0, at = raid.startNode(seed, "fight", [], 0, Math.floor(Math.random() * 5), true), room = raid.map!.rooms[1];
+      const seed = (Math.random() * 2 ** 31) | 0, theme = defOpt.theme, palette = theme === "ruin" ? 2 : theme === "hangar" ? 1 : 0;
+      const at = raid.startNode(seed, "fight", [], 0, palette, true), room = raid.map!.rooms[1];
       Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
-      defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })));
+      defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })), theme, world.colliders, world.shootables);
       mobs.core = { pos: defense.core.pos, targets: (k) => !HUNTERS.has(k), hit: (dmg) => { if (defense.hitCore(dmg)) defenseEnd(); } };
       player.pos.copy(defense.core.pos).add(new THREE.Vector3(0, 0, 4)); player.vel.set(0, 0, 0); player.yaw = 0; player.pitch = 0; void at;
       // Terminal junto al núcleo: E para adelantar la oleada
@@ -1929,6 +1954,7 @@ async function boot() {
   }
   function defenseTick(dt: number, f: { interact: boolean; holdUse?: boolean; reload: boolean }) {
     defense.update(dt, dmode.phase === "wave");
+    coreMarkHud();
     if (dmode.phase === "build") {
       dmode.t -= dt;
       // E lejos de las plataformas: lanzar ya la oleada (con premio por cada segundo adelantado)
@@ -1975,7 +2001,7 @@ async function boot() {
     if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord: mejores oleadas superadas
     const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr, ""); // (modo explícito: la recompensa de Defensa nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
-    toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
+    toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); coreMark.style.display = "none"; if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
   }
 
   // ---------- Modo Hack: carrera continua por sectores (mapas de 5 salas con un guardián al final) ----------
@@ -2067,9 +2093,14 @@ async function boot() {
       <h2>${t("hu.title")}</h2><p class="note">${t("hu.desc")}</p>
       <div class="actions"><button type="button" class="btn" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
       : mode === "survival" ? `<p class="note">${t("sv.desc")}</p>
+      <h2>${t("sv.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("stheme", i, survOpt.theme === id, t(`ar.${id}`))).join("")}</div>
+      <p class="note">${t(`ar.d.${survOpt.theme}`)}</p>
       <h2>${t("sv.roulette")}</h2><div class="chips">${chip("rou", 0, !survOpt.roulette, t("sv.rouletteOff"))}${chip("rou", 1, survOpt.roulette, t("sv.rouletteOn"))}</div>
       <p class="note">${t("sv.rouletteDesc")}</p><div class="actions"><button type="button" class="btn" data-surv="1" data-go="1" data-nav>${t("sv.start")}</button></div>`
-      : mode === "defense" ? `<p class="note">${t("df.desc")}</p><div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
+      : mode === "defense" ? `<p class="note">${t("df.desc")}</p>
+      <h2>${t("df.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("dtheme", i, defOpt.theme === id, t(`ar.${id}`))).join("")}</div>
+      <p class="note">${t(`ar.d.${defOpt.theme}`)}</p>
+      <div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
       : mode === "shaft" ? `<p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn" data-shaft="1" data-go="1" data-nav>${t("sh.start")}</button></div>`
       : (() => {
         // (la campaña sustituye al hack por sectores en el ordenador: selector de las 5 etapas y, dentro, sus 5 niveles)
@@ -2113,6 +2144,8 @@ async function boot() {
     const r = tg.closest<HTMLElement>("[data-rooms]"); if (r) { raidOpt.rooms = Number(r.dataset.rooms); return openRaidMenu(); }
     const d = tg.closest<HTMLElement>("[data-diff]"); if (d) { raidOpt.difficulty = Number(d.dataset.diff) as 0 | 1 | 2; return openRaidMenu(); }
     const ru = tg.closest<HTMLElement>("[data-rou]"); if (ru) { survOpt.roulette = ru.dataset.rou === "1"; return openRaidMenu(); }
+    const st = tg.closest<HTMLElement>("[data-stheme]"); if (st) { survOpt.theme = ARENA_THEME_IDS[Number(st.dataset.stheme)] ?? survOpt.theme; return openRaidMenu(); }
+    const dt = tg.closest<HTMLElement>("[data-dtheme]"); if (dt) { defOpt.theme = ARENA_THEME_IDS[Number(dt.dataset.dtheme)] ?? defOpt.theme; return openRaidMenu(); }
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
@@ -2463,7 +2496,7 @@ async function boot() {
         else if (near) {
           if (near.id === "gallery") { if (gallery.active) gallery.stop(); else gallery.start(); }
           else if (near.id === "chest") openScreen("shop");
-          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
+          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
@@ -2653,7 +2686,7 @@ async function boot() {
   frame();
   (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena,
+    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
   };
 }
