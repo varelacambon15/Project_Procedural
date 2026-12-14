@@ -2661,8 +2661,10 @@ export class Gun {
       hp.add(V(-0.012, -0.004, -0.014));
       const orient = gq.clone().multiply(handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
       // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
+      // (notas2 13:36) El pulgar de la mano de apoyo asomaba como un cuerno por detrás de la empuñadura: menos giro
+      // lateral y algo más cerrado, tumbado sobre los dedos de la mano de disparo como en las referencias.
       for (let i = 0; i < 8; i++) {
-        leftPose = { pos: toCam(hp), orient, curl: { fingers: [1.2, 1.25, 1.3, 1.35], thumb: 0.45 }, thumbTurn: 0.9, straight: 1, support: true };
+        leftPose = { pos: toCam(hp), orient, curl: { fingers: [1.2, 1.25, 1.3, 1.35], thumb: 0.62 }, thumbTurn: 0.35, straight: 1, support: true };
         if (sightPenalty(leftPose) <= 0) break;
         hp.y -= 0.008; hp.z -= 0.002;
       }
