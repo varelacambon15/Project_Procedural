@@ -14,6 +14,7 @@ import { RARITIES } from "../weapons/generator";
 import { MODULES } from "../weapons/modules";
 import { hashString, mulberry32, pick, type Rng } from "../weapons/rng";
 import type { Effect, RarityId, StatKey, WeaponSpec } from "../weapons/types";
+import { MAX_LEVEL } from "./progress";
 
 export interface Cost { cr: number; dt: number }
 
@@ -22,6 +23,8 @@ export const FORGE = {
   reforgeCr: 120, reforgeDt: 8, reforgeGrowth: 1.5,
   /** Subida de rareza: coste según la rareza de destino. */
   upgrade: { poco: { cr: 250, dt: 15 }, rara: { cr: 700, dt: 45 }, epica: { cr: 1800, dt: 110 } } as Partial<Record<RarityId, Cost>>,
+  /** Subir el nivel del arma (hasta el del jugador): el coste crece con el nivel de destino. */
+  levelUpCr: 50, levelUpCrPer: 12, levelUpDt: 3, levelUpDtPer: 0.8,
   /** Fabricar un accesorio: coste por clase. */
   craft: { muzzle: { cr: 90, dt: 6 }, light: { cr: 90, dt: 6 }, device: { cr: 130, dt: 10 }, optic: { cr: 160, dt: 12 }, module: { cr: 220, dt: 18 } } as Record<AccKind | "module", Cost>,
   /** Datos que da la ProcNet: fracción de lo extraído en el hack y por nivel de campaña completado. */
@@ -29,6 +32,24 @@ export const FORGE = {
 } as const;
 
 const rarityIndex = (id: RarityId) => RARITIES.findIndex((r) => r.id === id);
+
+// ---------- Subir el nivel del arma ----------
+/** Tope: el nivel del jugador (por encima de él el arma penaliza el daño). */
+export const levelCap = (playerLevel: number) => Math.max(1, Math.min(MAX_LEVEL, Math.floor(playerLevel)));
+/** Nivel al que subiría (null si ya está en el tope). */
+export function levelUpTarget(w: WeaponSpec, playerLevel: number): number | null {
+  return w.level < levelCap(playerLevel) ? w.level + 1 : null;
+}
+/** Coste de subir un nivel: crece con el nivel de destino. */
+export function levelUpCost(w: WeaponSpec): Cost {
+  const t = w.level + 1;
+  return { cr: Math.round(FORGE.levelUpCr + FORGE.levelUpCrPer * t), dt: Math.round(FORGE.levelUpDt + FORGE.levelUpDtPer * t) };
+}
+/** Sube un nivel (si no está en el tope). Quien llama hace `gen.refresh(spec)`. */
+export function levelUp(w: WeaponSpec, playerLevel: number): boolean {
+  if (levelUpTarget(w, playerLevel) == null) return false;
+  w.level += 1; w.bandRef = undefined; return true;
+}
 
 // ---------- Reforjar ----------
 export const reforgeCount = (w: WeaponSpec) => w.forge?.reforges ?? 0;
