@@ -374,6 +374,10 @@ body.reduce-flash .capsule,
 body.reduce-flash #savedot::before { animation: none; }
 .reveal .skip { font-size: 11px; color: var(--t-dim); margin: 40px 0 0; text-align: center; }
 .reveal .result { display: grid; gap: 10px; }
+/* Icono del arma en la cápsula abierta: aparece cuando la miniatura está lista. */
+.revealimg { display: grid; place-items: center; height: 120px; }
+.revealimg img { max-width: 100%; max-height: 120px; object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
+.revealimg img.ready { opacity: 1; }
 
 /* ---------- Diálogo de texto con teclado en pantalla ---------- */
 .dlg { width: min(640px, 100%); display: grid; gap: 10px; z-index: 1; }
