@@ -197,6 +197,18 @@ export class Gun {
   static readonly HELMET_PRESS = 0.3;
   helmetTap() { if (this.helmetT < 0) this.helmetT = 0; }
   get helmetBusy() { return this.helmetT >= 0; }
+  /** Valor de inspección (s): recorrido largo con giros a ambos lados. */
+  static readonly INSPECT_DUR = 3.8;
+  /** Ponerse el casco (nota «a lo Doom 2016»): las dos manos lo suben, baja sobre la visera y desaparece. */
+  private helmetEqT = -1;
+  static readonly HELMET_EQ_DUR = 1.3;
+  helmetEquip() { if (this.helmetEqT < 0) this.helmetEqT = 0; }
+  get helmetEquipBusy() { return this.helmetEqT >= 0; }
+  /** Props de los gestos largos (jeringuilla, granada en la mano y casco), colgados de la cámara. */
+  private injectProp: { root: THREE.Group; plunger: THREE.Object3D; liquid: THREE.Object3D } | null = null;
+  private nadeProp: THREE.Group | null = null;
+  private helmetProp: THREE.Group | null = null;
+  private oneHand = false;
   /** Gesto de manos al usar equipamiento (activar) o lanzar una granada (lanzar/lanzar suave): lógica pura en anim.ts. */
   readonly gesture = new GadgetGesture();
   /** Para capturas: fija el gesto (tipo y progreso 0..1) sin avanzarlo solo. */
@@ -216,16 +228,161 @@ export class Gun {
   private helmetLeft(base: HandPose | null): HandPose | null {
     const t = this.helmetT; if (t < 0) return base;
     const ss = (a: number, b: number, x: number) => { const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-    const w = ss(0, 0.22, t) * (1 - ss(0.42, Gun.HELMET_DUR, t));
-    const press = Math.sin(THREE.MathUtils.clamp((t - 0.22) / 0.16, 0, 1) * Math.PI); // empuje corto hacia el casco
-    // (arriba a la izquierda, casi fuera de cuadro; el índice apunta atrás y arriba, hacia el lateral del casco)
-    const pos = new THREE.Vector3(-0.17, 0.035, -0.2).lerp(new THREE.Vector3(-0.15, 0.06, -0.13), press);
-    const orient = handBasis(new THREE.Vector3(-0.25, 0.55, 0.8), new THREE.Vector3(-0.45, 0.15, -0.88));
-    const curl: Curl = { fingers: [0.05, 1.35, 1.45, 1.5], thumb: 0.9 }; // índice estirado, el resto recogidos
+    const w = ss(0, 0.26, t) * (1 - ss(0.44, Gun.HELMET_DUR, t));
+    const pressK = THREE.MathUtils.clamp((t - 0.22) / 0.16, 0, 1);
+    const press = Math.sin(pressK * Math.PI); // empuje corto hacia el casco
+    // (la mano entera sube en arco desde abajo a la izquierda hasta el botón junto al visor; la muñeca acompaña)
+    const hover = new THREE.Vector3(-0.155, 0.025, -0.19), touch = new THREE.Vector3(-0.135, 0.075, -0.125);
+    const pos = hover.lerp(touch, press);
+    const orient = handBasis(new THREE.Vector3(-0.2, 0.62, 0.76), new THREE.Vector3(0.35, 0.2, -0.92));
     const from = base ?? { pos: new THREE.Vector3(-0.3, -0.75, 0.2), orient, curl: { fingers: [0.4, 0.45, 0.5, 0.55], thumb: 0.2 } };
+    const arc = Math.sin(w * Math.PI);
+    const idx = 0.12 + 0.45 * press; // (el índice se dobla al apretar, no es un palo recto)
+    const curl: Curl = { fingers: [idx, 1.05, 1.12, 1.18], thumb: 0.55 + 0.2 * press };
+    const bob = 0.008 * Math.sin(pressK * Math.PI * 2) * press;
     return {
       // (sube por fuera, en arco hacia la izquierda: no cruza el centro de la pantalla)
-      pos: from.pos.clone().lerp(pos, w).add(new THREE.Vector3(-0.14 * Math.sin(w * Math.PI), -0.04 * Math.sin(w * Math.PI), 0.05 * Math.sin(w * Math.PI))), orient: from.orient.clone().slerp(orient, w),
+      pos: from.pos.clone().lerp(pos, w).add(new THREE.Vector3(-0.13 * arc, -0.035 * arc + bob, 0.045 * arc)),
+      orient: from.orient.clone().slerp(orient, w).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12 * press, -0.1 * press, -0.16 * press))),
+      curl: { fingers: from.curl.fingers.map((f, i) => f + (curl.fingers[i] - f) * w) as Curl["fingers"], thumb: from.curl.thumb + (curl.thumb - from.curl.thumb) * w },
+    };
+  }
+  /** Prop jeringuilla: se crea una vez y se cuelga de la cámara (espacio de cámara, igual que las manos). */
+  private ensureInjectProp() {
+    if (this.injectProp) return this.injectProp;
+    const root = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0xcfe6e2, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.1 }));
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.06, 10), new THREE.MeshBasicMaterial({ color: 0x8dff5a, transparent: true, opacity: 0.9 }));
+    liquid.position.y = 0.012; root.add(glass, liquid);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 12), new THREE.MeshStandardMaterial({ color: 0x25303a, metalness: 0.6, roughness: 0.4 }));
+    cap.position.y = 0.052; root.add(cap);
+    const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0008, 0.075, 6), new THREE.MeshStandardMaterial({ color: 0xd7e0e8, metalness: 0.9, roughness: 0.2 }));
+    needle.position.y = 0.095; root.add(needle);
+    const plunger = new THREE.Group();
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.085, 8), new THREE.MeshStandardMaterial({ color: 0x8a97a3, metalness: 0.6, roughness: 0.35 }));
+    rod.position.y = 0.04; plunger.add(rod);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.007, 12), new THREE.MeshStandardMaterial({ color: 0x2c3640, metalness: 0.5, roughness: 0.45 }));
+    pad.position.y = -0.005; plunger.add(pad);
+    plunger.position.y = -0.1; root.add(plunger);
+    root.visible = false; root.renderOrder = 12; this.camera.add(root);
+    this.injectProp = { root, plunger, liquid }; return this.injectProp;
+  }
+  /** Granada del gesto de lanzar (cuerpo, banda y anilla). */
+  private ensureNadeProp() {
+    if (this.nadeProp) return this.nadeProp;
+    const root = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), new THREE.MeshStandardMaterial({ color: 0x394a33, metalness: 0.35, roughness: 0.55 }));
+    body.scale.set(1, 1.28, 1); root.add(body);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0335, 0.0335, 0.012, 14), new THREE.MeshStandardMaterial({ color: 0xd8a02a, metalness: 0.5, roughness: 0.4 }));
+    root.add(band);
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.022, 8), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.7, roughness: 0.35 }));
+    fuse.position.y = 0.045; root.add(fuse);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0025, 6, 14), new THREE.MeshStandardMaterial({ color: 0xc9cfd6, metalness: 0.8, roughness: 0.3 }));
+    ring.position.set(0.018, 0.052, 0); root.add(ring);
+    root.visible = false; this.camera.add(root); this.nadeProp = root; return root;
+  }
+  /** Casco del gesto de ponérselo (Doom 2016): cúpula, aro, visor encendido y placas laterales. */
+  private ensureHelmetProp() {
+    if (this.helmetProp) return this.helmetProp;
+    const root = new THREE.Group();
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0x2b323c, metalness: 0.65, roughness: 0.38 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.165, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.64), shellMat);
+    dome.position.y = -0.02; root.add(dome);
+    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 0.1, 20, 1, true), shellMat);
+    jaw.position.y = -0.03; jaw.material.side = THREE.DoubleSide; root.add(jaw);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.016, 8, 24), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.6, roughness: 0.5 }));
+    rim.rotation.x = Math.PI / 2; rim.position.y = -0.075; root.add(rim);
+    const visorMat = new THREE.MeshBasicMaterial({ color: 0x59e0ff, transparent: true, opacity: 0.92, toneMapped: false });
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.05, 0.035), visorMat);
+    visor.position.set(0, 0.015, 0.135); root.add(visor);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.045), new THREE.MeshStandardMaterial({ color: 0x1a2028, metalness: 0.7, roughness: 0.4 }));
+    brow.position.set(0, 0.06, 0.13); root.add(brow);
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.07, 0.09), new THREE.MeshStandardMaterial({ color: 0x3a434f, metalness: 0.6, roughness: 0.45 }));
+      ear.position.set(s * 0.155, -0.005, 0.01); root.add(ear);
+    }
+    root.visible = false; this.camera.add(root); this.helmetProp = root; return root;
+  }
+  /** Interpolación suave por tramos: claves [q, x, y, z]. */
+  private kf3(q: number, keys: [number, number, number, number][]): THREE.Vector3 {
+    let i = 1; while (i < keys.length - 1 && q > keys[i][0]) i++;
+    const a = keys[i - 1], b = keys[i], k = THREE.MathUtils.smoothstep(q, a[0], b[0]);
+    return new THREE.Vector3(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k);
+  }
+  /** Claves de la mano con la jeringuilla (q = progreso 0..1): sube al cuello, pincha y baja. */
+  private injectHandPose(q: number, side: 1 | -1): { pos: THREE.Vector3; dir: THREE.Vector3; curl: number } {
+    const s = side;
+    const pos = this.kf3(q, [
+      [0, s * 0.27, -0.38, -0.36], [0.34, s * 0.18, 0.1, -0.21], [0.46, s * 0.155, 0.135, -0.19],
+      [0.58, s * 0.115, 0.152, -0.17], [0.8, s * 0.115, 0.152, -0.17], [0.9, s * 0.16, 0.08, -0.22], [1, s * 0.27, -0.38, -0.36],
+    ]);
+    const tremor = (q > 0.58 && q < 0.8) ? 0.003 * Math.sin(q * 190) : 0;
+    pos.x += tremor; pos.y += tremor * 0.7;
+    const dir = new THREE.Vector3(-s * 0.72, 0.58, 0.38).normalize();
+    return { pos, dir, curl: q < 0.9 ? 1.0 : 1.0 - (q - 0.9) * 8 };
+  }
+  /** Claves de la mano con la granada (q = progreso): sacar, anilla, armado alto, lanzamiento y seguimiento. */
+  private nadeHandPose(q: number, side: 1 | -1): { pos: THREE.Vector3; wind: number; release: number } {
+    const s = side;
+    const pos = this.kf3(q, [
+      [0, s * 0.27, -0.38, -0.36], [0.16, s * 0.16, -0.05, -0.33], [0.3, s * 0.15, -0.03, -0.3],
+      [0.52, s * 0.215, 0.125, -0.15], [0.62, s * 0.06, 0.1, -0.46], [0.72, s * 0.02, -0.06, -0.43],
+      [0.86, s * 0.06, -0.21, -0.4], [1, s * 0.27, -0.38, -0.36],
+    ]);
+    return { pos, wind: THREE.MathUtils.smoothstep(q, 0.3, 0.52) * (1 - THREE.MathUtils.smoothstep(q, 0.52, 0.62)), release: THREE.MathUtils.smoothstep(q, 0.58, 0.68) };
+  }
+  /** Coloca y enseña/oculta la jeringuilla, la granada y el casco según el gesto en curso. */
+  private updatePackProps(_dt: number) {
+    // Jeringuilla
+    const ip = this.ensureInjectProp();
+    const inj = this.gesture.kind === "inject" && !this.superPose;
+    ip.root.visible = inj && !this.hidden;
+    if (inj) {
+      const q = this.gesture.progress, side = this.gesture.side, { pos, dir } = this.injectHandPose(q, side);
+      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      ip.root.position.copy(pos).addScaledVector(dir, 0.02);
+      ip.root.quaternion.copy(quat);
+      const dep = THREE.MathUtils.smoothstep(q, 0.58, 0.78);
+      ip.plunger.position.y = -0.1 + 0.055 * dep;
+      ip.liquid.scale.y = 1 - 0.65 * dep;
+    }
+    // Granada
+    const np = this.ensureNadeProp();
+    const thr = this.gesture.kind === "nade" && !this.superPose;
+    const qn = this.gesture.progress;
+    np.visible = thr && qn < 0.65 && !this.hidden;
+    if (np.visible) {
+      const side = this.gesture.side, { pos } = this.nadeHandPose(qn, side);
+      np.position.set(pos.x - 0.015 * side, pos.y + 0.028, pos.z - 0.015);
+      np.rotation.set(0.35 * Math.sin(qn * 9), qn * 4.5, 0.4 * Math.sin(qn * 6));
+    }
+    // Casco: baja desde arriba de la vista hasta tapar la cara y desaparece (ya puesto)
+    const hp = this.ensureHelmetProp();
+    const eq = this.helmetEqT >= 0;
+    const k = eq ? this.helmetEqT / Gun.HELMET_EQ_DUR : 1;
+    hp.visible = eq && k < 0.8 && !this.hidden;
+    if (hp.visible) {
+      const down = THREE.MathUtils.smoothstep(k, 0.12, 0.68);
+      const shake = k > 0.68 ? 0.004 * Math.sin(k * 95) : 0;
+      hp.position.set(shake + 0.015 * Math.sin(k * 5), 0.42 - 0.4 * down, -0.36 + 0.22 * down);
+      hp.rotation.set(-0.32 * (1 - down), 0.18 * (1 - down), 0.1 * (1 - down) + shake * 2);
+      const sc = 1 + 0.22 * down; hp.scale.setScalar(sc);
+    }
+  }
+  /** Manos del gesto de ponerse el casco: suben a los lados, lo empujan y bajan. */
+  private helmetEqHand(base: HandPose | null, side: 1 | -1): HandPose | null {
+    const t = this.helmetEqT; if (t < 0) return base;
+    const k = THREE.MathUtils.clamp(t / Gun.HELMET_EQ_DUR, 0, 1);
+    const up = THREE.MathUtils.smoothstep(k, 0, 0.26), down = THREE.MathUtils.smoothstep(k, 0.72, 0.96);
+    const w = up * (1 - down); if (w <= 0.001) return base;
+    const push = THREE.MathUtils.smoothstep(k, 0.24, 0.68);
+    const pos = new THREE.Vector3(side * 0.165, 0.09 - 0.16 * push, -0.3 + 0.02 * push);
+    const orient = handBasis(new THREE.Vector3(-side * 0.35, -0.75, 0.55), new THREE.Vector3(side * 0.85, 0.25, -0.35));
+    const from = base ?? { pos: new THREE.Vector3(side * 0.24, -0.55, -0.25), orient, curl: { fingers: [0.5, 0.5, 0.5, 0.55], thumb: 0.3 } };
+    const curl: Curl = { fingers: [0.55, 0.7, 0.8, 0.85], thumb: 0.55 };
+    return {
+      pos: from.pos.clone().lerp(pos, w).add(new THREE.Vector3(side * 0.06 * Math.sin(w * Math.PI), -0.02 * Math.sin(w * Math.PI), 0.03 * Math.sin(w * Math.PI))),
+      orient: from.orient.clone().slerp(orient, w),
       curl: { fingers: from.curl.fingers.map((f, i) => f + (curl.fingers[i] - f) * w) as Curl["fingers"], thumb: from.curl.thumb + (curl.thumb - from.curl.thumb) * w },
     };
   }
@@ -547,6 +704,7 @@ export class Gun {
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
+    this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4)); }
     this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(item.spec.type, item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
@@ -1231,7 +1389,7 @@ export class Gun {
       while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.reloadDone++; }
     }
     if (this.reloadT > 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) { it.ammo = s.stats.cargador; if (!this.reloadSnd) this.sfx("cycle"); this.fx?.reloadEnd(); } }
-    if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = 2.6;
+    if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
     if (this.overheatT > 0) { this.overheatT -= dt; if (this.overheatT <= 0) this.heat = 0.3; } else if (!c.fire) this.heat = Math.max(0, this.heat - dt * 0.3);
@@ -1298,7 +1456,7 @@ export class Gun {
     const reloadIn = this.reloadT > 0 && s ? 1 - this.reloadT / this.reloadDur : null;
     this.reloadProg = this.poseOverride?.reload ?? reloadIn ?? 1;
     this.drawIn = this.poseOverride?.draw ?? (this.equipT > 0 ? this.equipT / this.equipDur : 0);
-    this.inspectIn = this.poseOverride?.inspect !== undefined ? this.poseOverride.inspect : this.inspectT > 0 ? 1 - this.inspectT / 2.6 : null;
+    this.inspectIn = this.poseOverride?.inspect !== undefined ? this.poseOverride.inspect : this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null;
     this.keyed = this.keyState();
     const ks = this.keyed;
     const frame = this.anim.p.frame;
@@ -1311,7 +1469,7 @@ export class Gun {
       reload: this.reloadT > 0 && s ? 1 - this.reloadT / this.reloadDur : null,
       draw: this.equipT > 0 ? this.equipT / this.equipDur : 0,
       holster: this.pending ? 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster) : 0,
-      inspect: this.inspectT > 0 ? 1 - this.inspectT / 2.6 : null,
+      inspect: this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null,
       cycle: this.cycleT > 0 ? 1 - this.cycleT / this.cycleDur : null, tactical: this.tacReload, cycleKind: this.spec?.fireMode === "bolt" ? "bolt" : this.spec?.fireMode === "pump" ? "pump" : undefined, cock: this.cockT > 0 ? 1 - this.cockT / 0.42 : null, empty: !!it && it.ammo <= 0,
       keyed: ks ? { reload: ks.action === "reload", inspect: ks.action === "inspect", draw: ks.action === "draw" } : undefined,
       ...this.poseOverride,
@@ -1383,15 +1541,18 @@ export class Gun {
     this.onTrigT = Math.max(0, this.onTrigT - dt);
     if (c.fire) this.onTrigT = 1.2;
     if (this.helmetT >= 0 && (this.helmetT += dt) > Gun.HELMET_DUR) this.helmetT = -1;
+    if (this.helmetEqT >= 0 && (this.helmetEqT += dt) > Gun.HELMET_EQ_DUR) this.helmetEqT = -1;
     // Gesto de equipamiento/granada: solo avanza el tiempo (el daño no lo corta)
     if (this.gestureHold) this.gesture.set(this.gestureHold.kind, this.gestureHold.t);
     else this.gesture.update(dt);
+    this.updatePackProps(dt);
     this.arms.trim = !(fists && !this.model); // (los puños sin muñequera ni ribete de la manga)
     if (this.model) this.updateHands(dt); else if (fists) this.updateFists(dt);
     // Invocación de un súper: las manos siguen la línea de tiempo y el arma baja fuera de la vista
     this.arms.override = this.superPose ? { right: this.superPose.right, left: this.superPose.left } : null;
     if (this.superPose) { this.arms.update({ right: this.v2Clean(this.superPose.right)!, left: this.v2Clean(this.superPose.left), dt }); this.arms.visible = !this.hidden; }
-    this.viewmodel.position.y = this.superPose ? -0.75 * this.superPose.lower : 0;
+    const helmetDrop = this.helmetEqT >= 0 ? Math.max(0, 1 - this.helmetEqT / (Gun.HELMET_EQ_DUR * 0.62)) : 0;
+    this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop;
 
     // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
     const fm = this.flash.material as THREE.MeshBasicMaterial;
@@ -1791,7 +1952,8 @@ export class Gun {
     const right = gk && gc && this.gesture.side === 1 ? this.gestureHand(fr, 1, gc, gk) : fr;
     // (esprint: los hombros acompañan la zancada —traslado lateral corto y bajada en cada pisada— sin abrir los codos)
     const sway = 0.01 * Math.sin(this.fistRun) * sp, bounce = 0.008 * (0.5 + 0.5 * Math.cos(this.fistRun * 2)) * sp;
-    this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(left)), dt, shoulder: new THREE.Vector3(sway, -bounce, -0.06 * ext) });
+    const hL = this.helmetEqHand(this.v2Clean(left), -1), hR = this.helmetEqHand(this.v2Clean(right), 1);
+    this.arms.update({ right: hR!, left: this.helmetLeft(hL), dt, shoulder: new THREE.Vector3(sway, -bounce, -0.06 * ext) });
   }
   /** El cargador vacío cae al suelo (copia del real, con física simple como los casquillos). */
   private dropMag() {
@@ -2765,7 +2927,10 @@ export class Gun {
     const gesturingL = !!(gk && gc && !this.superPose && this.gesture.side !== 1 && this.reloadT <= 0);
     if (gesturingR) right = { ...right, anchored: false };
     if (leftPose) leftPose = { ...leftPose, anchored: (!!leftPose.support || !!leftPose.anchored) && !gesturingL };
-    this.arms.update({ right: this.v2Clean(right)!, left: this.helmetLeft(this.v2Clean(leftPose)), dt, shoulder, ads: k });
+    // Rhino (nota t≈1140): una sola mano en reposo/apuntando/cadera; la izquierda solo entra a recargar o en gestos.
+    const leftOut = this.oneHand && this.reloadT <= 0 && !ph && !gesturingL && !this.keyed?.track.left && this.helmetEqT < 0 ? null : leftPose;
+    const doneR = this.helmetEqHand(this.v2Clean(right), 1);
+    this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt, shoulder, ads: k });
     // (encargo 68) Cierres por falanges: una vez por anclaje y mano, con la mano ya puesta en su marco. El resultado
     // se cachea por arma (solo se recalcula si cambia el anclaje o se sustituye la mano), no cuesta en cada fotograma.
     // (91) Con la mano quieta en su sitio: al sacar el arma aún venía de camino y el pulgar se ajustaba en el aire.
@@ -2815,6 +2980,37 @@ export class Gun {
       const curl: Curl = { fingers: p.curl.fingers.map((f) => f + (1.2 - f) * g) as Curl["fingers"], thumb: p.curl.thumb + (0.85 - p.curl.thumb) * g };
       if (open > 0) curl.fingers = curl.fingers.map((f) => f * (1 - 0.7 * open)) as Curl["fingers"];
       return { ...p, pos, orient, curl, support: false }; // (sin `support`: con él la IK acercaba el hombro a la muñeca y asomaba el corte de la manga)
+    } else if (kind === "nade") {
+      // Granada trabajada: sacar, anilla (giro corto a la altura del pecho), armado alto detrás de la cabeza,
+      // lanzamiento por encima con el brazo extendido, seguimiento hacia abajo y vuelta al costado.
+      const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress;
+      const { pos, wind, release } = this.nadeHandPose(q, side);
+      const qWind = handBasis(new THREE.Vector3(-0.3 * side, 0.8, -0.5), new THREE.Vector3(0.5 * side, 0.05, 0.85));
+      const qRel = handBasis(new THREE.Vector3(-0.15 * side, -0.35, -0.92), new THREE.Vector3(0.12 * side, 0.95, 0.1));
+      const windW = Math.min(1, wind * 1.1 + 0.18 * THREE.MathUtils.smoothstep(q, 0.14, 0.32));
+      const orient = p.orient.clone().slerp(qWind, windW).slerp(qRel, release);
+      const pin = Math.sin(Math.PI * THREE.MathUtils.clamp((q - 0.18) / 0.14, 0, 1));
+      const grip = 1.0 * THREE.MathUtils.smoothstep(q, 0.0, 0.12) * (1 - release);
+      const curl: Curl = {
+        fingers: p.curl.fingers.map((f) => f + (1.25 - f) * grip - 0.9 * release) as Curl["fingers"],
+        thumb: p.curl.thumb + (0.9 - p.curl.thumb) * grip - 0.5 * release + 0.15 * pin,
+      };
+      pos.y += 0.012 * pin;
+      return { ...p, pos, orient, curl, support: false };
+    } else if (kind === "inject") {
+      // Inyector: la mano sube con la jeringuilla al lateral del cuello, pincha y vuelve.
+      const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress;
+      const inj = this.injectHandPose(q, side);
+      const dir = inj.dir;
+      const qAim = handBasis(dir.clone(), new THREE.Vector3(side * 0.8, 0.2, 0.55));
+      const w = THREE.MathUtils.smoothstep(q, 0, 0.28) * (1 - THREE.MathUtils.smoothstep(q, 0.86, 1));
+      const orient = p.orient.clone().slerp(qAim, w);
+      const grip = THREE.MathUtils.clamp(inj.curl, 0.15, 1);
+      const curl: Curl = {
+        fingers: p.curl.fingers.map((f, i) => f + ((i === 0 ? 0.4 : 0.9) - f) * grip) as Curl["fingers"],
+        thumb: p.curl.thumb + (0.75 - p.curl.thumb) * grip,
+      };
+      return { ...p, pos: inj.pos, orient, curl, support: false };
     } else {
       pos.lerp(softBack, out).lerp(softFwd, hit); // (corto y por debajo)
       rot.set(0.3 * out - 0.45 * hit, 0.14 * side * out, 0);

@@ -690,7 +690,8 @@ async function boot() {
     toast(it.spec.customName ? t("ui.renamed", { n: it.spec.customName }) : t("ui.nameRestored", { n: it.spec.name }));
     renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render();
   }
-  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true) });
+  let lastWornHead = inv.worn.head;
+  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { const h = inv.worn.head; if (h != null && h !== lastWornHead) gun.helmetEquip(); lastWornHead = h; applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true) });
   const bench = new WorkshopScreen(inv, gen, view, thumbs, { close: () => { resume(); autosave(); }, changed: onWeaponChanged, rename: (it) => void renameItem(it), toast, askName: (title, value, hint) => dialog.ask(title, value, value, hint) });
   const shop = new ShopScreen(inv, () => shopState, {
     close: () => { resume(); autosave(); }, toast, chime: (l) => lootChime(l), sold: (it) => { gun.forget(it.uid); onWeaponChanged(null); },
@@ -1163,8 +1164,34 @@ async function boot() {
       if (k >= 1) { flyers.splice(flyers.indexOf(fl), 1); scene.remove(fl.obj); fl.done(); }
     }
   }
+  function injectSfx() {
+    try {
+      const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
+        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC(), now = ctx.currentTime;
+      // (golpe seco del émbolo y siseo corto del líquido)
+      const len = Math.floor(ctx.sampleRate * 0.28), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 1.4;
+      const g = ctx.createGain(); g.gain.value = 0.22;
+      src.connect(bp).connect(g).connect(ctx.destination); src.start(now);
+      const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = "triangle"; osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(62, now + 0.08); og.gain.setValueAtTime(0.2, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(og).connect(ctx.destination); osc.start(now); osc.stop(now + 0.1);
+      setTimeout(() => void ctx.close().catch(() => undefined), 500);
+    } catch { /* sin audio: el gesto y el efecto siguen */ }
+  }
+  let stimFxEl: HTMLElement | null = null;
+  function stimFlash() {
+    if (!stimFxEl) { stimFxEl = document.createElement("div"); stimFxEl.id = "stimfx"; document.body.appendChild(stimFxEl); }
+    stimFxEl.classList.remove("on"); void stimFxEl.offsetWidth; stimFxEl.classList.add("on");
+    setTimeout(() => stimFxEl?.classList.remove("on"), 1200);
+  }
   function equipFromGround(ground: Pickup | null, gnade: (typeof nadeDrops)[number] | null, garmor: (typeof armorDrops)[number] | null, ggad: (typeof gadgetDrops)[number] | null) {
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 1.15); }
+    gun.gadgetGesture("soft"); // (la mano libre baja a por la pieza mientras el objeto vuela hacia la mano)
     if (ground) {
       // (fuera de la lista para que no se pueda volver a apuntar; al llegar a la mano se libera como siempre)
       const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1);
@@ -1182,7 +1209,7 @@ async function boot() {
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
       armorDrops.splice(armorDrops.indexOf(garmor), 1);
-      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
+      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
       gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1);
@@ -1192,6 +1219,7 @@ async function boot() {
   /** Recoge el arma del suelo a la que apunta el jugador. */
   function pickUp(p: Pickup) {
     if (!inv.add(p.item)) { toast(t("ui.packFull")); return; }
+    gun.gadgetGesture("soft");
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5); }
     const wasLoot = p.expires != null;
     pickups.remove(p);
@@ -2272,7 +2300,8 @@ async function boot() {
   }
   function pickArmor(n: (typeof armorDrops)[number]) {
     if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
-    inv.armors.push(n.a); if (inv.worn[n.a.slot] == null) { inv.worn[n.a.slot] = n.a.uid; applyPerks(); }
+    gun.gadgetGesture("soft");
+    inv.armors.push(n.a); if (inv.worn[n.a.slot] == null) { inv.worn[n.a.slot] = n.a.uid; if (n.a.slot === "head") gun.helmetEquip(); applyPerks(); }
     toast(t("ar.found", { n: t(`ar.name.${n.a.slot}.${n.a.variant}`), r: t(`rarity.${n.a.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5, 0.8); }
     scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1);
@@ -2302,6 +2331,7 @@ async function boot() {
   }
   function pickNade(n: (typeof nadeDrops)[number]) {
     if (inv.grenades.length >= 8) { toast(t("gr.full")); return; }
+    gun.gadgetGesture("soft");
     inv.grenades.push(n.g); if (inv.grenadeActive < 0) inv.grenadeActive = inv.grenades.length - 1;
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6); }
@@ -2326,9 +2356,11 @@ async function boot() {
     return best;
   }
   function pickGadget(n: (typeof gadgetDrops)[number]) {
+    const k = `gd.${n.g.kind}`;
     if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
+    gun.gadgetGesture("soft");
     inv.gadgets.push(n.g); if (inv.gadgetActive < 0) inv.gadgetActive = inv.gadgets.length - 1;
-    toast(t("gd.found", { n: t(`gd.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
+    toast(t("gd.found", { n: t(k), r: t(`rarity.${n.g.rarity}`) }));
     hallBot.event("newGadget");
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
     scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
@@ -2499,7 +2531,12 @@ async function boot() {
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
         else if (inv.gadget.kind === "hook") { if (hookCd > 0 || player.rope) { /* (recarga: 1,2 s desde que se suelta) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
-        else if (gadgets.use(inv.gadget)) { gpouch.use(); gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail"));
+        else if (gadgets.use(inv.gadget)) {
+          gpouch.use();
+          if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
+          else gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate");
+          raid.campaign?.useGadget();
+        } else toast(t("gd.fail"));
       }
       if (f.grenade) {
         const g = inv.grenade;
@@ -2509,10 +2546,10 @@ async function boot() {
           if (pouch.charges > 0) {
             const d = GADGET_KINDS[g.kind];
             const spec: GadgetSpec = { uid: g.uid, kind: g.kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: d.duration, charges: g.charges, recharge: g.recharge };
-            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("throw"); raid.campaign?.useGrenade(); }
+            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); }
           }
         }
-        else if (pouch.use()) { gun.gadgetGesture("throw"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
+        else if (pouch.use()) { gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
       }
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
