@@ -22,6 +22,10 @@ const PARAMS = [
   ["turn", "Pulgar: girar", 0.1, false],
   ["th0", "Pulgar: doblar base", 0.1, false],
   ["th2", "Pulgar: doblar punta", 0.1, false],
+  ["scale", "Mano: tamaño", 0.05, false],
+  ["knu", "Dedos: cerrar nudillo", 0.08, false],
+  ["mid", "Dedos: cerrar falange media", 0.08, false],
+  ["tip", "Dedos: cerrar punta", 0.08, false],
 ] as const;
 type Key = (typeof PARAMS)[number][0];
 type Deltas = { R: Partial<Record<Key, number>>; L: Partial<Record<Key, number>> };
