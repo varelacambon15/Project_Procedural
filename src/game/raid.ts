@@ -280,8 +280,11 @@ export class Raid {
    */
   startCampaign(run: CampaignRun, seed: number): { pos: THREE.Vector3; yaw: number } {
     const L = run.level, hasBoss = L.objectives.some((o) => o.type === "boss"), kind = L.kind ?? "normal";
+    const layouts = ["linear", "open", "patio", "floors"] as const;
+    const lr = rng((seed ^ 0x5bd1e995) >>> 0);
+    const layout = kind === "tower" || kind === "platform" ? undefined : layouts[Math.floor(lr() * layouts.length)];
     const at = this.start(seed, {
-      rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme,
+      rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme, layout,
       vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign",
     }, (map) => {
       const path = map.rooms.filter((r) => r.kind === "fight" || r.kind === "boss").sort((a, b) => a.i - b.i);

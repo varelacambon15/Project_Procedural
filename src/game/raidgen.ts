@@ -66,7 +66,7 @@ export const RAID_THEMES: RaidTheme[] = [
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
 export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" }
 
 export const CELL = 46;
 export const DOOR_W = 5;
@@ -96,6 +96,16 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   const pick = Math.floor(r() * RAID_THEMES.length), theme = RAID_THEMES.find((x) => x.id === opt.theme) ?? RAID_THEMES[pick];
   // Camino principal: paseo aleatorio por la cuadrícula sin repetir celdas (preferencia por avanzar en +Z)
   let path: [number, number][] = [];
+  const layout = opt.layout ?? "chain";
+  if (layout === "linear") {
+    for (let i = 0; i < total; i++) path.push([0, i]);
+  } else if (layout === "patio") {
+    const ring: [number, number][] = [[0, 0], [1, 0], [1, 1], [1, 2], [0, 2], [-1, 2], [-1, 1], [-1, 0], [-1, -1], [0, -1]];
+    for (let i = 0; i < total; i++) path.push(ring[i % ring.length]);
+  } else if (layout === "open") {
+    const grid: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 2], [1, 2], [1, 3], [0, 3], [0, 4], [1, 4]];
+    path = grid.slice(0, total);
+  } else {
   for (let tries = 0; tries < 200 && path.length < total; tries++) {
     path = [[0, 0]]; const used = new Set(["0,0"]);
     while (path.length < total) {
@@ -107,6 +117,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
       const c: [number, number] = [x + pick[0], z + pick[1]]; path.push(c); used.add(`${c[0]},${c[1]}`);
     }
   }
+  }
   const used = new Set(path.map(([x, z]) => `${x},${z}`));
   const rooms: RaidRoom[] = [], corridors: RaidCorridor[] = [];
   const mk = (cell: [number, number], kind: RoomKind): RaidRoom => {
@@ -116,7 +127,8 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     if (kind === "fight") {
       // (13/12: de vez en cuando una sala de combate pequeña —un cuarto— o una nave enorme, no todo el término medio)
       const x = r();
-      if (x < 0.2) { w = 15 + Math.floor(r() * 5); d = 15 + Math.floor(r() * 5); }
+      if (layout === "linear" || layout === "patio" || layout === "open") { w = Math.max(w, 24 + Math.floor(r() * 10)); d = Math.max(d, 24 + Math.floor(r() * 10)); }
+      else if (x < 0.2) { w = 15 + Math.floor(r() * 5); d = 15 + Math.floor(r() * 5); }
       else if (x < 0.36) { w = Math.max(w, 34 + Math.floor(r() * 7)); d = Math.max(d, 34 + Math.floor(r() * 7)); }
       w = Math.min(w, CELL - 4); d = Math.min(d, CELL - 4);
     }
@@ -128,7 +140,10 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   // Salas laterales de botín (callejones sin salida) colgando de alguna sala de combate; a veces dos de la misma
   // (bifurcación: el ramal se separa en dos muertos) — encargo «no todo el mismo pasillo», 13/12
   const fights = rooms.filter((x) => x.kind === "fight");
+  // (en las formas lineales, de patio y de nave abierta no se cuelgan callejones sin salida: el recorrido es claro)
+  const alleyChance = layout === "chain";
   for (const f of fights) {
+    if (!alleyChance) break;
     const roll = r(), n = roll < 0.1 ? 2 : roll < 0.5 ? 1 : 0;
     for (let k = 0; k < n; k++) {
       const free = DIRS.map(([dx, dz]) => [f.cell[0] + dx, f.cell[1] + dz] as [number, number]).filter(([x, z]) => !used.has(`${x},${z}`));
@@ -210,10 +225,10 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     const bossStyles = theme.styles.filter((s) => s !== "pit");
     room.style = room.kind === "boss" ? (r() < 0.45 ? "pillars" : bossStyles[Math.floor(r() * bossStyles.length)]) : theme.styles[Math.floor(r() * theme.styles.length)];
     // Campaña: torre / recorrido de saltos → todas las salas de combate son de varias alturas.
-    if (opt.vertical && room.kind === "fight") room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
+    if ((opt.vertical || layout === "floors") && room.kind === "fight") room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
     // Salas temáticas nuevas (roomsets.ts): se montan enteras y no pasan por el atrezo genérico.
     // (en campaña vertical mandan las salas de varias alturas: las temáticas se saltan)
-    const themed = !(opt.vertical && room.kind === "fight") ? stylePlan.get(room.i) : undefined;
+    const themed = !((opt.vertical || layout === "floors") && room.kind === "fight") ? stylePlan.get(room.i) : undefined;
     if (themed) {
       room.style = themed; room.shape = "box";
       const built = buildRoomSet(themed, room, doors, rng((seed ^ Math.imul(room.i + 1, 0x9e3779b1)) >>> 0));
