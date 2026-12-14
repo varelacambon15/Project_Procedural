@@ -18,6 +18,9 @@ const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento"]);
 let dummyNum = 0;
 
 export type Element = "fuego" | "electrico" | "explosive" | null;
+/** Corte de la muerte (LISTA 5): por zona y tipo de daño. La cabeza rueda, la explosión parte por las junturas, el
+ *  fuego carboniza y deshace, y la electricidad deja chispas con caída tiesa. */
+export type DeathCut = "head" | "explosion" | "fire" | "shock";
 export type Zone = "head" | "body" | "limb" | "shield";
 /** Capa de protección. Por ahora solo existe "health". */
 export interface Layer { id: "health"; value: number; max: number }
@@ -240,10 +243,20 @@ export class Dummy {
   /** Reacciones visibles: brasas (fuego), chispas azules (eléctrico) y empuje (explosivo). */
   /** Piezas arrancadas (se restauran al reaparecer). */
   private severed: THREE.Object3D[] = [];
+  /** Cortes de la muerte (LISTA 5): piezas soltadas por el tipo de baja y cortes aplazados (el fuego se deshace). */
+  readonly cutLog: string[] = [];
+  private pendingCuts: { t: number; zone: Zone }[] = [];
+  private trail: { obj: THREE.Object3D; t: number; acc: number } | null = null;
+  private charred = false; private emberT = 0;
+  /** Muerte eléctrica: cae tieso (sin doblar las piernas ni pasar a ragdoll). */
+  private stiffDeath = false;
+  private charSaved: { m: THREE.MeshStandardMaterial; color: number; rough: number; emissive: number; ei: number }[] = [];
   /** Vida máxima total (todas las capas). */
   get maxHp() { return this.layers.reduce((a, l) => a + l.max, 0); }
   /** Robot (chatarra y chispas en vez de cubitos de colores). */
   get mech() { return !!this.kind.shape && this.kind.shape !== "humanoid"; }
+  /** ¿Carbonizado? (muerte por fuego; para pruebas). */
+  get burned() { return this.charred; }
   /** Sin ragdoll (se deshizo entero o el corte se llevó el torso): cae con la animación de siempre. */
   noRagdoll = false;
   /** Deshacer los cortes al reaparecer (blancos de práctica). */
@@ -263,15 +276,19 @@ export class Dummy {
    * color. Para impactos de daño muy alto (francotirador, revólver, escopeta…). Con los humanoides de GLB la pieza que
    * se desprende es el nodo del segmento entero (y sus `pieza_*`, como el casco del muñeco).
    */
-  dismember(zone: Zone, at: THREE.Vector3, power = 1) {
+  private dismemberNear(zone: Zone, at: THREE.Vector3, power: number, quiet = false): THREE.Object3D | null {
     const cands = this.hitboxes.filter((m) => m.userData.zone === zone && m.visible);
-    if (!cands.length || this.kind.boss) return;
+    if (!cands.length) return null;
     const wp = new THREE.Vector3();
     const hit = cands.reduce((a, b) => (a.getWorldPosition(wp).distanceTo(at) <= b.getWorldPosition(new THREE.Vector3()).distanceTo(at) ? a : b));
-    this.sever(hit, at, power);
+    return this.sever(hit, at, power, quiet);
+  }
+  dismember(zone: Zone, at: THREE.Vector3, power = 1) {
+    if (this.kind.boss) return;
+    this.dismemberNear(zone, at, power);
   }
   /** Varias piezas a la vez (explosiones, escopeta a quemarropa): las `n` más cercanas a `at`, distintas. */
-  blowApart(at: THREE.Vector3, n: number, power = 1.3) {
+  blowApart(at: THREE.Vector3, n: number, power = 1.3, quiet = false) {
     if (this.kind.boss) return 0;
     const seen = new Set<THREE.Object3D>(), list: { h: THREE.Mesh; d: number }[] = [];
     for (const h of this.hitboxes) {
@@ -281,10 +298,10 @@ export class Dummy {
     }
     list.sort((a, b) => a.d - b.d);
     let k = 0;
-    for (const { h } of list.slice(0, n)) if (h.visible) { this.sever(h, at, power); k++; }
+    for (const { h } of list.slice(0, n)) if (h.visible) { this.sever(h, at, power, quiet); k++; }
     return k;
   }
-  private sever(hit: THREE.Mesh, at: THREE.Vector3, power: number) {
+  private sever(hit: THREE.Mesh, at: THREE.Vector3, power: number, quiet = false): THREE.Object3D | null {
     const zone = hit.userData.zone as Zone, mech = this.mech, floor = this.floorY();
     const piece = this.segOf(hit);
     const color = (hit.userData.debris as number | undefined) ?? ((hit.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex(); // (fundidas: color del traje)
@@ -316,7 +333,105 @@ export class Dummy {
     gore.chunk(chunk, away.multiplyScalar(sp).add(new THREE.Vector3(0, (3 + Math.random() * 2) * Math.min(1.4, power), 0)),
       new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16), floor);
     gore.stump(anchor, color, mech ? 1.6 : 3, mech);
-    gore.burst(c, color, zone === "head" ? 60 : 44, floor, mech, Math.min(1.5, power));
+    // (corte limpio y legible: pocos fragmentos opacos en vez del estallido de píxeles de los gibs)
+    if (quiet) {
+      const n = zone === "head" ? 10 : 7, col = mech ? 0x8a8f96 : color;
+      for (let i = 0; i < n; i++) {
+        const v = away.clone().multiplyScalar(0.7).add(new THREE.Vector3((Math.random() - 0.5) * 0.9, Math.random() * 0.9, (Math.random() - 0.5) * 0.9));
+        gore.bit(c, v, col, { g: !mech, floor, life: 0.4 + Math.random() * 0.35, size: 0.9, stain: !mech && Math.random() < 0.2 });
+      }
+    } else gore.burst(c, color, zone === "head" ? 60 : 44, floor, mech, Math.min(1.5, power));
+    return chunk;
+  }
+  /**
+   * Cortes de la muerte (LISTA 5): lo que se desprende según la zona y el tipo de daño. Se llama una vez, justo
+   * cuando el enemigo acaba de morir. Contundente y legible, sin salpicaduras de pantalla: la cabeza se va y rueda,
+   * la explosión parte por las junturas ya marcadas del modelo, el fuego carboniza y deshace, y la chispa deja el
+   * cuerpo tieso. `cutLog` apunta las piezas soltadas (pruebas e informe).
+   */
+  deathCut(cause: DeathCut, at: THREE.Vector3, power = 1) {
+    // (solo la baja recién ocurrida: no mutilar un cadáver que ya está en el ragdoll por una explosión posterior)
+    if (this.kind.boss || this.gone || this.deadT > 0.4) return;
+    if (cause === "head") {
+      const chunk = this.dismemberNear("head", at, Math.max(0.8, Math.min(1.4, power)), true);
+      if (chunk) { this.cutLog.push("head"); this.trail = { obj: chunk, t: 0.55, acc: 0 }; }
+    } else if (cause === "explosion") {
+      // 2–3 pedazos por las junturas (cabeza y extremidades); el torso se queda y cae con el ragdoll
+      const n = power >= 1.6 ? 3 : 2, k = this.blowApart(at, n, 1.15 + 0.15 * (power - 1), true);
+      for (let i = 0; i < k; i++) this.cutLog.push("piece");
+    } else if (cause === "fire") {
+      // Carbonizado: material oscuro con brasas tenues; luego se deshace por brazos, piernas y cabeza
+      this.char();
+      this.noRagdoll = true;
+      this.pendingCuts = [{ t: 0.4, zone: "limb" }, { t: 0.8, zone: "limb" }, { t: 1.2, zone: "limb" }, { t: 1.6, zone: "head" }];
+    } else if (cause === "shock") {
+      // Chispas y caída tiesa: sin ragdoll (cae rígido, como un tablón) y un chispazo breve en el pecho
+      this.noRagdoll = true; this.stiffDeath = true;
+      const floor = this.floorY(), c = this.center;
+      for (let i = 0; i < 34; i++) {
+        const v = new THREE.Vector3((Math.random() - 0.5) * 3.2, (Math.random() - 0.1) * 2.6, (Math.random() - 0.5) * 3.2);
+        gore.bit(c, v, Math.random() < 0.5 ? 0x9fe0ff : 0xd8f8ff, { glow: true, g: false, floor, life: 0.24 + Math.random() * 0.32, size: 1.7 });
+      }
+      // (y unas chispas opacas que caen: se leen incluso sobre el suelo claro de la sala)
+      for (let i = 0; i < 12; i++) {
+        const v = new THREE.Vector3((Math.random() - 0.5) * 2.6, Math.random() * 2.2, (Math.random() - 0.5) * 2.6);
+        gore.bit(c, v, 0xbfe8ff, { g: true, floor, life: 0.3 + Math.random() * 0.3, size: 1.4 });
+      }
+    }
+  }
+  /** Oscurece el cuerpo como carbón y deja un rescoldo tenue (muerte por fuego). */
+  private char() {
+    if (this.charred) return;
+    this.charred = true;
+    const seen = new Set<THREE.Material>();
+    this.body.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      for (const x of ([] as THREE.Material[]).concat(m.material)) {
+        const mm = x as THREE.MeshStandardMaterial;
+        if (!mm || seen.has(mm) || !("color" in mm)) continue;
+        seen.add(mm);
+        this.charSaved.push({ m: mm, color: mm.color.getHex(), rough: mm.roughness, emissive: mm.emissive ? mm.emissive.getHex() : 0, ei: mm.emissiveIntensity });
+        mm.color.setScalar(0.055);
+        mm.roughness = 1;
+        if (mm.emissive) { mm.emissive.setHex(0x2a0d04); mm.emissiveIntensity = 0.5; }
+      }
+    });
+  }
+  /** Deshace el carbonizado (blancos de práctica que reaparecen). */
+  private unchar() {
+    for (const s of this.charSaved) {
+      s.m.color.setHex(s.color); s.m.roughness = s.rough;
+      if (s.m.emissive) { s.m.emissive.setHex(s.emissive); s.m.emissiveIntensity = s.ei; }
+    }
+    this.charSaved = []; this.charred = false; this.emberT = 0;
+  }
+  /** Avanza los cortes aplazados y el rastro de la cabeza (los llama `update` cada fotograma). */
+  cutTick(dt: number) {
+    for (let i = this.pendingCuts.length - 1; i >= 0; i--) {
+      const p = this.pendingCuts[i]; p.t -= dt;
+      if (p.t > 0) continue;
+      this.pendingCuts.splice(i, 1);
+      if (this.dismemberNear(p.zone, this.center, 0.75, true)) this.cutLog.push(p.zone);
+    }
+    if (this.trail) {
+      const tr = this.trail; tr.t -= dt; tr.acc += dt;
+      if (tr.t > 0) {
+        // (trote discreto: un fragmento opaco cada ~0,08 s en la posición de la pieza que rueda)
+        while (tr.acc >= 0.08) {
+          tr.acc -= 0.08;
+          const p = tr.obj.getWorldPosition(new THREE.Vector3());
+          gore.bit(p, new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.4, (Math.random() - 0.5) * 0.5), 0x3a2a24, { g: true, floor: this.floorY(), life: 1.2, size: 0.8 });
+        }
+      } else this.trail = null;
+    }
+    if (this.charred && !this.gone && !this.alive) {
+      this.emberT += dt;
+      if (this.emberT >= 0.16) {
+        this.emberT = 0;
+        const p = this.group.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 1.2, (Math.random() - 0.5) * 0.4));
+        gore.bit(p, new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.35 + Math.random() * 0.25, (Math.random() - 0.5) * 0.2), Math.random() < 0.5 ? 0xff6a2a : 0xd2401a, { glow: true, g: false, life: 0.45, size: 0.7, floor: this.floorY() });
+      }
+    }
   }
   /**
    * Se deshace entero en píxeles (explosión a bocajarro, súper): todas sus piezas visibles estallan a la vez, sin
@@ -1268,7 +1383,7 @@ export class Dummy {
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
     const color = element ? ELEMENT_COLOR[element] : crit ? "#ffd84a" : "#ffffff";
     this.onDamage(this, dealt, color, crit, at);
-    if (this.health <= 0) this.die();
+    if (this.health <= 0) this.die(element, at);
     return dealt;
   }
 
@@ -1278,10 +1393,18 @@ export class Dummy {
     if (el === "electrico") this.stunT = Math.max(this.stunT, 0.3);
   }
 
-  private die() { for (const m of this.marks) m.removeFromParent(); this.marks = []; this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null; }
+  private die(element: Element = null, at?: THREE.Vector3) {
+    for (const m of this.marks) m.removeFromParent(); this.marks = [];
+    this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
+    // Muerte por el propio daño: el fuego carboniza y deshace; la chispa deja chispas y caída tiesa (la cabeza y la
+    // explosión las decide quien golpea, que conoce la zona y el arma).
+    if (element === "fuego") this.deathCut("fire", at ?? this.center);
+    else if (element === "electrico") this.deathCut("shock", at ?? this.center);
+  }
 
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
+    this.cutTick(dt);
     // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
     if (this.stasisB && this.alive) {
       const landed = stasisTick(this.stasisB, dt, this.flyY ? this.flyY : 0);
@@ -1436,14 +1559,14 @@ export class Dummy {
       const k = Math.min(1, this.deadT / (heavy ? 0.85 : 0.62)), fall = k < 0.85 ? Math.pow(k / 0.85, 1.8) : 1 - Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.06;
       this.deathTilt = 0.01 + fall * (topples ? (heavy ? 1.48 : 1.42) : 0.5);
       this.deathOff.addScaledVector(this.deathV, dt); this.deathV.multiplyScalar(Math.max(0, 1 - 4 * dt));
-      this.legs.forEach((l) => (l.rotation.x = -Math.min(0.9, k * 1.6) * 0.6));
+      if (!this.stiffDeath) this.legs.forEach((l) => (l.rotation.x = -Math.min(0.9, k * 1.6) * 0.6));
     }
     const dt2 = this.deathTilt > 0.02 ? this.deathTilt : 0;
     if (!this.ragdolled) { this.body.rotation.x = this.flinch.x + dt2 * this.deathDir.y + (this.alive ? this.pose.lean : 0); this.body.rotation.z = this.flinch.y + limp * 0.08 * this.limpSide - dt2 * this.deathDir.x + (this.alive ? this.pose.roll : 0); }
     this.hitGlow = Math.max(0, this.hitGlow - dt * 9);
     // Lerp del brillo de impacto: normal 0.125 y crítico 0.25 (antes del suavizado, 0.55); con «Reducir destellos», la mitad
     const glowK = this.hitGlow * (settings.reduceFlash ? 0.25 : 0.5);
-    for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m)) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
+    for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m) || this.charred) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
     if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip : 0) + this.bobY, this.pushOff.z + this.deathOff.z);
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
     const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
@@ -1459,7 +1582,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; }
+      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }

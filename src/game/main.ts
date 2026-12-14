@@ -407,14 +407,16 @@ async function boot() {
       if (wasAlive && !d.alive) hitstop = Math.max(hitstop, d.kind.boss ? 0.12 : 0.05); else if (crit) hitstop = Math.max(hitstop, 0.025);
       // Parón al recibir: el enemigo frena un instante (más en la cabeza y con críticos); los jefes, casi nada
       if (d.alive && dealt > 0) { const k = d.kind.boss ? 0.15 : 1; d.slow((0.12 + (crit ? 0.1 : 0) + (zone === "head" ? 0.08 : 0)) * k, zone === "head" || crit ? 0.15 : 0.45); }
-      // Desmembramiento pixelado con impactos muy fuertes en cabeza o extremidades (francotirador, revólver, escopeta…),
-      // solo con el golpe que lo mata (antes podía quitarle la cabeza y seguir vivo)
-      if (!d.alive && (zone === "head" || zone === "limb") && settings.impactFx && (dmg >= 120 || (zone === "head" && crit && dmg >= 80) || (gun.spec?.type === "shotgun" && dmg * 8 >= 150 && point.distanceTo(camera.position) < 7))) {
-        // Desmembramiento: que se note (pausa más larga, sacudida y crujido grave)
-        // (escopeta a quemarropa: dos piezas a la vez)
-        const close = gun.spec?.type === "shotgun" && point.distanceTo(camera.position) < 3.5;
-        if (close) d.blowApart(point, 2, 1.5); else d.dismember(zone, point, dmg >= 200 ? 1.4 : 1.15);
-        punchKill(d, close ? 1.2 : 1);
+      // Cortes de la muerte (LISTA 5): un tiro en la cabeza siempre la separa y la hace rodar; los impactos muy
+      // fuertes en extremidades siguen arrancando la pieza (francotirador, revólver, escopeta a quemarropa).
+      if (!d.alive && settings.impactFx && (zone === "head" || zone === "limb")) {
+        // (el fuego y la electricidad mandan: su muerte ya trae su propio corte, sin sumar la decapitación)
+        if (zone === "head" && element !== "fuego" && element !== "electrico") { d.deathCut("head", point, dmg >= 200 ? 1.3 : 1); punchKill(d, 1); }
+        else if (element !== "fuego" && element !== "electrico" && (dmg >= 120 || (gun.spec?.type === "shotgun" && dmg * 8 >= 150 && point.distanceTo(camera.position) < 7))) {
+          const close = gun.spec?.type === "shotgun" && point.distanceTo(camera.position) < 3.5;
+          if (close) d.blowApart(point, 2, 1.5); else d.dismember(zone, point, dmg >= 200 ? 1.4 : 1.15);
+          punchKill(d, close ? 1.2 : 1);
+        }
       }
       const now = performance.now() / 1000;
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
