@@ -1586,7 +1586,12 @@ async function boot() {
       toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
     },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
-    onChest: (at) => { if (Math.random() < MODULE_CHANCE.raidChest) grantModule(); for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0))); toast(t("rd.chest")); },
+    onChest: (at) => {
+      if (Math.random() < MODULE_CHANCE.raidChest) grantModule();
+      for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true);
+      { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); }
+      toast(t("rd.chest"));
+    },
     onWin: () => {
       if (raid.campaign) { campaignWin(); return; }
       if (hack.active) { hackSectorDone(); return; }
@@ -2354,9 +2359,10 @@ async function boot() {
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
     scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
   }
-  function dropLoot(source: LootSource, at: THREE.Vector3) {
+  function dropLoot(source: LootSource, at: THREE.Vector3, force = false) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
-    const dropped = loot.kill(source, gameTime, onGround);
+    // (force: los cofres de suministro nunca salen vacíos; se salta el tope y la probabilidad del director de botín)
+    const dropped = force ? loot.rarity(source) : loot.kill(source, gameTime, onGround);
     if (!dropped) return;
     // +1 rareza en el 25 % del botín solo en zonas de tensión (épica → legendaria sube la probabilidad de legendaria)
     const rarity = tensionLootRarity(dropped, Math.random(), tensionModeNow());

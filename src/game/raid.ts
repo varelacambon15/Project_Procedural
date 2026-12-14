@@ -1155,9 +1155,48 @@ export class Raid {
   /** Cofre de una sala de botín: se abre al pasar cerca. */
   private chest(at: THREE.Vector3, accent: number) {
     const c = new THREE.Group(); c.position.copy(at); c.position.y = Math.max(at.y, this.floorAt(at.x, at.z));
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.5, roughness: 0.5 })); body.position.y = 0.35; c.add(body);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.16, 0.85), new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.5, roughness: 0.5 })); lid.position.y = 0.78; lid.name = "lid"; c.add(lid);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.04, 0.86), new THREE.MeshBasicMaterial({ color: accent })); glow.position.y = 0.7; c.add(glow);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3d4650, metalness: 0.65, roughness: 0.42 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1a2027, metalness: 0.72, roughness: 0.35 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.0, roughness: 0.4 });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.9, metalness: 0.1 });
+    const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent: THREE.Object3D = c) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.receiveShadow = true; parent.add(b); return b;
+    };
+    // Base, caja hueca (fondo + cuatro paredes) y forro interior oscuro
+    add(1.48, 0.1, 0.92, 0, 0.05, 0, trimMat);
+    add(1.32, 0.08, 0.78, 0, 0.1, 0, bodyMat);
+    add(1.36, 0.46, 0.07, 0, 0.36, 0.365, bodyMat);
+    add(1.36, 0.46, 0.07, 0, 0.36, -0.365, bodyMat);
+    add(0.07, 0.46, 0.76, -0.645, 0.36, 0, bodyMat);
+    add(0.07, 0.46, 0.76, 0.645, 0.36, 0, bodyMat);
+    add(1.2, 0.03, 0.66, 0, 0.155, 0, innerMat);
+    // Herrajes en las cuatro esquinas: cantoneras, remaches y asas laterales
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      add(0.12, 0.56, 0.12, sx * 0.67, 0.35, sz * 0.395, trimMat);
+      add(0.15, 0.05, 0.15, sx * 0.67, 0.62, sz * 0.395, trimMat);
+      add(0.04, 0.04, 0.04, sx * 0.67, 0.42, sz * 0.465, accentMat);
+    }
+    for (const sx of [-1, 1]) add(0.06, 0.07, 0.42, sx * 0.7, 0.42, 0, trimMat);
+    // Panel frontal con rótulo, cerradura y piloto de estado
+    add(0.56, 0.22, 0.025, 0, 0.36, 0.41, trimMat);
+    add(0.4, 0.08, 0.028, 0, 0.36, 0.425, accentMat);
+    add(0.16, 0.1, 0.06, 0, 0.54, 0.41, trimMat);
+    const lamp = add(0.1, 0.1, 0.04, 0.52, 0.2, 0.405, accentMat); lamp.name = "lamp";
+    // Contenido visible dentro: banda luminosa en el fondo y tres piezas de botín
+    add(1.18, 0.015, 0.64, 0, 0.172, 0, accentMat);
+    for (const [ix, iz] of [[-0.32, 0.02], [0, -0.06], [0.32, 0.04]] as const) {
+      const it = add(0.2, 0.16, 0.2, ix, 0.25, iz, accentMat); it.rotation.y = ix * 1.4;
+      add(0.24, 0.04, 0.24, ix, 0.185, iz, trimMat);
+    }
+    // Tapa abatible: bisagra detrás (pivote), chapa con nervios, cantoneras, asa y barra de luz de estado
+    const pivot = new THREE.Group(); pivot.name = "lid"; pivot.position.set(0, 0.6, -0.42); c.add(pivot);
+    add(1.44, 0.12, 0.86, 0, 0.07, 0.42, bodyMat, pivot);
+    add(1.46, 0.05, 0.1, 0, 0.12, 0.05, trimMat, pivot);
+    for (const rx of [-0.42, 0, 0.42]) add(0.14, 0.05, 0.68, rx, 0.155, 0.42, trimMat, pivot);
+    for (const sx of [-1, 1]) for (const zz of [0.06, 0.78]) add(0.17, 0.09, 0.14, sx * 0.67, 0.11, zz, trimMat, pivot);
+    add(0.46, 0.06, 0.1, 0, 0.2, 0.78, trimMat, pivot);
+    const status = add(0.9, 0.06, 0.05, 0, 0.08, 0.86, accentMat, pivot); status.name = "status";
+    c.userData.accent = accent;
     this.group.add(c); return c;
   }
 
@@ -1175,9 +1214,20 @@ export class Raid {
     const here = this.roomAt(player);
     if (here) this.current = here;
     const st = this.current;
-    // Cofres: se abren al acercarse
-    for (const s of this.states) if (s.chest && !s.chest.userData.open && s.chest.position.distanceTo(player) < 2.2) {
-      s.chest.userData.open = true; s.chest.getObjectByName("lid")!.rotation.x = -1.2; s.chest.getObjectByName("lid")!.position.z = -0.3; this.hooks.onChest(s.chest.position.clone().setY(1));
+    // Cofres: se abren al acercarse (la tapa gira con muelle y el piloto late mientras está cerrado)
+    for (const s of this.states) {
+      const c = s.chest; if (!c) continue;
+      const lamp = c.getObjectByName("lamp") as THREE.Mesh | undefined;
+      if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
+      if (!c.userData.open && c.position.distanceTo(player) < 2.2) {
+        c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
+        this.hooks.onChest(c.position.clone().setY(1));
+      }
+      if (c.userData.open && (c.userData.openT ?? 1) < 1) {
+        c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
+        const k = 1 - Math.pow(1 - c.userData.openT, 3);
+        const lid = c.getObjectByName("lid"); if (lid) lid.rotation.x = -1.8 * k;
+      }
     }
     if (this.campaign) this.campaignWorld(dt, player);
     if (!this.populated && !this.holdBegin) this.populate(player);
