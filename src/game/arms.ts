@@ -778,6 +778,8 @@ export class Arms {
   get rightHand() { return this.right.hand; }
   /** Mano izquierda (ajuste del cierre de la mano de apoyo a lo que agarra). */
   get leftHand() { return this.left.hand; }
+  /** Copia del eje del antebrazo resuelto (solo brazos v2). */
+  foreAxis(side: 1 | -1): THREE.Vector3 | null { const a = side > 0 ? this.right : this.left; return "foreAxis" in a ? a.foreAxis.clone() : null; }
 }
 
 // ============================ V2 (encargo 67): brazos con esqueleto + IK real ============================
@@ -1287,6 +1289,8 @@ class ArmV2 {
     this.hand = new HandV2(this.scene, this.b, side);
   }
   dispose() { this.scene.parent?.remove(this.scene); }
+  /** Eje del antebrazo (codo -> muneca) del ultimo fotograma resuelto. */
+  readonly foreAxis = new THREE.Vector3();
   set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, ads = 0) {
     const k = this.first ? 1 : Math.min(1, dt * 16);
     const kw = this.first ? 1 : Math.min(1, dt * 12);
@@ -1322,6 +1326,7 @@ class ArmV2 {
     else s = blendArmV2(
       solveArmV2(shoulder, this.side, { ...pose, anchored: false }, pole, ads, this.handRestQ),
       solveArmV2Anchored(shoulder, this.side, pose, pole, ads, this.handRestQ), this.anchorBlend);
+    this.foreAxis.copy(s.wrist).sub(s.elbow).normalize();
     // Muñeca dentro de sus límites; el giro de la mano sobre el eje del antebrazo se reparte 50/50 con `fore_twist`
     const half = new THREE.Quaternion().setFromAxisAngle(Y, s.ang.twist / 2);
     const twistWorld = s.W_f.clone().multiply(this.twistRestQ).multiply(half);
