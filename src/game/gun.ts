@@ -1,6 +1,7 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
 import { tuneFist } from "./fistTuner";
+import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
@@ -462,6 +463,7 @@ export class Gun {
   /** El GLB se pide una sola vez cuando hace falta. */
   private bootRequested = false;
   private punchT = 0; private punchDur = 0.34; private punchSide: 1 | -1 = -1; private punchHeavy = false; private punchDone = false;
+  private fistCombo = new FistCombo(); private punchStep: FistStep = 1;
   private fistCd = 0; private fistTime = 0; private fistRun = 0;
   private reloadPhase: Phase | null = null;
   private sprayIndex = 0; private sprayT = 0;
@@ -731,6 +733,14 @@ export class Gun {
   }
   private airWhoosh(k: number) {
     try { const a = audio(), t0 = a.currentTime; this.noise(a, 0.16 + 0.06 * k, 2.2, "bandpass", 380 + Math.random() * 120, 0.16 * k, t0, 0.9 + Math.random() * 0.1); this.noise(a, 0.1, 3, "lowpass", 250, 0.1 * k, t0 + 0.02); } catch { /* sin audio */ }
+  }
+  /** Capa procedural del impacto de puño: distinta por golpe (graves y chasquido) y más fuerte en el remate. */
+  private punchThump(step: number) {
+    try {
+      const a = audio(), t0 = a.currentTime, heavy = step === 3;
+      this.noise(a, heavy ? 0.18 : 0.1, heavy ? 2.6 : 3.4, "lowpass", heavy ? 105 : step === 2 ? 150 : 180, heavy ? 0.24 : 0.12, t0);
+      this.noise(a, 0.04, 4.5, "bandpass", heavy ? 620 : step === 2 ? 900 : 780, heavy ? 0.1 : 0.05, t0, 1);
+    } catch { /* sin audio */ }
   }
   private noise(a: AudioContext, len: number, decay: number, filter: BiquadFilterType, freq: number, gain: number, when: number, rate = 1, dest: AudioNode = out()) {
     const buf = a.createBuffer(1, Math.max(1, Math.floor(a.sampleRate * len)), a.sampleRate), d = buf.getChannelData(0);
@@ -1604,17 +1614,22 @@ export class Gun {
   }
 
   /**
-   * Puños: golpes alternos (izquierda, derecha) con un pequeño "imán" que acerca al jugador al blanco si está a pocos
-   * metros, como el cuerpo a cuerpo de los shooters rápidos; al esprintar, golpe fuerte con más alcance y empuje.
+   * Puños: combo de tres golpes (izquierda, derecha y remate) con un pequeño "imán" que acerca al jugador al blanco
+   * si está a pocos metros, como el cuerpo a cuerpo de los shooters rápidos; al esprintar se va directo al remate.
    */
   private fistsInput(dt: number, c: Control) {
     this.fistCd -= dt;
-    if (this.punchT > 0) { this.punchT += dt; if (this.punchT >= this.punchDur) this.punchT = 0; }
+    if (this.punchT > 0) {
+      this.punchT += dt;
+      if (this.punchT >= this.punchDur) { this.punchT = 0; this.fistCombo.openWindow(); } // ventana de 0,5 s
+    } else this.fistCombo.update(dt);
     const pressed = c.fire && !this.triggerHeld;
     if (pressed && this.fistCd <= 0 && this.equipT <= 0) {
-      this.punchHeavy = c.sprinting; this.punchSide = this.punchHeavy ? 1 : (-this.punchSide as 1 | -1);
+      this.punchStep = this.fistCombo.press(c.sprinting);
+      this.punchHeavy = this.punchStep === 3;
+      this.punchSide = this.punchStep === 1 ? -1 : 1;
       this.punchDur = this.punchHeavy ? 0.5 : 0.34; this.punchT = 1e-4; this.punchDone = false;
-      this.fistCd = this.punchHeavy ? 0.75 : 0.36;
+      this.fistCd = this.punchHeavy ? 0.6 : 0.36;
       this.hooks.onShot?.(true);
       // Imán: si hay un blanco delante a menos de 4 m, embestida corta hacia él
       const eye = this.camera.getWorldPosition(new THREE.Vector3());
@@ -1712,31 +1727,32 @@ export class Gun {
   }
   private punchResolve() {
     const eye = this.camera.getWorldPosition(new THREE.Vector3()), q = this.camera.getWorldQuaternion(new THREE.Quaternion());
-    this.meleeProp(eye, q, this.punchHeavy ? 2.6 : 2.2);
+    const step = this.punchStep, heavy = step === 3;
+    this.meleeProp(eye, q, heavy ? 2.6 : 2.2);
     const targets = this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes);
-    const reach = this.punchHeavy ? 2.6 : 2.2;
+    const reach = heavy ? 2.6 : 2.2;
     for (const [ox, oy] of [[0, 0], [0.08, 0], [-0.08, 0], [0, 0.08], [0, -0.08]]) {
       const dir = new THREE.Vector3(ox, oy, -1).normalize().applyQuaternion(q);
       this.ray.set(eye, dir); this.ray.far = reach;
       const hit = this.ray.intersectObjects(targets, false)[0]; if (!hit) continue;
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, crit = zone === "head";
       // Cuerpo a cuerpo de emergencia (como en los shooters rápidos): no compite con un arma
-      const dmg = (this.punchHeavy ? 40 : 20) * (crit ? 1.25 : 1);
+      const dmg = fistDamage(20, step) * (crit ? 1.25 : 1);
       const alive = d.alive;
       this.hooks.onHit(d, zone, hit.point, dmg, null, crit, true);
-      d.push(dir.clone().setY(0).normalize(), this.punchHeavy ? 1.4 : 0.5);
-      this.spark(hit.point, dir.clone().negate(), this.punchHeavy ? 10 : 5, crit ? 0xffe08a : 0xcff6f8);
+      d.push(dir.clone().setY(0).normalize(), fistPush(step));
       if (crit) this.critmarker = 0.15; else this.hitmarker = 0.12;
-      // (puñetazo: golpe sordo, no el de cuchillo; el fuerte, más grave)
-      // (tarea 7: puñetazos del pack: gancho de su lado, uppercut el fuerte, y el golpe en carne)
-      this.playFx(this.punchHeavy ? "punos_uppercut" : this.punchSide > 0 ? "punos_gancho_der" : "punos_gancho_izq", this.punchHeavy ? 0.6 : 0.5);
-      this.playFx("punos_golpe_carne", this.punchHeavy ? 0.5 : 0.4);
+      // (sin destellos: solo hitmarker; sonido distinto por golpe y el remate más fuerte y grave)
+      this.playFx(step === 1 ? "punos_gancho_izq" : step === 2 ? "punos_gancho_der" : "punos_uppercut", heavy ? 0.72 : 0.5, step === 2 ? 1.04 : heavy ? 0.95 : 1);
+      this.playFx("punos_golpe_carne", heavy ? 0.55 : 0.4);
+      this.punchThump(step);
       if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(zone === "head" ? "head" : "body");
-      this.recoil += this.punchHeavy ? 0.03 : 0.014; this.recoilYaw += (Math.random() - 0.5) * 0.01; // sacudida de impacto
+      // sacudida de impacto; el remate da un golpe de cámara corto y seco
+      this.recoil += heavy ? 0.055 : 0.014; this.recoilYaw += (Math.random() - 0.5) * (heavy ? 0.028 : 0.01);
       return;
     }
-    this.airWhoosh(this.punchHeavy ? 1 : 0.75); // golpe al aire: barrido de aire (no el filo de un cuchillo)
-    this.playFx("punos_golpe", 0.25, 1.1);
+    this.airWhoosh(heavy ? 1 : 0.75); // golpe al aire: barrido de aire (no el filo de un cuchillo)
+    this.playFx("punos_golpe", heavy ? 0.4 : 0.25, heavy ? 0.95 : 1.1);
   }
   /** Pose de los puños en guardia (espacio de la cámara) y animación del golpe, del esprint y de sacarlos. */
   private updateFists(dt: number) {
