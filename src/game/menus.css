@@ -526,16 +526,26 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .tile.skill.locked { opacity: .55; } .tile.skill.locked .glyph { filter: grayscale(1); } .card .note.warn { color: #ffb070; }
 .dev-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* Pestaña Armadura: silueta holográfica con las ranuras apiladas al lado */
-.armor-rig { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 10px; }
+/* Pestaña Armadura: figura holográfica con las ranuras apiladas al lado. Cada pieza usa su color de rareza
+   (--c) y su variante cambia la forma; las piezas vacías quedan en cian tenue. */
+.armor-rig { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 10px; }
 .armor-slots { display: grid; gap: 8px; }
-.holo { width: 100%; height: 300px; filter: drop-shadow(0 0 6px rgba(95, 224, 255, .6)); }
-.holo .hb > * { fill: color-mix(in srgb, var(--f, transparent) 45%, rgba(95, 224, 255, .08)); stroke: #5fe0ff; stroke-width: 1.5; }
-.holo .hb .arm { fill: rgba(95, 224, 255, .08); }
-.holo .scan { stroke: rgba(191, 248, 255, .8); stroke-width: 1; animation: holoscan 2.6s linear infinite; }
-@keyframes holoscan { from { transform: translateY(0); } to { transform: translateY(232px); } }
-@media (max-width: 760px) { .armor-rig { grid-template-columns: 110px minmax(0, 1fr); } .holo { height: 200px; } }
-.holo .hb .vis { fill: rgba(191, 248, 255, .55); stroke: none; } .holo .hb .line { fill: none; stroke-width: 1; opacity: .6; }
+.holo { width: 100%; height: 320px; filter: drop-shadow(0 0 6px rgba(95, 224, 255, .55)); }
+.holo .hb .pc { fill: color-mix(in srgb, var(--c, #5fe0ff) 42%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 75%, #bff8ff); stroke-width: 1.6; }
+.holo .hb .plate { fill: color-mix(in srgb, var(--c, #5fe0ff) 58%, rgba(95, 224, 255, .12)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 85%, #bff8ff); stroke-width: 1.3; }
+.holo .hb .pauldron { fill: color-mix(in srgb, var(--c, #5fe0ff) 52%, rgba(95, 224, 255, .1)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 80%, #bff8ff); stroke-width: 1.4; }
+.holo .hb .arm, .holo .hb .neck { fill: rgba(95, 224, 255, .08); stroke: rgba(95, 224, 255, .8); stroke-width: 1.4; }
+.holo .hb .boot { fill: color-mix(in srgb, var(--c, #5fe0ff) 32%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 70%, #bff8ff); stroke-width: 1.4; }
+.holo .hb .det { fill: rgba(191, 248, 255, .18); stroke: rgba(191, 248, 255, .7); stroke-width: 1; }
+.holo .hb .line { fill: none; stroke: rgba(191, 248, 255, .5); stroke-width: 1; }
+.holo .hb .vis { fill: color-mix(in srgb, var(--c, #5fe0ff) 25%, rgba(191, 248, 255, .6)); stroke: none; }
+.holo .hb [data-rarity="epica"], .holo .hb [data-rarity="legendaria"] { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 70%, transparent)); }
+.holo .hb [data-rarity="legendaria"] .pc, .holo .hb [data-rarity="legendaria"] .plate { filter: brightness(1.15); }
+.holo .holo-grid line { stroke: rgba(95, 224, 255, .12); stroke-width: 1; stroke-dasharray: 3 5; }
+.holo .holo-grid circle { fill: none; stroke: rgba(95, 224, 255, .12); stroke-width: 1; stroke-dasharray: 4 6; }
+.holo .scan { stroke: rgba(191, 248, 255, .8); stroke-width: 1; animation: holoscan 3.2s linear infinite; }
+@keyframes holoscan { from { transform: translateY(0); } to { transform: translateY(300px); } }
+@media (max-width: 760px) { .armor-rig { grid-template-columns: 120px minmax(0, 1fr); } .holo { height: 210px; } }
 /* Modo Hack: nodos de la red */
 .hknodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 10px 0; }
 .hknode { display: flex; flex-direction: column; gap: 4px; padding: 14px; text-align: left; border-left: 3px solid #3fd0d8; }
