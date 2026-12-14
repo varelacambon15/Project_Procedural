@@ -309,7 +309,7 @@ export class Waves {
     const t0 = performance.now();
     const pl = this.decoy?.() ?? this.player();
     const ranged = (data.ranged as Record<string, { range: number }>);
-    const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0 })), { x: pl.x, z: pl.z }, () => this.covers());
+    const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))) })), { x: pl.x, z: pl.z }, () => this.covers());
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
       d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null;
