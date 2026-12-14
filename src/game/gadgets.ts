@@ -2,7 +2,7 @@
 // pero en su propia sección. Datos y generación puros (sin DOM ni three); el efecto en juego está en gadgetfx.ts.
 import { GADGET_GRENADE_KINDS } from "./grenades";
 
-export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono";
+export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress";
 export type GadgetRarity = "comun" | "poco" | "rara" | "epica" | "legendaria";
 export interface GadgetSpec {
   uid: number; kind: GadgetKind; rarity: GadgetRarity; seed: number;
@@ -34,6 +34,13 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   thrust: { power: 9, duration: 0, radius: 0, charges: 2, recharge: 6, color: 0x9fe8ff },       // propulsor: impulso hacia donde te mueves
   teleport: { power: 0, duration: 10, radius: 0, charges: 1, recharge: 14, color: 0xa070ff },   // teleportador: lanza la baliza y vuelve a pulsar para ir
   chrono: { power: 0.3, duration: 4, radius: 0, charges: 1, recharge: 34, color: 0x80c0ff },   // inyección temporal: todo menos tú a cámara lenta
+  // Nuevas (lista 19).
+  drone: { power: 22, duration: 12, radius: 18, charges: 1, recharge: 24, color: 0x7fe0a0 },     // dron centinela: vuela y dispara solo
+  healgen: { power: 0.06, duration: 8, radius: 3, charges: 1, recharge: 26, color: 0x7aff6a },   // generador de vida: cura por segundo cerca
+  dampener: { power: 0.5, duration: 6, radius: 2.5, charges: 1, recharge: 20, color: 0x88b8ff }, // amortiguador: reduce el daño recibido un rato
+  hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
+  barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
+  suppress: { power: 18, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: dispara y frena al objetivo
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
 // y su duración al lanzarlos desde GADGET_KIND_LIST no intervienen: el equipamiento generable son los otros 15.
@@ -61,9 +68,37 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
   const d = GADGET_KINDS[k], q = GADGET_RARITY[ra], v = () => 0.94 + r() * 0.12;
   return {
     uid: uid++, kind: k, rarity: ra, seed,
-    power: k === "dome" || k === "slowfield" || k === "inject" || k === "ammo" || k === "chrono" ? d.power : Math.round(d.power * q.mult * v()),
+    power: k === "dome" || k === "slowfield" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" ? d.power : Math.round(d.power * q.mult * v()),
     duration: +(d.duration * q.dur * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
     charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
 export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
+
+/**
+ * Efecto de cada equipamiento nuevo (lógica pura, con test). Todo se resuelve con las mismas piezas que ya existen
+ * en gadgetfx: torreta que dispara sola, curación por proximidad, reducción de daño, gancho y muro desplegable.
+ * - `turretLike`: dispara sola al enemigo más cercano (dron y torreta de supresión).
+ * - `suppress`: además ralentiza al objetivo (torreta de supresión).
+ * - `heal`: cura por segundo al jugador que esté dentro del radio.
+ * - `guard`: reduce el daño recibido mientras dura (amortiguador).
+ * - `hook`: enganche como el gancho normal, con sus cargas.
+ * - `barrier`: muro desplegable delante (igual que el escudo, con más vida).
+ */
+export type GadgetEffect =
+  | { type: "turret"; suppress: boolean }
+  | { type: "heal"; perSec: number }
+  | { type: "guard"; reduction: number }
+  | { type: "hook" }
+  | { type: "barrier" };
+export function gadgetEffect(kind: GadgetKind): GadgetEffect | null {
+  switch (kind) {
+    case "drone": return { type: "turret", suppress: false };
+    case "suppress": return { type: "turret", suppress: true };
+    case "healgen": return { type: "heal", perSec: GADGET_KINDS.healgen.power };
+    case "dampener": return { type: "guard", reduction: GADGET_KINDS.dampener.power };
+    case "hook2": return { type: "hook" };
+    case "barrier": return { type: "barrier" };
+    default: return null;
+  }
+}

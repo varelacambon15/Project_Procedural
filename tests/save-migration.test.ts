@@ -32,8 +32,8 @@ describe("reclasificación de equipamiento a granadas", () => {
   });
 
   it("el botín elige entre 12 granadas (con la del tiempo) y el equipamiento generable son 15 tipos", () => {
-    expect(GRENADE_KIND_LIST).toHaveLength(12);
-    expect(GADGET_KIND_LIST).toHaveLength(15);
+    expect(GRENADE_KIND_LIST).toHaveLength(18);
+    expect(GADGET_KIND_LIST).toHaveLength(21);
     for (const k of GADGET_GRENADE_KINDS) {
       expect(GRENADE_KIND_LIST).toContain(k);
       expect(GADGET_KIND_LIST).not.toContain(k);

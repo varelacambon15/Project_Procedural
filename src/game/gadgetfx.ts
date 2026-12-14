@@ -24,6 +24,8 @@ export interface GadgetHooks {
   /** Inyección temporal: todo menos tú va a `k` de velocidad durante `sec` s. */ slowTime(sec: number, k: number): void;
   /** Dirección en la que se mueve el jugador (propulsor); null si está quieto. */ moveDir(): THREE.Vector3 | null;
   teleport(p: THREE.Vector3): void;
+  /** Cura al jugador (generador de vida). */
+  heal?(amount: number): void;
   sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit"): void;
 }
 interface Live { kind: GadgetSpec["kind"]; g: GadgetSpec; root: THREE.Object3D; t: number; cd: number; dep: number; pos: THREE.Vector3; box?: THREE.Box3; vel?: THREE.Vector3 }
@@ -44,7 +46,7 @@ export function hookRay(eye: THREE.Vector3, dir: THREE.Vector3, range: number, o
   }
   return null;
 }
-const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb"];
+const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb", "drone", "healgen", "dampener", "hook2", "barrier", "suppress"];
 
 export class GadgetFx {
   private live: Live[] = [];
@@ -87,7 +89,15 @@ export class GadgetFx {
   }
 
   /** Reducción del daño que recibe el jugador (cúpula): 1 = ninguna. */
-  guardAt(p: THREE.Vector3) { let k = 1; for (const l of this.live) if (l.kind === "dome" && l.pos.distanceTo(p) < l.g.radius) k = Math.min(k, 1 - l.g.power); return k; }
+  guardAt(p: THREE.Vector3) {
+    let k = 1;
+    for (const l of this.live) {
+      if (l.kind === "dome" && l.pos.distanceTo(p) < l.g.radius) k = Math.min(k, 1 - l.g.power);
+      // Amortiguador: reduce el daño mientras dura (se coloca a tus pies)
+      if (l.kind === "dampener" && l.t < l.g.duration) k = Math.min(k, 1 - l.g.power);
+    }
+    return k;
+  }
   /** Daño extra a un enemigo marcado. */ markMult(d: Dummy) { return (this.marked.get(d) ?? 0) > this.time ? 1.25 : 1; }
 
   private ahead(dist: number, onGround = true) {
@@ -107,7 +117,7 @@ export class GadgetFx {
     const c = GADGET_KINDS[g.kind].color, root = new THREE.Group();
     const L: Live = { kind: g.kind, g, root, t: 0, cd: 0, dep: 0, pos: new THREE.Vector3() };
     switch (g.kind) {
-      case "hook": {
+      case "hook": case "hook2": {
         // Estilo Just Cause: cualquier superficie visible a su alcance; a un enemigo en la mira lo atrae hacia ti
         const { eye, dir } = this.hooks.view(), range = Math.max(g.radius, GRAPPLE.range);
         const hit = hookRay(eye, dir, range, this.hooks.hookables?.() ?? this.hooks.shootables);
@@ -189,9 +199,9 @@ export class GadgetFx {
         else { this.burst(at.clone().setY(1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.glitched.set(d, g.duration); }
         break;
       }
-      case "shield": {
+      case "shield": case "barrier": {
         const { p, f } = this.ahead(2.2); L.pos.copy(p);
-        const panel = this.model("shield");
+        const panel = this.model(g.kind);
         if (panel) { panel.rotation.y = -Math.PI / 2; root.add(panel); } // (+X del GLB al frente local +Z del muro)
         else {
           const wall = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.3, 0.18), add(c, 0.35)); wall.position.y = 1.15; root.add(wall);
@@ -225,6 +235,26 @@ export class GadgetFx {
         }
         break;
       }
+      case "drone": case "suppress": {
+        // Torreta que vuela: el dron se queda flotando a la altura del pecho y dispara solo (igual que la torreta)
+        const { p } = this.ahead(4); L.pos.copy(p); L.pos.y += g.kind === "drone" ? 1.25 : 0;
+        const device = this.model(g.kind); if (device) root.add(device);
+        else {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.35), solid(0x2c3036, c)); body.position.y = 0.1; root.add(body);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), add(c, 0.9)); eye.position.set(0, 0.1, 0.2); root.add(eye);
+        }
+        break;
+      }
+      case "healgen": case "dampener": {
+        // Emisor de área: se despliega a tus pies y actúa sobre el jugador
+        L.pos.copy(this.hooks.feet());
+        const device = this.model(g.kind); if (device) root.add(device);
+        else {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 12), solid(0x2c3036, c)); post.position.y = 0.3; root.add(post);
+          const ring = new THREE.Mesh(new THREE.RingGeometry(g.radius - 0.08, g.radius, 40), add(c, 0.7)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; root.add(ring);
+        }
+        break;
+      }
     }
     root.position.copy(L.pos); root.scale.set(1, 1, 1); this.scene.add(root); this.live.push(L); this.hooks.sound("zap");
     // Despliegue: arranca en el estado inicial (escala 0, mina 10 cm arriba) y una chispa al brotar la torreta
@@ -248,7 +278,7 @@ export class GadgetFx {
           if (hitE || hitW || L.t > 2) { this.explode(L.pos.clone(), g.radius, g.power, GADGET_KINDS.orb.color); done = true; }
           break;
         }
-        case "turret": {
+        case "turret": case "drone": case "suppress": {
           L.root.updateMatrixWorld();
           const from = L.root.localToWorld(new THREE.Vector3(0, 0.62, 0)), d = this.nearest(from, g.radius);
           if (d) {
@@ -256,10 +286,22 @@ export class GadgetFx {
             const head = L.root.getObjectByName("mov_torreta") ?? L.root.getObjectByName("head");
             if (head) head.rotation.y = (head.name === "mov_torreta" ? aim : Math.atan2(d.center.x - from.x, d.center.z - from.z)) - L.root.rotation.y;
             else L.root.rotation.y = aim;
-            if (L.cd <= 0) { L.cd = 0.22; this.beam(from, d.center, GADGET_KINDS[L.kind].color); this.hooks.onHit(d, d.center, g.power, null); this.hooks.sound("shot"); }
+            if (L.cd <= 0) {
+              L.cd = 0.22; this.beam(from, d.center, GADGET_KINDS[L.kind].color);
+              this.hooks.onHit(d, d.center, g.power, null); this.hooks.sound("shot");
+              // Torreta de supresión: además frena al objetivo un instante
+              if (L.kind === "suppress") d.slow(0.6, 0.45);
+            }
           }
           break;
         }
+        case "healgen": {
+          // Generador de vida: cura al jugador mientras esté dentro del radio
+          if (feet.distanceTo(L.pos) < g.radius && L.t < g.duration) this.hooks.heal?.(g.power * dt * 100);
+          L.root.rotation.y += dt * 0.6;
+          break;
+        }
+        case "dampener": L.root.rotation.y += dt * 0.4; break;
         case "mine": {
           const d = this.nearest(L.pos.clone().setY(1), 2.2);
           if (d && L.t > 0.6) { this.explode(L.pos.clone().setY(0.6), g.radius, g.power, GADGET_KINDS.mine.color); done = true; }
