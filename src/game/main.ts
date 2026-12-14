@@ -25,7 +25,7 @@ import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
-import { accName, archName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
+import { accName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
 import { MODULES } from "../weapons/modules";
@@ -1206,10 +1206,28 @@ async function boot() {
     creditsHud();
   }
   const ch = $("crosshair"), hm = $("hitmark");
+  // Icono esquemático del arma (silueta blanca de 96×32) para el HUD de munición
+  const WEAPON_ICONS: Record<string, string> = {
+    rifle: '<path d="M2 12h18l2-3h28v3h38v4h-24v-2h-6l-2 10h-6l2-10h-10l-3 6h-6l2-6h-13l-8 6h-8z"/>',
+    bullpup: '<path d="M2 11h28l3-2h30v3h33v4h-30v-2h-8l-2 10h-6l2-10h-12l-3 7h-7l2-7h-10l-8 5h-12z"/>',
+    smg: '<path d="M4 12h22l2-2h26v3h22v4h-18v-2h-10v9h-8v-9h-18l-8 7h-8z"/>',
+    shotgun: '<path d="M2 12h20l2-2h22v2h50v3h-44v2h-8l-4 5h-6l2-5h-12l-8 4h-10z"/><path d="M38 18h18v4h-18z"/>',
+    sniper: '<path d="M2 14h18l4-3h16v2h10v-2h22v4h22v3h-32v-2h-8l-4 4-6 6h-6l2-8h-10l-8 2h-20z"/><path d="M40 9h30v4h-30z"/>',
+    pistol: '<path d="M10 9h76v6h-38l-4 13h-18l5-11h-21z"/>',
+    revolver: '<path d="M12 10h58v3h12v3h-12v2h-4l-6 10h-12l-6-2 4-8h-34z"/><circle cx="52" cy="18" r="5"/>',
+    lmg: '<path d="M2 12h16l2-3h30v3h40v4h-22v-2h-8l2 11h-12l2-11h-8l-3 6h-6l2-6h-12l-8 5h-10z"/><path d="M34 17h14v10h-14z"/>',
+    launcher: '<path d="M2 9h64v2h28v7h-28v2h-64z"/><path d="M26 20h8v8h-8z"/>',
+    flamethrower: '<path d="M4 12h16v-4h12v4h14v6h-10l-8 4h-8l4-6h-6v6h-14z"/><path d="M46 12h34v3h10v3h-10v2h-34z"/>',
+  };
+  function weaponIconSvg(type: string | undefined): string {
+    const d = type ? WEAPON_ICONS[type] : "";
+    return d ? `<svg viewBox="0 0 96 32" aria-hidden="true"><g fill="currentColor">${d}</g></svg>` : "";
+  }
   function hud() {
     const it = gun.item, s = it?.spec;
     $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
-    $("wtype").textContent = s ? `${rarityName(s)} · ${typeName(s.type)} · ${archName(s)}` : "";
+    const iconEl = $("wicon"), iconKey = s?.type ?? "fists";
+    if (iconEl.dataset.t !== iconKey) { iconEl.dataset.t = iconKey; iconEl.innerHTML = weaponIconSvg(s?.type); }
     const ammo = $("ammo");
     // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
     const hg = gun.heatGauge, heatEl = $("heat");
