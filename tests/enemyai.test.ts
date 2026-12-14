@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blastDamage, chargeLevel, flankPoint, pickHealTarget, pounceState, separation, shotWind, strikePattern, turnToward } from "../src/game/enemyai";
+import { blastDamage, chargeLevel, flankPoint, gaitRate, pickHealTarget, pounceState, separation, shotWind, strikePattern, turnToward } from "../src/game/enemyai";
 import { MODEL_SHAPES, zoneOf } from "../src/game/enemymodels";
 
 describe("enemigos nuevos: lógica pura (tarea 2)", () => {
@@ -51,6 +51,24 @@ describe("enemigos nuevos: lógica pura (tarea 2)", () => {
     for (const p of pts.slice(1)) { const d = Math.hypot(p.x - 10, p.z - 5); expect(d).toBeGreaterThanOrEqual(2.25 - 1e-9); expect(d).toBeLessThanOrEqual(3 + 1e-9); }
     expect(blastDamage(0, 3, 20)).toBe(20); expect(blastDamage(1, 3, 20)).toBe(20);
     expect(blastDamage(2.999, 3, 20)).toBeCloseTo(6, 1); expect(blastDamage(3, 3, 20)).toBe(0);
+  });
+});
+
+describe("zancada ligada a la velocidad (notas-enemigos, punto 1)", () => {
+  it("parado no bate las piernas y cuanto mas rapido va, mas cadencia", () => {
+    expect(gaitRate(0, 0.5)).toBe(0);
+    const slow = gaitRate(1, 0.5), fast = gaitRate(4, 0.5);
+    expect(fast).toBeGreaterThan(slow);
+    expect(fast / slow).toBeCloseTo(4, 4);
+  });
+  it("el pie recorre lo mismo que avanza el cuerpo: 2*leg*sin(amp) por media zancada", () => {
+    const leg = 0.6, amp = 0.5, speed = 3;
+    const rate = gaitRate(speed, amp, leg);
+    const halfStep = Math.PI / rate;
+    expect(speed * halfStep).toBeCloseTo(2 * leg * Math.sin(amp), 5);
+  });
+  it("amplitud mayor = zancada mas larga = menos cadencia", () => {
+    expect(gaitRate(3, 0.7)).toBeLessThan(gaitRate(3, 0.3));
   });
 });
 
