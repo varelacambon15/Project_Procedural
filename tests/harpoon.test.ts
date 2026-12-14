@@ -23,7 +23,7 @@ describe("lanza arpones", () => {
 
   it("se puede generar varias veces con eras distintas y no lleva piezas de boca", () => {
     const eras = new Set<string>();
-    for (let s = 0; s < 12; s++) {
+    for (let s = 0; s < 200; s++) {
       const w = gen.generate(s * 9151 + 3, "harpoon");
       expect(w.type).toBe("harpoon");
       expect(w.layout).toBe("proc-long");
