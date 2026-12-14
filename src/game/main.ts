@@ -1365,7 +1365,9 @@ async function boot() {
         const uv = projectPoint([l.x, l.y, l.z], VM_FOV, camera.aspect);
         pos = uv ? { x: uv[0] * innerWidth, y: uv[1] * innerHeight } : null;
       }
-      modHud.drawAmmo(pos, it.ammo, it.spec.stats.cargador, ammoLevel(it.ammo, it.spec.stats.cargador));
+      const level = ammoLevel(it.ammo, it.spec.stats.cargador);
+      modHud.drawAmmo(pos, it.ammo, it.spec.stats.cargador, level);
+      gun.drawInfoAmmo(it.ammo, it.spec.stats.cargador, level); // (la pantalla proyectada del arma)
     } else if (mod === "mod-flankalert") {
       modHud.drawFlank(flank.update(dt));
     }

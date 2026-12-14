@@ -1,7 +1,7 @@
 ﻿// Pantallitas físicas de los módulos de información (83d-C): el dibujo es puro, así que se prueba con un
 // contexto de lienzo falso que apunta cada operación (colores, textos y arcos) sin necesitar DOM.
 import { describe, expect, it } from "vitest";
-import { paintHeartScreen } from "../src/game/modulepaint";
+import { paintAmmoScreen, paintHeartScreen } from "../src/game/modulepaint";
 
 type Call = { op: string; args: unknown[] };
 
@@ -29,5 +29,21 @@ describe("pantallita del sensor de latidos", () => {
     expect(uses(two.calls, "#ff5a4e")).toBe(true);
     // (un tono rojo por blip, además del halo translúcido)
     expect(two.calls.filter((x) => x.op === "set:fillStyle" && x.args[0] === "#ff5a4e").length).toBe(2);
+  });
+});
+
+describe("pantalla del contador digital de munición", () => {
+  it("cifra, cargador y color según el nivel", () => {
+    const ok = fakeCtx();
+    paintAmmoScreen(ok.ctx, 192, 64, 7, 30, "ok");
+    expect(ok.calls.some((x) => x.op === "fillText" && x.args[0] === "7")).toBe(true);
+    expect(ok.calls.some((x) => x.op === "fillText" && x.args[0] === "/30")).toBe(true);
+    expect(uses(ok.calls, "#7dffd0")).toBe(true);
+
+    const red = fakeCtx();
+    paintAmmoScreen(red.ctx, 192, 64, 0, 0, "red");
+    expect(red.calls.some((x) => x.op === "fillText" && x.args[0] === "0")).toBe(true);
+    expect(red.calls.some((x) => x.op === "fillText" && x.args[0] === "/0")).toBe(true);
+    expect(uses(red.calls, "#ff5a4e")).toBe(true);
   });
 });

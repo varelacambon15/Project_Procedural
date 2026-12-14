@@ -1,7 +1,7 @@
 // Dibujo de las pantallitas físicas de los módulos de información (83d-C): el sensor de latidos, el contador
 // digital de munición y el chip marcador llevan su propia pantalla en el arma (textura de canvas en gun.ts).
 // Lógica de dibujo pura (solo CanvasRenderingContext2D): testeable con un contexto falso, sin THREE ni DOM.
-import { HEART_RANGE, type HeartBlip } from "../weapons/infomodules";
+import { HEART_RANGE, type AmmoLevel, type HeartBlip } from "../weapons/infomodules";
 
 const ENEMY = "#ff5a4e";
 const CYAN = "#9fe3e8";
@@ -32,5 +32,30 @@ export function paintHeartScreen(g: CanvasRenderingContext2D, w: number, h: numb
   // Jugador en el centro
   g.beginPath(); g.arc(0, 0, Math.max(1.5, R * 0.05), 0, Math.PI * 2); g.fillStyle = CYAN; g.fill();
   g.restore();
+}
+
+/** Contador digital de munición: cifra grande (color según el nivel), cargador y barra de carga. */
+export function paintAmmoScreen(g: CanvasRenderingContext2D, w: number, h: number, ammo: number, mag: number, level: AmmoLevel): void {
+  const col = level === "red" ? ENEMY : level === "amber" ? "#ffb43a" : "#7dffd0";
+  g.clearRect(0, 0, w, h);
+  // Fondo de pantalla holográfica: verde-azul muy oscuro con líneas de barrido
+  g.fillStyle = "#03100c"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "rgba(125,255,208,0.055)";
+  for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+  g.strokeStyle = "rgba(125,255,208,0.35)"; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+  // Cifra grande, con un fantasma tenue detrás (efecto de fósforo)
+  const digits = String(Math.max(0, Math.round(ammo)));
+  const big = Math.round(h * 0.56);
+  g.textAlign = "left"; g.textBaseline = "middle";
+  g.font = `bold ${big}px monospace`;
+  g.fillStyle = "rgba(125,255,208,0.12)"; g.fillText("88", 6, h * 0.52);
+  g.fillStyle = col; g.fillText(digits, 6, h * 0.52);
+  // Cargador a la derecha, pequeño
+  g.font = `bold ${Math.round(h * 0.28)}px monospace`; g.textAlign = "right";
+  g.fillStyle = "rgba(216,244,246,0.75)"; g.fillText(`/${Math.max(0, Math.round(mag))}`, w - 5, h * 0.28);
+  // Barra de carga restante (0..1 del cargador)
+  const f = mag > 0 ? Math.max(0, Math.min(1, ammo / mag)) : 0;
+  g.fillStyle = "rgba(125,255,208,0.18)"; g.fillRect(6, h - 7, w - 12, 3);
+  g.fillStyle = col; g.fillRect(6, h - 7, (w - 12) * f, 3);
 }
 

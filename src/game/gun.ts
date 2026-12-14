@@ -10,8 +10,8 @@ import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
-import { isInfoModule, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
-import { paintHeartScreen } from "./modulepaint";
+import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
+import { paintAmmoScreen, paintHeartScreen } from "./modulepaint";
 const FIT_ENABLED = false;
 import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
@@ -445,6 +445,10 @@ export class Gun {
       // Sensor de latidos: pantallita lateral cuadrada con el radar (estilo MW2)
       this.mountScreen(m, id, this.sideMount(m, 0.11, 0.66), 96, 96, 0.046, 0.046, 0.052, 0.052,
         (g) => paintHeartScreen(g, 96, 96, [], 0));
+    } else if (id === "mod-ammogauge") {
+      // Contador digital: pantalla fina y alargada proyectada sobre el cajón, en verde fósforo
+      this.mountScreen(m, id, this.sideMount(m, 0.07, 0.84), 192, 64, 0.052, 0.0173, 0.056, 0.021,
+        (g) => paintAmmoScreen(g, 192, 64, 0, 0, "ok"));
     }
     if (this.modScreen) m.group.userData.infoScreen = this.modScreen;
   }
@@ -454,6 +458,13 @@ export class Gun {
     const key = `${blips.length}:${Math.round(phase * 14)}:${blips.map((b) => `${b.id}${Math.round(b.angle)}${Math.round(b.dist)}`).join(",")}`;
     if (key === s.key) return; s.key = key;
     paintHeartScreen(s.ctx, s.cv.width, s.cv.height, blips, phase);
+    s.tex.needsUpdate = true;
+  }
+  /** Contador digital de munición: cifra y cargador en la pantalla del arma. */
+  drawInfoAmmo(ammo: number, mag: number, level: AmmoLevel) {
+    const s = this.modScreen; if (!s || s.kind !== "mod-ammogauge") return;
+    const key = `${ammo}/${mag}/${level}`; if (key === s.key) return; s.key = key;
+    paintAmmoScreen(s.ctx, s.cv.width, s.cv.height, ammo, mag, level);
     s.tex.needsUpdate = true;
   }
   // ---------- Módulos de información (83d-B) ----------
