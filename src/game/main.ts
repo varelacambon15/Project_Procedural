@@ -59,6 +59,8 @@ import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorMod
 void loadArmorModels();
 import { generateArena, mutateArena } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
+import { propGallery } from "./props/mesh";
+import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { CampaignRun } from "./campaignrun";
@@ -1959,7 +1961,7 @@ async function boot() {
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
       session.event("inicio", { modo: "defensa" });
-      const seed = (Math.random() * 2 ** 31) | 0, at = raid.startNode(seed, "fight", [], 0, Math.floor(Math.random() * 5), true), room = raid.map!.rooms[1];
+      const seed = (Math.random() * 2 ** 31) | 0, at = raid.startNode(seed, "fight", [], 0, Math.floor(Math.random() * 5), true, false, false, "defense"), room = raid.map!.rooms[1];
       Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
       defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })));
       mobs.core = { pos: defense.core.pos, targets: (k) => !HUNTERS.has(k), hit: (dmg) => { if (defense.hitCore(dmg)) defenseEnd(); } };
@@ -2044,7 +2046,7 @@ async function boot() {
     $("raidmenu").hidden = true; resume();
     withLoading(t("load.dest.hack", { n: hack.depth }), () => {
       hack.extractable = false;
-      const at = raid.start((hack.seed + hack.depth * 7919) >>> 0, { rooms: HACK_ROOMS, difficulty: Math.min(2, Math.floor((hack.depth - 1) / 2)) as 0 | 1 | 2 });
+      const at = raid.start((hack.seed + hack.depth * 7919) >>> 0, { rooms: HACK_ROOMS, difficulty: Math.min(2, Math.floor((hack.depth - 1) / 2)) as 0 | 1 | 2, props: "hack" });
       mobs.index = hack.depth * 3;
       // Regla del sector (desde el 2): enemigos rápidos, duros, letales o sin regeneración; más datos a cambio
       const mods = ["fast", "tough", "lethal", "noregen"] as const;
@@ -2368,7 +2370,7 @@ async function boot() {
   let shownPickup: object | null = null;
   // usado por las pruebas automáticas; `manual`: el bucle se detiene y solo avanza con `__game.step(dt)` (capturas
   // fotograma a fotograma con un paso fijo, tools/capture/)
-  const debug = { fire: false, aim: false, manual: false, noDraw: false };
+  const debug = { fire: false, aim: false, manual: false, noDraw: false, noGun: false };
   const loop = () => frame();
   let frameNo = 0;
   sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level });
@@ -2441,7 +2443,7 @@ async function boot() {
     if (debug.aim) f.aim = true;
     const pad = input.pad();
     const menu = state !== "play";
-    cursor.show(menu && state !== "furnmode"); gun.hidden = menu || deathFx.active;
+    cursor.show(menu && state !== "furnmode"); gun.hidden = menu || deathFx.active || debug.noGun || sheet.length > 0;
 
     if (state === "play") {
       if (f.pause) { input.unlock(); openStart(); }
@@ -2713,8 +2715,22 @@ async function boot() {
     try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
     scene.remove(warm);
   }, 1500);
+  let sheet: THREE.Object3D[] = [];
   frame();
-  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture,
+  const propSheet = (part = 0, at = new THREE.Vector3(2000, 0, 2000)) => {
+    // Hoja de contacto del atrezo (capturas y revisión): un cuarto del catálogo por captura, dos variantes por celda,
+    // sobre una tarima oscura lejos del complejo. El arma en primera persona se oculta para no tapar la rejilla.
+    for (const o of sheet) scene.remove(o);
+    const n = Math.ceil(PROP_KINDS.length / 4), ids = PROP_KINDS.slice(part * n, part * n + n);
+    const g = propGallery(0x66d8ff, ids, 7, 2);
+    g.position.copy(at);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(48, 28), new THREE.MeshStandardMaterial({ color: 0x14181e, roughness: 0.95 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.copy(at).add(new THREE.Vector3(0, -0.02, 0)); floor.receiveShadow = true;
+    scene.add(g, floor); sheet = [g, floor]; gun.hidden = true;
+    scene.background = new THREE.Color(0x0b0f14); scene.fog = null;
+    return g;
+  };
+  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

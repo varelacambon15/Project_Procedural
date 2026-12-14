@@ -14,6 +14,9 @@ import { CLONE, CloneBrain, cloneHealth, cloneHitChance, cloneWeapon } from "./c
 import { DISTRICT, HOLO_ADS, NEON, SIGN_TEXTS, type District, generateDistrict, insideBuilding, roofAt } from "./districtgen";
 import { mergeStatic } from "./merge";
 import { segmentBlocked } from "./projblock";
+import { rng } from "./raidgen";
+import { layoutFaceProps } from "./props/place";
+import { propGroup } from "./props/mesh";
 
 export const HUNT_ORIGIN = new THREE.Vector3(-1200, 0, 0);
 export const HUNT = {
@@ -258,6 +261,13 @@ export class CloneHunt {
       for (const sx of [-1, 1]) { const pole = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.4, 0.06), std(0x3a3f44, 0.5, 0.7)); pole.position.set(sx * s.w / 2, 1.2, 1.3); grp.add(pole); }
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 1, 2.4), basic(s.color, { map: blob, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, 1.3); noHook(glow); grp.add(glow);
       const c = new THREE.Vector3(0, 0.5, 0.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw); collide(s.x + c.x, 0, s.z + c.z, s.nx ? 0.9 : s.w, 1, s.nx ? s.w : 0.9);
+    }
+    // Atrezo de calle (encargo «mobiliario y decoración según la ambientación»): contenedores, neones apagados,
+    // puestos, bidones y escombros pegados a las fachadas, con las bocacalles libres. Decoración sin colisión.
+    {
+      const faces = d.faces.filter((f) => f.w >= 6 && !d.stalls.some((s) => Math.hypot(s.x - f.x, s.z - f.z) < 4));
+      const props = layoutFaceProps(faces, rng(d.seed ^ 0x5a17c3), 30);
+      if (props.length) this.group.add(propGroup(props, NEON[1]));
     }
     // Cables colgando entre fachadas
     const cableMat = std(0x0e1012, 0.8, 0.2);
