@@ -31,7 +31,7 @@ type Key = (typeof PARAMS)[number][0];
 type Deltas = { R: Partial<Record<Key, number>>; L: Partial<Record<Key, number>> };
 const STORE = "pp-punos-ajuste-2";
 /** Guardia elegida por el usuario en el juego (14/12) más lo que pidió encima: dedos y pulgar apretados y puño grueso. */
-const BAKE: Record<string, number> = { pitch: 0.8, yaw: -0.64, roll: -0.08, y: 0.024, z: 0.02, th0: -0.55, th1: 0.5, th2: 0.5, swing: 0.35, turn: 0, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.3, sym: 1 };
+const BAKE: Record<string, number> = { pitch: 0.65, yaw: -0.42, roll: -1.33, y: 0.024, z: 0.02, th0: -0.55, th1: 0.5, th2: 0.5, swing: 0.35, turn: 0, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18, sym: 1 };
 const HANDS = ["las dos", "derecha", "izquierda"] as const;
 
 let d: Deltas = { R: {}, L: {} };
