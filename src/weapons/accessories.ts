@@ -18,9 +18,9 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:flashhider", kind: "muzzle", mods: { precision: 3, manejo: 2 } },
   // Cañones sustitutivos (encargo cañones): cambian el arma de verdad, no solo la boca.
   // Pesado: más daño y un cañón largo y grueso; largo: solo alarga (alcance y precisión); corto: recorta el cañón y gana manejo.
-  { id: "acc:barrel-heavy", kind: "muzzle", mods: { dano: 10, alcance: 4, precision: 3, manejo: -6 }, for: ["pistol", "smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.14, thick: 1.8 } },
-  { id: "acc:barrel-long", kind: "muzzle", mods: { alcance: 12, precision: 4, manejo: -4 }, for: ["pistol", "smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.18, thick: 1.1 } },
-  { id: "acc:barrel-short", kind: "muzzle", mods: { manejo: 9, cadencia: 3, alcance: -12, precision: -3 }, for: ["pistol", "smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.03, thick: 1.3, trim: 0.09 } },
+  { id: "acc:barrel-heavy", kind: "muzzle", mods: { dano: 10, alcance: 4, precision: 3, manejo: -6 }, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.14, thick: 1.8 } },
+  { id: "acc:barrel-long", kind: "muzzle", mods: { alcance: 12, precision: 4, manejo: -4 }, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.18, thick: 1.1 } },
+  { id: "acc:barrel-short", kind: "muzzle", mods: { manejo: 9, cadencia: 3, alcance: -12, precision: -3 }, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.03, thick: 1.3, trim: 0.09 } },
   // Piezas 77a (encargo 77b): modelos GLB propios, a una clase por pieza y dentro de la banda ±5 %.
   // (el freno «+ruido» y el apagallamas «−destello» son de presentación: sin stat equivalente; el bípode
   // «menos oscilación y retroceso apuntando parado/agachado» es condicional: lo aplica el 68d en gun.ts)
