@@ -930,7 +930,17 @@ export class Raid {
             // exterior del cuadrado y cierra la esquina convexa; la interior acaba en la esquina cóncava, donde empieza
             // la del otro tramo (antes ambas se metían en el paso del tramo contrario y dejaban hueco el codo).
             const oth = legs[1 - li], dirOth = Math.sign(oth.u1 - oth.u0) || 1;
-            const wall = (sign: number, far: number) => { const lo = Math.min(uDoorEnd, far), hi = Math.max(uDoorEnd, far), l = hi - lo; if (l > 0.01) B(l, 1, WV, (lo + hi) / 2, v0 + sign * (W / 2 + 0.5), WV / 2, wallFor(l, WV, wv)); };
+            const wall = (sign: number, far: number) => {
+              const lo = Math.min(uDoorEnd, far), hi = Math.max(uDoorEnd, far), l = hi - lo;
+              if (l > 0.01) {
+                const c = (lo + hi) / 2, f = v0 + sign * (W / 2 + 0.5);
+                B(l, 1, WV, c, f, WV / 2, wallFor(l, WV, wv));
+                // Relieve del kit también en el codo (como en el tramo recto): sin él, el giro queda pelado
+                kit.wallRelief?.(world, alongZ
+                  ? { side: "corridor", x: f, z: c, len: l, h: WV, alongX: false, inward: -sign, fixed: f, variant: wv }
+                  : { side: "corridor", x: c, z: f, len: l, h: WV, alongX: true, inward: -sign, fixed: f, variant: wv });
+              }
+            };
             wall(dirOth, leg.u1 + dir * (W / 2));
             wall(-dirOth, leg.u1 - dir * (W / 2));
           }

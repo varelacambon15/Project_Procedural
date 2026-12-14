@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 
 import { Raid, RAID_ORIGIN, type RaidHooks } from "../src/game/raid";
+import type { ThemeKit } from "../src/game/themes/kit";
 import type { DoorSide, RaidRoom } from "../src/game/raidgen";
 
 const SEEDS = Array.from({ length: 10 }, (_, i) => 3100 + i * 37);
@@ -18,7 +19,7 @@ function build(seed: number) {
   };
   const raid = new Raid(new THREE.Scene(), hooks);
   raid.start(seed, { rooms: 8, difficulty: 2 });
-  return { hooks, map: raid.map! };
+  return { hooks, map: raid.map!, kit: (raid as unknown as { kit: ThemeKit }).kit };
 }
 
 /** Punto de la puerta de la sala en el lado dado (mismo criterio que el constructor del pasillo: muro + 1 m). */
@@ -99,11 +100,13 @@ describe("pasillos en codo", () => {
   });
 
   it("cada tramo de cada codo tiene techo y pilares (el segundo no queda pelado)", () => {
-    const CH = 4.2; // altura de los pasillos (la misma que en raid.ts)
+    const CH = 4.2; // altura por defecto de los pasillos (la misma que en raid.ts)
     const bad: string[] = [];
     let legs = 0;
     for (const seed of SEEDS) {
-      const { hooks, map } = build(seed);
+      const { hooks, map, kit } = build(seed);
+      // (unión de los kits de tema: el pasillo puede tener su propia altura de techo, o ser al aire libre)
+      const H = kit.corridorH ?? CH, open = !!kit.openSky;
       for (const c of map.corridors) {
         if (!c.bend || !c.sides) continue;
         const a = map.rooms[c.a], b = map.rooms[c.b], W = c.width;
@@ -112,12 +115,17 @@ describe("pasillos en codo", () => {
           // Tramo recto del codo: de la puerta al borde del cuadrado del giro por el lado de esa puerta
           const edge = leg.uBend - leg.dir * (W / 2), span = Math.abs(edge - leg.uDoor);
           // Techo: rayo vertical desde el punto medio del tramo, en el eje del pasillo
-          const [x, z] = at(leg.alongZ, (leg.uDoor + edge) / 2, leg.v);
-          const up = new THREE.Raycaster(new THREE.Vector3(RAID_ORIGIN.x + x, 1, RAID_ORIGIN.z + z), new THREE.Vector3(0, 1, 0), 0, CH + 2);
-          const hit = up.intersectObjects(hooks.shootables, false)[0];
-          if (!hit || hit.point.y < CH - 0.5) bad.push(`semilla ${seed} codo ${c.a}-${c.b} tramo ${i}: sin techo en el punto medio`);
-          // Pilares: rayo a lo largo del tramo pegado a cada pared (0,15 m de la cara: dentro del saliente de 0,18), a media altura
-          for (const side of [-1, 1]) {
+          // (los temas al aire libre no llevan techo en el pasillo: solo se comprueba en los interiores)
+          if (!open) {
+            const [x, z] = at(leg.alongZ, (leg.uDoor + edge) / 2, leg.v);
+            const up = new THREE.Raycaster(new THREE.Vector3(RAID_ORIGIN.x + x, 1, RAID_ORIGIN.z + z), new THREE.Vector3(0, 1, 0), 0, H + 2);
+            const hit = up.intersectObjects(hooks.shootables, false)[0];
+            if (!hit || hit.point.y < H - 0.5) bad.push(`semilla ${seed} codo ${c.a}-${c.b} tramo ${i}: sin techo en el punto medio`);
+          }
+          // Pilares: rayo a lo largo del tramo pegado a cada pared (0,15 m de la cara: dentro del saliente de 0,18), a media altura.
+          // (solo con la decoración genérica del pasillo: los kits temáticos la sustituyen por su relieve propio —
+          // juntas rehundidas, armarios empotrados, petos de estadio—, con profundidad y ritmo distintos)
+          if (kit.plain) for (const side of [-1, 1]) {
             const [ox, oz] = at(leg.alongZ, leg.uDoor + leg.dir * 1.8, leg.v + side * (W / 2 - 0.15));
             const [dx, dz] = at(leg.alongZ, leg.dir, 0);
             const ray = new THREE.Raycaster(new THREE.Vector3(RAID_ORIGIN.x + ox, 2, RAID_ORIGIN.z + oz), new THREE.Vector3(dx, 0, dz), 0, span - 2.4);
