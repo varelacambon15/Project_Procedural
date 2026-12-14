@@ -17,7 +17,7 @@
       "bossReward": { "credits": 470, "rarity": "epica" }
     },
     {
-      "id": "e4", "theme": "labyrinth", "boss": "warden", "bossTodo": true, "difficulty": 1,
+      "id": "e4", "theme": "labyrinth", "boss": "butcher", "difficulty": 1,
       "reward": { "credits": 370, "creditsStep": 50, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 560, "rarity": "epica" }
     },
@@ -53,4 +53,5 @@
     }
   ]
 }
+
 
