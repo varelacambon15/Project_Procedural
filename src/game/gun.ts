@@ -24,7 +24,7 @@ import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type Recarga
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
-import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, pumpCurve, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { tracerColor as pickTracerColor } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
@@ -2523,7 +2523,9 @@ export class Gun {
         else if (ph.id === "settle") left = this.tacReload ? sup.clone() : h.charge.clone().lerp(sup, ease(ph.t));
       }
     } else if (this.cycleT > 0 && this.spec?.fireMode === "pump") {
-      left = this.moving.pump ? sup.clone().add(pumpOff) : sup.clone().add(new THREE.Vector3(-0.08 * pumpCurve(1 - this.cycleT / this.cycleDur).pull, 0, 0));
+      // (notas2 00:46) solo si la escopeta tiene una corredera REAL: sin pieza de bombeo (guardamanos de madera,
+      // funda…) la mano se deslizaba sola por el aire y parecía que algo raro pasaba con ella. Se queda en su anclaje.
+      if (this.moving.pump) left = sup.clone().add(pumpOff);
     }
     // 93: recarga del lanzador bajo el cañón: la mano de apoyo baja al lanzador y vuelve (pose simple, sin recorridos)
     if (this.ubglReloadT > 0) {
@@ -2668,8 +2670,10 @@ export class Gun {
       hp.add(V(-0.012, -0.004, -0.014));
       const orient = gq.clone().multiply(handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
       // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
+      // (notas2 13:36) El pulgar de la mano de apoyo asomaba como un cuerno por detrás de la empuñadura: menos giro
+      // lateral y algo más cerrado, tumbado sobre los dedos de la mano de disparo como en las referencias.
       for (let i = 0; i < 8; i++) {
-        leftPose = { pos: toCam(hp), orient, curl: { fingers: [1.2, 1.25, 1.3, 1.35], thumb: 0.45 }, thumbTurn: 0.9, straight: 1, support: true };
+        leftPose = { pos: toCam(hp), orient, curl: { fingers: [1.2, 1.25, 1.3, 1.35], thumb: 0.62 }, thumbTurn: 0.35, straight: 1, support: true };
         if (sightPenalty(leftPose) <= 0) break;
         hp.y -= 0.008; hp.z -= 0.002;
       }
