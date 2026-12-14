@@ -12,12 +12,12 @@
       "bossReward": { "credits": 380, "rarity": "epica" }
     },
     {
-      "id": "e3", "theme": "biolab", "boss": "warden", "bossTodo": true, "difficulty": 1,
+      "id": "e3", "theme": "biolab", "boss": "carrion", "difficulty": 1,
       "reward": { "credits": 300, "creditsStep": 40, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 470, "rarity": "epica" }
     },
     {
-      "id": "e4", "theme": "labyrinth", "boss": "warden", "bossTodo": true, "difficulty": 1,
+      "id": "e4", "theme": "labyrinth", "boss": "butcher", "difficulty": 1,
       "reward": { "credits": 370, "creditsStep": 50, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 560, "rarity": "epica" }
     },
@@ -32,7 +32,7 @@
       "bossReward": { "credits": 880, "rarity": "epica" }
     },
     {
-      "id": "e7", "theme": "reactor", "boss": "warden", "bossTodo": true, "difficulty": 2,
+      "id": "e7", "theme": "reactor", "boss": "overcharge", "difficulty": 2,
       "reward": { "credits": 620, "creditsStep": 70, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 960, "rarity": "epica" }
     },
@@ -42,7 +42,7 @@
       "bossReward": { "credits": 1040, "rarity": "epica" }
     },
     {
-      "id": "e9", "theme": "nexus", "boss": "warden", "bossTodo": true, "difficulty": 2,
+      "id": "e9", "theme": "nexus", "boss": "polymorph", "difficulty": 2,
       "reward": { "credits": 780, "creditsStep": 80, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 1120, "rarity": "epica" }
     },

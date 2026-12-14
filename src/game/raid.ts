@@ -14,6 +14,8 @@ import { applyEliteMix } from "./elitevariants";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
+import { StageBossFight } from "./bossfight";
+import { STAGE_BOSS_KINDS } from "./stageboss";
 import type { KINDS } from "./dummies";
 
 /** Origen del mapa de la incursión (lejos del complejo; la niebla lo separa). */
@@ -39,6 +41,8 @@ interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue:
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
   /** Jefe final de la campaña: el núcleo (muñeco) y su pelea (fases y ataques). */
   core?: Dummy; coreFight?: CoreBossFight;
+  /** Jefes propios de las etapas 3, 4, 7 y 9 (stageboss.ts → bossfight.ts). */
+  stageBoss?: StageBossFight;
   /** Enemigos de esta sala (para saber si está limpia sin contar los de las demás). */
   mobs: Dummy[];
   /** Sala ya poblada al generar el nivel (04/12): sin barreras ni oleadas; sus enemigos esperan a que entres. */
@@ -228,7 +232,7 @@ export class Raid {
   end() {
     this.populated = false; this.sleepers.clear();
     this.hooks.mobs.stop();
-    for (const st of this.states) st.coreFight?.dispose();
+    for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; }
     for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
@@ -281,8 +285,10 @@ export class Raid {
         const o = run.roomObjective(k + 1);
         room.kind = o?.type === "boss" ? "boss" : "fight";
         if (o) { room.goal = "purge"; room.limit = 0; }
-        // (el jefe final «El Núcleo» va solo: ya invoca él lo que necesita; el guardián de siempre lleva escolta)
-        if (o?.type === "boss") room.enemies = o.boss === "core" ? ["core"] : [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + L.difficulty * 2)];
+        // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián
+        // de siempre lleva escolta)
+        if (o?.type === "boss") room.enemies = o.boss === "core" || (STAGE_BOSS_KINDS as readonly string[]).includes(o.boss ?? "")
+          ? [o.boss ?? "warden"] : [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + L.difficulty * 2)];
         if (o?.type === "eliminate") room.enemies = [o.target ?? "commander", ...room.enemies.filter((e) => e !== "commander")];
         // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
         if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
@@ -970,6 +976,7 @@ export class Raid {
     if (st.queue.length) { st.spawnT -= dt; if (st.spawnT <= 0) { st.spawnT = 0.5; this.spawnIn(st, player, st.queue.shift()!); } }
     // (el núcleo lleva sus propias fases: no se le aplican las del guardián)
     if (st.coreFight) st.coreFight.update(dt);
+    else if (st.stageBoss) st.stageBoss.update(dt);
     else if (st.room.kind === "boss" || st.room.enemies.includes("warden")) this.bossPhases(st, player);
     if (this.campaign && this.campaignTick(st, dt, player)) return;
     if (!st.queue.length && this.roomLiving(st) === 0) {
@@ -1021,6 +1028,30 @@ export class Raid {
         phaseBlow: (n) => this.hooks.onBossPhase?.(n),
         radius: Math.min(r.w, r.d) / 2 - 1.5,
       }, (this.map?.seed ?? 1) ^ (r.i * 7919));
+    } else {
+      // Jefes propios de etapa (e3/e4/e7/e9): uno solo en la sala, con su mecánica y su barra
+      const key = st.room.enemies.find((k) => (STAGE_BOSS_KINDS as readonly string[]).includes(k));
+      if (key) {
+        st.queue = st.queue.filter((k) => k !== key);
+        const r = st.room, O = RAID_ORIGIN, at = new THREE.Vector3(O.x + r.cx, 0, O.z + r.cz);
+        const d = this.hooks.mobs.spawnAt(key as keyof typeof KINDS, at); st.mobs.push(d);
+        const hp = Math.round(d.layers[0].max * (1 + 0.15 * this.opt.difficulty));
+        d.layers[0].max = d.layers[0].value = hp;
+        d.chase = null;
+        st.stageBoss = new StageBossFight(this.scene, d, key as import("./stageboss").StageBossKind, {
+          player: () => this.playerPos,
+          centre: () => new THREE.Vector3(at.x, 0, at.z),
+          hit: (dmg, kind) => this.hooks.mobs.hitPlayer(dmg, kind),
+          spawnPart: (part, php) => {
+            const m = this.hooks.mobs.spawnAt(part, at); st.mobs.push(m);
+            m.chase = null; m.layers[0].max = m.layers[0].value = php;
+            return m;
+          },
+          announce: (k) => this.hooks.announce(k),
+          phaseBlow: (n) => this.hooks.onBossPhase?.(n),
+          radius: Math.min(r.w, r.d) / 2 - 1.5,
+        }, (this.map?.seed ?? 1) ^ (r.i * 7919));
+      }
     }
     // (la mayoría ya está en la sala al entrar; el resto llega como refuerzos)
     for (let k = Math.ceil(st.queue.length * 0.7); k > 0 && st.queue.length; k--) this.spawnIn(st, player, st.queue.shift()!);
@@ -1047,7 +1078,10 @@ export class Raid {
       }
       this.newObjectiveBegin(st, o);
       this.hooks.announce(`cp.goal.${o.type}`, { s: o.hold ?? 0, n: o.count ?? 0, w: o.waves ?? 0 });
-    } else if (st.room.kind === "boss") this.hooks.announce(st.room.enemies.includes("core") ? "core.goal" : "rd.goal.boss");
+    } else if (st.room.kind === "boss") {
+      const kb = st.room.enemies.find((k) => (STAGE_BOSS_KINDS as readonly string[]).includes(k));
+      this.hooks.announce(kb ? `sb.${kb}.goal` : st.room.enemies.includes("core") ? "core.goal" : "rd.goal.boss");
+    }
     else if (!st.pre) this.hooks.announce(`rd.goal.${g}`, { s: st.room.limit });
     if (st.pre) return; // (ya poblada: ni barreras ni refuerzos)
     // Barreras de energía en las puertas (no se sale hasta acabar)
