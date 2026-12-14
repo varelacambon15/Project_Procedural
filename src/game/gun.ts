@@ -24,6 +24,7 @@ import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, pumpCurve, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
 // true = se usa la animación procedural de antes en todas las clases menos el fusil; false = se reactivan los recorridos reales.
@@ -454,6 +455,10 @@ export class Gun {
   }
   /** Patada: pierna en primera persona que entra desde abajo; golpe fuerte con empuje (vale con puños o con arma). */
   private kickT = 0; private kickCd = 0; private kickDone = false; private leg: THREE.Group | null = null;
+  /** Pivote del tobillo del GLB (flexiona la bota); null con la pierna procedural de respaldo. */
+  private bootAnkle: THREE.Object3D | null = null;
+  /** El GLB se pide una sola vez cuando hace falta. */
+  private bootRequested = false;
   private punchT = 0; private punchDur = 0.34; private punchSide: 1 | -1 = -1; private punchHeavy = false; private punchDone = false;
   private fistCd = 0; private fistTime = 0; private fistRun = 0;
   private reloadPhase: Phase | null = null;
@@ -470,6 +475,7 @@ export class Gun {
     this.flash = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0 }));
     this.holder.add(this.flash, this.flashLight);
     this.arms = new Arms(camera);
+    preloadBootModel();
   }
 
   get spec() { return this.item?.spec ?? null; }
@@ -1622,6 +1628,19 @@ export class Gun {
     // El golpe se resuelve cuando el puño llega al final del recorrido
     if (this.punchT > 0 && !this.punchDone && this.punchT >= this.punchDur * 0.28) { this.punchDone = true; this.punchResolve(); }
   }
+  /** Pierna de respaldo (primitivas): solo si el GLB de la bota no está disponible. */
+  private proceduralLeg(): THREE.Group {
+    // (en el espacio de la pierna: el tobillo en el origen, la espinilla hacia +Z (hacia el jugador), la bota hacia −Z)
+    const g = new THREE.Group(), pants = new THREE.MeshStandardMaterial({ color: 0x3e4652, roughness: 0.9 }), boot = new THREE.MeshStandardMaterial({ color: 0x2e2822, roughness: 0.7 });
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.5, 4, 12).rotateX(Math.PI / 2), pants); shin.position.set(0, 0.03, 0.32); g.add(shin);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.068, 0.07, 12).rotateX(Math.PI / 2), boot); cuff.position.set(0, 0.03, 0.06); g.add(cuff);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.2), boot); upper.position.set(0, 0, -0.06); g.add(upper);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), boot); toe.scale.set(1, 0.75, 1.1); toe.position.set(0, -0.012, -0.16); g.add(toe);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.3), new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.95 })); sole.position.set(0, -0.06, -0.08); g.add(sole);
+    const lace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.12), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.9 })); lace.position.set(0, 0.052, -0.04); g.add(lace);
+    g.traverse((o) => { o.renderOrder = 9; });
+    return g;
+  }
   private kickInput(dt: number, c: Control) {
     this.kickCd -= dt;
     if (c.kick && this.kickCd <= 0 && this.kickT <= 0 && this.equipT <= 0) {
@@ -1631,17 +1650,20 @@ export class Gun {
     const DUR = 0.55;
     // (el impacto se resuelve en el contacto del gesto —35 % de la acción—, no al final del anticipo)
     if (this.kickT > 0) { this.kickT += dt; if (!this.kickDone && this.kickT >= DUR * 0.35) { this.kickDone = true; this.meleeHit(2.5, 55, 2.4, true); } if (this.kickT >= DUR) this.kickT = 0; }
-    // Pierna: muslo y bota que suben desde abajo, se estiran al frente y vuelven
+    // Pierna: bota GLB (Blender, mismo estilo que los guantes V2) con la caña hasta la rodilla y pivote de tobillo;
+    // la pierna procedural de antes queda como respaldo si el modelo no carga.
     if (!this.leg) {
-      // (en el espacio de la pierna: el tobillo en el origen, la espinilla hacia +Z (hacia el jugador), la bota hacia −Z)
-      const g = new THREE.Group(), pants = new THREE.MeshStandardMaterial({ color: 0x3e4652, roughness: 0.9 }), boot = new THREE.MeshStandardMaterial({ color: 0x2e2822, roughness: 0.7 });
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.5, 4, 12).rotateX(Math.PI / 2), pants); shin.position.set(0, 0.03, 0.32); g.add(shin);
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.068, 0.07, 12).rotateX(Math.PI / 2), boot); cuff.position.set(0, 0.03, 0.06); g.add(cuff);
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.2), boot); upper.position.set(0, 0, -0.06); g.add(upper);
-      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), boot); toe.scale.set(1, 0.75, 1.1); toe.position.set(0, -0.012, -0.16); g.add(toe);
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.3), new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.95 })); sole.position.set(0, -0.06, -0.08); g.add(sole);
-      const lace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.12), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.9 })); lace.position.set(0, 0.052, -0.04); g.add(lace);
-      g.traverse((o) => { o.renderOrder = 9; }); g.visible = false; this.camera.add(g); this.leg = g;
+      const root = new THREE.Group(); root.visible = false; this.camera.add(root); this.leg = root;
+      root.add(this.proceduralLeg());
+      const attach = (m: THREE.Group | null) => {
+        if (!m || this.leg !== root) return;
+        root.clear();
+        root.add(m);
+        this.bootAnkle = m.getObjectByName("mov_tobillo") ?? null;
+      };
+      const now = bootModelNow();
+      if (now) attach(now);
+      else if (!this.bootRequested) { this.bootRequested = true; void loadBootModel().then(attach); }
     }
     const k = this.kickT > 0 ? this.kickT / DUR : 0, cur = k > 0 ? kickCurve(k) : { drive: 0, snap: 0, toe: 0 };
     const { drive, snap, toe } = cur;
@@ -1650,11 +1672,13 @@ export class Gun {
     // Anticipo: la pierna carga atrás y abajo (drive negativo) antes de subir; después la rodilla sube y la espinilla
     // estira con un overshoot corto en el contacto; la vuelta es más lenta y asienta sin salto al desaparecer.
     this.leg.position.set(
-      0.12 - 0.07 * drive,
-      -0.85 + 0.55 * drive - 0.02 * snap,
-      -0.30 - 0.24 * drive - 0.05 * snap);
-    // (la bota sube hacia el centro de la vista y se ve su planta/perfil, no el tubo de la espinilla de canto)
-    this.leg.rotation.set(-1.05 + 1.62 * drive + 0.10 * toe, -0.05 + 0.03 * drive, 0.1 - 0.08 * drive - 0.04 * toe);
+      0.24 - 0.10 * drive,
+      -0.85 + 0.64 * drive - 0.02 * snap,
+      -0.30 - 0.46 * drive - 0.05 * snap);
+    // (la bota sube hacia el centro y se aleja lo justo para que se lea entera: el tobillo queda por delante de la rodilla)
+    this.leg.rotation.set(-1.05 + 1.80 * drive + 0.10 * toe, -0.05 - 0.20 * drive, 0.12 + 0.10 * drive - 0.04 * toe);
+    // (tobillo: flexiona la bota —dorsiflexión al cargar, extensión al contacto—; el modelo trae el pivote `mov_tobillo`)
+    if (this.bootAnkle) this.bootAnkle.rotation.x = 0.55 * (1 - Math.max(0, snap)) - 0.40 * Math.max(0, snap);
     // (la bota se acerca un poco al extender —lectura en primera persona— sin que la espinilla cruce la cámara)
     this.leg.scale.setScalar(1 + 0.16 * Math.max(0, drive));
   }
