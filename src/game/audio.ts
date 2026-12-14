@@ -116,6 +116,59 @@ export function onMusicToggle(f: (on: boolean) => void) { musicHook = f; }
 export function setMusicOn(on: boolean) { musicOff = !on; musicHook?.(on); if (!music) return; if (on) void music.play().catch(() => undefined); else music.pause(); }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Ambiente procedural de cada etapa (Into the ProcNet): un zumbido/rugido grave propio del tema, sin muestras nuevas.
+// Se apaga al desmontar la incursión. Si no hay AudioContext (pruebas, navegador sin audio) no hace nada.
+let ambStop: (() => void) | null = null;
+/** Arranca el ambiente del tema (foundry: fragor y golpes metálicos; skyline: viento y ciudad). */
+export function startAmbience(id: string) {
+  stopAmbience();
+  try {
+    if (typeof AudioContext === "undefined") return;
+    const a = audio(), t = a.currentTime;
+    const bus = a.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(0.06, t + 1.2); bus.connect(out());
+    const sources: AudioScheduledSourceNode[] = [];
+    // ruido marrón en bucle (base de fragor y viento)
+    const len = Math.floor(a.sampleRate * 2), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    const noise = a.createBufferSource(); noise.buffer = buf; noise.loop = true; sources.push(noise);
+    const filt = a.createBiquadFilter(), ng = a.createGain(); noise.connect(filt); filt.connect(ng); ng.connect(bus);
+    const timers: number[] = [];
+    if (id === "foundry") {
+      // fragor grave + yunques lejanos
+      filt.type = "lowpass"; filt.frequency.value = 180; ng.gain.value = 0.9; noise.start();
+      for (const f of [41, 62, 93]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sawtooth"; o.frequency.value = f; g.gain.value = 0.035; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+      const clang = () => {
+        try {
+          const at = a.currentTime, o = a.createOscillator(), g = a.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(900 + Math.random() * 700, at); o.frequency.exponentialRampToValueAtTime(300, at + 0.35);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+          o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.55);
+        } catch { /* sin audio */ }
+      };
+      timers.push(setInterval(clang, 4200) as unknown as number);
+    } else if (id === "skyline") {
+      // viento filtrado y rumor de ciudad
+      filt.type = "bandpass"; filt.frequency.value = 620; filt.Q.value = 0.6; ng.gain.value = 0.7; noise.start();
+      const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 260; lfo.connect(lg); lg.connect(filt.frequency); lfo.start(); sources.push(lfo);
+      for (const f of [55, 82]) { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.value = 0.03; o.connect(g); g.connect(bus); o.start(); sources.push(o); }
+    } else {
+      // temas sin ambiente propio todavía: solo un pulso grave muy suave
+      filt.type = "lowpass"; filt.frequency.value = 140; ng.gain.value = 0.5; noise.start();
+    }
+    ambStop = () => {
+      const now = a.currentTime;
+      for (const tm of timers) clearInterval(tm);
+      bus.gain.cancelScheduledValues(now); bus.gain.setValueAtTime(bus.gain.value, now); bus.gain.linearRampToValueAtTime(0, now + 0.5);
+      for (const s of sources) { try { s.stop(now + 0.6); } catch { /* ya parado */ } }
+      setTimeout(() => { try { bus.disconnect(); } catch { /* nada */ } }, 800);
+    };
+  } catch { /* sin audio: seguir sin ambiente */ }
+}
+/** Apaga el ambiente en curso. */
+export function stopAmbience() { if (ambStop) { ambStop(); ambStop = null; } }
+
+// ---------------------------------------------------------------------------------------------------------------
 // Muestras del pack de sonidos (assets/sonidos): AudioBuffer cargados bajo demanda (por tipo de arma al equiparla).
 // Si algo falla (sin red, sin decodificador), `sample()` devuelve null y quien llama usa la síntesis de siempre.
 import type { SoundManifest } from "./sounds";

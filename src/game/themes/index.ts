@@ -1,0 +1,13 @@
+// Registro de kits de ambientación: un fichero por tema. Los temas sin kit usan el genérico (lo de antes).
+import type { ThemeFactory, ThemeKit } from "./kit";
+import { genericKit } from "./generic";
+import { foundryKit } from "./foundry";
+
+const KITS: Record<string, ThemeFactory> = {
+  foundry: foundryKit,
+};
+
+/** Kit del tema: el suyo si existe; si no, el genérico con su paleta (no cambia nada). */
+export function kitFor(theme: string, pal: import("./kit").ThemePalette): ThemeKit {
+  return (KITS[theme] ?? ((p) => genericKit(p, theme)))(pal);
+}
