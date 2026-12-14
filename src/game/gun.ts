@@ -2995,12 +2995,12 @@ export class Gun {
       // Con radio de granada (93) el daño cae hacia el borde; con el de siempre (2,2 m) es pleno, como antes
       const k = radius > 2.2 ? Math.max(0.25, 1 - 0.75 * Math.max(0, (dist / radius - 0.3) / 0.7)) : 1;
       this.applyHit(d, "body", d.center, dmg * k, element === "explosive" ? null : element, false, false);
-      // Desmembramiento (05/12): si lo mata, de cerca le arranca 1–3 piezas; a bocajarro o con mucho daño de sobra,
-      // se deshace entero en píxeles (los jefes, nunca)
+      // Explosión (LISTA 5): a bocajarro o con daño de sobra se deshace entero en píxeles; si no, se parte en 2–3
+      // pedazos por las junturas ya marcadas del modelo (los jefes, nunca)
       if (!d.alive && settings.impactFx && !d.kind.boss && dmg * k > 0) {
         const over = dmg * k / Math.max(1, d.maxHp), near = dist / radius;
         if ((near < 0.35 && over >= 1.5) || over >= 3) d.derezz(at, 1.2 + Math.min(1, over / 4));
-        else if (near < 0.75) d.blowApart(at, 1 + (over >= 1 ? 1 : 0) + (near < 0.45 ? 1 : 0), 1.2 + (1 - near) * 0.6);
+        else d.deathCut("explosion", at, over >= 1 ? 1.7 : 1.1);
       }
       d.push(d.center.clone().sub(at).setY(0).normalize(), d.alive ? 0.35 : 1.1); // empuje corto (si muere, sale despedido)
     }
