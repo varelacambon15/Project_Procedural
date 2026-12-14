@@ -3,7 +3,8 @@
 // escoltado, zona mantenida, cargas puestas, fragmentos, mensajero, interruptores, núcleos y rescate) y esto decide si
 // el objetivo en curso avanza, lleva el tiempo, el daño recibido, la mecha del sabotaje, los fallos y el cofre, y da el
 // texto del HUD. Lo que no es el objetivo en curso se ignora: el orden de la cadena manda.
-import type { CampaignLevel, LevelEventKind, LevelKind, LevelPlan, Objective, ObjectiveType, RunResult } from "./campaign";
+import type { CampaignLevel, Challenge, LevelEventKind, LevelKind, LevelPlan, Objective, ObjectiveType, RunResult } from "./campaign";
+import { CHALLENGE_CLOSE_RANGE } from "./campaign";
 
 export interface ObjectiveHud { key: string; p: Record<string, string | number>; /** avance 0..1 (hack, destroy, survive…) */ frac: number | null }
 
@@ -30,6 +31,12 @@ export class CampaignRun {
   /** Energía: interruptor correcto siguiente (índice en `order`). */ powerStep = 0;
   /** Precisión: núcleos destruidos. */ precisionHits = 0;
   /** Rescate: segundos liberando. */ rescueT = 0;
+  // ---------- Desafío de la partida (se sortea al empezar; ver campaign.ts) ----------
+  /** Desafío sorteado para ESTE intento (null si el nivel no admite ninguno). */
+  challenge: Challenge | null = null;
+  /** Señales reales que miden el desafío. */
+  shots = 0; hits = 0; private shotHits = 0; meleeKills = 0; healed = false; swaps = 0; grenadeUsed = false; gadgetUsed = false;
+  headshots = 0; closeKills = 0; eliteFirst = 0; reloads = 0; emptyReloads = 0; died = false;
   constructor(readonly level: CampaignLevel, readonly plan: LevelPlan) {
     this.kind = level.kind ?? "normal";
     // Contrarreloj con derrumbe: límite global holgado pero real (más salas y objetivos largos piden más tiempo).
@@ -166,6 +173,52 @@ export class CampaignRun {
   /** ¿Se puede salir ya? (la salida solo cuenta cuando es el objetivo en curso) */
   get canExtract() { return this.current?.type === "extract"; }
 
+  // ---------- Desafío sorteado (medido con señales reales) ----------
+  setChallenge(c: Challenge | null) { this.challenge = c; }
+  shot() { this.shots++; this.shotHits = 0; }
+  /** Un impacto cuenta una vez por disparo (los perdigones de la escopeta no inflan la precisión). */
+  hit() { if (this.shotHits++ === 0) this.hits++; }
+  /** Cualquier vida recuperada (regeneración, botiquín, mercader, armadura, súper…). */
+  heal(amount: number) { if (amount > 0) this.healed = true; }
+  swapWeapon() { this.swaps++; }
+  useGrenade() { this.grenadeUsed = true; }
+  useGadget() { this.gadgetUsed = true; }
+  reload(empty: boolean) { this.reloads++; if (empty) this.emptyReloads++; }
+  diedNow() { this.died = true; }
+  /** Una baja: cabeza, distancia, cuerpo a cuerpo y élite abatida antes que su escolta cercana. */
+  kill(info: { head: boolean; dist: number; melee: boolean; elite: boolean; escortNear: boolean }) {
+    if (info.head) this.headshots++;
+    if (info.dist <= CHALLENGE_CLOSE_RANGE) this.closeKills++;
+    if (info.melee) this.meleeKills++;
+    if (info.elite && info.escortNear) this.eliteFirst++;
+  }
+  /** Progreso del desafío (para el HUD y para cerrar la partida). */
+  challengeState(): { met: boolean; key: string; p: Record<string, string | number> } | null {
+    const c = this.challenge; if (!c) return null;
+    const pct = this.shots > 0 ? Math.min(100, Math.round((this.hits / this.shots) * 100)) : 0;
+    const reloadPct = this.reloads > 0 ? Math.round((this.emptyReloads / this.reloads) * 100) : 0;
+    const count = (n: number): { met: boolean; key: string; p: Record<string, string | number> } => ({ met: n >= c.goal, key: "cp.chp.count", p: { n, of: c.goal } });
+    switch (c.type) {
+      case "accuracy": return { met: this.shots > 0 && pct >= c.goal, key: "cp.chp.pct", p: { n: pct, of: c.goal } };
+      case "melee": return count(this.meleeKills);
+      case "headshots": return count(this.headshots);
+      case "close": return count(this.closeKills);
+      case "elites": return count(this.eliteFirst);
+      case "fullreload": return { met: this.reloads > 0 && reloadPct >= c.goal, key: "cp.chp.pct", p: { n: reloadPct, of: c.goal } };
+      case "time": return { met: this.t <= c.goal, key: "cp.chp.sec", p: { n: Math.max(0, Math.ceil(c.goal - this.t)) } };
+      case "nodamage": return { met: this.damage <= c.goal, key: "cp.chp.dmg", p: { n: Math.round(this.damage), of: c.goal } };
+      case "noheal": return { met: !this.healed, key: this.healed ? "cp.chp.no" : "cp.chp.ok", p: {} };
+      case "unseen": return { met: !this.alarmOn, key: this.alarmOn ? "cp.chp.no" : "cp.chp.ok", p: {} };
+      case "onearm": return { met: this.swaps === 0, key: this.swaps > 0 ? "cp.chp.no" : "cp.chp.ok", p: {} };
+      case "nogear": return { met: !this.grenadeUsed && !this.gadgetUsed, key: this.grenadeUsed || this.gadgetUsed ? "cp.chp.no" : "cp.chp.ok", p: {} };
+      case "nodeath": return { met: !this.died, key: this.died ? "cp.chp.no" : "cp.chp.ok", p: {} };
+      case "chest": return { met: this.chest, key: this.chest ? "cp.chp.ok" : "cp.chp.no", p: {} };
+      default: return null;
+    }
+  }
+  challengeHud() { const s = this.challengeState(); return s ? { key: s.key, p: s.p } : null; }
+  challengeMet() { return this.challengeState()?.met === true; }
+
   hud(): ObjectiveHud {
     const o = this.current;
     // La mecha del sabotaje manda en el HUD aunque ya se haya pasado al siguiente objetivo.
@@ -189,5 +242,9 @@ export class CampaignRun {
       default: return { key: `cp.obj.${o.type}`, p: {}, frac: null };
     }
   }
-  result(): RunResult { return { completed: this.done && !this.failed, seconds: this.t, damageTaken: this.damage, chest: this.chest }; }
+  result(): RunResult {
+    const r: RunResult = { completed: this.done && !this.failed, seconds: this.t, damageTaken: this.damage, chest: this.chest };
+    if (this.challenge) r.challenge = { type: this.challenge.type, goal: this.challenge.goal, met: this.challengeMet(), reward: this.challenge.reward };
+    return r;
+  }
 }
