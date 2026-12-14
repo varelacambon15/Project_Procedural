@@ -1376,6 +1376,12 @@ export class Gun {
     }
     // Con visor de aumento, al apuntar del todo se ve a través del visor (el arma se oculta)
     this.viewmodel.visible = !this.hidden && !(this.sight === "scope" && this.aimT > 0.9);
+    // Al apuntar, la culata queda entre el ojo y la mira: asomaba cruzando la vista (y la cámara la cortaba en seco).
+    // Se oculta a partir de medio apuntado; en cadera se ve entera.
+    if (this.model) {
+      const hideStock = this.aimT > 0.55;
+      for (const p of this.model.parts) if (p.role === "stock") p.object.visible = !hideStock;
+    }
     // Manos obligatorias (05-E): siempre que se ve el arma
     const fists = !this.item && !this.pending;
     this.arms.visible = !this.hidden && (fists || (this.viewmodel.visible && !!this.model));
