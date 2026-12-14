@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { dress, kindOfName } from "./surfmaps";
 
 export type KitPiece = "pared_modulo" | "pared_modulo_b" | "pilar_hangar" | "viga_techo" | "suelo_modulo" | "suelo_banda" | "contenedor_carga";
 
@@ -101,11 +102,30 @@ function mergeByMaterial(root: THREE.Object3D, skip?: RegExp): { geo: THREE.Buff
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
+    // UV en metros (proyección por caja según la normal): misma densidad de píxel en toda la pieza, se llame como se
+    // llame el UV original (algunas mallas del GLB no traen TEXCOORD_0). El material la escala con `tile`.
+    const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
+    const tile = kindOfName(m.material.name || "").tile;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const u = nx >= ny && nx >= nz ? z : x, v = ny >= nx && ny >= nz ? z : y;
+      uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
+    }
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     g.applyMatrix4(m.matrixWorld);
     (groups.get(m.material) ?? groups.set(m.material, []).get(m.material)!).push(g);
   });
   const out: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
-  for (const [mat, list] of groups) { const geo = mergeGeometries(list, false); if (geo) out.push({ geo, mat }); }
+  for (const [mat, list] of groups) {
+    const geo = mergeGeometries(list, false); if (!geo) continue;
+    if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+      const sm = mat as THREE.MeshStandardMaterial, { kind } = kindOfName(sm.name || "");
+      if (!sm.transparent && sm.emissive.getHex() === 0) dress(sm, kind, 1, 1);
+    }
+    out.push({ geo, mat });
+  }
   return out;
 }
 

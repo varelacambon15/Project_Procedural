@@ -10,6 +10,7 @@ import { t, getLang } from "../i18n";
 import { buildNightCity } from "./nightcity";
 import { mergeStatic } from "./merge";
 import { roughnessTexture } from "../weapons/textures";
+import { dress } from "./surfmaps";
 import { loadSalaModel, preloadSalaModels } from "./salamodels";
 import { SUPER_IDS } from "./supers";
 import { isUnlocked, stageStars, stageDone, STAGE_COUNT } from "./campaign";
@@ -83,6 +84,8 @@ export function buildRange(scene: THREE.Scene): World {
   // Paneles de pared con ligera reflectividad (chapa pintada mate, no cemento seco). Igual atenuación parcial.
   const wall = new THREE.MeshStandardMaterial({ map: wallTex, roughnessMap: roughnessTexture("panel", [24, 2]), roughness: 0.72, metalness: 0.12 });
   wall.userData.envBoost = 0.35;
+  dress(wall, "painted", 24, 2);
+  dress(floor, "tile", W / 2, (BACK - FRONT) / 2);
   // Estética de simulación (Coded Arms): rejilla luminosa fina en el suelo con nodos en los cruces y pistas de
   // circuito en las paredes. Solo brillo (emisivo): no añade luces. De noche se apaga (la ciudad tiene sus neones).
   const floorGrid = pixelTexture(64, 64, (g) => {
@@ -156,7 +159,9 @@ export function buildRange(scene: THREE.Scene): World {
   box(W / 2 + 1 - DOOR, H, 1, (W / 2 + 1 + DOOR) / 2, H / 2, BACK + 0.5, wall);
   box(DOOR * 2, H - DOOR_H, 1, 0, (H + DOOR_H) / 2, BACK + 0.5, wall, false); // dintel: sin colisión (el jugador choca por planta)
   box(W + 2, H, 1, 0, H / 2, -0.5, wall);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), dark); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 0.95 });
+  dress(ceilMat, "ceiling", (W + 2) / 2, (BACK + 2) / 2);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), ceilMat); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
   const dayOnly: THREE.Object3D[] = [];
   for (let z = BACK - 4; z > 0; z -= 8) {
     box(W, 0.3, 0.3, 0, H - 0.15, z, steel, false, false);

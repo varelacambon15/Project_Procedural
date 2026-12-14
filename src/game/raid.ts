@@ -9,6 +9,7 @@ import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, do
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
+import { dress, projectUV, surfaceMat } from "./surfmaps";
 import { startAmbience, stopAmbience } from "./audio";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
@@ -338,25 +339,25 @@ export class Raid {
     const floorFor = (w: number, d: number, v = 0) => kit.floor(v % Math.max(1, kit.floorVariants), w, d);
     const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 }), shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x401018, emissive: pal.trim, emissiveIntensity: 1.1 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall), roughness: 0.9 });
+    const wallMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall), roughness: 0.9 }), "concrete", 1.6);
     // Paredes y suelos del kit del tema (cada tema con su módulo y su relieve).
     const wallFor = (len: number, h: number, v = 0) => kit.wall(v % Math.max(1, kit.wallVariants), len, h);
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x6a6450, roughness: 0.85 }), crateDark = new THREE.MeshStandardMaterial({ color: 0x3a3830, roughness: 0.9 });
-    const barrelMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.trim).multiplyScalar(0.45), roughness: 0.6, metalness: 0.3 });
+    const crateMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x6a6450, roughness: 0.85 }), "crate", 1.0), crateDark = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x3a3830, roughness: 0.9 }), "wood", 1.2);
+    const barrelMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.trim).multiplyScalar(0.45), roughness: 0.6, metalness: 0.3 }), "painted", 1.0);
     const screenMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 97) });
-    const beamMat = new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.6, roughness: 0.5 });
+    const beamMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.6, roughness: 0.5 }), "steel", 1.6);
     const lineMat = new THREE.MeshBasicMaterial({ color: pal.trim, transparent: true, opacity: 0.55 });
     const ceilMat = kit.ceiling();
-    const coverMat = new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 });
+    const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Luz del techo teñida según el tema (sin luces nuevas: los paneles son emisivos)
     const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: kit.tint, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
     const theme = RAID_THEMES.find((x) => x.id === map.theme) ?? RAID_THEMES[0];
     const holoMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 53), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, metalness: 0.6, roughness: 0.5 });
+    const pipeMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5a6068, metalness: 0.6, roughness: 0.5 }), "steel", 1.0);
     const accentMat = new THREE.MeshStandardMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.9 });
-    const rackMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.5, roughness: 0.5 });
-    const beamDark = new THREE.MeshStandardMaterial({ color: 0x23272d, metalness: 0.6, roughness: 0.5 });
+    const rackMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.5, roughness: 0.5 }), "painted", 1.0);
+    const beamDark = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x23272d, metalness: 0.6, roughness: 0.5 }), "steel", 1.6);
     const padMat = new THREE.MeshStandardMaterial({ color: 0x0a2a30, emissive: 0x5affe8, emissiveIntensity: 1.6 });
     // (foso: naranja de fundición/reactor; verde en el laboratorio)
     const hazCol = map.theme === "biolab" ? 0x7aff3a : map.theme === "archive" || map.theme === "nexus" ? 0x3ad8ff : 0xff5a1a;
@@ -371,13 +372,17 @@ export class Raid {
     const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
     const O = RAID_ORIGIN, g = this.group;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
+      const geo = new THREE.BoxGeometry(w, h, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
+      if (surf) projectUV(geo, surf.tile);
+      const m = new THREE.Mesh(geo, mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
       if (collide) { const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b); }
       else if (Math.min(w, h, d) <= 0.12) m.userData.noBlock = true; // (02/12: molduras, franjas, LED y barandillas sin colisión no paran las balas: «paredes invisibles»)
       this.hooks.shootables.push(m); return m;
     };
     const plane = (w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, up = true) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m); return m;
+      const geo = new THREE.PlaneGeometry(w, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
+      if (surf) projectUV(geo, surf.tile);
+      const m = new THREE.Mesh(geo, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m); return m;
     };
     // Herramientas que el kit usa para construir su geometría (mismas piezas que el resto del mapa).
     const glowCache = new Map<number, THREE.MeshStandardMaterial>();
@@ -634,6 +639,20 @@ export class Raid {
         }
       }
     }
+    // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
+    // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
+    // como plástico. Los materiales propios de arriba ya van vestidos y las UV en metros.
+    const seen = new Set<THREE.Material>();
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.dressed || !mat.map || mat.transparent || mat.emissive.getHex() !== 0) return;
+      seen.add(mat);
+      const flat = (m.geometry as THREE.BufferGeometry).type === "PlaneGeometry" && Math.abs(m.rotation.x) > 1;
+      const kind = flat ? (m.rotation.x < 0 ? "tile" : "ceiling") : "painted";
+      dress(mat, kind, mat.map.repeat.x || 1, mat.map.repeat.y || 1);
+    });
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));
