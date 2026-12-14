@@ -182,10 +182,12 @@ export function armorIcon(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorR
 
 /** Foto de una pieza (tienda, inventario, suelo): se dibuja una vez por ranura, variante y rareza y se guarda. */
 const thumbs = new Map<string, string>();
+/** Vista frontal (estilo Half-Life): la armadura se mira de frente, no girada a 3/4 como las armas. */
+export const ARMOR_THUMB_VIEW = { yaw: 0, pitch: 0.04 } as const;
 export function armorThumb(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity, flat = false): string {
   const key = `${slot}:${variant}:${rarity}:${flat}`;
   const done = thumbs.get(key); if (done) return done;
-  const url = flat ? flatIcon(armorIcon(slot, variant, rarity), ARMOR_RARITY[rarity].color) : renderIcon(armorIcon(slot, variant, rarity), { fill: slot === "legs" ? 1.2 : 1.25 });
+  const url = flat ? flatIcon(armorIcon(slot, variant, rarity), ARMOR_RARITY[rarity].color, ARMOR_THUMB_VIEW) : renderIcon(armorIcon(slot, variant, rarity), { ...ARMOR_THUMB_VIEW, fill: slot === "legs" ? 1.2 : 1.25 });
   thumbs.set(key, url); return url;
 }
 /** Pone la foto en sus <img data-armorthumb="ranura:variante:rareza">. */
