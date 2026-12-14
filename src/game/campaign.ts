@@ -10,9 +10,27 @@ import { rng } from "./raidgen";
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import type { RarityId } from "../weapons/types";
 
-export type ObjectiveType = "clear" | "eliminate" | "hack" | "destroy" | "retrieve" | "survive" | "boss" | "extract";
-export const OBJECTIVE_TYPES: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "boss", "extract"];
-export interface Objective { type: ObjectiveType; /** hack: segundos */ hold?: number; /** destroy */ count?: number; hp?: number; /** survive */ waves?: number; /** eliminate */ target?: string; /** boss */ boss?: string }
+export type ObjectiveType =
+  | "clear" | "eliminate" | "hack" | "destroy" | "retrieve" | "survive"
+  | "escort" | "zone" | "sabotage" | "collect" | "chase" | "power" | "precision" | "rescue"
+  | "boss" | "extract";
+export const OBJECTIVE_TYPES: readonly ObjectiveType[] = [
+  "clear", "eliminate", "hack", "destroy", "retrieve", "survive",
+  "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue", "boss", "extract",
+];
+export interface Objective {
+  type: ObjectiveType;
+  /** hack/rescue/zona: segundos; chase: tiempo límite; precision: ventana abierta; sabotage: cuenta atrás de la mecha */
+  hold?: number;
+  /** destroy: generadores; escort: metros; zone: zonas; sabotage: cargas; collect: fragmentos; power/precision: número */
+  count?: number;
+  hp?: number;
+  /** survive */ waves?: number;
+  /** eliminate */ target?: string;
+  /** boss */ boss?: string;
+  /** power: orden en que hay que restablecer los interruptores (1..count) */
+  order?: number[];
+}
 export type OptionalType = "chest" | "time" | "nodamage";
 export interface Optional { type: OptionalType; /** time: s */ limit?: number; /** nodamage: daño máximo */ max?: number }
 export interface CampaignLevel {
@@ -28,7 +46,7 @@ export interface CampaignStage { id: string; theme: string; boss: string; bossTo
 
 const RARITY_IDS: readonly RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 /** Objetivos que van ligados a una sala (los demás, extract, van en la salida). */
-const IN_ROOM: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "boss"];
+const IN_ROOM: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue", "boss"];
 
 /** Errores de una lista de niveles (vacío = válida). Se comprueba en los tests con los niveles generados. */
 export function validateLevels(levels: readonly CampaignLevel[]): string[] {
@@ -47,6 +65,18 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
       if (o.type === "survive" && !((o.waves ?? 0) > 0)) err.push(`${at}: survive sin oleadas`);
       if (o.type === "eliminate" && !o.target) err.push(`${at}: eliminate sin objetivo`);
       if (o.type === "boss" && !o.boss) err.push(`${at}: boss sin jefe`);
+      if (o.type === "escort" && !((o.count ?? 0) > 0 && (o.hp ?? 0) > 0)) err.push(`${at}: escort sin distancia o vida`);
+      if (o.type === "zone" && !((o.hold ?? 0) > 0 && (o.count ?? 0) > 0)) err.push(`${at}: zone sin tiempo o zonas`);
+      if (o.type === "sabotage" && !((o.count ?? 0) >= 2 && (o.hold ?? 0) > 0)) err.push(`${at}: sabotage sin cargas o mecha`);
+      if (o.type === "collect" && !((o.count ?? 0) > 0)) err.push(`${at}: collect sin fragmentos`);
+      if (o.type === "chase" && !((o.hold ?? 0) > 0)) err.push(`${at}: chase sin tiempo`);
+      if (o.type === "rescue" && !((o.hold ?? 0) > 0)) err.push(`${at}: rescue sin tiempo`);
+      if (o.type === "precision" && !((o.count ?? 0) > 0 && (o.hold ?? 0) > 0)) err.push(`${at}: precision sin núcleos o ventana`);
+      if (o.type === "power") {
+        const n = o.count ?? 0, order = o.order ?? [];
+        if (!(n >= 2)) err.push(`${at}: power sin interruptores`);
+        else if (order.length !== n || new Set(order).size !== n || !order.every((x) => x >= 1 && x <= n)) err.push(`${at}: power con orden inválido`);
+      }
     }
     // Cada objetivo de sala necesita su sala de combate
     const inRoom = l.objectives.filter((o) => IN_ROOM.includes(o.type)).length;
@@ -92,21 +122,87 @@ export const ALL_LEVEL_IDS: readonly string[] = STAGES.flatMap((_, i) => Array.f
 
 // ---------- Generador de niveles (determinista por semilla; la semilla es nueva en cada intento y la elige quien llama) ----------
 /** Pool de objetivos de sala de los niveles 1–4. */
-const OBJ_POOL: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive"];
-/** Objetivos «cortos» admitidos antes del jefe (nivel 5); retrieve no: el núcleo no se lleva a la sala del jefe. */
-const SHORT_POOL: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "survive"];
+const OBJ_POOL: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
+/** Objetivos «cortos» admitidos antes del jefe (nivel 10); retrieve no: el núcleo no se lleva a la sala del jefe. */
+const SHORT_POOL: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "survive", "sabotage", "power", "precision", "rescue"];
 /** Los que más alargan una partida (para el límite de tiempo). */
-const LONG_TYPES: readonly ObjectiveType[] = ["hack", "destroy", "survive"];
+const LONG_TYPES: readonly ObjectiveType[] = ["hack", "destroy", "survive", "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 /** Entren tarde: no salen en e1-l1 y pesan la mitad hasta superar la primera etapa. */
-const ADVANCED: readonly ObjectiveType[] = ["eliminate", "retrieve", "survive"];
+const ADVANCED: readonly ObjectiveType[] = ["eliminate", "retrieve", "survive", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 const OPTIONAL_POOL: readonly OptionalType[] = ["chest", "time", "nodamage"];
 const MOD_IDS = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 
+/** Objetivos «firma» de una etapa (2, más frecuentes en sus niveles): salen de la etapa, deterministas. */
+const SIGNATURE: readonly (readonly ObjectiveType[])[] = STAGES.map((_, i) => {
+  const r = rng((0x51ed2701 ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
+  return shuffle(r, OBJ_POOL).slice(0, 2);
+});
+const combos = new Map<string, ObjectiveType[][]>();
+const comboKey = (types: readonly ObjectiveType[]) => [...types].sort().join(",");
 /**
- * Nivel `n` (1..5) de la etapa `stage` (1..5) para una semilla: mismo (etapa, nivel, semilla) → mismo nivel. Los niveles
- * 1–4 sortean 2–4 objetivos distintos del pool (siempre acaban en extract); el 5 lleva 1–2 objetivos cortos y el jefe de
- * la etapa. Salas (3–6), parámetros, modificador y límites de los opcionales crecen con la etapa y el número de nivel;
- * la dificultad es la de la etapa.
+ * Tipos de los 10 niveles de una etapa para una semilla, con las reglas de variedad: cada nivel lleva 2–4 objetivos
+ * distintos (1–2 cortos antes del jefe), dos niveles seguidos no repiten combinación, los 2 objetivos firma de la etapa
+ * salen más a menudo y en los 10 niveles aparecen al menos 8 objetivos distintos.
+ */
+function stageObjectiveTypes(stage: number, seed: number): ObjectiveType[][] {
+  const key = `${stage}:${seed}`;
+  const cached = combos.get(key); if (cached) return cached;
+  const r = rng((seed ^ Math.imul(stage, 0x2545f491)) >>> 0), sig = SIGNATURE[stage - 1];
+  const out: ObjectiveType[][] = [];
+  let prev = "";
+  for (let n = 1; n <= LEVELS_PER_STAGE; n++) {
+    const g = linearIndex(stage, n), boss = n === LEVELS_PER_STAGE, m = Math.ceil((n * 5) / LEVELS_PER_STAGE);
+    const pool = boss ? SHORT_POOL : stage === 1 && n === 1 ? (["clear", "hack", "destroy"] as const) : OBJ_POOL;
+    const k = boss ? 1 + (r() < 0.5 ? 1 : 0) : Math.min(4, Math.max(2, m + (r() < 0.4 ? 1 : 0)));
+    const w = (type: ObjectiveType) => {
+      let x = sig.includes(type) ? 2.5 : 1;
+      if (ADVANCED.includes(type)) x *= g === 0 ? 0 : g < LEVELS_PER_STAGE ? 0.5 : 1;
+      return x;
+    };
+    let types = drawDistinct(r, pool, k, w);
+    // Dos niveles seguidos no comparten combinación: si choca, se cambia un objetivo por otro que no esté.
+    if (prev && comboKey(types) === prev) {
+      const spare = OBJ_POOL.find((t) => !types.includes(t) && !(stage === 1 && n === 1 && !["clear", "hack", "destroy"].includes(t)));
+      if (spare) types = [...types.slice(0, -1), spare];
+    }
+    out.push(types); prev = comboKey(types);
+  }
+  // Al menos 8 objetivos distintos en la etapa (se sustituyen huecos de los niveles 2–9).
+  const distinct = () => new Set(out.flat()).size;
+  for (const t of OBJ_POOL) {
+    if (distinct() >= 8) break;
+    if (out.flat().includes(t)) continue;
+    for (let n = 2; n < LEVELS_PER_STAGE && distinct() < 8; n++) {
+      const lvl = out[n - 1], at = lvl.length - 1;
+      if (lvl[at] === t || lvl.filter((x) => x === lvl[at]).length > 1) continue;
+      lvl[at] = t; break;
+    }
+  }
+  // Los firma salen al menos 3 veces cada uno (más frecuentes de verdad).
+  for (const t of sig) {
+    for (let guard = 0; guard < 8 && out.flat().filter((x) => x === t).length < 3; guard++) {
+      const n = 2 + (guard % (LEVELS_PER_STAGE - 2));
+      const lvl = out[n - 1], at = lvl.length - 1;
+      if (lvl.includes(t) || lvl.filter((x) => x === lvl[at]).length > 1) continue;
+      lvl[at] = t;
+    }
+  }
+  // (por si los reemplazos de arriba dejaron dos combinaciones seguidas iguales)
+  for (let n = 2; n < LEVELS_PER_STAGE; n++) {
+    if (comboKey(out[n - 1]) !== comboKey(out[n - 2])) continue;
+    const spare = OBJ_POOL.find((t) => !out[n - 1].includes(t) && !(stage === 1 && n === 1 && !["clear", "hack", "destroy"].includes(t)));
+    if (spare) out[n - 1] = [...out[n - 1].slice(0, -1), spare];
+  }
+  combos.set(key, out);
+  return out;
+}
+
+/**
+ * Nivel `n` (1..10) de la etapa `stage` (1..10) para una semilla: mismo (etapa, nivel, semilla) → mismo nivel. Los
+ * niveles 1–9 sortean 2–4 objetivos distintos del pool (siempre acaban en extract); el 10 lleva 1–2 objetivos cortos y
+ * el jefe de la etapa. Salas (3–6), parámetros, modificador y límites de los opcionales crecen con la etapa y el número
+ * de nivel; la dificultad es la de la etapa. La variedad (firma, sin combinaciones seguidas y 8+ distintos) se decide
+ * en `stageObjectiveTypes`.
  */
 export function generateLevel(stage: number, n: number, seed: number): CampaignLevel {
   const st = STAGES[stage - 1];
@@ -115,16 +211,27 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const g = linearIndex(stage, n), t = g / linearIndex(STAGE_COUNT, LEVELS_PER_STAGE); // avance 0..1
   const boss = n === LEVELS_PER_STAGE;
   const m = Math.ceil((n * 5) / LEVELS_PER_STAGE); // tramo 1..5 dentro de la etapa: objetivos y salas suben cada dos niveles
-  // Objetivos de sala: cuántos y cuáles (distintos: nunca el mismo tipo dos veces seguido)
-  const k = boss ? 1 + (r() < 0.5 ? 1 : 0) : Math.min(4, Math.max(2, m + (r() < 0.4 ? 1 : 0)));
-  const w = (type: ObjectiveType) => (!ADVANCED.includes(type) ? 1 : g === 0 ? 0 : g < LEVELS_PER_STAGE ? 0.5 : 1);
-  const objectives: Objective[] = drawDistinct(r, boss ? SHORT_POOL : OBJ_POOL, k, w).map((type) => {
+  // Objetivos de sala: los tipos ya vienen elegidos con las reglas de variedad de la etapa
+  const types = stageObjectiveTypes(stage, seed)[n - 1];
+  const k = types.length;
+  const objectives: Objective[] = types.map((type) => {
     switch (type) {
       case "hack": return { type, hold: Math.max(5, Math.round((15 + 15 * t) * (boss ? 0.6 : 1))) };
       case "destroy": return { type, count: boss ? 2 : 3 + (r() < t ? 1 : 0), hp: Math.round(((700 + 700 * t) * (boss ? 0.8 : 1)) / 50) * 50 };
       case "survive": return { type, waves: boss ? 1 + (r() < 0.3 ? 1 : 0) : 2 + (r() < t * 0.9 ? 1 : 0) };
       // (objetivo prioritario: un comandante; el mech pesado entra a partir del 2.º tramo y nunca justo antes del jefe)
       case "eliminate": return { type, target: !boss && t >= 0.25 && r() < 0.3 + 0.5 * t ? "mech" : "commander" };
+      // Escolta: el dron recorre `count` metros y aguanta `hp` (le disparan).
+      case "escort": return { type, count: boss ? 12 + Math.round(10 * t) : 25 + Math.round(30 * t), hp: Math.round((70 + 110 * t) * (boss ? 0.7 : 1)) };
+      // Zona: `count` zonas seguidas, `hold` segundos en cada una.
+      case "zone": return { type, count: boss ? 1 : 1 + (r() < 0.35 ? 1 : 0), hold: Math.max(8, Math.round(boss ? 10 + 6 * t : 18 + 14 * t)) };
+      // Sabotaje: 2–3 cargas y `hold` segundos de mecha para salir.
+      case "sabotage": return { type, count: boss ? 2 : 2 + (r() < t * 0.8 ? 1 : 0), hold: Math.max(12, Math.round(boss ? 18 + 10 * t : 25 + 20 * t)) };
+      case "collect": return { type, count: boss ? 3 : 4 + Math.floor(r() * 3) };
+      case "chase": return { type, hold: Math.max(20, Math.round(boss ? 20 + 10 * t : 35 + 25 * t)) };
+      case "power": { const c = boss ? 2 : 3; return { type, count: c, order: shuffle(r, Array.from({ length: c }, (_, i) => i + 1)) }; }
+      case "precision": return { type, count: boss ? 2 : 3 + (r() < t ? 1 : 0), hold: Math.max(3, Math.round(4 + 3 * t)) };
+      case "rescue": return { type, hold: Math.max(6, Math.round(boss ? 8 + 4 * t : 10 + 8 * t)) };
       default: return { type };
     }
   });

@@ -59,6 +59,72 @@ describe("campaña Hack: cadena de objetivos de una partida (tarea 3, fase b)", 
   });
 });
 
+describe("campaña Into the ProcNet: objetivos nuevos (escolta, zona, sabotaje, recoger, perseguir, energía, precisión, rescate)", () => {
+  const one = (o: CampaignLevel["objectives"][number]) => new CampaignRun(mk("e1-l1", 3, [o, { type: "extract" }]), planLevel(mk("e1-l1", 3, [o, { type: "extract" }]), 7));
+  it("escolta: avanza cerca y se completa; el dron puede ser destruido", () => {
+    const r = one({ type: "escort", count: 10, hp: 50 });
+    expect(r.current?.type).toBe("escort"); expect(r.hud().key).toBe("cp.obj.escort");
+    expect(r.escortTick(1, false)).toBe(false); expect(r.escortD).toBe(0); // (lejos no avanza)
+    let fin = false; for (let i = 0; i < 20 && !fin; i++) fin = r.escortTick(1, true);
+    expect(fin).toBe(true); expect(r.current?.type).toBe("extract");
+    const f = one({ type: "escort", count: 10, hp: 50 });
+    f.escortTick(1, true); expect(f.escortHurt(500)).toBe(true); expect(f.failed).toBe(true); expect(f.result().completed).toBe(false);
+  });
+  it("zona: se mantiene, se mueve a la siguiente y falla si se abandona", () => {
+    const r = one({ type: "zone", hold: 5, count: 2 });
+    expect(r.zoneTick(4, true)).toBe(false);
+    expect(r.zoneTick(2, true)).toBe("move"); expect(r.zoneMoved).toBe(1);
+    expect(r.zoneTick(5, true)).toBe("done"); expect(r.current?.type).toBe("extract");
+    const f = one({ type: "zone", hold: 5, count: 1 });
+    for (let i = 0; i < 13; i++) f.zoneTick(1, false);
+    expect(f.failed).toBe(true);
+  });
+  it("sabotaje: colocar las cargas arranca la mecha y quedarse sin tiempo falla", () => {
+    const r = one({ type: "sabotage", count: 2, hold: 10 });
+    expect(r.placeCharge()).toBe(false); expect(r.fuse).toBe(0);
+    expect(r.placeCharge()).toBe(true); expect(r.current?.type).toBe("extract");
+    expect(r.fuse).toBe(10); expect(r.hud().key).toBe("cp.obj.sabotageFuse");
+    r.tick(11); expect(r.failed).toBe(true); expect(r.result().completed).toBe(false);
+  });
+  it("recoger: cuenta fragmentos hasta el último", () => {
+    const r = one({ type: "collect", count: 4 });
+    expect(r.collectOne()).toBe(false); expect(r.hud().p).toEqual({ n: 1, of: 4 });
+    r.collectOne(); r.collectOne(); expect(r.collectOne()).toBe(true); expect(r.current?.type).toBe("extract");
+  });
+  it("perseguir: alcanzar completa; dejar pasar el tiempo falla", () => {
+    const r = one({ type: "chase", hold: 20 });
+    expect(r.chaseTick(1, false)).toBe(false);
+    expect(r.chaseTick(1, true)).toBe("done"); expect(r.current?.type).toBe("extract");
+    const f = one({ type: "chase", hold: 5 });
+    expect(f.chaseTick(6, false)).toBe("fail"); expect(f.failed).toBe(true);
+  });
+  it("energía: el orden manda y un interruptor equivocado lo reinicia", () => {
+    const r = one({ type: "power", count: 3, order: [2, 1, 3] });
+    expect(r.powerPull(1)).toBe("bad"); expect(r.powerStep).toBe(0);
+    expect(r.powerPull(2)).toBe(false); expect(r.powerPull(1)).toBe(false);
+    expect(r.powerPull(3)).toBe("win"); expect(r.current?.type).toBe("extract");
+  });
+  it("precisión: cada núcleo destruido cuenta y el último completa", () => {
+    const r = one({ type: "precision", count: 2, hold: 4 });
+    expect(r.precisionHit()).toBe(false); expect(r.hud().p).toEqual({ n: 1, of: 2 });
+    expect(r.precisionHit()).toBe(true); expect(r.current?.type).toBe("extract");
+  });
+  it("rescate: aguantar cerca libera al aliado", () => {
+    const r = one({ type: "rescue", hold: 5 });
+    expect(r.rescueTick(4, true)).toBe(false); expect(r.rescueTick(2, false)).toBe(false);
+    expect(r.rescueTick(1, true)).toBe(true); expect(r.current?.type).toBe("extract");
+  });
+  it("los HUD de los objetivos nuevos tienen su clave y su progreso", () => {
+    const cases: [CampaignLevel["objectives"][number], string][] = [
+      [{ type: "zone", hold: 10, count: 2 }, "cp.obj.zone"], [{ type: "sabotage", count: 2, hold: 10 }, "cp.obj.sabotage"],
+      [{ type: "collect", count: 4 }, "cp.obj.collect"], [{ type: "chase", hold: 10 }, "cp.obj.chase"],
+      [{ type: "power", count: 3, order: [1, 2, 3] }, "cp.obj.power"], [{ type: "precision", count: 3, hold: 3 }, "cp.obj.precision"],
+      [{ type: "rescue", hold: 5 }, "cp.obj.rescue"], [{ type: "escort", count: 10, hp: 40 }, "cp.obj.escort"],
+    ];
+    for (const [o, key] of cases) { const r = one(o); expect(r.hud().key).toBe(key); }
+  });
+});
+
 describe("campaña Into the ProcNet: una partida a un nivel GENERADO (encargo 74)", () => {
   it("cada objetivo de sala tiene su sala en el plan, el jefe en la última, y la cadena se recorre hasta el final", () => {
     for (let s = 1; s <= 10; s++) for (let e = 1; e <= STAGE_COUNT; e++) for (let n = 1; n <= LEVELS_PER_STAGE; n++) {

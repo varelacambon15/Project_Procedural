@@ -53,7 +53,7 @@ describe("campaña Into the ProcNet: generador de niveles", () => {
     const dup = validateLevels(all()); expect(dup).toHaveLength(100 * 49); expect(dup.every((m) => /repetido/.test(m))).toBe(true); // (juntas, solo «chocan» los ids: el id es por etapa y nivel)
   });
   it("niveles 1–9: 2–4 objetivos distintos del pool que acaban en extract, sin el mismo tipo dos veces seguidas", () => {
-    const pool = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive"];
+    const pool = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
     for (const l of all()) {
       const types = l.objectives.map((o) => o.type);
       expect(types.filter((t, i) => t === types[i - 1])).toEqual([]); // (ninguno repetido seguido, en ningún nivel)
@@ -125,6 +125,43 @@ describe("campaña Into the ProcNet: generador de niveles", () => {
     }
     const l = generateLevel(2, 3, 3), plans = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => JSON.stringify(planLevel(l, s).rooms.map((r) => r.objective?.type ?? "-")) + planLevel(l, s).chestRoom));
     expect(plans.size).toBeGreaterThan(1);
+  });
+});
+
+describe("campaña Into the ProcNet: variedad de objetivos (encargo «objetivos variados»)", () => {
+  it("en los 10 niveles de una etapa salen al menos 8 objetivos distintos", () => {
+    for (const seed of [1, 2, 3, 7, 42, 999]) for (let e = 1; e <= STAGE_COUNT; e++) {
+      const types = new Set<string>();
+      for (let n = 1; n <= LEVELS_PER_STAGE; n++) for (const o of generateLevel(e, n, seed).objectives) if (o.type !== "boss" && o.type !== "extract") types.add(o.type);
+      expect(types.size).toBeGreaterThanOrEqual(8);
+    }
+  });
+  it("dos niveles seguidos de una etapa no comparten combinación (varias semillas)", () => {
+    for (const seed of [1, 2, 3, 7, 42, 999]) for (let e = 1; e <= STAGE_COUNT; e++) {
+      const keys = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => generateLevel(e, k + 1, seed)).map((l) => l.objectives.map((o) => o.type).filter((t) => t !== "extract" && t !== "boss").sort().join(","));
+      for (let n = 1; n < keys.length; n++) expect(keys[n]).not.toBe(keys[n - 1]);
+    }
+  });
+  it("cada etapa tiene 2 objetivos firma que salen 3 veces o más en sus 10 niveles", () => {
+    for (const seed of [1, 2, 3, 7, 42, 999]) for (let e = 1; e <= STAGE_COUNT; e++) {
+      const count = new Map<string, number>();
+      for (let n = 1; n <= LEVELS_PER_STAGE; n++) for (const o of generateLevel(e, n, seed).objectives) if (o.type !== "boss" && o.type !== "extract") count.set(o.type, (count.get(o.type) ?? 0) + 1);
+      expect([...count.values()].filter((v) => v >= 3).length).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it("cada tipo nuevo se genera con sus parámetros válidos", () => {
+    for (const seed of [1, 5, 17, 88]) for (let e = 1; e <= STAGE_COUNT; e++) for (let n = 1; n <= LEVELS_PER_STAGE; n++) {
+      for (const o of generateLevel(e, n, seed).objectives) {
+        if (o.type === "escort") { expect(o.count!).toBeGreaterThan(0); expect(o.hp!).toBeGreaterThan(0); }
+        if (o.type === "zone") { expect(o.hold!).toBeGreaterThan(0); expect(o.count!).toBeGreaterThan(0); }
+        if (o.type === "sabotage") { expect(o.count!).toBeGreaterThanOrEqual(2); expect(o.hold!).toBeGreaterThan(0); }
+        if (o.type === "collect") expect(o.count!).toBeGreaterThan(0);
+        if (o.type === "chase") expect(o.hold!).toBeGreaterThan(0);
+        if (o.type === "power") { expect(o.order).toHaveLength(o.count!); expect(new Set(o.order).size).toBe(o.count); }
+        if (o.type === "precision") { expect(o.count!).toBeGreaterThan(0); expect(o.hold!).toBeGreaterThan(0); }
+        if (o.type === "rescue") expect(o.hold!).toBeGreaterThan(0);
+      }
+    }
   });
 });
 
