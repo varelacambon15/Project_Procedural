@@ -462,6 +462,8 @@ async function boot() {
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
     // Oyente de los sonidos posicionales de la granada de tiempo: la cámara, con su orientación
     listener: () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) }),
+    // Tinta: reutiliza el resaltado de enemigos de ArmorVis (mismo marcado que la baliza/radar)
+    mark: (d, sec) => avis.mark(d, sec),
   });
   // Súper: se carga con bajas (y algo con el tiempo); V / cruceta arriba / ✦ lo invoca con su animación en primera persona
   const meter = new SuperMeter();
@@ -630,6 +632,7 @@ async function boot() {
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },
     moveDir: () => { const v = player.vel.clone().setY(0); return v.length() > 0.5 ? v.normalize() : null; },
     teleport: (p) => { player.pos.set(p.x, 0, p.z); player.vel.set(0, 0, 0); },
+    heal: (n) => { if (n > 0) php.value = Math.min(php.max, php.value + n); },
     sound: (k) => {
       // Sonidos propios del equipamiento con las muestras del pack (antes no hacía nada)
       const e = soundManifest?.efectos; if (!e) return;

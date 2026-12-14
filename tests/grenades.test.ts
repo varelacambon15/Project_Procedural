@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GRENADE_RARITY, GrenadePouch, falloff, makeGrenade } from "../src/game/grenades";
+import { GRENADE_RARITY, GrenadePouch, chainCount, cryoSlow, falloff, inkMark, makeGrenade, proximityTriggered, sirenDraw, smokeBlind } from "../src/game/grenades";
 
 describe("granadas", () => {
   it("misma semilla, misma granada; mejor rareza, mejores números", () => {
@@ -18,5 +18,21 @@ describe("granadas", () => {
     for (let i = 0; i < g.charges; i++) expect(p.use()).toBe(true);
     expect(p.use()).toBe(false);
     p.update(g.recharge + 0.01); expect(p.charges).toBe(1);
+  });
+  it("granadas nuevas: efecto puro correcto y estadísticas coherentes", () => {
+    // La dirigida solo revienta por proximidad o por movimiento rápido
+    expect(proximityTriggered("dirfrag", 2)).toBe(true);
+    expect(proximityTriggered("dirfrag", 5)).toBe(false);
+    expect(proximityTriggered("dirfrag", 5, 7)).toBe(true);
+    expect(proximityTriggered("frag", 0)).toBe(false);
+    expect(chainCount("shockchain")).toBe(3); expect(chainCount("frag")).toBe(1);
+    expect(smokeBlind("smoke")?.slow).toBeGreaterThan(0); expect(smokeBlind("frag")).toBeNull();
+    expect(cryoSlow("cryo")?.factor).toBeLessThan(1);
+    expect(inkMark("ink")).toBeGreaterThan(0); expect(inkMark("frag")).toBe(0);
+    expect(sirenDraw("siren")).toBeGreaterThan(0);
+    for (const k of ["dirfrag", "smoke", "shockchain", "siren", "cryo", "ink"] as const) {
+      const g = makeGrenade(7, k, "rara");
+      expect(g.kind).toBe(k); expect(g.charges).toBeGreaterThan(0); expect(g.recharge).toBeGreaterThan(0);
+    }
   });
 });
