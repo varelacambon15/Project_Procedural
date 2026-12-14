@@ -107,8 +107,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #slots span { min-width: 120px; padding: 4px 8px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 12px; text-align: left; border-left: 3px solid var(--c, var(--dim)); opacity: .7; }
 #slots span.on { opacity: 1; background: rgba(0,0,0,.6); }
 #slots kbd { color: var(--amber); margin-right: 6px; font-family: var(--mono); }
-#hint { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); color: #bdb5a6; font-size: 12px; line-height: 1.7; }
-#hint kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 5px; margin-right: 4px; font-family: var(--mono); font-size: 10px; }
+#hint { left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: min(40vw, 420px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .55; color: #cfc8b8; font-size: 10px; line-height: 1.6; }
+#hint kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 4px; margin-right: 3px; font-family: var(--mono); font-size: 9px; }
 #prompt { left: 50%; top: 62%; transform: translateX(-50%); padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 #prompt kbd { color: #1a1206; background: var(--amber); padding: 1px 7px; margin-right: 8px; font-family: var(--display); font-weight: 700; }
 /* En juego, bajo las pantallas; con una abierta pasa abajo y pequeño para no tapar su contenido */
@@ -150,11 +150,28 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #reddot { position: fixed; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 4px rgba(255, 50, 30, .85)); }
 #reddot svg { display: block; width: 100%; height: 100%; }
 
-/* Vida del jugador (solo en oleadas) y destello de daño */
-#phealth { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); width: min(320px, 58vw); text-align: left; padding: 5px 8px 6px; background: rgba(4,8,10,0.55); border-left: 2px solid rgba(159,227,232,0.6); }
-#phealth span { display: block; font-size: 14px; font-family: var(--display); letter-spacing: 0.08em; color: #d2f3f5; margin-bottom: 5px; text-transform: uppercase; }
-#phealth .track { height: 10px; background: rgba(255,255,255,0.12); border: 1px solid rgba(159,227,232,0.35); }
-#phealth i { display: block; height: 100%; width: 100%; background: #d8f4f6; transition: width 0.12s linear; }
+/* Vida del jugador: barras segmentadas abajo a la izquierda, sin texto redundante */
+#phealth { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 10px; padding: 9px 12px 9px 10px; background: linear-gradient(to right, rgba(4,8,10,.62), rgba(4,8,10,0)); border-left: 2px solid rgba(159,227,232,.75); }
+#phealth .pbars { display: grid; gap: 4px; width: clamp(180px, 24vw, 280px); }
+#phealth .ptrack { position: relative; overflow: hidden; background: rgba(255,255,255,.1); }
+#phealth .ptrack.hp { height: 13px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 2px 6px rgba(0,0,0,.45); }
+#phealth .ptrack.shield { height: 6px; box-shadow: inset 0 0 0 1px rgba(89,184,255,.35); }
+/* Muescas cada 10 %: la barra se lee como segmentos sin perder el llenado continuo */
+#phealth .ptrack::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(4,7,9,.92) calc(10% - 2px) 10%); }
+#phealth .ptrack i { display: block; height: 100%; width: 100%; transition: width .14s linear; }
+#phealth .ptrack.hp i { background: linear-gradient(180deg, #ff6a55, #e5483a 55%, #b92f25); }
+#phealth .ptrack.shield i { background: linear-gradient(180deg, #8fd4ff, #59b8ff); }
+#phealth.low .ptrack.hp i { background: linear-gradient(180deg, #ff8a5a, #ff3b2a); animation: phpulse .5s ease-in-out infinite alternate; }
+#phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1; color: #f2fbfc; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+#phealth.low #phpnum { color: #ff6a5a; }
+@keyframes phpulse { from { filter: brightness(1); } to { filter: brightness(1.45); } }
+/* Estado de modo (oleada, incursión, HACK…): una sola línea arriba en el centro, sin recuadro */
+#modestatus { left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(72vw, 720px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: #eef6f7; text-transform: uppercase; padding: 3px 14px; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+#modestatus::before, #modestatus::after { content: ""; position: absolute; top: 50%; width: 22px; height: 1px; background: rgba(159,227,232,.6); }
+#modestatus::before { right: 100%; } #modestatus::after { left: 100%; }
+body:has(#bossbar .hpbar:not([style*="none"])) #modestatus { top: calc(78px + env(safe-area-inset-top, 0px)); }
+body.touch #modestatus { top: calc(74px + env(safe-area-inset-top, 0px)); }
+body.in-menu #modestatus { visibility: hidden; }
 /* Objetivo de la campaña: panel propio arriba a la izquierda (debajo del XP) */
 #cpobj { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(44px + env(safe-area-inset-top, 0px)); width: min(320px, 60vw); text-align: left; display: grid; gap: 3px; padding: 5px 8px; background: rgba(6,10,14,0.55); border-left: 2px solid rgba(159,227,232,0.6); }
 #cpobj b { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: 0.08em; color: #d2f3f5; text-transform: uppercase; }
