@@ -202,6 +202,8 @@ export class Dummy {
   private knock = new THREE.Vector3(); private strafeT = 0; private strafeDir = 0; private speedNow = 0; private aimW = 0;
   /** Destino de escuadra suavizado (ver `update`). */
   private sqGoalS = new THREE.Vector3(); private hasSqS = false;
+  /** Va andando por una línea de patrulla (1 = sí): alimenta la zancada aunque no persiga a nadie. */
+  private pathW = 0;
   /** Empuje del cuerpo al morir, en la dirección del disparo, y caída hacia atrás. */
   private deathV = new THREE.Vector3(); private deathOff = new THREE.Vector3(); private deathTilt = 0; private deathDir = new THREE.Vector2(0, 1);
   /** Destello blanco de los materiales al recibir un impacto (más fuerte con críticos). */
@@ -1601,7 +1603,9 @@ export class Dummy {
     // dentro de una caja del nivel (pared, prop, cobertura) o lo ha sacado de la sala, se le proyecta fuera. Sin esto
     // atravesaban paredes y desaparecían del mapa (notas-bugs, punto 2).
     if (this.alive && !this.path && this.knock.lengthSq() < 1e-4) this.unstick();
-    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + moving * 4); this.animRobot(dt, moving, toTarget); } }
+    // (los que patrullan por una línea no tienen persecución: su «va andando» sale de esta marca)
+    if (!this.path) this.pathW = Math.max(0, this.pathW - dt * 4);
+    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + Math.max(moving, this.pathW) * 4); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
     this.buffT = Math.max(0, this.buffT - dt); this.slowT = Math.max(0, this.slowT - dt);
     // Granada de tiempo: congelado en el gesto que tuviera. Cuerpo suelto, al caer de la estasis o en gravedad cero
     const frozen = this.alive && this.stasisB !== null && this.stasisB.t > 0;
@@ -1609,8 +1613,8 @@ export class Dummy {
     this.looseT += dt; this.landW = this.alive ? Math.max(0, this.landW - dt / STASIS.stun) : 0;
     this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (drop ? 10 : air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
-    if (!frozen) this.animStyle(dt, moving);
-    if (this.model && this.alive && !frozen) this.animModel(dt, moving);
+    if (!frozen) this.animStyle(dt, Math.max(moving, this.pathW));
+    if (this.model && this.alive && !frozen) this.animModel(dt, Math.max(moving, this.pathW));
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);
@@ -1630,6 +1634,7 @@ export class Dummy {
       // (patrulla: antes solo se deslizaba por la línea, sin girar ni mover las piernas — notas-enemigos, punto 1)
       const vx = (this.group.position.x - prev.x) / Math.max(1e-4, dt), vz = (this.group.position.z - prev.z) / Math.max(1e-4, dt), v = Math.hypot(vx, vz);
       if (v > 0.05) {
+        this.pathW = 1;
         this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(vx, vz), dt * 7);
         moving = Math.max(moving, 1);
         this.speedNow = v;
