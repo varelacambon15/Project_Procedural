@@ -32,7 +32,7 @@
       "bossReward": { "credits": 880, "rarity": "epica" }
     },
     {
-      "id": "e7", "theme": "reactor", "boss": "warden", "bossTodo": true, "difficulty": 2,
+      "id": "e7", "theme": "reactor", "boss": "overcharge", "difficulty": 2,
       "reward": { "credits": 620, "creditsStep": 70, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 960, "rarity": "epica" }
     },
@@ -53,5 +53,6 @@
     }
   ]
 }
+
 
 
