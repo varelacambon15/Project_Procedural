@@ -152,7 +152,7 @@ export const TYPE_INFO: Record<BaseType, TypeInfo> = {
   ] },
   launcher: { letter: "L", base: { dano: 280, cadencia: 30, precision: 58, alcance: 70, manejo: 30, cargador: 1 }, calibers: ["40", "66", "84"], archetypes: [{ id: "standard", mode: "semi", w: 1 }] },
   flamethrower: { letter: "Q", base: { dano: 8, cadencia: 900, precision: 30, alcance: 9, manejo: 50, cargador: 100 }, calibers: ["1", "2"], archetypes: [{ id: "standard", mode: "auto", w: 1 }] },
-  harpoon: { letter: "H", base: { dano: 190, cadencia: 40, precision: 62, alcance: 38, manejo: 46, cargador: 1 }, calibers: ["ARP"], archetypes: [
+  harpoon: { letter: "H", base: { dano: 110, cadencia: 40, precision: 62, alcance: 38, manejo: 46, cargador: 1 }, calibers: ["ARP"], archetypes: [
     { id: "spear", mode: "bolt", w: 1 },
   ] },
   lmg: { letter: "M", base: { dano: 25, cadencia: 760, precision: 46, alcance: 50, manejo: 34, cargador: 100 }, calibers: ["556", "762", "308"], archetypes: [
