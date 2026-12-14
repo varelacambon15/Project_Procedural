@@ -34,6 +34,8 @@ interface Kind {
   /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper"; shield?: boolean;
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
 }
+/** Vida de los enemigos normales (14/12, el usuario los notaba esponjas de balas). Los jefes no cambian. */
+export const ENEMY_HEALTH_SCALE = 0.8;
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85 },
@@ -629,7 +631,8 @@ export class Dummy {
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
     this.onDamage = onDamage;
-    this.layers = [{ id: "health", value: kind.health, max: kind.health }];
+    const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
+    this.layers = [{ id: "health", value: hp, max: hp }];
     this.group.position.copy(pos); this.home.copy(pos);
     this.flyY = kind.fly ?? 0;
     this.body.scale.setScalar(kind.scale ?? 1);
