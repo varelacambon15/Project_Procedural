@@ -817,6 +817,36 @@ export class Raid {
           box(2.2, 0.25, 2.2, x, 0.12, z, accentMat, false); box(2.2, 0.25, 2.2, x, H - 0.12, z, accentMat, false);
         }
       }
+      // Transiciones y rincones (encargo «suelo rico»): umbral metálico en cada puerta, zócalo oscuro al pie de las
+      // paredes y manchas de suciedad en las cuatro esquinas, para que el suelo no acabe plano contra el muro.
+      const grimeTex = (() => {
+        const c = document.createElement("canvas"); c.width = c.height = 64; const gg = c.getContext("2d")!;
+        const q = gg.createRadialGradient(32, 32, 2, 32, 32, 32);
+        if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, "rgba(8,10,12,0.72)"); q.addColorStop(0.55, "rgba(8,10,12,0.32)"); q.addColorStop(1, "rgba(8,10,12,0)"); gg.fillStyle = q; }
+        else gg.fillStyle = "rgba(8,10,12,0.4)";
+        gg.fillRect(0, 0, 64, 64);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+      const grimeMat = new THREE.MeshBasicMaterial({ map: grimeTex, transparent: true, depthWrite: false, opacity: 0.85 });
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), grimeMat);
+        m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx + sx * (w / 2 - 1.5), 0.012, O.z + cz + sz * (d / 2 - 1.5));
+        m.userData.noBlock = true; m.renderOrder = 1; g.add(m);
+      }
+      for (const [sx, sz, sw, sd] of [[0, -1, w, 0.7], [0, 1, w, 0.7], [-1, 0, 0.7, d], [1, 0, 0.7, d]] as const) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd), grimeMat);
+        m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx + sx * (w / 2 - 0.3), 0.013, O.z + cz + sz * (d / 2 - 0.3));
+        m.userData.noBlock = true; m.renderOrder = 1; g.add(m);
+      }
+      for (const sd of doors) {
+        const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
+        const DW = doorWidth(map, room, sd);
+        // umbral de chapa gastada en la transición de la puerta (sin colisión)
+        if (alongX) box(DW, 0.035, 0.8, cx, 0.02, pos, coverMat, false);
+        else box(0.8, 0.035, DW, pos, 0.02, cz, coverMat, false);
+        const th = alongX ? box(DW - 0.2, 0.04, 0.06, cx, 0.04, pos, accentMat, false) : box(0.06, 0.04, DW - 0.2, pos, 0.04, cz, accentMat, false);
+        th.userData.noBlock = true;
+      }
       for (const sd of doors) {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
         const DW = doorWidth(map, room, sd);

@@ -3,7 +3,7 @@
 // y mensajes del sistema. El terminal de la simulación sustituye al cofre. Estética propia, solo inspirada en el
 // planteamiento de una simulación militar (nada copiado de ningún juego).
 // Coordenadas: la línea de tiro está en z = 0, hacia -z queda la sala de tiro; detrás (z > 0) la zona de equipo.
-import { dataPanel as holoData, hexFloor } from "./simtex";
+import { dataPanel as holoData, hexFloor, richFloor } from "./simtex";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, getLang } from "../i18n";
@@ -74,11 +74,12 @@ export function buildRange(scene: THREE.Scene): World {
   // Materiales de panel: losas oscuras con juntas y remaches, pixeladas
   // Instalación de pruebas clara y legible: hormigón claro, paneles gris claro con franja de seguridad, techo con
   // paneles de luz. El color fuerte se reserva para lo que importa (muñecos, terminales, carteles).
-  const floorTex = pixelTexture(64, 64, (g) => { speckle(g, 64, 64, "#9a9ea3", 500, 0.08); g.fillStyle = "#7d8186"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); g.fillStyle = "#a6aaaf"; g.fillRect(1, 1, 62, 1); }, [W / 2, (BACK - FRONT) / 2]);
+  // Suelo rico: chapas de distinto tamaño, rejillas, canales, marcas de uso y suciedad en juntas (sustituye la trama plana)
+  const hf = richFloor("#9a9ea3", "#6a6e73", "#3fd0d8", [W / 6.4, (BACK - FRONT) / 6.4]);
   // Suelo pulido (baldosa clara con junta rugosa): el entorno se refleja algo en el suelo del hall. Es una superficie
   // muy grande y clara: con la intensidad de entorno normal se quemaba en blanco, así que se atenúa su respuesta
   // (el brillo sigue ahí, pero no inunda el suelo ni alimenta el bloom).
-  const floor = new THREE.MeshStandardMaterial({ map: floorTex, roughnessMap: roughnessTexture("floor", [W / 2, (BACK - FRONT) / 2]), roughness: 0.55, metalness: 0.15 });
+  const floor = new THREE.MeshStandardMaterial({ map: hf.map, roughnessMap: hf.rough, roughness: 0.62, metalness: 0.15 });
   floor.userData.envBoost = 0.15;
   const wallTex = pixelTexture(64, 64, (g) => { speckle(g, 64, 64, "#b9bdc2", 300, 0.06); g.fillStyle = "#8e9297"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); g.fillStyle = "#c6cacf"; g.fillRect(1, 1, 62, 1); }, [24, 2]);
   // Paneles de pared con ligera reflectividad (chapa pintada mate, no cemento seco). Igual atenuación parcial.
@@ -92,7 +93,7 @@ export function buildRange(scene: THREE.Scene): World {
     g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#7fe8f0"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64);
     g.fillStyle = "#c8fbff"; g.fillRect(0, 0, 3, 3); g.fillStyle = "#2a7a80"; g.fillRect(31, 0, 1, 64); g.fillRect(0, 31, 64, 1);
   }, [W / 2, (BACK - FRONT) / 2]);
-  floor.emissive.set(0x3fd0d8); floor.emissiveMap = floorGrid; floor.emissiveIntensity = 0.32;
+  floor.emissive.set(0x3fd0d8); floor.emissiveMap = floorGrid; floor.emissiveIntensity = 0.22;
   const wallCircuit = pixelTexture(64, 64, (g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#5fd8e0";
     g.fillRect(0, 44, 64, 1); g.fillRect(10, 44, 1, 10); g.fillRect(10, 54, 22, 1); g.fillRect(32, 54, 1, 10); g.fillRect(46, 30, 1, 14); g.fillRect(46, 30, 18, 1);

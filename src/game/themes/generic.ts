@@ -1,7 +1,7 @@
 // Kit genérico: exactamente el aspecto anterior (paneles de pared, suelo hexagonal, techo de placas y tinte de tema).
 // Lo usan las etapas que aún no tienen kit propio, así que nada cambia para ellas.
 import * as THREE from "three";
-import { hexFloor } from "../simtex";
+import { richFloor } from "../simtex";
 import type { ThemeKit, ThemePalette } from "./kit";
 
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado). */
@@ -28,7 +28,8 @@ export function grid(base: string, line: string, rep: [number, number]) {
 export const TINT: Record<string, number> = { datacore: 0xbfe8ff, foundry: 0xffc890, labyrinth: 0xf4f6ff, arena: 0xffb8e0, biolab: 0xc8ffc8, archive: 0xd8e6ff, reactor: 0xffd6a8, skyline: 0xeef4ff, nexus: 0xc8fff0, citadel: 0xffc8c0 };
 
 export function genericKit(pal: ThemePalette, theme: string): ThemeKit {
-  const hx = hexFloor(pal.floor, "#25292f", [1, 1]);
+  const accent = TINT[theme] ?? 0xf4f6ff;
+  const accentCss = "#" + new THREE.Color(accent).getHexString();
   const floors = new Map<string, THREE.MeshStandardMaterial>();
   const panelTex = wallPanels(pal.wall), walls = new Map<string, THREE.MeshStandardMaterial>();
   let ceil: THREE.MeshStandardMaterial | null = null;
@@ -38,15 +39,14 @@ export function genericKit(pal: ThemePalette, theme: string): ThemeKit {
     wallModule: 4,
     wallVariants: 1,
     floorVariants: 1,
-    tint: TINT[theme] ?? 0xf4f6ff,
+    tint: accent,
     plain: true,
     floor(_v, w, d) {
       const k = `${w.toFixed(1)}x${d.toFixed(1)}`;
       let m = floors.get(k);
       if (!m) {
-        const t = hx.map.clone(), e = hx.emissive.clone();
-        t.repeat.set(w / 3.2, d / 5.5); e.repeat.set(w / 3.2, d / 5.5); t.needsUpdate = e.needsUpdate = true;
-        m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0.3, emissive: pal.accent, emissiveMap: e, emissiveIntensity: 0.5 });
+        const rf = richFloor(pal.floor, "#20242a", accentCss, [Math.max(1, w / 6.4), Math.max(1, d / 6.4)]);
+        m = new THREE.MeshStandardMaterial({ map: rf.map, roughnessMap: rf.rough, roughness: 0.7, metalness: 0.28, emissive: accent, emissiveMap: rf.emissive, emissiveIntensity: 0.3 });
         floors.set(k, m);
       }
       return m;
