@@ -7,7 +7,7 @@ import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { chargeLevel, flankPoint, pounceState, shotWind, turnToward } from "./enemyai";
-import { segmentBlocked } from "./projblock";
+import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
 import { gore, sideOf } from "./gore";
@@ -1408,6 +1408,31 @@ export class Dummy {
     if (el === "electrico") this.stunT = Math.max(this.stunT, 0.3);
   }
 
+  /**
+   * Saca al enemigo de las cajas sólidas del nivel (paredes, coberturas y atrezo con colisión): si su círculo ha
+   * quedado dentro de una, lo proyecta a la cara más cercana. Se llama tras moverlo hacia el objetivo porque el
+   * avance es directo, sin física propia: sin esto se metían en los muros y acababan fuera del mapa.
+   */
+  private unstick() {
+    const boxes = blockers(); if (!boxes.length) return;
+    const p = this.group.position, sc = this.kind.scale ?? 1, r = 0.32 * sc, top = 1.5 * sc;
+    for (let pass = 0; pass < 2; pass++) {
+      let moved = false;
+      for (const b of boxes) {
+        // (suelo, escalones y plataformas por debajo de los pies o techo por encima: no cuentan como muro)
+        if (b.max.y <= p.y + 0.6 || b.min.y >= p.y + top) continue;
+        const pxL = p.x - (b.min.x - r), pxR = (b.max.x + r) - p.x;
+        const pzB = p.z - (b.min.z - r), pzF = (b.max.z + r) - p.z;
+        const m = Math.min(pxL, pxR, pzB, pzF);
+        if (m <= 0) continue; // el círculo no toca la caja
+        if (m === pxL) p.x -= m + 1e-3; else if (m === pxR) p.x += m + 1e-3;
+        else if (m === pzB) p.z -= m + 1e-3; else p.z += m + 1e-3;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
     this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
@@ -1518,6 +1543,10 @@ export class Dummy {
         this.bobY = -drop * 0.85;
       } else if (!this.ragdolled) { this.legs.forEach((l) => (l.rotation.x *= 0.85)); this.knees.forEach((k) => (k.rotation.x *= 0.85)); this.bobY *= 0.85; }
     }
+    // Paredes: el avance es directo hacia el objetivo (o de lado), sin física propia; si el paso ha metido al enemigo
+    // dentro de una caja del nivel (pared, prop, cobertura) o lo ha sacado de la sala, se le proyecta fuera. Sin esto
+    // atravesaban paredes y desaparecían del mapa (notas-bugs, punto 2).
+    if (this.alive && !this.path && this.knock.lengthSq() < 1e-4) this.unstick();
     if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + moving * 4); this.animRobot(dt, moving, toTarget); } }
     this.buffT = Math.max(0, this.buffT - dt); this.slowT = Math.max(0, this.slowT - dt);
     // Granada de tiempo: congelado en el gesto que tuviera. Cuerpo suelto, al caer de la estasis o en gravedad cero

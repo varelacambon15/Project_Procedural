@@ -137,8 +137,9 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #scope { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .08s; }
 #scope.on { opacity: 1; }
 #scope .lens { position: absolute; left: 50%; top: 50%; width: min(86vh, 86vw); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 3px rgba(10,10,10,.85), inset 0 0 40px 10px rgba(0,0,0,.55); }
-/* Alrededor del visor: desenfoque y algo de oscurecimiento en vez de un marco negro (la lente queda nítida) */
-#scope::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(7px) brightness(.62) saturate(.8); -webkit-backdrop-filter: blur(7px) brightness(.62) saturate(.8);
+/* Alrededor del visor: oscurecimiento (sin `backdrop-filter`, que difuminaba la pantalla entera cada fotograma y
+   penalizaba el rendimiento justo con las miras de aumento; la lente queda nítida igual) */
+#scope::before { content: ""; position: absolute; inset: 0; background: rgba(5,8,11,.84);
   mask-image: radial-gradient(circle at 50% 50%, transparent calc(min(43vh, 43vw) - 2px), #000 calc(min(43vh, 43vw) + 18px)); -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(min(43vh, 43vw) - 2px), #000 calc(min(43vh, 43vw) + 18px)); }
 #scope .lens i { position: absolute; background: rgba(10,10,10,.9); }
 #scope .h { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; clip-path: polygon(0 0, 46% 0, 46% 100%, 0 100%, 0 0, 54% 0, 100% 0, 100% 100%, 54% 100%); }
