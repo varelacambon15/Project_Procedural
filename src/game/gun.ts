@@ -65,10 +65,12 @@ const MINE_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1.3, 0.55, 1.3); //
 const SCORCH_GEO = new THREE.CircleGeometry(0.12, 7);
 
 export interface ShotHooks {
-  onHit(d: Dummy, zone: Zone, point: THREE.Vector3, dmg: number, element: Element, crit: boolean): number;
+  onHit(d: Dummy, zone: Zone, point: THREE.Vector3, dmg: number, element: Element, crit: boolean, melee?: boolean): number;
   onKill?(d: Dummy): void;
-  /** Cada disparo (para las estadísticas de la sala: precisión). */
-  onShot?(): void;
+  /** La baja la hizo un golpe cuerpo a cuerpo (puños o patada), no un disparo. */
+  onMelee?(d: Dummy): void;
+  /** Cada disparo (para las estadísticas de la sala: precisión). `melee` = puños o patada, no cuenta como disparo. */
+  onShot?(melee?: boolean): void;
   /** Multiplicador de daño de este disparo (armadura: primer disparo tras deslizarse). */ shotDmg?(): number;
   /** Empieza una recarga del arma (`empty` = cargador vacío). */ onReloadStart?(empty: boolean): void;
   dummies(): Dummy[];
@@ -1607,7 +1609,7 @@ export class Gun {
       this.punchHeavy = c.sprinting; this.punchSide = this.punchHeavy ? 1 : (-this.punchSide as 1 | -1);
       this.punchDur = this.punchHeavy ? 0.5 : 0.34; this.punchT = 1e-4; this.punchDone = false;
       this.fistCd = this.punchHeavy ? 0.75 : 0.36;
-      this.hooks.onShot?.();
+      this.hooks.onShot?.(true);
       // Imán: si hay un blanco delante a menos de 4 m, embestida corta hacia él
       const eye = this.camera.getWorldPosition(new THREE.Vector3());
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
@@ -1625,7 +1627,7 @@ export class Gun {
   private kickInput(dt: number, c: Control) {
     this.kickCd -= dt;
     if (c.kick && this.kickCd <= 0 && this.kickT <= 0 && this.equipT <= 0) {
-      this.kickT = 1e-4; this.kickDone = false; this.kickCd = 0.85; this.hooks.onShot?.();
+      this.kickT = 1e-4; this.kickDone = false; this.kickCd = 0.85; this.hooks.onShot?.(true);
       this.airWhoosh(0.9);
     }
     const DUR = 0.55;
@@ -1669,12 +1671,12 @@ export class Gun {
       const hit = this.ray.intersectObjects(targets, false)[0]; if (!hit) continue;
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, alive = d.alive;
       const mm = this.item ? this.fx?.meleeMult() ?? 1 : 1; dmg *= mm; push *= Math.sqrt(mm); // (culatazo rápido)
-      this.hooks.onHit(d, zone, hit.point, dmg, null, false);
+      this.hooks.onHit(d, zone, hit.point, dmg, null, false, true);
       d.push(dir.clone().setY(0).normalize(), push);
       this.spark(hit.point, dir.clone().negate(), 10, 0xcff6f8); this.hitmarker = 0.15;
       // (tarea 7: patada del pack; con arma, el culatazo de siempre)
       if (kick) this.playFx("patada", 0.7); else { const l = soundManifest?.efectos.melee_culatazo; if (l?.length) playSample(sample(l[0]), 0.7, 1); }
-      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onKill?.(d); } else this.hitSound("body");
+      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound("body");
       this.recoil += 0.03; return;
     }
   }
@@ -1697,7 +1699,7 @@ export class Gun {
       // Cuerpo a cuerpo de emergencia (como en los shooters rápidos): no compite con un arma
       const dmg = (this.punchHeavy ? 40 : 20) * (crit ? 1.25 : 1);
       const alive = d.alive;
-      this.hooks.onHit(d, zone, hit.point, dmg, null, crit);
+      this.hooks.onHit(d, zone, hit.point, dmg, null, crit, true);
       d.push(dir.clone().setY(0).normalize(), this.punchHeavy ? 1.4 : 0.5);
       this.spark(hit.point, dir.clone().negate(), this.punchHeavy ? 10 : 5, crit ? 0xffe08a : 0xcff6f8);
       if (crit) this.critmarker = 0.15; else this.hitmarker = 0.12;
@@ -1705,7 +1707,7 @@ export class Gun {
       // (tarea 7: puñetazos del pack: gancho de su lado, uppercut el fuerte, y el golpe en carne)
       this.playFx(this.punchHeavy ? "punos_uppercut" : this.punchSide > 0 ? "punos_gancho_der" : "punos_gancho_izq", this.punchHeavy ? 0.6 : 0.5);
       this.playFx("punos_golpe_carne", this.punchHeavy ? 0.5 : 0.4);
-      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onKill?.(d); } else this.hitSound(zone === "head" ? "head" : "body");
+      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(zone === "head" ? "head" : "body");
       this.recoil += this.punchHeavy ? 0.03 : 0.014; this.recoilYaw += (Math.random() - 0.5) * 0.01; // sacudida de impacto
       return;
     }

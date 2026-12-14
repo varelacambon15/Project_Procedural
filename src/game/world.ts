@@ -12,7 +12,7 @@ import { mergeStatic } from "./merge";
 import { roughnessTexture } from "../weapons/textures";
 import { loadSalaModel, preloadSalaModels } from "./salamodels";
 import { SUPER_IDS } from "./supers";
-import { isUnlocked, stageStars, stageDone, STAGE_COUNT } from "./campaign";
+import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign";
 import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
 
@@ -575,11 +575,11 @@ export function buildRange(scene: THREE.Scene): World {
       // (04/12: diez etapas en dos columnas de cinco: etapa, estrellas o candado, y ✓ si el jefe ha caído)
       for (let e = 1; e <= STAGE_COUNT; e++) {
         const locked = !camp || !isUnlocked(camp, "e" + e + "-l1");
-        const stars = camp ? stageStars(camp, e) : 0;
+        const stars = camp ? stageChallenges(camp, e) : 0;
         const boss = camp ? stageDone(camp, e) : false;
         const x0 = 40 + Math.floor((e - 1) / 5) * 276, y = 200 + ((e - 1) % 5) * 64;
         g.fillStyle = locked ? "#91a5b1" : "#f2fbff"; g.fillText(`E${e}`, x0, y);
-        g.fillStyle = locked ? "#91a5b1" : "#ffe38a"; g.fillText(locked ? t("sala.content.locked") : t("sala.content.stars", { n: stars }), x0 + 96, y, 128);
+        g.fillStyle = locked ? "#91a5b1" : "#ffe38a"; g.fillText(locked ? t("sala.content.locked") : t("sala.content.challenges", { n: stars }), x0 + 96, y, 128);
         g.fillStyle = boss ? "#7dffc8" : "#5d707b"; g.fillText(boss ? "✓" : "·", x0 + 232, y);
       }
       g.fillStyle = "#aef4ff"; g.font = "bold 64px monospace"; g.fillText(t("sala.content.records"), 628, 142, 344);
