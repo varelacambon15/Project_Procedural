@@ -35,7 +35,7 @@ export function loadTimeGrenadeModel(url = "./grenade/timegrenade.glb"): Promise
 }
 
 /** Proporciones por tipo (ancho, alto): piña clásica, incendiaria alargada, racimo achatada… */
-const SHAPE: Record<GrenadeKind, [number, number]> = { frag: [1, 1], incendiary: [0.82, 1.3], shock: [0.95, 1.05], cluster: [1.25, 0.85], singularity: [1.1, 1.1], sticky: [1.05, 0.92], time: [0.98, 0.98], orb: [1, 1], knife: [1, 1], mine: [1, 1], chain: [1, 1], harpoon: [1, 1] };
+const SHAPE: Record<GrenadeKind, [number, number]> = { frag: [1, 1], incendiary: [0.82, 1.3], shock: [0.95, 1.05], cluster: [1.25, 0.85], singularity: [1.1, 1.1], sticky: [1.05, 0.92], time: [0.98, 0.98], orb: [1, 1], knife: [1, 1], mine: [1, 1], chain: [1, 1], harpoon: [1, 1], dirfrag: [1.05, 0.95], smoke: [1.15, 0.9], shockchain: [0.95, 1.1], siren: [0.9, 1.15], cryo: [1, 1.05], ink: [1.1, 0.95] };
 
 /** Copia del modelo con el color del tipo y el brillo de la rareza, de `height` metros de alto. */
 export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rarity: GrenadeRarity, height = 0.12): THREE.Object3D {
@@ -274,6 +274,78 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
       put(g, new THREE.Mesh(torus(0.07, 0.015, 28), p.mid), -0.42, 0, 0, Math.PI / 2);
       put(g, new THREE.Mesh(torus(0.05, 0.012, 24), p.mid), -0.48, 0, 0, Math.PI / 2);
       g.rotation.z = 0.38;
+      break;
+    }
+    case "dirfrag": {
+      // Fragmentación dirigida: disco con tres patas y sensor de movimiento (ojo emisivo) al frente.
+      put(g, new THREE.Mesh(disc(0.3, 0.1, 36), p.dark), 0, 0, 0);
+      put(g, new THREE.Mesh(torus(0.27, 0.022, 48), p.mid), 0, 0.03, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(disc(0.16, 0.14, 24), p.mid), 0, 0.11, 0);
+      put(g, new THREE.Mesh(sph(0.075, 14, 10), p.glass), 0, 0.14, 0.12);
+      put(g, new THREE.Mesh(sph(0.03, 10, 8), p.glow), 0, 0.14, 0.18);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+        put(g, new THREE.Mesh(cyl(0.02, 0.22, 10), p.light), Math.cos(a) * 0.26, -0.1, Math.sin(a) * 0.26, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+        put(g, new THREE.Mesh(sph(0.032, 10, 8), p.dark), Math.cos(a) * 0.32, -0.2, Math.sin(a) * 0.32);
+      }
+      bolts(g, [[0.16, 0.04, 0.16], [-0.16, 0.04, 0.16], [0.16, 0.04, -0.16], [-0.16, 0.04, -0.16]], 0.011);
+      break;
+    }
+    case "smoke": {
+      // Humera: lata con rejillas de ventilación y boquilla, más una nube baja grabada.
+      put(g, new THREE.Mesh(cyl2(0.24, 0.26, 0.62, 30), p.mid), 0, 0, 0);
+      put(g, new THREE.Mesh(cyl2(0.26, 0.27, 0.08, 30), p.dark), 0, -0.33, 0);
+      put(g, new THREE.Mesh(cyl2(0.12, 0.2, 0.12, 24), p.dark), 0, 0.36, 0);
+      put(g, new THREE.Mesh(torus(0.1, 0.016, 28), p.glow), 0, 0.42, 0, Math.PI / 2);
+      for (const y of [-0.18, 0, 0.18]) for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        put(g, new THREE.Mesh(rbox(0.045, 0.03, 0.02, 0.006), p.dark), Math.cos(a) * 0.245, y, Math.sin(a) * 0.245, 0, -a, 0);
+      }
+      for (let i = 0; i < 3; i++) put(g, new THREE.Mesh(sph(0.04 + i * 0.012, 12, 8), p.glow), 0.02 + i * 0.05, 0.5 + i * 0.06, 0.02);
+      break;
+    }
+    case "shockchain": {
+      // Choque en cadena: tres esferas unidas por arcos eléctricos.
+      for (const [x, y] of [[-0.3, -0.1], [0, 0.22], [0.3, -0.1]] as const) {
+        put(g, new THREE.Mesh(sph(0.15, 22, 16), p.dark), x, y, 0);
+        put(g, new THREE.Mesh(torus(0.145, 0.014, 32), p.glow), x, y, 0, Math.PI / 2);
+        put(g, new THREE.Mesh(cyl(0.04, 0.08, 12), p.light), x, y + 0.15, 0);
+      }
+      put(g, new THREE.Mesh(rbox(0.34, 0.02, 0.02, 0.006), p.glow), -0.15, 0.06, 0, 0, 0, 0.5);
+      put(g, new THREE.Mesh(rbox(0.34, 0.02, 0.02, 0.006), p.glow), 0.15, 0.06, 0, 0, 0, -0.5);
+      break;
+    }
+    case "siren": {
+      // Señuelo sonoro: bocina con cono, rejilla y ondas de sonido.
+      put(g, new THREE.Mesh(cone(0.22, 0.36, 24), p.mid), 0, 0, 0, 0, 0, -Math.PI / 2);
+      put(g, new THREE.Mesh(cyl(0.06, 0.22, 16), p.dark), -0.26, 0, 0, 0, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(torus(0.2, 0.018, 32), p.light), 0.18, 0, 0);
+      put(g, new THREE.Mesh(sph(0.05, 12, 8), p.glow), -0.38, 0, 0);
+      for (let i = 0; i < 2; i++) put(g, new THREE.Mesh(torus(0.14 + i * 0.14, 0.012, 40, Math.PI), p.glow), 0.2, 0, 0, 0, Math.PI / 2, -Math.PI / 2);
+      bolts(g, [[0.02, 0.16, 0.16], [0.02, 0.16, -0.16], [0.02, -0.16, 0.16], [0.02, -0.16, -0.16]], 0.011);
+      break;
+    }
+    case "cryo": {
+      // Congelación: bomba de gas frío con válvula y cristales de hielo.
+      put(g, new THREE.Mesh(cyl2(0.2, 0.22, 0.5, 28), p.mid), 0, -0.02, 0);
+      put(g, new THREE.Mesh(sph(0.2, 24, 16), p.mid), 0, 0.22, 0);
+      put(g, new THREE.Mesh(cyl2(0.22, 0.24, 0.08, 28), p.dark), 0, -0.3, 0);
+      put(g, new THREE.Mesh(cyl(0.05, 0.16, 14), p.light), 0, 0.42, 0);
+      put(g, new THREE.Mesh(torus(0.08, 0.014, 28), p.light), 0, 0.5, 0, Math.PI / 2);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        put(g, new THREE.Mesh(rbox(0.02, 0.16, 0.02, 0.006), p.glow), Math.cos(a) * 0.16, -0.05, Math.sin(a) * 0.16, Math.cos(a) * 0.9, -a, Math.sin(a) * 0.9);
+      }
+      break;
+    }
+    case "ink": {
+      // Tinta: frasco redondo con boquilla, goterón y gotitas.
+      put(g, new THREE.Mesh(sph(0.27, 26, 18), p.mid), 0, -0.02, 0);
+      put(g, new THREE.Mesh(cyl2(0.1, 0.16, 0.16, 22), p.dark), 0, 0.28, 0);
+      put(g, new THREE.Mesh(cyl(0.045, 0.12, 14), p.light), 0, 0.4, 0);
+      put(g, new THREE.Mesh(torus(0.26, 0.016, 44), p.glow), 0, 0.02, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(sph(0.08, 14, 10), p.glass), 0.16, -0.12, 0.18);
+      for (let i = 0; i < 3; i++) put(g, new THREE.Mesh(sph(0.025 + i * 0.006, 10, 8), p.glow), 0.34 + i * 0.04, 0.22 - i * 0.08, 0.16);
       break;
     }
   }

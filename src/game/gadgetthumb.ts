@@ -273,6 +273,69 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
       g.rotation.x = -0.08;
       break;
     }
+    case "drone": {
+      // Dron centinela: cuerpo central, cuatro rotores y cañón bajo el morro.
+      put(g, new THREE.Mesh(rbox(0.32, 0.16, 0.24, 0.06), p.mid), 0, 0.05, 0);
+      for (const [x, z] of [[-0.3, -0.22], [0.3, -0.22], [-0.3, 0.22], [0.3, 0.22]] as const) {
+        put(g, new THREE.Mesh(cyl(0.012, 0.26, 10), p.dark), x * 0.65, 0.02, z * 0.65, Math.sin(z) * 0.5, 0, -Math.sign(x) * 0.5);
+        put(g, new THREE.Mesh(rbox(0.26, 0.02, 0.05, 0.01), p.light), x, 0.12, z);
+        put(g, new THREE.Mesh(torus(0.075, 0.012, 28), p.glow), x, 0.13, z, Math.PI / 2);
+      }
+      put(g, new THREE.Mesh(sph(0.06, 14, 10), p.glow), 0, 0.06, 0.15);
+      put(g, new THREE.Mesh(cyl(0.026, 0.2, 12), p.light), 0, -0.08, 0.14, Math.PI / 2, 0, 0);
+      break;
+    }
+    case "healgen": {
+      // Generador de vida: columna con cruz médica luminosa y base con patas.
+      put(g, new THREE.Mesh(cyl2(0.14, 0.18, 0.5, 26), p.mid), 0, 0, 0);
+      put(g, new THREE.Mesh(cyl2(0.18, 0.2, 0.08, 26), p.dark), 0, -0.28, 0);
+      put(g, new THREE.Mesh(torus(0.15, 0.016, 36), p.glow), 0, 0.12, 0, Math.PI / 2);
+      put(g, new THREE.Mesh(rbox(0.07, 0.26, 0.03, 0.01), p.glow), 0, 0.3, 0);
+      put(g, new THREE.Mesh(rbox(0.24, 0.07, 0.03, 0.01), p.glow), 0, 0.3, 0);
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; put(g, new THREE.Mesh(rbox(0.03, 0.24, 0.05, 0.01), p.light), Math.cos(a) * 0.18, -0.34, Math.sin(a) * 0.18, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); }
+      break;
+    }
+    case "dampener": {
+      // Amortiguador: placa hexagonal con membrana y discos de absorción.
+      put(g, new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 6), p.mid), 0, 0, 0, Math.PI / 2, 0, 0);
+      put(g, new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 6), p.glass), 0, 0, 0.06, Math.PI / 2, 0, 0);
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; put(g, new THREE.Mesh(cyl(0.05, 0.1, 14), p.light), Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0.09, Math.PI / 2, 0, 0); }
+      put(g, new THREE.Mesh(sph(0.06, 14, 10), p.glow), 0, 0, 0.12);
+      break;
+    }
+    case "hook2": {
+      // Gancho doble: dos uñas gemelas sobre un tambor de cable.
+      put(g, new THREE.Mesh(cyl2(0.16, 0.2, 0.2, 26), p.dark), 0, 0, 0, Math.PI / 2, 0, 0);
+      put(g, new THREE.Mesh(torus(0.17, 0.02, 36), p.mid), 0, 0, 0);
+      for (const s of [-1, 1]) {
+        put(g, new THREE.Mesh(rbox(0.04, 0.3, 0.04, 0.012), p.light), s * 0.09, 0.22, 0, 0, 0, s * 0.35);
+        put(g, new THREE.Mesh(cone(0.05, 0.12, 14), p.glow), s * 0.16, 0.38, 0, 0, 0, s * 0.9);
+        put(g, new THREE.Mesh(torus(0.06, 0.012, 24, Math.PI), p.light), s * 0.13, 0.42, 0, 0, 0, s * 0.4);
+      }
+      put(g, new THREE.Mesh(cyl(0.03, 0.24, 12), p.light), 0, -0.28, 0);
+      break;
+    }
+    case "barrier": {
+      // Escudo desplegable: marco robusto con doble capa y anclajes al suelo.
+      put(g, new THREE.Mesh(rbox(0.6, 0.78, 0.08, 0.03), p.dark), 0, 0.04, 0);
+      put(g, new THREE.Mesh(rbox(0.5, 0.68, 0.04, 0.02), p.glass), 0, 0.04, 0.06);
+      for (const x of [-0.27, 0.27]) put(g, new THREE.Mesh(rbox(0.06, 0.82, 0.11, 0.02), p.mid), x, 0.04, 0);
+      for (const y of [0.44, -0.36]) put(g, new THREE.Mesh(rbox(0.58, 0.06, 0.11, 0.02), p.mid), 0, y, 0);
+      for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.09, 0.3, 0.16, 0.02), p.light), s * 0.3, -0.4, 0.02, 0, 0, s * 0.3);
+      put(g, new THREE.Mesh(rbox(0.4, 0.02, 0.02, 0.006), p.glow), 0, 0.2, 0.075);
+      break;
+    }
+    case "suppress": {
+      // Torreta de supresión: cañón largo, caja de munición y bípode.
+      tripod(0.3, 0.22);
+      put(g, new THREE.Mesh(rbox(0.26, 0.2, 0.28, 0.05), p.mid), 0, 0.08, 0);
+      put(g, new THREE.Mesh(cyl(0.035, 0.52, 14), p.light), 0, 0.12, 0.28, Math.PI / 2, 0, 0);
+      put(g, new THREE.Mesh(cyl(0.05, 0.08, 14), p.dark), 0, 0.12, 0.54, Math.PI / 2, 0, 0);
+      put(g, new THREE.Mesh(rbox(0.12, 0.16, 0.12, 0.02), p.dark), 0.16, 0.02, 0);
+      put(g, new THREE.Mesh(sph(0.05, 12, 8), p.glow), 0, 0.2, 0.12);
+      put(g, new THREE.Mesh(rbox(0.2, 0.02, 0.02, 0.006), p.glow), 0, 0.12, 0.32);
+      break;
+    }
   }
   rarityBase(g, rarityTone);
   return g;

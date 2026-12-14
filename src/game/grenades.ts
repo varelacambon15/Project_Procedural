@@ -2,7 +2,7 @@
 // lanzan si hay una equipada; tienen cargas que se recargan solas con el tiempo (según tipo y rareza).
 // Datos y generación puros (sin DOM ni three): los usa gun.ts (lanzamiento), la tienda y el inventario.
 
-export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon";
+export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink";
 /** Los 5 tipos reclasificados desde equipamiento: se lanzan con G pero su efecto sigue en gadgetfx. */
 export const GADGET_GRENADE_KINDS = ["orb", "knife", "mine", "chain", "harpoon"] as const;
 export type GadgetGrenadeKind = (typeof GADGET_GRENADE_KINDS)[number];
@@ -38,6 +38,19 @@ export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   mine: { damage: 420, radius: 3.5, charges: 2, recharge: 14, fuse: 1.5, element: "explosive", color: 0xff4040 },
   chain: { damage: 200, radius: 3.5, charges: 1, recharge: 15, fuse: 1.5, element: "explosive", color: 0xff9a40 },
   harpoon: { damage: 180, radius: 6, charges: 2, recharge: 11, fuse: 1.5, element: "electrico", color: 0x6ad8ff },
+  // Nuevas (lista 19): fragmentación dirigida, humo, cadena eléctrica, señuelo sonoro, congelación y tinta.
+  // Dirigida: se arma al caer y revienta en cuanto detecta movimiento cerca (proximityTriggered).
+  dirfrag: { damage: 250, radius: 5.5, charges: 2, recharge: 11, fuse: 1.5, element: "explosive", color: 0x7f8f5a },
+  // Humera: nube densa que corta la visión y empeora la puntería de los enemigos que están dentro.
+  smoke: { damage: 20, radius: 6.5, charges: 2, recharge: 12, fuse: 1.2, element: null, color: 0x9aa4a8 },
+  // Choque en cadena: estalla y el rayo salta a los 2 enemigos más cercanos (3 en total).
+  shockchain: { damage: 160, radius: 5, charges: 2, recharge: 12, fuse: 1.3, element: "electrico", color: 0x55e0ff },
+  // Señuelo sonoro: sin daño; atrae a los enemigos de la zona durante unos segundos.
+  siren: { damage: 0, radius: 10, charges: 2, recharge: 14, fuse: 1.0, element: null, color: 0xff7a2a },
+  // Congelación: poco daño, ralentiza a todos los de la zona.
+  cryo: { damage: 60, radius: 5.5, charges: 2, recharge: 12, fuse: 1.3, element: null, color: 0x8ad8ff },
+  // Tinta: marca a los enemigos de la zona para el jugador (los resalta a través del humo y las paredes).
+  ink: { damage: 40, radius: 6, charges: 2, recharge: 11, fuse: 1.2, element: null, color: 0x6a4ad8 },
 };
 export const GRENADE_KIND_LIST = Object.keys(GRENADE_KINDS) as GrenadeKind[];
 
@@ -68,6 +81,33 @@ export function makeGrenade(seed: number, kind?: GrenadeKind, rarity?: GrenadeRa
     charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1), fuse: d.fuse,
   };
 }
+
+/**
+ * Efectos de las granadas nuevas (lógica pura, con test): así el lanzamiento no guarda números mágicos.
+ * - `proximityTriggered`: la dirigida revienta si un enemigo se acerca a `triggerRange` o si se mueve deprisa.
+ * - `chainCount`: el choque en cadena alcanza a 3 enemigos (el del impacto y dos saltos).
+ * - `smokeBlind`: segundos de puntería/visión mermada por la humera y el factor de ralentización.
+ * - `cryoSlow`: segundos y factor de ralentización de la congelación.
+ * - `inkMark`: segundos que un enemigo queda marcado por la tinta.
+ * - `sirenDraw`: segundos que el señuelo sonoro atrae a los enemigos.
+ */
+export const GRENADE_EFFECTS = {
+  dirfrag: { triggerRange: 3.2, triggerSpeed: 6 },
+  smoke: { blind: 4, slow: 0.55 },
+  shockchain: { chainCount: 3, chainRadius: 7 },
+  siren: { draw: 5 },
+  cryo: { slow: 4.5, factor: 0.35 },
+  ink: { mark: 8 },
+} as const;
+export function proximityTriggered(kind: string, dist: number, speed = 0): boolean {
+  if (kind !== "dirfrag") return false;
+  return dist <= GRENADE_EFFECTS.dirfrag.triggerRange || speed >= GRENADE_EFFECTS.dirfrag.triggerSpeed;
+}
+export const chainCount = (kind: string) => (kind === "shockchain" ? GRENADE_EFFECTS.shockchain.chainCount : 1);
+export const smokeBlind = (kind: string) => (kind === "smoke" ? GRENADE_EFFECTS.smoke : null);
+export const cryoSlow = (kind: string) => (kind === "cryo" ? GRENADE_EFFECTS.cryo : null);
+export const inkMark = (kind: string) => (kind === "ink" ? GRENADE_EFFECTS.ink.mark : 0);
+export const sirenDraw = (kind: string) => (kind === "siren" ? GRENADE_EFFECTS.siren.draw : 0);
 
 /** Daño a una distancia del centro: entero en el núcleo (30 % del radio) y cae hasta el 25 % en el borde. */
 export function falloff(g: Pick<GrenadeSpec, "damage" | "radius">, dist: number): number {

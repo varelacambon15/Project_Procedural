@@ -91,6 +91,11 @@ const en: Dict = {
   "gr.orb": "Energy orb", "gr.knife": "Throwing knife", "gr.mine": "Proximity mine", "gr.chain": "Chain charges", "gr.harpoon": "Shock harpoon",
   "gr.d.orb": "Fires an orb that explodes on impact.", "gr.d.knife": "Instant throw at whatever is in your sights: heavy damage.", "gr.d.mine": "Explodes when an enemy steps near it.", "gr.d.chain": "Three blasts in a row, moving away from you.", "gr.d.harpoon": "Spears an enemy and arcs electricity to those nearby, slowing them.",
   "gr.desc.orb": "Fires an orb that explodes on impact.", "gr.desc.knife": "Instant throw at whatever is in your sights: heavy damage.", "gr.desc.mine": "Explodes when an enemy steps near it.", "gr.desc.chain": "Three blasts in a row, moving away from you.", "gr.desc.harpoon": "Spears an enemy and arcs electricity to those nearby, slowing them.",
+  // Lista 19: granadas y equipos nuevos
+  "gr.dirfrag": "Directional frag", "gr.smoke": "Smoke", "gr.shockchain": "Chain shock", "gr.siren": "Sonic decoy", "gr.cryo": "Cryo", "gr.ink": "Ink",
+  "gr.desc.dirfrag": "Arms on landing and blows the moment it detects movement.", "gr.desc.smoke": "A dense cloud that cuts enemy vision and aim.", "gr.desc.shockchain": "Blasts and the lightning leaps to two more enemies.", "gr.desc.siren": "No damage: draws nearby enemies to the noise.", "gr.desc.cryo": "Little damage, but slows everyone in the area.", "gr.desc.ink": "Marks enemies for you so they stand out.",
+  "gd.healgen": "Health generator", "gd.dampener": "Dampener", "gd.hook2": "Twin hook", "gd.barrier": "Deployable barrier", "gd.suppress": "Suppression turret",
+  "gd.d.healgen": "Heals you while you stand within its radius.", "gd.d.dampener": "Reduces the damage you take for a few seconds.", "gd.d.hook2": "Two grappling charges on the same hook.", "gd.d.barrier": "A tougher wall in front of you that stops enemies and shots.", "gd.d.suppress": "A turret that fires at the nearest enemy and slows it.",
   // Interfaz del juego
   "ui.play": "Enter the range", "ui.resume": "Back to the range", "ui.pause": "Paused", "ui.title": "Proving Grounds",
   "ui.eyebrow": "Playable demo · Phase 1", "ui.language": "Language",
@@ -219,6 +224,11 @@ const es: Dict = {
   "gr.orb": "Bola de energía", "gr.knife": "Cuchillo arrojadizo", "gr.mine": "Mina de proximidad", "gr.chain": "Cargas en cadena", "gr.harpoon": "Arpón eléctrico",
   "gr.d.orb": "Dispara una bola que estalla al impactar.", "gr.d.knife": "Lanzamiento instantáneo a lo que tengas en la mira: mucho daño.", "gr.d.mine": "Estalla cuando un enemigo pasa cerca.", "gr.d.chain": "Tres estallidos seguidos que se alejan de ti.", "gr.d.harpoon": "Ensarta a un enemigo y descarga electricidad a los cercanos, ralentizándolos.",
   "gr.desc.orb": "Dispara una bola que estalla al impactar.", "gr.desc.knife": "Lanzamiento instantáneo a lo que tengas en la mira: mucho daño.", "gr.desc.mine": "Estalla cuando un enemigo pasa cerca.", "gr.desc.chain": "Tres estallidos seguidos que se alejan de ti.", "gr.desc.harpoon": "Ensarta a un enemigo y descarga electricidad a los cercanos, ralentizándolos.",
+  // Lista 19: granadas y equipos nuevos
+  "gr.dirfrag": "Fragmentación dirigida", "gr.smoke": "Humera", "gr.shockchain": "Choque en cadena", "gr.siren": "Señuelo sonoro", "gr.cryo": "Congelación", "gr.ink": "Tinta",
+  "gr.desc.dirfrag": "Se arma al caer y revienta en cuanto detecta movimiento.", "gr.desc.smoke": "Una nube densa que corta la visión y la puntería de los enemigos.", "gr.desc.shockchain": "Estalla y el rayo salta a dos enemigos más.", "gr.desc.siren": "Sin daño: atrae a los enemigos cercanos hacia el ruido.", "gr.desc.cryo": "Poco daño, pero ralentiza a todos los de la zona.", "gr.desc.ink": "Marca a los enemigos para que los veas resaltados.",
+  "gd.healgen": "Generador de vida", "gd.dampener": "Amortiguador", "gd.hook2": "Gancho doble", "gd.barrier": "Escudo desplegable", "gd.suppress": "Torreta de supresión",
+  "gd.d.healgen": "Te cura mientras estés dentro de su radio.", "gd.d.dampener": "Reduce el daño que recibes durante unos segundos.", "gd.d.hook2": "Dos cargas de enganche en el mismo gancho.", "gd.d.barrier": "Un muro más resistente delante de ti que frena a enemigos y disparos.", "gd.d.suppress": "Una torreta que dispara al enemigo más cercano y lo frena.",
   "ui.play": "Entrar al campo", "ui.resume": "Volver al campo", "ui.pause": "Pausa", "ui.title": "Campo de Pruebas",
   "ui.eyebrow": "Demo jugable · Fase 1", "ui.language": "Idioma",
   "ui.intro": "Un campo de tiro para probar las armas procedurales. Abre una cápsula para conseguir armas nuevas, personalízalas en el banco de trabajo y pruébalas contra muñecos con escudo, armadura y vida. Los muñecos se levantan al caer.",
