@@ -495,43 +495,84 @@ export class Raid {
     }
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
     for (const [ci, c] of map.corridors.entries()) {
-      const a = map.rooms[c.a], b = map.rooms[c.b], alongZ = a.cell[0] === b.cell[0];
-      // Ejes del pasillo: u a lo largo, v de través (para escribirlo una vez para los dos sentidos)
-      const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
-      const u0 = alongZ ? lo.cz + lo.d / 2 + 1 : lo.cx + lo.w / 2 + 1, u1 = alongZ ? hi.cz - hi.d / 2 - 1 : hi.cx - hi.w / 2 - 1, L = u1 - u0, v0 = alongZ ? a.cx : a.cz;
-      const at = (u: number, v: number) => (alongZ ? [v, u] : [u, v]) as [number, number];
-      const B = (lu: number, lv: number, h: number, u: number, v: number, y: number, m: THREE.Material, col = true) => { const [x, z] = at(u, v); return alongZ ? box(lv, h, lu, x, y, z, m, col) : box(lu, h, lv, x, y, z, m, col); };
-      const PL = (lu: number, lv: number, u: number, y: number, m: THREE.Material, up = true) => { const [x, z] = at(u, v0); return alongZ ? plane(lv, lu, x, y, z, m, up) : plane(lu, lv, x, y, z, m, up); };
-      const W = c.width, rr = rng(map.seed * 31 + ci * 977);
-      // Chicane: algunos pasillos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
-      const chic = L >= 12 && rr() < 0.55, m = chic ? Math.min(10, L * 0.55) : 0, W2 = W + 6, mc = (u0 + u1) / 2;
-      const segs: [number, number][] = chic ? [[u0 - 1, mc - m / 2], [mc + m / 2, u1 + 1]] : [[u0 - 1, u1 + 1]];
-      const dm: Record<DecorMat, THREE.Material> = { beam: beamMat, dark: rackMat, plate: coverMat, accent: accentMat, pipe: pipeMat };
-      const decorate = (start: number, length: number, width: number) => {
-        for (const d of corridorDecor(length, width, CH)) {
-          const [x, z] = at(start + d.u, v0 + d.v), mesh = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? d.lv : d.lu, d.h, alongZ ? d.lu : d.lv), dm[d.m]);
-          mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh); if (d.y > 0.02) this.hooks.shootables.push(mesh);
-        }
-      };
-      for (const [s0, s1] of segs) {
-        const len = s1 - s0, uc = (s0 + s1) / 2;
-        PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, W + 2, uc, CH, ceilMat, false);
-        for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
-        // Relieve (13/12): pilares, zócalos, paneles y conductos; sin colisión y fuera de shootables (no paran balas)
-        decorate(s0, len, W);
-        for (let u = s0 + 2; u < s1 - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false);
+      const a = map.rooms[c.a], b = map.rooms[c.b];
+      // Tramos rectos: las conexiones normales son uno; los pasillos en codo (punto 31) son dos hacia el punto de giro.
+      // En el codo se guarda la puerta del tramo (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
+      // hacia el giro decide qué pared (interior/exterior) llega al borde del cuadrado del giro y qué suelo lo cubre.
+      const legs: { alongZ: boolean; v: number; u0: number; u1: number; bend?: { first: boolean } }[] = [];
+      if (c.bend && c.sides) {
+        const [sA, sB] = c.sides;
+        const ax = sA === "e" ? a.cx + a.w / 2 + 1 : sA === "w" ? a.cx - a.w / 2 - 1 : a.cx;
+        const az = sA === "n" ? a.cz + a.d / 2 + 1 : sA === "s" ? a.cz - a.d / 2 - 1 : a.cz;
+        const bx = sB === "e" ? b.cx + b.w / 2 + 1 : sB === "w" ? b.cx - b.w / 2 - 1 : b.cx;
+        const bz = sB === "n" ? b.cz + b.d / 2 + 1 : sB === "s" ? b.cz - b.d / 2 - 1 : b.cz;
+        const alongZ1 = sA === "n" || sA === "s", ua = alongZ1 ? az : ax, ub = alongZ1 ? c.bend[1] : c.bend[0];
+        legs.push({ alongZ: alongZ1, v: alongZ1 ? a.cx : a.cz, u0: ua, u1: ub, bend: { first: true } });
+        const alongZ2 = sB === "n" || sB === "s", vb = alongZ2 ? bz : bx, wb = alongZ2 ? c.bend[1] : c.bend[0];
+        legs.push({ alongZ: alongZ2, v: alongZ2 ? b.cx : b.cz, u0: vb, u1: wb, bend: { first: false } });
+      } else {
+        const alongZ = a.cell[0] === b.cell[0];
+        const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
+        legs.push({ alongZ, v: alongZ ? a.cx : a.cz, u0: alongZ ? lo.cz + lo.d / 2 + 1 : lo.cx + lo.w / 2 + 1, u1: alongZ ? hi.cz - hi.d / 2 - 1 : hi.cx - hi.w / 2 - 1 });
       }
-      if (chic) {
-        PL(m, W2, mc, 0, alongZ ? floorFor(W2, m) : floorFor(m, W2)); PL(m, W2 + 2, mc, CH, ceilMat, false);
-        for (const sv of [-1, 1]) {
-          B(m, 1, CH, mc, v0 + sv * (W2 / 2 + 0.5), CH / 2, wallFor(m, CH));                                  // paredes del tramo ancho
-          for (const su of [-1, 1]) B(1, (W2 - W) / 2, CH, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), CH / 2, wallMat); // escalones de la boca
+      for (const [li, leg] of legs.entries()) {
+        // Ejes del tramo: u a lo largo, v de través (para escribirlo una vez para los dos sentidos)
+        const { alongZ, v: v0 } = leg, W = c.width, rr = rng(map.seed * 31 + ci * 977 + li * 131);
+        // Codo: la dirección de marcha desde la puerta hasta el giro y los extremos del tramo. El primer tramo cubre el
+        // cuadrado del giro (suelo y techo) y su pared exterior llega al borde exterior; el segundo arranca en ese borde.
+        const bnd = leg.bend, dir = bnd ? Math.sign(leg.u1 - leg.u0) || 1 : 1;
+        const uDoorEnd = bnd ? leg.u0 - dir : leg.u0 - 1;
+        const uFar = bnd ? leg.u1 + (bnd.first ? dir : -dir) * (W / 2) : leg.u1 + 1;
+        const u0 = Math.min(uDoorEnd, uFar), u1 = Math.max(uDoorEnd, uFar);
+        const at = (u: number, v: number) => (alongZ ? [v, u] : [u, v]) as [number, number];
+        const B = (lu: number, lv: number, h: number, u: number, v: number, y: number, m: THREE.Material, col = true) => { const [x, z] = at(u, v); return alongZ ? box(lv, h, lu, x, y, z, m, col) : box(lu, h, lv, x, y, z, m, col); };
+        const PL = (lu: number, lv: number, u: number, y: number, m: THREE.Material, up = true) => { const [x, z] = at(u, v0); return alongZ ? plane(lv, lu, x, y, z, m, up) : plane(lu, lv, x, y, z, m, up); };
+        // Chicane: algunos pasillos rectos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
+        // (sus medidas salen del tramo sin los 2 m de solape con las salas, como siempre)
+        const rawL = Math.abs(leg.u1 - leg.u0);
+        const chic = !c.bend && rawL >= 12 && rr() < 0.55, m = chic ? Math.min(10, rawL * 0.55) : 0, W2 = W + 6, mc = (leg.u0 + leg.u1) / 2;
+        const segs: [number, number][] = chic ? [[u0, mc - m / 2], [mc + m / 2, u1]] : [[u0, u1]];
+        // (el atrezo del codo no entra en el cuadrado del giro: se corta en la esquina del cuadrado más cercana a la
+        // puerta, que es `u1 - dir*W/2` en los dos tramos y en los dos sentidos de marcha)
+        const dEnd = bnd ? leg.u1 - dir * (W / 2) : u1;
+        const dm: Record<DecorMat, THREE.Material> = { beam: beamMat, dark: rackMat, plate: coverMat, accent: accentMat, pipe: pipeMat };
+        const decorate = (start: number, length: number, width: number) => {
+          for (const d of corridorDecor(length, width, CH)) {
+            const [x, z] = at(start + d.u, v0 + d.v), mesh = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? d.lv : d.lu, d.h, alongZ ? d.lu : d.lv), dm[d.m]);
+            mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh); if (d.y > 0.02) this.hooks.shootables.push(mesh);
+          }
+        };
+        for (const [s0, s1] of segs) {
+          const len = s1 - s0, uc = (s0 + s1) / 2;
+          PL(len, W, uc, 0, alongZ ? floorFor(W, len) : floorFor(len, W)); PL(len, bnd ? W : W + 2, uc, CH, ceilMat, false);
+          if (!bnd) for (const sv of [-1, 1]) B(len, 1, CH, uc, v0 + sv * (W / 2 + 0.5), CH / 2, wallFor(len, CH));
+          else {
+            // En el giro la pared exterior (la del lado contrario al que tuerce el pasillo) sigue hasta el borde
+            // exterior del cuadrado y cierra la esquina convexa; la interior acaba en la esquina cóncava, donde empieza
+            // la del otro tramo (antes ambas se metían en el paso del tramo contrario y dejaban hueco el codo).
+            const oth = legs[1 - li], dirOth = Math.sign(oth.u1 - oth.u0) || 1;
+            const wall = (sign: number, far: number) => { const lo = Math.min(uDoorEnd, far), hi = Math.max(uDoorEnd, far), l = hi - lo; if (l > 0.01) B(l, 1, CH, (lo + hi) / 2, v0 + sign * (W / 2 + 0.5), CH / 2, wallFor(l, CH)); };
+            wall(dirOth, leg.u1 + dir * (W / 2));
+            wall(-dirOth, leg.u1 - dir * (W / 2));
+          }
+          // Relieve (13/12): pilares, zócalos, paneles y conductos; sin colisión y fuera de shootables (no paran balas)
+          // (14/12: en el codo el atrezo va de la cara interior del muro de la sala a la esquina del cuadrado del giro.
+          // Antes se medía desde s0, que según el sentido de marcha es la puerta… o el cuadrado: en dos de los cuatro
+          // casos el atrezo caía sobre el cuadrado del giro o medía cero, y el tramo quedaba pelado)
+          { const dA = bnd ? uDoorEnd : s0, dB = bnd ? dEnd : s1, d0 = Math.min(dA, dB), dl = Math.abs(dB - dA); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, CH - 0.04, panel, false); }
         }
-        decorate(mc - m / 2, m, W2);
-        // Muro central, desplazado a un lado (el paso queda en zigzag) con franja luminosa
-        const side = rr() < 0.5 ? -1 : 1, mw = W2 - 3.2;
-        B(1.2, mw, CH, mc, v0 + side * (W2 / 2 - mw / 2), CH / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
-        for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, CH - 0.04, panel, false);
+        if (chic) {
+          PL(m, W2, mc, 0, alongZ ? floorFor(W2, m) : floorFor(m, W2)); PL(m, W2 + 2, mc, CH, ceilMat, false);
+          for (const sv of [-1, 1]) {
+            B(m, 1, CH, mc, v0 + sv * (W2 / 2 + 0.5), CH / 2, wallFor(m, CH));                                  // paredes del tramo ancho
+            for (const su of [-1, 1]) B(1, (W2 - W) / 2, CH, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), CH / 2, wallMat); // escalones de la boca
+          }
+          decorate(mc - m / 2, m, W2);
+          // Muro central, desplazado a un lado (el paso queda en zigzag) con franja luminosa
+          const side = rr() < 0.5 ? -1 : 1, mw = W2 - 3.2;
+          B(1.2, mw, CH, mc, v0 + side * (W2 / 2 - mw / 2), CH / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
+          for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, CH - 0.04, panel, false);
+        }
       }
     }
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
@@ -596,7 +637,7 @@ export class Raid {
         for (let j = 0; j < 2 + Math.floor(r() * 3); j++) { const [x, z] = P((j - 1) * 0.7, (j % 2) * 0.55); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), k.barrelMat); b.position.set(k.O.x + x, 0.45, k.O.z + z); k.g.add(b); const bb = new THREE.Box3().setFromObject(b); this.boxes.push(bb); this.hooks.colliders.push(bb); this.hooks.shootables.push(b); }
       } else if (kind < 0.82) { // consola con pantalla
         const [x, z] = P(0, -0.3); const c = box(alongX ? 1.4 : 0.7, 1.1, alongX ? 0.7 : 1.4, x, 0.55, z, k.rackMat);
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), k.screenMat); scr.position.set(c.position.x - (alongX ? 0 : sg * 0.36), 1.45, c.position.z - (alongX ? sg * 0.36 : 0)); scr.rotation.y = alongX ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? -Math.PI / 2 : Math.PI / 2); k.g.add(scr);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), k.screenMat); scr.position.set(c.position.x - (alongX ? 0 : sg * 0.36), 1.45, c.position.z - (alongX ? sg * 0.36 : 0)); scr.rotation.y = alongX ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? -Math.PI / 2 : Math.PI / 2); scr.name = "sign:screen"; k.g.add(scr);
         box(alongX ? 1.3 : 0.05, 0.04, alongX ? 0.05 : 1.3, x - (alongX ? 0 : sg * 0.36), 1.1, z - (alongX ? sg * 0.36 : 0), k.accentMat, false);
       } else { // rejilla de ventilación en la pared
         const [x, z] = P(0, -0.85); for (let y = 0; y < 5; y++) box(alongX ? 1.4 : 0.06, 0.06, alongX ? 0.06 : 1.4, x, 1.6 + y * 0.14, z, k.rackMat, false);

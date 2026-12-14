@@ -110,7 +110,8 @@ export function buildRange(scene: THREE.Scene): World {
     g.fillText(text, c.width / 2, c.height * 0.58, c.width - 8);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter;
     const m = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.8, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.25 }); signMats.push(m);
-    return decal(new THREE.Mesh(new THREE.PlaneGeometry(w, h), m));
+    // (nombre estable: el detector de solapes del encargo «piezas que se atraviesan» busca carteles por aquí)
+    const mesh = decal(new THREE.Mesh(new THREE.PlaneGeometry(w, h), m)); mesh.name = `sign:${text}`; return mesh;
   };
   const neonC = new THREE.MeshStandardMaterial({ color: NEON_CYAN, emissive: NEON_CYAN, emissiveIntensity: 1.6 });
   const neonA = new THREE.MeshStandardMaterial({ color: NEON_AMBER, emissive: NEON_AMBER, emissiveIntensity: 1.4 });

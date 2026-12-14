@@ -58,12 +58,27 @@ function drawMap(img: Img, ox: number, oy: number, map: ahora.RaidMap, label: nu
   const X = (x: number) => ox + 4 + (x - x0 + pad) * S, Z = (z: number) => oy + 16 + (z1 - z + pad) * S;
   // (el título de la loseta: número de semilla)
   img.text(String(label), ox + 6, oy + 4, TXT, 2);
+  const seg = (alongZ: boolean, v: number, u0: number, u1: number, w: number) => {
+    if (alongZ) img.fill(X(v - w / 2), Z(u1), w * S, (u1 - u0) * S, COR);
+    else img.fill(X(u0), Z(v + w / 2), (u1 - u0) * S, w * S, COR);
+  };
   for (const c of map.corridors) {
-    const a = map.rooms[c.a], b = map.rooms[c.b], alongZ = a.cx === b.cx;
-    const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
-    const u0 = alongZ ? lo.cz + lo.d / 2 : lo.cx + lo.w / 2, u1 = alongZ ? hi.cz - hi.d / 2 : hi.cx - hi.w / 2, v = alongZ ? a.cx : a.cz;
-    if (alongZ) img.fill(X(v - c.width / 2), Z(u1), c.width * S, (u1 - u0) * S, COR);
-    else img.fill(X(u0), Z(v + c.width / 2), (u1 - u0) * S, c.width * S, COR);
+    const a = map.rooms[c.a], b = map.rooms[c.b];
+    if (c.bend && c.sides) {
+      // (pasillo en codo: dos tramos rectos hasta el punto de giro)
+      const [sA, sB] = c.sides;
+      const ax = sA === "e" ? a.cx + a.w / 2 : sA === "w" ? a.cx - a.w / 2 : a.cx, az = sA === "n" ? a.cz + a.d / 2 : sA === "s" ? a.cz - a.d / 2 : a.cz;
+      const bx = sB === "e" ? b.cx + b.w / 2 : sB === "w" ? b.cx - b.w / 2 : b.cx, bz = sB === "n" ? b.cz + b.d / 2 : sB === "s" ? b.cz - b.d / 2 : b.cz;
+      const az1 = sA === "n" || sA === "s", ua = az1 ? az : ax, ub = az1 ? c.bend[1] : c.bend[0];
+      seg(az1, az1 ? a.cx : a.cz, Math.min(ua, ub), Math.max(ua, ub), c.width);
+      const az2 = sB === "n" || sB === "s", vb = az2 ? bz : bx, wb = az2 ? c.bend[1] : c.bend[0];
+      seg(az2, az2 ? b.cx : b.cz, Math.min(vb, wb), Math.max(vb, wb), c.width);
+    } else {
+      const alongZ = a.cx === b.cx;
+      const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
+      const u0 = alongZ ? lo.cz + lo.d / 2 : lo.cx + lo.w / 2, u1 = alongZ ? hi.cz - hi.d / 2 : hi.cx - hi.w / 2, v = alongZ ? a.cx : a.cz;
+      seg(alongZ, v, u0, u1, c.width);
+    }
   }
   for (const r of map.rooms) {
     img.fill(X(r.cx - r.w / 2), Z(r.cz + r.d / 2), r.w * S, r.d * S, r.kind === "start" ? START : r.kind === "boss" ? BOSS : r.kind === "loot" ? LOOT : ROOM);
