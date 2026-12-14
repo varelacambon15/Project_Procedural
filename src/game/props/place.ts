@@ -27,6 +27,19 @@ export function propRect(id: PropKind, x: number, z: number, rot: number): PropR
   return { x0: x - w / 2, x1: x + w / 2, z0: z - dd / 2, z1: z + dd / 2 };
 }
 
+/** Piezas planas, de pared o de suelo que se pisan: no deben frenar al jugador (el resto sí). */
+const NON_SOLID: ReadonlySet<PropKind> = new Set<PropKind>(["poster", "screen", "neon", "cable", "pipe", "rubble"]);
+
+/**
+ * Volumen sólido de una pieza (para colisión del jugador, enemigos y balas) o `null` si es decoración plana.
+ * El atrezo se coloca pegado a las paredes y fuera de puertas y centro, así que darle colisión no cierra el paso.
+ */
+export function propSolidBox(id: PropKind, x: number, z: number, rot: number): { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } | null {
+  if (NON_SOLID.has(id)) return null;
+  const r = propRect(id, x, z, rot);
+  return { ...r, y0: 0, y1: PROP_DEFS[id].h };
+}
+
 const hit = (a: PropRect, b: PropRect, pad = 0) =>
   a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.z0 < b.z1 + pad && a.z1 > b.z0 - pad;
 

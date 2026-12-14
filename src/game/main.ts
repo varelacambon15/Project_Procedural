@@ -245,6 +245,10 @@ const session = new SessionRecorder((globalThis as unknown as { ppSession?: Sess
   });
   window.addEventListener("error", (e) => session.error(`${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`));
   window.addEventListener("unhandledrejection", (e) => session.error(`promesa rechazada: ${String(e.reason).slice(0, 160)}`));
+  // Pérdida del contexto WebGL (driver reiniciado, GPU sin memoria): al registro, para saber por qué se quedó la
+  // pantalla congelada sin error de JavaScript (notas-bugs, punto del cuelgue). Preventdefault deja que se restaure.
+  renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); session.error("WebGL: contexto perdido (posible cuelgue de GPU)"); });
+  renderer.domElement.addEventListener("webglcontextrestored", () => session.event("webgl-restaurado"));
   setInterval(() => { dot.hidden = !session.active; }, 500);
 }
 const draw = (dt: number) => {
@@ -2487,7 +2491,10 @@ async function boot() {
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     for (const i of [...world.interactables, ...hallProps.activeProps()] as Interactable[]) {
       const to = i.position.clone().sub(player.pos); to.y = 0;
-      if (to.length() < i.radius && (to.length() < 1 || to.normalize().dot(fwd) > 0.3)) return i;
+      // Radio mínimo común: todas las pantallas y puestos se usan desde ~2,5 m mirándolos (antes había que pegarse,
+      // y en la mesa del ProNet el cerco dejaba el disparador justo en el borde)
+      const r = Math.max(i.radius, 3.2);
+      if (to.length() < r && (to.length() < 1 || to.normalize().dot(fwd) > 0.3)) return i;
     }
     return null;
   }

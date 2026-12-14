@@ -918,7 +918,7 @@ export function buildRange(scene: THREE.Scene): World {
       { id: "contracts", position: new THREE.Vector3(SPOT.contracts[0] - 0.6, 0, SPOT.contracts[1]), radius: 2.0, label: "Contratos", object: ctBoard },
       { id: "forge", position: new THREE.Vector3(SPOT.forge[0] + 1.0, 0, SPOT.forge[1]), radius: 2.0, label: "Forja", object: forge },
       ...slots.filter((s) => s.id).map((pc) => ({ id: pc.id!, position: new THREE.Vector3(pc.x, 0, pc.z), radius: 2.0, label: pc.label!, object: modeObjs.get(pc.id!)! })),
-      { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 3.4, label: t("sign.hack"), object: modeObjs.get("hack")! }, // mesa holográfica central: no se puede atravesar (collider de la mesa)
+      { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 6.0, label: t("sign.hack"), object: modeObjs.get("hack")! }, // mesa holográfica central: se usa desde ~2,5 m de la pantalla, sin pegarse al cerco
     ],
     update(dt: number, data: RangeData) {
       const __g = (window as unknown as { __game?: { player?: { pos: THREE.Vector3 }; camp?: unknown; inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } } } }).__game;
