@@ -42,7 +42,7 @@
       "bossReward": { "credits": 1040, "rarity": "epica" }
     },
     {
-      "id": "e9", "theme": "nexus", "boss": "warden", "bossTodo": true, "difficulty": 2,
+      "id": "e9", "theme": "nexus", "boss": "polymorph", "difficulty": 2,
       "reward": { "credits": 780, "creditsStep": 80, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 1120, "rarity": "epica" }
     },
@@ -53,6 +53,7 @@
     }
   ]
 }
+
 
 
 
