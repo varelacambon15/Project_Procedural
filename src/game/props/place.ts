@@ -4,6 +4,7 @@
 // su huella no invade franjas de puerta, el centro libre ni otras piezas.
 import type { DoorSide } from "../raidgen";
 import { PROP_DEFS, PROP_VARIANTS, propSetFor, type PropAmbience, type PropKind, type PropSet } from "./catalog";
+export type { PropAmbience, PropKind } from "./catalog";
 
 export interface PropInstance { id: PropKind; variant: number; x: number; z: number; rot: number }
 export interface PropRect { x0: number; x1: number; z0: number; z1: number }
@@ -67,7 +68,7 @@ interface Anchor { x: number; z: number; rot: number; side: DoorSide }
 function wallAnchors(room: PropRoom, ids: PropKind[]): Anchor[] {
   const out: Anchor[] = [];
   const pick = (side: DoorSide, off: number, id: PropKind): Anchor => {
-    const d = PROP_DEFS[id], w = d.w + MARGIN, depth = d.d / 2 + MARGIN;
+    const d = PROP_DEFS[id], depth = d.d / 2 + MARGIN;
     if (side === "n") return { x: snap(room.cx + off), z: snap(room.cz + room.d / 2 - depth), rot: Math.PI, side };
     if (side === "s") return { x: snap(room.cx + off), z: snap(room.cz - room.d / 2 + depth), rot: 0, side };
     if (side === "e") return { x: snap(room.cx + room.w / 2 - depth), z: snap(room.cz + off), rot: -Math.PI / 2, side };
@@ -93,10 +94,23 @@ export function layoutRoomProps(amb: PropAmbience, theme: string, room: PropRoom
     if (solid.some((c) => hit(r, { x0: c.x - c.w / 2, x1: c.x + c.w / 2, z0: c.z - c.d / 2, z1: c.z + c.d / 2 }, 0.12))) return false;
     return !placed.some((p) => hit(r, propRect(p.id, p.x, p.z, p.rot), 0.06));
   };
+  // Si el anclaje contra la pared cae dentro de una cobertura (armarios de las salas temáticas), se aleja hacia el
+  // centro hasta encontrar hueco: el mueble queda delante del armario, nunca dentro. Las puertas y el centro siguen vetados.
+  const shift = (a: Anchor, dist: number): Anchor => {
+    if (!dist) return a;
+    if (a.side === "n") return { ...a, z: snap(a.z - dist) };
+    if (a.side === "s") return { ...a, z: snap(a.z + dist) };
+    if (a.side === "e") return { ...a, x: snap(a.x - dist) };
+    return { ...a, x: snap(a.x + dist) };
+  };
   const put = (id: PropKind, a: Anchor) => {
-    if (!free(id, a)) return false;
-    placed.push({ id, variant: Math.floor(rng() * PROP_VARIANTS), x: a.x, z: a.z, rot: a.rot });
-    return true;
+    for (const dist of [0, 0.8, 1.6, 2.4, 3.2]) {
+      const aa = shift(a, dist);
+      if (!free(id, aa)) continue;
+      placed.push({ id, variant: Math.floor(rng() * PROP_VARIANTS), x: aa.x, z: aa.z, rot: aa.rot });
+      return true;
+    }
+    return false;
   };
   // 1. La pieza grande propia del modo/tema, contra una pared y sin tapar el paso.
   const bigIds = set.big;
@@ -106,7 +120,12 @@ export function layoutRoomProps(amb: PropAmbience, theme: string, room: PropRoom
     const r = list.map((a) => ({ a, k: rng() + (placed.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < 2.6) ? -0.35 : 0) }));
     return (k < 0.55 ? r.sort((u, v) => v.k - u.k) : r.sort((u, v) => u.k - v.k)).map((o) => o.a);
   };
-  for (const a of anchorOrder(bigAnchors, 0.2)) for (const id of bigIds) if (put(id, a)) break;
+  let bigPlaced = false;
+  // La pieza grande se busca primero en la pared opuesta a la primera puerta: al entrar, la silueta que identifica
+  // la ambientación queda de frente en lugar de escondida detrás del jugador.
+  const opp = doors[0] ? ({ n: "s", s: "n", e: "w", w: "e" } as const)[doors[0]] : undefined;
+  const front = opp ? bigAnchors.filter((a) => a.side === opp) : [];
+  for (const a of [...anchorOrder(front, 0.2), ...anchorOrder(bigAnchors, 0.2)]) { for (const id of bigIds) if (put(id, a)) { bigPlaced = true; break; } if (bigPlaced) break; }
   // 2. Atrezo agrupado: mesas con silla, estanterías, bidones junto a la pieza grande o en el rincón más cercano.
   const ids = weigh(set, rng, count);
   const anchors = wallAnchors(room, ids);
@@ -147,6 +166,29 @@ export function layoutArenaProps(amb: PropAmbience, b: { x0: number; x1: number;
   for (const id of ids) {
     if (placed.length >= count) break;
     for (const a of order) if (put(id, a.x, a.z, a.rot)) break;
+  }
+  return placed;
+}
+
+/** Atrezo del puesto fortificado de defensa: generadores, cableado, parapetos y torretas rotas en anillo alrededor del núcleo. */
+export function layoutCoreProps(amb: PropAmbience, center: { x: number; z: number }, coreR: number, rng: () => number, count = 9): PropInstance[] {
+  const set = propSetFor(amb);
+  const placed: PropInstance[] = [];
+  const ids = [...set.big.slice(0, 1), ...weigh(set, rng, count)];
+  const order = ids.map((id) => ({ id, a: rng() * Math.PI * 2 })).sort((u, v) => u.a - v.a);
+  const put = (id: PropKind, a: number, r: number): boolean => {
+    const rot = a + Math.PI / 2; // mira al núcleo (el frente de las piezas va en +Z)
+    const x = snap(center.x + Math.cos(a) * r), z = snap(center.z + Math.sin(a) * r);
+    const rect = propRect(id, x, z, rot);
+    const rr = Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0) / 2;
+    if (Math.hypot(x - center.x, z - center.z) < coreR + rr + 0.8) return false;
+    if (placed.some((p) => hit(rect, propRect(p.id, p.x, p.z, p.rot), 0.2))) return false;
+    placed.push({ id, variant: Math.floor(rng() * PROP_VARIANTS), x, z, rot });
+    return true;
+  };
+  for (const { id, a } of order) {
+    if (placed.length >= count) break;
+    for (let k = 0; k < 10; k++) if (put(id, a + k * (Math.PI * 2 / 7) + rng() * 0.4, coreR + 1.4 + rng() * 5)) break;
   }
   return placed;
 }

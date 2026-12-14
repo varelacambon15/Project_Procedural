@@ -3,12 +3,17 @@
 // el acento de color es emisivo y se cambia en un solo material compartido.
 import * as THREE from "three";
 import type { ArenaBounds, ArenaCover, ArenaLayout } from "./arenagen";
+import { layoutArenaProps, type PropAmbience } from "./props/place";
+import { propGroup } from "./props/mesh";
+import { rng } from "./raidgen";
 
 interface Piece { c: ArenaCover; g: THREE.Group; box: THREE.Box3; state: "rise" | "idle" | "sink" | "move"; t: number; from: THREE.Vector3; to: THREE.Vector3 }
 
 export class WaveArena {
   layout: ArenaLayout | null = null;
   private pieces = new Map<number, Piece>();
+  /** Atrezo de la ambientación alrededor del ruedo (decoración, sin colisión). */
+  private propG: THREE.Group | null = null;
   private accent = new THREE.MeshStandardMaterial({ color: 0xe07a2a, emissive: 0xe07a2a, emissiveIntensity: 0.9 });
   private mats = {
     crate: new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.5, roughness: 0.55 }),
@@ -18,8 +23,12 @@ export class WaveArena {
   constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], private shootables: THREE.Object3D[], readonly bounds: ArenaBounds) {}
 
   /** Pone una disposición: con `animate`, las piezas aparecen, se hunden o se deslizan; si no, de golpe. `avoid` = jugador. */
-  set(layout: ArenaLayout, animate: boolean, avoid?: THREE.Vector3) {
+  set(layout: ArenaLayout, animate: boolean, avoid?: THREE.Vector3, mode: PropAmbience = "survival") {
     this.layout = layout;
+    // Atrezo del modo (refugio asediado): se recoloca con cada disposición para no pisar coberturas nuevas.
+    if (this.propG) { this.scene.remove(this.propG); this.propG = null; }
+    const props = layoutArenaProps(mode, this.bounds, rng(layout.seed * 71 + layout.stage * 131), layout.covers, avoid ? [{ x: avoid.x, z: avoid.z, r: 2.2 }] : [], 10);
+    if (props.length) { this.propG = propGroup(props, layout.accent); this.scene.add(this.propG); }
     const col = new THREE.Color(layout.accent); this.accent.color.copy(col); this.accent.emissive.copy(col);
     const keep = new Set<number>();
     for (const c of layout.covers) {

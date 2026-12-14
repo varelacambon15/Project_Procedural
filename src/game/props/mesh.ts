@@ -60,7 +60,7 @@ export function propGroup(instances: PropInstance[], accent = 0x66d8ff, castShad
       }
       m.position.set(part.x, part.y, part.z);
       if (part.rot) m.rotation.set(part.rot[0], part.rot[1], part.rot[2]);
-      m.castShadow = castShadow; m.receiveShadow = true; m.userData.noBlock = true;
+      m.castShadow = castShadow; m.receiveShadow = false; m.userData.noBlock = true;
       one.add(m);
     }
     g.add(one);
@@ -68,15 +68,26 @@ export function propGroup(instances: PropInstance[], accent = 0x66d8ff, castShad
   return g;
 }
 
-/** Hoja de contacto: todos los objetos del catálogo en dos filas (variantes 0 y 1), mirando a +Z. */
-export function propGallery(accent = 0x66d8ff, spacing = 3.4, rows = 6): THREE.Group {
+/** Hoja de contacto: una parte del catálogo en una rejilla (dos variantes por celda, una detrás de otra),
+ *  mirando a +Z. Las piezas de pared (cartel, pantalla, neón) llevan un panel oscuro detrás para que se vean
+ *  montadas y no flotando en el aire. */
+export function propGallery(accent = 0x66d8ff, kinds: PropKind[] = PROP_KINDS, spacing = 7, rows = 2): THREE.Group {
   const g = new THREE.Group(); g.name = "atrezo_hoja";
-  const perRow = Math.ceil(PROP_KINDS.length / rows);
-  PROP_KINDS.forEach((id: PropKind, i) => {
-    const col = i % perRow, row = Math.floor(i / perRow);
+  const perRow = Math.ceil(kinds.length / rows);
+  const rowGap = 5.2;
+  const back = new THREE.MeshStandardMaterial({ color: 0x151a20, metalness: 0.4, roughness: 0.6 });
+  kinds.forEach((id: PropKind, i) => {
+    const col = i % perRow, row = Math.floor(i / perRow), def = PROP_DEFS[id];
+    const x = (col - (perRow - 1) / 2) * spacing;
     for (let v = 0; v < PROP_VARIANTS; v++) {
       const one = propGroup([{ id, variant: v, x: 0, z: 0, rot: 0 }], accent, false);
-      one.position.set((col - perRow / 2) * spacing, 0, (row - rows / 2) * spacing * 1.15 + (v - 0.5) * 1.6);
+      one.position.set(x, 0, (row - (rows - 1) / 2) * rowGap + (v - 0.5) * (def.d + 1));
+      if (id === "poster" || id === "screen" || id === "neon") {
+        const panel = new THREE.Mesh(boxGeo, back);
+        panel.scale.set(def.w + 0.3, 2.5, 0.08);
+        panel.position.set(x, 1.1, one.position.z - 0.18);
+        g.add(panel);
+      }
       g.add(one);
     }
   });

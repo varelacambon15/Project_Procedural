@@ -7,6 +7,8 @@ import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
+import { layoutCoreProps, layoutRoomProps, type PropAmbience } from "./props/place";
+import { propGroup } from "./props/mesh";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
 import type { Objective } from "./campaign";
@@ -83,6 +85,8 @@ export class Raid {
   active = false;
   map: RaidMap | null = null;
   opt: RaidOptions = { rooms: 6, difficulty: 0 };
+  /** Ambientación del atrezo colocada en buildMap (incursión por tema, defensa, hack, shaft o campaña). */
+  propMode: PropAmbience = "incursion";
   private group = new THREE.Group();
   private boxes: THREE.Box3[] = [];
   private states: RoomState[] = [];
@@ -160,6 +164,7 @@ export class Raid {
   start(seed: number, opt: RaidOptions, prep?: (map: RaidMap) => void, post?: () => void): { pos: THREE.Vector3; yaw: number } {
     this.end();
     this.opt = opt; this.map = generateRaid(seed, opt); this.active = true; this.won = false; this.fightsDone = 0; this.bossPhase = 1;
+    this.propMode = opt.props ?? "incursion";
     prep?.(this.map);
     this.build(this.map);
     post?.();
@@ -174,8 +179,9 @@ export class Raid {
   /** Modo Hack: construye una sola sala de nodo (con su entrada) y devuelve dónde aparece el jugador. */
   /** No empezar la sala aunque el jugador esté dentro (SHAFT//: con las puertas de la cabina cerradas). */
   holdBegin = false;
-  startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false, vertical = false) {
+  startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false, vertical = false, props: PropAmbience = "shaft") {
     this.end();
+    this.propMode = props;
     const base = generateRaid(seed, { rooms: 3, difficulty: 0 }), start = base.rooms[0], room = { ...base.rooms[1], kind, enemies, goal: (timed > 0 ? "timed" : "purge") as RaidRoom["goal"], limit: timed };
     if (kind === "loot" || bare || clearFloor) room.covers = []; // (clearFloor: SHAFT//, salas sin combate)
     if (bare) {
@@ -245,7 +251,7 @@ export class Raid {
    */
   startCampaign(run: CampaignRun, seed: number): { pos: THREE.Vector3; yaw: number } {
     const L = run.level, hasBoss = L.objectives.some((o) => o.type === "boss");
-    const at = this.start(seed, { rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme }, (map) => {
+    const at = this.start(seed, { rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme, props: "campaign" }, (map) => {
       const path = map.rooms.filter((r) => r.kind === "fight" || r.kind === "boss").sort((a, b) => a.i - b.i);
       const fightRooms = hasBoss ? path : path.slice(0, -1);
       fightRooms.forEach((room, k) => {
@@ -510,6 +516,17 @@ export class Raid {
           m.position.set(O.x + s.x, s.y, O.z + s.z); m.receiveShadow = true; m.userData.noBlock = true;
           g.add(m); this.hooks.shootables.push(m);
         }
+      }
+      // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
+      // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
+      // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
+      if (room.kind !== "start") {
+        const r = rng(map.seed * 53 + room.i * 7919);
+        const props = this.propMode === "defense"
+          ? layoutCoreProps(this.propMode, { x: room.cx, z: room.cz }, 5.5, r, room.kind === "loot" ? 10 : 20)
+          : layoutRoomProps(this.propMode, map.theme, { cx: room.cx, cz: room.cz, w: room.w, d: room.d }, doors, r, room.covers, room.kind === "loot" ? 10 : 20);
+        room.props = props;
+        if (props.length) { const pg = propGroup(props, room.accent ?? pal.accent); pg.position.set(O.x, 0, O.z); g.add(pg); }
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);

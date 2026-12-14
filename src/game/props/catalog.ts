@@ -42,7 +42,7 @@ const deskParts = (fallen: boolean): PropPart[] => [
   B("warm", 1.75, 0.06, 0.9, 0, 0.75, 0), B("dark", 1.5, 0.03, 0.7, 0, 0.72, 0.02),
   B("dark", 0.62, 0.4, 0.05, 0, 1.0, -0.28), B("screen", 0.56, 0.34, 0.02, 0, 1.01, -0.25),
   B("dark", 0.1, 0.22, 0.1, 0, 0.87, -0.3), B("metal", 0.4, 0.03, 0.18, 0, 0.79, 0.12),
-  B("metal", 0.06, 0.44, 0.06, 0, 0.97, -0.38), C("dark", 0.14, 0.04, 0.1, 1.25, 0.78, 0.24),
+  B("metal", 0.06, 0.44, 0.06, 0, 0.97, -0.38), C("warm", 0.08, 0.16, 0, 0.87, 0.3),
   // Silla (o silla volcada en el suelo)
   ...(fallen
     ? [B("dark", 0.45, 0.06, 0.45, -0.9, 0.09, 0.62), B("dark", 0.45, 0.4, 0.06, -0.9, 0.26, 0.84, [0.35, 0, 0]), ...legs("metal", 0.4, 0.4, 0.42).map((p) => ({ ...p, x: p.x - 0.9, z: p.z + 0.62 }))]
@@ -91,9 +91,9 @@ const shelfParts = (empty: boolean): PropPart[] => {
 export const PROP_DEFS: Record<PropKind, PropDef> = {
   desk: { id: "desk", w: 1.95, d: 1.5, h: 1.2, parts: deskParts(true), alt: deskParts(false) },
   locker: { id: "locker", w: 1.0, d: 0.8, h: 2.0, parts: lockerParts(false), alt: lockerParts(true) },
-  bunk: { id: "bunk", w: 2.55, d: 1.0, h: 2.05, parts: bunkParts(true), alt: bunkParts(false) },
+  bunk: { id: "bunk", w: 2.55, d: 1.0, h: 2.05, parts: bunkParts(true), alt: bunkParts(false), big: true },
   cot: { id: "cot", w: 2.0, d: 0.8, h: 1.3, parts: cotParts(false), alt: cotParts(true) },
-  shelf: { id: "shelf", w: 2.05, d: 0.5, h: 1.95, parts: shelfParts(false), alt: shelfParts(true) },
+  shelf: { id: "shelf", w: 2.05, d: 0.5, h: 1.95, parts: shelfParts(false), alt: shelfParts(true), big: true },
   vending: {
     id: "vending", w: 1.0, d: 0.85, h: 2.0,
     parts: [B("warm", 0.95, 1.95, 0.8, 0, 1.0, 0), B("glass", 0.6, 1.3, 0.03, -0.1, 1.1, 0.42), B("dark", 0.7, 0.2, 0.1, 0, 1.85, 0.44), B("accent", 0.5, 0.06, 0.05, 0.15, 0.7, 0.45), B("accent", 0.5, 0.06, 0.05, 0.15, 0.5, 0.45), B("dark", 0.5, 0.22, 0.25, 0.15, 0.25, 0.4)],
@@ -112,6 +112,7 @@ export const PROP_DEFS: Record<PropKind, PropDef> = {
   pallet: {
     id: "pallet", w: 1.3, d: 1.1, h: 1.0,
     parts: [B("rust", 1.25, 0.06, 1.05, 0, 0.1, 0), B("rust", 1.25, 0.06, 1.05, 0, 0.24, 0), ...[-0.5, 0, 0.5].map((x) => B("dark", 0.12, 0.1, 1.05, x, 0.05, 0)), B("warm", 0.6, 0.45, 0.55, -0.25, 0.48, 0), B("warm", 0.5, 0.35, 0.45, 0.3, 0.42, 0.1, [0, 0.3, 0])],
+    alt: [B("rust", 1.25, 0.06, 1.05, 0, 0.1, 0, [0.05, 0.05, 0.02]), B("rust", 1.25, 0.06, 1.05, 0, 0.24, 0, [0.05, 0.05, 0.02]), ...[-0.5, 0, 0.5].map((x) => B("dark", 0.12, 0.1, 1.05, x, 0.05, 0)), B("warm", 0.5, 0.3, 0.45, 0.2, 0.35, 0.2, [0.2, 0.4, 0.1]), B("paper", 0.3, 0.02, 0.2, -0.2, 0.27, 0.3)],
   },
   cart: {
     id: "cart", w: 1.3, d: 0.7, h: 1.05,
@@ -251,9 +252,9 @@ const e = (id: PropKind, weight = 1): PropEntry => ({ id, weight });
 export const THEME_PROPS: Record<string, PropSet> = {
   datacore: { big: ["server"], items: [e("terminal", 2), e("desk", 2), e("screen", 1.5), e("cable", 2), e("locker", 1), e("bin", 1), e("shelf", 0.8), e("poster", 1)] },
   foundry: { big: ["minecart"], items: [e("barrel", 2), e("pallet", 2), e("cart", 1.5), e("pipe", 1.5), e("rubble", 2), e("extinguisher", 1.5), e("ammocrate", 1), e("shelf", 1)] },
-  labyrinth: { big: ["locker"], items: [e("shelf", 2), e("desk", 2), e("cot", 1), e("bin", 1.5), e("rubble", 1.5), e("poster", 2), e("plant", 1), e("cable", 1)] },
-  arena: { big: ["ammocrate"], items: [e("barricade", 2), e("ammocrate", 2), e("floodlight", 2), e("barrel", 1.5), e("rubble", 2), e("cart", 0.8), e("fieldbed", 1)] },
-  biolab: { big: ["cot"], items: [e("plant", 2), e("shelf", 2), e("desk", 2), e("locker", 1), e("barrel", 1.5), e("bin", 1), e("extinguisher", 1), e("screen", 1)] },
+  labyrinth: { big: ["shelf"], items: [e("shelf", 2), e("desk", 2), e("cot", 1), e("bin", 1.5), e("rubble", 1.5), e("poster", 2), e("plant", 1), e("cable", 1)] },
+  arena: { big: ["barricade"], items: [e("barricade", 2), e("ammocrate", 2), e("floodlight", 2), e("barrel", 1.5), e("rubble", 2), e("cart", 0.8), e("fieldbed", 1)] },
+  biolab: { big: ["bunk"], items: [e("plant", 2), e("shelf", 2), e("desk", 2), e("locker", 1), e("barrel", 1.5), e("bin", 1), e("extinguisher", 1), e("screen", 1), e("bunk", 0.8)] },
   archive: { big: ["shelf"], items: [e("shelf", 3), e("desk", 2), e("terminal", 2), e("vending", 1), e("plant", 1.5), e("bin", 1), e("poster", 1)] },
   reactor: { big: ["generator"], items: [e("barrel", 2), e("pipe", 2), e("cable", 2), e("extinguisher", 2), e("rubble", 1.5), e("cart", 1), e("pallet", 1)] },
   skyline: { big: ["container"], items: [e("container", 1), e("stall", 2), e("neon", 2), e("cart", 1.5), e("bin", 1), e("rubble", 2), e("barrel", 1), e("poster", 1)] },
