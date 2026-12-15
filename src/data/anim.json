@@ -217,15 +217,17 @@
       "adsRoll": 0.03,
       "kick": {
         "k": 300,
-        "zeta": 0.6,
-        "peak": 0.95,
-        "back": 0.046,
-        "up": 0.014,
-        "pitch": 0.36,
-        "roll": 0.075
+        "zeta": 0.58,
+        "peak": 1.15,
+        "back": 0.054,
+        "up": 0.017,
+        "pitch": 0.44,
+        "roll": 0.09
       },
       "recoil": {
-        "power": 2
+        "power": 2.35,
+        "vertical": 0.013,
+        "horizontal": 0.007
       },
       "sprint": {
         "pos": [
@@ -345,15 +347,17 @@
       "frame": {"aim": [0.015, 0.05], "bulk": 0.24, "depthMax": 0.58, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.4},
       "kick": {
         "k": 220,
-        "zeta": 0.6,
-        "peak": 1,
-        "back": 0.08,
-        "up": 0.012,
-        "pitch": 0.15,
-        "roll": 0.07
+        "zeta": 0.56,
+        "peak": 1.2,
+        "back": 0.092,
+        "up": 0.014,
+        "pitch": 0.19,
+        "roll": 0.08
       },
       "recoil": {
-        "power": 2.2
+        "power": 2.55,
+        "vertical": 0.013,
+        "horizontal": 0.008
       },
       "reload": {
         "style": "shells",
@@ -411,15 +415,17 @@
       "hipScale": 0.82, "adsHip": [0.14, -0.14],
       "kick": {
         "k": 180,
-        "zeta": 0.7,
-        "peak": 1,
-        "back": 0.085,
-        "up": 0.012,
-        "pitch": 0.13,
-        "roll": 0.05
+        "zeta": 0.64,
+        "peak": 1.2,
+        "back": 0.098,
+        "up": 0.014,
+        "pitch": 0.17,
+        "roll": 0.06
       },
       "recoil": {
-        "power": 2.2
+        "power": 2.55,
+        "vertical": 0.014,
+        "horizontal": 0.006
       },
       "sway": {
         "adsKeep": 0.15

@@ -6,8 +6,8 @@ import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
-import { chargeLevel, flankPoint, pounceState, shotWind, turnToward } from "./enemyai";
-import { segmentBlocked } from "./projblock";
+import { chargeLevel, flankPoint, gaitRate, pounceState, shotWind, turnToward } from "./enemyai";
+import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
 import { gore, sideOf } from "./gore";
@@ -34,6 +34,8 @@ interface Kind {
   /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper"; shield?: boolean;
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
 }
+/** Vida de los enemigos normales (14/12, el usuario los notaba esponjas de balas). Los jefes no cambian. */
+export const ENEMY_HEALTH_SCALE = 0.8;
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85 },
@@ -192,11 +194,18 @@ export class Dummy {
   private flinch = new THREE.Vector2(); private flinchV = new THREE.Vector2();
   /** Cabezazo hacia atrás (impacto en la cabeza) y flexión de pierna (impacto en una pierna). */
   private headKick = 0; private headKickV = 0; private limpT = 0; private limpSide = 1;
+  /** Giro del torso y encogimiento por el impacto (muelles), brazo que se sacude y sacudida/pausa del jefe. */
+  private hitTwist = 0; private hitTwistV = 0; private hitDip = 0; private hitDipV = 0;
+  private hitArmT = 0; private hitArmSide = 1; private bossShakeT = 0; private bossPause = 0;
   // (04/12, «casi todos se mueven raro y atacan igual») Amago del golpe (se ve venir y se puede esquivar), tambaleo
   // con los impactos fuertes (corta el golpe), empujón, desplazamientos laterales a ráfagas, giro suave y fusil al hombro
   private windT = 0; private windDur = 0; private windDmg = 0; private staggerT = 0;
   private gunWrist: THREE.Object3D | null = null;
   private knock = new THREE.Vector3(); private strafeT = 0; private strafeDir = 0; private speedNow = 0; private aimW = 0;
+  /** Destino de escuadra suavizado (ver `update`). */
+  private sqGoalS = new THREE.Vector3(); private hasSqS = false;
+  /** Va andando por una línea de patrulla (1 = sí): alimenta la zancada aunque no persiga a nadie. */
+  private pathW = 0;
   /** Empuje del cuerpo al morir, en la dirección del disparo, y caída hacia atrás. */
   private deathV = new THREE.Vector3(); private deathOff = new THREE.Vector3(); private deathTilt = 0; private deathDir = new THREE.Vector2(0, 1);
   /** Destello blanco de los materiales al recibir un impacto (más fuerte con críticos). */
@@ -222,6 +231,19 @@ export class Dummy {
     const k = (zone === "head" ? 2.4 : zone === "limb" ? 1.2 : 1.8) * s;
     this.flinchV.x += -local.z * k * 5; this.flinchV.y += local.x * k * 4;
     if (zone === "head") this.headKickV += 3.2 * s;
+    // El cuerpo cuenta qué le ha pasado (Halo / Doom 2016: retroceso, giro y recuperación; sin destellos):
+    // el torso gira hacia el lado por el que entra el disparo, el pecho se encoge y el brazo de ese lado se sacude.
+    const side = Math.max(-1, Math.min(1, local.x));
+    this.hitTwistV += side * k * 3.4;
+    this.hitDipV += (zone === "body" ? 1 : 0.65) * k * 2.4;
+    if (zone !== "limb" || this.hitArmT <= 0) { this.hitArmT = 0.42; this.hitArmSide = side >= 0 ? 1 : -1; }
+    if (this.kind.boss) {
+      // Jefe (warden): sacudida corta y pausa brevísima; no se convierte en un pelele
+      const f = Math.min(1, dmg / 220);
+      this.bossShakeT = Math.max(this.bossShakeT, 0.16 + 0.26 * f);
+      this.bossPause = Math.max(this.bossPause, 0.09 + 0.13 * f);
+      if (this.chase) this.chase.cd = Math.max(this.chase.cd, this.bossPause);
+    }
     if (this.alive && !this.kind.boss) {
       const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
       if (big) { this.staggerT = Math.max(this.staggerT, 0.32 / Math.sqrt(mass)); if (this.windT > 0) { this.windT = 0; } if (this.chase) this.chase.cd = Math.max(this.chase.cd, 0.45); }
@@ -629,7 +651,8 @@ export class Dummy {
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
     this.onDamage = onDamage;
-    this.layers = [{ id: "health", value: kind.health, max: kind.health }];
+    const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
+    this.layers = [{ id: "health", value: hp, max: hp }];
     this.group.position.copy(pos); this.home.copy(pos);
     this.flyY = kind.fly ?? 0;
     this.body.scale.setScalar(kind.scale ?? 1);
@@ -1119,6 +1142,15 @@ export class Dummy {
       if (key === "glitch") bL += (Math.random() < 0.08 ? (Math.random() - 0.5) * 1.2 : 0) + 1.5 * a;
       if (key === "commander") this.pose.roll = Math.sin(w) * 0.04 * moving;
     }
+    // Golpe encajado: el brazo del lado del disparo se sacude y el codo cede (el cuerpo lo cuenta, sin destellos); la
+    // pierna alcanzada flexiona y el cuerpo cojea un paso.
+    const hitJ = this.hitArmT > 0 ? Math.sin(Math.min(1, this.hitArmT / 0.42) * Math.PI * 0.5) * 0.6 : 0;
+    if (hitJ > 0) { if (this.hitArmSide > 0) { bR -= hitJ; fR += hitJ * 0.45; } else { bL -= hitJ; fL += hitJ * 0.45; } }
+    const limpK = this.limpT > 0 ? Math.sin(Math.min(1, this.limpT / 0.45) * Math.PI) : 0;
+    if (limpK > 0) {
+      if (this.limpSide < 0) { rot("mov_muslo_izq", 0, 0, -0.24 * limpK); rot("mov_espinilla_izq", 0, 0, -0.6 * limpK); }
+      else { rot("mov_muslo_der", 0, 0, -0.24 * limpK); rot("mov_espinilla_der", 0, 0, -0.6 * limpK); }
+    }
     rot("mov_brazo_izq", 0, 0, bL); rot("mov_brazo_der", 0, 0, bR);
     rot("mov_antebrazo_izq", 0, 0, fL); rot("mov_antebrazo_der", 0, 0, fR);
     // Cabeza: mira al jugador mientras le persigue; el cabezazo de los impactos la echa hacia atrás
@@ -1408,6 +1440,31 @@ export class Dummy {
     if (el === "electrico") this.stunT = Math.max(this.stunT, 0.3);
   }
 
+  /**
+   * Saca al enemigo de las cajas sólidas del nivel (paredes, coberturas y atrezo con colisión): si su círculo ha
+   * quedado dentro de una, lo proyecta a la cara más cercana. Se llama tras moverlo hacia el objetivo porque el
+   * avance es directo, sin física propia: sin esto se metían en los muros y acababan fuera del mapa.
+   */
+  private unstick() {
+    const boxes = blockers(); if (!boxes.length) return;
+    const p = this.group.position, sc = this.kind.scale ?? 1, r = 0.32 * sc, top = 1.5 * sc;
+    for (let pass = 0; pass < 2; pass++) {
+      let moved = false;
+      for (const b of boxes) {
+        // (suelo, escalones y plataformas por debajo de los pies o techo por encima: no cuentan como muro)
+        if (b.max.y <= p.y + 0.6 || b.min.y >= p.y + top) continue;
+        const pxL = p.x - (b.min.x - r), pxR = (b.max.x + r) - p.x;
+        const pzB = p.z - (b.min.z - r), pzF = (b.max.z + r) - p.z;
+        const m = Math.min(pxL, pxR, pzB, pzF);
+        if (m <= 0) continue; // el círculo no toca la caja
+        if (m === pxL) p.x -= m + 1e-3; else if (m === pxR) p.x += m + 1e-3;
+        else if (m === pzB) p.z -= m + 1e-3; else p.z += m + 1e-3;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
     this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
@@ -1462,9 +1519,16 @@ export class Dummy {
         if (this.leapClock < 0 && d < 7.5 && d > c.range + 1.5 && this.pounceCd <= 0) { this.leapClock = 0; this.pounceCd = 3.2 + Math.random() * 1.6; }
         if (this.leapClock >= 0) { this.leapClock += dt; const ps = pounceState(this.leapClock); leapK = ps.phase === "crouch" ? 0.1 : ps.phase === "leap" ? 4.2 : 1; if (ps.phase === "none") this.leapClock = -1; }
       }
-      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1);
+      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
-      const sq = this.squadGoal ? new THREE.Vector3(this.squadGoal.x - this.group.position.x, 0, this.squadGoal.z - this.group.position.z) : null;
+      // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
+      //  en zigzag — notas-enemigos, punto 1)
+      let sq: THREE.Vector3 | null = null;
+      if (this.squadGoal) {
+        const want = new THREE.Vector3(this.squadGoal.x, 0, this.squadGoal.z);
+        if (this.hasSqS) this.sqGoalS.lerp(want, Math.min(1, dt * 2.5)); else { this.sqGoalS.copy(want); this.hasSqS = true; }
+        sq = new THREE.Vector3(this.sqGoalS.x - this.group.position.x, 0, this.sqGoalS.z - this.group.position.z);
+      } else this.hasSqS = false;
       const sqMove = !!sq && sq.length() > 0.5 && !this.squadHold;
       if (this.needsLos || this.squadGoal) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } }
       const inReach = d <= c.range || (this.squadHold && d <= c.range + 6);
@@ -1477,13 +1541,32 @@ export class Dummy {
         this.seesPlayer = seen; this.spotT = seen ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
-          // Humanoides a distancia: se apartan si te les echas encima y se mueven de lado a ráfagas (paran, cambian de lado)
+          // Humanoides a distancia: se reacomodan por rachas (paran, cambian de lado), no se mecen sin parar; y si
+          // pierden la línea de visión VAN hacia el jugador en vez de seguir de lado (antes andaban en zigzag sin
+          // intención: notas-enemigos, punto 1).
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize();
-          this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = 0.8 + Math.random() * 1.6; this.strafeDir = Math.random() < 0.3 ? 0 : Math.random() < 0.5 ? -1 : 1; }
-          if (!seen && this.strafeDir === 0) this.strafeDir = 1;
-          this.group.position.addScaledVector(side, this.strafeDir * c.speed * 0.55 * dt);
-          if (d < c.range * 0.4) this.group.position.addScaledVector(to.clone().normalize(), -c.speed * 0.7 * dt);
-        } else if (!sqMove && !this.squadHold && (this.kind.shape === "drone" || this.kind.gun === "rifle" || !seen)) { const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.6 * dt); moving = 0.5; }
+          this.strafeT -= dt;
+          if (this.strafeT <= 0) {
+            this.strafeT = 1.6 + Math.random() * 2;
+            this.strafeDir = !seen ? 0 : Math.random() < 0.38 ? 0 : Math.random() < 0.5 ? -1 : 1;
+          }
+          if (!seen) {
+            this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt));
+            moving = 1;
+          } else if (this.strafeDir !== 0) {
+            // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
+            const ramp = Math.min(1, (1.6 + 2 - this.strafeT) / 0.3, this.strafeT / 0.3);
+            this.group.position.addScaledVector(side, this.strafeDir * c.speed * 0.42 * dt * Math.max(0, Math.min(1, ramp)));
+            moving = Math.max(moving, 0.6);
+            if (d < c.range * 0.4) this.group.position.addScaledVector(to.clone().normalize(), -c.speed * 0.7 * dt);
+          }
+        } else if (!sqMove && !this.squadHold && this.kind.shape === "drone") {
+          // Dron: se mece en el aire (es un volador, ahí el vaivén sí tiene sentido)
+          const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
+        } else if (!sqMove && !this.squadHold && !seen) {
+          // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
+          this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt)); moving = 1;
+        }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
         if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
@@ -1498,27 +1581,34 @@ export class Dummy {
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
         const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
-        this.group.rotation.y = turnToward(this.group.rotation.y, face, dt * (this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : 7));
+        // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave)
+        this.group.rotation.y = turnToward(this.group.rotation.y, face, dt * (this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
       }
       // Velocidad real (también de lado o hacia atrás): la zancada va con ella, no con «se está acercando»
       { const v = Math.hypot(this.group.position.x - px0, this.group.position.z - pz0) / Math.max(1e-4, dt); this.speedNow += (v - this.speedNow) * Math.min(1, dt * 10); }
-      if (this.model?.humanoid) moving = Math.max(moving, Math.min(1, this.speedNow / Math.max(0.5, c.speed)));
+      if (this.model?.humanoid) moving = Math.max(moving, Math.min(1, this.speedNow / 2.2));
       this.aimW += ((inReach && (this.seesPlayer || !this.needsLos) && this.kind.gun ? 1 : 0) - this.aimW) * Math.min(1, dt * 6);
       // Andar: las piernas se balancean (más rápido cuanto más rápido avanza)
       // (los humanoides de GLB llevan su zancada en `animHumanoid`: aquí solo les avanza el reloj del paso)
       if ((this.legs.length || this.model?.humanoid) && ((d > c.range && !this.squadHold) || sqMove || (this.model?.humanoid && this.speedNow > 0.3))) {
         // Paso: la cadera adelanta y atrasa la pierna; la rodilla se dobla mientras la pierna va hacia delante (el pie
         // no arrastra) y el cuerpo sube y baja dos veces por ciclo
-        // (zancada corta y cadencia ligada a la velocidad: los pies no resbalan; la cadera baja lo justo para que
-        // los pies sigan en el suelo con las piernas abiertas, en vez de quedarse flotando)
+        // (zancada corta y cadencia ligada a la velocidad REAL: el pie recorre lo mismo que avanza el cuerpo, así no
+        // patina; la cadera baja lo justo para que los pies sigan en el suelo con las piernas abiertas)
         const A = 0.36, sc = this.kind.scale ?? 1;
-        this.walkT += dt * (this.model?.humanoid ? Math.max(0.6, this.speedNow) : c.speed) * 3.4 / sc;
+        this.walkT += dt * Math.min(30, gaitRate(this.speedNow, this.model?.humanoid ? 0.5 * Math.max(0.12, moving) : A)) / sc;
         let drop = 0;
         this.legs.forEach((l, i) => { const ph = this.walkT + i * Math.PI, a = Math.sin(ph) * A; l.rotation.x = a; drop = Math.max(drop, 1.27 * (1 - Math.cos(a))); if (this.knees[i]) this.knees[i].rotation.x = 0.05 + Math.max(0, Math.cos(ph)) * Math.max(0, Math.sin(ph + 0.6)) * 0.75; });
         this.bobY = -drop * 0.85;
       } else if (!this.ragdolled) { this.legs.forEach((l) => (l.rotation.x *= 0.85)); this.knees.forEach((k) => (k.rotation.x *= 0.85)); this.bobY *= 0.85; }
     }
-    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + moving * 4); this.animRobot(dt, moving, toTarget); } }
+    // Paredes: el avance es directo hacia el objetivo (o de lado), sin física propia; si el paso ha metido al enemigo
+    // dentro de una caja del nivel (pared, prop, cobertura) o lo ha sacado de la sala, se le proyecta fuera. Sin esto
+    // atravesaban paredes y desaparecían del mapa (notas-bugs, punto 2).
+    if (this.alive && !this.path && this.knock.lengthSq() < 1e-4) this.unstick();
+    // (los que patrullan por una línea no tienen persecución: su «va andando» sale de esta marca)
+    if (!this.path) this.pathW = Math.max(0, this.pathW - dt * 4);
+    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + Math.max(moving, this.pathW) * 4); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
     this.buffT = Math.max(0, this.buffT - dt); this.slowT = Math.max(0, this.slowT - dt);
     // Granada de tiempo: congelado en el gesto que tuviera. Cuerpo suelto, al caer de la estasis o en gravedad cero
     const frozen = this.alive && this.stasisB !== null && this.stasisB.t > 0;
@@ -1526,8 +1616,8 @@ export class Dummy {
     this.looseT += dt; this.landW = this.alive ? Math.max(0, this.landW - dt / STASIS.stun) : 0;
     this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (drop ? 10 : air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
-    if (!frozen) this.animStyle(dt, moving);
-    if (this.model && this.alive && !frozen) this.animModel(dt, moving);
+    if (!frozen) this.animStyle(dt, Math.max(moving, this.pathW));
+    if (this.model && this.alive && !frozen) this.animModel(dt, Math.max(moving, this.pathW));
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);
@@ -1540,9 +1630,19 @@ export class Dummy {
       for (const m of this.mats) if (!this.glowSkip.has(m)) m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4);
     }
     if (this.path && this.alive && !held) {
+      const prev = this.group.position.clone();
       this.path.t += dt * this.path.speed / this.path.a.distanceTo(this.path.b);
       const k = 0.5 - 0.5 * Math.cos(this.path.t * Math.PI);
       this.group.position.lerpVectors(this.path.a, this.path.b, k);
+      // (patrulla: antes solo se deslizaba por la línea, sin girar ni mover las piernas — notas-enemigos, punto 1)
+      const vx = (this.group.position.x - prev.x) / Math.max(1e-4, dt), vz = (this.group.position.z - prev.z) / Math.max(1e-4, dt), v = Math.hypot(vx, vz);
+      if (v > 0.05) {
+        this.pathW = 1;
+        this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(vx, vz), dt * 7);
+        moving = Math.max(moving, 1);
+        this.speedNow = v;
+        if (this.legs.length || this.model?.humanoid) this.walkT += dt * Math.min(30, gaitRate(v, this.model?.humanoid ? 0.5 * Math.min(1, v / 2.2) : 0.36)) / (this.kind.scale ?? 1);
+      }
     }
     if (this.alive && this.burnT > 0) {
       this.burnT -= dt; this.burnTick += dt;
@@ -1564,6 +1664,11 @@ export class Dummy {
     // Reacción a los impactos: muelles de inclinación y cabeza, flexión de pierna, empuje y caída al morir
     this.flinchV.addScaledVector(this.flinch, -110 * dt); this.flinchV.multiplyScalar(Math.max(0, 1 - 14 * dt)); this.flinch.addScaledVector(this.flinchV, dt);
     this.flinch.clampScalar(-0.45, 0.45);
+    // Giro y encogimiento por el impacto: muelle que vuelve solo (0,1 s de ida, ~0,3 s de recuperación)
+    this.hitTwistV += -90 * this.hitTwist * dt; this.hitTwistV *= Math.max(0, 1 - 13 * dt); this.hitTwist = Math.max(-0.3, Math.min(0.3, this.hitTwist + this.hitTwistV * dt));
+    this.hitDipV += -120 * this.hitDip * dt; this.hitDipV *= Math.max(0, 1 - 15 * dt); this.hitDip = Math.max(-0.1, Math.min(0.16, this.hitDip + this.hitDipV * dt));
+    this.hitArmT = Math.max(0, this.hitArmT - dt);
+    this.bossShakeT = Math.max(0, this.bossShakeT - dt); this.bossPause = Math.max(0, this.bossPause - dt);
     this.headKickV += -140 * this.headKick * dt; this.headKickV *= Math.max(0, 1 - 16 * dt); this.headKick = Math.min(0.12, this.headKick + this.headKickV * dt);
     if (!this.ragdolled) for (const h of this.heads) h.m.position.z = h.z - this.headKick;
     this.limpT = Math.max(0, this.limpT - dt); const limp = Math.sin(Math.min(1, this.limpT / 0.45) * Math.PI);
@@ -1577,12 +1682,14 @@ export class Dummy {
       if (!this.stiffDeath) this.legs.forEach((l) => (l.rotation.x = -Math.min(0.9, k * 1.6) * 0.6));
     }
     const dt2 = this.deathTilt > 0.02 ? this.deathTilt : 0;
-    if (!this.ragdolled) { this.body.rotation.x = this.flinch.x + dt2 * this.deathDir.y + (this.alive ? this.pose.lean : 0); this.body.rotation.z = this.flinch.y + limp * 0.08 * this.limpSide - dt2 * this.deathDir.x + (this.alive ? this.pose.roll : 0); }
+    // (sacudida del jefe: vibración corta y de alta frecuencia al encajar el impacto)
+    const shake = this.bossShakeT > 0 ? Math.sin(this.looseT * 72) * 0.03 * Math.min(1, this.bossShakeT / 0.2) : 0;
+    if (!this.ragdolled) { this.body.rotation.x = this.flinch.x + dt2 * this.deathDir.y + (this.alive ? this.pose.lean : 0) + shake; this.body.rotation.z = this.flinch.y + limp * 0.08 * this.limpSide - dt2 * this.deathDir.x + (this.alive ? this.pose.roll : 0) - shake * 0.6; this.body.rotation.y = (this.alive ? this.hitTwist : 0); }
     this.hitGlow = Math.max(0, this.hitGlow - dt * 9);
     // Lerp del brillo de impacto: normal 0.125 y crítico 0.25 (antes del suavizado, 0.55); con «Reducir destellos», la mitad
     const glowK = this.hitGlow * (settings.reduceFlash ? 0.25 : 0.5);
     for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m) || this.charred) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
-    if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip : 0) + this.bobY, this.pushOff.z + this.deathOff.z);
+    if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY, this.pushOff.z + this.deathOff.z);
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
     const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
     const sm = this.scan.material as THREE.MeshBasicMaterial;

@@ -39,6 +39,33 @@ export function animParams(type: string): AnimParams {
 }
 export const ANIM_CLASSES = Object.keys(data.classes);
 
+/**
+ * Retroceso y contundencia extra de revólveres, escopetas y francotiradores (nota de juego: «más retroceso y punch,
+ * especialmente los de mayor calibre o potencia»). `ref` = daño base de la clase: el daño del arma multiplica el
+ * retroceso respecto a esa referencia (así el magnum patea más que el .38 y el 12 más que el .410).
+ * `recover` frena la vuelta del retroceso de cámara para que el retorno sea suave; `shake` es la sacudida por disparo.
+ */
+const HEAVY_RECOIL: Record<string, { ref: number; mult: number; shake: number; recover: number }> = {
+  revolver: { ref: 62, mult: 1.45, shake: 0.05, recover: 0.72 },
+  shotgun: { ref: 15, mult: 1.35, shake: 0.075, recover: 0.68 },
+  sniper: { ref: 150, mult: 1.5, shake: 0.11, recover: 0.62 },
+};
+const dmgKick = (dano: number, ref: number) => (dano > 0 ? Math.pow(clamp(dano / ref, 0.65, 1.9), 0.55) : 1);
+/** Multiplicador de retroceso de cámara/patada visual por clase y daño (calibre). 1 en el resto de clases. */
+export function recoilPunch(type: string, dano = 0, cal = 1): number {
+  const h = HEAVY_RECOIL[type];
+  if (!h) return 1;
+  return h.mult * dmgKick(dano, h.ref) * clamp(cal, 0.5, 1.8);
+}
+/** Multiplicador de la velocidad de retorno del retroceso de cámara (menor = vuelta más suave y pesada). */
+export function recoilRecover(type: string): number { return HEAVY_RECOIL[type]?.recover ?? 1; }
+/** Sacudida de cámara por disparo de las clases pesadas, en proporción a su calibre/daño (0 en el resto). */
+export function recoilShake(type: string, dano = 0, cal = 1): number {
+  const h = HEAVY_RECOIL[type];
+  if (!h) return 0;
+  return h.shake * dmgKick(dano, h.ref) * clamp(cal, 0.5, 1.8);
+}
+
 export function phaseAt(phases: [string, number][], p: number): Phase {
   let acc = 0;
   for (let i = 0; i < phases.length; i++) { const [id, d] = phases[i]; if (p <= acc + d) return { id, t: clamp((p - acc) / d, 0, 1), index: i }; acc += d; }
@@ -303,12 +330,32 @@ export class ViewAnimator {
       }
       }
     }
-    // Inspección: mostrar el lateral del arma. La mano se mantenía «muy pegada» a la cámara: en vez de acercarla, se
-    // separa un poco (el giro es lo que enseña el lateral).
-    if (i.inspect !== null && !i.keyed?.inspect) { const kk = tri(i.inspect, 0, 1); rot[1] += -1.1 * ease(Math.min(1, kk * 1.4)); rot[2] += 0.45 * kk; pos[0] -= 0.06 * kk; pos[2] -= 0.015 * kk; pos[1] += 0.03 * kk; }
-    // Sacar (de abajo, girada) y guardar (el gesto inverso, más rápido)
+    // Inspección: recorrido largo y animado (levantar, girar a un lado, al otro, mirar la parte alta y volver).
+    // La mano se mantenía «muy pegada» a la cámara: en vez de acercarla, se separa un poco (el giro enseña el lateral).
+    if (i.inspect !== null && !i.keyed?.inspect) {
+      const k = clamp(i.inspect, 0, 1);
+      const bump = (a: number, b: number) => Math.sin(Math.PI * seg(k, a, b));
+      const lift = bump(0, 0.24), left = bump(0.16, 0.48), right = bump(0.44, 0.74), top = bump(0.68, 0.9), settle = bump(0.86, 1);
+      rot[0] += -0.2 * lift + 0.12 * left + 0.08 * right - 0.3 * top + 0.12 * settle;
+      rot[1] += -0.92 * left + 0.78 * right - 0.3 * top - 0.08 * lift;
+      rot[2] += 0.46 * left - 0.4 * right + 0.22 * top - 0.1 * lift;
+      pos[0] += -0.045 * lift + 0.055 * left - 0.045 * right + 0.015 * top;
+      pos[1] += 0.055 * lift + 0.02 * left + 0.02 * right + 0.05 * top + 0.02 * settle;
+      pos[2] += 0.045 * lift - 0.02 * left - 0.035 * right - 0.025 * top;
+    }
+    // Sacar (de abajo, con un arco lateral y giro de muñeca) y guardar (el gesto inverso, más rápido)
     const dIn = i.keyed?.draw ? 0 : i.draw, away = Math.max(ease(dIn), ease(i.holster));
     if (away > 0) { pos[1] -= p.draw.drop * away; rot[0] -= p.draw.pitch * away; rot[2] += p.draw.roll * Math.max(dIn, i.holster); }
+    if (!i.keyed?.draw && dIn > 0 && dIn < 1) {
+      const a = Math.sin(Math.PI * dIn), a2 = Math.sin(Math.PI * dIn) * Math.sin(Math.PI * dIn);
+      pos[0] += 0.075 * a; pos[1] += -0.035 * a2; pos[2] += -0.03 * a;
+      rot[1] += -0.38 * a; rot[2] += 0.55 * a; rot[0] += 0.16 * a;
+    }
+    if (i.holster > 0 && i.holster < 1) {
+      const a = Math.sin(Math.PI * i.holster);
+      pos[0] -= 0.05 * a; pos[1] -= 0.02 * a * a; pos[2] += 0.02 * a;
+      rot[1] += 0.26 * a; rot[2] -= 0.34 * a; rot[0] += 0.1 * a;
+    }
 
     // Inercia al girar la cámara: el arma se queda un poco atrás
     const keep = lerp(1, p.sway.adsKeep, ads);
@@ -336,9 +383,16 @@ export class ViewAnimator {
 // Solo lógica (sin Three.js): qué hace la mano libre al activar o lanzar, con las duraciones y curvas de
 // src/data/anim.json. La pose concreta (posiciones en el espacio de la cámara) la pone gun.ts; aquí solo va el tiempo y
 // la curva, para poder probar las reglas sin escena: ≤ 0,45 s, la mano empieza y acaba en reposo y el daño no corta.
-export type GestureKind = "activate" | "throw" | "soft";
+export type GestureKind = "activate" | "throw" | "soft" | "nade" | "inject";
 /** Duración máxima de un gesto de mano (s): no debe tapar la recarga ni la animación del arma. */
 export const GESTURE_MAX = 0.45;
+/** Los gestos trabajados (granada e inyector) tienen su propio tope, más largo que los gestos rápidos. */
+export const GESTURE_LONG_MAX = 1.15;
+const LONG_GESTURE: Partial<Record<GestureKind, true>> = { nade: true, inject: true };
+const LONG_DEFAULT: Partial<Record<GestureKind, GestureParams>> = {
+  nade: { dur: 1.05, out: [0, 0.3], hit: [0.42, 0.72], curl: 0.95 },
+  inject: { dur: 0.95, out: [0, 0.34], hit: [0.48, 0.74], curl: 0.9 },
+};
 export interface GestureParams {
   /** Duración total (s); nunca pasa de `GESTURE_MAX`. */
   dur: number;
@@ -358,8 +412,10 @@ const gestureCache = new Map<GestureKind, GestureParams>();
 /** Parámetros de un gesto (con la duración acotada a `GESTURE_MAX`). */
 export function gestureParams(kind: GestureKind): GestureParams {
   if (!gestureCache.has(kind)) {
-    const p = gestureData[kind] ?? { dur: GESTURE_MAX, out: [0, 0.35] as [number, number], hit: [0.35, 0.85] as [number, number], curl: 0.9 };
-    gestureCache.set(kind, { ...p, dur: Math.min(GESTURE_MAX, Math.max(0.05, p.dur)) });
+    const long = !!LONG_GESTURE[kind];
+    const p = gestureData[kind] ?? LONG_DEFAULT[kind] ?? { dur: GESTURE_MAX, out: [0, 0.35] as [number, number], hit: [0.35, 0.85] as [number, number], curl: 0.9 };
+    const cap = long ? GESTURE_LONG_MAX : GESTURE_MAX;
+    gestureCache.set(kind, { ...p, dur: Math.min(cap, Math.max(0.05, p.dur)) });
   }
   return gestureCache.get(kind)!;
 }

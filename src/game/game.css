@@ -82,14 +82,17 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 
 /* HUD inferior */
 .hud { position: fixed; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
-#weaponhud { right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); text-align: right; display: grid; gap: 4px; justify-items: end; padding: 6px 8px; background: linear-gradient(to left, rgba(4,8,10,0.55), rgba(4,8,10,0)); }
-#wname { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: 0; }
-#wtype { color: #bdb5a6; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
-#ammo { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
-#ammo small { font-size: 20px; color: var(--dim); }
+#weaponhud { right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); text-align: right; display: grid; gap: 3px; justify-items: end; padding: 8px 12px 8px 22px; background: linear-gradient(to left, rgba(4,8,10,0.62), rgba(4,8,10,0)); border-right: 2px solid rgba(159,227,232,0.55); }
+#weaponhud .wmain { display: flex; align-items: flex-end; gap: 12px; }
+#wicon { width: 88px; height: 28px; display: flex; align-items: flex-end; justify-content: flex-end; color: #e6f2f3; opacity: .9; filter: drop-shadow(0 1px 2px rgba(0,0,0,.85)); margin-bottom: 3px; }
+#wicon:empty { display: none; }
+#wicon svg { width: 100%; height: 100%; display: block; }
+#wname { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #dbe9ea; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+#ammo { font-family: var(--display); font-weight: 400; font-size: 54px; line-height: .82; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+#ammo small { font-size: 18px; color: var(--dim); margin-left: 2px; }
 #ammo.low { color: var(--health); }
 /* Calor (armas que se sobrecalientan, Núcleo Solar): barra con su rótulo a la izquierda; parpadea en rojo bloqueada */
-#heat { position: relative; display: block; width: 150px; height: 6px; margin-top: 2px; background: rgba(0,0,0,.45); border: 1px solid var(--line); }
+#heat { position: relative; display: block; width: 140px; height: 5px; margin-top: 3px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
 #heat[hidden] { display: none; }
 #heat i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--h, 0) * 100%); background: linear-gradient(90deg, #ffb060, #ff4fc8); }
 #heat::before { content: attr(data-label); position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-size: 10px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
@@ -103,12 +106,12 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 /* Marca de alza sencilla al apuntar con el lanzador activo (sin retícula nueva de óptica) */
 #ubglmark { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.65); border-radius: 50%; pointer-events: none; z-index: 12; }
 #ubglmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; }
-#slots { display: flex; gap: 6px; margin-top: 4px; }
-#slots span { min-width: 120px; padding: 4px 8px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 12px; text-align: left; border-left: 3px solid var(--c, var(--dim)); opacity: .7; }
-#slots span.on { opacity: 1; background: rgba(0,0,0,.6); }
-#slots kbd { color: var(--amber); margin-right: 6px; font-family: var(--mono); }
-#hint { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); color: #bdb5a6; font-size: 12px; line-height: 1.7; }
-#hint kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 5px; margin-right: 4px; font-family: var(--mono); font-size: 10px; }
+#slots { display: flex; gap: 4px; margin-top: 5px; }
+#slots span { min-width: 0; max-width: 150px; padding: 2px 7px 2px 0; background: none; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; text-align: right; color: #cfd8d8; border: 0; border-left: 2px solid var(--c, var(--dim)); padding-left: 5px; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#slots span.on { opacity: 1; color: #fff; background: rgba(0,0,0,.3); }
+#slots kbd { color: var(--amber); margin-right: 4px; font-family: var(--display); font-size: 11px; }
+#hint { left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-width: min(34vw, 400px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .55; color: #cfc8b8; font-size: 10px; line-height: 1.6; }
+#hint kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 4px; margin-right: 3px; font-family: var(--mono); font-size: 9px; }
 #prompt { left: 50%; top: 62%; transform: translateX(-50%); padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 #prompt kbd { color: #1a1206; background: var(--amber); padding: 1px 7px; margin-right: 8px; font-family: var(--display); font-weight: 700; }
 /* En juego, bajo las pantallas; con una abierta pasa abajo y pequeño para no tapar su contenido */
@@ -137,8 +140,9 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #scope { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .08s; }
 #scope.on { opacity: 1; }
 #scope .lens { position: absolute; left: 50%; top: 50%; width: min(86vh, 86vw); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 3px rgba(10,10,10,.85), inset 0 0 40px 10px rgba(0,0,0,.55); }
-/* Alrededor del visor: desenfoque y algo de oscurecimiento en vez de un marco negro (la lente queda nítida) */
-#scope::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(7px) brightness(.62) saturate(.8); -webkit-backdrop-filter: blur(7px) brightness(.62) saturate(.8);
+/* Alrededor del visor: oscurecimiento (sin `backdrop-filter`, que difuminaba la pantalla entera cada fotograma y
+   penalizaba el rendimiento justo con las miras de aumento; la lente queda nítida igual) */
+#scope::before { content: ""; position: absolute; inset: 0; background: rgba(5,8,11,.84);
   mask-image: radial-gradient(circle at 50% 50%, transparent calc(min(43vh, 43vw) - 2px), #000 calc(min(43vh, 43vw) + 18px)); -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(min(43vh, 43vw) - 2px), #000 calc(min(43vh, 43vw) + 18px)); }
 #scope .lens i { position: absolute; background: rgba(10,10,10,.9); }
 #scope .h { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; clip-path: polygon(0 0, 46% 0, 46% 100%, 0 100%, 0 0, 54% 0, 100% 0, 100% 100%, 54% 100%); }
@@ -150,20 +154,38 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #reddot { position: fixed; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 4px rgba(255, 50, 30, .85)); }
 #reddot svg { display: block; width: 100%; height: 100%; }
 
-/* Vida del jugador (solo en oleadas) y destello de daño */
-#phealth { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); width: min(320px, 58vw); text-align: left; padding: 5px 8px 6px; background: rgba(4,8,10,0.55); border-left: 2px solid rgba(159,227,232,0.6); }
-#phealth span { display: block; font-size: 14px; font-family: var(--display); letter-spacing: 0.08em; color: #d2f3f5; margin-bottom: 5px; text-transform: uppercase; }
-#phealth .track { height: 10px; background: rgba(255,255,255,0.12); border: 1px solid rgba(159,227,232,0.35); }
-#phealth i { display: block; height: 100%; width: 100%; background: #d8f4f6; transition: width 0.12s linear; }
-/* Objetivo de la campaña: panel propio arriba a la izquierda (debajo del XP) */
-#cpobj { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(44px + env(safe-area-inset-top, 0px)); width: min(320px, 60vw); text-align: left; display: grid; gap: 3px; padding: 5px 8px; background: rgba(6,10,14,0.55); border-left: 2px solid rgba(159,227,232,0.6); }
-#cpobj b { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: 0.08em; color: #d2f3f5; text-transform: uppercase; }
-#cpobj span { font-family: var(--display); font-size: 14px; line-height: 1.3; letter-spacing: 0.08em; color: #d2f3f5; text-transform: uppercase; }
-#cpobj .cpch { font-family: var(--display); font-style: normal; font-size: 11px; line-height: 1.2; letter-spacing: 0.1em; color: #ffd36e; text-transform: uppercase; }
-#cpobj .cptrack { height: 4px; background: rgba(255,255,255,0.12); border: 1px solid rgba(159,227,232,0.35); margin-top: 1px; }
-#cpobj .cptrack i { display: block; height: 100%; width: 0; background: #9fe3e8; transition: width 0.12s linear; }
+/* Vida del jugador: barras segmentadas abajo a la izquierda, sin texto redundante */
+#phealth { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 10px; padding: 9px 12px 9px 10px; background: linear-gradient(to right, rgba(4,8,10,.62), rgba(4,8,10,0)); border-left: 2px solid rgba(159,227,232,.75); }
+#phealth .pbars { display: grid; gap: 4px; width: clamp(180px, 24vw, 280px); }
+#phealth .ptrack { position: relative; overflow: hidden; background: rgba(255,255,255,.1); }
+#phealth .ptrack.hp { height: 13px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 2px 6px rgba(0,0,0,.45); }
+#phealth .ptrack.shield { height: 6px; box-shadow: inset 0 0 0 1px rgba(89,184,255,.35); }
+/* Muescas cada 10 %: la barra se lee como segmentos sin perder el llenado continuo */
+#phealth .ptrack::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(4,7,9,.92) calc(10% - 2px) 10%); }
+#phealth .ptrack i { display: block; height: 100%; width: 100%; transition: width .14s linear; }
+#phealth .ptrack.hp i { background: linear-gradient(180deg, #ff6a55, #e5483a 55%, #b92f25); }
+#phealth .ptrack.shield i { background: linear-gradient(180deg, #8fd4ff, #59b8ff); }
+#phealth.low .ptrack.hp i { background: linear-gradient(180deg, #ff8a5a, #ff3b2a); animation: phpulse .5s ease-in-out infinite alternate; }
+#phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1; color: #f2fbfc; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+#phealth.low #phpnum { color: #ff6a5a; }
+@keyframes phpulse { from { filter: brightness(1); } to { filter: brightness(1.45); } }
+/* Estado de modo (oleada, incursión, HACK…): una sola línea arriba en el centro, sin recuadro */
+#modestatus { left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(72vw, 720px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: #eef6f7; text-transform: uppercase; padding: 3px 14px; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+#modestatus::before, #modestatus::after { content: ""; position: absolute; top: 50%; width: 22px; height: 1px; background: rgba(159,227,232,.6); }
+#modestatus::before { right: 100%; } #modestatus::after { left: 100%; }
+body:has(#bossbar .hpbar:not([style*="none"])) #modestatus { top: calc(78px + env(safe-area-inset-top, 0px)); }
+body.touch #modestatus { top: calc(74px + env(safe-area-inset-top, 0px)); }
+body.in-menu #modestatus { visibility: hidden; }
+/* Objetivo de la campaña: una sola línea arriba en el centro, con progreso fino debajo */
+#cpobj { left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(84vw, 860px); display: flex; align-items: baseline; gap: 10px; padding: 6px 26px 8px; white-space: nowrap; text-align: center; background: linear-gradient(to right, rgba(4,8,10,0), rgba(4,8,10,.55) 14%, rgba(4,8,10,.55) 86%, rgba(4,8,10,0)); }
+#cpobj::before { content: ""; width: 7px; height: 7px; flex: none; align-self: center; background: var(--amber); transform: rotate(45deg); opacity: .9; box-shadow: 0 0 6px rgba(242,165,65,.5); }
+#cpobj b { font-family: var(--display); font-weight: 400; font-size: 11px; letter-spacing: 0.12em; color: var(--amber); text-transform: uppercase; flex: none; }
+#cpobj span { font-family: var(--display); font-size: 15px; line-height: 1.1; letter-spacing: 0.06em; color: #eef6f7; text-transform: uppercase; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#cpobj .cpch { font-family: var(--display); font-style: normal; font-size: 10px; line-height: 1.2; letter-spacing: 0.1em; color: #ffd36e; text-transform: uppercase; flex: none; opacity: .9; }
+#cpobj .cptrack { position: absolute; left: 18%; right: 18%; bottom: 2px; height: 2px; margin: 0; background: rgba(255,255,255,0.14); overflow: hidden; }
+#cpobj .cptrack i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #59b8ff, #9fe3e8); transition: width 0.12s linear; }
 body.touch #cpobj { top: calc(74px + env(safe-area-inset-top, 0px)); }
-/* Con la barra del jefe arriba (que ocupa de 22 a ~68 px), el panel de objetivo baja para no solaparse con ella */
+/* Con la barra del jefe arriba (que ocupa de 22 a ~68 px), el objetivo baja para no solaparse con ella */
 body:has(#bossbar .hpbar:not([style*="none"])) #cpobj { top: calc(78px + env(safe-area-inset-top, 0px)); }
 #dmgflash { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(200,40,30,0.0); }
 #dmgflash.on { animation: dmgflash 0.4s ease-out; }
@@ -172,8 +194,9 @@ body.reduce-flash #dmgflash.on { animation: dmgflash-soft 0.4s ease-out; }
 @keyframes dmgflash-soft { from { box-shadow: inset 0 0 140px rgba(200,40,30,0.12); } to { box-shadow: inset 0 0 140px rgba(200,40,30,0); } }
 
 /* Créditos en el HUD y HUD oculto en menús */
-#crhud { font-family: var(--display); font-size: 20px; color: var(--amber); }
-#tensionrisk { font-family: var(--display); font-size: 12px; color: #f0a070; letter-spacing: .04em; opacity: .9; }
+#crhud { font-family: var(--display); font-size: 13px; color: var(--amber); }
+#tensionrisk { font-family: var(--display); font-size: 11px; color: #f0a070; letter-spacing: .04em; opacity: .9; }
+.wmeta { display: flex; align-items: center; gap: 10px; }
 body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-menu #bossbar, body.in-menu #bars, body.in-menu #numbers, body.in-menu #phealth, body.in-menu #cpobj, body.in-menu #ubglmark { visibility: hidden; }
 
 /* Selector de niveles de la campaña (ordenador de modos) */
@@ -211,11 +234,17 @@ body.in-menu #touch { display: none; }
 body.touch #hint { display: none; }
 body.touch #weaponhud { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
 
-/* Granada equipada: icono, cargas y recarga (junto al arma) */
-#nadehud { position: fixed; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); font-family: var(--display); font-size: 18px; color: #fff; text-shadow: 0 1px 3px #000; display: flex; gap: 6px; align-items: center; pointer-events: none; }
-#nadehud .pip { width: 12px; height: 12px; border: 1px solid currentColor; } #nadehud .pip.on { background: currentColor; }
-#nadehud .rc { width: 40px; height: 4px; background: rgba(255,255,255,.2); } #nadehud .rc i { display: block; height: 100%; background: #fff; }
-body.in-menu #nadehud { visibility: hidden; }
+/* Equipo: granada y gadget como iconos con contador y tecla pequena, en fila sobre el arma */
+#eqdock { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(174px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: stretch; pointer-events: none; }
+#nadehud, #gadgethud { position: relative; display: flex; align-items: center; gap: 7px; padding: 4px 8px 5px 7px; background: rgba(4,8,10,.58); border: 1px solid rgba(255,255,255,.1); border-bottom: 2px solid currentColor; font-family: var(--display); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85); overflow: hidden; }
+#nadehud .eqicon, #gadgethud .eqicon { width: 24px; height: 24px; display: block; color: currentColor; flex: none; }
+#nadehud .eqicon svg, #gadgethud .eqicon svg { width: 100%; height: 100%; display: block; }
+#nadehud .eqcount, #gadgethud .eqcount { font-size: 19px; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+#nadehud .eqcount small, #gadgethud .eqcount small { font-size: 11px; color: var(--dim); }
+#nadehud .eqkey, #gadgethud .eqkey { font-family: var(--mono); font-size: 9px; line-height: 1; padding: 2px 4px; border: 1px solid rgba(255,255,255,.3); border-radius: 2px; color: #d9d3c5; opacity: .85; background: rgba(0,0,0,.35); }
+#nadehud .eqrc, #gadgethud .eqrc { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.14); }
+#nadehud .eqrc i, #gadgethud .eqrc i { display: block; height: 100%; background: currentColor; }
+body.in-menu #eqdock { visibility: hidden; }
 
 /* Súper: barra de carga en pantalla y pestañas del inventario */
 #superhud { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 14px; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; opacity: .85; }
@@ -250,10 +279,7 @@ body.chrono::after { content: ""; position: fixed; inset: 0; pointer-events: non
 .dmg.bump { animation: dmgbump .16s ease-out; } @keyframes dmgbump { 0% { filter: brightness(2); } 100% { filter: none; } }
 #prompt kbd.hold { background: linear-gradient(90deg, rgba(255,208,112,.55) var(--p), transparent var(--p)); }
 
-#gadgethud { position: fixed; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(178px + env(safe-area-inset-bottom, 0px)); font-family: var(--display); font-size: 18px; color: #fff; text-shadow: 0 1px 3px #000; display: flex; gap: 6px; align-items: center; pointer-events: none; }
-#gadgethud .pip { width: 12px; height: 12px; border: 1px solid currentColor; } #gadgethud .pip.on { background: currentColor; }
-#gadgethud .rc { width: 40px; height: 4px; background: rgba(255,255,255,0.2); } #gadgethud .rc i { display: block; height: 100%; background: currentColor; }
-body.in-menu #gadgethud { visibility: hidden; }
+
 
 /* Arma cogida con el mando: resaltada y las ranuras de equipo invitan a soltarla */
 #inventory .tile.grab { outline: 2px dashed #f2c040; outline-offset: 2px; transform: scale(1.04); }
@@ -331,3 +357,7 @@ body.dying::after { content: ""; position: fixed; inset: 0; pointer-events: none
 #modulehud .mod-flank.right { left: calc(50% + 218px); transform: translateY(-50%) scaleX(-1); }
 #modulehud .mod-flank svg { width: 100%; height: 100%; }
 body.in-menu #modulehud { visibility: hidden; }
+/* Inyector (stim): destello verde suave en el borde de la pantalla al pincharse el cuello */
+#stimfx { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 58; background: radial-gradient(ellipse at center, rgba(140,255,90,0) 42%, rgba(140,255,90,.26) 100%), linear-gradient(180deg, rgba(160,255,110,.10), transparent 30%, transparent 70%, rgba(160,255,110,.10)); mix-blend-mode: screen; }
+#stimfx.on { animation: stimPulse 1.15s ease-out both; }
+@keyframes stimPulse { 0% { opacity: 0; } 18% { opacity: 1; } 55% { opacity: .75; } 100% { opacity: 0; } }

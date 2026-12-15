@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { effectDef, legalWith } from "../src/weapons/effects";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
-import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget } from "../src/game/forge";
+import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget } from "../src/game/forge";
 
 const manifest = JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest;
 const gen = new WeaponGenerator(manifest);
@@ -44,6 +44,21 @@ describe("forja digital", () => {
       expect(upgradeTarget(w)).toBeNull(); expect(upgradeRarity(w)).toBe(false);   // una sola vez
     }
     expect(upgradeTarget(make(3, "epica"))).toBeNull(); expect(upgradeTarget(make(3, "legendaria"))).toBeNull();
+  });
+
+  it("subir el nivel del arma: coste creciente y tope en el nivel del jugador", () => {
+    const w = make(31, "rara"); w.level = 5;
+    const c1 = levelUpCost(w); expect(c1.cr).toBeGreaterThan(0); expect(c1.dt).toBeGreaterThan(0);
+    expect(levelUpTarget(w, 8)).toBe(6);
+    expect(levelCap(8)).toBe(8);
+    expect(levelUp(w, 8)).toBe(true); expect(w.level).toBe(6);
+    const c2 = levelUpCost(w); expect(c2.cr).toBeGreaterThan(c1.cr); expect(c2.dt).toBeGreaterThan(c1.dt);
+    expect(levelUp(w, 6)).toBe(false);                    // ya en el tope del jugador
+    expect(levelUp(w, 7)).toBe(true); expect(w.level).toBe(7);
+    expect(levelUp(w, 7)).toBe(false);
+    expect(levelUpTarget(w, 100)).toBe(8);
+    expect(levelCap(1000)).toBe(100);                     // tope absoluto
+    w.level = 100; expect(levelUpTarget(w, 100)).toBeNull(); expect(levelUp(w, 100)).toBe(false);
   });
 
   it("fabricar: sin piezas legendarias, con coste por clase; pagos y datos de la ProcNet", () => {

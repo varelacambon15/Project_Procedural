@@ -132,7 +132,12 @@ export class WorkshopScreen {
       : p ? (this.showBefore ? weaponCard(s, p.spec, t("ui.beforeVsAfter"), { wide: true }) : weaponCard(p.spec, s, t("ui.afterVsBefore"), { wide: true })) : weaponCard(s, null, "", { wide: true });
     void this.view.show(this.shown);
     // Lado derecho: zonas, banco, acciones
-    $("ws-side").innerHTML = !s ? "" : this.inspect ? `${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })}<div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>` : this.side(s);
+    $("ws-side").innerHTML = !s ? "" : this.inspect
+      ? `<div class="inspect-summary" style="--c:${s.rarity.color}">${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"))}</div>
+        <h2>${t("ui.accessories")}</h2>
+        <div class="inspect-accs">${ACC_KINDS.map((k) => { const id = mountedAcc(s, k); return `<div class="accrow ${id ? "" : "empty"}"><span>${t(`zone.${k}`)}</span>${id ? `<span class="an">${accName(id)} <span class="mods">${mods(id)}</span></span>` : `<span class="ak">${t("ui.emptyZone")}</span>`}</div>`; }).join("")}</div>
+        <div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>`
+      : this.side(s);
     this.slotButtons(s);
     this.drawSlots(this.view.slots);
     $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) :

@@ -27,6 +27,21 @@ export function propRect(id: PropKind, x: number, z: number, rot: number): PropR
   return { x0: x - w / 2, x1: x + w / 2, z0: z - dd / 2, z1: z + dd / 2 };
 }
 
+/** Piezas planas, de pared o de suelo que se pisan: no deben frenar al jugador (el resto sí). */
+/** Piezas de pared (cartel, pantalla, neon): van SIEMPRE en el anclaje de la pared, nunca desplazadas al suelo. */
+const WALL_ONLY: ReadonlySet<PropKind> = new Set<PropKind>(["poster", "screen", "neon"]);
+const NON_SOLID: ReadonlySet<PropKind> = new Set<PropKind>(["poster", "screen", "neon", "cable", "pipe", "rubble"]);
+
+/**
+ * Volumen sólido de una pieza (para colisión del jugador, enemigos y balas) o `null` si es decoración plana.
+ * El atrezo se coloca pegado a las paredes y fuera de puertas y centro, así que darle colisión no cierra el paso.
+ */
+export function propSolidBox(id: PropKind, x: number, z: number, rot: number): { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } | null {
+  if (NON_SOLID.has(id)) return null;
+  const r = propRect(id, x, z, rot);
+  return { ...r, y0: 0, y1: PROP_DEFS[id].h };
+}
+
 const hit = (a: PropRect, b: PropRect, pad = 0) =>
   a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.z0 < b.z1 + pad && a.z1 > b.z0 - pad;
 
@@ -104,7 +119,8 @@ export function layoutRoomProps(amb: PropAmbience, theme: string, room: PropRoom
     return { ...a, x: snap(a.x + dist) };
   };
   const put = (id: PropKind, a: Anchor) => {
-    for (const dist of [0, 0.8, 1.6, 2.4, 3.2]) {
+    // (las piezas de pared no se separan de la pared: si no cabe en su anclaje, se busca otro)
+    for (const dist of WALL_ONLY.has(id) ? [0] : [0, 0.8, 1.6, 2.4, 3.2]) {
       const aa = shift(a, dist);
       if (!free(id, aa)) continue;
       placed.push({ id, variant: Math.floor(rng() * PROP_VARIANTS), x: aa.x, z: aa.z, rot: aa.rot });
@@ -127,7 +143,18 @@ export function layoutRoomProps(amb: PropAmbience, theme: string, room: PropRoom
   const front = opp ? bigAnchors.filter((a) => a.side === opp) : [];
   for (const a of [...anchorOrder(front, 0.2), ...anchorOrder(bigAnchors, 0.2)]) { for (const id of bigIds) if (put(id, a)) { bigPlaced = true; break; } if (bigPlaced) break; }
   // 2. Atrezo agrupado: mesas con silla, estanterías, bidones junto a la pieza grande o en el rincón más cercano.
-  const ids = weigh(set, rng, count);
+  // 2. Atrezo agrupado por funcion de la sala: 2-3 tipos de pieza (pesados por el tema) repetidos en grupos, para que
+  // la sala se lea como almacen, oficina, barracon... en vez de una mezcla suelta; siempre pegados a la pared.
+  const rolled = weigh(set, rng, Math.max(8, count));
+  const kinds: PropKind[] = [];
+  for (const id of rolled) if (!kinds.includes(id)) { kinds.push(id); if (kinds.length >= 3) break; }
+  const n1 = Math.ceil(count * 0.5), n2 = Math.ceil(count * 0.3), n3 = Math.max(0, count - n1 - n2);
+  const q: PropKind[] = [];
+  for (let k = 0; k < n1; k++) q.push(kinds[0]);
+  for (let k = 0; k < n2; k++) q.push(kinds[1 % kinds.length]);
+  for (let k = 0; k < n3; k++) q.push(kinds[2 % kinds.length]);
+  const ids: PropKind[] = [];
+  while (q.length) { ids.push(q.shift()!); if (q.length && rng() < 0.6) ids.push(q.shift()!); }
   const anchors = wallAnchors(room, ids);
   for (const id of ids) {
     if (placed.length >= count) break;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANIM_CLASSES, ViewAnimator, animParams, kickCurve, phaseAt, type AnimInput } from "../src/game/anim";
+import { ANIM_CLASSES, ViewAnimator, animParams, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, type AnimInput } from "../src/game/anim";
 
 const idle = (o: Partial<AnimInput> = {}): AnimInput => ({ dt: 1 / 60, time: 0, ads: 0, moving: 0, sprinting: false, grounded: true, vy: 0, lookX: 0, lookY: 0, length: 0.7, sightY: 0.05, reload: null, draw: 0, holster: 0, inspect: null, cycle: null, empty: false, ...o });
 
@@ -59,6 +59,27 @@ describe("capa de animación procedural", () => {
     expect(a.update(idle({ sprinting: true })).rot[1]).toBeGreaterThan(0.5);
     const b = new ViewAnimator(); b.setClass("rifle");
     expect(Math.abs(b.update(idle({ ads: 1 })).pos[0])).toBeLessThan(0.01);
+  });
+});
+
+describe("retroceso reforzado de clases pesadas", () => {
+  it("un revólver magnum (.500) retrocede más que una pistola de 9 mm", () => {
+    const kick = (type: string, dano: number, cal: number, manejo: number) =>
+      animParams(type).recoil.power * recoilPunch(type, dano, cal) * (1.4 - manejo / 100);
+    const magnum = kick("revolver", 68, 1.6, 57);
+    const nueve = kick("pistol", 30, 1, 78);
+    expect(magnum).toBeGreaterThan(nueve * 2);
+    // también la patada visual, la sacudida y el retorno suave
+    expect(recoilPunch("revolver", 68, 1.6)).toBeGreaterThan(recoilPunch("pistol", 30, 1));
+    expect(recoilShake("revolver", 68, 1.6)).toBeGreaterThan(recoilShake("revolver", 50, 0.75));
+    expect(recoilShake("pistol", 30, 1)).toBe(0);
+    expect(recoilRecover("revolver")).toBeLessThan(1);
+    expect(recoilRecover("shotgun")).toBeLessThan(1);
+    expect(recoilRecover("sniper")).toBeLessThan(recoilRecover("revolver"));
+    expect(recoilRecover("pistol")).toBe(1);
+    // escopetas y francotiradores también patean más que antes
+    expect(recoilPunch("shotgun", 15)).toBeGreaterThan(1.2);
+    expect(recoilPunch("sniper", 150)).toBeGreaterThan(1.3);
   });
 });
 

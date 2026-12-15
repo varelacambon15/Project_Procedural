@@ -374,6 +374,10 @@ body.reduce-flash .capsule,
 body.reduce-flash #savedot::before { animation: none; }
 .reveal .skip { font-size: 11px; color: var(--t-dim); margin: 40px 0 0; text-align: center; }
 .reveal .result { display: grid; gap: 10px; }
+/* Icono del arma en la cápsula abierta: aparece cuando la miniatura está lista. */
+.revealimg { display: grid; place-items: center; height: 120px; }
+.revealimg img { max-width: 100%; max-height: 120px; object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
+.revealimg img.ready { opacity: 1; }
 
 /* ---------- Diálogo de texto con teclado en pantalla ---------- */
 .dlg { width: min(640px, 100%); display: grid; gap: 10px; z-index: 1; }
@@ -545,6 +549,23 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .summary .sumrow { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .summary .sumrow span { color: #9db3b6; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
 .summary .sumrow b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--t-ink); font-variant-numeric: tabular-nums; }
+/* Pantalla de fin de nivel: recuento animado, botín por piezas y barra de experiencia (sin destellos). */
+.sumterm .termbar .sumskip { margin-left: auto; color: #9db3b6; font-size: 12px; letter-spacing: 0.08em; opacity: 0.75; }
+.sumterm .summary { max-width: 580px; }
+.sumrows { display: flex; flex-direction: column; }
+.summary .reveal { opacity: 0; transform: translateY(10px); transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.summary .reveal.in { opacity: 1; transform: none; }
+.sumloot-title { margin: 6px 0 2px; }
+.sumloot { display: flex; flex-direction: column; gap: 6px; }
+.sumloot-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--c); border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 10%, rgba(0, 0, 0, 0.25)); opacity: 0; transform: translateY(8px) scale(0.98); transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.sumloot-item.in { opacity: 1; transform: none; }
+.sumloot-icon { color: var(--c); font-size: 16px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 60%, transparent)); }
+.sumloot-name { font-family: var(--display); font-size: 17px; color: var(--c); }
+.sumxp { display: flex; flex-direction: column; gap: 6px; padding: 10px 6px 2px; }
+.sumxp-top { display: flex; justify-content: space-between; align-items: baseline; color: #9db3b6; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+.sumxp-top em { color: var(--amber); font-style: normal; }
+.sumxp-bar { height: 12px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--t-line); overflow: hidden; }
+.sumxp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sim), #7affc8); }
 .hktrail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 6px; }
 .hktrail i { font-style: normal; width: 24px; height: 24px; display: grid; place-items: center; font-size: 11px; border: 2px solid #3fd0d8; background: rgba(63,208,216,0.12); }
 .hktrail i.elite { border-color: #ff4a8a; } .hktrail i.loot { border-color: #f2a541; } .hktrail i.cipher { border-color: #a35cf0; } .hktrail i.guardian { border-color: #ff5a3a; background: rgba(255,90,58,0.25); }
@@ -575,3 +596,24 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 
 /* Taller estrecho (83c): las estadísticas caben enteras y la cifra de diferencia baja con ellas */
 @media (max-width: 1100px) { .ws #ws-card .card { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); column-gap: 10px; } .ws #ws-card .card .stats { gap: 4px 6px; grid-template-columns: auto minmax(24px, 1fr) auto auto; } }
+
+/* Apertura digital del inventario: el panel se despliega desde el centro con barrido de brillo */
+#inventory:not([hidden]) { animation: invOpen .34s cubic-bezier(.16,.84,.28,1) both; transform-origin: 50% 42%; }
+#inventory:not([hidden])::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, rgba(120,220,255,.22) 48%, rgba(120,220,255,.35) 50%, rgba(120,220,255,.22) 52%, transparent 100%); mix-blend-mode: screen; animation: invScan .48s ease-out both; }
+#inventory:not([hidden]) .panel { animation: invPanel .42s cubic-bezier(.16,.84,.28,1) both; }
+#inventory:not([hidden]) .panel:nth-child(2) { animation-delay: .04s; }
+#inventory:not([hidden]) .panel:nth-child(3) { animation-delay: .08s; }
+@keyframes invOpen { 0% { opacity: 0; clip-path: inset(48% 44% 48% 44%); filter: brightness(1.9) saturate(1.3); } 58% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.12); } 100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; } }
+@keyframes invScan { 0% { opacity: 0; transform: translateY(-55%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(55%); } }
+@keyframes invPanel { 0% { opacity: 0; transform: translateY(10px) scale(.985); } 100% { opacity: 1; transform: none; } }
+
+/* Inspección del taller: tarjeta resumen compacta junto a los accesorios montados */
+.inspect-summary { margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--t-line); border-left: 3px solid var(--c, var(--sim)); background: var(--t-panel); }
+.inspect-summary .card { background: transparent; border: 0; padding: 0; width: auto; }
+.inspect-summary .card .stats { gap: 2px 8px; }
+.inspect-summary .card .fxs { display: none; }
+.inspect-accs { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.inspect-accs .accrow { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12px; padding: 4px 8px; background: rgba(255,255,255,.03); border-left: 2px solid var(--sim); }
+.inspect-accs .accrow .ak { opacity: .6; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.inspect-accs .accrow .mods { opacity: .8; }
+.inspect-accs .accrow.empty { opacity: .5; border-left-color: transparent; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pool, fxCaps, FX_CAPS_MEDIUM, TRACER_EVERY, impactMaterial, impactColor, type FxResource } from "../src/game/fxpool";
+import { Pool, fxCaps, FX_CAPS_MEDIUM, TRACER_EVERY, TRACER_NEUTRAL, tracerColor, impactMaterial, impactColor, type FxResource } from "../src/game/fxpool";
 
 describe("pools de efectos: topes y reciclaje", () => {
   it("nunca superan el tope: acquire devuelve null al llenarse", () => {
@@ -85,5 +85,19 @@ describe("impactos por material", () => {
     expect(impactColor("concrete", () => 0.999)).toBe(0xd8d0c0);
     expect(impactColor("flesh", () => 0)).toBe(0xf0e6d8);
     expect(impactColor("flesh", () => 0.4)).toBe(0xc0b4a4);
+  });
+});
+
+describe("color de las trazadoras", () => {
+  it("es neutro por defecto (aunque el arma sea rara o épica) y solo cambia con elemento o efecto legendario", () => {
+    expect(tracerColor()).toBe(TRACER_NEUTRAL);
+    expect(tracerColor({ element: null })).toBe(TRACER_NEUTRAL);
+    expect(tracerColor({ element: "fuego" })).not.toBe(TRACER_NEUTRAL);
+    expect(tracerColor({ element: "electrico" })).not.toBe(TRACER_NEUTRAL);
+    expect(tracerColor({ element: "explosive" })).not.toBe(TRACER_NEUTRAL);
+    expect(tracerColor({ sig: "verdict", sigColor: "#ffd060" })).toBe("#ffd060");
+    expect(tracerColor({ sig: "suncore" })).not.toBe(TRACER_NEUTRAL);
+    // un elemento no pisa el color legendario
+    expect(tracerColor({ element: "fuego", sig: "verdict", sigColor: "#ffd060" })).toBe("#ffd060");
   });
 });

@@ -80,6 +80,16 @@ export function separation(self: P2, others: readonly P2[], radius = 1.2, maxPus
 }
 
 /**
+ * Cadencia del paso (rad/s de `walkT`) para que el pie recorra lo mismo que avanza el cuerpo: sin esto las piernas
+ * batían a un ritmo fijo y el enemigo parecía deslizarse por el suelo (notas-enemigos, punto 1).
+ * `amp` = amplitud del muslo (rad), `leg` = largo del muslo en metros (el pie barre 2·leg·sin(amp) por zancada).
+ */
+export function gaitRate(speed: number, amp: number, leg = 0.6): number {
+  const step = 2 * leg * Math.sin(Math.max(0.05, Math.min(1.2, Math.abs(amp))));
+  return Math.PI * Math.max(0, speed) / Math.max(0.05, step);
+}
+
+/**
  * Aviso antes de disparar a distancia (segundos): el humanoide levanta el arma y se le enciende el visor (`windT`
  * reutiliza el mismo amago que el golpe cuerpo a cuerpo), así se ve venir y se puede esquivar o cortar pegándole.
  * 0 = dispara sin amago: cuerpo a cuerpo, robots (ya avisan con `charge` o con su láser) y francotirador (láser).

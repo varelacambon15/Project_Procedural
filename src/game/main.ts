@@ -16,7 +16,7 @@ import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
-import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
+import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { GRAPPLE, arriveRope, reelIn, releaseVelocity } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
@@ -25,7 +25,7 @@ import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
-import { accName, archName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
+import { accName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
 import { MODULES } from "../weapons/modules";
@@ -245,6 +245,10 @@ const session = new SessionRecorder((globalThis as unknown as { ppSession?: Sess
   });
   window.addEventListener("error", (e) => session.error(`${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`));
   window.addEventListener("unhandledrejection", (e) => session.error(`promesa rechazada: ${String(e.reason).slice(0, 160)}`));
+  // Pérdida del contexto WebGL (driver reiniciado, GPU sin memoria): al registro, para saber por qué se quedó la
+  // pantalla congelada sin error de JavaScript (notas-bugs, punto del cuelgue). Preventdefault deja que se restaure.
+  renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); session.error("WebGL: contexto perdido (posible cuelgue de GPU)"); });
+  renderer.domElement.addEventListener("webglcontextrestored", () => session.event("webgl-restaurado"));
   setInterval(() => { dot.hidden = !session.active; }, 500);
 }
 const draw = (dt: number) => {
@@ -466,6 +470,7 @@ async function boot() {
     onMelee(d) { meleeKilled.add(d); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
+    shake(n) { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
     extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
   });
@@ -583,16 +588,39 @@ async function boot() {
   const GADGET_THROW: ReadonlySet<GadgetKind> = new Set<GadgetKind>(["orb", "knife", "mine", "chain", "harpoon", "teleport"]);
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
   const syncGadget = () => { if (gpouch.g !== (inv.gadget as unknown)) { const fresh = gpouch.g == null; gpouch.equip(inv.gadget as never); if (fresh && inv.gadget) gpouch.charges = inv.gadget.charges; } };
+  const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (PAD_NAMES[input.padBinds[action]] ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
+  const EQ_GLYPH: Record<string, string> = {
+    frag: '<path d="M9 2h6v2h-2v2l2 2H9l2-2V4H9z"/><circle cx="12" cy="14.5" r="7"/>',
+    bolt: '<path d="M13 1 4 13h6l-2 10 9-12h-6z"/>',
+    flame: '<path d="M12 1c3 4 6 7 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/>',
+    orb: '<circle cx="12" cy="12" r="6"/><path d="M12 2a10 10 0 0 0 0 20v-3a7 7 0 0 1 0-14z"/>',
+    smoke: '<circle cx="9" cy="10" r="4"/><circle cx="15" cy="9" r="4.5"/><circle cx="12" cy="14" r="4"/><rect x="4" y="14" width="16" height="4" rx="2"/>',
+    diamond: '<path d="M12 2l9 10-9 10L3 12z"/>',
+    knife: '<path d="M4 20l5-5 10-12 2 2-12 10-5 5z"/>',
+    mine: '<circle cx="12" cy="14" r="6.5"/><path d="M12 2v4M5 5l3 3M19 5l-3 3"/>',
+    turret: '<path d="M4 9h11v3h6v3h-6v2H9v-2H4z"/><path d="M7 18h10v4h-3v-2H10v2H7z"/>',
+    shield: '<path d="M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z"/>',
+    hook: '<path d="M12 1l9 9h-5v8a4 4 0 0 1-8 0v-8H3z"/>',
+    ammo: '<path d="M5 8h3v2h8V8h3v13h-3v-9H8v9H5z"/>',
+    cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+    ring: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/>',
+    arrow: '<path d="M12 2l8 10h-5v10H9V12H4z"/>',
+  };
+  const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "mine" ? "mine" : "frag";
+  const gadgetGlyph = (k: string): string => k === "turret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
+  const eqIcon = (g: string): string => `<span class="eqicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">${EQ_GLYPH[g] ?? EQ_GLYPH.diamond}</g></svg></span>`;
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color;
-    el.innerHTML = g.kind === "hook" ? `<span>${t(`gd.${g.kind}`)}</span>${hookCd > 0 ? `<span class="rc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `<span>${t(`gd.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < gpouch.charges ? " on" : ""}"></span>`).join("")}${gpouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
+    el.title = t(`gd.${g.kind}`);
+    el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${hookCd > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => { if (pouch.g !== inv.grenade) { const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges; } };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
     el.style.color = GRENADE_RARITY[g.rarity].color;
-    el.innerHTML = `<span>${t(`gr.${g.kind}`)}</span>${Array.from({ length: g.charges }, (_, i) => `<span class="pip${i < pouch.charges ? " on" : ""}"></span>`).join("")}${pouch.charges < g.charges ? `<span class="rc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
+    el.title = t(`gr.${g.kind}`);
+    el.innerHTML = `${eqIcon(grenadeGlyph(g.kind))}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces)
@@ -690,7 +718,8 @@ async function boot() {
     toast(it.spec.customName ? t("ui.renamed", { n: it.spec.customName }) : t("ui.nameRestored", { n: it.spec.name }));
     renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render();
   }
-  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true) });
+  let lastWornHead = inv.worn.head;
+  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { const h = inv.worn.head; if (h != null && h !== lastWornHead) gun.helmetEquip(); lastWornHead = h; applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), dropGadget: (g) => dropGadget(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5))) });
   const bench = new WorkshopScreen(inv, gen, view, thumbs, { close: () => { resume(); autosave(); }, changed: onWeaponChanged, rename: (it) => void renameItem(it), toast, askName: (title, value, hint) => dialog.ask(title, value, value, hint) });
   const shop = new ShopScreen(inv, () => shopState, {
     close: () => { resume(); autosave(); }, toast, chime: (l) => lootChime(l), sold: (it) => { gun.forget(it.uid); onWeaponChanged(null); },
@@ -855,7 +884,10 @@ async function boot() {
       if (w) {
         const fx = w.effects.map((e, i) => `<div class="ct-row fg-c"><span class="ct-what" style="color:${e.color}">${effectName(e)}<br><small class="note">${effectDesc(e)}</small></span><span class="ct-cr fg-b">${e.tier === "L" ? t("fg.signature") : canReforge(w, i) ? btn(`data-fgfx="${i}"`, t("fg.reforge"), reforgeCost(w)) : t("fg.noPool")}</span></div>`).join("") || `<p class="note">${t("fg.noFx")}</p>`;
         const to = upgradeTarget(w), up = to ? btn('data-fgup="1"', t("fg.upgrade", { r: t(`rarity.${to}`) }), upgradeCost(w)) : `<p class="note">${t(w.forge?.upgraded ? "fg.upDone" : "fg.upMax")}</p>`;
-        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${typeName(w.type)} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
+        const lvlTo = levelUpTarget(w, inv.progress.level);
+        const lvl = lvlTo ? btn('data-fglvl="1"', t("fg.levelUp"), levelUpCost(w)) : `<p class="note">${t("fg.levelCap", { n: w.level, cap: levelCap(inv.progress.level) })}</p>`;
+        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${typeName(w.type)} · ${t("fg.lvl", { n: w.level })} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
+          <h2>${t("fg.level")}</h2><div class="actions">${lvl}</div>
           <h2>${t("fg.effects")}</h2>${fx}<h2>${t("fg.rarity")}</h2><div class="actions">${up}</div>`;
       }
       body = `<section class="panel ct-list fg-list">${list || `<p class="note">${t("fg.noWeapon")}</p>`}</section><section class="panel ct-list">${detail}</section>`;
@@ -885,6 +917,11 @@ async function boot() {
     if (tg.closest("[data-fgup]") && it) {
       const c = upgradeCost(it.spec);
       if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
+      openForge(); return;
+    }
+    if (tg.closest("[data-fglvl]") && it) {
+      const c = levelUpCost(it.spec);
+      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
       openForge(); return;
     }
     const cr = tg.closest<HTMLElement>("[data-fgcraft]");
@@ -1163,8 +1200,34 @@ async function boot() {
       if (k >= 1) { flyers.splice(flyers.indexOf(fl), 1); scene.remove(fl.obj); fl.done(); }
     }
   }
+  function injectSfx() {
+    try {
+      const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
+        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC(), now = ctx.currentTime;
+      // (golpe seco del émbolo y siseo corto del líquido)
+      const len = Math.floor(ctx.sampleRate * 0.28), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 1.4;
+      const g = ctx.createGain(); g.gain.value = 0.22;
+      src.connect(bp).connect(g).connect(ctx.destination); src.start(now);
+      const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = "triangle"; osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(62, now + 0.08); og.gain.setValueAtTime(0.2, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(og).connect(ctx.destination); osc.start(now); osc.stop(now + 0.1);
+      setTimeout(() => void ctx.close().catch(() => undefined), 500);
+    } catch { /* sin audio: el gesto y el efecto siguen */ }
+  }
+  let stimFxEl: HTMLElement | null = null;
+  function stimFlash() {
+    if (!stimFxEl) { stimFxEl = document.createElement("div"); stimFxEl.id = "stimfx"; document.body.appendChild(stimFxEl); }
+    stimFxEl.classList.remove("on"); void stimFxEl.offsetWidth; stimFxEl.classList.add("on");
+    setTimeout(() => stimFxEl?.classList.remove("on"), 1200);
+  }
   function equipFromGround(ground: Pickup | null, gnade: (typeof nadeDrops)[number] | null, garmor: (typeof armorDrops)[number] | null, ggad: (typeof gadgetDrops)[number] | null) {
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 1.15); }
+    gun.gadgetGesture("soft"); // (la mano libre baja a por la pieza mientras el objeto vuela hacia la mano)
     if (ground) {
       // (fuera de la lista para que no se pueda volver a apuntar; al llegar a la mano se libera como siempre)
       const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1);
@@ -1182,7 +1245,7 @@ async function boot() {
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
       armorDrops.splice(armorDrops.indexOf(garmor), 1);
-      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
+      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
       gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1);
@@ -1192,6 +1255,7 @@ async function boot() {
   /** Recoge el arma del suelo a la que apunta el jugador. */
   function pickUp(p: Pickup) {
     if (!inv.add(p.item)) { toast(t("ui.packFull")); return; }
+    gun.gadgetGesture("soft");
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5); }
     const wasLoot = p.expires != null;
     pickups.remove(p);
@@ -1206,10 +1270,28 @@ async function boot() {
     creditsHud();
   }
   const ch = $("crosshair"), hm = $("hitmark");
+  // Icono esquemático del arma (silueta blanca de 96×32) para el HUD de munición
+  const WEAPON_ICONS: Record<string, string> = {
+    rifle: '<path d="M2 12h18l2-3h28v3h38v4h-24v-2h-6l-2 10h-6l2-10h-10l-3 6h-6l2-6h-13l-8 6h-8z"/>',
+    bullpup: '<path d="M2 11h28l3-2h30v3h33v4h-30v-2h-8l-2 10h-6l2-10h-12l-3 7h-7l2-7h-10l-8 5h-12z"/>',
+    smg: '<path d="M4 12h22l2-2h26v3h22v4h-18v-2h-10v9h-8v-9h-18l-8 7h-8z"/>',
+    shotgun: '<path d="M2 12h20l2-2h22v2h50v3h-44v2h-8l-4 5h-6l2-5h-12l-8 4h-10z"/><path d="M38 18h18v4h-18z"/>',
+    sniper: '<path d="M2 14h18l4-3h16v2h10v-2h22v4h22v3h-32v-2h-8l-4 4-6 6h-6l2-8h-10l-8 2h-20z"/><path d="M40 9h30v4h-30z"/>',
+    pistol: '<path d="M10 9h76v6h-38l-4 13h-18l5-11h-21z"/>',
+    revolver: '<path d="M12 10h58v3h12v3h-12v2h-4l-6 10h-12l-6-2 4-8h-34z"/><circle cx="52" cy="18" r="5"/>',
+    lmg: '<path d="M2 12h16l2-3h30v3h40v4h-22v-2h-8l2 11h-12l2-11h-8l-3 6h-6l2-6h-12l-8 5h-10z"/><path d="M34 17h14v10h-14z"/>',
+    launcher: '<path d="M2 9h64v2h28v7h-28v2h-64z"/><path d="M26 20h8v8h-8z"/>',
+    flamethrower: '<path d="M4 12h16v-4h12v4h14v6h-10l-8 4h-8l4-6h-6v6h-14z"/><path d="M46 12h34v3h10v3h-10v2h-34z"/>',
+  };
+  function weaponIconSvg(type: string | undefined): string {
+    const d = type ? WEAPON_ICONS[type] : "";
+    return d ? `<svg viewBox="0 0 96 32" aria-hidden="true"><g fill="currentColor">${d}</g></svg>` : "";
+  }
   function hud() {
     const it = gun.item, s = it?.spec;
     $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
-    $("wtype").textContent = s ? `${rarityName(s)} · ${typeName(s.type)} · ${archName(s)}` : "";
+    const iconEl = $("wicon"), iconKey = s?.type ?? "fists";
+    if (iconEl.dataset.t !== iconKey) { iconEl.dataset.t = iconKey; iconEl.innerHTML = weaponIconSvg(s?.type); }
     const ammo = $("ammo");
     // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
     const hg = gun.heatGauge, heatEl = $("heat");
@@ -1600,7 +1682,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
+  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -1608,27 +1690,88 @@ async function boot() {
   let rematPending = false, rematWait = 0;
   /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
   let summaryPending = false;
-  const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level }; deathLoss = null; };
+  /** Parar la animación del resumen y quitar sus atajos (al cerrarlo). */
+  let sumCleanup: (() => void) | null = null;
+  const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level, xp0: inv.progress.xp, uids0: new Set(inv.all.map((x) => x.uid)) }; deathLoss = null; };
   /** «Etapa · Nivel n» a partir del id de un nivel de campaña (para el resumen). */
   const cpLevelLabel = (id: string) => { const at = levelPos(id); return at ? `${t(`cp.st.e${at.e}`)} · ${t("cp.lvN", { n: at.n })}` : id; };
   function showRunSummary() {
-    summaryPending = false;
+    summaryPending = false; sumCleanup?.(); sumCleanup = null;
     const r = run, loss = deathLoss; run = null; deathLoss = null; if (!r) return;
-    const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0)), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+    const res = r.result ?? "lost", secs = Math.max(0, Math.round(playSeconds - r.t0));
     const color = res === "won" || res === "extracted" ? "#7affc8" : res === "left" ? "#e8a040" : "#ff5a5a";
-    const row = (k: string, v: string) => `<div class="sumrow"><span>${k}</span><b>${v}</b></div>`;
-    const prog = r.mode === "campaign" ? row(t("cp.sum.level"), cpLevelLabel(r.level ?? "")) + (r.challenge ? row(t("cp.sum.challenge"), r.challenge) : "") : r.mode === "raid" ? row(t("sum.rooms"), `${r.rooms ?? 0} / ${r.fights || "—"}`) : r.mode === "hunt" ? "" : row(t("sum.depth"), String(hack.depth));
     state = "raidmenu"; input.unlock(); const el = $("raidmenu"); el.hidden = false;
     $("toast").classList.remove("show"); // (el aviso de la partida no debe tapar el resumen)
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1></header>
-      <section class="panel ct-list summary">${prog}${row(t("sum.time"), mm)}${row(t("sum.kills"), String(r.kills))}${row(t("sum.heads"), String(r.heads))}
-      ${row(t("sum.credits"), `+${Math.max(0, inv.credits - r.cr0)}`)}${loss?.credits ? row(t("tension.lostCredits"), `−${loss.credits} ${t("unit.cr")}`) : ""}${loss?.items.length ? row(t("tension.lostItems"), loss.items.join(", ")) : ""}${inv.progress.level > r.lv0 ? row(t("sum.level"), `${r.lv0} → ${inv.progress.level}`) : ""}
-      ${r.loot ? `<div class="sumrow"><span>${t("sum.loot")}</span><b style="color:${r.lootColor}">${r.loot}</b></div>` : ""}
+    // Recuento animado: filas que entran una a una con la cifra subiendo; el tiempo en mm:ss.
+    const fmt = (n: number, kind?: string) => kind === "time" ? `${Math.floor(n / 60)}:${String(Math.round(n) % 60).padStart(2, "0")}` : kind === "plus" ? `+${Math.round(n)}` : String(Math.round(n));
+    const credits = Math.max(0, inv.credits - r.cr0);
+    const lv = inv.progress.level, capped = lv >= MAX_LEVEL, need = Math.max(1, xpToNext(Math.min(lv, MAX_LEVEL - 1)));
+    const pct = capped ? 100 : Math.max(0, Math.min(100, (inv.progress.xp / need) * 100));
+    const fromPct = lv > r.lv0 ? 0 : capped ? 100 : Math.max(0, Math.min(100, ((r.xp0 ?? 0) / need) * 100));
+    // Botín: piezas que no estaban en el inventario al empezar la partida (se revelan una a una).
+    const drops = res === "won" || res === "extracted"
+      ? inv.all.filter((x) => !r.uids0?.has(x.uid)).map((x) => ({ name: displayName(x.spec), color: x.spec.rarity.color, id: x.spec.rarity.id }))
+      : [];
+    if (!drops.length && r.loot && (res === "won" || res === "extracted")) drops.push({ name: r.loot, color: r.lootColor ?? "#e8e8e8", id: "rara" });
+    const rows: { k: string; num?: number; kind?: string; txt?: string }[] = [];
+    if (r.mode === "campaign") { rows.push({ k: t("cp.sum.level"), txt: cpLevelLabel(r.level ?? "") }); if (r.challenge) rows.push({ k: t("cp.sum.challenge"), txt: r.challenge }); }
+    else if (r.mode === "raid") rows.push({ k: t("sum.rooms"), txt: `${r.rooms ?? 0} / ${r.fights || "—"}` });
+    else if (r.mode === "hack") rows.push({ k: t("sum.depth"), txt: String(hack.depth) });
+    rows.push({ k: t("sum.time"), num: secs, kind: "time" }, { k: t("sum.kills"), num: r.kills }, { k: t("sum.heads"), num: r.heads }, { k: t("sum.credits"), num: credits, kind: "plus" });
+    if (loss?.credits) rows.push({ k: t("tension.lostCredits"), txt: `−${loss.credits} ${t("unit.cr")}` });
+    if (loss?.items.length) rows.push({ k: t("tension.lostItems"), txt: loss.items.join(", ") });
+    if (lv > r.lv0) rows.push({ k: t("sum.level"), txt: `${r.lv0} → ${lv}` });
+    const rowHtml = (x: typeof rows[number]) => `<div class="sumrow reveal"${x.num != null ? ` data-to="${x.num}" data-kind="${x.kind ?? "plain"}"` : ""}><span>${x.k}</span><b>${x.num != null ? fmt(0, x.kind) : x.txt ?? ""}</b></div>`;
+    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name">${d.name}</span></div>`).join("");
+    const lootBlock = drops.length ? `<h2 class="sumloot-title reveal">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
+    const xpBlock = `<div class="sumxp reveal"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
+    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
+      <section class="panel ct-list summary"><div class="sumrows">${rows.map(rowHtml).join("")}</div>${lootBlock}${xpBlock}
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
+    // Animación (sin destellos): filas, botín y barra de experiencia, con sonidos suaves.
+    const rowsEls = [...el.querySelectorAll<HTMLElement>(".sumrow")];
+    const cnts = [...el.querySelectorAll<HTMLElement>(".sumrow[data-to]")];
+    const lootEls = [...el.querySelectorAll<HTMLElement>(".sumloot-title, .sumloot-item")];
+    const xpEl = el.querySelector<HTMLElement>(".sumxp"), xpBar = el.querySelector<HTMLElement>("[data-xp]");
+    const rowStep = 120, lootStep = 320, lootStart = rowsEls.length * rowStep + 150, xpStart = lootStart + lootEls.length * lootStep + 150;
+    let raf = 0, finished = false;
+    const ease = (p: number) => 1 - Math.pow(1 - p, 3);
+    const finish = () => {
+      if (finished) return; finished = true; if (raf) cancelAnimationFrame(raf); raf = 0;
+      rowsEls.forEach((x) => x.classList.add("in"));
+      cnts.forEach((x) => { const b = x.querySelector("b"); if (b) b.textContent = fmt(Number(x.dataset.to || 0), x.dataset.kind); });
+      lootEls.forEach((x) => x.classList.add("in"));
+      if (xpEl) xpEl.classList.add("in");
+      if (xpBar) xpBar.style.width = `${pct}%`;
+    };
+    const start = performance.now();
+    const tick = (now: number) => {
+      const tt = now - start;
+      rowsEls.forEach((x, i) => { if (tt >= i * rowStep) x.classList.add("in"); });
+      cnts.forEach((x, i) => { const b = x.querySelector("b"); if (b) b.textContent = fmt(Number(x.dataset.to || 0) * ease(Math.min(1, Math.max(0, (tt - i * rowStep) / 650))), x.dataset.kind); });
+      lootEls.forEach((x, i) => {
+        if (tt >= lootStart + i * lootStep && !x.classList.contains("in")) {
+          x.classList.add("in"); const rar = Math.max(0, Math.min(4, Number(x.dataset.rarity ?? 0)));
+          lootChime(rar);
+        }
+      });
+      if (xpEl && tt >= xpStart) { xpEl.classList.add("in"); if (xpBar) xpBar.style.width = `${fromPct + (pct - fromPct) * ease(Math.min(1, (tt - xpStart) / 1000))}%`; }
+      if (tt < xpStart + 1050) raf = requestAnimationFrame(tick); else { finish(); uiSound("ok"); }
+    };
+    raf = requestAnimationFrame(tick);
+    // «Saltable con una tecla»: Espacio/Enter salta la animación; después, Enter/Space continúa.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Space" && e.code !== "Enter" && e.code !== "Escape") return;
+      e.preventDefault(); e.stopPropagation();
+      if (!finished) finish();
+      else if (e.code === "Enter" || e.code === "Space") (el.querySelector<HTMLElement>("[data-sumok]") as HTMLButtonElement | null)?.click();
+    };
+    addEventListener("keydown", onKey, true);
+    sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
   function returnHub(won: boolean) {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
@@ -2222,11 +2365,20 @@ async function boot() {
   arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), false);
   const hooksWaveEnd = (_i: number, last: Dummy | null) => { session.event("fin-oleada", { n: _i + 1 }); dropLoot("waveEnd", last?.group.position ?? new THREE.Vector3(0, 0, 8)); };
   function healthHud() {
-    // Vida del jugador: siempre visible abajo a la izquierda, con cifras (y la oleada en curso encima)
-    const el = $("phealth"); const show = state === "play";
+    // Vida del jugador: barras segmentadas abajo a la izquierda; el estado del modo va aparte, arriba
+    const el = $("phealth"), show = state === "play";
     el.hidden = !show; if (!show) return;
-    el.querySelector<HTMLElement>("i")!.style.width = `${(php.value / php.max) * 100}%`;
-    el.querySelector<HTMLElement>("span")!.textContent = `${Math.ceil(php.value)} / ${php.max}` + (waves.active ? `  ·  ${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `  ·  ${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `  ·  HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `  ·  ${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `  ·  ${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    const frac = Math.max(0, Math.min(1, php.value / php.max));
+    el.querySelector<HTMLElement>(".ptrack.hp i")!.style.width = `${frac * 100}%`;
+    el.classList.toggle("low", frac <= 0.25);
+    el.querySelector<HTMLElement>("#phpnum")!.textContent = `${Math.ceil(php.value)}`;
+    // Escudo del jugador (si el traje lo tuviera): barra segmentada encima de la vida
+    const sh = (php as unknown as { shield?: number; shieldMax?: number }).shield ?? 0, shel = $("pshield");
+    shel.hidden = sh <= 0;
+    if (sh > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, sh / ((php as unknown as { shieldMax?: number }).shieldMax ?? 100))) * 100}%`;
+    const ms = $("modestatus");
+    const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    ms.hidden = !txt; if (txt) ms.textContent = txt;
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
@@ -2242,6 +2394,23 @@ async function boot() {
     const bar = el.querySelector<HTMLElement>(".cptrack")!;
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
+  }
+  // Marcador discreto del objetivo de campana: rombo con distancia; se queda en el borde si el objetivo queda fuera de camara.
+  const objMark = document.createElement("div");
+  objMark.id = "objmark";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  document.body.appendChild(objMark);
+  function objMarkHud() {
+    const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
+    if (!g) { objMark.style.display = "none"; return; }
+    const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
+    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+    const off = v.z > 1 || sx < 44 || sx > W - 44 || sy < 44 || sy > H - 96;
+    if (off) { sx = Math.max(44, Math.min(W - 44, sx)); sy = Math.max(44, Math.min(H - 96, sy)); }
+    const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
+    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
+    objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
+    objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
   }
 
   // ---------- Botín de enemigos ----------
@@ -2272,7 +2441,8 @@ async function boot() {
   }
   function pickArmor(n: (typeof armorDrops)[number]) {
     if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
-    inv.armors.push(n.a); if (inv.worn[n.a.slot] == null) { inv.worn[n.a.slot] = n.a.uid; applyPerks(); }
+    gun.gadgetGesture("soft");
+    inv.armors.push(n.a); if (inv.worn[n.a.slot] == null) { inv.worn[n.a.slot] = n.a.uid; if (n.a.slot === "head") gun.helmetEquip(); applyPerks(); }
     toast(t("ar.found", { n: t(`ar.name.${n.a.slot}.${n.a.variant}`), r: t(`rarity.${n.a.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5, 0.8); }
     scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1);
@@ -2302,6 +2472,7 @@ async function boot() {
   }
   function pickNade(n: (typeof nadeDrops)[number]) {
     if (inv.grenades.length >= 8) { toast(t("gr.full")); return; }
+    gun.gadgetGesture("soft");
     inv.grenades.push(n.g); if (inv.grenadeActive < 0) inv.grenadeActive = inv.grenades.length - 1;
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6); }
@@ -2326,9 +2497,11 @@ async function boot() {
     return best;
   }
   function pickGadget(n: (typeof gadgetDrops)[number]) {
+    const k = `gd.${n.g.kind}`;
     if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
+    gun.gadgetGesture("soft");
     inv.gadgets.push(n.g); if (inv.gadgetActive < 0) inv.gadgetActive = inv.gadgets.length - 1;
-    toast(t("gd.found", { n: t(`gd.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
+    toast(t("gd.found", { n: t(k), r: t(`rarity.${n.g.rarity}`) }));
     hallBot.event("newGadget");
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
     scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
@@ -2367,7 +2540,10 @@ async function boot() {
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     for (const i of [...world.interactables, ...hallProps.activeProps()] as Interactable[]) {
       const to = i.position.clone().sub(player.pos); to.y = 0;
-      if (to.length() < i.radius && (to.length() < 1 || to.normalize().dot(fwd) > 0.3)) return i;
+      // Radio mínimo común: todas las pantallas y puestos se usan desde ~2,5 m mirándolos (antes había que pegarse,
+      // y en la mesa del ProNet el cerco dejaba el disparador justo en el borde)
+      const r = Math.max(i.radius, 3.2);
+      if (to.length() < r && (to.length() < 1 || to.normalize().dot(fwd) > 0.3)) return i;
     }
     return null;
   }
@@ -2499,7 +2675,12 @@ async function boot() {
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
         else if (inv.gadget.kind === "hook") { if (hookCd > 0 || player.rope) { /* (recarga: 1,2 s desde que se suelta) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
-        else if (gadgets.use(inv.gadget)) { gpouch.use(); gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail"));
+        else if (gadgets.use(inv.gadget)) {
+          gpouch.use();
+          if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
+          else gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate");
+          raid.campaign?.useGadget();
+        } else toast(t("gd.fail"));
       }
       if (f.grenade) {
         const g = inv.grenade;
@@ -2509,10 +2690,10 @@ async function boot() {
           if (pouch.charges > 0) {
             const d = GADGET_KINDS[g.kind];
             const spec: GadgetSpec = { uid: g.uid, kind: g.kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: d.duration, charges: g.charges, recharge: g.recharge };
-            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("throw"); raid.campaign?.useGrenade(); }
+            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); }
           }
         }
-        else if (pouch.use()) { gun.gadgetGesture("throw"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
+        else if (pouch.use()) { gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
       }
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
@@ -2690,7 +2871,7 @@ async function boot() {
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
-    healthHud(); campaignHud(); xpHud(dt);
+    healthHud(); campaignHud(); objMarkHud(); xpHud(dt);
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();

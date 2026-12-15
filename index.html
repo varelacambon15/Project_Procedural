@@ -12,8 +12,7 @@
   <div class="layer" id="bars"></div>
   <div class="layer" id="numbers"></div>
   <div id="bossbar"></div>
-  <div id="nadehud" hidden></div>
-  <div id="gadgethud" hidden></div>
+  <div id="eqdock"><div id="nadehud" hidden></div><div id="gadgethud" hidden></div></div>
   <div id="superhud" hidden></div>
   <div class="hud" id="xphud" hidden></div>
   <div id="crosshair"><i class="ring"></i><i class="dot"></i><i class="arrow"></i><i class="tk" style="--a:45deg"></i><i class="tk" style="--a:135deg"></i><i class="tk" style="--a:225deg"></i><i class="tk" style="--a:315deg"></i></div>
@@ -21,12 +20,15 @@
   <div id="ubglmark" hidden></div>
 
   <div class="hud" id="hint"></div>
-  <div class="hud" id="phealth" hidden><span></span><div class="track"><i></i></div></div>
+  <div class="hud" id="phealth" hidden><div class="pbars"><div class="ptrack shield" id="pshield" hidden><i></i></div><div class="ptrack hp"><i></i></div></div><b id="phpnum"></b></div>
+  <div class="hud" id="modestatus" hidden></div>
   <div class="hud" id="cpobj" hidden><b></b><span></span><em class="cpch" hidden></em><div class="cptrack" hidden><i></i></div></div>
   <div id="dmgflash"></div>
   <div class="hud" id="weaponhud">
-    <span id="wtype"></span><span id="wname"></span><span id="ammo"></span><span id="heat" hidden><i></i></span><span id="ubglammo" hidden></span>
-    <div id="slots"></div><span id="crhud"></span><span id="tensionrisk" hidden></span>
+    <div class="wmain"><div id="wicon"></div><span id="ammo"></span></div>
+    <span id="wname"></span>
+    <span id="heat" hidden><i></i></span><span id="ubglammo" hidden></span>
+    <div id="slots"></div><div class="wmeta"><span id="crhud"></span><span id="tensionrisk" hidden></span></div>
   </div>
   <div class="hud" id="prompt" hidden></div>
   <div class="hud" id="toast"></div>

@@ -92,7 +92,7 @@ export function accZones(gen: WeaponGenerator, w: WeaponSpec): AccKind[] {
   out.push("light"); // la ranura Módulo es universal; las piezas visibles además exigen su raíl en fitsZone
   return out;
 }
-function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
+export function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
   // (las armas cortas ya no tienen bajo el cañón: lo que llevaban ahí era su linterna o láser, ahora en la ranura 4)
   if (w.type === "pistol" || w.type === "revolver") return false;
   if (w.layout === "kit") return w.parts.some((p) => gen.kit.byId.get(p.from)?.sockets.Device);
@@ -100,9 +100,6 @@ function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
 }
 
 export interface Fit { ok: boolean; reason?: string; params?: Record<string, string | number> }
-
-/** El lanzabolas (93) es de energía: solo en armas de era scifi o modernizadas. */
-const ubglEraOk = (w: WeaponSpec) => w.era === "scifi" || (w.modLevel ?? 0) > 0;
 
 /** ¿Se puede montar este accesorio? Si no, el motivo (clave de i18n) para avisar con claridad. */
 export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id"> & { tune?: number }): Fit {
@@ -113,8 +110,12 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
   if (mountedAcc(w, a.kind) === a.id) return { ok: false, reason: "acc.same" };
   // Un lanzador bajo el cañón ocupa las dos ranuras: bajo el cañón queda bloqueada hasta quitarlo (93).
   if (a.kind === "device" && isUbgl(mountedAcc(w, "light"))) return { ok: false, reason: "acc.deviceBlocked" };
-  // El lanzabolas es tecnología de energía: solo en armas de era scifi o modernizadas (93)
-  if (a.kind === "light" && a.id === "acc:ubgl_plasma" && !ubglEraOk(w)) return { ok: false, reason: "acc.eraOnly" };
+  // Los lanzadores exigen un hueco real bajo el cañón: un arma larga sin ese hueco (p. ej. de era clásica) no puede montarlos.
+  if (a.kind === "light" && isUbgl(a.id)) {
+    const def = accessory(a.id);
+    if (def?.for && !def.for.includes(w.type)) return { ok: false, reason: "acc.wrongType" };
+    if (!deviceHost(gen, w)) return { ok: false, reason: "acc.noZone.device" };
+  }
   // Módulos internos: cada uno exige un tipo de arma y un modo de disparo (los selectores, que el modo cambie).
   const modBad = moduleFit(w, a.id);
   if (modBad) return { ok: false, reason: modBad };
@@ -146,7 +147,7 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
   // Mira y boca: las mismas listas que usa el generador (accesorios propios, del kit y reales del pack de accesorios)
   if (a.kind === "optic") return gen.opticOptions(w).includes(a.id) || fits(gen, w, "scope", { uid: 0, role: "scope", from: a.id });
   if (a.kind === "muzzle") return gen.muzzleOptions(w).includes(a.id);
-  if (a.kind === "light") return isUbgl(a.id) ? !!accessory(a.id)?.for?.includes(w.type) && (a.id !== "acc:ubgl_plasma" || ubglEraOk(w)) : isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
+  if (a.kind === "light") return isUbgl(a.id) ? !!accessory(a.id)?.for?.includes(w.type) && deviceHost(gen, w) : isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
   if (isLight(a.id)) return false;
   // Piezas propias bajo el cañón (bípode 77b): su clase lo decide (nunca en armas cortas, que no tienen zona)
   if (a.id.startsWith("acc:")) {

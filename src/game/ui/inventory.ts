@@ -30,6 +30,7 @@ export interface InventoryHooks {
   /** Soltar una granada al suelo (delante del jugador). */ dropNade(g: GrenadeSpec): void;
   /** Ha cambiado el árbol de habilidades (aplicar sus efectos). */ perks?(): void;
   /** Armaduras: se ha puesto o quitado una pieza; soltar una al suelo. */ armorChanged?(): void; dropArmor?(a: ArmorSpec): void;
+  /** Soltar una pieza de equipamiento al suelo. */ dropGadget?(g: GadgetSpec): void;
 }
 
 export class InventoryScreen {
@@ -50,38 +51,69 @@ export class InventoryScreen {
     this.dragAndDrop();
   }
 
-  /** Arrastrar armas: entre las dos ranuras equipadas, a la mochila o a la zona de soltar (cae al suelo). */
+  /** Arrastrar armas, granadas, equipamiento y armaduras: a su ranura, a la mochila o a la zona de soltar. */
   private dragAndDrop() {
     let dragged: number | null = null;
     let draggedNade: number | null = null;
     let draggedGad: number | null = null;
-    const target = (e: DragEvent) => (e.target as HTMLElement).closest<HTMLElement>(draggedGad != null ? "[data-gadgetslot], [data-packzone]" : draggedNade != null ? "[data-nadeslot], [data-packzone], [data-dropzone]" : "[data-eqslot], [data-packzone], [data-dropzone], [data-storezone]");
+    let draggedArmor: number | null = null;
+    const target = (e: DragEvent) => (e.target as HTMLElement).closest<HTMLElement>(
+      draggedArmor != null ? "[data-armorslot], [data-packzone], [data-dropzone]"
+        : draggedGad != null ? "[data-gadgetslot], [data-packzone], [data-dropzone]"
+          : draggedNade != null ? "[data-nadeslot], [data-packzone], [data-dropzone]"
+            : "[data-eqslot], [data-packzone], [data-dropzone], [data-storezone]");
     this.el.addEventListener("dragstart", (e) => {
-      // Granadas: a su ranura (equipar), a la mochila (quitar) o a la zona de soltar
-      const gt = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-gd]"); // Equipamiento: a su ranura (equipar) o a la mochila (quitar)
-      if (gt) { draggedGad = Number(gt.dataset.gd); this.selGadget = draggedGad; this.selNade = null; this.selArmor = null; this.sel = null;
+      const clearSel = () => { this.selNade = null; this.selArmor = null; this.selGadget = null; this.sel = null; };
+      // Armadura: a su ranura (equipar), a la mochila (quitar) o a la zona de soltar
+      const at = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-armor]");
+      if (at) { draggedArmor = Number(at.dataset.armor); clearSel(); this.selArmor = draggedArmor;
+        e.dataTransfer?.setData("text/plain", "armor"); if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"; this.el.classList.add("dragging"); return; }
+      // Equipamiento: a su ranura (equipar), a la mochila (quitar) o a la zona de soltar
+      const gt = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-gd]");
+      if (gt) { draggedGad = Number(gt.dataset.gd); clearSel(); this.selGadget = draggedGad;
         e.dataTransfer?.setData("text/plain", "gadget"); if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"; this.el.classList.add("dragging"); return; }
+      // Granada: a su ranura (equipar), a la mochila (quitar) o a la zona de soltar
       const nt = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-nade]");
-      if (nt) { draggedNade = Number(nt.dataset.nade); this.selNade = draggedNade; this.sel = null; // (sin redibujar: se cancelaría el arrastre)
+      if (nt) { draggedNade = Number(nt.dataset.nade); clearSel(); this.selNade = draggedNade; // (sin redibujar: se cancelaría el arrastre)
         e.dataTransfer?.setData("text/plain", "nade"); if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"; this.el.classList.add("dragging"); return; }
       const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (!tile) return;
       dragged = Number(tile.dataset.uid); this.select(dragged, false);
       e.dataTransfer?.setData("text/plain", String(dragged)); if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
       this.el.classList.add("dragging");
     });
-    this.el.addEventListener("dragend", () => { dragged = null; draggedNade = null; draggedGad = null; this.el.classList.remove("dragging"); this.el.querySelectorAll(".over").forEach((x) => x.classList.remove("over")); });
+    this.el.addEventListener("dragend", () => { dragged = null; draggedNade = null; draggedGad = null; draggedArmor = null; this.el.classList.remove("dragging"); this.el.querySelectorAll(".over").forEach((x) => x.classList.remove("over")); });
     this.el.addEventListener("dragover", (e) => {
-      const t = target(e); if ((dragged == null && draggedNade == null && draggedGad == null) || !t) return;
+      const t = target(e); if ((dragged == null && draggedNade == null && draggedGad == null && draggedArmor == null) || !t) return;
       e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
       this.el.querySelectorAll(".over").forEach((x) => x !== t && x.classList.remove("over")); t.classList.add("over");
     });
     this.el.addEventListener("dragleave", (e) => { const t = target(e); if (t && !t.contains(e.relatedTarget as Node)) t.classList.remove("over"); });
     this.el.addEventListener("drop", (e) => {
       const t = target(e);
+      if (draggedArmor != null && t) {
+        e.preventDefault(); const uid = draggedArmor; draggedArmor = null; this.el.classList.remove("dragging");
+        const a = this.inv.armors.find((x) => x.uid === uid); if (!a) return this.render();
+        if (t.dataset.armorslot != null) {
+          if (t.dataset.armorslot !== a.slot) return this.render(); // (una pieza solo va a su ranura)
+          this.inv.worn[a.slot] = a.uid; this.hooks.armorChanged?.(); return this.render();
+        }
+        if (t.dataset.dropzone != null) {
+          if (this.inv.worn[a.slot] === a.uid) this.inv.worn[a.slot] = null;
+          this.inv.armors.splice(this.inv.armors.indexOf(a), 1); if (this.selArmor === a.uid) this.selArmor = null;
+          this.hooks.armorChanged?.(); this.hooks.dropArmor?.(a); return this.render();
+        }
+        if (t.dataset.packzone != null && this.inv.worn[a.slot] === a.uid) { this.inv.worn[a.slot] = null; this.hooks.armorChanged?.(); }
+        return this.render();
+      }
       if (draggedGad != null && t) {
         e.preventDefault(); const uid = draggedGad; draggedGad = null; this.el.classList.remove("dragging");
         const k = this.inv.gadgets.findIndex((g) => g.uid === uid); if (k < 0) return this.render();
+        const g = this.inv.gadgets[k];
         if (t.dataset.gadgetslot != null) this.inv.gadgetActive = k;
+        else if (t.dataset.dropzone != null) {
+          this.inv.gadgets.splice(k, 1); if (this.inv.gadgetActive === k) this.inv.gadgetActive = -1; else if (this.inv.gadgetActive > k) this.inv.gadgetActive--;
+          if (this.selGadget === uid) this.selGadget = null; this.hooks.dropGadget?.(g);
+        }
         else if (t.dataset.packzone != null && this.inv.gadgetActive === k) this.inv.gadgetActive = -1;
         return this.render();
       }
@@ -251,14 +283,15 @@ export class InventoryScreen {
         <path d="M46 158 L58 158 L58 172 L46 172 Z M62 158 L74 158 L74 172 L62 172 Z" style="--f:${col("legs")}"/>
         <path d="M45 210 L58 210 L60 224 L42 224 Z M62 210 L75 210 L78 224 L60 224 Z" class="arm"/>
 </g><line class="scan" x1="0" x2="120" y1="0" y2="0"/></svg>`;
-    const slot = (sl: "head" | "torso" | "legs") => { const a = i.wornOf(sl); return `<div class="slotwrap">${a ? armorTile(a, { sel: this.selArmor === a.uid, slot: t(`ar.key.${sl}`), attrs: `data-armor="${a.uid}"` }) : `<div class="tile empty"><span class="slotno">${t(`ar.key.${sl}`)}</span>${t(`ar.slot.${sl}`)}</div>`}</div>`; };
+    const slot = (sl: "head" | "torso" | "legs") => { const a = i.wornOf(sl); return `<div class="slotwrap" data-armorslot="${sl}">${a ? armorTile(a, { sel: this.selArmor === a.uid, slot: t(`ar.key.${sl}`), attrs: `data-armor="${a.uid}" draggable="true"` }) : `<div class="tile empty"><span class="slotno">${t(`ar.key.${sl}`)}</span>${t(`ar.slot.${sl}`)}</div>`}</div>`; };
     const bag = i.armors.filter((a) => !i.wornList.includes(a));
     const tot = i.wornList.reduce((s2, a) => s2 + (a?.reduction ?? 0), 0);
     $("inv-body").innerHTML = `
       <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}</small></h2>
         <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}</div></div>
         <h2>${t("ar.stored")} <small>${i.armors.length}/12</small></h2>
-        <div class="tiles">${bag.map((a) => armorTile(a, { sel: this.selArmor === a.uid, attrs: `data-armor="${a.uid}"` })).join("") || `<div class="tile empty wide">${t("ar.none")}</div>`}</div>
+        <div class="tiles" data-packzone>${bag.map((a) => armorTile(a, { sel: this.selArmor === a.uid, attrs: `data-armor="${a.uid}" draggable="true"` })).join("") || `<div class="tile empty wide">${t("ar.none")}</div>`}</div>
+        <div class="dropzone" data-dropzone>${t("ui.dropZone")}</div>
       </section>
       <section class="panel detail">${sel ? this.armorCardHTML(sel) : `<div class="card empty">${t("ar.pick")}</div>`}</section>`;
     fillArmorThumbs(this.el);

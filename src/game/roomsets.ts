@@ -128,8 +128,11 @@ class Build {
     const free = (["n", "s", "e", "w"] as const).filter((sd) => !this.doors.includes(sd));
     if (!free.length) return false;
     const sd = free[Math.floor(this.rng() * free.length)], alongX = sd === "n" || sd === "s", sg = sd === "n" || sd === "e" ? 1 : -1;
-    const side = alongX ? this.room.w : this.room.d, len = Math.min(side * 0.6, side - 2);
-    if (len < 5) return false;
+    const side = alongX ? this.room.w : this.room.d;
+    // (la escalera ocupa su propio tramo FUERA de la losa, dentro de la sala: se reserva ese largo)
+    const steps = Math.round(top / 0.4), sl = 0.8, extent = (steps - 1) * sl + 0.1;
+    const len = Math.min(side * 0.6, side - 1.6 - 2 * extent);
+    if (len < 4) return false;
     const off = (alongX ? this.room.d : this.room.w) / 2 - depth / 2 - 0.3;
     const c = this.room;
     const P = (along: number, out: number, la: number, lo: number, h: number, kind: RaidBox["kind"], y?: number): RaidBox =>
@@ -138,7 +141,10 @@ class Build {
     if (!this.add(deck)) return false;
     const edge = P(-len / 2 + 1.2, off, 1.8, depth, 1, "barrier", top);
     this.add(edge);
-    this.stairs(P(-len / 2 + 0.9, off, 1, 1, 1, "step").x, P(-len / 2 + 0.9, off, 1, 1, 1, "step").z, alongX ? 1 : sg * 0, alongX ? 0 : sg, top, 1.6);
+    // (escalera en el extremo de la losa, hacia fuera y ascendiendo hasta el borde de la losa)
+    const sx = alongX ? -len / 2 : 0, sz = alongX ? 0 : -len / 2;
+    this.stairs(P(-len / 2, off, 1, 1, 1, "step").x, P(-len / 2, off, 1, 1, 1, "step").z, alongX ? -1 : 0, alongX ? 0 : -1, top, 1.6);
+    void sx; void sz;
     // (barandilla del borde interior)
     this.decoBox(alongX ? len : 0.08, 0.9, alongX ? 0.08 : len, alongX ? c.cx : c.cx + sg * (off - depth / 2), top + 0.45, alongX ? c.cz + sg * (off - depth / 2) : c.cz, "accent");
     return true;
@@ -153,7 +159,8 @@ function trial(b: Build) {
   b.h = Math.max(7, b.room.h);
   b.big((k) => ({ x: cx, z: cz, w: R * 0.34 * k, d: R * 0.34 * k, h: 0.04, kind: "hazard" }));
   b.big((k) => ({ x: cx, z: cz, w: R * 0.22 * k, d: R * 0.22 * k, h: 3.4, kind: "block" }));
-  b.decoCyl(R * 0.11, 2.6, cx, 3.4 + 1.3, cz, "accent");
+  b.decoCyl(R * 0.11, 2.6, cx, 3.4 + 1.3, cz, "metal");
+  b.decoCyl(R * 0.13, 0.3, cx, 3.6, cz, "accent");
   b.decoTorus(R * 0.15, 0.12, cx, 4.6, cz, "accent", [Math.PI / 2, 0, 0]);
   // (cabina acristalada elevada sobre una esquina, con escalera y consola)
   const sx = Math.sign(b.rng() - 0.5) || 1, sz = Math.sign(b.rng() - 0.5) || 1;
@@ -243,7 +250,7 @@ function freight(b: Build) {
     if (box(b, x, z, 3.2, 2.4, 2.4, "block")) {
       const y = 2.4;
       if (b.add({ x: x, z: z + 2.5, w: 3.0, d: 2.2, h: 2.2, kind: "crate", y })) b.decoBox(2.8, 0.15, 2.0, x, y + 2.2, z + 2.5, "accent");
-      b.stairs(x + s * 0.5, z - 2.2, 0, -1, 2.4, 1.6);
+      b.stairs(x + s * 0.4, z - 1.2, 0, -1, 2.4, 1.6);
     }
   }
   // (bidones y barreras sueltas)
@@ -306,9 +313,9 @@ function mess(b: Build) {
   }
   // (literas: dos alturas y escalera corta; la de arriba es plataforma)
   const bx = cx - w * 0.32, bz = cz + d * 0.3;
-  if (b.add({ x: bx, z: bz, w: 2.4, d: 4.2, h: 0.4, kind: "deck", y: 1.6 })) {
+  if (b.add({ x: bx, z: bz, w: 2.4, d: 4.2, h: 0.4, kind: "deck", y: 1.2 })) {
     box(b, bx, bz, 2.2, 1.8, 1.2, "crate");
-    b.decoBox(2.2, 0.12, 3.8, bx, 1.68, bz, "warm");
+    b.decoBox(2.2, 0.12, 3.8, bx, 1.28, bz, "warm");
     b.stairs(bx + 1.6, bz + 1.4, -1, 0, 1.6, 1.4);
   }
   b.wallWork(3.3);

@@ -43,7 +43,8 @@ export const ACCESSORIES: AccessoryDef[] = [
   // Lanzadores bajo el cañón (93): módulos legendarios con munición propia. Van en la ranura Módulo (zona `light`)
   // y, al montarlos, ocupan también la de bajo el cañón (`device`, que queda bloqueada hasta quitarlos).
   { id: "acc:ubgl_granada", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_granada.glb", legendary: true, ubgl: { kind: "grenade", mag: 1, reserve: 6 } },
-  { id: "acc:ubgl_escopeta", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_escopeta.glb", legendary: true, ubgl: { kind: "shotgun", mag: 4, reserve: 16 } },
+  // La escopeta auxiliar solo carga 2 cartuchos (nota: «solo 2 de capacidad»); reserva proporcional (8).
+  { id: "acc:ubgl_escopeta", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_escopeta.glb", legendary: true, ubgl: { kind: "shotgun", mag: 2, reserve: 8 } },
   { id: "acc:ubgl_plasma", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_plasma.glb", legendary: true, ubgl: { kind: "plasma", mag: 3, reserve: 9 } },
   { id: "acc:reddot", kind: "optic", mods: { precision: 4 }, zoom: 1.25 },
   { id: "acc:holo", kind: "optic", mods: { precision: 5, alcance: 3 }, zoom: 1.35, for: ["rifle", "bullpup", "lmg", "smg", "shotgun", "sniper"] },

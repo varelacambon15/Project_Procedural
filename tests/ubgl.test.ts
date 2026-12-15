@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { ACCESSORIES, UBGL_TYPES, ubglDef } from "../src/weapons/accessories";
-import { attach, canMount, detach, mountedAcc, newAcc } from "../src/weapons/accbank";
-import { addUbglAmmo, fireUbgl, reloadUbgl, shotgunPelletDamage, UBGL_PELLETS, ubglEmpty, ubglOf, ubglState } from "../src/game/ubgl";
+import { attach, canMount, detach, deviceHost, mountedAcc, newAcc } from "../src/weapons/accbank";
+import { addUbglAmmo, fireUbgl, regenUbglReserve, reloadUbgl, shotgunPelletDamage, UBGL_PELLETS, UBGL_REGEN_SECONDS, ubglEmpty, ubglOf, ubglState } from "../src/game/ubgl";
 import { parseSave, SAVE_VERSION } from "../src/game/save";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
 
@@ -12,7 +12,7 @@ const many = (n: number) => Array.from({ length: n }, (_, s) => gen.generate(s *
 const ubglIds = ["acc:ubgl_granada", "acc:ubgl_escopeta", "acc:ubgl_plasma"];
 
 describe("lanzadores bajo el cañón (93)", () => {
-  it("son tres módulos legendarios con GLB, solo para armas largas", () => {
+  it("son tres módulos legendarios con GLB, solo para armas largas con hueco bajo el cañón", () => {
     for (const id of ubglIds) {
       const def = ACCESSORIES.find((a) => a.id === id)!;
       expect(def.kind).toBe("light");
@@ -23,10 +23,31 @@ describe("lanzadores bajo el cañón (93)", () => {
       expect(ubglDef(id)?.mag).toBeGreaterThan(0);
     }
     expect(ubglDef("acc:reddot")).toBeNull();
-    for (const w of many(300)) {
-      const long = (UBGL_TYPES as string[]).includes(w.type);
-      expect(canMount(gen, w, { kind: "light", id: "acc:ubgl_granada" }).ok).toBe(long);
+    let withSlot = 0, withoutSlot = 0;
+    for (const w of many(400)) {
+      const long = (UBGL_TYPES as string[]).includes(w.type), slot = deviceHost(gen, w);
+      const fit = canMount(gen, w, { kind: "light", id: "acc:ubgl_granada" });
+      expect(fit.ok).toBe(long && slot);
+      if (long && slot) withSlot++;
+      if (long && !slot) {
+        withoutSlot++;
+        expect(fit).toEqual({ ok: false, reason: "acc.noZone.device" });
+      }
     }
+    expect(withSlot).toBeGreaterThan(0);
+    expect(withoutSlot).toBeGreaterThan(0);
+  });
+
+  it("el lanzador de orbes vale también para armas no futuristas con hueco bajo el cañón", () => {
+    const ws = many(600);
+    const plain = ws.find((x) => x.era !== "scifi" && (x.modLevel ?? 0) === 0 && (UBGL_TYPES as string[]).includes(x.type) && deviceHost(gen, x));
+    expect(plain).toBeTruthy();
+    expect(canMount(gen, plain!, { kind: "light", id: "acc:ubgl_plasma" }).ok).toBe(true);
+    attach(gen, plain!, newAcc("light", "acc:ubgl_plasma"));
+    expect(ubglOf(plain!)?.id).toBe("acc:ubgl_plasma");
+    const noSlot = ws.find((x) => x.era !== "scifi" && (UBGL_TYPES as string[]).includes(x.type) && !deviceHost(gen, x));
+    expect(noSlot).toBeTruthy();
+    expect(canMount(gen, noSlot!, { kind: "light", id: "acc:ubgl_plasma" })).toEqual({ ok: false, reason: "acc.noZone.device" });
   });
 
   it("montarlo devuelve al banco la pieza de bajo el cañón y bloquea esa ranura hasta quitarlo", () => {
@@ -46,7 +67,7 @@ describe("lanzadores bajo el cañón (93)", () => {
   });
 
   it("munición: disparar gasta la carga, recargar pasa de la reserva y la caja repone el 25 %", () => {
-    const w = many(400).find((x) => x.type === "rifle")!;
+    const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
     attach(gen, w, newAcc("light", "acc:ubgl_granada"));
     const u = ubglOf(w)!;
     expect(u.def).toEqual({ kind: "grenade", mag: 1, reserve: 6 });
@@ -70,11 +91,33 @@ describe("lanzadores bajo el cañón (93)", () => {
     expect(UBGL_PELLETS).toBe(8);
     expect(shotgunPelletDamage(8)).toBeCloseTo(15 * 0.6, 5);
     expect(shotgunPelletDamage(18) / shotgunPelletDamage(8)).toBeCloseTo((15 * 1.6) / 15, 5);
-    // Escopeta auxiliar de 4 + 16
-    const w = many(400).find((x) => x.type === "rifle")!;
+    // Escopeta auxiliar de 2 + 8 (solo 2 de capacidad)
+    const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
     attach(gen, w, newAcc("light", "acc:ubgl_escopeta"));
-    expect(ubglState(w)).toEqual({ kind: "shotgun", loaded: 4, reserve: 16 });
+    expect(ubglState(w)).toEqual({ kind: "shotgun", loaded: 2, reserve: 8 });
     expect(addUbglAmmo(w)).toBe(0);
+  });
+
+  it("la reserva del lanzador se regenera sola, despacio", () => {
+    const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
+    attach(gen, w, newAcc("light", "acc:ubgl_granada"));
+    w.ubglAmmo = { kind: "grenade", loaded: 1, reserve: 2 };
+    // A mitad de intervalo no entra nada y el acumulador se conserva
+    let r = regenUbglReserve(w, UBGL_REGEN_SECONDS - 1, 0);
+    expect(r).toEqual({ added: 0, acc: UBGL_REGEN_SECONDS - 1 });
+    expect(ubglState(w)!.reserve).toBe(2);
+    // Un segundo más: +1 en la reserva
+    r = regenUbglReserve(w, 1, r.acc);
+    expect(r.added).toBe(1);
+    expect(ubglState(w)!.reserve).toBe(3);
+    // Mucho tiempo: se llena hasta el máximo y no pasa
+    r = regenUbglReserve(w, UBGL_REGEN_SECONDS * 100, r.acc);
+    expect(ubglState(w)!.reserve).toBe(6);
+    expect(r.acc).toBe(0);
+    expect(regenUbglReserve(w, UBGL_REGEN_SECONDS, r.acc)).toEqual({ added: 0, acc: 0 });
+    // Sin lanzador no hay nada que regenerar
+    const bare = many(400).find((x) => x.type === "rifle")!;
+    expect(regenUbglReserve(bare, UBGL_REGEN_SECONDS, 0)).toEqual({ added: 0, acc: 0 });
   });
 
   it("el estado de munición se sanea y sobrevive al guardado con el arma", () => {

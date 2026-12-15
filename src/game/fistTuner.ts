@@ -22,10 +22,18 @@ const PARAMS = [
   ["turn", "Pulgar: girar", 0.1, false],
   ["th0", "Pulgar: doblar base", 0.1, false],
   ["th2", "Pulgar: doblar punta", 0.1, false],
+  ["scale", "Mano: tamaño", 0.05, false],
+  ["knu", "Dedos: cerrar nudillo", 0.08, false],
+  ["mid", "Dedos: cerrar falange media", 0.08, false],
+  ["tip", "Dedos: cerrar punta", 0.08, false],
 ] as const;
 type Key = (typeof PARAMS)[number][0];
 type Deltas = { R: Partial<Record<Key, number>>; L: Partial<Record<Key, number>> };
-const STORE = "pp-punos-ajuste";
+const STORE = "pp-punos-ajuste-2";
+/** Guardia elegida por el usuario en el juego (14/12) más lo que pidió encima: dedos y pulgar apretados y puño grueso. */
+const BAKE: Record<string, number> = { pitch: 0.65, yaw: -0.42, roll: -1.33, y: 0.024, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
+/** Pulgar cruzado sobre los dedos con la base cerrada (14/12, medido sobre los huesos). */
+const THUMB_BASE = { R: [0.2058, -0.1306, 0.2834, 0.9275], L: [0.2058, 0.1306, -0.2834, 0.9275] } as const;
 const HANDS = ["las dos", "derecha", "izquierda"] as const;
 
 let d: Deltas = { R: {}, L: {} };
@@ -85,7 +93,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 /** Aplica la guardia ajustada sobre la pose del puño; `ext` (0..1) la lleva al golpe directo y la devuelve. */
 export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false): HandPose {
   const s = side > 0 ? "R" : "L", b = BASE[s], t = d[s];
-  const get = (k: Key) => (t[k] ?? 0) * (side < 0 && PARAMS.find((x) => x[0] === k)![3] ? -1 : 1);
+  const x = (k: string) => (BAKE[k] ?? 0) + ((t as Record<string, number>)[k] ?? 0);
+  const get = (k: Key) => x(k) * (side < 0 && PARAMS.find((p) => p[0] === k)![3] ? -1 : 1);
   const offset = new THREE.Vector3(b.pos[0] - b.rest[0] + get("x"), b.pos[1] - b.rest[1] + get("y"), b.pos[2] - b.rest[2] + get("z"));
   const rv = new THREE.Vector3(b.rv[0], b.rv[1], b.rv[2]), a = rv.length();
   const rest = handBasis(new THREE.Vector3(-side * 0.38, 0.75, -0.54), new THREE.Vector3(side * 0.55, 0.45, 0.7));
@@ -103,6 +112,7 @@ export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false):
     const eje = new THREE.Vector3(side * -0.45, 0.33, -0.83).normalize(); /* brazo y puno en la misma diagonal (muneca recta) */ const hit = handBasis(eje, new THREE.Vector3(side * 0.35, 0.93, 0.1));
     orient = guard.clone().slerp(hit, ext); fore = eje;
   }
-  const curl = { ...p.curl, thumbPhal: [(b.th[0] + get("th0")) * side, b.th[1], b.th[2] + get("th2"), 0] as [number, number, number, number] };
-  return { ...p, pos, orient, foreDir: fore, foreMix: Math.min(1, ext * 1.3), curl, thumbSwing: b.swing + get("swing"), thumbTurn: b.turn + get("turn"), open: b.open, handScale: 1 };
+  const phal = p.curl.phal?.map((f) => (f ? [(f[0] ?? 0) + x("knu"), (f[1] ?? 0) + x("mid"), (f[2] ?? 0) + x("tip")] : f)) as typeof p.curl.phal;
+  const curl = { ...p.curl, phal, thumbBase: THUMB_BASE[s], thumbPhal: [get("th0") * side, 0.17 + x("th1"), 0.3 + get("th2"), 0] as [number, number, number, number] };
+  return { ...p, pos, orient, foreDir: fore, foreMix: Math.min(1, ext * 1.3), curl, thumbSwing: get("swing"), thumbTurn: get("turn"), open: b.open, handScale: x("scale") };
 }

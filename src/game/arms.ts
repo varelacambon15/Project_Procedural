@@ -42,6 +42,8 @@ export interface Curl {
   fingers: [number, number, number, number]; thumb: number;
   phal?: (number[] | undefined)[];
   thumbPhal?: number[];
+  /** Giro completo de la base del pulgar sobre su reposo (x, y, z, w); con el, thumbPhal[0] solo suma oposicion. */
+  thumbBase?: readonly [number, number, number, number];
 }
 export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Codo abierto hacia fuera, 0..1 (recarga de pistola: el antebrazo no tapa el brocal). */ open?: number; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean; /** Pendiente mínima del antebrazo derecho anclado (codo bajo la muñeca); sin él, `ELBOW_DROP`. Pistolas y revólveres la llevan baja: el brazo se eleva y la muñeca no se tuerce de lado (notas 04/12). */ elbowDrop?: number; /** Dirección pedida del antebrazo (codo→muñeca, cámara) y su peso 0..1: el golpe de puños lo estira en diagonal desde su esquina. */ foreDir?: THREE.Vector3; foreMix?: number }
 export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3; /** Factor de apuntado 0..1 (1 = ADS cerrado): los brazos v2 bajan y abren el hombro y sacan el codo hacia abajo. */ ads?: number }
@@ -778,6 +780,8 @@ export class Arms {
   get rightHand() { return this.right.hand; }
   /** Mano izquierda (ajuste del cierre de la mano de apoyo a lo que agarra). */
   get leftHand() { return this.left.hand; }
+  /** Copia del eje del antebrazo resuelto (solo brazos v2). */
+  foreAxis(side: 1 | -1): THREE.Vector3 | null { const a = side > 0 ? this.right : this.left; return "foreAxis" in a ? a.foreAxis.clone() : null; }
 }
 
 // ============================ V2 (encargo 67): brazos con esqueleto + IK real ============================
@@ -1015,9 +1019,9 @@ export class HandV2 {
     if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(lim(ang[3], [-0.35, 0.35]))).multiply(qx(lim(ang[0], FLEX_DEDO[0]))); // (91e: abre o cierra el dedo en el plano de la palma)
   }
   /** Pulgar: oposición (Z local; en la izquierda el giro se invierte) y flexión de las falanges (X local). */
-  private poseThumb(c: number, turn: number, swing: number, phal?: number[]) {
+  private poseThumb(c: number, turn: number, swing: number, phal?: number[], base?: readonly [number, number, number, number]) {
     const opp = phal ? phal[0] : (c * 1.15 + turn * 0.8) * this.side;
-    this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!).multiply(qz(lim(opp, [-1.1, 1.1])));
+    this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!); if (base) this.thumb[0].quaternion.multiply(new THREE.Quaternion(...base)); this.thumb[0].quaternion.multiply(qz(lim(opp, [-1.1, 1.1])));
     if (phal?.[3]) this.thumb[0].quaternion.multiply(qx(phal[3])); // (91e: separación de la palma, para rodear por fuera)
     this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx(lim((phal?.[1] ?? c * 0.85) + swing * 0.45, [-0.25, 0.95])));
     this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(lim(phal?.[2] ?? c * 0.5, [-0.2, 1.05])));
@@ -1038,7 +1042,7 @@ export class HandV2 {
       const tgt = p.curl.thumbPhal?.[j] ?? (j === 3 ? 0 : undefined);
       if (tgt !== undefined) this.curThumbPhal[j] += (tgt - this.curThumbPhal[j]) * k;
     }
-    this.poseThumb(this.cur.thumb, p.thumbTurn ?? 0, p.thumbSwing ?? 0, p.curl.thumbPhal ? this.curThumbPhal : undefined);
+    this.poseThumb(this.cur.thumb, p.thumbTurn ?? 0, p.thumbSwing ?? 0, p.curl.thumbPhal ? this.curThumbPhal : undefined, p.curl.thumbBase);
   }
   /** Sondas de las falanges media y distal de un dedo (aproximadas con las cabezas de los huesos: sin geometría). */
   private probes(ch: THREE.Bone[]) {
@@ -1287,6 +1291,8 @@ class ArmV2 {
     this.hand = new HandV2(this.scene, this.b, side);
   }
   dispose() { this.scene.parent?.remove(this.scene); }
+  /** Eje del antebrazo (codo -> muneca) del ultimo fotograma resuelto. */
+  readonly foreAxis = new THREE.Vector3();
   set(shoulder: THREE.Vector3, p: HandPose, pole: THREE.Vector3, dt: number, ads = 0) {
     const k = this.first ? 1 : Math.min(1, dt * 16);
     const kw = this.first ? 1 : Math.min(1, dt * 12);
@@ -1322,6 +1328,7 @@ class ArmV2 {
     else s = blendArmV2(
       solveArmV2(shoulder, this.side, { ...pose, anchored: false }, pole, ads, this.handRestQ),
       solveArmV2Anchored(shoulder, this.side, pose, pole, ads, this.handRestQ), this.anchorBlend);
+    this.foreAxis.copy(s.wrist).sub(s.elbow).normalize();
     // Muñeca dentro de sus límites; el giro de la mano sobre el eje del antebrazo se reparte 50/50 con `fore_twist`
     const half = new THREE.Quaternion().setFromAxisAngle(Y, s.ang.twist / 2);
     const twistWorld = s.W_f.clone().multiply(this.twistRestQ).multiply(half);

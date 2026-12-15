@@ -199,6 +199,19 @@ export class ShopScreen {
     return `<div class="sell"><h2>${t("shop.sell")}</h2>${rows || `<p class="hint-sel">${t("shop.nothingToSell")}</p>`}</div>`;
   }
   private source(tier: string) { if (tier === "sell") return t("shop.sold"); return tier.startsWith("crate:") ? t(`shop.crate.${tier.slice(6)}`) : tier.startsWith("shop:") ? t("shop.showcase") : t("shop.tier", { n: SHOP.tiers.findIndex((x) => x.id === tier) + 1 }); }
+  /**
+   * Redibujar tras vender sin desorganizar el menú: conserva el desplazamiento de la lista y de la ficha, y deja el
+   * foco en la fila que ocupa el hueco de la vendida (o en la última si era la del final).
+   */
+  private renderAfterSell(selector: string) {
+    const tiers = $("shop-tiers"), detail = $("shop-detail"), sy = tiers.scrollTop, dy = detail.scrollTop;
+    const row = this.el.querySelector<HTMLElement>(`[${selector}]`);
+    const rows = [...this.el.querySelectorAll<HTMLElement>(".sell-row")], idx = row ? rows.indexOf(row) : -1;
+    this.render();
+    tiers.scrollTop = sy; detail.scrollTop = dy;
+    const now = this.el.querySelectorAll<HTMLElement>(".sell-row");
+    if (idx >= 0 && now.length) now[Math.min(idx, now.length - 1)].querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  }
 
   private click(e: Event) {
     const target = e.target as HTMLElement;
@@ -216,7 +229,7 @@ export class ShopScreen {
       const g = this.inv.grenades[k], price = nadeSellPrice(g);
       this.inv.grenades.splice(k, 1); if (this.inv.grenadeActive === k) this.inv.grenadeActive = -1; else if (this.inv.grenadeActive > k) this.inv.grenadeActive--;
       this.inv.credits += price; record(this.state(), { tier: "sell", rarity: g.rarity, name: t(`gr.${g.kind}`), price: -price, at: Date.now() });
-      this.hooks.toast(t("shop.soldMsg", { c: price })); this.render(); return;
+      this.hooks.toast(t("shop.soldMsg", { c: price })); this.renderAfterSell(`data-sellnade="${g.uid}"`); return;
     }
     const sellArmor = target.closest<HTMLElement>("[data-sellarmor]");
     if (sellArmor) {
@@ -225,7 +238,7 @@ export class ShopScreen {
       if (this.inv.worn[a.slot] === a.uid) this.inv.worn[a.slot] = null;
       this.inv.armors.splice(this.inv.armors.indexOf(a), 1); this.inv.credits += price;
       record(this.state(), { tier: "sell", rarity: a.rarity, name: t(`ar.name.${a.slot}.${a.variant}`), price: -price, at: Date.now() });
-      this.hooks.armorChanged?.(); this.hooks.toast(t("shop.soldMsg", { c: price })); this.render(); return;
+      this.hooks.armorChanged?.(); this.hooks.toast(t("shop.soldMsg", { c: price })); this.renderAfterSell(`data-sellarmor="${a.uid}"`); return;
     }
     const armorBtn = target.closest<HTMLElement>("[data-buyarmor]");
     if (armorBtn) {
@@ -254,7 +267,7 @@ export class ShopScreen {
       const g = this.inv.gadgets[k], price = Math.round(GADGET_RARITY[g.rarity].price / 3);
       this.inv.gadgets.splice(k, 1); if (this.inv.gadgetActive === k) this.inv.gadgetActive = -1; else if (this.inv.gadgetActive > k) this.inv.gadgetActive--;
       this.inv.credits += price; record(this.state(), { tier: "sell", rarity: g.rarity, name: t(`gd.${g.kind}`), price: -price, at: Date.now() });
-      this.hooks.toast(t("shop.soldMsg", { c: price })); this.render(); return;
+      this.hooks.toast(t("shop.soldMsg", { c: price })); this.renderAfterSell(`data-sellgadget="${g.uid}"`); return;
     }
     const nadeBtn = target.closest<HTMLElement>("[data-buynade]");
     if (nadeBtn) {
@@ -275,7 +288,7 @@ export class ShopScreen {
       this.inv.credits += price; this.inv.remove(w);
       record(this.state(), { tier: "sell", rarity: it.spec.rarity.id, name: it.spec.customName || it.spec.name, price: -price, at: Date.now() });
       this.hooks.toast(t("shop.soldMsg", { c: price }));
-      this.hooks.sold(it); this.render(); return;
+      this.hooks.sold(it); this.renderAfterSell(`data-sell="${it.uid}"`); return;
     }
     const slotBtn = target.closest<HTMLElement>("[data-buyslot]");
     if (slotBtn) {
@@ -376,11 +389,17 @@ export class ShopScreen {
     el.style.setProperty("--c", r.done ? c : k > 0.75 ? c : cycle);
     el.classList.toggle("open", r.done);
     el.innerHTML = r.done
-      ? `<div class="capsule open"><i></i></div><div class="result">${weaponCard(r.spec, this.inv.current?.spec ?? null, t("shop.got"), { wide: true })}
+      ? `<div class="capsule open"><i></i></div><div class="result"><div class="revealimg"><img data-reveal-thumb alt=""></div>${weaponCard(r.spec, this.inv.current?.spec ?? null, t("shop.got"), { wide: true })}
           <p class="note">${t(`shop.where.${r.where}`)}</p>
           <div class="actions">${r.where !== "tray" ? `<button type="button" class="btn" data-act="equip">${t("shop.equipNow")}</button>` : ""}<button type="button" class="btn ghost" data-act="ok">${t("ui.continue")}</button></div></div>`
       : `<div class="capsule" style="--k:${k.toFixed(3)}"><i></i><span>${t("shop.sealed")}</span></div><p class="skip">${t("shop.skipHint")}</p>`;
-    if (r.done) el.querySelector<HTMLElement>("[data-act]")?.focus({ preventScroll: true });
+    if (r.done) {
+      // (la cápsula abierta enseña el icono del arma que ha salido)
+      const img = el.querySelector<HTMLImageElement>("img[data-reveal-thumb]");
+      if (img) void this.thumbs.get({ uid: -(Math.abs(r.spec.seed) % 1e9) - 1, spec: r.spec, ammo: 0 } as Item)
+        .then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
+      el.querySelector<HTMLElement>("[data-act]")?.focus({ preventScroll: true });
+    }
   }
 }
 export const SHOWCASE_SIZE = SHOWCASE.slots.length;
