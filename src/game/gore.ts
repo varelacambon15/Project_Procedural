@@ -80,6 +80,12 @@ export class Gore {
     this.scene.attach(obj);
     const mats: THREE.Material[] = [];
     obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const x of ([] as THREE.Material[]).concat(m.material)) mats.push(x); });
+    if (settings.goreReduced) {
+      // Violencia reducida: la pieza no vuela ni tiene física; queda donde está y se desvanece en ~0,5 s.
+      for (const m of mats) (m as THREE.MeshBasicMaterial).transparent = true;
+      this.chunks.push({ obj, pivot: null, body: null, v: new THREE.Vector3(), w: new THREE.Vector3(), floor, t: 0.5, mats });
+      return;
+    }
     const ph = this.getPhys();
     let pivot: THREE.Object3D | null = null, body: Body | null = null;
     if (ph) {
@@ -105,6 +111,7 @@ export class Gore {
 
   /** Muñón: gotea píxeles (cian y del color de la pieza, o chispas en los robots) desde `anchor` durante `sec`. */
   stump(anchor: THREE.Object3D, color: THREE.ColorRepresentation, sec = 3, mech = false) {
+    if (settings.goreReduced) { anchor.removeFromParent(); return; } // reducida: sin goteo, se quita el ancla
     if (this.stumps.length > 16) this.stumps.shift()!.anchor.removeFromParent();
     this.stumps.push({ anchor, t: sec, color: new THREE.Color(color), acc: 0, mech });
   }
@@ -116,8 +123,10 @@ export class Gore {
     this.follows.push({ obj, local, world, t: sec });
   }
 
-  /** Estallido de píxeles en `p` (color de la pieza, cian de datos y oscuros), o chatarra y chispas en los robots. */
+  /** Estallido de píxeles en `p` (color de la pieza, cian de datos y oscuros), o chatarra y chispas en los robots.
+   *  En «violencia reducida» no suelta restos (las piezas se desvanecen por otro camino). */
   burst(p: THREE.Vector3, color: THREE.ColorRepresentation, n: number, floor: number, mech = false, power = 1) {
+    if (settings.goreReduced) return;
     const col = new THREE.Color(color);
     for (let i = 0; i < Math.round(n * 0.3); i++) {
       this.bit(p, new THREE.Vector3((Math.random() - 0.5) * 7, (Math.random() - 0.2) * 6, (Math.random() - 0.5) * 7).multiplyScalar(power),
@@ -132,6 +141,44 @@ export class Gore {
         shape: mech && big ? [3, 0.5, 2] : undefined,
       });
     }
+  }
+
+  /** Salpicadura en abanico (corte o estallido): trozos bajos que vuelan y manchan al caer. `n` ya presupuestado. */
+  spray(p: THREE.Vector3, dir: THREE.Vector3, n: number, color: THREE.ColorRepresentation, floor: number, power = 1) {
+    if (n <= 0 || settings.goreReduced) return;
+    const c = new THREE.Color(color), d = dir.clone().normalize();
+    for (let i = 0; i < n; i++) {
+      const v = d.clone().multiplyScalar((1 + Math.random() * 2) * power).add(new THREE.Vector3((Math.random() - 0.5) * 1.7, Math.random() * 2.4, (Math.random() - 0.5) * 1.7));
+      this.bit(p, v, Math.random() < 0.7 ? c.getHex() : 0x6e1417, { g: true, floor, life: 0.6 + Math.random() * 0.5, size: 1.1 + Math.random() * 0.8, spin: Math.random() < 0.3 ? 6 : 0, stain: Math.random() < 0.6 });
+    }
+  }
+  /** Humo breve y tenue que sube y se apaga (sin glow: no destella). `n` partículas oscuras. */
+  smoke(p: THREE.Vector3, n: number, floor: number) {
+    if (n <= 0) return;
+    for (let i = 0; i < n; i++) {
+      const g0 = 0.24 + Math.random() * 0.14;
+      this.bit(p, new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.9, (Math.random() - 0.5) * 0.6), new THREE.Color().setRGB(g0, g0, g0).getHex(), { g: false, floor, life: 0.5 + Math.random() * 0.6, size: 3 + Math.random() * 2.5, shape: [1.6, 1.6, 1.6] });
+    }
+  }
+  /**
+   * Estallido de CABEZA (disparo muy fuerte): fragmentos sólidos hacia fuera + unos pocos brillos + salpicadura
+   * hacia arriba + humo breve. `budget` es el tope duro de partículas (viene de `deathBitCount`). Sin luces nuevas.
+   */
+  headBurst(p: THREE.Vector3, color: THREE.ColorRepresentation, floor: number, mech: boolean, budget: number) {
+    if (budget <= 0) return;
+    if (settings.goreReduced) { this.smoke(p, 4, floor); return; } // reducida: solo humo, sin restos
+    const solid = Math.round(budget * 0.5), sp = Math.round(budget * 0.32), sm = Math.max(2, budget - solid - sp);
+    const col = new THREE.Color(color);
+    for (let i = 0; i < solid; i++) {
+      const big = Math.random() < 0.4;
+      const c = mech ? [0x5a5f66, 0x8a8f96, 0x2c3036, col.getHex()][i % 4] : (Math.random() < 0.55 ? col.getHex() : Math.random() < 0.5 ? 0x6e1417 : 0xf0e6d8);
+      this.bit(p, new THREE.Vector3((Math.random() - 0.5) * 6, 1.5 + Math.random() * 5, (Math.random() - 0.5) * 6), c, { g: true, floor, life: 1.4 + Math.random() * 1.6, size: big ? 2.4 : 1.3, spin: big ? 8 : 0, stain: !mech && Math.random() < 0.6, shape: mech && big ? [3, 0.5, 2] : undefined });
+    }
+    // (pocos brillos para dar golpe sin cegar: chispas en robot, destello tenue en biológico)
+    const glow = Math.round(budget * 0.12);
+    for (let i = 0; i < glow; i++) this.bit(p, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 4, (Math.random() - 0.5) * 5), mech ? (Math.random() < 0.5 ? 0xffb050 : 0xfff0c0) : 0xbff8ff, { glow: true, g: mech, floor, life: 0.25 + Math.random() * 0.25, size: 2 });
+    this.spray(p, new THREE.Vector3((Math.random() - 0.5) * 0.5, 1, (Math.random() - 0.5) * 0.5), sp, col.getHex(), floor, 1.5);
+    this.smoke(p, sm, floor);
   }
 
   update(dt: number) {
@@ -149,7 +196,7 @@ export class Gore {
           b.v.y -= 9.8 * dt;
           if (b.p.y < b.floor + 0.012) {
             b.p.y = b.floor + 0.012; b.v.y *= -0.3; b.v.x *= 0.6; b.v.z *= 0.6; b.spin *= 0.6;
-            if (!b.landed) { b.landed = true; if (b.stain) this.stain(b.p.x, b.floor, b.p.z, b.color); }
+            if (!b.landed) { b.landed = true; if (b.stain && !settings.goreReduced) this.stain(b.p.x, b.floor, b.p.z, b.color); }
           }
         } else b.v.multiplyScalar(Math.max(0, 1 - 2 * dt));
         if (b.spin) { b.rot.x += b.spin * dt; b.rot.y += b.spin * 0.7 * dt; }
