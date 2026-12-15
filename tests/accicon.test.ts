@@ -25,6 +25,7 @@ describe("siluetas de accesorios", () => {
   it("los módulos internos y los ids desconocidos no tienen silueta", () => {
     for (const m of MODULES) expect(hasAccIcon(m.id)).toBe(false);
     expect(hasAccIcon("no-existe")).toBe(false);
+    expect(hasAccIcon("k-att-flashlight-east")).toBe(false); // (pieza del kit: su malla propia no se dibuja aún)
   });
 
   it("todas las piezas del catálogo con ranura física saben si tienen icono sin lanzar", () => {

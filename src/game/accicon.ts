@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { flatIcon } from "./iconstudio";
 import { accessory, buildMuzzle, buildOptic } from "../weapons/accessories";
-import { buildLight, isLight } from "../weapons/lights";
+import { buildLight, PROC_LIGHTS } from "../weapons/lights";
 
 /** Color de la silueta: acero claro, como el resto de iconos neutros de la interfaz. */
 export const ACC_ICON_COLOR = "#9fd3ea";
@@ -15,9 +15,11 @@ let baseUrl = "./weapons/";
 /** Carpeta de los GLB de accesorios (`misc/acc/<glb>`), relativa a los modelos de armas. */
 export function setAccIconBase(url: string) { baseUrl = url; }
 
+const isProcLight = (id: string) => PROC_LIGHTS.some((p) => p.id === id);
+
 /** ¿Esta pieza tiene modelo 3D del que sacar la silueta? (los módulos internos no). */
 export function hasAccIcon(id: string): boolean {
-  if (isLight(id)) return true;
+  if (isProcLight(id)) return true;
   const def = accessory(id);
   if (!def) return false;
   if (def.glb) return true;
@@ -29,7 +31,7 @@ const cache = new Map<string, Promise<string>>();
 
 /** Modelo de la pieza por código (óptica, boca o luz propia), con medidas típicas de arma larga. */
 function codeModel(id: string): THREE.Object3D | null {
-  if (isLight(id)) return buildLight(id);
+  if (isProcLight(id)) return buildLight(id);
   const def = accessory(id); if (!def) return null;
   if (def.kind === "optic") return buildOptic(def.id, 0.2, 0.8).group;
   if (def.kind === "muzzle") return buildMuzzle(def.id, 0.03, 0.8).group;
@@ -51,7 +53,7 @@ async function model(defId: string, glb?: string): Promise<THREE.Object3D | null
 export function accIcon(id: string): Promise<string> {
   if (!cache.has(id)) {
     const def = accessory(id);
-    const p = (!def && !isLight(id) ? Promise.resolve(null) : model(def?.id ?? id, def?.glb))
+    const p = (!def && !isProcLight(id) ? Promise.resolve(null) : model(def?.id ?? id, def?.glb))
       .then((obj) => (obj ? flatIcon(obj, ACC_ICON_COLOR, { yaw: -0.7, pitch: 0.2 }) : ""))
       .catch(() => "");
     cache.set(id, p);
