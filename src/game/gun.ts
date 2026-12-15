@@ -274,6 +274,14 @@ export class Gun {
     root.visible = false; root.renderOrder = 12; this.camera.add(root);
     this.injectProp = { root, plunger, liquid }; return this.injectProp;
   }
+  /** La granada que se ve en la mano al lanzar = la equipada (antes era siempre la verde genérica y no coincidía con la lanzada). */
+  setNadeLook(key: string, make: () => THREE.Object3D) {
+    if (this.nadeKey === key) return;
+    const root = this.ensureNadeProp();
+    for (const c of [...root.children]) { root.remove(c); c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } }); }
+    root.add(make()); this.nadeKey = key;
+  }
+  private nadeKey = "";
   /** Granada del gesto de lanzar (cuerpo, banda y anilla). */
   private ensureNadeProp() {
     if (this.nadeProp) return this.nadeProp;

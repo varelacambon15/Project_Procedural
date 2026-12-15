@@ -648,7 +648,14 @@ async function boot() {
     el.title = t(`gd.${g.kind}`);
     el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${hookCd > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
-  const syncNade = () => { if (pouch.g !== inv.grenade) { const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges; } };
+  const syncNade = () => {
+    if (pouch.g !== inv.grenade) {
+      const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges;
+      // La mano muestra la granada equipada (no una genérica): se prepara al equiparla, antes de lanzar
+      const e = inv.grenade;
+      if (e) void (e.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => gun.setNadeLook(`${e.kind}/${e.rarity}`, () => grenadeObject(m, e.kind, e.rarity, 0.1)));
+    }
+  };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
     el.style.color = GRENADE_RARITY[g.rarity].color;
