@@ -1,0 +1,4627 @@
+{
+ "seed": 777001,
+ "quality": "medium",
+ "steps": 40,
+ "targets": [
+  {
+   "d": 6.1,
+   "w": 4.4,
+   "h": 3.2,
+   "d2": 4.4,
+   "x": 700,
+   "y": 1.6,
+   "z": -6.1,
+   "mat": "MeshStandardMaterial"
+  },
+  {
+   "d": 6.26,
+   "w": 2.8,
+   "h": 3.2,
+   "d2": 2.8,
+   "x": 701.4,
+   "y": 1.6,
+   "z": -6.1,
+   "mat": "MeshStandardMaterial"
+  },
+  {
+   "d": 10.05,
+   "w": 3.807,
+   "h": 5,
+   "d2": 5.022,
+   "x": 693.9,
+   "y": 2.5,
+   "z": -7.99,
+   "mat": "MeshStandardMaterial"
+  },
+  {
+   "d": 10.05,
+   "w": 3.807,
+   "h": 5,
+   "d2": 5.022,
+   "x": 693.9,
+   "y": 2.5,
+   "z": 7.99,
+   "mat": "MeshStandardMaterial"
+  },
+  {
+   "d": 10.05,
+   "w": 3.807,
+   "h": 5,
+   "d2": 5.022,
+   "x": 706.1,
+   "y": 2.5,
+   "z": -7.99,
+   "mat": "MeshStandardMaterial"
+  }
+ ],
+ "spawn": {
+  "x": 700,
+  "y": 0,
+  "z": 0,
+  "yaw": -3.142
+ },
+ "boxes": {
+  "total": 2567,
+  "tris": 29344,
+  "buckets": {
+   "small": {
+    "n": 1016,
+    "tris": 12192
+   },
+   "mid": {
+    "n": 329,
+    "tris": 3948
+   },
+   "big": {
+    "n": 1076,
+    "tris": 12912
+   },
+   "other": {
+    "n": 146,
+    "tris": 292
+   }
+  },
+  "beveled": {
+   "n": 0,
+   "tris": 0,
+   "extra": 0,
+   "noMerge": 0
+  },
+  "cand": {
+   "mn0.55_mx4.5": {
+    "n": 56,
+    "extraProy": 5376
+   },
+   "mn0.55_mx6.5": {
+    "n": 92,
+    "extraProy": 8832
+   },
+   "mn0.5_mx6.5": {
+    "n": 112,
+    "extraProy": 10752
+   },
+   "mn0.7_mx6.5": {
+    "n": 90,
+    "extraProy": 8640
+   },
+   "mn0.55_mx8": {
+    "n": 123,
+    "extraProy": 11808
+   }
+  }
+ },
+ "diag": {
+  "len": 374357,
+  "rbox": false,
+  "propBevel": false
+ },
+ "live": {
+  "raidMeshes": 604,
+  "raidHidden": 0,
+  "raidTris": 70096,
+  "sceneExtraMeshes": 311,
+  "sceneExtraTris": 55244
+ },
+ "frame": {
+  "calls": 471,
+  "tris": 66466
+ },
+ "tex": {
+  "cap": 16,
+  "raid": [
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   }
+  ],
+  "scene": [
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x24"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x4"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "Nearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 1,
+    "size": "160x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "Nearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 1,
+    "size": "256x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "4x128"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x104"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "80x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "80x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x40"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x72"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x40"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "104x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "80x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "104x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x72"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x34"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x72"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x64"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "8x8"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "48x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "48x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "48x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "48x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "48x24"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "48x24"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x32"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x32"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x32"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x32"
+   },
+   {
+    "mat": "MeshLambertMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x16"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "4x4"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x16"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "Nearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 1,
+    "size": "64x128"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x4"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x4"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "16x8"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x128"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x40"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x37"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x128"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x128"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x128"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x17"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x17"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "1024x512"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x80"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x80"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x80"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x80"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x32"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x256"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x72"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x34"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x39"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x111"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x96"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "128x26"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "256x256"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x20"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "goma",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "amarillo",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "negro",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_ox",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "hormigon2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "hormigon",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_ox",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "amarillo",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "negro",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_ox",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "amarillo",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "negro",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "goma",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "hormigon2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "hormigon",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_ox",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "hormigon2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_osc",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "hormigon",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "amarillo",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "negro",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "goma",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "amarillo",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "negro",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_ox",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "negro",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_ox",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "amarillo",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint2",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "acero_pint",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "marfil",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x300"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x84"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "256x171"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "512x87"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "256x96"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "256x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "32x32"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshBasicMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Linear",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "NearestMipmapNearest",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   },
+   {
+    "mat": "MeshStandardMaterial",
+    "min": "LinearMipmapLinear",
+    "mag": "Nearest",
+    "mip": true,
+    "aniso": 4,
+    "size": "64x64"
+   }
+  ],
+  "raidTally": {
+   "LinearMipmapLinear|mip:true|aniso:4": 103,
+   "NearestMipmapNearest|mip:true|aniso:4": 64
+  },
+  "sceneTally": {
+   "NearestMipmapNearest|mip:true|aniso:4": 177,
+   "Nearest|mip:true|aniso:1": 3,
+   "LinearMipmapLinear|mip:true|aniso:4": 210
+  },
+  "raidUntuned": [],
+  "raidNoMip": []
+ },
+ "shot": "docs/capturas/detalle/antes2_spawn.png",
+ "aim": {
+  "dist": 6.1,
+  "size": [
+   4.4,
+   3.2,
+   4.4
+  ],
+  "at": [
+   700,
+   1.6,
+   -6.1
+  ],
+  "mat": "MeshStandardMaterial",
+  "yaw": 0,
+  "pitch": 0.241,
+  "pos": [
+   700,
+   0,
+   0
+  ],
+  "calls": 60
+ },
+ "shot2": "docs/capturas/detalle/antes2_cerca.png"
+}

@@ -1,0 +1,92 @@
+DETALLE DEL NIVEL FPS - CHAFLAN EN CAJAS ESTATICAS (15/12)
+===========================================================
+
+Encargo: mas detalle visual en las piezas protagonista (props, marcos, cajas, coberturas)
+sin romper la fusion estatica ni el presupuesto, y auditar el filtrado de texturas.
+
+CAMBIO
+------
+src/game/raid.ts (unico fichero de juego tocado):
+  - propBevel(w,h,d): radio del chaflan, 0 si la pieza no es candidata.
+      Candidata = la caja lleva colision (collide) y min(w,h,d) >= 0,55 m y max(w,h,d) <= 6,5 m.
+      Radio = min(0,06, min*0,1)  ->  pieza mediana 6 cm, pieza pequena 10 % de su lado minimo.
+  - box(): si propBevel > 0 construye RoundedBoxGeometry(w,h,d, 1 segmento, radio) en lugar de
+    BoxGeometry, y lo pasa por mergeVertices para que siga indexado.
+  - No se toca ninguna geometria de colision: las cajas de Box3 salen del propio mesh y
+    RoundedBox mantiene el AABB exterior exacto, asi que navegacion y balas son identicas.
+  - Muros, losas, lamas, tubos y molduras (con un lado fino) siguen siendo caja plana: son
+    demasiadas para el presupuesto y el bisel no se veria.
+  - Los kits de los 10 temas usan el mismo box() compartido, asi que heredan el chaflan sin
+    tocar theme* / kit.ts / dummies.ts / arms.ts.
+
+MEDICION (arnes tools/capture/detalle.mjs, mismo seed 777001, 6 salas, dificultad 0,
+calidad media, 1920x1080, Chromium SwiftShader, sin mobs; misma camara en antes y despues)
+---------------------------------------------------------------------------------------------
+                        ANTES        DESPUES     DELTA
+cajas chaflanadas       0            92          +92
+triangulos incursion    70.096       78.928      +8.832   (+12,6 %)
+triangulos del fotograma 66.466      75.298      +8.832   (+13,3 %)
+draw calls fotograma    471          471         0        (presupuesto: 0 extra)
+meshes de la incursion  604          604         0
+chaflanados sin fusion  -            0           (mergeVertices hace su trabajo)
+
+Presupuesto +15 % de triangulos estaticos = techo 80.610 -> cabrian hasta ~109 cajas.
+Proyeccion de umbrales (campo boxes.cand de los JSON): mn0,55/mx4,5 = 56 (+5.376);
+mn0,55/mx6,5 = 92 (+8.832, elegido); mn0,5/mx6,5 = 112 (+10.752, fuera de presupuesto);
+mn0,55/mx8 = 123 (+11.808, fuera). Se ha subido el maximo de 4,5 a 6,5 m para cubrir los
+marcos y piezas altas del pasarelas/elevator y aun asi cabe.
+
+FILTRADO DE TEXTURAS: AUDITADO, SIN CAMBIOS
+-------------------------------------------
+gfx.ts tuneMaterials ya aplica mipmaps + anisotropia a todo material con .map cuyo minFilter
+no es NearestFilter, con tope min(anisotropia de calidad, maxAnisotropy de la GPU). Medido en
+runtime sobre la incursion: 167 materiales con mapa, 0 sin mipmaps, 0 sin anisotropia;
+efectivo aniso = 4 (calidad media), cap de la GPU = 16. Reparto:
+  103 LinearMipmapLinearFilter mip:true aniso:4
+   64 NearestMipmapNearestFilter mip:true aniso:4  (los pixelados, que conservan Nearest)
+No se han subido resoluciones ni anadido mapas de normal/roughness/AO.
+
+VERIFICADO
+----------
+  npx tsc --noEmit            -> limpio (tsc_final.log, 0 bytes)
+  npx vitest run (15 ficheros de mundo/render/materiales: raid, raidvertical, raidvariedad,
+  worldsolapes, corridordecor, propsatrezo, kit, themes, hallkit, gfx, surfaces, envmap,
+  post, dispose, canones) -> 72 pruebas pasan (tests.log)
+  boxes.beveled.n = 92 y diag.rbox = true en el JSON del estado "despues" (chaflan activo)
+  frame.calls = 471 igual en ambos estados
+
+NO VISTO EN JUEGO
+-----------------
+Solo hay fotogramas de Chromium con SwiftShader (render de software) a camara fija. No se ha
+jugado en el PC de pruebas con GPU real, ni comprobado framerate, ni el chaflan en movimiento
+(oclusivo/parallax de los proyectores de UV a ras de pared), ni las salas tematicas con luces
+dinamicas. Falta OK del director con GPU delante.
+
+RIESGOS
+-------
+  - projectUV proyecta por posicion+normal: en el chaflan hay 3 familias de normales nuevas
+    (los biseles), que reciben la UV de la cara contigua. A 6 cm de radio el error es
+    inapreciable, pero en una pieza muy texturizada de cerca puede leerse como una costura.
+  - mergeVertices fusiona vertices por posicion: si en el futuro una RoundedBox entrara en el
+    batch con material/flags distintos, el agrupador de merge.ts la separaria y sumaria
+    draw calls. Hoy no pasa (beveled.noMerge = 0, meshes 604 = antes).
+  - Los umbrales 0,55 / 6,5 son calibrados con este generador y este seed. Otro reparto de
+    salas cambia el numero de cajas chaflanadas (y por tanto los triangulos); volver a medir.
+
+COMO REPRODUCIR
+---------------
+  cd C:\Github\PP-detalle
+  npx vite --port 5311            (el arnés levanta y mata su propio vite)
+  node tools\capture\detalle.mjs --tag antes2      (codigo pristino, git checkout -- src\game\raid.ts)
+  node tools\capture\detalle.mjs --tag despues     (codigo con chaflan)
+Salida: docs/capturas/detalle/<tag>.json + <tag>_spawn.png (camara del spawn) +
+        <tag>_cerca.png (apuntando al canto de la pieza chaflanada mas cercana, 6,1 m).
+
+FICHEROS
+--------
+  antes2_spawn.png / antes2_cerca.png   estado sin chaflan (mismo encuadre)
+  despues_spawn.png / despues_cerca.png  estado con 92 cajas chaflanadas
+  antes2.json / despues.json            cifras completas (boxes, live, frame, raidTally, targets)
+  antes2.log / despues.log              RESULT en texto
+  tests.log / tsc_final.log             evidencia de verificacion
+  raid.diff                             diff de src/game/raid.ts
