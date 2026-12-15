@@ -4,13 +4,15 @@
 //  - Sin luces nuevas: emisivos, niebla, aditivos y reflejos falsos (charcos y destellos en el suelo). Mientras dura la
 //    cacería se bajan las luces globales que ya hay (hemisférica y principal) y se ponen niebla y fondo de la ciudad;
 //    al acabar se restaura todo.
-//  - Terminales: quedarse 1,5 s en el anillo revela al clon 8 s (y le da tu posición). Extracción: 3 s en su anillo.
+//  - Terminales: mantén la tecla de usar 1,5 s dentro del anillo y revela al clon 8 s (y le da tu posición). El
+//    progreso se ve grande en pantalla (anillo + "MANTÉN [tecla]"). Extracción: 3 s en su anillo.
 //  - El clon es un enemigo normal para las armas (hitboxes, barra, muerte y ragdoll del Dummy), pero sin persecución
 //    propia: su posición, altura (tejados), giro y paso los pone este módulo cada fotograma.
 import * as THREE from "three";
 import { HUMANOID_FOR_KIND } from "./enemymodels";
 import { KINDS, type Dummy } from "./dummies";
 import { CLONE, CloneBrain, cloneHealth, cloneHitChance, cloneWeapon } from "./cloneai";
+import { extractProgress, holdFraction, holdProgress, termPhase, type HuntUi } from "./huntterm";
 import { DISTRICT, HOLO_ADS, NEON, SIGN_TEXTS, type District, generateDistrict, insideBuilding, roofAt } from "./districtgen";
 import { mergeStatic } from "./merge";
 import { segmentBlocked } from "./projblock";
@@ -27,6 +29,9 @@ export const HUNT = {
   /** Clon: velocidad al andar, de lado y con el gancho (m/s); gravedad. */ walk: 5.2, strafe: 3, zip: 22, gravity: 18,
   /** Lluvia: gotas (alto / bajo rendimiento) y caja alrededor de la cámara. */ rain: 1400, rainLow: 700, rainR: 32, rainH: 24,
 } as const;
+/** Colores del anillo de terminal (cian libre → verde al hackear → verde cerrado). Sin luces nuevas ni destellos. */
+const TERM_COLORS = { idle: 0x36e0ff, run: 0x6ef0b0, done: 0x57e08a } as const;
+const _tcRun = new THREE.Color(TERM_COLORS.run); // (scratch: evita un Color nuevo por fotograma y por terminal)
 
 export interface HuntHooks {
   colliders: THREE.Box3[]; shootables: THREE.Object3D[];
@@ -39,6 +44,8 @@ export interface HuntHooks {
   toast(msg: string): void;
   t(key: string, v?: Record<string, string | number>): string;
   onWin(): void; onExtract(): void;
+  /** Un terminal acaba de hackearse (sonido de confirmación; sin flashes). */
+  onHack?(): void;
   /** Bajo rendimiento (menos lluvia y vapor). */ low: boolean;
 }
 
@@ -106,6 +113,8 @@ export class CloneHunt {
   private cl = { y: 0, vy: 0, zip: null as THREE.Vector3 | null, fireCd: 1, hp0: 0, max: 1, tinted: false, losT: 0, sees: false, rope: null as THREE.Line | null, revealT: 0, shot: false };
   private mark: THREE.Mesh | null = null;
   private weapon = { rate: 3, dmg: 10, type: "rifle" };
+  // Estado del "ordenador" que ve el HUD (null = nada activo) y ventana que deja el "completado" un instante.
+  private ui: HuntUi | null = null; private uiHold = 0;
 
   constructor(private scene: THREE.Scene, private hooks: HuntHooks) {}
 
@@ -142,6 +151,7 @@ export class CloneHunt {
     if (this.cl.rope) { this.scene.remove(this.cl.rope); this.cl.rope = null; }
     this.clone = null; this.brain = null; this.d = null;
     this.signs = []; this.holos = []; this.rain = null; this.rainOn = false; this.steam = []; this.steamMesh = null; this.terms = []; this.exit = null;
+    this.ui = null; this.uiHold = 0;
     this.atmosphere(false);
   }
 
@@ -385,31 +395,48 @@ export class CloneHunt {
     return true;
   }
 
-  update(dt: number) {
+  update(dt: number, hold = false) {
     if (!this.active || !this.d) return;
     const pl = this.hooks.player(), now = performance.now() / 1000;
     this.updateFx(dt, now, pl.eye);
-    // Terminales y extracción
+    // Terminales: MANTÉN la tecla de usar dentro del anillo para piratearlos. Sueltas → se desconecta poco a poco.
+    let ui: HuntUi | null = null;
     for (const tm of this.terms) {
       if (tm.used) continue;
       const inside = Math.hypot(pl.pos.x - tm.at.x, pl.pos.z - tm.at.z) < HUNT.termR && pl.pos.y < 1.5;
-      tm.t = inside ? tm.t + dt : 0; (tm.ring.material as THREE.MeshBasicMaterial).opacity = inside ? 0.7 + 0.3 * Math.sin(now * 20) : 0.7;
-      tm.ring.scale.setScalar(inside ? 1 - 0.35 * Math.min(1, tm.t / HUNT.termHold) : 1);
-      if (tm.t >= HUNT.termHold) {
-        tm.used = true; tm.screen.color.set(0x4a2a2a); (tm.ring.material as THREE.MeshBasicMaterial).color.set(0x553333); tm.beam.visible = false;
+      const prev = tm.t;
+      tm.t = holdProgress(prev, inside, hold, dt, HUNT.termHold);
+      const frac = holdFraction(tm.t, HUNT.termHold), phase = termPhase(tm.t, HUNT.termHold);
+      const ring = tm.ring.material as THREE.MeshBasicMaterial;
+      // Anillo sin destello: se rellena (cian → verde) y se encoge con el progreso; fuera del anillo, en reposo.
+      ring.color.setHex(TERM_COLORS.idle).lerp(_tcRun, frac);
+      ring.opacity = inside ? 0.78 + 0.16 * frac : 0.7;
+      tm.ring.scale.setScalar(inside ? 1 - 0.35 * frac : 1);
+      if (inside) ui = { kind: "hack", phase, frac };
+      if (tm.t >= HUNT.termHold && prev < HUNT.termHold) { // completado (un solo golpe)
+        tm.used = true; ring.color.setHex(TERM_COLORS.done); tm.screen.color.setHex(TERM_COLORS.done); tm.beam.visible = false;
         this.cl.revealT = HUNT.reveal; this.brainPing = true;
         const c = this.clone; const dist = c ? Math.round(c.group.position.distanceTo(pl.pos)) : 0;
-        this.hooks.toast(this.hooks.t("hu.found", { m: dist }));
+        this.hooks.toast(this.hooks.t("hu.found", { m: dist })); this.hooks.onHack?.();
+        ui = { kind: "hack", phase: "done", frac: 1 }; this.uiHold = 1.3;
       }
     }
+    // Ventana "completado": se ve un instante aunque ya no mantengas la tecla (si no estás en otro terminal).
+    if (this.uiHold > 0) { this.uiHold -= dt; if (!ui) ui = { kind: "hack", phase: "done", frac: 1 }; }
     if (this.exit) {
       const inside = Math.hypot(pl.pos.x - this.exit.at.x, pl.pos.z - this.exit.at.z) < HUNT.exR && pl.pos.y < 1.5;
       if (inside && this.exit.t === 0) this.hooks.toast(this.hooks.t("hu.extracting"));
-      this.exit.t = inside ? this.exit.t + dt : 0; this.exit.ring.scale.setScalar(inside ? 1 - 0.4 * Math.min(1, this.exit.t / HUNT.exHold) : 1);
-      if (this.exit.t >= HUNT.exHold) { this.exit.t = 0; this.hooks.onExtract(); return; }
+      this.exit.t = extractProgress(this.exit.t, inside, dt, HUNT.exHold);
+      const frac = holdFraction(this.exit.t, HUNT.exHold);
+      this.exit.ring.scale.setScalar(inside ? 1 - 0.4 * frac : 1);
+      if (!ui && inside) ui = { kind: "extract", phase: termPhase(this.exit.t, HUNT.exHold), frac };
+      if (this.exit.t >= HUNT.exHold) { this.exit.t = 0; this.ui = null; this.uiHold = 0; this.hooks.onExtract(); return; }
     }
+    this.ui = ui;
     this.updateClone(dt, pl);
   }
+  /** Lo que pinta el HUD del "ordenador" (null = nada a la vista). */
+  huntUi(): HuntUi | null { return this.active ? this.ui : null; }
   private brainPing = false; private rainOn = false;
 
   private updateClone(dt: number, pl: ReturnType<HuntHooks["player"]>) {

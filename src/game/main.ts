@@ -2005,17 +2005,15 @@ async function boot() {
     toast: (m) => toast(m), t: (k, v) => t(k, v),
     onWin: () => { if (hunt.active) { raidReturnT = -1; setTimeout(() => { if (hunt.active) huntEnd("won"); }, 3500); toast(t("hu.won")); } },
     onExtract: () => huntEnd("extracted"),
+    onHack: () => lootChime(3), // (confirmación al cerrar un terminal: sonido, sin flashes)
   });
-  /** Gancho prestado durante la cacería (si no tienes uno): se devuelve al acabar. */
-  let huntHook: number | null = null;
   function startHunt() {
     withLoading(t("load.dest.hunt"), () => {
       session.event("inicio", { modo: "cacería" });
       beginRun("hunt");
       mobs.mod = null; mobs.index = 10; php.noRegen = false; waves.stop(); sfx.reset();
-      huntHook = null;
-      if (!inv.gadgets.some((g) => g.kind === "hook")) { const g = makeGadget(Math.floor(Math.random() * 1e9), "hook", "rara"); inv.gadgets.push(g); huntHook = g.uid; inv.gadgetActive = inv.gadgets.length - 1; toast(t("hu.lentHook")); }
-      else inv.gadgetActive = inv.gadgets.findIndex((g) => g.kind === "hook");
+      // (03/12: sin regalo) La cacería usa el equipamiento que lleves puesto, como cualquier modo: si no traes
+      // gancho, no subes a los tejados a golpe de gancho. Nada de gadget añadido por el modo.
       const at = hunt.start((Math.random() * 2 ** 31) | 0);
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); toast(t("hu.go"));
@@ -2029,12 +2027,28 @@ async function boot() {
     else if (result === "extracted") earn(60);
     if (run) run.result = result;
     hunt.end(); mobs.stop(); sfx.reset();
-    if (huntHook != null) { const i = inv.gadgets.findIndex((g) => g.uid === huntHook); if (i >= 0) inv.gadgets.splice(i, 1); inv.gadgetActive = Math.min(inv.gadgetActive, inv.gadgets.length - 1); huntHook = null; }
     creditsHud(); hallBot.event(result === "won" ? "raidWon" : "raidLost");
     const pc = world.interactables.find((i) => i.id === "raid")!.position;
     player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
     php.reset(); autosave();
     if (run) { summaryPending = true; setTimeout(showRunSummary, 400); }
+  }
+  /** "Ordenador" del terminal/extracción en pantalla: anillo de progreso grande, tecla y estado. Sin flashes. */
+  function renderHuntTerm() {
+    const el = $("huntterm"); if (!el) return;
+    const ui = hunt.active ? hunt.huntUi() : null;
+    if (!ui) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false; el.dataset.kind = ui.kind; el.dataset.state = ui.phase;
+    const key = input.device === "pad" ? (PAD_NAMES[input.padBinds.useReload] ?? "Ⓧ") : (input.binds.use.replace(/^Key/, "") || "E");
+    const pct = Math.round(ui.frac * 100);
+    if (ui.kind === "extract") {
+      const label = ui.phase === "done" ? t("hu.exDone") : t("hu.extractingTitle");
+      el.innerHTML = `<div class="ht-ring" style="--p:${ui.frac}"><i><b>${pct}%</b></i></div><div class="ht-label">${label}</div><div class="ht-sub">${t("hu.exSub")}</div>`;
+      return;
+    }
+    const label = ui.phase === "done" ? t("hu.hackedTitle") : ui.phase === "hacking" ? t("hu.hackingTitle") : t("hu.terminalTitle");
+    const sub = ui.phase === "done" ? t("hu.hackedSub") : `${t("hu.holdFor")} <kbd>${key}</kbd>`;
+    el.innerHTML = `<div class="ht-ring" style="--p:${ui.frac}"><i><kbd>${ui.phase === "done" ? "✓" : key}</kbd></i></div><div class="ht-label">${label}</div><div class="ht-sub">${sub}</div>`;
   }
   function startRaid() {
     withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
@@ -2854,7 +2868,7 @@ async function boot() {
       furnMode.tick({ ...f, fire: input.device === "pad" ? false : f.fire }, edges, pad); // (con mando, los gatillos giran y A coloca)
       if (!furnMode.active) { state = "play"; input.lock(); }
     } else {
-      $("prompt").hidden = true; $("pickcard").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
+      $("prompt").hidden = true; $("pickcard").hidden = true; $("huntterm").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
       if (pad && !dialog.isOpen) {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
@@ -2906,7 +2920,7 @@ async function boot() {
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
-      if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt); }
+      if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt, !!f.useHeld); renderHuntTerm(); } else renderHuntTerm();
       if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
       if (sfx.castingId === "spirit" && !sfx.castHit && (Math.abs(f.moveX) > 0.15 || Math.abs(f.moveZ) > 0.15 || f.jump)) { sfx.cancel(); toast(t("sp.spiritCancel")); }
