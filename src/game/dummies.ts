@@ -157,6 +157,11 @@ export function randomLook(rnd: () => number = Math.random): DummyLook {
 const MARK_GEO = new THREE.PlaneGeometry(0.035, 0.035);
 const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+/** Fragmentos del estallido de cabeza (15/12): geometría unitaria compartida (el mesh se escala) y materiales
+ *  cacheados por color. `gore.dropChunk` no libera nada, así que crearlos por pieza fugaba GPU en cada muerte. */
+const FRAG_GEO = new THREE.BoxGeometry(1, 1, 1);
+const fragMats = new Map<number, THREE.MeshBasicMaterial>();
+const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMats.set(color, m = new THREE.MeshBasicMaterial({ color })); return m; };
 
 export class Dummy {
   readonly group = new THREE.Group();
@@ -409,7 +414,7 @@ export class Dummy {
     const frags = deathChunkCount("headExplode", 1, false) + (power >= 1.3 ? 1 : 0);
     for (let i = 0; i < Math.min(2, frags); i++) {
       const s = (0.1 + Math.random() * 0.08) * sc;
-      const frag = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshBasicMaterial({ color: mech ? 0x8a8f96 : color }));
+      const frag = new THREE.Mesh(FRAG_GEO, fragMat(mech ? 0x8a8f96 : color)); frag.scale.setScalar(s);
       this.group.parent?.add(frag); frag.position.copy(c).add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1));
       gore.chunk(frag, away.clone().multiplyScalar(4 + Math.random() * 3).add(new THREE.Vector3(0, 3 + Math.random() * 2.5 * Math.min(1.4, power), 0)),
         new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14), floor, 4);

@@ -452,18 +452,19 @@ async function boot() {
       const cat = categorize({ element, melee, dmg, maxHp: d.maxHp });
       // Sonido de impacto por zona en los disparos normales (cabeza seca y aguda, torso sordo). No frena el tiempo.
       if (dealt > 0 && (cat === "bullet" || cat === "heavyBullet")) impactHit(zone === "shield" ? "body" : zone as "head" | "body" | "limb", cat === "heavyBullet");
-      // El hit-stop y el parón del enemigo quedan reservados al cuerpo a cuerpo y al filo: los disparos no los usan.
+      // El hit-stop queda reservado al cuerpo a cuerpo y al filo: los disparos no paran el tiempo.
       if (melee || cat === "slash") {
         if (wasAlive && !d.alive) hitstop = Math.max(hitstop, d.kind.boss ? 0.12 : 0.05); else if (crit) hitstop = Math.max(hitstop, 0.025);
-        if (d.alive && dealt > 0) { const k = d.kind.boss ? 0.15 : 1; d.slow((0.12 + (crit ? 0.1 : 0) + (zone === "head" ? 0.08 : 0)) * k, zone === "head" || crit ? 0.15 : 0.45); }
       }
+      // Parón al recibir (todas las categorías, balas incluidas): el enemigo frena un instante; eso no es hit-stop.
+      if (d.alive && dealt > 0) { const k = d.kind.boss ? 0.15 : 1; d.slow((0.12 + (crit ? 0.1 : 0) + (zone === "head" ? 0.08 : 0)) * k, zone === "head" || crit ? 0.15 : 0.45); }
       // Cortes de la muerte (15/12): un disparo muy fuerte a la cabeza la hace ESTALLAR (nunca la corta limpia); los
       // miembros solo se separan con filo o explosión. Los disparos normales no despedazan: el cuerpo cae (ragdoll).
       if (!d.alive && wasAlive && settings.impactFx) {
         const kind = decideDeathKind(cat, zone, dmg, d.maxHp);
         if (kind === "headExplode") { d.deathCut("headExplode", point, dmg >= 240 ? 1.5 : 1.2); punchKill(d, 1, false, false); headExplodeSfx(); }
-        else if (kind === "decapitate") { d.deathCut("head", point, 1.15); punchKill(d, 1.1, true, false); slashCutSfx(); }
-        else if (kind === "limbSever") { d.dismember("limb", point, 1.2); punchKill(d, 1, true, false); slashCutSfx(); }
+        else if (kind === "decapitate") { d.deathCut("head", point, 1.15); punchKill(d, 1.1, false, false); slashCutSfx(); }
+        else if (kind === "limbSever") { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
         else if (kind === "blowApart") { d.blowApart(point, dmg >= d.maxHp ? 3 : 2, 1.4); punchKill(d, 1.2, false, false); goreBlast(d.mech); }
         // "char" y "stiff" los lanza ya die() al morir; "fall" (disparo normal y cuerpo a cuerpo) no despideza: solo cae.
       }
