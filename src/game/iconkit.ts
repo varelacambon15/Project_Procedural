@@ -1,6 +1,6 @@
 // Piezas comunes de los iconos de granadas, equipamiento y armaduras: materiales (metal oscuro + metal claro + un
-// acento emisivo), primitivas con bisel y utilidades de montaje. Solo se usan para las fotos de la interfaz; los
-// modelos que se ven en el juego no pasan por aquí.
+// acento emisivo), primitivas con bisel y utilidades de montaje. Se usan para las fotos de la interfaz y para el
+// modelo procedural del orbe; los demás modelos que se ven en el juego no pasan por aquí.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 

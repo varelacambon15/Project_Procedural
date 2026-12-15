@@ -85,12 +85,58 @@ export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rari
 
 /** Proyectil de una granada reclasificada: su GLB de equipamiento, a `height` metros (se coloca al llegar). */
 function gadgetGrenadeObject(kind: GadgetGrenadeKind, height: number): THREE.Object3D {
+  // El orbe no puede volar como el GLB del equipamiento (un orbe desnudo): lleva carcasa de granada propia.
+  if (kind === "orb") return orbGrenadeObject(height);
   const o = new THREE.Group();
   void loadGadgetModel(kind).then((model) => {
     if (model) { model.scale.multiplyScalar(height / GADGET_MODEL_SIZE[kind]); o.add(model); }
     else o.add(new THREE.Mesh(new THREE.SphereGeometry(height / 2, 12, 8), new THREE.MeshStandardMaterial({ color: GRENADE_KINDS[kind].color, emissive: GRENADE_KINDS[kind].color, emissiveIntensity: 0.4 })));
   });
   return o;
+}
+
+/** Aro con menos sección que el de iconkit: esta pieza se ve también en el juego, no solo en la foto. */
+const ring = (r: number, tube: number, seg: number, radial = 6) => new THREE.TorusGeometry(r, tube, radial, seg);
+
+/**
+ * Orbe energético como granada (encargo 15-12): carcasa ovalada partida en dos casquetes con rendija ecuatorial por
+ * la que se ve el núcleo de energía, anillos de acero en las junturas, cabeza de mecha con piloto y tapa de base.
+ * Sin luces dinámicas ni destellos: solo el material emisivo del núcleo (intensidad contenida) y sin cel shading.
+ * Piezas en unidades de ~1 m de alto, en el eje Y (la misma convención que los iconos del fichero).
+ */
+function orbGrenadeParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
+  const col = new THREE.Color(GRENADE_KINDS.orb.color);
+  // La carcasa, a doble cara: por la rendija tiene que verse el interior del casquete de enfrente, no el fondo.
+  const shell = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.14).lerp(new THREE.Color(0x23272e), 0.62), metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x5b6570, metalness: 0.9, roughness: 0.26 });
+  const core = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.3), emissive: col, emissiveIntensity: 1.4, metalness: 0.2, roughness: 0.3 });
+  // Carcasa: dos casquetes polares alargados (ovalados) y abiertos al ecuador, rendija de ±0,13 por donde asoma el núcleo
+  for (const a of [0, Math.PI - 1.26]) put(g, new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 8, 0, Math.PI * 2, a, 1.26), shell), 0, 0, 0).scale.y = 1.06;
+  // Núcleo de energía, hundido, y aro emisivo en la rendija: se ve desde cualquier giro del vuelo
+  put(g, new THREE.Mesh(sph(0.255, 16, 10), core), 0, 0, 0);
+  put(g, new THREE.Mesh(ring(0.4, 0.014, 24), core), 0, 0, 0, Math.PI / 2);
+  // Anillo ecuatorial: dos bandas de acero sentadas sobre las junturas de la carcasa
+  for (const y of [0.128, -0.128]) put(g, new THREE.Mesh(ring(0.384, 0.02, 24), steel), 0, y, 0, Math.PI / 2);
+  // Cabeza de mecha (casquete, collar, piloto) y tapa de base: todas montadas dentro de la carcasa, nada flotando
+  put(g, new THREE.Mesh(cyl2(0.1, 0.15, 0.13, 12), shell), 0, 0.44, 0);
+  put(g, new THREE.Mesh(ring(0.106, 0.014, 14), steel), 0, 0.498, 0, Math.PI / 2);
+  put(g, new THREE.Mesh(sph(0.034, 10, 8), core), 0, 0.512, 0);
+  put(g, new THREE.Mesh(cyl2(0.15, 0.11, 0.09, 12), shell), 0, -0.4, 0);
+  put(g, new THREE.Mesh(ring(0.118, 0.012, 14), steel), 0, -0.445, 0, Math.PI / 2);
+  for (const [x, z] of [[0.121, 0], [-0.121, 0], [0, 0.121], [0, -0.121]] as const) put(g, new THREE.Mesh(sph(0.011, 6, 4), steel), x, 0.45, z);
+  return g;
+}
+
+/** Granada de orbe a `height` metros: centrada y escalada como unidad (la convención de los GLB del fichero). */
+function orbGrenadeObject(height: number): THREE.Object3D {
+  const parts = orbGrenadeParts();
+  parts.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(parts), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  parts.position.sub(c);
+  const wrap = new THREE.Group(); wrap.add(parts);
+  wrap.scale.setScalar(height / Math.max(size.x, size.y, size.z));
+  parts.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh) mesh.castShadow = true; });
+  return wrap;
 }
 
 /**
@@ -213,14 +259,8 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
       break;
     }
     case "orb": {
-      // Esfera de energía dentro de una jaula de aros metálicos.
-      put(g, new THREE.Mesh(sph(0.22, 26, 18), p.glow), 0, 0, 0);
-      put(g, new THREE.Mesh(torus(0.3, 0.02, 56), p.mid), 0, 0, 0);
-      put(g, new THREE.Mesh(torus(0.3, 0.02, 56), p.mid), 0, 0, 0, Math.PI / 2, 0, 0);
-      put(g, new THREE.Mesh(torus(0.3, 0.02, 56), p.mid), 0, 0, 0, 0, Math.PI / 2, 0);
-      put(g, new THREE.Mesh(disc(0.09, 0.05, 20), p.dark), 0, 0.3, 0);
-      put(g, new THREE.Mesh(disc(0.09, 0.05, 20), p.dark), 0, -0.3, 0);
-      bolts(g, [[0.28, 0.12, 0], [-0.28, 0.12, 0], [0.28, -0.12, 0], [-0.28, -0.12, 0]], 0.012);
+      // La misma granada que vuela: carcasa partida, anillos y núcleo emisivo (encargo 15-12).
+      const o = orbGrenadeParts(); o.scale.setScalar(0.62); g.add(o);
       break;
     }
     case "knife": {
@@ -356,8 +396,9 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
 /** Foto de la granada (tienda, inventario): se dibuja una vez por tipo y rareza y se guarda. */
 const thumbs = new Map<string, Promise<string>>();
 export function grenadeThumb(kind: GrenadeKind, rarity: GrenadeRarity, flat = false): Promise<string> {
-  // Los 5 reclasificados no son piñas: reutilizan la figura 2D que ya tenían como equipamiento.
-  if (isGadgetGrenade(kind)) return gadgetThumb(kind, "rara", flat);
+  // Los reclasificados no son piñas: reutilizan la figura 2D que ya tenían como equipamiento. El orbe no: su foto
+  // es la granada nueva (encargo 15-12), coherente con el modelo que vuela.
+  if (isGadgetGrenade(kind) && kind !== "orb") return gadgetThumb(kind, "rara", flat);
   const key = `${kind}:${rarity}:${flat}`;
   if (!thumbs.has(key)) thumbs.set(key, Promise.resolve().then(() => (flat ? flatIcon(grenadeIcon(kind, rarity), GRENADE_RARITY[rarity].color) : renderIcon(grenadeIcon(kind, rarity)))).catch(() => ""));
   return thumbs.get(key)!;
