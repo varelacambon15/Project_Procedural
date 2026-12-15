@@ -1270,11 +1270,30 @@ export class WeaponAssembler {
       const v = anchors.vgrip;
       if (v && (![v.x, v.y, v.z].every(Number.isFinite) || v.x - grip.x > 0.34 || v.x - grip.x < 0.06)) {
         const fx = anchors.front.x, x0 = supportSegment.start[0], x1 = supportSegment.end[0];
+        const magBlocksX = (x: number) => !!magBox && magBox.max.x > grip.x + 0.01 && x > magBox.min.x + 0.004 && x < magBox.max.x - 0.004;
+        let done = false;
         if (x1 > x0 + 0.025) {
-          const off = fx - 0.012 >= x0 + 0.002 ? -0.012 : 0.012;
-          const x = THREE.MathUtils.clamp(fx + off, x0, x1);
-          const p = sampleSupportSegment(supportSegment, (x - x0) / (x1 - x0)).at;
-          anchors.vgrip = new THREE.Vector3(p[0], p[1], p[2]);
+          let x = Math.min(x1, Math.max(x0, fx));
+          x = Math.min(x, grip.x + 0.32);
+          x = Math.min(x1, Math.max(x0, Math.max(x, grip.x + 0.09)));
+          if (x - grip.x >= 0.08 && x - grip.x <= 0.345 && !magBlocksX(x)) {
+            const off = x - 0.012 >= x0 + 0.002 ? -0.012 : 0.012;
+            const sx = THREE.MathUtils.clamp(x + off, x0, x1);
+            const p = sampleSupportSegment(supportSegment, (sx - x0) / (x1 - x0)).at;
+            anchors.vgrip = new THREE.Vector3(p[0], p[1], p[2]);
+            done = true;
+          }
+        }
+        if (!done && frb) {
+          // Guardamanos fuera de alcance o tapado por el cargador: parte delantera del cajon (pieza valida).
+          const lo = Math.max(frb.min.x + 0.008, grip.x + 0.08), hi = Math.min(frb.max.x - 0.008, grip.x + 0.32);
+          let x = Math.min(hi, Math.max(lo, grip.x + 0.12));
+          if (magBlocksX(x)) {
+            const ahead = magBox!.max.x + 0.008, behind = magBox!.min.x - 0.008;
+            if (ahead >= lo && ahead <= hi) x = ahead;
+            else if (behind >= lo && behind <= hi) x = behind;
+          }
+          anchors.vgrip = new THREE.Vector3(THREE.MathUtils.clamp(x, Math.min(lo, hi), Math.max(lo, hi)), frb.min.y + 0.004, 0);
         }
       }
     }
