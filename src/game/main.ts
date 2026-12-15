@@ -2350,7 +2350,7 @@ async function boot() {
     if (tg.closest("[data-hkgo]")) { hack.depth++; hackSector(); return; }
     if (tg.closest("[data-hkx]")) hackEnd(true);
   });
-  let modeMenu: "raid" | "survival" | "defense" | "hack" | "shaft" = "raid";
+  let modeMenu: "raid" | "survival" | "defense" | "hack" | "shaft" | "hunt" = "raid";
   /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
   let cpStage = 0;
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
@@ -2360,15 +2360,16 @@ async function boot() {
     $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
-    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : t("hk.title");
+    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : mode === "hunt" ? t("hu.title") : t("hk.title");
     const body = mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
       <p class="note">${t("tension.modeNote")}</p>
       <h2>${t("rd.length")}</h2><div class="chips">${[4, 6, 8].map((n) => chip("rooms", n, raidOpt.rooms === n, t(`rd.len${n}`, { n }))).join("")}</div>
       <h2>${t("rd.difficulty")}</h2><div class="chips">${[0, 1, 2].map((d) => chip("diff", d, raidOpt.difficulty === d, t(`rd.diff${d}`))).join("")}</div>
       <p class="note">${t(`rd.diffd${raidOpt.difficulty}`)}</p>
-      <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>
-      <h2>${t("hu.title")}</h2><p class="note">${t("hu.desc")}</p>
-      <div class="actions"><button type="button" class="btn ghost" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
+      <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>`
+      : mode === "hunt" ? `<p class="note">${t("hu.desc")}</p>
+      <p class="note">${t("hu.gearNote")}</p>
+      <div class="actions"><button type="button" class="btn" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
       : mode === "survival" ? `<p class="note">${t("sv.desc")}</p>
       <h2>${t("sv.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("stheme", i, survOpt.theme === id, t(`ar.${id}`))).join("")}</div>
       <p class="note">${t(`ar.d.${survOpt.theme}`)}</p>
@@ -2791,7 +2792,7 @@ async function boot() {
       else if (ggad) $("prompt").innerHTML = `${key}${t("gd.pickup")}`;
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
-      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
@@ -2829,7 +2830,7 @@ async function boot() {
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
-          else if (near.id === "raid" || near.id === "survival" || near.id === "defense" || near.id === "hack" || near.id === "shaft") openRaidMenu(near.id);
+          else if (near.id === "raid" || near.id === "hunt" || near.id === "survival" || near.id === "defense" || near.id === "hack" || near.id === "shaft") openRaidMenu(near.id);
           else { bench.inspect = false; openScreen("workbench"); }
         }
       }

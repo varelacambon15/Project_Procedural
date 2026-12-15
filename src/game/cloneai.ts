@@ -7,11 +7,28 @@
 //  - herido, se retira lejos del jugador hasta regenerarse; en combate largo usa su súper (sobremarcha).
 import { type District, findPath, linkKind, nearestNode, type P3 } from "./districtgen";
 
+/**
+ * Única perilla de dificultad del clon (0 = muy blando · 1 = brutal). Todo lo demás se deriva de aquí, para que
+ * el usuario pueda subirla o bajarla en un sitio. Por defecto, un valor cómodo: derrotable pero con respeto.
+ * Puntos de calibración (con un arma normal en manos del jugador):
+ *  - TTK del jugador contra el clon: ~8-15 s (multiplicador de vida `8 + 7·diff` sobre el DPS del jugador).
+ *  - El clon tarda >3 s en matar al jugador a quemarropa: la cadencia real baja por puntería, ráfagas con pausas
+ *    y tiempo de reacción al verse. Con `diff` 0,45, a quemarropa se le va al suelo en ~6 s de fuego sostenido.
+ */
+export const CLONE_DIFFICULTY = 0.45;
+
+/** Tiempo (s) que tarda en abrir fuego tras ver al jugador por primera vez. Menos, cuanto más difícil. */
+export function cloneReactionTime(diff = CLONE_DIFFICULTY): number { return 1.15 - 0.65 * diff; }
+/** Segundos de disparo sostenido antes de una pausa (ráfaga). Más, cuanto más difícil. */
+export function cloneBurstTime(diff = CLONE_DIFFICULTY): number { return 1.2 + 0.5 * diff; }
+/** Segundos de pausa entre ráfagas (respira). Menos, cuanto más difícil. */
+export function clonePauseTime(diff = CLONE_DIFFICULTY): number { return 1.45 - 1.1 * diff; }
+
 export const CLONE = {
-  /** Vista (m), distancia a la que se planta a disparar y a la que oye los disparos. */ sight: 70, engage: 34, hear: 55,
-  /** Pulso de posición del jugador (s). */ pulseEvery: 24,
-  /** Retirada por debajo de esta vida y vuelta a la caza por encima; regeneración (fracción/s) tras `regenDelay` s sin daño. */ retreat: 0.35, back: 0.85, regen: 0.06, regenDelay: 3,
-  /** Súper: carga en s y duración; multiplica la cadencia. */ superCharge: 45, superTime: 6, superRate: 2,
+  /** Vista (m), distancia a la que se planta a disparar y a la que oye los disparos. */ sight: 60, engage: 30, hear: 46,
+  /** Pulso de posición del jugador (s). */ pulseEvery: 28,
+  /** Retirada por debajo de esta vida y vuelta a la caza por encima; regeneración (fracción/s) tras `regenDelay` s sin daño. */ retreat: 0.4, back: 0.9, regen: 0.05, regenDelay: 4,
+  /** Súper: carga en s y duración; multiplica la cadencia. */ superCharge: 55, superTime: 5, superRate: 1.6,
   /** Llegada a un nodo (m) y tiempo buscando en el último punto conocido antes de patrullar. */ reach: 1.2, search: 6,
 } as const;
 
@@ -37,11 +54,26 @@ export class CloneBrain {
   private path: number[] = []; private goalNode = -1; private at = -1;
   private pulseT: number; private searchT = 0; private hurtT = 99; private seenT = 0;
   private strafeT = 0; private strafeDir = 1;
+  private burstLeft: number; private restLeft = 0; // ráfagas: dispara `burstLeft` s y descansa `restLeft` s
   superT = 0; overT = 0;
-  constructor(readonly d: District, private rnd: () => number = Math.random, firstPulse = 8) { this.pulseT = firstPulse; }
+  constructor(readonly d: District, private rnd: () => number = Math.random, firstPulse = 8, readonly diff = CLONE_DIFFICULTY) {
+    this.pulseT = firstPulse; this.burstLeft = cloneBurstTime(diff);
+  }
 
   /** Vida que regenera este paso (fracción de la vida máxima). */
   regen(dt: number, hp: number) { return this.hurtT >= CLONE.regenDelay && hp < 1 ? CLONE.regen * dt : 0; }
+
+  /**
+   * ¿Puede disparar ESTE paso? Respeta el tiempo de reacción (no dispara hasta verte `cloneReactionTime` s),
+   * y las ráfagas con pausa (dispara un rato, baja el arma un rato). Se llama solo cuando el clon QUERÍA disparar.
+   */
+  private mayFire(dt: number): boolean {
+    if (this.seenT < cloneReactionTime(this.diff)) return false; // aún reaccionando a haberte visto
+    if (this.restLeft > 0) { this.restLeft -= dt; return false; } // en pausa entre ráfagas
+    this.burstLeft -= dt;
+    if (this.burstLeft <= 0) { this.burstLeft = cloneBurstTime(this.diff); this.restLeft = clonePauseTime(this.diff); }
+    return true;
+  }
 
   tick(s: CloneSense, dt: number): CloneOrder {
     this.hurtT = s.hurt ? 0 : this.hurtT + dt; this.pulseT -= dt; this.strafeT -= dt;
@@ -61,15 +93,15 @@ export class CloneBrain {
 
     const out: CloneOrder = { mode: this.mode, move: null, fire: false, strafe: 0, overdrive: this.overT > 0, pinged };
     if (this.mode === "engage") {
-      // Plantado: dispara y se mueve de lado a ratos (cambia de lado cada 0,8–2 s)
+      // Plantado: dispara (con reacción y ráfagas) y se mueve de lado a ratos (cambia de lado cada 0,8–2 s)
       if (this.strafeT <= 0) { this.strafeT = 0.8 + this.rnd() * 1.2; this.strafeDir = this.rnd() < 0.5 ? -1 : 1; }
-      out.fire = true; out.strafe = this.strafeDir;
+      out.fire = this.mayFire(dt); out.strafe = this.strafeDir;
       if (this.superT >= CLONE.superCharge && this.seenT > 2) { this.superT = 0; this.overT = CLONE.superTime; out.overdrive = true; }
       this.path = []; this.goalNode = -1;
       return out;
     }
-    // A tiro pero lejos: dispara mientras se acerca
-    if (s.sees && dist < CLONE.sight * 0.6 && this.mode === "hunt") out.fire = true;
+    // A tiro pero lejos: dispara mientras se acerca (si ya reaccionó y le toca la ráfaga)
+    if (s.sees && dist < CLONE.sight * 0.6 && this.mode === "hunt" && this.mayFire(dt)) out.fire = true;
     // Destino según el modo
     let goal = -1;
     if (this.mode === "hunt" && this.lastKnown) goal = nearestNode(this.d, this.lastKnown);
@@ -84,6 +116,7 @@ export class CloneBrain {
       if (kind === "zip") out.zip = { x: n.x, y: n.y, z: n.z };
       else if (kind === "drop") out.drop = { x: n.x, y: n.y, z: n.z };
       else out.move = { x: n.x, y: n.y, z: n.z };
+      if (out.zip || out.drop) out.fire = false; // el clon no dispara mientras usa el gancho (sube o cae)
       return out;
     }
     // Ha llegado: en la caza, mira por ahí un rato; luego patrulla
@@ -109,23 +142,33 @@ export class CloneBrain {
 
 /**
  * Probabilidad de que una bala del clon acierte: buena de cerca y peor de lejos, contra un jugador que corre, salta o
- * se desliza, y mejor con la sobremarcha. Es lo que hace que moverse y cubrirse importe.
+ * se desliza. Antes llegaba a 0,75 de base y un tope de 0,85 (casi nunca fallaba de cerca). Ahora la puntería parte
+ * más baja y sube solo con la dificultad (`diff`): a quemarropa, ~0,68 con el valor cómodo; menos si te mueves.
+ * Es lo que hace que moverse y cubrirse importe.
  */
-export function cloneHitChance(dist: number, playerSpeed: number, airborne: boolean): number {
-  const range = Math.max(0.12, 1 - dist / 70);
-  const move = playerSpeed > 7 ? 0.55 : playerSpeed > 3 ? 0.75 : 1;
-  return Math.min(0.85, 0.75 * range * move * (airborne ? 0.6 : 1));
+export function cloneHitChance(dist: number, playerSpeed: number, airborne: boolean, diff = CLONE_DIFFICULTY): number {
+  const acc = 0.55 + 0.3 * diff; // techo de acierto a quemarropa (0,55 · 0,685 · 0,85 para diff 0 · 0,45 · 1)
+  const range = Math.max(0.15, 1 - dist / CLONE.sight);
+  const move = playerSpeed > 7 ? 0.5 : playerSpeed > 3 ? 0.72 : 1;
+  return Math.min(acc, acc * range * move * (airborne ? 0.55 : 1));
 }
 
 /**
  * Lo que dispara el clon con tu arma: cadencia (disparos por segundo) y daño por bala calculados para que su daño por
- * segundo (si acierta todo) sea parecido entre armas: unos 30 de vida por segundo, más en dificultad alta.
+ * segundo (si acertara todo) sea parecido entre armas. La cadencia base era fija (30 de vida/s, pensada para diff 1);
+ * ahora depende de `diff` (30 · 33,6 · 38 para diff 0 · 0,45 · 1). La pausa entre ráfagas y la puntería lo bajan más.
  */
-export function cloneWeapon(stats: { dano: number; cadencia: number }, pellets = 1, dps = 30) {
+export function cloneWeapon(stats: { dano: number; cadencia: number }, pellets = 1, diff = CLONE_DIFFICULTY) {
+  const dps = 30 + 8 * diff; // daño bruto por segundo si no fallara ningún tiro
   const rate = Math.min(9, Math.max(0.7, stats.cadencia / 60));
-  return { rate, dmg: Math.max(3, Math.min(40, dps / rate)), pellets: Math.min(pellets, 1) };
+  return { rate, dmg: Math.max(3, Math.min(30, dps / rate)), pellets: Math.min(pellets, 1) };
 }
-/** Vida del clon: unos 5 s de tu propio daño por segundo sostenido (entre 900 y 4.000). */
-export function cloneHealth(stats: { dano: number; cadencia: number }, pellets = 1) {
-  return Math.round(Math.min(4000, Math.max(900, stats.dano * pellets * (stats.cadencia / 60) * 5)));
+/**
+ * Vida del clon, parametrizada por la dificultad para clavar el TTK del jugador (objetivo 8-15 s con arma normal):
+ * multiplica su DPS real por `8 + 7·diff` (8 · 11,15 · 15 s de fuego sostenido para diff 0 · 0,45 · 1), acotado a
+ * 700-1800. Antes era `DPS·5` entre 900 y 4000: con armas flojas el suelo de 900 la hacía interminable.
+ */
+export function cloneHealth(stats: { dano: number; cadencia: number }, pellets = 1, diff = CLONE_DIFFICULTY) {
+  const mult = 8 + 7 * diff;
+  return Math.round(Math.min(1800, Math.max(700, stats.dano * pellets * (stats.cadencia / 60) * mult)));
 }
