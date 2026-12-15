@@ -906,13 +906,14 @@ async function boot() {
       }
       body = `<section class="panel ct-list fg-list">${list || `<p class="note">${t("fg.noWeapon")}</p>`}</section><section class="panel ct-list">${detail}</section>`;
     } else {
-      const rows = CRAFTABLE.map((c, i) => `<div class="ct-row fg-c"><span class="ct-what">${accName(c.id)}${c.for ? `<br><small class="note">${[...new Set(c.for.map((x) => typeName(x)))].join(", ")}</small>` : ""}</span><span class="ct-n">${t(c.cls === "module" ? "fg.cls.module" : `fg.cls.${c.kind}`)}</span><span class="ct-cr">${btn(`data-fgcraft="${i}"`, t("fg.craft"), craftCost(c))}</span></div>`).join("");
+      const rows = CRAFTABLE.map((c, i) => `<div class="ct-row fg-c"><span class="ct-what">${hasAccIcon(c.id) ? `<img class="accico" data-accicon="${c.id}" alt="">` : ""}${accName(c.id)}${c.for ? `<br><small class="note">${[...new Set(c.for.map((x) => typeName(x)))].join(", ")}</small>` : ""}</span><span class="ct-n">${t(c.cls === "module" ? "fg.cls.module" : `fg.cls.${c.kind}`)}</span><span class="ct-cr">${btn(`data-fgcraft="${i}"`, t("fg.craft"), craftCost(c))}</span></div>`).join("");
       body = `<section class="panel ct-list"><p class="note">${t("fg.craftNote")}</p>${rows}</section>`;
     }
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR · ${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <div class="ct-scroll"><div class="actions fg-tabs"><button type="button" class="btn sm${forgeTab === "weapon" ? "" : " ghost"}" data-fgtab="weapon">${t("fg.tabWeapon")}</button><button type="button" class="btn sm${forgeTab === "craft" ? "" : " ghost"}" data-fgtab="craft">${t("fg.tabCraft")}</button><span class="note">${t("fg.dataNote")}</span></div>
       <div class="fg-cols">${body}</div></div></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
+    fillAccIcons(el);
   }
   function closeForge() { $("forge").hidden = true; resume(); }
   function forgePay(c: Cost) { if (!canPay({ credits: inv.credits, data: inv.data }, c)) return false; inv.credits -= c.cr; inv.data -= c.dt; creditsHud(); return true; }
