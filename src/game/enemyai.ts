@@ -108,6 +108,33 @@ export function alertPose(remain: number, dur = ALERT_SECONDS): number {
 }
 
 /**
+ * Mezcla de carrera 0..1 con transición suave (smoothstep) entre `walk` y `run` m/s: 0 al paso, 1 al galope.
+ * Continua por construcción: al acelerar o frenar no hay salto de pose (auditoría 15-12, D5: el sabueso/araña/
+ * rodante solo adelantaban el reloj del paso, nunca estiraban la zancada).
+ */
+export function strideK(speed: number, walk = 2.4, run = 5.6): number {
+  const x = Math.max(0, Math.min(1, (speed - walk) / Math.max(0.01, run - walk)));
+  return x * x * (3 - 2 * x);
+}
+/** Amplitud de zancada (rad) entre `min` (andando) y `max` (corriendo), según la velocidad real. */
+export function strideAmp(speed: number, min: number, max: number, walk = 2.4, run = 5.6): number {
+  return min + (max - min) * strideK(speed, walk, run);
+}
+/**
+ * Cadencia del reloj de animación (`walkT`) de los robots: antes era `1 + moving*4`, o sea la misma zancada a
+ * 1 m/s que a 6. Para sabueso y araña se estira de forma continua con la velocidad real hasta ×2,6; con la
+ * mezcla por debajo de `walk` queda igual que antes, y el resto de formas conservan la fórmula exacta de
+ * siempre. El rodante NO entra: su «zancada» es la bola (ya gira según m/s en `animRobot`) y acelerar su reloj
+ * multiplicaría el parpadeo de su luz (regla: sin parpadeos >3/s).
+ */
+export function runnerClock(shape: string | undefined, speed: number, moving: number): number {
+  const base = 1 + Math.max(0, Math.min(1, moving)) * 4;
+  if (shape !== "hound" && shape !== "spider") return base;
+  return Math.min(13, base + 8 * strideK(speed) * Math.min(1, speed / 2.4));
+}
+
+
+/**
  * Aviso antes de disparar a distancia (segundos): el humanoide levanta el arma y se le enciende el visor (`windT`
  * reutiliza el mismo amago que el golpe cuerpo a cuerpo), así se ve venir y se puede esquivar o cortar pegándole.
  * 0 = dispara sin amago: cuerpo a cuerpo, robots (ya avisan con `charge` o con su láser) y francotirador (láser).

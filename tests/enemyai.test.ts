@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blastDamage, chargeLevel, flankPoint, gaitRate, pickHealTarget, pounceState, separation, shotWind, strikePattern, turnToward } from "../src/game/enemyai";
+import { blastDamage, chargeLevel, flankPoint, gaitRate, pickHealTarget, pounceState, separation, shotWind, strideAmp, strideK, strikePattern, turnToward } from "../src/game/enemyai";
 import { MODEL_SHAPES, zoneOf } from "../src/game/enemymodels";
 
 describe("enemigos nuevos: lógica pura (tarea 2)", () => {
@@ -92,5 +92,34 @@ describe("ajustes de comportamiento (anti-amontonamiento y aviso de disparo)", (
     expect(shotWind(undefined, "rifle", 16)).toBeGreaterThan(0.3); // tirador
     expect(shotWind("drone", undefined, 13)).toBe(0); // el dron ya brilla al cargar
     expect(shotWind(undefined, "sniper", 42)).toBe(0); // el francotirador avisa con el láser
+  });
+});
+
+describe("D5: ciclo de zancada que crece con la velocidad (auditoría 15-12)", () => {
+  it("de 1 a 6 m/s, integrando el reloj a 60 Hz, se dan más pasos que con el factor fijo de antes", () => {
+    // antes: el humano no-GLB avanzaba walkT con gaitRate(1.5, ...) (velocidad fijada a mano); ahora, real
+    const pasosAntes = (() => { let w = 0; for (let i = 0; i < 300; i++) w += (1 / 60) * gaitRate(1.5, strideAmp(1.5, 0.42, 0.66)); return w / Math.PI; })();
+    const v = (i: number) => 1 + (6 - 1) * (i / 299); // aceleración continua de 1 a 6 m/s (5 s)
+    let w = 0; for (let i = 0; i < 300; i++) w += (1 / 60) * gaitRate(v(i), strideAmp(v(i), 0.42, 0.66)); const pasosAhora = w / Math.PI;
+    expect(pasosAhora).toBeGreaterThan(pasosAntes * 1.5);
+  });
+  it("al acelerar y frenar de golpe (consigna 1.5→6→1.5) la fase no salta: con la inercia real de speedNow, pose continua", () => {
+    // dummies.ts amortigua la velocidad medida: speedNow += (v - speedNow)*min(1, dt*10). Se simula igual.
+    const dt = 1 / 60;
+    let s = 1.5, w = 0, prevJump = dt * gaitRate(1.5, strideAmp(1.5, 0.42, 0.66)), prevPose = Math.sin(0) * strideAmp(1.5, 0.42, 0.66);
+    for (let i = 0; i < 300; i++) {
+      const target = i < 120 ? 1.5 : i < 220 ? 6 : 1.5; // órdenes bruscas de la IA (arranque y frenada)
+      s += (target - s) * Math.min(1, dt * 10);
+      const jump = dt * gaitRate(s, strideAmp(s, 0.42, 0.66));
+      expect(Math.abs(jump - prevJump)).toBeLessThan(0.09); // cadencia: sin escalones (acotado por la inercia dt*10)
+      w += jump;
+      const pose = Math.sin(w) * strideAmp(s, 0.42, 0.66); // lo que hace el muslo (rot = sin(fase)*A)
+      expect(Math.abs(pose - prevPose)).toBeLessThan(0.35); // y la pierna no teletransporta
+      prevJump = jump; prevPose = pose;
+    }
+    expect(w).toBeGreaterThan(0); // (el reloj avanza: no se queda congelado tras el cambio)
+  });
+  it("gaitRate sigue siendo coherente con la amplitud nueva (el pie recorre lo que avanza el cuerpo)", () => {
+    for (const s of [2, 4, 5.5]) { const amp = strideAmp(s, 0.42, 0.66); expect(s * (Math.PI / gaitRate(s, amp, 0.6))).toBeCloseTo(2 * 0.6 * Math.sin(amp), 5); }
   });
 });

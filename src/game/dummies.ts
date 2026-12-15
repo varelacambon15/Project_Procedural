@@ -6,7 +6,7 @@ import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
-import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, pounceState, shotWind, turnToward } from "./enemyai";
+import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
 import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
@@ -980,7 +980,8 @@ export class Dummy {
     const sh = this.kind.shape;
     if (sh === "hound") {
       // Galope: las patas de delante van juntas (algo desfasadas) y las de detrás, en contra; el lomo cabecea
-      const ps = pounceState(this.leapClock), w = this.walkT * 3.1, A = 0.6 * moving;
+      // (D5: amplitud y cadencia van con la velocidad real, no es un ciclo fijo acelerado)
+      const ps = pounceState(this.leapClock), w = this.walkT * 3.1, A = strideAmp(this.speedNow, 0.45, 0.78, 3, 5.6) * moving;
       const legs = [0, 0.35, Math.PI, Math.PI + 0.35];
       for (let i = 0; i < 4; i++) {
         const leg = rig.get(`mov_pata_${i + 1}`); if (!leg) continue;
@@ -1253,7 +1254,7 @@ export class Dummy {
     const arms = this.armsH, ease = (m: THREE.Object3D, x: number, z: number | null, r: number) => { m.rotation.x += (x - m.rotation.x) * Math.min(1, dt * r); if (z != null) m.rotation.z += (z - m.rotation.z) * Math.min(1, dt * r); };
     const w = this.walkT;
     if (this.kind.shape === "drone") { P.lean = 0.22 * moving - 0.25 * a; }
-    else if (this.kind.shape === "roller" && this.rollBall) this.rollBall.position.y = 0.4 + Math.abs(Math.sin(w * 3)) * 0.06 * moving;
+    else if (this.kind.shape === "roller" && this.rollBall) this.rollBall.position.y = 0.4 + Math.abs(Math.sin(w * 3)) * (0.05 + 0.07 * strideK(this.speedNow, 2.5, 6.5)) * moving;
     else if (this.kind.shape === "turret" && this.turretHead) this.turretHead.position.y = 1.15 - 0.03 * a, this.turretHead.children.forEach((c) => { if (c.position.z > 0.4) c.position.z = 0.55 - 0.12 * a; });
     else if (this.kind.shape === "spider") { if (this.pounceT > 0) P.dip = -Math.sin((1 - this.pounceT / 0.35) * Math.PI) * 0.5; P.lean = -0.15 * a; }
     if (!arms.length) return;
@@ -1414,9 +1415,11 @@ export class Dummy {
     for (const r of this.rotors) r.rotation.y += dt * (40 - 36 * this.looseW); // (en estasis se frenan)
     if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) this.group.position.y = this.flyY + Math.sin(this.walkT * 0.7) * 0.18;
     // Patas en trípode alterno: cada pata avanza levantada y apoya hacia atrás; el cuerpo se balancea un poco
-    for (const l of this.spiderLegs) { const p = this.walkT * 2.6 + l.ph; l.g.rotation.y = l.g.userData.y0 + Math.sin(p) * 0.4 * moving; l.g.rotation.z = Math.max(0, Math.cos(p)) * 0.25 * moving * l.side; }
-    if (this.spiderLegs.length) this.body.position.y += Math.abs(Math.sin(this.walkT * 2.6)) * 0.03 * moving;
-    if (this.rollBall) this.rollBall.rotation.x += dt * moving * 9;
+    // (D5: zancada y rebote crecen con la velocidad real del spider; la bola del rodante gira según m/s, no fijo)
+    const legA = strideAmp(this.speedNow, 0.3, 0.55, 2.2, 5), gallop = strideK(this.speedNow, 2.2, 5);
+    for (const l of this.spiderLegs) { const p = this.walkT * 2.6 + l.ph; l.g.rotation.y = l.g.userData.y0 + Math.sin(p) * legA * moving; l.g.rotation.z = Math.max(0, Math.cos(p)) * (0.25 + 0.15 * gallop) * moving * l.side; }
+    if (this.spiderLegs.length) this.body.position.y += Math.abs(Math.sin(this.walkT * 2.6)) * (0.03 + 0.035 * gallop) * moving;
+    if (this.rollBall) this.rollBall.rotation.x += dt * Math.min(16, Math.max(9 * moving, this.speedNow / 0.4));
     if (this.blink) { const rate = this.kind.shape === "roller" ? 2 + 14 * Math.max(0, 1 - toTarget / 14) : 1.5; this.blink.emissiveIntensity = this.alive ? 0.8 + 1.4 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) : 0; }
   }
 
@@ -1593,7 +1596,6 @@ export class Dummy {
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
         const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
-        // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave)
         // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave; en la
         //  reacción de alerta mira al jugador de golpe: el torso gira a 16 rad/s y la cabeza adelanta con `rel`)
         this.group.rotation.y = turnToward(this.group.rotation.y, this.alertT > 0 ? this.aimYaw : face, dt * (this.alertT > 0 ? 16 : this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
@@ -1622,7 +1624,7 @@ export class Dummy {
     if (this.alive && !this.path && this.knock.lengthSq() < 1e-4) this.unstick();
     // (los que patrullan por una línea no tienen persecución: su «va andando» sale de esta marca)
     if (!this.path) this.pathW = Math.max(0, this.pathW - dt * 4);
-    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * (1 + Math.max(moving, this.pathW) * 4); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
+    if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * runnerClock(this.kind.shape, this.speedNow, Math.max(moving, this.pathW)); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
     this.buffT = Math.max(0, this.buffT - dt); this.slowT = Math.max(0, this.slowT - dt);
     // Granada de tiempo: congelado en el gesto que tuviera. Cuerpo suelto, al caer de la estasis o en gravedad cero
     const frozen = this.alive && this.stasisB !== null && this.stasisB.t > 0;
