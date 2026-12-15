@@ -1374,13 +1374,16 @@ async function boot() {
     if (mod === "mod-heartbeat") {
       camera.getWorldDirection(_modF);
       const targets = dummies.map((d) => ({ id: d.id, x: d.group.position.x, z: d.group.position.z, alive: d.alive }));
-      modHud.drawHeart(heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), heart.phase(now));
+      const blips = heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), ph = heart.phase(now);
+      modHud.drawHeart(blips, ph);
+      gun.drawInfoHeart(blips, ph); // (la misma foto, también en la pantallita lateral del arma)
     } else if (mod === "mod-targetmark") {
       const aimed = aimedEnemy();
       const st = tmark.update(dt, aimed);
       const watched = st.locked ? st.id : aimed; // (el corchete sigue al marcado, o al que se está adquiriendo)
       const d = watched ? dummies.find((x) => x.id === watched && x.alive) : undefined;
       modHud.drawMark(d ? toScreen(d.center, camera) : null, { progress: st.progress, locked: st.locked, k: st.left / MARK_HOLD });
+      gun.drawInfoMark(st.progress, st.locked); // (el LED del chip del arma)
     } else if (mod === "mod-ammogauge") {
       const it = gun.item!;
       const anchor = gun.hudAnchor;
@@ -1391,7 +1394,9 @@ async function boot() {
         const uv = projectPoint([l.x, l.y, l.z], VM_FOV, camera.aspect);
         pos = uv ? { x: uv[0] * innerWidth, y: uv[1] * innerHeight } : null;
       }
-      modHud.drawAmmo(pos, it.ammo, it.spec.stats.cargador, ammoLevel(it.ammo, it.spec.stats.cargador));
+      const level = ammoLevel(it.ammo, it.spec.stats.cargador);
+      modHud.drawAmmo(pos, it.ammo, it.spec.stats.cargador, level);
+      gun.drawInfoAmmo(it.ammo, it.spec.stats.cargador, level); // (la pantalla proyectada del arma)
     } else if (mod === "mod-flankalert") {
       modHud.drawFlank(flank.update(dt));
     }
