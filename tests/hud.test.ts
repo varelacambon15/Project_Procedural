@@ -44,15 +44,20 @@ describe("HUD de combate", () => {
     expect(main).toContain("radarHud(");
     expect(css).toMatch(/body\.touch #radarhud \{ display: none/);
   });
-  it("ámbar de munición por estado (no por posición), cifra de vida con contraste y equipo centrado abajo", () => {
-    expect(main).toContain('class="ld"');
-    expect(css).not.toMatch(/#ammo \.ld \{ color/); /* el último dígito no lleva ámbar fijo */
-    expect(css).toMatch(/#ammo\.low \.ld \{ color: var\(--hud-warn\)/); /* solo ámbar dentro del estado low */
-    expect(css).toMatch(/#ammo\.low \{ color: var\(--hud-crit\)/);
-    expect(main).toMatch(/lowAmmo[^;]*cargador \* 0\.25/); /* el umbral de low decide, no la posición */
-    expect(css).toMatch(/#phealth #phpnum \{[^}]*color-mix[^}]*text-shadow[^}]*\}/); /* cifra clareada + halo */
+  it("dígitos de munición: blanco en normal, ámbar todos a la vez en baja (sin acento por posición)", () => {
+    expect(main).not.toContain('class="ld"'); /* el último dígito ya no se envuelve: el cargador es texto continuo */
+    expect(main).toMatch(/ammo\.innerHTML[^;]*\$\{cur\}<small> \/ \$\{cap\}<\/small>/); /* se pinta la cifra directa, sin span intermedio */
+    expect(css).not.toMatch(/\.ld\b/); /* y no queda ninguna regla que le dé color propio */
+    expect(css).not.toMatch(/#ammo[^{]*:last-child|#ammo[^{]*:first-child|#ammo[^{]*nth-child/); /* ni reglas por posición */
+    expect(css).toMatch(/#ammo \{[^}]*color: #d7f6f8/); /* munición normal: blanco del HUD */
+    expect(css).toMatch(/#ammo\.low \{ color: var\(--hud-crit\);/); /* munición baja: ámbar el contador entero a la vez */
+    expect(css).not.toMatch(/#ammo[^{]*\{[^}]*animation/); /* sin parpadeo */
+    expect(css).toMatch(/#ammo small \{[^}]*color: var\(--dim\)/); /* la reserva conserva su color diferenciado */
+    expect(main).toMatch(/lowAmmo[^;]*cargador \* 0\.25/); /* umbral intacto: decide el estado, no la posición */
+    expect(main).toMatch(/classList\.toggle\("low", lowAmmo\)/); /* estado low conservado */
+    expect(css).toMatch(/#phealth #phpnum \{[^}]*color-mix[^}]*text-shadow[^}]*\}/); /* cifra de vida: clareada + halo (sin cambios) */
     expect(css).not.toMatch(/#phealth #phpnum \{[^}]*background/); /* sin fondo opaco */
-    expect(css).toMatch(/#eqdock \{[^}]*left: 50%/);
+    expect(css).toMatch(/#eqdock \{[^}]*left: 50%/); /* equipo centrado abajo (sin cambios) */
   });
   it("variables del HUD en un único bloque y curación sin parpadeo", () => {
     expect(css).toMatch(/:root \{[^}]*--hud-line[^}]*--hud-accent[^}]*--hud-warn[^}]*--hud-crit/);

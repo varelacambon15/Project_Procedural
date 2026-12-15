@@ -89,7 +89,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
   --hud-line: rgba(127, 230, 236, 0.5);   /* trazo de los marcos de esquina */
   --hud-accent: #7fe6ec;                  /* cian activo */
   --hud-mid: #4fe0c0;                     /* cian más cálido a vida media */
-  --hud-warn: #f2a541;                    /* ámbar: crítico y última cifra */
+  --hud-warn: #f2a541;                    /* ámbar: aviso (vida baja, jefe) */
   --hud-crit: #ff9a52;                    /* ámbar vivo del relleno */
   --hud-frame: var(--hud-line);           /* color del marco (ámbar en crítico) */
   --hud-corner: 11px;                     /* largo de las patillas de esquina */
@@ -109,8 +109,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #wname { font-family: var(--display); font-weight: 400; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #cfeef0; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 #ammo { font-family: var(--display); font-weight: 400; font-size: 52px; line-height: .82; font-variant-numeric: tabular-nums; letter-spacing: .05em; color: #d7f6f8; }
 #ammo small { font-size: 17px; color: var(--dim); margin-left: 3px; }
-#ammo.low { color: var(--hud-crit); } /* munición baja: contador ámbar vivo (legibilidad en combate) */
-#ammo.low .ld { color: var(--hud-warn); } /* el acento del último dígito solo existe EN munición baja: con el cargador lleno va en blanco (sin ámbar por posición ni parpadeo) */
+#ammo.low { color: var(--hud-crit); } /* munición baja: TODOS los dígitos del cargador pasan a ámbar a la vez (sin acento por posición y sin parpadeo) */
 /* Calor (armas que se sobrecalientan, Núcleo Solar): barra con su rótulo a la izquierda; parpadea en rojo bloqueada */
 #heat { position: relative; display: block; width: 140px; height: 5px; margin-top: 3px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
 #heat[hidden] { display: none; }

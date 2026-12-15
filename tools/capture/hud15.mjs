@@ -24,7 +24,8 @@ await p.evaluate(() => {
   const g = window.__game;
   if (g.gun.item) return;
   try {
-    const spec = g.gen.generate(4242, "rifle", "epica"); spec.level = g.inv.progress.level || 1; g.gen.refresh?.(spec);
+    // LMG: cargador grande, así el contador tiene varios dígitos y se puede comparar el primero con el último.
+    const spec = g.gen.generate(4242, "lmg", "epica"); spec.level = g.inv.progress.level || 1; g.gen.refresh?.(spec);
     const item = { uid: 990001, spec, ammo: spec.stats.cargador };
     g.inv.set({ area: "equip", index: 0 }, item); g.inv.active = 0; g.inv.changed();
     g.gun.equip(item, true);
@@ -44,10 +45,17 @@ const meta = await p.evaluate(() => {
   const img = document.querySelector("#wicon img");
   const g = window.__game;
   const r = document.getElementById("radarhud");
-  const ammoEl = document.getElementById("ammo"), ld = ammoEl && ammoEl.querySelector(".ld"), hp = document.getElementById("phpnum");
+  const ammoEl = document.getElementById("ammo"), hp = document.getElementById("phpnum");
   const cs = (el, prop) => (el ? getComputedStyle(el)[prop] : null);
+  // Color real de cada dígito del cargador: se mide sobre el elemento que pinta el glifo (se excluye <small>, que es la reserva).
+  const glyphs = [];
+  const walk = (el) => { for (const n of el.childNodes) { if (n.nodeType === 3) { for (const ch of n.textContent) if (/\d/.test(ch)) glyphs.push({ ch, el: n.parentElement }); } else if (n.nodeType === 1 && n.tagName !== "SMALL") walk(n); } };
+  if (ammoEl) walk(ammoEl);
+  const glyph = (g) => (g ? { char: g.ch, paintedBy: (g.el.id ? "#" + g.el.id : g.el.tagName.toLowerCase()) + (g.el.className ? "." + String(g.el.className).split(" ")[0] : ""), color: getComputedStyle(g.el).color } : null);
+  const res = ammoEl?.querySelector("small");
+  const resDigit = res && [...res.childNodes].some((n) => n.nodeType === 3 && /\d/.test(n.textContent)) ? { paintedBy: "#" + (res.className || "small"), color: getComputedStyle(res).color } : null;
   return { state: g.state, hasItem: !!g.gun?.item, itemUid: g.gun?.item?.uid ?? null, type: g.gun?.item?.spec?.type ?? null, wiconHasImg: !!img, imgNatural: img ? [img.naturalWidth, img.naturalHeight] : null, wiconHtml: document.getElementById("wicon").innerHTML.slice(0, 40), radar: { hidden: r?.hidden ?? null, blips: document.querySelectorAll("#radarhud .rblips div:not([hidden])").length, ticks: document.querySelectorAll("#radarhud .rtape i").length },
-    ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, counter: cs(ammoEl, "color"), lastDigit: cs(ld, "color"), bg: cs(ammoEl, "backgroundColor") },
+    ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, markup: ammoEl?.innerHTML.slice(0, 60) ?? null, digits: glyphs.length, firstDigit: glyph(glyphs[0]), lastDigit: glyph(glyphs[glyphs.length - 1]), reserve: resDigit, counter: cs(ammoEl, "color"), bg: cs(ammoEl, "backgroundColor") },
     hpnum: { text: hp?.textContent ?? null, color: cs(hp, "color"), shadow: cs(hp, "textShadow"), bg: cs(hp, "backgroundColor") } };
 });
 console.log(JSON.stringify({ tag: TAG, size: [W, H], meta, errs: errs.slice(0, 6) }));
