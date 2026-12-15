@@ -1,0 +1,3090 @@
+{
+ "tag": "b2_despues",
+ "seed": 777001,
+ "quality": "medium",
+ "mode": "fixed",
+ "reuse": null,
+ "pids": {
+  "node": 19372,
+  "vite": 20592,
+  "own": [
+   16564,
+   8376,
+   19800,
+   21320,
+   16108,
+   1592,
+   8888,
+   21028
+  ]
+ },
+ "hud": "off",
+ "boot": {
+  "paintedOver": [
+   "start",
+   "dmgflash"
+  ],
+  "state": "title",
+  "canvas": {
+   "rect": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "attr": [
+    1920,
+    1080
+   ],
+   "dpr": 1
+  }
+ },
+ "ready": {
+  "ms": 1199,
+  "ready": true,
+  "state": "play",
+  "startOpen": false,
+  "paintedOver": [],
+  "boxes": 1142,
+  "calls": 471,
+  "frame": 1313
+ },
+ "metrics": {
+  "tag": "medida",
+  "when": "2026-12-15T21:55:29.902Z",
+  "state": "play",
+  "startOpen": false,
+  "bodyClass": "reduce-flash",
+  "cleanStyle": true,
+  "menuPainted": false,
+  "loadingPainted": false,
+  "paintedOver": [],
+  "paintedBodyChildren": [],
+  "menuNode": {
+   "id": "start",
+   "hiddenAttr": true,
+   "display": "none",
+   "visibility": "hidden",
+   "opacity": "1",
+   "z": "20",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "painted": false
+  },
+  "loadingNode": {
+   "id": "loading",
+   "hiddenAttr": true,
+   "display": "none",
+   "visibility": "hidden",
+   "opacity": "1",
+   "z": "60",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "painted": false
+  },
+  "nodes": [
+   {
+    "id": "start",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "loading",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "60",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "raidmenu",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "inventory",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "workbench",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "shop",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "contracts",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "forge",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "furniture",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "dialog",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "40",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "crosshair",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     960,
+     540,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "weaponhud",
+    "hiddenAttr": false,
+    "display": "grid",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     1717,
+     989,
+     179,
+     71
+    ],
+    "painted": false
+   },
+   {
+    "id": "hint",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "0.55",
+    "z": "auto",
+    "rect": [
+     750,
+     1041,
+     420,
+     31
+    ],
+    "painted": false
+   },
+   {
+    "id": "phealth",
+    "hiddenAttr": false,
+    "display": "flex",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     24,
+     1016,
+     354,
+     40
+    ],
+    "painted": false
+   },
+   {
+    "id": "numbers",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "painted": false
+   },
+   {
+    "id": "bars",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "painted": false
+   },
+   {
+    "id": "dmgflash",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "painted": false
+   },
+   {
+    "id": "scope",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "0",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "painted": false
+   },
+   {
+    "id": "reddot",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "0",
+    "z": "auto",
+    "rect": [
+     943,
+     523,
+     34,
+     34
+    ],
+    "painted": false
+   },
+   {
+    "id": "superhud",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "0.85",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "xphud",
+    "hiddenAttr": false,
+    "display": "flex",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     16,
+     14,
+     261,
+     16
+    ],
+    "painted": false
+   },
+   {
+    "id": "eqdock",
+    "hiddenAttr": false,
+    "display": "flex",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     1896,
+     906,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "loot",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "0",
+    "z": "auto",
+    "rect": [
+     794,
+     259,
+     332,
+     28
+    ],
+    "painted": false
+   },
+   {
+    "id": "prompt",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "toast",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "15",
+    "rect": [
+     480,
+     238,
+     960,
+     58
+    ],
+    "painted": false
+   },
+   {
+    "id": "bossbar",
+    "hiddenAttr": false,
+    "display": "flex",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     680,
+     22,
+     560,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "hitmark",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "0",
+    "z": "auto",
+    "rect": [
+     960,
+     540,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "tooltip",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "vcursor",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "0",
+    "z": "50",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "savedot",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "0.85",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "modestatus",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     876,
+     14,
+     168,
+     21
+    ],
+    "painted": false
+   },
+   {
+    "id": "cpobj",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   {
+    "id": "game",
+    "hiddenAttr": false,
+    "display": "block",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "auto",
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "painted": false
+   }
+  ],
+  "canvas": {
+   "rect": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "attr": [
+    1920,
+    1080
+   ],
+   "dpr": 1
+  },
+  "camera": {
+   "order": "YXZ",
+   "fov": 75,
+   "aspect": 1.7778,
+   "near": 0.02,
+   "far": 300,
+   "pos": [
+    700.015,
+    1.65,
+    0
+   ],
+   "yaw": -3.1416,
+   "pitch": 0,
+   "roll": 0
+  },
+  "player": {
+   "pos": [
+    700,
+    0,
+    0
+   ],
+   "yaw": -3.1416,
+   "pitch": 0,
+   "eyeOverFeet": 1.65,
+   "onGround": true
+  },
+  "boxes": 1142,
+  "cameraInsideBoxes": 0,
+  "meshes": 594,
+  "tris": 78808,
+  "info": {
+   "calls": 1284,
+   "tris": 182409,
+   "frame": 2393,
+   "geometries": 1702,
+   "textures": 94
+  },
+  "debug": {
+   "fire": false,
+   "aim": false,
+   "manual": true,
+   "noDraw": false,
+   "noGun": true
+  }
+ },
+ "built": {
+  "spawn": {
+   "pos": [
+    700,
+    0,
+    0
+   ],
+   "yaw": -3.1416
+  },
+  "boxesBuilt": 2567,
+  "beveled": {
+   "n": 92,
+   "tris": 9936,
+   "extra": 8832,
+   "noMerge": 0
+  },
+  "candidates": [
+   {
+    "size": [
+     4.4,
+     3.2,
+     4.4
+    ],
+    "center": [
+     700,
+     1.6,
+     -6.1
+    ],
+    "corner": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "top": 3.2,
+    "bottom": 0,
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 6.1
+   },
+   {
+    "size": [
+     2.8,
+     3.2,
+     2.8
+    ],
+    "center": [
+     701.4,
+     1.6,
+     -6.1
+    ],
+    "corner": [
+     700,
+     3.2,
+     -4.7
+    ],
+    "top": 3.2,
+    "bottom": 0,
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 6.26
+   },
+   {
+    "size": [
+     3.807,
+     5,
+     5.022
+    ],
+    "center": [
+     693.9,
+     2.5,
+     -7.99
+    ],
+    "corner": [
+     695.803,
+     5,
+     -5.479
+    ],
+    "top": 5,
+    "bottom": 0,
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 10.05
+   },
+   {
+    "size": [
+     3.807,
+     5,
+     5.022
+    ],
+    "center": [
+     693.9,
+     2.5,
+     7.99
+    ],
+    "corner": [
+     695.803,
+     5,
+     5.479
+    ],
+    "top": 5,
+    "bottom": 0,
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 10.05
+   },
+   {
+    "size": [
+     3.807,
+     5,
+     5.022
+    ],
+    "center": [
+     706.1,
+     2.5,
+     -7.99
+    ],
+    "corner": [
+     704.197,
+     5,
+     -5.479
+    ],
+    "top": 5,
+    "bottom": 0,
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 10.05
+   },
+   {
+    "size": [
+     3.807,
+     5,
+     5.022
+    ],
+    "center": [
+     706.1,
+     2.5,
+     7.99
+    ],
+    "corner": [
+     704.197,
+     5,
+     5.479
+    ],
+    "top": 5,
+    "bottom": 0,
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 10.05
+   }
+  ],
+  "texturedCandidates": [],
+  "eye": 1.65
+ },
+ "diag": {
+  "len": 377073,
+  "rbox": true,
+  "propBevel": true
+ },
+ "spawn": {
+  "pose": {
+   "camera": {
+    "pos": [
+     700.015,
+     1.65,
+     0
+    ],
+    "yaw": -3.1416,
+    "pitch": 0,
+    "roll": 0
+   },
+   "edgeNdc": [
+    [
+     0.4107,
+     -0.5179
+    ],
+    [
+     0.4107,
+     0.5514
+    ]
+   ],
+   "edgeHeightFrac": 0.535,
+   "cornerInView": [
+    0.4107,
+    -0.5179
+   ],
+   "distToCorner": 4.47,
+   "cameraInsideBoxes": 0,
+   "losBlockedAt": -1,
+   "player": {
+    "pos": [
+     700,
+     0,
+     0
+    ],
+    "onGround": true
+   },
+   "requested": {
+    "feet": [
+     700,
+     0,
+     0
+    ],
+    "yaw": -3.1416,
+    "pitch": 0,
+    "settle": 12,
+    "aim": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "aim2": [
+     702.2,
+     0,
+     -3.9
+    ],
+    "corner": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "tag": "spawn"
+   }
+  },
+  "snap": {
+   "tag": "spawn",
+   "when": "2026-12-15T21:56:35.498Z",
+   "state": "play",
+   "startOpen": false,
+   "bodyClass": "reduce-flash",
+   "cleanStyle": true,
+   "menuPainted": false,
+   "loadingPainted": false,
+   "paintedOver": [],
+   "paintedBodyChildren": [],
+   "menuNode": {
+    "id": "start",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   "loadingNode": {
+    "id": "loading",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "60",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   "nodes": [
+    {
+     "id": "start",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "loading",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "60",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "raidmenu",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "inventory",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "workbench",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "shop",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "contracts",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "forge",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "furniture",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "dialog",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "40",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "crosshair",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      960,
+      540,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "weaponhud",
+     "hiddenAttr": false,
+     "display": "grid",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      1717,
+      989,
+      179,
+      71
+     ],
+     "painted": false
+    },
+    {
+     "id": "hint",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0.55",
+     "z": "auto",
+     "rect": [
+      750,
+      1041,
+      420,
+      31
+     ],
+     "painted": false
+    },
+    {
+     "id": "phealth",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      24,
+      1016,
+      354,
+      40
+     ],
+     "painted": false
+    },
+    {
+     "id": "numbers",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "bars",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "dmgflash",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "scope",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "reddot",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      943,
+      523,
+      34,
+      34
+     ],
+     "painted": false
+    },
+    {
+     "id": "superhud",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0.85",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "xphud",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      16,
+      14,
+      261,
+      16
+     ],
+     "painted": false
+    },
+    {
+     "id": "eqdock",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      1896,
+      906,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "loot",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      794,
+      259,
+      332,
+      28
+     ],
+     "painted": false
+    },
+    {
+     "id": "prompt",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "toast",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "15",
+     "rect": [
+      480,
+      238,
+      960,
+      58
+     ],
+     "painted": false
+    },
+    {
+     "id": "bossbar",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      680,
+      22,
+      560,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "hitmark",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      960,
+      540,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "tooltip",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "vcursor",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "50",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "savedot",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0.85",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "modestatus",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      876,
+      14,
+      168,
+      21
+     ],
+     "painted": false
+    },
+    {
+     "id": "cpobj",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "game",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    }
+   ],
+   "canvas": {
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "attr": [
+     1920,
+     1080
+    ],
+    "dpr": 1
+   },
+   "camera": {
+    "order": "YXZ",
+    "fov": 75,
+    "aspect": 1.7778,
+    "near": 0.02,
+    "far": 300,
+    "pos": [
+     700.015,
+     1.65,
+     0
+    ],
+    "yaw": -3.1416,
+    "pitch": 0,
+    "roll": 0
+   },
+   "player": {
+    "pos": [
+     700,
+     0,
+     0
+    ],
+    "yaw": -3.1416,
+    "pitch": 0,
+    "eyeOverFeet": 1.65,
+    "onGround": true
+   },
+   "boxes": 1142,
+   "cameraInsideBoxes": 0,
+   "meshes": 594,
+   "tris": 78808,
+   "info": {
+    "calls": 1284,
+    "tris": 182409,
+    "frame": 2825,
+    "geometries": 1702,
+    "textures": 94
+   },
+   "debug": {
+    "fire": false,
+    "aim": false,
+    "manual": true,
+    "noDraw": false,
+    "noGun": true
+   }
+  }
+ },
+ "cercaSolve": {
+  "target": {
+   "size": [
+    4.4,
+    3.2,
+    4.4
+   ],
+   "center": [
+    700,
+    1.6,
+    -6.1
+   ],
+   "corner": [
+    702.2,
+    3.2,
+    -3.9
+   ],
+   "top": 3.2,
+   "bottom": 0,
+   "beveled": true,
+   "mat": "MeshStandardMaterial",
+   "tex": 0,
+   "dSpawn": 6.1
+  },
+  "dist": 6.261743533170959,
+  "edgeHeightFrac": 0.338,
+  "requested": {
+   "feet": [
+    706.628,
+    0,
+    0.528
+   ],
+   "yaw": 0.7854,
+   "pitch": 0.1192,
+   "settle": 12,
+   "dist": 6.26,
+   "aimY": 2.4,
+   "target": {
+    "center": [
+     700,
+     1.6,
+     -6.1
+    ],
+    "size": [
+     4.4,
+     3.2,
+     4.4
+    ],
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 6.1
+   },
+   "aim": [
+    702.2,
+    3.2,
+    -3.9
+   ],
+   "aim2": [
+    702.2,
+    0,
+    -3.9
+   ],
+   "corner": [
+    702.2,
+    3.2,
+    -3.9
+   ]
+  }
+ },
+ "cerca": {
+  "pose": {
+   "camera": {
+    "pos": [
+     706.643,
+     1.65,
+     0.528
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.1192,
+    "roll": 0
+   },
+   "edgeNdc": [
+    [
+     -0.0012,
+     0.1612
+    ],
+    [
+     -0.0013,
+     -0.5151
+    ]
+   ],
+   "edgeHeightFrac": 0.338,
+   "cornerInView": [
+    -0.0012,
+    0.1612
+   ],
+   "distToCorner": 6.27,
+   "cameraInsideBoxes": 0,
+   "losBlockedAt": -1,
+   "player": {
+    "pos": [
+     706.628,
+     0,
+     0.528
+    ],
+    "onGround": true
+   },
+   "requested": {
+    "feet": [
+     706.628,
+     0,
+     0.528
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.1192,
+    "settle": 12,
+    "dist": 6.26,
+    "aimY": 2.4,
+    "target": {
+     "center": [
+      700,
+      1.6,
+      -6.1
+     ],
+     "size": [
+      4.4,
+      3.2,
+      4.4
+     ],
+     "beveled": true,
+     "mat": "MeshStandardMaterial",
+     "tex": 0,
+     "dSpawn": 6.1
+    },
+    "aim": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "aim2": [
+     702.2,
+     0,
+     -3.9
+    ],
+    "corner": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "tag": "cerca"
+   }
+  },
+  "snap": {
+   "tag": "cerca",
+   "when": "2026-12-15T21:57:39.087Z",
+   "state": "play",
+   "startOpen": false,
+   "bodyClass": "reduce-flash",
+   "cleanStyle": true,
+   "menuPainted": false,
+   "loadingPainted": false,
+   "paintedOver": [],
+   "paintedBodyChildren": [],
+   "menuNode": {
+    "id": "start",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   "loadingNode": {
+    "id": "loading",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "60",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   "nodes": [
+    {
+     "id": "start",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "loading",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "60",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "raidmenu",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "inventory",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "workbench",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "shop",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "contracts",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "forge",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "furniture",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "dialog",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "40",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "crosshair",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      960,
+      540,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "weaponhud",
+     "hiddenAttr": false,
+     "display": "grid",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      1717,
+      989,
+      179,
+      71
+     ],
+     "painted": false
+    },
+    {
+     "id": "hint",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0.55",
+     "z": "auto",
+     "rect": [
+      750,
+      1041,
+      420,
+      31
+     ],
+     "painted": false
+    },
+    {
+     "id": "phealth",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      24,
+      1016,
+      354,
+      40
+     ],
+     "painted": false
+    },
+    {
+     "id": "numbers",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "bars",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "dmgflash",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "scope",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "reddot",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      943,
+      523,
+      34,
+      34
+     ],
+     "painted": false
+    },
+    {
+     "id": "superhud",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0.85",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "xphud",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      16,
+      14,
+      261,
+      16
+     ],
+     "painted": false
+    },
+    {
+     "id": "eqdock",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      1896,
+      906,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "loot",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      794,
+      259,
+      332,
+      28
+     ],
+     "painted": false
+    },
+    {
+     "id": "prompt",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "toast",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "15",
+     "rect": [
+      480,
+      238,
+      960,
+      58
+     ],
+     "painted": false
+    },
+    {
+     "id": "bossbar",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      680,
+      22,
+      560,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "hitmark",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      960,
+      540,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "tooltip",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "vcursor",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "50",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "savedot",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0.85",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "modestatus",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      876,
+      14,
+      168,
+      21
+     ],
+     "painted": false
+    },
+    {
+     "id": "cpobj",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "game",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    }
+   ],
+   "canvas": {
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "attr": [
+     1920,
+     1080
+    ],
+    "dpr": 1
+   },
+   "camera": {
+    "order": "YXZ",
+    "fov": 75,
+    "aspect": 1.7778,
+    "near": 0.02,
+    "far": 300,
+    "pos": [
+     706.643,
+     1.65,
+     0.528
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.1192,
+    "roll": 0
+   },
+   "player": {
+    "pos": [
+     706.628,
+     0,
+     0.528
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.1192,
+    "eyeOverFeet": 1.65,
+    "onGround": true
+   },
+   "boxes": 1142,
+   "cameraInsideBoxes": 0,
+   "meshes": 594,
+   "tris": 78808,
+   "info": {
+    "calls": 143,
+    "tris": 45866,
+    "frame": 3257,
+    "geometries": 1787,
+    "textures": 95
+   },
+   "debug": {
+    "fire": false,
+    "aim": false,
+    "manual": true,
+    "noDraw": false,
+    "noGun": true
+   }
+  }
+ },
+ "rasante": {
+  "pose": {
+   "camera": {
+    "pos": [
+     703.276,
+     1.65,
+     -2.839
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.7509,
+    "roll": 0
+   },
+   "edgeNdc": [
+    [
+     -0.0036,
+     0.0616
+    ],
+    [
+     0.3689,
+     138.3689
+    ]
+   ],
+   "edgeHeightFrac": 69.154,
+   "cornerInView": [
+    -0.0036,
+    0.0616
+   ],
+   "distToCorner": 1.51,
+   "cameraInsideBoxes": 0,
+   "losBlockedAt": -1,
+   "player": {
+    "pos": [
+     703.261,
+     0,
+     -2.839
+    ],
+    "onGround": true
+   },
+   "requested": {
+    "feet": [
+     703.261,
+     0,
+     -2.839
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.7509,
+    "settle": 12,
+    "dist": 1.5,
+    "aimY": 3.05,
+    "target": {
+     "center": [
+      700,
+      1.6,
+      -6.1
+     ],
+     "size": [
+      4.4,
+      3.2,
+      4.4
+     ],
+     "beveled": true,
+     "mat": "MeshStandardMaterial",
+     "tex": 0,
+     "dSpawn": 6.1
+    },
+    "aim": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "aim2": [
+     702.2,
+     0,
+     -3.9
+    ],
+    "corner": [
+     702.2,
+     3.2,
+     -3.9
+    ],
+    "tag": "rasante"
+   }
+  },
+  "snap": {
+   "tag": "rasante",
+   "when": "2026-12-15T21:58:50.517Z",
+   "state": "play",
+   "startOpen": false,
+   "bodyClass": "reduce-flash",
+   "cleanStyle": true,
+   "menuPainted": false,
+   "loadingPainted": false,
+   "paintedOver": [],
+   "paintedBodyChildren": [],
+   "menuNode": {
+    "id": "start",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "20",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   "loadingNode": {
+    "id": "loading",
+    "hiddenAttr": true,
+    "display": "none",
+    "visibility": "hidden",
+    "opacity": "1",
+    "z": "60",
+    "rect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "painted": false
+   },
+   "nodes": [
+    {
+     "id": "start",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "loading",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "60",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "raidmenu",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "inventory",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "workbench",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "shop",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "contracts",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "forge",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "furniture",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "20",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "dialog",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "40",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "crosshair",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      960,
+      540,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "weaponhud",
+     "hiddenAttr": false,
+     "display": "grid",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      1717,
+      989,
+      179,
+      71
+     ],
+     "painted": false
+    },
+    {
+     "id": "hint",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0.55",
+     "z": "auto",
+     "rect": [
+      750,
+      1041,
+      420,
+      31
+     ],
+     "painted": false
+    },
+    {
+     "id": "phealth",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      24,
+      1016,
+      354,
+      40
+     ],
+     "painted": false
+    },
+    {
+     "id": "numbers",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "bars",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "dmgflash",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "scope",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    },
+    {
+     "id": "reddot",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      943,
+      523,
+      34,
+      34
+     ],
+     "painted": false
+    },
+    {
+     "id": "superhud",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0.85",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "xphud",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      16,
+      14,
+      261,
+      16
+     ],
+     "painted": false
+    },
+    {
+     "id": "eqdock",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      1896,
+      906,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "loot",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      794,
+      259,
+      332,
+      28
+     ],
+     "painted": false
+    },
+    {
+     "id": "prompt",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "toast",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "15",
+     "rect": [
+      480,
+      238,
+      960,
+      58
+     ],
+     "painted": false
+    },
+    {
+     "id": "bossbar",
+     "hiddenAttr": false,
+     "display": "flex",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      680,
+      22,
+      560,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "hitmark",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "auto",
+     "rect": [
+      960,
+      540,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "tooltip",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "vcursor",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0",
+     "z": "50",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "savedot",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "0.85",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "modestatus",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      876,
+      14,
+      168,
+      21
+     ],
+     "painted": false
+    },
+    {
+     "id": "cpobj",
+     "hiddenAttr": true,
+     "display": "none",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "painted": false
+    },
+    {
+     "id": "game",
+     "hiddenAttr": false,
+     "display": "block",
+     "visibility": "hidden",
+     "opacity": "1",
+     "z": "auto",
+     "rect": [
+      0,
+      0,
+      1920,
+      1080
+     ],
+     "painted": false
+    }
+   ],
+   "canvas": {
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "attr": [
+     1920,
+     1080
+    ],
+    "dpr": 1
+   },
+   "camera": {
+    "order": "YXZ",
+    "fov": 75,
+    "aspect": 1.7778,
+    "near": 0.02,
+    "far": 300,
+    "pos": [
+     703.276,
+     1.65,
+     -2.839
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.7509,
+    "roll": 0
+   },
+   "player": {
+    "pos": [
+     703.261,
+     0,
+     -2.839
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.7509,
+    "eyeOverFeet": 1.65,
+    "onGround": true
+   },
+   "boxes": 1142,
+   "cameraInsideBoxes": 0,
+   "meshes": 594,
+   "tris": 78808,
+   "info": {
+    "calls": 82,
+    "tris": 45160,
+    "frame": 3689,
+    "geometries": 1787,
+    "textures": 95
+   },
+   "debug": {
+    "fire": false,
+    "aim": false,
+    "manual": true,
+    "noDraw": false,
+    "noGun": true
+   }
+  }
+ },
+ "rasanteSolve": {
+  "target": {
+   "size": [
+    4.4,
+    3.2,
+    4.4
+   ],
+   "center": [
+    700,
+    1.6,
+    -6.1
+   ],
+   "corner": [
+    702.2,
+    3.2,
+    -3.9
+   ],
+   "top": 3.2,
+   "bottom": 0,
+   "beveled": true,
+   "mat": "MeshStandardMaterial",
+   "tex": 0,
+   "dSpawn": 6.1
+  },
+  "requested": {
+   "feet": [
+    703.261,
+    0,
+    -2.839
+   ],
+   "yaw": 0.7854,
+   "pitch": 0.7509,
+   "settle": 12,
+   "dist": 1.5,
+   "aimY": 3.05,
+   "target": {
+    "center": [
+     700,
+     1.6,
+     -6.1
+    ],
+    "size": [
+     4.4,
+     3.2,
+     4.4
+    ],
+    "beveled": true,
+    "mat": "MeshStandardMaterial",
+    "tex": 0,
+    "dSpawn": 6.1
+   },
+   "aim": [
+    702.2,
+    3.2,
+    -3.9
+   ],
+   "aim2": [
+    702.2,
+    0,
+    -3.9
+   ],
+   "corner": [
+    702.2,
+    3.2,
+    -3.9
+   ]
+  },
+  "edgeHeightFrac": 69.154,
+  "distToCorner": 1.51
+ },
+ "shots": [
+  {
+   "name": "spawn",
+   "png": "docs/capturas/detalle/b2_despues_spawn.png",
+   "camera": {
+    "order": "YXZ",
+    "fov": 75,
+    "aspect": 1.7778,
+    "near": 0.02,
+    "far": 300,
+    "pos": [
+     700.015,
+     1.65,
+     0
+    ],
+    "yaw": -3.1416,
+    "pitch": 0,
+    "roll": 0
+   },
+   "canvas": {
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "attr": [
+     1920,
+     1080
+    ],
+    "dpr": 1
+   },
+   "calls": 1284,
+   "tris": 182409,
+   "paintedOver": [],
+   "edgeFrac": 0.535,
+   "dist": 4.47,
+   "los": -1
+  },
+  {
+   "name": "cerca",
+   "png": "docs/capturas/detalle/b2_despues_cerca.png",
+   "camera": {
+    "order": "YXZ",
+    "fov": 75,
+    "aspect": 1.7778,
+    "near": 0.02,
+    "far": 300,
+    "pos": [
+     706.643,
+     1.65,
+     0.528
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.1192,
+    "roll": 0
+   },
+   "canvas": {
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "attr": [
+     1920,
+     1080
+    ],
+    "dpr": 1
+   },
+   "calls": 143,
+   "tris": 45866,
+   "paintedOver": [],
+   "edgeFrac": 0.338,
+   "dist": 6.27,
+   "los": -1
+  },
+  {
+   "name": "rasante",
+   "png": "docs/capturas/detalle/b2_despues_rasante.png",
+   "camera": {
+    "order": "YXZ",
+    "fov": 75,
+    "aspect": 1.7778,
+    "near": 0.02,
+    "far": 300,
+    "pos": [
+     703.276,
+     1.65,
+     -2.839
+    ],
+    "yaw": 0.7854,
+    "pitch": 0.7509,
+    "roll": 0
+   },
+   "canvas": {
+    "rect": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "attr": [
+     1920,
+     1080
+    ],
+    "dpr": 1
+   },
+   "calls": 82,
+   "tris": 45160,
+   "paintedOver": [],
+   "edgeFrac": 69.154,
+   "dist": 1.51,
+   "los": -1
+  }
+ ]
+}

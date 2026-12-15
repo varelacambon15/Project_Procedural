@@ -1,0 +1,115 @@
+{
+ "tag": "b2_probe_old",
+ "seed": 777001,
+ "quality": "medium",
+ "mode": "old",
+ "reuse": null,
+ "pids": {
+  "node": 16388,
+  "vite": 3576,
+  "own": []
+ },
+ "hud": "off",
+ "boot": {
+  "paintedOver": [
+   "start",
+   "dmgflash"
+  ],
+  "state": "title",
+  "canvas": {
+   "rect": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "attr": [
+    1920,
+    1080
+   ],
+   "dpr": 1
+  }
+ },
+ "oldFlow": {
+  "built": {
+   "spawn": [
+    700,
+    0,
+    0
+   ],
+   "yaw": -3.1416
+  },
+  "state": "title",
+  "startOpen": true,
+  "paintedOver": [
+   "start",
+   "loading",
+   "dmgflash"
+  ],
+  "menuNode": {
+   "id": "start",
+   "hiddenAttr": false,
+   "display": "grid",
+   "visibility": "visible",
+   "opacity": "1",
+   "z": "20",
+   "rect": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "painted": true
+  },
+  "loadingNode": {
+   "id": "loading",
+   "hiddenAttr": false,
+   "display": "grid",
+   "visibility": "visible",
+   "opacity": "1",
+   "z": "60",
+   "rect": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "painted": true
+  },
+  "canvas": {
+   "rect": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "attr": [
+    1920,
+    1080
+   ],
+   "dpr": 1
+  },
+  "info": {
+   "calls": 937,
+   "tris": 150702,
+   "frame": 953,
+   "geometries": 1063,
+   "textures": 94
+  },
+  "camera": {
+   "order": "YXZ",
+   "fov": 75,
+   "aspect": 1.7778,
+   "near": 0.02,
+   "far": 300,
+   "pos": [
+    700.015,
+    1.65,
+    0
+   ],
+   "yaw": -3.1416,
+   "pitch": 0,
+   "roll": 0
+  }
+ }
+}
