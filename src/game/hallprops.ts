@@ -254,6 +254,13 @@ export class HallProps {
 
   /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
    *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
+  /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
+  iconGroup(id: FurnId): THREE.Object3D | null {
+    const it = this.items.get(id); if (!it) return null;
+    const g = new THREE.Group(); g.add(it.group.clone(true));
+    return g;
+  }
+
   apply(owned: Set<string>, placed: PlacedFurniture[] = this.placed) {
     this.placed = placed;
     const byId = new Map(placed.map((p) => [p.id, p] as const));
