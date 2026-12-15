@@ -54,6 +54,20 @@ export function countResources(root: THREE.Object3D): ResourceCounts {
 }
 
 /**
+ * Libera un objeto suelto que se retira de la escena (proyectiles, avisos, chispazos de un enemigo). Los materiales
+ * suelen ser nuevos por disparo: si no se liberan, cada oleada deja basura en la GPU. La geometría solo se libera si
+ * no es una de las compartidas que se pasan en `sharedGeometry`.
+ */
+export function disposeLoose(root: THREE.Object3D, sharedGeometry?: ReadonlySet<THREE.BufferGeometry>): void {
+  root.traverse((o) => {
+    const g = geometryOf(o);
+    if (g && !sharedGeometry?.has(g)) g.dispose();
+    for (const m of materialsOf(o)) m.dispose();
+  });
+  root.removeFromParent();
+}
+
+/**
  * Libera todo lo que cuelga de `root` y lo quita de su padre. Deduplica: una geometría o textura compartida por
  * varias piezas se libera una sola vez. Devuelve cuántos recursos únicos se han liberado.
  */

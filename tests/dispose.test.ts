@@ -2,7 +2,7 @@
 // crezca en cada visita (hall → nivel → hall). El caso de 20 ciclos comprueba que lo vivo vuelve a cero cada vez.
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { countResources, disposeObject3D } from "../src/game/dispose";
+import { countResources, disposeLoose, disposeObject3D } from "../src/game/dispose";
 
 const tex = () => new THREE.Texture();
 
@@ -83,5 +83,22 @@ describe("liberación de recursos al desmontar un nivel", () => {
     const root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.PlaneGeometry(), mat));
     const c = disposeObject3D(root);
     expect(c.textures).toBe(2);
+  });
+
+  it("disposeLoose libera el material del proyectil pero nunca una geometría compartida", () => {
+    const shared = new THREE.SphereGeometry(0.2, 6, 4);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const orb = new THREE.Mesh(shared, mat);
+    const parent = new THREE.Group(); parent.add(orb);
+    const geoSpy = vi.spyOn(shared, "dispose"), matSpy = vi.spyOn(mat, "dispose");
+    disposeLoose(orb, new Set([shared]));
+    expect(matSpy).toHaveBeenCalledTimes(1);
+    expect(geoSpy).not.toHaveBeenCalled();
+    expect(orb.parent).toBeNull();
+    // (una geometría propia, en cambio, sí se libera)
+    const own = new THREE.Mesh(new THREE.RingGeometry(1, 2, 8), new THREE.MeshBasicMaterial());
+    const ownSpy = vi.spyOn(own.geometry, "dispose");
+    disposeLoose(own);
+    expect(ownSpy).toHaveBeenCalledTimes(1);
   });
 });
