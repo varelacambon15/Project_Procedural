@@ -130,7 +130,9 @@ export class Ragdoll {
       }
     }
     for (const s of this.segs.values()) s.pivot.updateMatrixWorld(true); // (solo sus piezas: la escena entera costaba ~1 ms por muerto)
-    for (const j of plan.joints) this.join(j);
+    // (si una articulación falla —cuerpo no válido en el motor—, se deshace todo: las piezas vuelven a su sitio y el enemigo no
+  // queda a medio desmontar ni desaparece; quien lo creó cae al método de siempre)
+  try { for (const j of plan.joints) this.join(j); } catch (e) { this.dispose(); throw e; }
     // Impulso inicial en m/s (escalado por masa aquí abajo: si no, las piezas ligeras salían disparadas):
     // el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
     //  los shooters, en vez de doblarse en vertical sobre las piernas
@@ -206,7 +208,8 @@ export class Ragdoll {
   private isSegRoot(o: THREE.Object3D) { return this.roots.has(o); }
 
   private join(j: JointPlan) {
-    const a = this.segs.get(j.parent)!, b = this.segs.get(j.child)!;
+    const a = this.segs.get(j.parent), b = this.segs.get(j.child);
+    if (!a || !b) throw new Error(`ragdoll: falta el segmento ${!a ? j.parent : j.child} de la articulación ${j.parent}>${j.child}`);
     // Ancla: el origen del grupo hijo (hombro, codo, cadera, rodilla) en el mundo; la cabeza, en su centro de masas
     // (si la masa cuelga por encima del pivote es un péndulo invertido que se voltea y el cuello acaba doblado 180°)
     const anchorW = b.nodes[0].o.getWorldPosition(new THREE.Vector3());

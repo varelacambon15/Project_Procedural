@@ -158,7 +158,10 @@ export class PhysicsLayer {
       // (el empuje de la muerte es una velocidad, ~1–3 m/s: el ragdoll la reparte en impulso según cada masa)
       const kick = parts.push.clone().setLength(Math.max(1.2, parts.push.length()));
       kick.y += 0.12;
-      this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY), d.launch));
+      try { this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY), d.launch)); }
+  catch (e) { // (el ragdoll ya se deshizo solo: este enemigo usa la caída de siempre y no se reintenta)
+  d.ragdolled = false; this.skipped.add(d); console.warn("[ragdoll] no se pudo crear; caída clásica", e);
+  }
     }
     // (estasis de la granada de tiempo: los ragdolls dentro de una cúpula activa se quedan suspendidos en el aire)
     const zones = this.holdZones?.() ?? [];
