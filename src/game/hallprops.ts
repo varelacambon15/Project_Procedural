@@ -234,10 +234,10 @@ export class HallProps {
       m.position.set(x, 2.3, z); m.rotation.y = ry; into.add(m);
     };
     begin("posters");
-    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", 23.96, 10, -Math.PI / 2);
-    poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.96, 24.5, -Math.PI / 2);
-    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -13.5, 0.03, 0);
-    poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 16, 0.03, 0);
+    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", 23.90, 6.8, -Math.PI / 2);
+    poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.90, 18.3, -Math.PI / 2);
+    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -16.5, 0.10, 0);
+    poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 16, 0.10, 0);
 
     begin("drones");
     // ---------- Drones de mantenimiento ----------
@@ -388,7 +388,7 @@ export class HallProps {
     begin("rug");
     {
       const rug = canvasPlane(7, 4, 512, (c, W, H) => { c.fillStyle = "#3a2a4a"; c.fillRect(0, 0, W, H); c.strokeStyle = "#d8a84a"; c.lineWidth = 10; c.strokeRect(14, 14, W - 28, H - 28); c.lineWidth = 3; c.strokeRect(34, 34, W - 68, H - 68); c.fillStyle = "#7a4a8a"; for (let i = 0; i < 6; i++) { c.save(); c.translate(W / 2, H / 2); c.rotate((i * Math.PI) / 3); c.fillRect(-6, -90, 12, 180); c.restore(); } c.fillStyle = "#d8a84a"; c.beginPath(); c.arc(W / 2, H / 2, 30, 0, Math.PI * 2); c.fill(); });
-      (rug.material as THREE.MeshBasicMaterial).toneMapped = true; rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.011, 18); into().add(rug);
+      (rug.material as THREE.MeshBasicMaterial).toneMapped = true; rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.028, 18); into().add(rug);
     }
     // Cafetera (pared frontal, junto a la máquina de bebidas): el café recarga el equipamiento al momento
     begin("coffee");
