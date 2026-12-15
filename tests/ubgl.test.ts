@@ -121,7 +121,7 @@ describe("lanzadores bajo el cañón (93)", () => {
   });
 
   it("el estado de munición se sanea y sobrevive al guardado con el arma", () => {
-    const w: WeaponSpec = many(400).find((x) => x.type === "rifle" && x.era === "scifi")!;
+    const w: WeaponSpec = many(400).find((x) => x.type === "rifle" && x.era === "scifi" && canMount(gen, x, newAcc("light", "acc:ubgl_plasma")).ok)!;
     attach(gen, w, newAcc("light", "acc:ubgl_plasma"));
     w.ubglAmmo = { kind: "plasma", loaded: 2, reserve: 5 };
     const save = (spec: WeaponSpec) => JSON.stringify({ version: SAVE_VERSION, savedAt: "", name: "", playSeconds: 0, credits: 0, weapons: [{ spec, ammo: 1, area: "equip", index: 0 }], active: 0, bank: [], shop: { spent: 0, history: [] }, settings: {}, lang: "es", pixelLevel: 32 });
