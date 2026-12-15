@@ -41,13 +41,21 @@ const STATS: [StatKey, (v: number) => string][] = [
  */
 /** Nivel del jugador (para avisar en la ficha de las armas de nivel superior). */
 export const CARD = { playerLevel: 0 };
-export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", opts: { wide?: boolean } = {}) {
+/** Barras de estadísticas con la marca de `cmp` y la diferencia numérica: se reutiliza en la vista previa del taller. */
+export function statsHTML(s: WeaponSpec, cmp?: WeaponSpec | null) {
   const base = TYPE_INFO[s.type as keyof typeof TYPE_INFO].base;
   const delta = (k: StatKey) => {
     if (!cmp) return `<span class="d"></span>`;
     const d = s.stats[k] - cmp.stats[k]; if (Math.abs(d) < 0.5) return `<span class="d">=</span>`;
     return `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${Math.round(d)}</span>`;
   };
+  return STATS.map(([k, f]) => {
+    const pct = Math.max(4, Math.min(100, (s.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100));
+    const cpct = cmp ? Math.max(4, Math.min(100, (cmp.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100)) : null;
+    return `<span class="k">${t(`stat.${k}`)}</span><span class="meter"><i style="width:${pct}%"></i>${cpct !== null ? `<b style="left:${cpct}%"></b>` : ""}</span><span class="v">${f(s.stats[k])}</span>${delta(k)}`;
+  }).join("");
+}
+export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", opts: { wide?: boolean } = {}) {
   const dd = cmp ? s.stats.dano - cmp.stats.dano : 0;
   const renamed = s.customName ? `<span class="orig">${esc(s.name)}</span>` : "";
   return `<div class="card ${opts.wide ? "wide" : ""}" style="--c:${s.rarity.color}">
@@ -56,23 +64,22 @@ export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", o
     <span class="nm">${nameOf(s)}</span>${renamed}${CARD.playerLevel && s.level > CARD.playerLevel ? `<span class="over">${t("label.over", { p: Math.round((1 - overPenalty(s.level, CARD.playerLevel)) * 100) })}</span>` : ""}
     <span class="meta">${archName(s)} · ${modeName(s)}${calName(s) ? ` · ${calName(s)}` : ""}${s.hold ? ` · ${holdName(s)}` : ""}</span>
     <div class="big"><strong>${damageText(s)}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 0.5 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
-    <div class="stats">${STATS.map(([k, f]) => {
-      const pct = Math.max(4, Math.min(100, (s.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100));
-      const cpct = cmp ? Math.max(4, Math.min(100, (cmp.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100)) : null;
-      return `<span class="k">${t(`stat.${k}`)}</span><span class="meter"><i style="width:${pct}%"></i>${cpct !== null ? `<b style="left:${cpct}%"></b>` : ""}</span><span class="v">${f(s.stats[k])}</span>${delta(k)}`;
-    }).join("")}</div>
+    <div class="stats">${statsHTML(s, cmp)}</div>
     ${s.effects.length ? `<div class="fxs">${s.effects.map((e) => `<div class="fx tier-${e.tier}"><span class="ico" style="color:${e.color}">${e.icon}</span><div><b style="color:${e.color}">${esc(effectName(e))}</b><small><span class="bonus">${esc(effectDesc(e))}</span>${effectCost(e) ? ` <span class="cost">${esc(effectCost(e))}</span>` : ""}</small></div></div>`).join("")}</div>` : `<div class="fxs none">${t("ui.noEffects")}</div>`}
   </div>`;
 }
 
-/** Loseta de arma (rejilla de inventario, lista del taller). */
-export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean } = {}) {
+/** Loseta de arma (rejilla de inventario, lista del taller). Con `cmp` enseña la diferencia de daño respecto a esa arma. */
+export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean; cmp?: WeaponSpec | null } = {}) {
   const s = it.spec;
+  const dd = o.cmp ? s.stats.dano - o.cmp.stats.dano : 0;
+  const cmpChip = o.cmp && Math.abs(dd) >= 0.5 ? `<span class="cmpv ${dd > 0 ? "up" : "down"}" title="${t("ui.vsEquipped")}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : "";
   return `<button type="button" class="tile ${o.small ? "small" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} r-${s.rarity.id}" style="--c:${s.rarity.color}" data-uid="${it.uid}" data-nav>
     ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}
     <img class="thumb" data-thumb="${it.uid}" alt="">
+    <span class="rlabel">${rarityName(s)}</span>
     <span class="lbl">${typeName(s.type)} · ${eraName(s)}</span><span class="nm">${nameOf(s)}</span>
-    <span class="dm">${damageText(s)} <span class="ty">${t("label.lv")} ${s.level}</span></span></button>`;
+    <span class="dm">${damageText(s)} ${cmpChip}<span class="ty">${t("label.lv")} ${s.level}</span></span></button>`;
 }
 
 /** Botón que pide una segunda pulsación para confirmar (confirmación suave). Devuelve true en la segunda. */
@@ -385,7 +392,7 @@ export function grenadeCard(g: GrenadeSpec, title = "", cmp: GrenadeSpec | null 
 export function grenadeTile(g: GrenadeSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GRENADE_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-nadethumb="${g.kind}:${g.rarity}" alt="">
-    <span class="lbl">${t("gr.title1")} · ${t(`rarity.${g.rarity}`)}</span><span class="nm">${t(`gr.${g.kind}`)}</span>
+    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gr.title1")}</span><span class="nm">${t(`gr.${g.kind}`)}</span>
     <span class="dm">${g.damage} <span class="ty">${t("gr.chargesShort", { c: g.charges })}</span></span></button>`;
 }
 
@@ -412,7 +419,7 @@ export function armorCard(a: ArmorSpec, title = "", cmp: ArmorSpec | null = null
 export function armorTile(a: ArmorSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${a.rarity}" style="--c:${ARMOR_RARITY[a.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-armorthumb="${a.slot}:${a.variant}:${a.rarity}" alt="">
-    <span class="lbl">${t(`ar.slot.${a.slot}`)} · ${t(`rarity.${a.rarity}`)}</span><span class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</span>
+    <span class="rlabel">${t(`rarity.${a.rarity}`)}</span><span class="lbl">${t(`ar.slot.${a.slot}`)} · ${t(`ar.var.${a.variant}`)}</span><span class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</span>
     <span class="dm">${Math.round(a.reduction * 1000) / 10} % <span class="ty">${t("ar.short")}</span></span></button>`;
 }
 
@@ -434,6 +441,6 @@ export function gadgetCard(g: GadgetSpec, title = "", cmp: GadgetSpec | null = n
 export function gadgetTile(g: GadgetSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GADGET_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-gadgetthumb="${g.kind}:${g.rarity}" alt="">
-    <span class="lbl">${t("gd.title1")} · ${t(`rarity.${g.rarity}`)}</span><span class="nm">${t(`gd.${g.kind}`)}</span>
+    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gd.title1")}</span><span class="nm">${t(`gd.${g.kind}`)}</span>
     <span class="dm">${g.charges} <span class="ty">${t("gr.k.charges")}</span></span></button>`;
 }
