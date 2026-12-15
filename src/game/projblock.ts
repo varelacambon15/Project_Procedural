@@ -13,6 +13,33 @@ export function setBlockers(boxes: THREE.Box3[]) { level = boxes; }
 export function blockers() { return level; }
 
 /**
+ * Saca a un punto (los pies de un enemigo) del sólido de las cajas del nivel: si su círculo de radio `r` y tronco
+ * hasta `top` (ambos sobre el punto) solapa una caja que le llega al cuerpo, lo proyecta a la cara más cercana. Dos
+ * pasadas, porque la primera proyección puede meterlo en otra caja (esquinas y coberturas pegadas). Muta `p` y
+ * devuelve `true` si lo movió. Es la base del unstick de los enemigos (dummies.ts): el avance de la IA es directo,
+ * sin física propia, y sin esto atraviesan muros y coberturas.
+ */
+export function unstickPoint(p: THREE.Vector3, r: number, top: number, boxes: THREE.Box3[] = level): boolean {
+  let any = false;
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false;
+    for (const b of boxes) {
+      // (suelo, escalones y plataformas por debajo de los pies o techo por encima: no cuentan como muro)
+      if (b.max.y <= p.y + 0.6 || b.min.y >= p.y + top) continue;
+      const pxL = p.x - (b.min.x - r), pxR = (b.max.x + r) - p.x;
+      const pzB = p.z - (b.min.z - r), pzF = (b.max.z + r) - p.z;
+      const m = Math.min(pxL, pxR, pzB, pzF);
+      if (m <= 0) continue; // el círculo no toca la caja
+      if (m === pxL) p.x -= m + 1e-3; else if (m === pxR) p.x += m + 1e-3;
+      else if (m === pzB) p.z -= m + 1e-3; else p.z += m + 1e-3;
+      moved = true; any = true;
+    }
+    if (!moved) break;
+  }
+  return any;
+}
+
+/**
  * Fracción `t` ∈ [0, 1] en la que el segmento `a`→`b` entra en `box` (0 si `a` ya está dentro), o `null` si pasa de
  * largo. Tocar la caja cuenta (no hace falta penetrar): se mira el intervalo recorrido, no solo el punto final.
  */
