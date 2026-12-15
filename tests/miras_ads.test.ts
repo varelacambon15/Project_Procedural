@@ -143,7 +143,45 @@ describe("miras al apuntar (ADS)", () => {
     expect(bad, rows.join("\n")).toBe(0);
   }, 1800000);
 
-  it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
+  it("ninguna mira atraviesa el cajón ni otros accesorios", async () => {
+    const asm = new WeaponAssembler(gen, "./weapons/");
+    let checked = 0, bad = 0; const rows: string[] = [];
+    const solidBox = (o: THREE.Object3D) => {
+      const b = new THREE.Box3();
+      o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && m.visible !== false && !seeThrough(m)) b.expandByObject(m); });
+      return b;
+    };
+    for (let s = 0; s < 20000 && checked < 120; s++) {
+      const w = gen.generate(s * 71 + 5);
+      let a; try { a = await asm.assemble(w); } catch { continue; }
+      const sights = a.parts.filter((q) => q.role === "scope" && q.object.visible !== false && q.from.id !== "riser" && (q.from.pack === "acc" || (q.from.pack === "kit" && !/ironsight/i.test(q.from.id))));
+      if (!sights.length) continue;
+      checked++;
+      const solids: THREE.Object3D[] = a.parts.filter((p) => p.role !== "scope" && p.role !== "muzzle").map((p) => p.object);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+      for (const q of sights) {
+        const b = solidBox(q.object); if (b.isEmpty()) continue;
+        // Techo real del arma justo bajo el centro de la mira (sin miras ni boca): la línea de la mira tiene que
+        // pasar por encima del cajón en ese punto (si el cajón asoma sobre la línea, al apuntar tapa la vista).
+        let top = -Infinity;
+        for (const z of [0, -0.01, 0.01]) {
+          ray.set(new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y + 0.15, z), down);
+          const h = ray.intersectObjects(solids, true).find((r) => (r.object as THREE.Mesh).isMesh);
+          if (h && h.point.y > top) top = h.point.y;
+        }
+        if (Number.isFinite(top) && a.sightY! < top + 0.001) {
+          bad++;
+          if (rows.length < 15) rows.push(`${w.name} [${w.type}] ${q.from.id}: la línea (${a.sightY!.toFixed(3)}) no pasa por encima del cajón (${top.toFixed(3)})`);
+        }
+      }
+    }
+    console.log(`solape de miras: ${checked} armas, ${bad} atravesadas`);
+    for (const r of rows) console.log("  " + r);
+    expect(checked).toBeGreaterThan(80);
+    expect(bad, rows.join("\n")).toBe(0);
+  }, 1800000);
+
+it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
     const asm = new WeaponAssembler(gen, "./weapons/");
     const cam = new THREE.PerspectiveCamera(VM_FOV, W / H, 0.02, 30); cam.position.z = VM_BACK; cam.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
