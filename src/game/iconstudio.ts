@@ -36,6 +36,8 @@ export interface IconRenderOptions {
   yaw?: number;
   pitch?: number;
   roll?: number;
+  /** Recorta la silueta al tamaño real de la pieza (deja margen para el resplandor). */
+  tight?: boolean;
 }
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -79,5 +81,5 @@ export function renderIcon(object: THREE.Object3D, o: IconRenderOptions = {}): s
 export function flatIcon(object: THREE.Object3D, color: string, o: IconRenderOptions = {}): string {
   object.getObjectByName("peana")?.removeFromParent();
   const g = new THREE.Group(); g.add(object); g.rotation.set(o.pitch ?? 0.14, o.yaw ?? -0.52, o.roll ?? 0);
-  return silhouetteOf(g, color);
+  return silhouetteOf(g, color, { tight: o.tight });
 }

@@ -279,14 +279,22 @@ export class HallProps {
     this.apply(new Set());
   }
 
-  /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
-   *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
   /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
   iconGroup(id: FurnId): THREE.Object3D | null {
     const it = this.items.get(id); if (!it) return null;
-    const g = new THREE.Group(); g.add(it.group.clone(true));
+    const g = new THREE.Group();
+    if (id === "posters") {
+      // (carteles: cuatro planos repartidos por todo el hall; el icono enseña uno, centrado y de frente)
+      const first = it.group.children[0];
+      if (first) { const c = first.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); g.add(c); }
+      return g;
+    }
+    g.add(it.group.clone(true));
     return g;
   }
+
+  /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
+   *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
 
   apply(owned: Set<string>, placed: PlacedFurniture[] = this.placed) {
     this.placed = placed;

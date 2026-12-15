@@ -558,6 +558,11 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .holo .hb .pauldron { fill: color-mix(in srgb, var(--c, #5fe0ff) 52%, rgba(95, 224, 255, .1)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 80%, #bff8ff); stroke-width: 1.4; }
 .holo .hb .arm, .holo .hb .neck { fill: rgba(95, 224, 255, .08); stroke: rgba(95, 224, 255, .8); stroke-width: 1.4; }
 .holo .hb .boot { fill: color-mix(in srgb, var(--c, #5fe0ff) 32%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 70%, #bff8ff); stroke-width: 1.4; }
+.holo .hb .belt { fill: color-mix(in srgb, var(--c, #5fe0ff) 36%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 72%, #bff8ff); stroke-width: 1.2; }
+.holo .hb .glove { fill: color-mix(in srgb, var(--c, #5fe0ff) 28%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 66%, #bff8ff); stroke-width: 1.3; }
+.holo .hb .knee { fill: color-mix(in srgb, var(--c, #5fe0ff) 48%, rgba(95, 224, 255, .1)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 76%, #bff8ff); stroke-width: 1.3; }
+.holo .hb .deep { fill: rgba(3, 14, 20, .38); stroke: none; }
+.holo .hb .hi { fill: rgba(191, 248, 255, .22); stroke: none; }
 .holo .hb .det { fill: rgba(191, 248, 255, .18); stroke: rgba(191, 248, 255, .7); stroke-width: 1; }
 .holo .hb .line { fill: none; stroke: rgba(191, 248, 255, .5); stroke-width: 1; }
 .holo .hb .vis { fill: color-mix(in srgb, var(--c, #5fe0ff) 25%, rgba(191, 248, 255, .6)); stroke: none; }

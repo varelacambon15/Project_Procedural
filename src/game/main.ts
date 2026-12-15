@@ -854,7 +854,7 @@ async function boot() {
     root.querySelectorAll<HTMLImageElement>("img[data-furnicon]").forEach((img) => {
       const id = img.dataset.furnicon as FurnId; if (!id) return;
       let url = furnIcons.get(id);
-      if (!url) { const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18 }); furnIcons.set(id, url); }
+      if (!url) { const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
       img.src = url; img.classList.add("ready");
     });
   }
