@@ -1,0 +1,12 @@
+# Dependencias JS locales de las herramientas (reinstalar con `npm install`).
+node_modules/
+package-lock.json
+
+# Binarios KTX-Software descargados (toktx v4.4.2): no van al repo.
+# Restaurar segun la cabecera de to-ktx2.ps1.
+bin/
+
+# Borradores y productos intermedios de pruebas (no versionar).
+.tmp*/
+work/
+*.ktx2
