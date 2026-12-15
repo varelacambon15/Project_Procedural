@@ -136,7 +136,7 @@ function material(f: Paint, slot: Slot, styles: WeaponStyles, bright = 1, tex?: 
     if (bright !== 1) for (let i = 0; i < 3; i++) rgb[i] = Math.min(1, rgb[i] * bright);
     m = new THREE.MeshStandardMaterial({
       name: slot === "wood" ? "Wood" : slot === "engrave" ? "Engrave" : slot,
-      vertexColors: true, color: new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace), flatShading: true,
+      vertexColors: true, color: new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace), flatShading: false,
       roughness: Math.max(style.roughness, WEAPON_MIN_ROUGH), metalness: slot === "highlight" ? style.metalness : Math.min(style.metalness, WEAPON_MAX_METAL),
     });
     // Tope de entorno fijado en el material (el arma FP no pasa por applyEnvIntensity): el latón de las

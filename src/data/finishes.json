@@ -14,7 +14,7 @@
   },
   "eras": {
     "classic": { "receiver": "blued", "furniture": "varnished", "metal": "steel", "accent": "blued", "wear": 0.48 },
-    "modern": { "receiver": "cerakote", "furniture": "polymer", "metal": "parkerized", "accent": "polymer", "wear": 0.14 },
+    "modern": { "receiver": "cerakote", "furniture": "polymer", "metal": "parkerized", "accent": "polymer", "wear": 0.28 },
     "rustic": { "receiver": "rust", "furniture": "varnished", "metal": "rust", "accent": "parkerized", "wear": 0.72 },
     "scifi": { "receiver": "anodized", "furniture": "polymer", "metal": "anodized", "accent": "anodized", "wear": 0.05 }
   },
