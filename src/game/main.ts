@@ -1349,8 +1349,11 @@ async function boot() {
     const hg = gun.heatGauge, heatEl = $("heat");
     heatEl.hidden = !hg;
     if (hg) { heatEl.classList.toggle("over", hg.over); heatEl.style.setProperty("--h", (hg.over ? 1 : hg.heat).toFixed(3)); heatEl.dataset.label = t(hg.over ? "ui.overheat" : "ui.heat"); }
-    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${s.stats.cargador}</small>`) : "";
-    ammo.classList.toggle("low", !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(s.stats.cargador * 0.25));
+    const cur = it ? Math.max(0, Math.round(it.ammo)) : 0, cap = s ? Math.round(s.stats.cargador) : 0;
+    const lowAmmo = !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(s.stats.cargador * 0.25);
+    const curStr = String(cur), curHtml = lowAmmo ? curStr.slice(0, -1) + `<span class="ld">${curStr.slice(-1)}</span>` : curStr;
+    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${curHtml}<small> / ${cap}</small>`) : "";
+    ammo.classList.toggle("low", lowAmmo);
     // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
     const ubgl = s ? ubglOf(s) : null, ust = ubgl && s ? ubglState(s) : null, uel = $("ubglammo");
     if (ubgl && ust) {
@@ -2439,6 +2442,7 @@ async function boot() {
     el.hidden = !show; if (!show) return;
     const frac = Math.max(0, Math.min(1, php.value / php.max));
     el.querySelector<HTMLElement>(".ptrack.hp i")!.style.width = `${frac * 100}%`;
+    el.classList.toggle("mid", frac <= 0.5);
     el.classList.toggle("low", frac <= 0.25);
     el.querySelector<HTMLElement>("#phpnum")!.textContent = `${Math.ceil(php.value)}`;
     // Escudo del jugador (si el traje lo tuviera): barra segmentada encima de la vida
