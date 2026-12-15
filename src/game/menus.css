@@ -598,9 +598,11 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 
 /* Tienda de mobiliario */
 #furniture .fs-list { max-height: 72vh; overflow: auto; }
-#furniture .fs-row { display: grid; grid-template-columns: 34px 1fr 110px 150px; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+#furniture .fs-row { display: grid; grid-template-columns: 66px 1fr 110px 150px; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
 #furniture .fs-row.own { opacity: .7; } #furniture .fs-row.locked { opacity: .5; }
-#furniture .fs-ico { font-size: 22px; text-align: center; color: #7aff9a; }
+#furniture .fs-ico { display: grid; place-items: center; height: 42px; color: #7aff9a; }
+#furniture .fs-ico img { width: 66px; height: 42px; object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 0 5px rgba(122,255,154,.45)); }
+#furniture .fs-ico img.ready { opacity: 1; }
 #furniture .fs-what b { display: block; } #furniture .fs-what small { opacity: .7; }
 #furniture .fs-cat { opacity: .6; font-size: 12px; text-transform: uppercase; }
 #furniture .fs-own { color: #7aff9a; } #furniture .fs-lock { color: #f2a541; }
