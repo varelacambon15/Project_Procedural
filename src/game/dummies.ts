@@ -98,7 +98,7 @@ export const WAVES_ROOM_Z = 28.5; // tope de daño por segundo de la quemadura
 function gridTexture() {
   const c = document.createElement("canvas"); c.width = 16; c.height = 16; const g = c.getContext("2d")!;
   g.fillStyle = "#000"; g.fillRect(0, 0, 16, 16); g.fillStyle = "#2a8a90"; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 6);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; /* (pixelada de cerca, sin parpadeo a distancia) */ t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 6);
   return t;
 }
 const GRID = gridTexture();

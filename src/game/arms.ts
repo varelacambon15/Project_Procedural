@@ -355,7 +355,7 @@ export function fitPhalanges(
 function pixTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Texture | undefined {
   if (typeof document === "undefined") return undefined; // tests sin DOM
   const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; /* (pixelada de cerca, sin parpadeo a distancia) */
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 const rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
