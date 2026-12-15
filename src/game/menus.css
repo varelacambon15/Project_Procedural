@@ -596,3 +596,24 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 
 /* Taller estrecho (83c): las estadísticas caben enteras y la cifra de diferencia baja con ellas */
 @media (max-width: 1100px) { .ws #ws-card .card { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); column-gap: 10px; } .ws #ws-card .card .stats { gap: 4px 6px; grid-template-columns: auto minmax(24px, 1fr) auto auto; } }
+
+/* Apertura digital del inventario: el panel se despliega desde el centro con barrido de brillo */
+#inventory:not([hidden]) { animation: invOpen .34s cubic-bezier(.16,.84,.28,1) both; transform-origin: 50% 42%; }
+#inventory:not([hidden])::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, rgba(120,220,255,.22) 48%, rgba(120,220,255,.35) 50%, rgba(120,220,255,.22) 52%, transparent 100%); mix-blend-mode: screen; animation: invScan .48s ease-out both; }
+#inventory:not([hidden]) .panel { animation: invPanel .42s cubic-bezier(.16,.84,.28,1) both; }
+#inventory:not([hidden]) .panel:nth-child(2) { animation-delay: .04s; }
+#inventory:not([hidden]) .panel:nth-child(3) { animation-delay: .08s; }
+@keyframes invOpen { 0% { opacity: 0; clip-path: inset(48% 44% 48% 44%); filter: brightness(1.9) saturate(1.3); } 58% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.12); } 100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; } }
+@keyframes invScan { 0% { opacity: 0; transform: translateY(-55%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(55%); } }
+@keyframes invPanel { 0% { opacity: 0; transform: translateY(10px) scale(.985); } 100% { opacity: 1; transform: none; } }
+
+/* Inspección del taller: tarjeta resumen compacta junto a los accesorios montados */
+.inspect-summary { margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--t-line); border-left: 3px solid var(--c, var(--sim)); background: var(--t-panel); }
+.inspect-summary .card { background: transparent; border: 0; padding: 0; width: auto; }
+.inspect-summary .card .stats { gap: 2px 8px; }
+.inspect-summary .card .fxs { display: none; }
+.inspect-accs { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.inspect-accs .accrow { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12px; padding: 4px 8px; background: rgba(255,255,255,.03); border-left: 2px solid var(--sim); }
+.inspect-accs .accrow .ak { opacity: .6; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.inspect-accs .accrow .mods { opacity: .8; }
+.inspect-accs .accrow.empty { opacity: .5; border-left-color: transparent; }
