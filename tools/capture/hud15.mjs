@@ -1,19 +1,37 @@
 // Captura del HUD de combate (vida + arma) para revisar el rediseño sci-fi/cyber.
 // Uso: node tools/capture/hud15.mjs <antes|despues|mid|low|baja> [puerto] [ancho] [alto]
+// Uso (súper): node tools/capture/hud15.mjs super <antes|v1|v2> <0|50|100|use> [puerto] [ancho] [alto]
 import { createRequire } from "node:module";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 const req = createRequire("C:/Users/varel/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.js");
 const { chromium } = req("playwright");
 const TAG = process.argv[2] ?? "antes";
-const PORT = +(process.argv[3] || 5312);
-const W = +(process.argv[4] || 1280), H = +(process.argv[5] || 720);
+const SP_VARIANT = process.argv[3] ?? "v1"; /* antes = tal y como está sin tocar clases */
+const SP_CHARGE = process.argv[4] ?? "100";
+const SP = TAG === "super";
+/* Glifos reales de los módulos (se leen del fuente: si falta uno en el navegador, la captura lo dice). */
+const SP_GLYPH_CHARS = SP ? [...new Set([...(((await readFile("src/game/supers.ts", "utf8")).match(/export const SUPER_GLYPH[^=]+=\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/:\s*"([^"]+)"/g)).map((m) => m[1])])] : [];
+const PORT = SP ? +(process.argv[5] || 5312) : +(process.argv[3] || 5312);
+const W = SP ? +(process.argv[6] || 1280) : +(process.argv[4] || 1280);
+const H = SP ? +(process.argv[7] || 720) : +(process.argv[5] || 720);
 const OUT = "docs/capturas/hud";
 await mkdir(OUT, { recursive: true });
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const p = await b.newPage({ viewport: { width: W, height: H } });
+p.setDefaultTimeout(120000); // el arranque con swiftshader y el primer transform de Vite van lentos
 const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
-await p.goto(`http://localhost:${PORT}/`);
-await p.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+/* Con Vite en frío la primera pasada se pasa de tiempo (re-optimiza dependencias): se reintenta
+   el goto + esperar __game antes de dar la captura por fallida. */
+for (let attempt = 1; ; attempt++) {
+  try {
+    await p.goto(`http://localhost:${PORT}/`, { waitUntil: "domcontentloaded" });
+    await p.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+    break;
+  } catch (e) {
+    if (attempt >= 3) throw e;
+    process.stderr.write(`intento ${attempt} fallido: ${String(e.message).split("\n")[0]} (reintento)\n`);
+  }
+}
 // Montar el hall (newGame carga en diferido) y pasar a "play" (resume fuerza el estado).
 await p.evaluate(() => { const g = window.__game; g.newGame(); });
 await p.waitForFunction(() => document.getElementById("loading")?.hidden === true, null, { timeout: 60000 }).catch(() => undefined);
@@ -36,16 +54,70 @@ await p.evaluate((tag) => { const g = window.__game; g.php.noRegen = true; g.php
 // Espera a que el icono del arma tenga imagen (miniatura) o SVG; con o sin, seguimos.
 await p.waitForFunction(() => { const el = document.getElementById("wicon"); return el && (el.querySelector("img")?.src.startsWith("data:") || el.querySelector("svg")); }, null, { timeout: 20000 }).catch(() => undefined);
 await p.waitForTimeout(1400);
-await p.locator("#phealth").screenshot({ path: `${OUT}/vida_${TAG}_${W}.png` }).catch(() => undefined);
-await p.locator("#weaponhud").screenshot({ path: `${OUT}/arma_${TAG}_${W}.png` }).catch(() => undefined);
-await p.locator("#radarhud").screenshot({ path: `${OUT}/radar_${TAG}_${W}.png` }).catch(() => undefined);
-await p.locator("#eqdock").screenshot({ path: `${OUT}/equipo_${TAG}_${W}.png` }).catch(() => undefined);
-await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
+/* --- MODO SÚPER: prepara carga/variante reales y captura la banda inferior (para ver solapes) --- */
+const spPre = SP ? await p.evaluate(async ([variant, charge]) => {
+  const g = window.__game, el = document.getElementById("superhud");
+  /* El módulo se da por la vía real (se añade a los poseídos), no forzando devUnlock. */
+  g.inv.supersOwned = [...new Set([...(g.inv.supersOwned ?? []), "timestop"])];
+  g.inv.superId = "timestop";
+  /* Granada y equipamiento reales: sin ellos #eqdock mide 0 y la prueba de solapes no vale nada.
+     makeGrenade no está en la API de pruebas, así que se importa el módulo real (lo sirve Vite). */
+  if (!g.inv.grenade) { const mod = await import("/src/game/grenades.ts"); g.inv.grenades.push(mod.makeGrenade(4242, "frag", "epica")); g.inv.grenadeActive = g.inv.grenades.length - 1; }
+  if (!g.inv.gadget && typeof g.makeGadget === "function") { g.inv.gadgets.push(g.makeGadget(4242, "mine", "epica")); g.inv.gadgetActive = g.inv.gadgets.length - 1; }
+  g.inv.changed?.();
+  const before = el.className;
+  if (variant === "v2") { el.classList.remove("sp-v1"); el.classList.add("sp-v2"); } // v1 = la por defecto: no se toca
+  const set = charge === "use" ? 1 : Math.max(0, Math.min(100, +charge || 0)) / 100;
+  g.meter.charge = set;
+  if (charge === "use") { if (g.meter.use()) g.sfx.cast(g.inv.superId); }
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return { variantClass: el.className, keptClass: before, hasSuper: g.inv.hasSuper(g.inv.superId), charge: g.meter.charge, ready: g.meter.ready, casting: g.sfx.casting, activeLeft: g.sfx.activeLeft, activeTotal: g.sfx.activeTotal };
+}, [SP_VARIANT, SP_CHARGE]) : null;
+if (SP && SP_CHARGE === "use") await p.waitForTimeout(700); // que el anillo se vea ya en consumo, no al 100 %
+const shots = SP ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
+for (const [sel, name] of shots) await p.locator(sel).screenshot({ path: `${OUT}/${name}_${TAG}_${W}.png` }).catch(() => undefined);
+if (SP) {
+  const band = Math.round(H * 0.4);
+  await p.screenshot({ path: `${OUT}/super_${SP_VARIANT}_${SP_CHARGE}_${W}.png`, clip: { x: 0, y: H - band, width: W, height: band } });
+  if (SP_CHARGE === "100") await p.locator("#superhud").screenshot({ path: `${OUT}/super_${SP_VARIANT}_100_chip_${W}.png` }).catch(() => undefined);
+  if (SP_CHARGE === "100" || SP_CHARGE === "use") await p.screenshot({ path: `${OUT}/pantalla_super_${SP_VARIANT}_${SP_CHARGE}_${W}.png` });
+}
+if (!SP) await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
+/* --- Sonda del súper: carga real vs. trazado, geometría, colores, parpadeos y solapes --- */
+const sp = SP ? await p.evaluate(async ({ variant, charge, glyphChars }) => {
+  const g = window.__game, el = document.getElementById("superhud");
+  const r = (x) => { if (!x) return null; const q = x.getBoundingClientRect(); return { x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.width), h: Math.round(q.height) }; };
+  const cs = (x, p) => (x ? getComputedStyle(x)[p] : null);
+  const fill = el.querySelector(".sp-fill"), track = el.querySelector(".sp-track");
+  const bar = el.querySelector(".sp-bar i") ?? el.querySelector(".bar i");
+  const vis = (x) => !!x && x.getBoundingClientRect().width > 0;
+  let mode = null, shownPct = null, dash = null;
+  const ringPct = fill ? Math.round((1 - parseFloat(fill.style.strokeDashoffset || cs(fill, "strokeDashoffset")) / parseFloat(cs(fill, "strokeDasharray"))) * 100) : null;
+  const barPct = bar && vis(bar.parentElement) ? Math.round((bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width) * 100) : null;
+  if (vis(fill)) { mode = "ring"; shownPct = ringPct; dash = { dasharray: parseFloat(cs(fill, "strokeDasharray")), offset: parseFloat(fill.style.strokeDashoffset || cs(fill, "strokeDashoffset")) }; }
+  else if (bar && vis(bar)) { mode = "bar"; shownPct = barPct; }
+  const inter = (a, b) => (!a || !b ? null : Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)));
+  const boxes = { superhud: r(el), eqdock: r(document.getElementById("eqdock")), nade: r(document.getElementById("nadehud")), gadget: r(document.getElementById("gadgethud")), crhud: r(document.getElementById("crhud")), phealth: r(document.getElementById("phealth")), hint: r(document.getElementById("hint")), weaponhud: r(document.getElementById("weaponhud")) };
+  const pairs = ["eqdock", "nade", "gadget", "crhud", "phealth", "hint", "weaponhud"].map((k) => [k, inter(boxes.superhud, boxes[k])]);
+  const anim = [el, fill, track, el.querySelector(".sp-glyph"), bar].filter(Boolean).map((x) => ({ cls: x.className.baseVal ?? x.className, name: cs(x, "animationName"), dur: cs(x, "animationDuration"), iter: cs(x, "animationIterationCount"), transition: cs(x, "transitionDuration") }));
+  const glyph = el.querySelector(".sp-glyph");
+  const cover = await (async () => {
+    await (document.fonts?.ready ?? Promise.resolve());
+    const c = document.createElement("canvas").getContext("2d");
+    c.font = glyph ? [cs(glyph, "fontStyle"), `${cs(glyph, "fontSize")} ${cs(glyph, "fontFamily")}`].join(" ") : "21px sans-serif";
+    const missing = c.measureText("\uE000").width; // caja de glifo ausente
+    const out = {};
+    for (const ch of glyphChars) { const w = Math.round(c.measureText(ch).width * 10) / 10; out[ch] = w === Math.round(missing * 10) / 10 && !/^[\x20-\x7e]$/.test(ch) ? "FALTA" : w; }
+    return { font: c.font, missingWidth: Math.round(missing * 10) / 10, shown: glyph ? glyph.textContent : null, widths: out };
+  })();
+  const expected = g.sfx.activeLeft > 0 ? Math.round((g.sfx.activeLeft / (g.sfx.activeTotal || 1)) * 100) : Math.round(g.meter.charge * 100);
+  return { variant, charge, mode, ringPct, barPct, realPct: Math.round(g.meter.charge * 100), inUsePct: expected, shownPct, matches: shownPct !== null && Math.abs(shownPct - expected) <= 1, dash, num: el.querySelector(mode === "bar" ? ".sp-strip .sp-num" : ".sp-dial .sp-num")?.textContent?.trim() ?? null, dial: r(el.querySelector(".sp-dial")), strip: r(el.querySelector(".sp-strip")), name: (el.textContent || "").trim().slice(0, 40), hidden: el.hidden, box: boxes.superhud, boxes, overlaps: Object.fromEntries(pairs), ringStroke: fill ? cs(fill, "strokeWidth") : null, ringColor: fill ? cs(fill, "stroke") : null, trackColor: track ? cs(track, "stroke") : null, glyphColor: glyph ? cs(glyph, "fill") || cs(glyph, "color") : null, glyphSize: glyph ? cs(glyph, "fontSize") : null, state: el.className, anim, cover, activeLeft: g.sfx.activeLeft, activeTotal: g.sfx.activeTotal };
+}, { variant: SP_VARIANT, charge: SP_CHARGE, glyphChars: SP_GLYPH_CHARS }) : null;
 // Sonda del refuerzo tras capturar: ganar créditos debe actualizar la cifra real y disparar UN ciclo
 // de animación (nunca en bucle), con el icono y el número del mismo color. Se mide dos veces: con el
 // ajuste «reducir parpadeo» (por defecto ON, debe suprimir la animación) y con los destellos activados
 // (debe existir crgain 0.36s de 1 ciclo), para no dejar CSS muerto.
-const crGain = await p.evaluate(async () => {
+const crGain = !SP ? await p.evaluate(async () => {
   const g = window.__game, box = document.getElementById("crhud"), num = document.getElementById("crnum"), coin = document.querySelector("#crhud .crcoin");
   const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const pulse = async () => {
@@ -62,7 +134,7 @@ const crGain = await p.evaluate(async () => {
   const conDestellos = await pulse();
   if (reduceFlash) document.body.classList.add("reduce-flash");
   return { reduceFlash, conParpadeoReducido, conDestellos };
-});
+}, null) : null;
 const meta = await p.evaluate(() => {
   const img = document.querySelector("#wicon img");
   const g = window.__game;
@@ -85,5 +157,5 @@ const meta = await p.evaluate(() => {
     ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, markup: ammoEl?.innerHTML.slice(0, 60) ?? null, digits: glyphs.length, firstDigit: glyph(glyphs[0]), lastDigit: glyph(glyphs[glyphs.length - 1]), reserve: resDigit, counter: cs(ammoEl, "color"), bg: cs(ammoEl, "backgroundColor") },
     hpnum: { text: hp?.textContent ?? null, color: cs(hp, "color"), shadow: cs(hp, "textShadow"), bg: cs(hp, "backgroundColor") } };
 });
-console.log(JSON.stringify({ tag: TAG, size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
+console.log(JSON.stringify({ tag: TAG, ...(SP ? { variant: SP_VARIANT, charge: SP_CHARGE, spPre, sp } : {}), size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
 await b.close();

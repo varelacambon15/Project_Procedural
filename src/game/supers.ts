@@ -5,6 +5,9 @@ import data from "./supers.json";
 
 export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent";
 export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent"];
+/** Glifo de cada súper (antes solo vivía en la pantalla de inventario; el HUD lo reutiliza para no
+ *  dibujar iconos nuevos). */
+export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙" };
 
 /** Clave de mano. `index` = cierre del índice (si falta, el de los demás dedos; sirve para señalar). */
 export interface HandKey { t: number; pos: [number, number, number]; rot: [number, number, number]; curl: number; thumb: number; index?: number }

@@ -81,6 +81,25 @@ describe("HUD de combate", () => {
     expect(css).not.toMatch(/#crhud[^{]*\{[^}]*infinite/); /* nada en bucle: sin alternancia rápida */
     expect(main).toMatch(/performance\.now\(\) - crGainT > 900/); /* como mucho ~1 pulso por segundo */
   });
+  it("súper: anillo con la carga real, variante por clase y sin parpadeo", () => {
+    expect(html).toContain('<div id="superhud" class="sp-v1"'); /* id conservado y v1 activa por defecto */
+    expect(html).toContain('class="sp-strip"'); /* la variante v2 vive en el mismo marcado */
+    const fill = html.match(/class="sp-fill" cx="\d+" cy="\d+" r="(\d+)" stroke-dasharray="([\d.]+)"/);
+    expect(fill).not.toBeNull();
+    if (fill) expect(Math.abs(+fill[2] - 2 * Math.PI * +fill[1])).toBeLessThan(0.02); /* el trazo sí corresponde con el radio */
+    expect(main).toMatch(/const SP_RING_C = 2 \* Math\.PI \* 31/);
+    expect(main).toMatch(/SP_RING_C \* \(1 - frac\)/);
+    expect(main).toMatch(/left > 0 \? left \/ \(sfx\.activeTotal \|\| 1\) : meter\.charge/); /* relleno = carga real */
+    expect(main).toMatch(/el\.classList\.toggle\("ready", left <= 0 && meter\.ready\)/); /* el estado no pisa la clase de variante */
+    expect(main).not.toMatch(/el\.className = left > 0 \? "on"/);
+    expect(main).toMatch(/SUPER_GLYPH\[inv\.superId\]/); /* el icono es el glifo del módulo, no uno inventado */
+    expect(css).toMatch(/#superhud \.sp-fill \{[^}]*stroke: currentColor/); /* anillo, glifo y cifra, un solo color */
+    expect(css).toMatch(/#superhud\.ready, #superhud\.on \{[^}]*color: var\(--hud-accent\)/); /* lleno = encendido fijo */
+    expect(css).toMatch(/#superhud\.sp-v2 \.sp-strip \{ display: flex/);
+    expect(css).toMatch(/#superhud \.sp-fill \{[^}]*transition: stroke-dashoffset/); /* se llena suave, sin saltos */
+    expect(css).not.toMatch(/#superhud[^{]*\{[^}]*animation/); /* nada en bucle: sin parpadeos */
+    expect(css).not.toContain("superpulse"); /* el viejo pulso infinito, fuera con la regla que lo usaba */
+  });
   it("variables del HUD en un único bloque y curación sin parpadeo", () => {
     expect(css).toMatch(/:root \{[^}]*--hud-line[^}]*--hud-accent[^}]*--hud-warn[^}]*--hud-crit/);
     expect(css).toMatch(/#phealth\.gain \.ptrack\.hp::before \{ animation: hpgain/);

@@ -17,7 +17,7 @@ import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
-import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
+import { MODULE_CHANCE, SUPER_GLYPH, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
@@ -603,6 +603,16 @@ async function boot() {
       if (s.noise) { const b = a.createBuffer(1, Math.ceil(a.sampleRate * s.len), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2) * s.noise; const n = a.createBufferSource(); n.buffer = b; n.connect(f); n.start(t0); }
     } catch { /* sin audio */ }
   }
+  /* Nodos del HUD de súper: el marcado es estático (index.html) y aquí solo se pisan los valores,
+     así el anillo puede animarse suave en vez de reconstruir el innerHTML cada cuadro. */
+  const SP_RING_C = 2 * Math.PI * 31; // circunferencia del anillo (r=31 en el SVG de 68 px)
+  let spCache: { fills: SVGCircleElement[]; bars: HTMLElement[]; glyphs: HTMLElement[]; nums: HTMLElement[] } | null = null;
+  const spNodes = () => (spCache ??= {
+    fills: [...document.querySelectorAll<SVGCircleElement>("#superhud .sp-fill")],
+    bars: [...document.querySelectorAll<HTMLElement>("#superhud .sp-bar i")],
+    glyphs: [...document.querySelectorAll<HTMLElement>("#superhud .sp-glyph")],
+    nums: [...document.querySelectorAll<HTMLElement>("#superhud .sp-num")],
+  });
   const superHud = () => {
     const el = $("superhud"); el.hidden = state !== "play" || !inv.hasSuper(inv.superId);
     const stopped = state === "play" && sfx.activeId === "timestop";
@@ -611,10 +621,19 @@ async function boot() {
     if (stopped && sfx.activeLeft < tsTick - 1 && tsTick > 1) { tsTick--; timeSnd("tick"); }
     wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0);
     document.body.classList.toggle("chrono", state === "play" && chronoT > 0);
-    const left = sfx.activeLeft, pct = left > 0 ? Math.round((left / sfx.activeTotal) * 100) : Math.round(meter.charge * 100);
-    el.className = left > 0 ? "on" : meter.ready ? "ready" : "";
+    /* Relleno = carga real del SuperMeter; durante el efecto, lo que queda de efecto (mismo trazo). */
+    const left = sfx.activeLeft, frac = Math.max(0, Math.min(1, left > 0 ? left / (sfx.activeTotal || 1) : meter.charge));
+    const pct = Math.round(frac * 100);
+    el.classList.toggle("on", left > 0); el.classList.toggle("ready", left <= 0 && meter.ready);
+    if (!el.classList.contains("sp-v2")) el.classList.add("sp-v1"); // dos variantes por clase; la del HTML (v1) es la de serie
+    const n = spNodes(), glyph = SUPER_GLYPH[inv.superId] ?? "◆";
+    const num = left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %";
+    const off = (SP_RING_C * (1 - frac)).toFixed(2);
+    for (const g of n.glyphs) if (g.textContent !== glyph) g.textContent = glyph;
+    for (const e of n.nums) if (e.innerHTML !== num) e.innerHTML = num;
+    for (const c of n.fills) if (c.style.strokeDashoffset !== off) c.style.strokeDashoffset = off;
+    for (const b of n.bars) if (b.style.width !== pct + "%") b.style.width = pct + "%";
     document.body.classList.toggle("deadeye", state === "play" && sfx.activeId === "deadeye"); document.body.classList.toggle("aegis", state === "play" && sfx.activeId === "aegis");
-    el.innerHTML = `<span>${t(`sp.${inv.superId}`)}</span><span class="bar"><i style="width:${pct}%"></i></span><b>${left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %"}</b>`;
   };
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
   /** Equipamiento que se lanza con la mano (gesto de lanzar); el resto se despliega o activa en la cadera. */
