@@ -65,6 +65,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #crosshair.sprint .ring, #crosshair.sprint .dot, #crosshair.sprint .tk { display: none; }
 /* Escopeta: un círculo limpio (sin marcas ni punto) que se abre con la dispersión */
 #crosshair[data-type="shotgun"] .tk { display: none; }
+/* El círculo exterior solo en escopetas: se decide por el dato real del ítem (WeaponSpec.type,
+   main.ts asigna ch.dataset.type = s?.type), no por el nombre del arma. Regla tras .sprint para que
+   esprintar siga tapándolo todo; pistolas/rifles/snipers/LMG van con punto y ticks sin aro. */
+#crosshair:not([data-type="shotgun"]) .ring { display: none; }
 #crosshair[data-type="shotgun"] .ring { border-width: 2px; opacity: .95; }
 #crosshair[data-type="shotgun"] .dot { display: none; }
 #crosshair.hit { --cc: #ffffff; }
@@ -186,12 +190,23 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .ptrack { position: relative; overflow: hidden; background: rgba(127,230,236,.06); }
 #phealth .ptrack.hp { height: 16px; }
 #phealth .ptrack.shield { height: 7px; }
-/* Segmentos: líneas verticales finas cada 10 % (celdas); los perdidos quedan atenuados pero visibles */
-#phealth .ptrack::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(6,12,14,.82) calc(10% - 1px) 10%); }
+/* Celdas: líneas verticales finas cada 10 %. Solo en el escudo: la vida se rediseñó sin celdas
+   (variantes hp-v1/hp-v2 más abajo). */
+#phealth .ptrack.shield::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(6,12,14,.82) calc(10% - 1px) 10%); }
 #phealth .ptrack i { display: block; height: 100%; width: 100%; transition: width .35s ease; }
 #phealth .ptrack.hp i { background: linear-gradient(180deg, color-mix(in srgb, var(--hud-hp) 62%, white), var(--hud-hp) 52%, color-mix(in srgb, var(--hud-hp) 82%, black)); }
 #phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, #59b8ff); }
 #phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1; color: color-mix(in srgb, var(--hud-hp) 42%, #fff); text-shadow: 0 1px 0 rgba(0,0,0,.95), 0 0 5px rgba(3,9,11,.9); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--hud-hp-num); } /* cifra clareada + halo oscuro fino: sobre suelo claro el cian puro se perdía; sin fondo opaco */
+/* Vida sin celdas, dos variantes alternables por clase en el propio #phealth (la del HTML, hp-v1, es
+   la de serie). Ambas conservan la pista 320×16 y el color por estado (--hud-hp). La traza de daño
+   solo existe en v2; #dmgflash es un flash de pantalla aparte, no pisa la barra. */
+#phealth.hp-v1 .ptrack.hp { background: transparent; }
+#phealth.hp-v1 .ptrack.hp i { position: absolute; top: 50%; height: 2px; transform: translateY(-50%); background: var(--hud-hp); border-radius: 1px; }
+#phealth.hp-v1 .ptrack.hp i::after { content: ""; position: absolute; right: 0; top: -4px; width: 2px; height: 10px; background: var(--hud-hp); } /* marcador en el extremo de la línea */
+#phealth.hp-v2 .ptrack.hp i { z-index: 1; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); } /* extremo en punta biselada */
+#phealth .hpghost { position: absolute; left: 0; top: 0; height: 100%; width: 100%; background: var(--hud-hp); }
+#phealth.hp-v2 .hpghost { opacity: .3; transition: width .55s cubic-bezier(.25,.7,.3,1) .15s; } /* traza de vida perdida: llega tarde al hueco (una pasada, no parpadea) */
+#phealth.hp-v1 .hpghost { display: none; }
 /* Curación: barrido corto de luz al ganar vida (0,38 s, una sola pasada; nunca parpadea) */
 #phealth .ptrack.hp::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(100deg, transparent 34%, rgba(190,255,248,.5) 50%, transparent 66%); opacity: 0; }
 #phealth.gain .ptrack.hp::before { animation: hpgain .38s ease-out; }

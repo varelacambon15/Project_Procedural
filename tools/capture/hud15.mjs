@@ -1,6 +1,9 @@
 // Captura del HUD de combate (vida + arma) para revisar el rediseño sci-fi/cyber.
 // Uso: node tools/capture/hud15.mjs <antes|despues|mid|low|baja> [puerto] [ancho] [alto]
 // Uso (súper): node tools/capture/hud15.mjs super <antes|v1|v2> <0|50|100|use> [puerto] [ancho] [alto]
+// Uso (vida): node tools/capture/hud15.mjs vida <v1|v2> <normal|media|baja|trauma> [puerto] [ancho] [alto]
+// Uso (mira): node tools/capture/hud15.mjs xh [puerto] [ancho] [alto]  ← recorre tipos reales de arma
+// Uso (granadas): node tools/capture/hud15.mjs nade <3|0> [puerto] [ancho] [alto]  ← cuenta real de la bolsa
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 const req = createRequire("C:/Users/varel/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.js");
@@ -9,11 +12,16 @@ const TAG = process.argv[2] ?? "antes";
 const SP_VARIANT = process.argv[3] ?? "v1"; /* antes = tal y como está sin tocar clases */
 const SP_CHARGE = process.argv[4] ?? "100";
 const SP = TAG === "super";
+const HPM = TAG === "vida" && /^v[12]$/.test(process.argv[3] ?? "");
+const HP_VARIANT = HPM ? process.argv[3] : "v1";
+const HP_STATE = HPM ? (process.argv[4] ?? "normal") : "normal";
+const NADE = TAG === "nade";
+const NADE_N = NADE ? (process.argv[3] ?? "3") : "3";
 /* Glifos reales de los módulos (se leen del fuente: si falta uno en el navegador, la captura lo dice). */
 const SP_GLYPH_CHARS = SP ? [...new Set([...(((await readFile("src/game/supers.ts", "utf8")).match(/export const SUPER_GLYPH[^=]+=\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/:\s*"([^"]+)"/g)).map((m) => m[1])])] : [];
-const PORT = SP ? +(process.argv[5] || 5312) : +(process.argv[3] || 5312);
-const W = SP ? +(process.argv[6] || 1280) : +(process.argv[4] || 1280);
-const H = SP ? +(process.argv[7] || 720) : +(process.argv[5] || 720);
+const PORT = SP || HPM ? +(process.argv[5] || 5312) : NADE ? +(process.argv[4] || 5312) : +(process.argv[3] || 5312);
+const W = SP || HPM ? +(process.argv[6] || 1280) : NADE ? +(process.argv[5] || 1280) : +(process.argv[4] || 1280);
+const H = SP || HPM ? +(process.argv[7] || 720) : NADE ? +(process.argv[6] || 720) : +(process.argv[5] || 720);
 const OUT = "docs/capturas/hud";
 await mkdir(OUT, { recursive: true });
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -74,7 +82,7 @@ const spPre = SP ? await p.evaluate(async ([variant, charge]) => {
   return { variantClass: el.className, keptClass: before, hasSuper: g.inv.hasSuper(g.inv.superId), charge: g.meter.charge, ready: g.meter.ready, casting: g.sfx.casting, activeLeft: g.sfx.activeLeft, activeTotal: g.sfx.activeTotal };
 }, [SP_VARIANT, SP_CHARGE]) : null;
 if (SP && SP_CHARGE === "use") await p.waitForTimeout(700); // que el anillo se vea ya en consumo, no al 100 %
-const shots = SP ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
+const shots = SP || HPM || TAG === "xh" || NADE ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
 for (const [sel, name] of shots) await p.locator(sel).screenshot({ path: `${OUT}/${name}_${TAG}_${W}.png` }).catch(() => undefined);
 if (SP) {
   const band = Math.round(H * 0.4);
@@ -82,7 +90,48 @@ if (SP) {
   if (SP_CHARGE === "100") await p.locator("#superhud").screenshot({ path: `${OUT}/super_${SP_VARIANT}_100_chip_${W}.png` }).catch(() => undefined);
   if (SP_CHARGE === "100" || SP_CHARGE === "use") await p.screenshot({ path: `${OUT}/pantalla_super_${SP_VARIANT}_${SP_CHARGE}_${W}.png` });
 }
-if (!SP) await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
+/* --- MODO VIDA: variante de barra y estado reales; con trauma se captura la traza a mitad de retardo --- */
+if (HPM) {
+  const HPVAL = { normal: 74, media: 45, baja: 20 };
+  await p.evaluate(([v, start]) => {
+    const el = document.getElementById("phealth"), g = window.__game;
+    if (v === "v2") { el.classList.remove("hp-v1"); el.classList.add("hp-v2"); }
+    g.php.noRegen = true; g.php.value = start;
+    try { g.php.shield = 40; g.php.shieldMax = 100; } catch { } /* escudo real: demuestra que sus celdas siguen */
+  }, [HP_VARIANT, HP_STATE === "trauma" ? 74 : HPVAL[HP_STATE] ?? 74]);
+  await p.waitForTimeout(1200); // relleno y traza asentados
+  if (HP_STATE === "trauma") { await p.evaluate(() => { window.__game.php.value = 18; }); await p.waitForTimeout(380); } // la traza aún abierta (retardo 0,15 s + 0,55 s)
+  await p.screenshot({ path: `${OUT}/vida_${HP_VARIANT}_${HP_STATE}_${W}.png`, clip: { x: 0, y: H - 160, width: Math.min(720, W), height: 160 } });
+  await p.locator("#phealth").screenshot({ path: `${OUT}/vida_${HP_VARIANT}_${HP_STATE}_chip_${W}.png` }).catch(() => undefined);
+  await p.screenshot({ path: `${OUT}/pantalla_vida_${HP_VARIANT}_${HP_STATE}_${W}.png` });
+}
+/* --- MODO GRANADAS: cuenta real de la bolsa (3 = plena, 0 = agotada) y sonda de rects ---
+   Se congela la recarga (recharge enorme) para que la captura no se autorellene durante el retrato. */
+if (NADE) {
+  await p.evaluate(async ([n]) => {
+    const g = window.__game;
+    if (!g.inv.grenades.some((x) => x.kind === "frag")) { const mod = await import("/src/game/grenades.ts"); g.inv.grenades.push(mod.makeGrenade(4242, "frag", "epica")); }
+    g.inv.grenadeActive = g.inv.grenades.findIndex((x) => x.kind === "frag");
+    g.inv.changed?.();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // syncNade equipa la granada real
+    if (g.inv.grenade) g.inv.grenade.recharge = 9999;
+    g.pouch.charges = Math.max(0, +n || 0);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }, [NADE_N]);
+  await p.waitForTimeout(500);
+  await p.locator("#eqdock").screenshot({ path: `${OUT}/granadas_${NADE_N}_chip_${W}.png` }).catch(() => undefined);
+  const band = Math.round(H * 0.4);
+  await p.screenshot({ path: `${OUT}/granadas_${NADE_N}_${W}.png`, clip: { x: 0, y: H - band, width: W, height: band } });
+}
+const nade = NADE ? await p.evaluate(([n]) => {
+  const g = window.__game, el = document.getElementById("nadehud"), eq = document.getElementById("eqdock");
+  const r = (x) => { if (!x) return null; const q = x.getBoundingClientRect(); return { x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.width), h: Math.round(q.height) }; };
+  const inter = (a, b) => (!a || !b ? null : Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)));
+  const cnt = el.querySelector(".eqcount"), rc = el.querySelector(".eqrc i");
+  const boxes = { nade: r(el), eqdock: r(eq), superhud: r(document.getElementById("superhud")), gadget: r(document.getElementById("gadgethud")), weaponhud: r(document.getElementById("weaponhud")), crhud: r(document.getElementById("crhud")) };
+  return { n, charges: g.pouch.charges, max: g.inv.grenade?.charges ?? null, kind: g.inv.grenade?.kind ?? null, rarity: g.inv.grenade?.rarity ?? null, hidden: el.hidden, text: cnt?.textContent ?? null, color: getComputedStyle(el).color, countColor: cnt ? getComputedStyle(cnt).color : null, reserveColor: cnt?.querySelector("small") ? getComputedStyle(cnt.querySelector("small")).color : null, rcShown: !!rc, rcW: rc ? Math.round(rc.getBoundingClientRect().width) : null, boxes, overlaps: Object.fromEntries(["superhud", "gadget", "weaponhud", "crhud"].map((k) => [k, inter(boxes.nade, boxes[k])])) };
+}, [NADE_N]) : null;
+if (!SP && TAG !== "xh") await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
 /* --- Sonda del súper: carga real vs. trazado, geometría, colores, parpadeos y solapes --- */
 const sp = SP ? await p.evaluate(async ({ variant, charge, glyphChars }) => {
   const g = window.__game, el = document.getElementById("superhud");
@@ -113,11 +162,70 @@ const sp = SP ? await p.evaluate(async ({ variant, charge, glyphChars }) => {
   const expected = g.sfx.activeLeft > 0 ? Math.round((g.sfx.activeLeft / (g.sfx.activeTotal || 1)) * 100) : Math.round(g.meter.charge * 100);
   return { variant, charge, mode, ringPct, barPct, realPct: Math.round(g.meter.charge * 100), inUsePct: expected, shownPct, matches: shownPct !== null && Math.abs(shownPct - expected) <= 1, dash, num: el.querySelector(mode === "bar" ? ".sp-strip .sp-num" : ".sp-dial .sp-num")?.textContent?.trim() ?? null, dial: r(el.querySelector(".sp-dial")), strip: r(el.querySelector(".sp-strip")), name: (el.textContent || "").trim().slice(0, 40), hidden: el.hidden, box: boxes.superhud, boxes, overlaps: Object.fromEntries(pairs), ringStroke: fill ? cs(fill, "strokeWidth") : null, ringColor: fill ? cs(fill, "stroke") : null, trackColor: track ? cs(track, "stroke") : null, glyphColor: glyph ? cs(glyph, "fill") || cs(glyph, "color") : null, glyphSize: glyph ? cs(glyph, "fontSize") : null, state: el.className, anim, cover, activeLeft: g.sfx.activeLeft, activeTotal: g.sfx.activeTotal };
 }, { variant: SP_VARIANT, charge: SP_CHARGE, glyphChars: SP_GLYPH_CHARS }) : null;
+/* --- Sonda de vida: valor real vs. trazado, ancla 320×16, celdas fuera de la hp y retardo de la traza --- */
+const hp = HPM ? await p.evaluate(async ([variant, st, final]) => {
+  const g = window.__game, el = document.getElementById("phealth");
+  const r = (x) => { const q = x.getBoundingClientRect(); return { x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.width), h: Math.round(q.height) }; };
+  const track = el.querySelector(".ptrack.hp"), fill = track.querySelector("i"), ghost = el.querySelector(".hpghost");
+  if (st === "trauma") {
+    g.php.value = 74; await new Promise((res) => setTimeout(res, 900)); g.php.value = 18;
+    var samples = []; let t0 = 0; // muestreo de la apertura de la traza tras el golpe
+    for (const at of [150, 350, 550]) { await new Promise((res) => setTimeout(res, at - t0)); t0 = at; samples.push({ ms: at, fill: Math.round(fill.getBoundingClientRect().width), ghost: Math.round(ghost.getBoundingClientRect().width) }); }
+    var openTrail = samples.some((s) => s.ghost - s.fill > 8);
+  } else { g.php.value = final; await new Promise((res) => setTimeout(res, 900)); }
+  const fr = track.getBoundingClientRect();
+  const shel = document.getElementById("pshield");
+  return { variant: el.className, state: st, samples: typeof samples !== "undefined" ? samples : null, openTrail: typeof openTrail !== "undefined" ? openTrail : null, ghostTrans: getComputedStyle(ghost).transitionProperty + " " + getComputedStyle(ghost).transitionDuration + " " + getComputedStyle(ghost).transitionDelay, ghostInline: ghost.style.width, reduceFlash: document.body.classList.contains("reduce-flash"), realPct: Math.round(g.php.value / g.php.max * 100), shownPct: Math.round(fill.getBoundingClientRect().width / fr.width * 100), ghostPct: Math.round(ghost.getBoundingClientRect().width / fr.width * 100), trailPx: Math.round(ghost.getBoundingClientRect().width - fill.getBoundingClientRect().width), phpnum: document.getElementById("phpnum").textContent, anchor: r(track), anchorOk: Math.round(fr.width) === 320 && Math.round(fr.height) === 16 && Math.abs(fr.y - (innerHeight - 53)) <= 1, cellsHp: getComputedStyle(track, "::after").backgroundImage.includes("repeating-linear-gradient"), cellsShield: shel && !shel.hidden ? getComputedStyle(shel, "::after").backgroundImage.includes("repeating-linear-gradient") : "hidden", fillH: getComputedStyle(fill).height, fillClip: getComputedStyle(fill).clipPath, marker: getComputedStyle(fill, "::after").content !== "none", classes: [...el.classList].join(" ") };
+}, [HP_VARIANT, HP_STATE, { normal: 74, media: 45, baja: 20 }[HP_STATE] ?? 18]) : null;
+/* --- MODO MIRA (xh): equipa tipos reales de arma y comprueba aro/punto/ticks, y que el aro no
+   reaparece con disparo/recarga/ADS/táctil/esprint (hud() reescribe dataset.type cada cuadro) --- */
+const XH = TAG === "xh" ? [] : null;
+if (XH) {
+  const crop = { x: Math.round(W / 2 - 120), y: Math.round(H / 2 - 120), width: 240, height: 240 };
+  for (const ty of ["pistol", "rifle", "lmg", "sniper", "shotgun"]) {
+    await p.evaluate(([type]) => {
+      const g = window.__game;
+      const spec = g.gen.generate(777, type, "epica");
+      const item = { uid: 992000 + type.length, spec, ammo: spec.stats.cargador };
+      g.inv.set({ area: "equip", index: 0 }, item); g.inv.active = 0; g.inv.changed();
+      g.gun.equip(item, true);
+      if (type === "sniper") g.gun.aimT = 0.8; /* el francotirador sin apuntar oculta la mira entera */
+    }, [ty]);
+    await p.waitForTimeout(650);
+    const states = await p.evaluate(async () => {
+      const g = window.__game, el = document.getElementById("crosshair"), q = (s) => el.querySelector(s);
+      const d = () => ({ type: el.dataset.type, ring: getComputedStyle(q(".ring")).display, dot: getComputedStyle(q(".dot")).display, tk: getComputedStyle(q(".tk")).display });
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const out = { idle: d() };
+      try { g.gun.crossKick = 1; } catch { } out.disparo = d(); await wait(140); out.disparoEstable = d(); try { g.gun.crossKick = 0; } catch { }
+      try { g.gun.reloading = true; } catch { } out.recarga = d(); try { g.gun.reloading = false; } catch { }
+      try { g.gun.aimT = 1; } catch { } out.ads = d();
+      document.body.classList.add("touch"); out.tactil = d(); document.body.classList.remove("touch");
+      try { g.player.sprinting = true; } catch { } out.esprint = d(); try { g.player.sprinting = false; } catch { }
+      await wait(450); out.asentado = d();
+      return out;
+    });
+    await p.screenshot({ path: `${OUT}/crosshair_${ty}_${W}.png`, clip: crop });
+    XH.push({ type: ty, states });
+  }
+  await p.evaluate(() => {
+    const g = window.__game;
+    try { g.inv.set({ area: "equip", index: 0 }, null); g.inv.active = 0; g.inv.changed(); g.gun.equip(null, true); } catch { }
+    try { if (g.gun.item) g.gun.item = null; } catch { }
+  });
+  await p.waitForTimeout(650);
+  const fist = await p.evaluate(() => {
+    const el = document.getElementById("crosshair"), q = (s) => el.querySelector(s);
+    return { type: el.dataset.type, ring: getComputedStyle(q(".ring")).display, dot: getComputedStyle(q(".dot")).display, tk: getComputedStyle(q(".tk")).display };
+  });
+  await p.screenshot({ path: `${OUT}/crosshair_fists_${W}.png`, clip: { x: Math.round(W / 2 - 120), y: Math.round(H / 2 - 120), width: 240, height: 240 } });
+  XH.push({ type: "fists", states: { idle: fist } });
+}
 // Sonda del refuerzo tras capturar: ganar créditos debe actualizar la cifra real y disparar UN ciclo
 // de animación (nunca en bucle), con el icono y el número del mismo color. Se mide dos veces: con el
 // ajuste «reducir parpadeo» (por defecto ON, debe suprimir la animación) y con los destellos activados
 // (debe existir crgain 0.36s de 1 ciclo), para no dejar CSS muerto.
-const crGain = !SP ? await p.evaluate(async () => {
+const crGain = !SP && TAG !== "xh" && !NADE ? await p.evaluate(async () => {
   const g = window.__game, box = document.getElementById("crhud"), num = document.getElementById("crnum"), coin = document.querySelector("#crhud .crcoin");
   const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const pulse = async () => {
@@ -157,5 +265,5 @@ const meta = await p.evaluate(() => {
     ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, markup: ammoEl?.innerHTML.slice(0, 60) ?? null, digits: glyphs.length, firstDigit: glyph(glyphs[0]), lastDigit: glyph(glyphs[glyphs.length - 1]), reserve: resDigit, counter: cs(ammoEl, "color"), bg: cs(ammoEl, "backgroundColor") },
     hpnum: { text: hp?.textContent ?? null, color: cs(hp, "color"), shadow: cs(hp, "textShadow"), bg: cs(hp, "backgroundColor") } };
 });
-console.log(JSON.stringify({ tag: TAG, ...(SP ? { variant: SP_VARIANT, charge: SP_CHARGE, spPre, sp } : {}), size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
+console.log(JSON.stringify({ tag: TAG, ...(SP ? { variant: SP_VARIANT, charge: SP_CHARGE, spPre, sp } : {}), ...(HPM ? { variant: HP_VARIANT, state: HP_STATE, hp } : {}), ...(XH ? { xh: XH } : {}), ...(NADE ? { nadeN: NADE_N, nade } : {}), size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
 await b.close();

@@ -2473,6 +2473,7 @@ async function boot() {
     el.hidden = !show; if (!show) { hpPrev = -1; return; }
     const frac = Math.max(0, Math.min(1, php.value / php.max));
     el.querySelector<HTMLElement>(".ptrack.hp i")!.style.width = `${frac * 100}%`;
+    el.querySelector<HTMLElement>(".hpghost")!.style.width = `${frac * 100}%`; /* v2: la traza sigue a la línea con retardo (CSS) */
     if (hpPrev >= 0 && frac > hpPrev + 0.004 && performance.now() - hpGainT > 900) { hpGainT = performance.now(); el.classList.remove("gain"); void el.offsetWidth; el.classList.add("gain"); }
     hpPrev = frac;
     el.classList.toggle("mid", frac <= 0.5);
@@ -3100,7 +3101,7 @@ async function boot() {
     return g;
   };
   (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet,
-    debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
+    debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,

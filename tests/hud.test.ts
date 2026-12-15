@@ -9,12 +9,13 @@ const html = readFileSync(join(ROOT, "index.html"), "utf8");
 const css = readFileSync(join(ROOT, "src/game/game.css"), "utf8");
 const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
 describe("HUD de combate", () => {
-  it("vida y escudo en barras segmentadas con cifra", () => {
+  it("vida y escudo en barras con cifra (celdas solo en el escudo)", () => {
     expect(html).toContain('id="phealth"');
     expect(html).toContain('class="ptrack hp"');
     expect(html).toContain('id="pshield"');
     expect(html).toContain('id="phpnum"');
-    expect(css).toMatch(/#phealth \.ptrack::after/);
+    expect(css).toMatch(/#phealth \.ptrack\.shield::after/); /* las celdas quedan solo en el escudo */
+    expect(css).not.toMatch(/#phealth \.ptrack::after/);
     expect(css).toContain("repeating-linear-gradient");
   });
   it("munición con icono del arma y sin la línea wtype", () => {
@@ -99,6 +100,27 @@ describe("HUD de combate", () => {
     expect(css).toMatch(/#superhud \.sp-fill \{[^}]*transition: stroke-dashoffset/); /* se llena suave, sin saltos */
     expect(css).not.toMatch(/#superhud[^{]*\{[^}]*animation/); /* nada en bucle: sin parpadeos */
     expect(css).not.toContain("superpulse"); /* el viejo pulso infinito, fuera con la regla que lo usaba */
+  });
+  it("vida sin celdas: dos variantes por clase, ancla y valor real", () => {
+    expect(html).toContain('class="hud hp-v1" id="phealth"'); /* v1 de serie; ids y .hud conservados */
+    expect(html).toContain('class="hpghost"'); /* la traza de v2 vive en el mismo marcado */
+    expect(css).toMatch(/#phealth \.ptrack\.hp \{ height: 16px; \}/); /* ancla 320×16 intacta */
+    expect(css).toMatch(/#phealth\.hp-v1 \.ptrack\.hp i \{[^}]*height: 2px/); /* v1: línea fina */
+    expect(css).toMatch(/#phealth\.hp-v1 \.ptrack\.hp i::after \{[^}]*content: ""/); /* marcador en el extremo */
+    expect(css).toMatch(/#phealth\.hp-v2 \.ptrack\.hp i \{[^}]*clip-path: polygon/); /* v2: punta biselada */
+    expect(css).toMatch(/#phealth\.hp-v2 \.hpghost \{[^}]*transition: width/); /* traza de vida perdida */
+    expect(css).toMatch(/#phealth\.hp-v1 \.hpghost \{ display: none/); /* v1 no pinta traza */
+    expect(main).toMatch(/\.hpghost"\)!\.style\.width = `\$\{frac \* 100\}%`/); /* traza = valor real */
+    expect(css).not.toMatch(/#phealth[^{}]*\{[^}]*animation:[^}]*infinite/); /* sin bucles en la vida */
+  });
+  it("crosshair: el aro exterior solo en escopetas (por dato real, no por nombre)", () => {
+    expect(html).toContain('id="crosshair"'); /* ids del crosshair intactos */
+    expect(html).toContain('class="ring"');
+    expect(main).toMatch(/ch\.dataset\.type = s\?\.type \?\? "fists"/); /* el tipo sale del spec real */
+    expect(main).not.toMatch(/dataset\.type = .*(name|wname|displayName)/); /* no se decide por nombre */
+    expect(css).toMatch(/#crosshair:not\(\[data-type="shotgun"\]\)\s*\.ring \{ display: none/);
+    expect(css).toMatch(/#crosshair\[data-type="shotgun"\] \.ring \{ border-width: 2px/); /* la escopeta conserva el suyo */
+    expect(css).toMatch(/#crosshair\.sprint \.ring/); /* esprintar lo tapa igual que antes */
   });
   it("variables del HUD en un único bloque y curación sin parpadeo", () => {
     expect(css).toMatch(/:root \{[^}]*--hud-line[^}]*--hud-accent[^}]*--hud-warn[^}]*--hud-crit/);
