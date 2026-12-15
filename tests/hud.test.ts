@@ -37,4 +37,21 @@ describe("HUD de combate", () => {
     expect(css).toMatch(/#cpobj \{[^}]*display: flex/);
     expect(css).toMatch(/#modestatus \{[^}]*left: 50%/);
   });
+  it("minirradar circular arriba a la derecha con regla de brújula", () => {
+    expect(html).toContain('id="radarhud"');
+    expect(css).toMatch(/#radarhud \.rdisc \{[^}]*border-radius: 50%/);
+    expect(css).toMatch(/#radarhud \.rtape/);
+    expect(main).toContain("radarHud(");
+    expect(css).toMatch(/body\.touch #radarhud \{ display: none/);
+  });
+  it("última cifra de munición en ámbar y equipo centrado abajo", () => {
+    expect(main).toContain('class="ld"');
+    expect(css).toMatch(/#ammo \.ld \{ color: var\(--hud-warn\)/);
+    expect(css).toMatch(/#eqdock \{[^}]*left: 50%/);
+  });
+  it("variables del HUD en un único bloque y curación sin parpadeo", () => {
+    expect(css).toMatch(/:root \{[^}]*--hud-line[^}]*--hud-accent[^}]*--hud-warn[^}]*--hud-crit/);
+    expect(css).toMatch(/#phealth\.gain \.ptrack\.hp::before \{ animation: hpgain/);
+    expect(css).toMatch(/body\.reduce-flash #phealth\.gain \.ptrack\.hp::before \{ animation: none/);
+  });
 });

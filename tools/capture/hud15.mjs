@@ -1,5 +1,5 @@
 // Captura del HUD de combate (vida + arma) para revisar el rediseño sci-fi/cyber.
-// Uso: node tools/capture/hud15.mjs <antes|despues|low> [puerto]
+// Uso: node tools/capture/hud15.mjs <antes|despues|mid|low> [puerto] [ancho] [alto]
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 const req = createRequire("C:/Users/varel/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.js");
@@ -31,17 +31,20 @@ await p.evaluate(() => {
   } catch (e) { /* el HUD se ve igual sin arma */ }
 });
 // Fija la vida para ver el llenado; congela la regeneración para que la captura sea estable.
-await p.evaluate((tag) => { const g = window.__game; g.php.noRegen = true; g.php.value = tag === "low" ? 20 : 74; }, TAG);
+await p.evaluate((tag) => { const g = window.__game; g.php.noRegen = true; g.php.value = tag === "low" ? 20 : tag === "mid" ? 45 : 74; const d = (g.dummies || []).find((x) => x.alive); if (d) { d.group.visible = true; d.group.position.set(g.player.pos.x + 10, 0, g.player.pos.z - 14); } }, TAG);
 // Espera a que el icono del arma tenga imagen (miniatura) o SVG; con o sin, seguimos.
 await p.waitForFunction(() => { const el = document.getElementById("wicon"); return el && (el.querySelector("img")?.src.startsWith("data:") || el.querySelector("svg")); }, null, { timeout: 20000 }).catch(() => undefined);
 await p.waitForTimeout(1400);
 await p.locator("#phealth").screenshot({ path: `${OUT}/vida_${TAG}_${W}.png` }).catch(() => undefined);
 await p.locator("#weaponhud").screenshot({ path: `${OUT}/arma_${TAG}_${W}.png` }).catch(() => undefined);
+await p.locator("#radarhud").screenshot({ path: `${OUT}/radar_${TAG}_${W}.png` }).catch(() => undefined);
+await p.locator("#eqdock").screenshot({ path: `${OUT}/equipo_${TAG}_${W}.png` }).catch(() => undefined);
 await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
 const meta = await p.evaluate(() => {
   const img = document.querySelector("#wicon img");
   const g = window.__game;
-  return { state: g.state, hasItem: !!g.gun?.item, itemUid: g.gun?.item?.uid ?? null, type: g.gun?.item?.spec?.type ?? null, wiconHasImg: !!img, imgNatural: img ? [img.naturalWidth, img.naturalHeight] : null, wiconHtml: document.getElementById("wicon").innerHTML.slice(0, 40) };
+  const r = document.getElementById("radarhud");
+  return { state: g.state, hasItem: !!g.gun?.item, itemUid: g.gun?.item?.uid ?? null, type: g.gun?.item?.spec?.type ?? null, wiconHasImg: !!img, imgNatural: img ? [img.naturalWidth, img.naturalHeight] : null, wiconHtml: document.getElementById("wicon").innerHTML.slice(0, 40), radar: { hidden: r?.hidden ?? null, blips: document.querySelectorAll("#radarhud .rblips div:not([hidden])").length, ticks: document.querySelectorAll("#radarhud .rtape i").length } };
 });
 console.log(JSON.stringify({ tag: TAG, size: [W, H], meta, errs: errs.slice(0, 6) }));
 await b.close();

@@ -101,7 +101,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #weaponhud { right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); text-align: right; display: grid; gap: 3px; justify-items: end; padding: 11px 15px 11px 26px; background: linear-gradient(to left, var(--hud-glass), rgba(10,20,24,0)); }
 #weaponhud::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(var(--hud-frame),var(--hud-frame)) 0 0/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 0 0/var(--hud-hair) var(--hud-corner), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 0/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 0/var(--hud-hair) var(--hud-corner), linear-gradient(var(--hud-frame),var(--hud-frame)) 0 100%/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 0 100%/var(--hud-hair) var(--hud-corner), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 100%/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 100%/var(--hud-hair) var(--hud-corner); background-repeat: no-repeat; }
 #weaponhud .wmain { display: flex; align-items: flex-end; gap: 12px; }
-#wicon { position: relative; width: 98px; height: 54px; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; color: var(--hud-accent); background: var(--hud-line); clip-path: polygon(var(--hud-bevel) 0, 100% 0, 100% calc(100% - var(--hud-bevel)), calc(100% - var(--hud-bevel)) 100%, 0 100%, 0 var(--hud-bevel)); }
+#wicon { position: relative; width: clamp(56px, 4.6vw, 70px); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; color: var(--hud-accent); background: var(--hud-line); clip-path: polygon(var(--hud-bevel) 0, 100% 0, 100% calc(100% - var(--hud-bevel)), calc(100% - var(--hud-bevel)) 100%, 0 100%, 0 var(--hud-bevel)); }
 #wicon::before { content: ""; position: absolute; inset: var(--hud-hair); clip-path: polygon(var(--hud-bevel) 0, 100% 0, 100% calc(100% - var(--hud-bevel)), calc(100% - var(--hud-bevel)) 100%, 0 100%, 0 var(--hud-bevel)); background: linear-gradient(180deg, rgba(12,22,26,.5), rgba(8,16,20,.28)); }
 #wicon:empty { display: none; }
 #wicon svg { position: relative; width: 82%; height: 82%; display: block; opacity: .45; }
@@ -189,7 +189,30 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .ptrack.hp i { background: linear-gradient(180deg, color-mix(in srgb, var(--hud-hp) 62%, white), var(--hud-hp) 52%, color-mix(in srgb, var(--hud-hp) 82%, black)); }
 #phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, #59b8ff); }
 #phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1; color: var(--hud-hp); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--hud-hp-num); }
+/* Curación: barrido corto de luz al ganar vida (0,38 s, una sola pasada; nunca parpadea) */
+#phealth .ptrack.hp::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(100deg, transparent 34%, rgba(190,255,248,.5) 50%, transparent 66%); opacity: 0; }
+#phealth.gain .ptrack.hp::before { animation: hpgain .38s ease-out; }
+@keyframes hpgain { 0% { opacity: 1; transform: translateX(-102%); } 90% { opacity: .5; } 100% { opacity: 0; transform: translateX(102%); } }
 body.reduce-flash #phealth, body.reduce-flash #phealth .ptrack i { transition: none; }
+body.reduce-flash #phealth.gain .ptrack.hp::before { animation: none; }
+/* Minirradar (dirección B): disco fino arriba a la derecha, regla de brújula encima; sin barrido ni destellos */
+#radarhud { right: max(24px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); width: clamp(88px, 7.2vw, 116px); display: grid; gap: 4px; opacity: .95; }
+#radarhud .rtape { position: relative; height: 14px; overflow: hidden; border-bottom: var(--hud-hair) solid var(--hud-line); }
+#radarhud .rtape::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(90deg, rgba(8,16,18,.95), transparent 22% 78%, rgba(8,16,18,.95)); }
+#radarhud .rtape::after { content: ""; position: absolute; left: 50%; top: 2px; bottom: 0; width: var(--hud-hair); margin-left: -.5px; z-index: 1; background: var(--hud-accent); opacity: .85; }
+#radarhud .rtape i { position: absolute; top: 0; height: 100%; transform: translateX(-50%); font: 400 8px/14px var(--display); font-style: normal; letter-spacing: .08em; color: rgba(190,225,228,.75); text-align: center; padding: 0 3px; }
+#radarhud .rtape i::before { content: ""; position: absolute; left: 50%; bottom: 0; width: var(--hud-hair); height: 4px; background: var(--hud-line); }
+#radarhud .rtape i.card { color: #dff7f8; }
+#radarhud .rtape i.card::before { height: 8px; background: var(--hud-accent); opacity: .8; }
+#radarhud .rdisc { position: relative; width: 100%; aspect-ratio: 1; border: var(--hud-hair) solid var(--hud-line); border-radius: 50%; background: radial-gradient(circle, rgba(10,20,24,.34), rgba(10,20,24,.14)); }
+#radarhud .rdisc::before { content: ""; position: absolute; inset: 24%; border: var(--hud-hair) solid rgba(127,230,236,.18); border-radius: 50%; }
+#radarhud .rdisc::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--hud-line),var(--hud-line)) 50% 10%/var(--hud-hair) 80%, linear-gradient(var(--hud-line),var(--hud-line)) 10% 50%/80% var(--hud-hair); background-repeat: no-repeat; opacity: .4; }
+#radarhud .rself { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -4px; border: 4px solid transparent; border-bottom-color: var(--hud-accent); border-top-width: 7px; margin-top: -6px; opacity: .9; }
+#radarhud .rblips { position: absolute; inset: 0; }
+#radarhud .rblips div { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: var(--hud-accent); box-shadow: 0 0 3px rgba(127,230,236,.55); }
+#radarhud .rblips div.boss { width: 5px; height: 5px; margin: -2.5px; background: var(--hud-warn); box-shadow: 0 0 3px rgba(242,165,65,.6); }
+body.touch #radarhud { display: none; }
+body.in-menu #radarhud { visibility: hidden; }
 /* Estado de modo (oleada, incursión, HACK…): una sola línea arriba en el centro, sin recuadro */
 #modestatus { left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(72vw, 720px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: #eef6f7; text-transform: uppercase; padding: 3px 14px; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 #modestatus::before, #modestatus::after { content: ""; position: absolute; top: 50%; width: 22px; height: 1px; background: rgba(159,227,232,.6); }
@@ -255,8 +278,9 @@ body.in-menu #touch { display: none; }
 body.touch #hint { display: none; }
 body.touch #weaponhud { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
 
-/* Equipo: granada y gadget como iconos con contador y tecla pequena, en fila sobre el arma */
-#eqdock { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(174px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: stretch; pointer-events: none; }
+/* Equipo: granada y gadget como iconos con contador y tecla pequena, abajo al centro (toc: sobre el arma) */
+#eqdock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(42px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: stretch; pointer-events: none; }
+body.touch #eqdock { left: auto; transform: none; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(174px + env(safe-area-inset-bottom, 0px)); }
 #nadehud, #gadgethud { position: relative; display: flex; align-items: center; gap: 7px; padding: 4px 8px 5px 7px; background: var(--hud-glass); border: var(--hud-hair) solid var(--hud-line); border-bottom: 2px solid currentColor; font-family: var(--display); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85); overflow: hidden; }
 #nadehud .eqicon, #gadgethud .eqicon { width: 24px; height: 24px; display: block; color: currentColor; flex: none; }
 #nadehud .eqicon svg, #gadgethud .eqicon svg { width: 100%; height: 100%; display: block; }

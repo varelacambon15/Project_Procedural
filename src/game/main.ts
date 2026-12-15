@@ -1351,7 +1351,7 @@ async function boot() {
     if (hg) { heatEl.classList.toggle("over", hg.over); heatEl.style.setProperty("--h", (hg.over ? 1 : hg.heat).toFixed(3)); heatEl.dataset.label = t(hg.over ? "ui.overheat" : "ui.heat"); }
     const cur = it ? Math.max(0, Math.round(it.ammo)) : 0, cap = s ? Math.round(s.stats.cargador) : 0;
     const lowAmmo = !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(s.stats.cargador * 0.25);
-    const curStr = String(cur), curHtml = lowAmmo ? curStr.slice(0, -1) + `<span class="ld">${curStr.slice(-1)}</span>` : curStr;
+    const curStr = String(cur), curHtml = curStr.slice(0, -1) + `<span class="ld">${curStr.slice(-1)}</span>`;
     ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${curHtml}<small> / ${cap}</small>`) : "";
     ammo.classList.toggle("low", lowAmmo);
     // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
@@ -2436,12 +2436,15 @@ async function boot() {
   const arena = new WaveArena(scene, world.colliders, world.shootables, { x0: world.wavesRoom.x0, x1: world.wavesRoom.x1, z0: world.wavesRoom.z0 + 0.5, z1: world.wavesRoom.z1 });
   arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), false);
   const hooksWaveEnd = (_i: number, last: Dummy | null) => { session.event("fin-oleada", { n: _i + 1 }); dropLoot("waveEnd", last?.group.position ?? new THREE.Vector3(0, 0, 8)); };
+  let hpPrev = -1, hpGainT = -9e9; // barrido de curación: un disparo por ganancia, con reposo
   function healthHud() {
     // Vida del jugador: barras segmentadas abajo a la izquierda; el estado del modo va aparte, arriba
     const el = $("phealth"), show = state === "play";
-    el.hidden = !show; if (!show) return;
+    el.hidden = !show; if (!show) { hpPrev = -1; return; }
     const frac = Math.max(0, Math.min(1, php.value / php.max));
     el.querySelector<HTMLElement>(".ptrack.hp i")!.style.width = `${frac * 100}%`;
+    if (hpPrev >= 0 && frac > hpPrev + 0.004 && performance.now() - hpGainT > 900) { hpGainT = performance.now(); el.classList.remove("gain"); void el.offsetWidth; el.classList.add("gain"); }
+    hpPrev = frac;
     el.classList.toggle("mid", frac <= 0.5);
     el.classList.toggle("low", frac <= 0.25);
     el.querySelector<HTMLElement>("#phpnum")!.textContent = `${Math.ceil(php.value)}`;
@@ -2484,6 +2487,41 @@ async function boot() {
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
     objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
     objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
+  }
+
+  // Minirradar (dirección B): disco fino arriba a la derecha, regla de brújula y puntos de enemigos.
+  // Solo transforma porcentuales (barato, sin canvas ni luces); refresco a 30 Hz y sin barridos.
+  const radarEl = $("radarhud");
+  const rTape = radarEl.querySelector<HTMLElement>(".rtape")!, rBlips = radarEl.querySelector<HTMLElement>(".rblips")!;
+  const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
+  const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
+  const rPool: HTMLElement[] = [];
+  const RADAR_RANGE = 45; // metros mostrados en el disco
+  const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
+  let radarT = 1;
+  function radarHud(dt: number) {
+    radarT += dt;
+    const show = state === "play";
+    radarEl.hidden = !show; if (!show) { radarT = 1; return; }
+    if (radarT < 1 / 30) return; radarT = 0;
+    const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
+    for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
+    const px = player.pos.x, pz = player.pos.z, r2 = RADAR_RANGE * RADAR_RANGE; let n = 0;
+    const put = (d: Dummy) => {
+      if (n >= 24) return;
+      const p = d.group.position, dx = p.x - px, dz = p.z - pz;
+      if (dx * dx + dz * dz > r2) return;
+      const ang = wrapPi(Math.atan2(dx, -dz) - face), rho = Math.min(1, Math.hypot(dx, dz) / RADAR_RANGE) * 44;
+      let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
+      el.hidden = false; el.className = d.kind.boss ? "boss" : "";
+      el.style.left = `${50 + Math.sin(ang) * rho}%`; el.style.top = `${50 - Math.cos(ang) * rho}%`;
+      el.style.opacity = (0.55 + 0.45 * (1 - rho / 44)).toFixed(2);
+      n++;
+    };
+    for (const d of mobs.list) if (d.alive && d.group.visible) put(d);
+    for (const d of waves.list) if (d.alive && d.group.visible) put(d);
+    for (const d of dummies) if (d.alive && d.group.visible) put(d);
+    for (let i = n; i < rPool.length; i++) rPool[i].hidden = true;
   }
 
   // ---------- Botín de enemigos ----------
@@ -2952,7 +2990,7 @@ async function boot() {
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
-    healthHud(); campaignHud(); objMarkHud(); xpHud(dt);
+    healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt);
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();
