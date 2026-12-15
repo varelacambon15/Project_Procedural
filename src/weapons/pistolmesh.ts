@@ -3,6 +3,9 @@
 // que hacen que parezca un arma de verdad: estrías, ventana de expulsión con el cañón a la vista, extractor, miras con
 // muesca, gatillo dentro del guardamonte, martillo o percutor, palanca de retenida, pasadores y tornillos, brocal y base
 // de cargador con relieve, textura de agarre, marcajes grabados y, por era, madera, remiendos, carenados o celdas.
+// El revólver lleva su propio lote de detalle (encargo 15-12): tambor con flautas, vistas y bocas de recámara, estrella
+// extractora, eyector completo, punto de mira con rampa, placa lateral con líneas de panel, martillo con cresta y cachas
+// de dos piezas. Solo geometría añadida: ni las medidas del diseño ni los sockets cambian.
 // Las piezas se agrupan por rol para el acabado, la animación (la corredera retrocede, el cargador sale) y las manos.
 //
 // Nombres de material (los traduce finish.ts): "procmetal" metal, "procpad" acento oscuro (ranuras, huecos),
@@ -56,11 +59,24 @@ function screws(g: THREE.Object3D, x: number, y: number, zHalf: number, r = 0.00
 }
 /** Encoge un polígono hacia su centro (cachas y paneles). */
 const inset = (poly: Pt[], k: number): Pt[] => { const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cy = poly.reduce((a, p) => a + p[1], 0) / poly.length; return poly.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]); };
+/** Punto de un perfil a una fracción de su eje de loft (tornillos y juntas de las cachas), en coordenadas del arma. */
+function alongAxis(ax: { origin: Pt; angle: number }, poly: Pt[], t: number): Pt {
+  const ca = Math.cos(ax.angle), sa = Math.sin(ax.angle), [ox, oy] = ax.origin;
+  const us = poly.map(([x, y]) => (x - ox) * ca + (y - oy) * sa);
+  const vs = poly.map(([x, y]) => -(x - ox) * sa + (y - oy) * ca);
+  const u0 = Math.min(...us), u = u0 + (Math.max(...us) - u0) * t, v = vs.reduce((a, b) => a + b, 0) / vs.length;
+  return [ox + u * ca - v * sa, oy + u * sa + v * ca];
+}
+/** Línea de panel grabada (un hilo oscuro) a ambos lados de una pieza, en el plano XY. */
+function seam(g: THREE.Object3D, zh: number, x: number, y: number, w: number, h: number, name = "procpad") {
+  for (const z of [-1, 1]) g.add(box(w, h, 0.0006, x, y, z * (zh + 0.0002), name));
+}
 /** Armazón de otro material que la corredera: polímero (moderna y sci-fi) o acero (clásica: igual que la corredera; rústica: otro metal). */
 const frameMat = (d: PistolDesign) => (d.era === "modern" || d.era === "scifi" ? "proctape" : d.era === "rustic" ? "procmetal" : "frame");
 
 export interface BuiltPistol { group: THREE.Group; parts: { object: THREE.Object3D; role: PartRole }[]; muzzle: THREE.Vector3; sightY: number; railAt: THREE.Vector3 | null; railLength: number }
-export interface PistolLook { legendary?: boolean }
+/** Aspecto pedido al montar: `legendary` (incrustaciones y latón) y `rich` (rarezas altas: más detalle y mejor acabado). */
+export interface PistolLook { legendary?: boolean; rich?: boolean }
 
 export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol {
   const group = new THREE.Group();
@@ -144,7 +160,7 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
       }
       case "frame": {
         const f = G("frame");
-        if (rev) { buildRevolverFrame(f, d, p.poly, p.depth); sightY = revFrame(d).top + 0.004; }
+        if (rev) { buildRevolverFrame(f, d, p.poly, p.depth, look); sightY = revFrame(d).top + 0.004; }
         else f.add(lofted(p.poly, fm, { half: () => p.depth / 2, rTop: 0.05, rBot: 0.5, segs: 2, n: 26 }));
         const fx = Math.max(...p.poly.map((q) => q[0]));
         const zh = p.depth / 2;
@@ -162,6 +178,7 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
           const rf = revFrame(d);
           screws(f, rf.xc0 - 0.004, -fh * 0.45, zh); screws(f, rf.xc1 - 0.004, -fh * 0.55, zh);
           f.add(box(0.008, 0.004, 0.0018, rf.xc0 - 0.006, by - 0.004, -(zh + 0.0009), "procmetal"));
+          f.add(disc(0.0018, 0.0014, rf.xc0 - 0.006, by - 0.004, zh + 0.0005, "procmetal", 8)); // cabezal del pasador (derecha)
         }
         // Remaches (rústica)
         if (d.extra.rivets) for (const x of [0.03, (0.03 + fx) / 2, fx - 0.012]) for (const z of [-1, 1]) f.add(disc(0.0018, 0.0018, x, -fh * 0.5, z * (zh + 0.0008), "procmetal", 6));
@@ -190,6 +207,9 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
           for (let k = 0; k <= 4; k++) { const t = -Math.PI / 2 + (k / 4) * (Math.PI / 2); path.push([x1 - r + Math.cos(t) * r, yB + r + Math.sin(t) * r]); }
           path.push([x1, yT]);
           G("frame").add(new THREE.Mesh(sweep(path, gtr, p.depth, { segs: 2, r: 0.55 }), mat(gm)));
+          // Perfil del guardamonte: la pata delantera, más ancha donde ancla al armazón, con su pasador a los dos lados
+          G("frame").add(new THREE.Mesh(sweep([[x1, yB + r], [x1 + 0.0022, (yB + yT) / 2], [x1 + 0.0008, yT]], gtr * 1.8, p.depth * 0.9, { segs: 2, r: 0.5 }), mat(gm)));
+          G("frame").add(disc(0.0013, p.depth * 1.06, x1 + 0.0012, yT - 0.0022, 0, "procmetal", 6));
           break;
         }
         G("frame").add(new THREE.Mesh(sweep(guardPath(gx + 0.004, gx + gl - gt / 2, -fh + 0.001, -fh - gd + gt / 2, rb, rf), gt, p.depth, { segs: 2, r: 0.55 }), mat(gm)));
@@ -206,9 +226,19 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
         if (wood) {
           // Cachas de madera: ocupan los costados (más anchas que el armazón), con rejilla y tornillo
           const panel = inset(p.poly, 0.84);
-          g.add(lofted(panel, "proccheck", { ...gAx, half: () => zh * 1.04, rTop: 0.55, rBot: 0.55, segs: 2, n: 12, wear: 1.06 }));
-          const cx = panel.reduce((a, q) => a + q[0], 0) / panel.length, cy = panel.reduce((a, q) => a + q[1], 0) / panel.length;
-          screws(g, cx, cy, zh * 1.04, 0.0024);
+          if (rev) {
+            // Encargo 15-12: cachas de dos piezas (una por lado) con el canto biselado y dos tornillos
+            for (const z of [-1, 1]) { const cacha = extrude(panel, 0.0028, "proccheck", [], 0.0011); cacha.position.z = z * (zh * 1.04 - 0.0014); g.add(cacha); }
+            for (const t of [0.26, 0.74]) { const [sx, sy] = alongAxis(gAx, panel, t); screws(g, sx, sy, zh * 1.04, 0.0024); }
+          } else {
+            g.add(lofted(panel, "proccheck", { ...gAx, half: () => zh * 1.04, rTop: 0.55, rBot: 0.55, segs: 2, n: 12, wear: 1.06 }));
+            const cx = panel.reduce((a, q) => a + q[0], 0) / panel.length, cy = panel.reduce((a, q) => a + q[1], 0) / panel.length;
+            screws(g, cx, cy, zh * 1.04, 0.0024);
+          }
+        } else if (rev) {
+          // Polímero (modernas y mágnums): junta de moldeo alrededor de la empuñadura y tornillo de la cacha
+          g.add(lofted(p.poly, "procpad", { ...gAx, half: () => zh * 1.01, grow: 0.0004, range: [0.47, 0.51], rTop: 0.75, rBot: 0.8, segs: 3, n: 2 }));
+          const [sx, sy] = alongAxis(gAx, p.poly, 0.18); screws(g, sx, sy, zh, 0.002);
         }
         if (d.grip.panels === "tape" || d.extra.wrap) {
           // Vueltas de cinta que abrazan la forma de la empuñadura (un tramo de la misma pieza, algo más gruesa)
@@ -239,7 +269,7 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
           b.add(tube(r, len, x0, y, "procsteel", 14));
           b.add(tube(r * 1.08, 0.003, x0 + len - 0.003, y, "procmetal", 14)); // corona de la boca
           if (d.barrel.profile === "fluted") for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + 0.4; b.add(box(len * 0.7, 0.0012, 0.0012, x0 + len * 0.5, y + Math.cos(a) * r * 0.98, Math.sin(a) * r * 0.98, "procpad")); }
-          if (rev) { const yt = d.cyl!.rib !== "none" ? Math.max(revFrame(d).top, y + r + 0.003) : y + r; b.add(box(0.003, 0.006, 0.002, x0 + len - 0.008, yt + 0.003, 0, "procmetal")); } // punto de mira
+          if (rev) revMuzzle(b, d, x0, len, y, r, look); // boca del ánima, punto de mira con rampa y acanaladuras del perfil grueso
         }
         if (d.extra.wrap && !rev) b.add(tube(r * 1.25, Math.min(0.02, len * 0.6), x0 + len * 0.25, y, "proctape"));
         break;
@@ -274,6 +304,7 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
         const hm = G("trigger"); hm.add(extrude(p.poly, p.depth, look.legendary ? "procdisplay" : "procsteel", [], 0.0006));
         // Estrías del pulgar en la espuela
         if (d.hammer === "spur") for (let k = 0; k < 3; k++) hm.add(box(0.0012, 0.0012, p.depth * 1.05, p.poly[0][0] + 0.003 + k * 0.003, p.poly[0][1] - 0.0004, 0, "procpad"));
+        if (rev) revHammer(hm, d, p.poly, p.depth); // cresta, pasador y anilla de armador
         break;
       }
       case "top": {
@@ -322,36 +353,137 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
         for (const z of [-1, 1]) s.add(box((p.poly[1][0] - p.poly[0][0]) * 0.7, 0.0018, 0.0008, (p.poly[0][0] + p.poly[1][0]) / 2, y, z * (p.depth / 2 + 0.0012), "procdisplay"));
         break;
       }
-      case "cyl": buildCylinder(G("magazine"), d, p.poly); break;
-      case "lug": G("barrel").add(lofted(p.poly, "procsteel", { half: () => p.depth / 2, rTop: 0.2, rBot: 0.6, segs: 2, n: 10 })); break;
+      case "cyl": buildCylinder(G("magazine"), d, p.poly, look); break;
+      case "lug": {
+        G("barrel").add(lofted(p.poly, "procsteel", { half: () => p.depth / 2, rTop: 0.2, rBot: 0.6, segs: 2, n: 10 }));
+        if (rev) revLug(G("barrel"), p.poly, p.depth); // pasador de la grúa y labio de la camisa del eyector
+        break;
+      }
     }
   }
-  // Revólver sin tetón completo: varilla expulsora bajo el cañón
-  if (rev && d.cyl!.lug !== "full") { const rf = revFrame(d); G("barrel").add(tube(0.0028, Math.min(d.barrel.ext * 0.8, 0.012 + d.barrel.ext * 0.7), rf.xc1, rf.cy, "procsteel", 8)); }
+  // Revólver: varilla del eyector bajo el cañón (con tetón completo va dentro y solo asoman buje y pasador)
+  if (rev) revEjector(G("barrel"), d, look);
   for (const o of group.children) o.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).castShadow = true; });
   const [mx, my] = muzzleOf(d);
   return { group, parts: Object.entries(roles).map(([role, object]) => ({ object, role: role as PartRole })), muzzle: new THREE.Vector3(mx, my, 0), sightY, railAt, railLength };
 }
 
-/** Armazón superior del revólver: ventana del tambor, puente con muesca de mira y marcaje. */
-function buildRevolverFrame(g: THREE.Object3D, d: PistolDesign, poly: Pt[], depth: number) {
-  const rf = revFrame(d), c = d.cyl!;
+/** Armazón superior del revólver: ventana del tambor, puente con muesca de mira y marcaje (encargo 15-12: placa lateral, líneas de panel y remates por era). */
+function buildRevolverFrame(g: THREE.Object3D, d: PistolDesign, poly: Pt[], depth: number, look: PistolLook) {
+  const rf = revFrame(d), c = d.cyl!, zh = depth / 2;
   // Por secciones, redondeado arriba (puente) y abajo, con la ventana del tambor abierta
-  g.add(lofted(poly, "frame", { half: () => depth / 2, rTop: 0.65, rBot: 0.45, segs: 2, n: 24, wear: 1.22, hole: { x0: rf.xc0 - 0.0005, x1: rf.xc1 + 0.0005, y0: rf.cy - c.r - 0.0008, y1: rf.cy + c.r + 0.0008 } }));
+  g.add(lofted(poly, "frame", { half: () => zh, rTop: 0.65, rBot: 0.45, segs: 2, n: 24, wear: 1.22, hole: { x0: rf.xc0 - 0.0005, x1: rf.xc1 + 0.0005, y0: rf.cy - c.r - 0.0008, y1: rf.cy + c.r + 0.0008 } }));
   g.add(box(0.008, 0.0016, 0.004, 0.012, rf.top + 0.0004, 0, "procpad")); // muesca de mira en el puente
-  g.add(box(rf.xf - 0.01, 0.0008, 0.0006, rf.xf / 2, rf.top - 0.003, -(depth / 2 + 0.0002), "procengrave"));
+  g.add(box(rf.xf - 0.01, 0.0008, 0.0006, rf.xf / 2, rf.top - 0.003, -(zh + 0.0002), "procengrave"));
+  // Líneas de panel: la junta del puente sobre la ventana y el filo de la rampa de alimentación bajo ella
+  const wl = rf.xc1 - rf.xc0 + 0.005;
+  seam(g, zh, rf.xc0 + wl / 2 - 0.002, rf.top - 0.0022, wl, 0.0006);
+  seam(g, zh, rf.xc0 + wl / 2 - 0.002, rf.cy - c.r - 0.0016, wl, 0.0006);
+  // Placa lateral (la tapa de los mecanismos): contorno separado del armazón, entre el guardamonte y la ventana
+  const px0 = -0.002, px1 = Math.min(0.0125, rf.xc0 - 0.0012), py1 = Math.min(rf.cy - c.r - 0.0018, -0.002), py0 = -d.frame.h + 0.0025;
+  const pmx = (px0 + px1) / 2, pmy = (py0 + py1) / 2, pw = px1 - px0, ph = py1 - py0;
+  seam(g, zh, pmx, py0, pw, 0.0007); seam(g, zh, pmx, py1, pw, 0.0007);
+  seam(g, zh, px0, pmy, 0.0007, ph); seam(g, zh, px1, pmy, 0.0007, ph);
+  // Variación por era (solo detalle; no cambia ninguna medida del diseño)
+  if (d.era === "classic") {
+    seam(g, zh, pmx, py1 - 0.0032, pw - 0.005, 0.0006); // segunda línea de panel, como en los revólveres de época
+    g.add(disc(0.0026, 0.0007, px1 - 0.0038, pmy - 0.001, -(zh + 0.0004), "procengrave", 10)); // sello de prueba
+  } else if (d.era === "rustic") {
+    for (const [x, y] of [[px0 + 0.0016, py0 + 0.0018], [px1 - 0.0016, py1 - 0.0018]] as const) g.add(disc(0.0017, depth * 1.12, x, y, 0, "procmetal", 6)); // pernos pasantes
+  } else if (d.era === "scifi") {
+    for (const dy of [0.0016, -0.0002]) seam(g, zh, pmx, pmy + dy, pw - 0.005, 0.0009, "procdisplay"); // filetes de acabado
+  } else {
+    for (let k = 0; k < 3; k++) g.add(box(0.001, ph - 0.005, 0.0007, px1 - 0.0026 - k * 0.0024, pmy, zh + 0.0003, "procpad")); // picado antideslizante del pulgar
+  }
+  if (look.rich) seam(g, zh, pmx, pmy, pw - 0.004, 0.0008, "procdisplay"); // rarezas altas: filete de incrustación en la tapa
 }
-/** Tambor del revólver: cilindro con acanaladuras, recámaras en la cara delantera y estrella detrás. */
-function buildCylinder(g: THREE.Object3D, d: PistolDesign, poly: Pt[]) {
-  const c = d.cyl!, x0 = poly[0][0], x1 = poly[1][0], y = (poly[0][1] + poly[2][1]) / 2;
-  g.add(tube(c.r, x1 - x0, x0, y, "procsteel", 18));
+/** Tetón bajo el cañón del revólver: pasador de la camisa del eyector y labio delantero (encargo 15-12). */
+function revLug(g: THREE.Object3D, poly: Pt[], depth: number) {
+  const yb = poly[0][1], px = Math.max(...poly.map((q) => q[0])) - 0.0025;
+  g.add(disc(0.0017, depth * 1.1, px, yb + 0.0022, 0, "procmetal", 8)); // pasador, asoma a los dos lados
+  g.add(box(0.0016, 0.0022, depth * 0.6, px - 0.0002, yb + 0.0016, 0, "procpad")); // ranura de la camisa (dentro del tetón, no sobresale de la boca)
+}
+/**
+ * Varilla del eyector (encargo 15-12): muelle, casquillo, buje delantero y pivote. Con tetón completo la varilla va
+ * dentro del tetón y solo asoman el buje y el pasador. Ninguna medida del diseño cambia.
+ */
+function revEjector(g: THREE.Object3D, d: PistolDesign, look: PistolLook) {
+  const rf = revFrame(d), c = d.cyl!, bl = d.barrel.ext;
+  const x0 = rf.xc1, x1 = x0 + Math.min(bl * 0.8, 0.012 + bl * 0.7);
+  if (c.lug === "full") {
+    g.add(tube(0.0044, 0.005, x1 - 0.006, rf.cy, "procmetal", 8)); // buje delantero del eyector
+    g.add(disc(0.0016, d.slide.w * 1.15, x1 - 0.0045, rf.cy, 0, "procmetal", 6));
+    return;
+  }
+  g.add(tube(0.0028, x1 - x0, x0, rf.cy, "procsteel", 8)); // varilla
+  if (c.lug === "none") g.add(tube(0.0042, (x1 - x0) * 0.42, x0 + 0.001, rf.cy, "procmetal", 8)); // muelle recuperador
+  g.add(tube(0.0036, 0.003, x1 - 0.003, rf.cy, look.rich ? "procsteel" : "procmetal", 8)); // casquillo
+  g.add(tube(0.005, 0.0035, x1 - 0.0012, rf.cy, "procmetal", 8)); // buje y tope delantero
+  g.add(disc(0.0014, d.slide.w * 1.1, x0 + 0.0016, rf.cy, 0, "procmetal", 6)); // pivote de la varilla
+}
+/** Martillo del revólver: cresta en la espuela, pasador del eje, rebaje aligerado y anilla de armador (encargo 15-12). */
+function revHammer(g: THREE.Object3D, d: PistolDesign, poly: Pt[], depth: number) {
+  const xb = poly[0][0], xf = poly[1][0], yTop = poly[1][1], yBot = poly[2][1];
+  g.add(box(xf - xb, 0.0014, depth * 1.06, (xb + xf) / 2, yTop + 0.0006, 0, "procmetal")); // cresta
+  g.add(disc(0.0016, depth * 1.1, xf - 0.001, (yTop + yBot) / 2, 0, "procmetal", 8)); // pasador del eje
+  if (d.hammer === "ring") g.add(disc(0.004, 0.0012, xb + 0.0025, yTop + 0.0022, 0, "procsteel", 12)); // anilla de armador
+  else if (d.hammer === "spur") g.add(box(0.0016, yTop - poly[3][1] - 0.004, depth * 1.12, xb + 0.005, (yTop + poly[3][1]) / 2 - 0.001, 0, "procpad")); // rebaje
+}
+/**
+ * Boca del cañón del revólver y punto de mira con rampa (encargo 15-12). El diámetro de la boca, su posición y la altura
+ * de la hoja son los de antes: solo se añade ánima, rebajes, acanaladuras del perfil grueso y base en rampa.
+ */
+function revMuzzle(b: THREE.Object3D, d: PistolDesign, x0: number, len: number, y: number, r: number, look: PistolLook) {
+  const c = d.cyl!;
+  b.add(tube(r * 0.44, 0.002, muzzleOf(d)[0] - 0.002, y, "procpad", 10)); // ánima a la vista (antes la boca era un disco pieno); termina rasa al plano de boca, sin salirse del sobre
+  for (const a of [0, Math.PI]) b.add(box(0.0016, 0.0014, 0.0014, x0 + len - 0.005, y + Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, "procpad"));
+  if (d.barrel.profile === "bull") for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + 0.26; // aligeramientos longitudinales del cañón acampanado
+    b.add(box(len * 0.78, 0.0014, 0.0014, x0 + len * 0.5, y + Math.cos(a) * r * 0.99, Math.sin(a) * r * 0.99, "procpad"));
+  }
+  const yt = c.rib !== "none" ? Math.max(revFrame(d).top, y + r + 0.003) : y + r, xm = x0 + len - 0.008;
+  b.add(box(0.0052, 0.0022, 0.0034, xm - 0.0016, yt + 0.0003, 0, "procmetal")); // rampa
+  b.add(box(0.0024, 0.0052, 0.0022, xm, yt + 0.0028, 0, d.era === "classic" ? "procmetal" : "procsteel")); // hoja
+  if (d.era === "classic") b.add(box(0.0011, 0.0026, 0.0007, xm + 0.0012, yt + 0.0032, 0, "procengrave")); // fibra grabada
+  else b.add(box(0.0008, 0.004, 0.0007, xm, yt + 0.0034, 0, look.rich ? "procdisplay" : "procengrave")); // inserto del punto
+}
+/**
+ * Tambor del revólver (encargo 15-12): acanaladuras anchas casi a flor de superficie con sus filos de acero, vistas de
+ * tambor en las caras, bocas de recámara biseladas, cubo central y púas de la estrella extractora.
+ */
+function buildCylinder(g: THREE.Object3D, d: PistolDesign, poly: Pt[], look: PistolLook) {
+  const c = d.cyl!, x0 = poly[0][0], x1 = poly[1][0], y = (poly[0][1] + poly[2][1]) / 2, L = x1 - x0;
+  // Sobre del tambor: el que ya marcaban las acanaladuras del modelo anterior (radio 0.96r + media sección 0.00175).
+  // Todo el detalle se coloca por debajo de ese máximo radial: ni la silueta ni la envoltura del arma cambian.
+  const zr = c.r * 0.96 + 0.00175, A = zr - c.r, xc = x0 + L / 2;
+  /** Offsets (y,z) del centro de una pieza de espesor radial `t` cuya cara exterior queda en el radio `R`. */
+  const radial = (ang: number, R: number, t: number): [number, number] => [Math.cos(ang) * (R - t / 2), Math.sin(ang) * (R - t / 2)];
+  g.add(tube(c.r, L, x0, y, "procsteel", 20)); // cuerpo: el mismo radio de siempre
+  const vb = Math.min(0.0032, L * 0.12), fl = L - vb * 2 - 0.0008;
+  // Bandas de boca y culata a tope de sobre: escalonan el tambor sin ensancharlo
+  for (const vx of [x0, x1 - vb]) g.add(tube(zr - 0.0004, vb, vx, y, "procsteel", 20));
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-    const fl = box((x1 - x0) * 0.6, 0.0035, 0.0035, (x0 + x1) / 2 + 0.002, y + Math.cos(a) * c.r * 0.96, Math.sin(a) * c.r * 0.96, "procpad"); fl.rotation.x = a; g.add(fl);
-    const ch = new THREE.Mesh(new THREE.CylinderGeometry(c.r * 0.22, c.r * 0.22, 0.0012, 8), mat("procpad"));
-    ch.rotation.z = -Math.PI / 2; ch.position.set(x1 + 0.0004, y + Math.cos(a + Math.PI / 6) * c.r * 0.58, Math.sin(a + Math.PI / 6) * c.r * 0.58); g.add(ch);
+    // Flauta: banda oscura que llega casi al sobre (lee el fondo de la acanaladura), embutida en el cuerpo
+    const ft = A + 0.002, fp = radial(a, zr - 0.0004, ft);
+    const flute = box(fl, ft, c.r * 0.62, xc, y + fp[0], fp[1], "procpad");
+    flute.rotation.x = a; g.add(flute);
+    // Nervio entre flautas (solo en rarezas altas): filo de material claro, por debajo del cuerpo
+    if (look.rich) {
+      const la = a + Math.PI / 6, rt = A * 0.5 + 0.002, rp = radial(la, c.r + A * 0.5, rt);
+      const rib = box(fl, rt, c.r * 0.16, xc, y + rp[0], rp[1], "procmetal");
+      rib.rotation.x = la; g.add(rib);
+    }
+    // Boca de recámara: embocadura biselada clara y ánima oscura hundida en la cara delantera
+    const ca = a + Math.PI / 6, cy2 = y + Math.cos(ca) * c.r * 0.58, cz2 = Math.sin(ca) * c.r * 0.58;
+    g.add(tube(c.r * 0.3, 0.0011, x1 - 0.0002, cy2, "procsteel", 10, cz2));
+    g.add(tube(c.r * 0.2, 0.0019, x1 - 0.0006, cy2, "procpad", 10, cz2));
+    // Púa de la estrella extractora, entre recámara y recámara por la cara trasera
+    const claw = box(0.0028, 0.0034, 0.0016, x0 - 0.0016, y + Math.cos(a) * c.r * 0.8, Math.sin(a) * c.r * 0.8, "procmetal");
+    claw.rotation.x = a; g.add(claw);
   }
-  g.add(tube(c.r * 0.35, 0.004, x0 - 0.003, y, "procmetal", 6));
+  g.add(tube(c.r * 0.35, 0.004, x0 - 0.003, y, "procmetal", 6)); // cubo central (pivote)
+  g.add(tube(c.r * 0.46, 0.0016, x0 - 0.0016, y, "procmetal", 12)); // reborde del cubo en la cara trasera
 }
 /** Cargador con su base en relieve (y, en el de tambor, el disco con anillo y llave de carga). */
 function buildMag(g: THREE.Object3D, d: PistolDesign, poly: Pt[], depth: number) {

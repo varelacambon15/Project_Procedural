@@ -432,7 +432,7 @@ export class WeaponAssembler {
       const hadStock = !!spec.tweaks.pstock;
       this.gen.ensureDesign(spec); // (partidas antiguas: diseño al formato actual)
       if (hadStock && !spec.tweaks.pstock) ensureGrip(spec); // (pierde la culata: el agarre de culata ya no vale)
-      const tw = spec.tweaks!, built = buildPistol(tw.pistol!, { legendary: spec.rarity.id === "legendaria" });
+      const tw = spec.tweaks!, rar = spec.rarity.id, built = buildPistol(tw.pistol!, { legendary: rar === "legendaria", rich: rar === "legendaria" || rar === "epica" });
       for (const p of built.parts) add(p.object, p.role, { id: `pp-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, PP_EXPLODE[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = tw.pistol!.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
