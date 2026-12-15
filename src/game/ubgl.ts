@@ -77,3 +77,21 @@ export function ubglEmpty(w: WeaponSpec): boolean {
   const st = ubglState(w);
   return !st || (st.loaded <= 0 && st.reserve <= 0);
 }
+
+/** Segundos que tarda la reserva del lanzador en regenerar una carga (despacio, en segundo plano). */
+export const UBGL_REGEN_SECONDS = 25;
+
+/**
+ * Regeneración lenta de la reserva del lanzador (nota: «que se vaya generando con el tiempo la de reserva, aunque sea
+ * lentamente»). `acc` es el acumulador de segundos de la llamada anterior en el mismo lanzador. Devuelve la reserva que
+ * entró (0 si está llena o aún no toca) y el acumulador nuevo. No regenera el cargador: eso sigue siendo la recarga.
+ */
+export function regenUbglReserve(w: WeaponSpec, dt: number, acc: number): { added: number; acc: number } {
+  const u = ubglOf(w), st = ensureUbglState(w);
+  if (!u || !st) return { added: 0, acc: 0 };
+  if (st.reserve >= u.def.reserve) return { added: 0, acc: 0 };
+  let t = Math.max(0, acc) + Math.max(0, dt), added = 0;
+  while (t >= UBGL_REGEN_SECONDS && st.reserve < u.def.reserve) { t -= UBGL_REGEN_SECONDS; st.reserve++; added++; }
+  if (st.reserve >= u.def.reserve) t = 0;
+  return { added, acc: t };
+}
