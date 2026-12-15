@@ -551,6 +551,11 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .holo .hb .pauldron { fill: color-mix(in srgb, var(--c, #5fe0ff) 52%, rgba(95, 224, 255, .1)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 80%, #bff8ff); stroke-width: 1.4; }
 .holo .hb .arm, .holo .hb .neck { fill: rgba(95, 224, 255, .08); stroke: rgba(95, 224, 255, .8); stroke-width: 1.4; }
 .holo .hb .boot { fill: color-mix(in srgb, var(--c, #5fe0ff) 32%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 70%, #bff8ff); stroke-width: 1.4; }
+.holo .hb .belt { fill: color-mix(in srgb, var(--c, #5fe0ff) 36%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 72%, #bff8ff); stroke-width: 1.2; }
+.holo .hb .glove { fill: color-mix(in srgb, var(--c, #5fe0ff) 28%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 66%, #bff8ff); stroke-width: 1.3; }
+.holo .hb .knee { fill: color-mix(in srgb, var(--c, #5fe0ff) 48%, rgba(95, 224, 255, .1)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 76%, #bff8ff); stroke-width: 1.3; }
+.holo .hb .deep { fill: rgba(3, 14, 20, .38); stroke: none; }
+.holo .hb .hi { fill: rgba(191, 248, 255, .22); stroke: none; }
 .holo .hb .det { fill: rgba(191, 248, 255, .18); stroke: rgba(191, 248, 255, .7); stroke-width: 1; }
 .holo .hb .line { fill: none; stroke: rgba(191, 248, 255, .5); stroke-width: 1; }
 .holo .hb .vis { fill: color-mix(in srgb, var(--c, #5fe0ff) 25%, rgba(191, 248, 255, .6)); stroke: none; }
@@ -598,9 +603,11 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 
 /* Tienda de mobiliario */
 #furniture .fs-list { max-height: 72vh; overflow: auto; }
-#furniture .fs-row { display: grid; grid-template-columns: 34px 1fr 110px 150px; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+#furniture .fs-row { display: grid; grid-template-columns: 66px 1fr 110px 150px; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
 #furniture .fs-row.own { opacity: .7; } #furniture .fs-row.locked { opacity: .5; }
-#furniture .fs-ico { font-size: 22px; text-align: center; color: #7aff9a; }
+#furniture .fs-ico { display: grid; place-items: center; height: 42px; color: #7aff9a; }
+#furniture .fs-ico img { width: 66px; height: 42px; object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 0 5px rgba(122,255,154,.45)); }
+#furniture .fs-ico img.ready { opacity: 1; }
 #furniture .fs-what b { display: block; } #furniture .fs-what small { opacity: .7; }
 #furniture .fs-cat { opacity: .6; font-size: 12px; text-transform: uppercase; }
 #furniture .fs-own { color: #7aff9a; } #furniture .fs-lock { color: #f2a541; }

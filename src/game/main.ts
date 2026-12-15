@@ -1,6 +1,7 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
 import { DeathFx } from "./deathfx";
-import { FURNITURE, HallProps, type FurnCat, type HallPropId } from "./hallprops";
+import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from "./hallprops";
+import { flatIcon } from "./iconstudio";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
@@ -814,6 +815,16 @@ async function boot() {
   // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
   let furnCat: FurnCat | "all" = "all";
   let furnTab: "buy" | "store" = "buy";
+  /** Siluetas de los muebles de la tienda: del modelo 3D real, en el verde del terminal. Se dibujan una vez por mueble. */
+  const furnIcons = new Map<string, string>();
+  function fillFurnIcons(root: HTMLElement) {
+    root.querySelectorAll<HTMLImageElement>("img[data-furnicon]").forEach((img) => {
+      const id = img.dataset.furnicon as FurnId; if (!id) return;
+      let url = furnIcons.get(id);
+      if (!url) { const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
+      img.src = url; img.classList.add("ready");
+    });
+  }
   function openFurniture() {
     state = "furniture"; input.unlock();
     const el = $("furniture"); el.hidden = false; const lvl = inv.progress.level, own = new Set(inv.furniture);
@@ -825,14 +836,14 @@ async function boot() {
       const have = own.has(f.id), locked = lvl < f.level, poor = inv.credits < f.price;
       const btn = have ? `<span class="fs-own">${t("fs.owned")}</span>` : locked ? `<span class="fs-lock">${t("fs.level", { n: f.level })}</span>`
         : `<button type="button" class="btn sm" data-buyfurn="${f.id}" ${poor ? "disabled" : ""}>${t("shop.buy", { c: f.price })}</button>`;
-      return `<div class="fs-row${have ? " own" : ""}${locked ? " locked" : ""}"><span class="fs-ico">${FURN_ICON[f.cat]}</span><span class="fs-what"><b>${t(`fs.n.${f.id}`)}</b><small>${t(`fs.d.${f.id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span>${btn}</div>`;
+      return `<div class="fs-row${have ? " own" : ""}${locked ? " locked" : ""}"><span class="fs-ico"><img data-furnicon="${f.id}" alt=""></span><span class="fs-what"><b>${t(`fs.n.${f.id}`)}</b><small>${t(`fs.d.${f.id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span>${btn}</div>`;
     };
     const buy = `<div class="seg">${cats.map((c) => `<button type="button" class="chip ${c === furnCat ? "on" : ""}" data-fcat="${c}">${t(`fs.cat.${c}`)}</button>`).join("")}</div>
       <p class="note">${t("fs.note", { n: own.size, of: FURNITURE.length })}</p>
       ${FURNITURE.filter((f) => furnCat === "all" || f.cat === furnCat).map(row).join("")}`;
     const storeRow = (id: string) => {
       const f = FURNITURE.find((x) => x.id === id)!;
-      return `<div class="fs-row"><span class="fs-ico">${FURN_ICON[f.cat]}</span><span class="fs-what"><b>${t(`fs.n.${id}`)}</b><small>${t(`fs.d.${id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span><button type="button" class="btn sm" data-placefurn="${id}">${t("fs.place")}</button></div>`;
+      return `<div class="fs-row"><span class="fs-ico"><img data-furnicon="${id}" alt=""></span><span class="fs-what"><b>${t(`fs.n.${id}`)}</b><small>${t(`fs.d.${id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span><button type="button" class="btn sm" data-placefurn="${id}">${t("fs.place")}</button></div>`;
     };
     const storeBody = store.length
       ? `<p class="note">${t("fs.storeNote", { n: store.length })}</p>${store.map(storeRow).join("")}`
@@ -840,6 +851,7 @@ async function boot() {
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
       <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
+    fillFurnIcons(el);
   }
   function closeFurniture() { $("furniture").hidden = true; resume(); }
   function startPlacing(id: string) {
@@ -864,7 +876,6 @@ async function boot() {
       else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited", true, `bot.furn.${f.id}`); openFurniture();
     }
   });
-  const FURN_ICON: Record<FurnCat, string> = { fun: "♫", util: "⚙", life: "❀", decor: "◆" };
   // ---------- Forja digital (contenido 03/12, punto 5): reforjar un efecto, subir de rareza y fabricar accesorios ----------
   // Paga con créditos y datos (DT) de la ProcNet; la lógica está en forge.ts. Arma elegida por uid (todas: encima y almacén).
   let forgeObj: THREE.Object3D | null = null;

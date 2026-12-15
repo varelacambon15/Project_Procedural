@@ -13,22 +13,26 @@ function setup() {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x303030, 1.4));
   const k = new THREE.DirectionalLight(0xffffff, 2.4); k.position.set(-2, 3, 4); scene.add(k);
-  return (kit = { r, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 40), normals: new THREE.MeshNormalMaterial() });
+  return (kit = { r, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 40), normals: new THREE.MeshNormalMaterial({ side: THREE.DoubleSide }) });
 }
 
 const canvas2d = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c.getContext("2d", { willReadFrequently: true })!; };
 
 /** Devuelve un PNG (data URL) con la silueta de `obj`, tal como esté orientado. El objeto vuelve a su padre. */
-export function silhouetteOf(obj: THREE.Object3D, color: string): string {
+export function silhouetteOf(obj: THREE.Object3D, color: string, o: { tight?: boolean } = {}): string {
   const { r, scene, cam, normals } = setup(), prev = obj.parent;
+  const litSide: { m: THREE.Material; s: THREE.Side }[] = [];
   scene.add(obj); obj.updateMatrixWorld(true);
+  // (el pase iluminado también ve las caras traseras: piezas planas como el rótulo de neón miran del revés)
+  obj.traverse((n) => { const m = n as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material)) { litSide.push({ m: m.material, s: m.material.side }); m.material.side = THREE.DoubleSide; } });
   const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   const half = Math.max(size.x / 2 / (W / H), size.y / 2, 0.001) * 1.14;
   Object.assign(cam, { left: -half * (W / H), right: half * (W / H), top: half, bottom: -half });
   cam.position.set(c.x, c.y, box.max.z + 5); cam.lookAt(c.x, c.y, c.z); cam.updateProjectionMatrix();
   const grab = () => { r.render(scene, cam); const x = canvas2d(); x.drawImage(r.domElement, 0, 0); return x.getImageData(0, 0, W, H).data; };
-  const lit = grab();
+  let lit = grab();
   scene.overrideMaterial = normals; const nor = grab(); scene.overrideMaterial = null;
+  for (const { m, s } of litSide) m.side = s;
   scene.remove(obj); prev?.add(obj);
 
   const lum = (i: number) => lit[i] * 0.3 + lit[i + 1] * 0.6 + lit[i + 2] * 0.1;
@@ -53,5 +57,17 @@ export function silhouetteOf(obj: THREE.Object3D, color: string): string {
   end.shadowColor = color; end.shadowBlur = 14; end.drawImage(shape.canvas, 0, 0); end.shadowBlur = 0;
   end.globalCompositeOperation = "destination-out"; end.fillStyle = "rgba(0,0,0,.3)";
   for (let y = 0; y < H; y += 5) end.fillRect(0, y, W, 2);
-  return end.canvas.toDataURL("image/png");
+  if (!o.tight) return end.canvas.toDataURL("image/png");
+  // Recorte al tamaño real de la pieza (con margen para el resplandor): iconos altos o anchos llenan su caja.
+  const sd = shape.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (sd[(y * W + x) * 4 + 3] <= 8) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < x0) return end.canvas.toDataURL("image/png");
+  const pad = 12; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, crop = document.createElement("canvas"); crop.width = cw; crop.height = ch;
+  crop.getContext("2d")!.drawImage(end.canvas, -x0, -y0);
+  return crop.toDataURL("image/png");
 }
