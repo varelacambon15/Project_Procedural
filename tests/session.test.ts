@@ -62,6 +62,20 @@ describe("registro de sesión", () => {
     expect([...files.keys()].filter((k) => k.endsWith(".jpg")).length).toBe(MAX_CAPTURES);
   });
 
+  it("un fotograma de más de 1 s queda en el registro con estado y modo (cuelgue sin error)", async () => {
+    const { rec, text, flush } = make();
+    rec.start();
+    rec.slowFrame(650, { estado: "play" });               // (normal: no se registra)
+    rec.slowFrame(2400.4, { estado: "play", modo: "hall" });
+    rec.stop(); await flush();
+    const rows = text("eventos.jsonl").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const slow = rows.filter((r) => r.e === "fotograma-lento");
+    expect(slow.length).toBe(1);
+    expect(slow[0].ms).toBe(2400);
+    expect(slow[0].estado).toBe("play");
+    expect(slow[0].modo).toBe("hall");
+  });
+
   it("sin dónde guardar (navegador) no falla", async () => {
     const rec = new SessionRecorder(null, async () => "QUJD", () => ({ calls: 1, tris: 1 }), () => ({}));
     rec.start(); rec.mark(); rec.afterRender(); rec.stop();

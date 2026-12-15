@@ -6,6 +6,9 @@ import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
 import { Post } from "./post";
 import { SessionRecorder, type SessionIO } from "./session";
+import { LoopGuard } from "./loopguard";
+import { GpuWatch } from "./gpuwatch";
+import { countResources } from "./dispose";
 import * as THREE from "three";
 import { GADGET_KINDS, GADGET_KIND_LIST, GADGET_RARITY, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
@@ -229,6 +232,7 @@ function downloadSession() {
 const session = new SessionRecorder((globalThis as unknown as { ppSession?: SessionIO }).ppSession ?? browserSessionIo, grabShot,
   () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
   () => sessionCtx());
+let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
 {
   const box = document.createElement("div"); box.id = "sessionnote"; box.hidden = true;
   box.innerHTML = `<input type="text" maxlength="300" autocomplete="off" spellcheck="false">`;
@@ -247,8 +251,28 @@ const session = new SessionRecorder((globalThis as unknown as { ppSession?: Sess
   window.addEventListener("unhandledrejection", (e) => session.error(`promesa rechazada: ${String(e.reason).slice(0, 160)}`));
   // Pérdida del contexto WebGL (driver reiniciado, GPU sin memoria): al registro, para saber por qué se quedó la
   // pantalla congelada sin error de JavaScript (notas-bugs, punto del cuelgue). Preventdefault deja que se restaure.
-  renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); session.error("WebGL: contexto perdido (posible cuelgue de GPU)"); });
-  renderer.domElement.addEventListener("webglcontextrestored", () => session.event("webgl-restaurado"));
+  // Si la GPU no lo devuelve en unos segundos, se avisa y se recarga (el progreso se guarda solo): antes el juego se
+  // quedaba con la última imagen, sin controles y sin aviso.
+  const gpuBox = document.createElement("div");
+  gpuBox.id = "gpuwarn"; gpuBox.hidden = true; gpuBox.setAttribute("role", "alert");
+  gpuBox.style.cssText = "position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.72);font:14px/1.5 monospace;color:#ffd27a;text-align:center;padding:24px;pointer-events:none";
+  document.body.append(gpuBox);
+  gpuWatch = new GpuWatch({
+    onLost: () => {
+      gpuBox.textContent = "GPU: contexto gráfico perdido, recuperando… / Graphics context lost, recovering…";
+      gpuBox.hidden = false;
+      session.error("WebGL: contexto perdido (posible cuelgue de GPU)");
+    },
+    onRestored: () => { gpuBox.hidden = true; session.event("webgl-restaurado"); },
+    onStuck: (ms) => {
+      gpuBox.textContent = "GPU sin respuesta: recargando… / GPU not responding: reloading…";
+      gpuBox.hidden = false;
+      session.error(`WebGL: contexto sin recuperar en ${Math.round(ms / 1000)} s; se recarga el juego`);
+      setTimeout(() => { try { location.reload(); } catch { /* sin recarga: se queda el aviso */ } }, 1200);
+    },
+  });
+  renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gpuWatch.lost(); });
+  renderer.domElement.addEventListener("webglcontextrestored", () => gpuWatch.restored());
   setInterval(() => { dot.hidden = !session.active; }, 500);
 }
 const draw = (dt: number) => {
@@ -2605,7 +2629,14 @@ async function boot() {
   // usado por las pruebas automáticas; `manual`: el bucle se detiene y solo avanza con `__game.step(dt)` (capturas
   // fotograma a fotograma con un paso fijo, tools/capture/)
   const debug = { fire: false, aim: false, manual: false, noDraw: false, noGun: false };
-  const loop = () => frame();
+  const guard = new LoopGuard(session);
+  const loop = () => {
+    // Una excepción en un fotograma se registra y el bucle sigue (antes mataba el bucle: imagen congelada, sin aviso).
+    const res = guard.run(() => frame());
+    // Fotograma de más de 1 s (bloqueo, compilación, GC o driver): queda en el registro con el estado y el modo.
+    session.slowFrame(res.ms, { estado: state, ...sessionCtx() });
+    if (!debug.manual) requestAnimationFrame(loop);
+  };
   let frameNo = 0;
   sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level });
   // ---------- Tarea 7: pasos según el suelo, salto, aterrizaje y equipo al esprintar ----------
@@ -2657,10 +2688,10 @@ async function boot() {
     phys?.update(dt, [...dummies, ...waves.list, ...mobs.list]);
   }
   function frame(manualDt?: number) {
-    if (debug.manual && manualDt === undefined) { clock.getDelta(); requestAnimationFrame(loop); return; }
+    if (debug.manual && manualDt === undefined) { clock.getDelta(); return; }
     const dt = manualDt ?? Math.min(clock.getDelta(), 0.05);
     if (settings.sessionLog && inGame && !session.active) session.start(); else if (session.active && (!settings.sessionLog || !inGame)) session.stop();
-    if (session.noteOpen) { if (manualDt === undefined) requestAnimationFrame(loop); return; } // escribiendo una nota: el juego espera
+    if (session.noteOpen) return; // escribiendo una nota: el juego espera (el bucle sigue pidiendo el fotograma)
     session.tick(dt);
     const edges = input.padEdges();
     const navEdges = input.padRepeat(dt, edges); // (4d: cruceta con repetición en los menús)
@@ -2929,7 +2960,6 @@ async function boot() {
     // Sombras: solo en el complejo (la luz que las proyecta no llega a la incursión), cada 1–3 fotogramas según la calidad
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !raid.active && shadowFrame(gfx, frameNo); // (cada cuántos, según la calidad)
     if (!debug.noDraw && (state === "play" || state === "furnmode" || state === "title" || state === "pause" || frameNo % 4 === 0)) draw(dt);
-    if (manualDt === undefined) requestAnimationFrame(loop);
   }
   player.applyCamera(camera, 0);
   await refreshLatest();
@@ -2955,7 +2985,7 @@ async function boot() {
     scene.remove(warm);
   }, 1500);
   let sheet: THREE.Object3D[] = [];
-  frame();
+  loop();
   const propSheet = (part = 0, at = new THREE.Vector3(2000, 0, 2000)) => {
     // Hoja de contacto del atrezo (capturas y revisión): un cuarto del catálogo por captura, dos variantes por celda,
     // sobre una tarima oscura lejos del complejo. El arma en primera persona se oculta para no tapar la rejilla.
@@ -2973,6 +3003,9 @@ async function boot() {
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
+    gpuWatch, guard,
+    /** Recursos vivos de la escena (geometrías, materiales y texturas): para comprobar fugas al ir y volver del nivel. */
+    sceneResources: () => countResources(scene),
   };
 }
 
