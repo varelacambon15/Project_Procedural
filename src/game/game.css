@@ -109,8 +109,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #wname { font-family: var(--display); font-weight: 400; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #cfeef0; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 #ammo { font-family: var(--display); font-weight: 400; font-size: 52px; line-height: .82; font-variant-numeric: tabular-nums; letter-spacing: .05em; color: #d7f6f8; }
 #ammo small { font-size: 17px; color: var(--dim); margin-left: 3px; }
-#ammo .ld { color: var(--hud-warn); }
 #ammo.low { color: var(--hud-crit); } /* munición baja: contador ámbar vivo (legibilidad en combate) */
+#ammo.low .ld { color: var(--hud-warn); } /* el acento del último dígito solo existe EN munición baja: con el cargador lleno va en blanco (sin ámbar por posición ni parpadeo) */
 /* Calor (armas que se sobrecalientan, Núcleo Solar): barra con su rótulo a la izquierda; parpadea en rojo bloqueada */
 #heat { position: relative; display: block; width: 140px; height: 5px; margin-top: 3px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
 #heat[hidden] { display: none; }
@@ -189,7 +189,7 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .ptrack i { display: block; height: 100%; width: 100%; transition: width .35s ease; }
 #phealth .ptrack.hp i { background: linear-gradient(180deg, color-mix(in srgb, var(--hud-hp) 62%, white), var(--hud-hp) 52%, color-mix(in srgb, var(--hud-hp) 82%, black)); }
 #phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, #59b8ff); }
-#phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1; color: var(--hud-hp); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--hud-hp-num); }
+#phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1; color: color-mix(in srgb, var(--hud-hp) 42%, #fff); text-shadow: 0 1px 0 rgba(0,0,0,.95), 0 0 5px rgba(3,9,11,.9); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--hud-hp-num); } /* cifra clareada + halo oscuro fino: sobre suelo claro el cian puro se perdía; sin fondo opaco */
 /* Curación: barrido corto de luz al ganar vida (0,38 s, una sola pasada; nunca parpadea) */
 #phealth .ptrack.hp::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(100deg, transparent 34%, rgba(190,255,248,.5) 50%, transparent 66%); opacity: 0; }
 #phealth.gain .ptrack.hp::before { animation: hpgain .38s ease-out; }
