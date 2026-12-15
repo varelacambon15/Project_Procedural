@@ -25,7 +25,7 @@ await p.evaluate(() => {
   if (g.gun.item) return;
   try {
     // LMG: cargador grande, así el contador tiene varios dígitos y se puede comparar el primero con el último.
-    const spec = g.gen.generate(4242, "lmg", "epica"); spec.level = g.inv.progress.level || 1; g.gen.refresh?.(spec);
+    const spec = g.gen.generate(4242, "lmg", "epica"); g.gen.refresh?.(spec); /* spec.level: el nivel real que tira el generador con esa semilla */
     const item = { uid: 990001, spec, ammo: spec.stats.cargador };
     g.inv.set({ area: "equip", index: 0 }, item); g.inv.active = 0; g.inv.changed();
     g.gun.equip(item, true);
@@ -46,6 +46,8 @@ const meta = await p.evaluate(() => {
   const g = window.__game;
   const r = document.getElementById("radarhud");
   const ammoEl = document.getElementById("ammo"), hp = document.getElementById("phpnum");
+  const wlvlEl = document.getElementById("wlvl");
+  const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
   const cs = (el, prop) => (el ? getComputedStyle(el)[prop] : null);
   // Color real de cada dígito del cargador: se mide sobre el elemento que pinta el glifo (se excluye <small>, que es la reserva).
   const glyphs = [];
@@ -55,6 +57,7 @@ const meta = await p.evaluate(() => {
   const res = ammoEl?.querySelector("small");
   const resDigit = res && [...res.childNodes].some((n) => n.nodeType === 3 && /\d/.test(n.textContent)) ? { paintedBy: "#" + (res.className || "small"), color: getComputedStyle(res).color } : null;
   return { state: g.state, hasItem: !!g.gun?.item, itemUid: g.gun?.item?.uid ?? null, type: g.gun?.item?.spec?.type ?? null, wiconHasImg: !!img, imgNatural: img ? [img.naturalWidth, img.naturalHeight] : null, wiconHtml: document.getElementById("wicon").innerHTML.slice(0, 40), radar: { hidden: r?.hidden ?? null, blips: document.querySelectorAll("#radarhud .rblips div:not([hidden])").length, ticks: document.querySelectorAll("#radarhud .rtape i").length },
+    wlvl: { text: wlvlEl?.textContent ?? null, specLevel: g.gun?.item?.spec?.level ?? null, showsRealLevel: wlvlEl && g.gun?.item ? wlvlEl.textContent.includes(String(g.gun.item.spec.level)) : null, color: cs(wlvlEl, "color"), border: cs(wlvlEl, "borderTopColor"), rect: rect(wlvlEl), weaponhud: rect(document.getElementById("weaponhud")) },
     ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, markup: ammoEl?.innerHTML.slice(0, 60) ?? null, digits: glyphs.length, firstDigit: glyph(glyphs[0]), lastDigit: glyph(glyphs[glyphs.length - 1]), reserve: resDigit, counter: cs(ammoEl, "color"), bg: cs(ammoEl, "backgroundColor") },
     hpnum: { text: hp?.textContent ?? null, color: cs(hp, "color"), shadow: cs(hp, "textShadow"), bg: cs(hp, "backgroundColor") } };
 });

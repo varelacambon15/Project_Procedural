@@ -59,6 +59,14 @@ describe("HUD de combate", () => {
     expect(css).not.toMatch(/#phealth #phpnum \{[^}]*background/); /* sin fondo opaco */
     expect(css).toMatch(/#eqdock \{[^}]*left: 50%/); /* equipo centrado abajo (sin cambios) */
   });
+  it("nivel del arma: etiqueta junto al icono con el dato real (spec.level)", () => {
+    expect(html).toContain('<div class="wmain"><span id="wlvl"></span><div id="wicon">'); /* va dentro del bloque, junto al icono */
+    expect(main).toMatch(/\$\("wlvl"\)\.textContent = s\?\.level \? `\$\{t\("pg\.lv"\)\} \$\{s\.level\}` : ""/); /* cifra = spec.level real, etiqueta i18n existente, sin inventar */
+    expect(css).toMatch(/#wlvl:empty \{ display: none; \}/); /* sin arma no deja hueco */
+    expect(css).toMatch(/#wlvl \{[^}]*color: var\(--dim\)/); /* neutro: el ámbar es solo para avisos */
+    expect(css).toMatch(/#wlvl \{[^}]*font-variant-numeric: tabular-nums/); /* cifras alineadas como el resto */
+    expect(css).not.toMatch(/#wlvl[^{]*\{[^}]*animation/); /* sin parpadeo */
+  });
   it("variables del HUD en un único bloque y curación sin parpadeo", () => {
     expect(css).toMatch(/:root \{[^}]*--hud-line[^}]*--hud-accent[^}]*--hud-warn[^}]*--hud-crit/);
     expect(css).toMatch(/#phealth\.gain \.ptrack\.hp::before \{ animation: hpgain/);

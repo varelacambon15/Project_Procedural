@@ -1344,6 +1344,8 @@ async function boot() {
         thumbs.get(it).then((url) => { if (iconEl.dataset.t === iconKey) iconEl.innerHTML = `<img class="wthumb" src="${url}" alt="">`; }).catch(() => undefined);
       } else iconEl.innerHTML = "";
     }
+    // Nivel del arma: dato real del ítem equipado (WeaponSpec.level, lo tira rollWeaponLevel al generar); sin arma, vacío
+    $("wlvl").textContent = s?.level ? `${t("pg.lv")} ${s.level}` : "";
     const ammo = $("ammo");
     // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
     const hg = gun.heatGauge, heatEl = $("heat");
