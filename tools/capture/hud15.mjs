@@ -41,12 +41,35 @@ await p.locator("#weaponhud").screenshot({ path: `${OUT}/arma_${TAG}_${W}.png` }
 await p.locator("#radarhud").screenshot({ path: `${OUT}/radar_${TAG}_${W}.png` }).catch(() => undefined);
 await p.locator("#eqdock").screenshot({ path: `${OUT}/equipo_${TAG}_${W}.png` }).catch(() => undefined);
 await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
+// Sonda del refuerzo tras capturar: ganar créditos debe actualizar la cifra real y disparar UN ciclo
+// de animación (nunca en bucle), con el icono y el número del mismo color. Se mide dos veces: con el
+// ajuste «reducir parpadeo» (por defecto ON, debe suprimir la animación) y con los destellos activados
+// (debe existir crgain 0.36s de 1 ciclo), para no dejar CSS muerto.
+const crGain = await p.evaluate(async () => {
+  const g = window.__game, box = document.getElementById("crhud"), num = document.getElementById("crnum"), coin = document.querySelector("#crhud .crcoin");
+  const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const pulse = async () => {
+    const before = g.inv.credits; g.earn(25); await frames();
+    const cs = getComputedStyle(box);
+    const mid = { gainClass: box.classList.contains("gain"), animationName: cs.animationName, duration: cs.animationDuration, iterations: cs.animationIterationCount, shown: num.textContent, credits: g.inv.credits, coinStroke: coin ? getComputedStyle(coin).stroke : null, digitColor: getComputedStyle(num).color };
+    await new Promise((r) => setTimeout(r, 600));
+    return { before, mid, finalShown: num.textContent, finalCredits: g.inv.credits, matches: num.textContent === String(g.inv.credits) };
+  };
+  const reduceFlash = document.body.classList.contains("reduce-flash");
+  const conParpadeoReducido = await pulse();
+  await new Promise((r) => setTimeout(r, 700)); // guarda de 900 ms del propio refuerzo
+  document.body.classList.remove("reduce-flash");
+  const conDestellos = await pulse();
+  if (reduceFlash) document.body.classList.add("reduce-flash");
+  return { reduceFlash, conParpadeoReducido, conDestellos };
+});
 const meta = await p.evaluate(() => {
   const img = document.querySelector("#wicon img");
   const g = window.__game;
   const r = document.getElementById("radarhud");
   const ammoEl = document.getElementById("ammo"), hp = document.getElementById("phpnum");
   const wlvlEl = document.getElementById("wlvl");
+  const crEl = document.getElementById("crhud"), crNumEl = document.getElementById("crnum"), crCoin = document.querySelector("#crhud .crcoin");
   const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
   const cs = (el, prop) => (el ? getComputedStyle(el)[prop] : null);
   // Color real de cada dígito del cargador: se mide sobre el elemento que pinta el glifo (se excluye <small>, que es la reserva).
@@ -58,8 +81,9 @@ const meta = await p.evaluate(() => {
   const resDigit = res && [...res.childNodes].some((n) => n.nodeType === 3 && /\d/.test(n.textContent)) ? { paintedBy: "#" + (res.className || "small"), color: getComputedStyle(res).color } : null;
   return { state: g.state, hasItem: !!g.gun?.item, itemUid: g.gun?.item?.uid ?? null, type: g.gun?.item?.spec?.type ?? null, wiconHasImg: !!img, imgNatural: img ? [img.naturalWidth, img.naturalHeight] : null, wiconHtml: document.getElementById("wicon").innerHTML.slice(0, 40), radar: { hidden: r?.hidden ?? null, blips: document.querySelectorAll("#radarhud .rblips div:not([hidden])").length, ticks: document.querySelectorAll("#radarhud .rtape i").length },
     wlvl: { text: wlvlEl?.textContent ?? null, specLevel: g.gun?.item?.spec?.level ?? null, showsRealLevel: wlvlEl && g.gun?.item ? wlvlEl.textContent.includes(String(g.gun.item.spec.level)) : null, color: cs(wlvlEl, "color"), border: cs(wlvlEl, "borderTopColor"), rect: rect(wlvlEl), weaponhud: rect(document.getElementById("weaponhud")) },
+    cr: { text: crEl?.textContent ?? null, shown: crNumEl?.textContent ?? null, realCredits: g.inv?.credits ?? null, showsRealValue: crNumEl ? crNumEl.textContent === String(g.inv.credits) : null, unit: document.querySelector("#crhud small")?.textContent ?? null, coinColor: crCoin ? getComputedStyle(crCoin).stroke : null, digitColor: cs(crNumEl, "color"), boxColor: cs(crEl, "color"), fontVariant: cs(crEl, "fontVariantNumeric"), border: cs(crEl, "borderTopWidth") + " " + cs(crEl, "borderTopColor"), animCount: cs(crEl, "animationIterationCount"), rect: rect(crEl) },
     ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, markup: ammoEl?.innerHTML.slice(0, 60) ?? null, digits: glyphs.length, firstDigit: glyph(glyphs[0]), lastDigit: glyph(glyphs[glyphs.length - 1]), reserve: resDigit, counter: cs(ammoEl, "color"), bg: cs(ammoEl, "backgroundColor") },
     hpnum: { text: hp?.textContent ?? null, color: cs(hp, "color"), shadow: cs(hp, "textShadow"), bg: cs(hp, "backgroundColor") } };
 });
-console.log(JSON.stringify({ tag: TAG, size: [W, H], meta, errs: errs.slice(0, 6) }));
+console.log(JSON.stringify({ tag: TAG, size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
 await b.close();

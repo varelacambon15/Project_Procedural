@@ -1140,8 +1140,17 @@ async function boot() {
   // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
   // hayan apagado al cobrar (encargo 82b).
   function earn(n: number, mode?: string) { if (!n) return; inv.credits += tensionCredits(n, mode ?? tensionModeNow()); creditsHud(); }
+  // La cifra del HUD es inv.credits exacto (sin formatear ni aproximar). El aviso de ganancia es un
+  // refuerzo CSS de un ciclo; se re-dispara como mucho una vez por segundo, como el destello de vida.
+  let crHud = -1, crGainT = 0;
   function creditsHud() {
-    $("crhud").textContent = `${inv.credits} ${t("unit.cr")}`;
+    const box = $("crhud"), num = $("crnum");
+    if (inv.credits !== crHud) {
+      if (crHud >= 0 && inv.credits > crHud && performance.now() - crGainT > 900) {
+        crGainT = performance.now(); box.classList.remove("gain"); void box.offsetWidth; box.classList.add("gain");
+      }
+      crHud = inv.credits; num.textContent = String(crHud);
+    }
     const risk = $("tensionrisk"), n = tensionRisk(inv);
     risk.hidden = !isTensionMode(tensionModeNow()) || n <= 0;
     risk.textContent = risk.hidden ? "" : t("tension.hudRisk", { n });

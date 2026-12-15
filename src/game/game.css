@@ -241,7 +241,14 @@ body.reduce-flash #dmgflash.on { animation: dmgflash-soft 0.4s ease-out; }
 @keyframes dmgflash-soft { from { box-shadow: inset 0 0 140px rgba(200,40,30,0.12); } to { box-shadow: inset 0 0 140px rgba(200,40,30,0); } }
 
 /* Créditos en el HUD y HUD oculto en menús */
-#crhud { font-family: var(--display); font-size: 13px; color: var(--amber); }
+/* Créditos: cifra tabular, marco fino del propio acento ámbar y moneda dibujada aquí (dos círculos
+   concéntricos, sin marca). Icono y cifra comparten color porque el trazo hereda currentColor. */
+#crhud { --hud-bevel: 6px; display: inline-flex; align-items: center; gap: 5px; font-family: var(--display); font-weight: 400; font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: .04em; color: var(--amber); padding: 2px 8px; border: var(--hud-hair) solid rgba(242, 165, 65, 0.4); background: var(--hud-glass); clip-path: polygon(var(--hud-bevel) 0, 100% 0, 100% calc(100% - var(--hud-bevel)), calc(100% - var(--hud-bevel)) 100%, 0 100%, 0 var(--hud-bevel)); transition: color .3s ease, background .3s ease; }
+#crhud .crcoin { width: 13px; height: 13px; flex: none; stroke: currentColor; stroke-width: 1.2; }
+#crhud small { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+#crhud.gain { animation: crgain .36s ease-out; } /* un solo ciclo por ganancia; JS lo re-dispara como mucho 1 vez/s */
+@keyframes crgain { from { background: rgba(242, 165, 65, 0.24); } to { background: var(--hud-glass); } }
+body.reduce-flash #crhud.gain { animation: none; }
 #tensionrisk { font-family: var(--display); font-size: 11px; color: #f0a070; letter-spacing: .04em; opacity: .9; }
 .wmeta { display: flex; align-items: center; gap: 10px; }
 body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-menu #bossbar, body.in-menu #bars, body.in-menu #numbers, body.in-menu #phealth, body.in-menu #cpobj, body.in-menu #ubglmark { visibility: hidden; }

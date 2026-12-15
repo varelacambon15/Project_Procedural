@@ -67,6 +67,20 @@ describe("HUD de combate", () => {
     expect(css).toMatch(/#wlvl \{[^}]*font-variant-numeric: tabular-nums/); /* cifras alineadas como el resto */
     expect(css).not.toMatch(/#wlvl[^{]*\{[^}]*animation/); /* sin parpadeo */
   });
+  it("créditos: cifra tabular con marco fino y moneda propia del mismo color", () => {
+    expect(html).toContain('<div class="wmeta"><span id="crhud"><svg class="crcoin"'); /* sigue en su sitio: dentro de .wmeta */
+    expect(html).toContain('<b id="crnum">0</b><small data-i18n="unit.cr">'); /* cifra en #crnum, unidad i18n existente */
+    expect(main).toMatch(/num\.textContent = String\(crHud\)/); /* la cifra es inv.credits exacto */
+    expect(main).toMatch(/crHud = inv\.credits/);
+    expect(main).not.toMatch(/\$\("crhud"\)\.textContent/); /* ya no se pisa el span: el icono sobrevive al refresco */
+    expect(css).toMatch(/#crhud \{[^}]*font-variant-numeric: tabular-nums/);
+    expect(css).toMatch(/#crhud \{[^}]*border: var\(--hud-hair\) solid/); /* marco fino, no caja gruesa */
+    expect(css).toMatch(/#crhud \.crcoin \{[^}]*stroke: currentColor/); /* icono y cifra, mismo color */
+    expect(css).toMatch(/#crhud\.gain \{ animation: crgain \.36s ease-out/); /* refuerzo de un ciclo al ganar */
+    expect(css).toMatch(/body\.reduce-flash #crhud\.gain \{ animation: none/); /* respeta reducir parpadeo */
+    expect(css).not.toMatch(/#crhud[^{]*\{[^}]*infinite/); /* nada en bucle: sin alternancia rápida */
+    expect(main).toMatch(/performance\.now\(\) - crGainT > 900/); /* como mucho ~1 pulso por segundo */
+  });
   it("variables del HUD en un único bloque y curación sin parpadeo", () => {
     expect(css).toMatch(/:root \{[^}]*--hud-line[^}]*--hud-accent[^}]*--hud-warn[^}]*--hud-crit/);
     expect(css).toMatch(/#phealth\.gain \.ptrack\.hp::before \{ animation: hpgain/);
