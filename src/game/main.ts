@@ -452,8 +452,8 @@ async function boot() {
       const cat = categorize({ element, melee, dmg, maxHp: d.maxHp });
       // Sonido de impacto por zona en los disparos normales (cabeza seca y aguda, torso sordo). No frena el tiempo.
       if (dealt > 0 && (cat === "bullet" || cat === "heavyBullet")) impactHit(zone === "shield" ? "body" : zone as "head" | "body" | "limb", cat === "heavyBullet");
-      // El hit-stop queda reservado al cuerpo a cuerpo y al filo: los disparos no paran el tiempo.
-      if (melee || cat === "slash") {
+      // El hit-stop queda reservado al cuerpo a cuerpo: disparos y cuchillo no paran el tiempo.
+      if (melee) {
         if (wasAlive && !d.alive) hitstop = Math.max(hitstop, d.kind.boss ? 0.12 : 0.05); else if (crit) hitstop = Math.max(hitstop, 0.025);
       }
       // Parón al recibir (todas las categorías, balas incluidas): el enemigo frena un instante; eso no es hit-stop.
