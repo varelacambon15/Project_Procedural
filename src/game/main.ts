@@ -2634,7 +2634,7 @@ async function boot() {
     // Una excepción en un fotograma se registra y el bucle sigue (antes mataba el bucle: imagen congelada, sin aviso).
     const res = guard.run(() => frame());
     // Fotograma de más de 1 s (bloqueo, compilación, GC o driver): queda en el registro con el estado y el modo.
-    session.slowFrame(res.ms, { estado: state, ...sessionCtx() });
+    try { session.slowFrame(res.ms, { estado: state, ...sessionCtx() }); } catch { /* el registro no puede tumbar el bucle */ }
     if (!debug.manual) requestAnimationFrame(loop);
   };
   let frameNo = 0;
