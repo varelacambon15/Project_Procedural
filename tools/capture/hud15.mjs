@@ -1,0 +1,47 @@
+// Captura del HUD de combate (vida + arma) para revisar el rediseño sci-fi/cyber.
+// Uso: node tools/capture/hud15.mjs <antes|despues|low> [puerto]
+import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
+const req = createRequire("C:/Users/varel/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.js");
+const { chromium } = req("playwright");
+const TAG = process.argv[2] ?? "antes";
+const PORT = +(process.argv[3] || 5312);
+const W = +(process.argv[4] || 1280), H = +(process.argv[5] || 720);
+const OUT = "docs/capturas/hud";
+await mkdir(OUT, { recursive: true });
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const p = await b.newPage({ viewport: { width: W, height: H } });
+const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+await p.goto(`http://localhost:${PORT}/`);
+await p.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+// Montar el hall (newGame carga en diferido) y pasar a "play" (resume fuerza el estado).
+await p.evaluate(() => { const g = window.__game; g.newGame(); });
+await p.waitForFunction(() => document.getElementById("loading")?.hidden === true, null, { timeout: 60000 }).catch(() => undefined);
+await p.evaluate(() => { const g = window.__game; g.resume(); });
+await p.waitForFunction(() => window.__game.state === "play", null, { timeout: 15000 }).catch(() => undefined);
+// El hall empieza sin arma: fabricamos un ítem (Item = {uid,spec,ammo}) y lo equipamos para ver el HUD.
+await p.evaluate(() => {
+  const g = window.__game;
+  if (g.gun.item) return;
+  try {
+    const spec = g.gen.generate(4242, "rifle", "epica"); spec.level = g.inv.progress.level || 1; g.gen.refresh?.(spec);
+    const item = { uid: 990001, spec, ammo: spec.stats.cargador };
+    g.inv.set({ area: "equip", index: 0 }, item); g.inv.active = 0; g.inv.changed();
+    g.gun.equip(item, true);
+  } catch (e) { /* el HUD se ve igual sin arma */ }
+});
+// Fija la vida para ver el llenado; congela la regeneración para que la captura sea estable.
+await p.evaluate((tag) => { const g = window.__game; g.php.noRegen = true; g.php.value = tag === "low" ? 20 : 74; }, TAG);
+// Espera a que el icono del arma tenga imagen (miniatura) o SVG; con o sin, seguimos.
+await p.waitForFunction(() => { const el = document.getElementById("wicon"); return el && (el.querySelector("img")?.src.startsWith("data:") || el.querySelector("svg")); }, null, { timeout: 20000 }).catch(() => undefined);
+await p.waitForTimeout(1400);
+await p.locator("#phealth").screenshot({ path: `${OUT}/vida_${TAG}_${W}.png` }).catch(() => undefined);
+await p.locator("#weaponhud").screenshot({ path: `${OUT}/arma_${TAG}_${W}.png` }).catch(() => undefined);
+await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
+const meta = await p.evaluate(() => {
+  const img = document.querySelector("#wicon img");
+  const g = window.__game;
+  return { state: g.state, hasItem: !!g.gun?.item, itemUid: g.gun?.item?.uid ?? null, type: g.gun?.item?.spec?.type ?? null, wiconHasImg: !!img, imgNatural: img ? [img.naturalWidth, img.naturalHeight] : null, wiconHtml: document.getElementById("wicon").innerHTML.slice(0, 40) };
+});
+console.log(JSON.stringify({ tag: TAG, size: [W, H], meta, errs: errs.slice(0, 6) }));
+await b.close();

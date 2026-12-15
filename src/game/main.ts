@@ -743,7 +743,7 @@ async function boot() {
   const thumbs = new Thumbnails(asm);
   const view = new ModelView(asm);
   const dialog = new TextDialog();
-  const onWeaponChanged = (it: Item | null) => { if (it) { gun.forget(it.uid); thumbs.forget(it.uid); if (it === gun.item) void gun.equip(it, true); } renderSlots(); };
+  const onWeaponChanged = (it: Item | null) => { if (it) { gun.forget(it.uid); thumbs.forget(it.uid); $("wicon").dataset.t = ""; if (it === gun.item) void gun.equip(it, true); } renderSlots(); };
   async function renameItem(it: Item) {
     const v = await dialog.ask(t("dlg.renameTitle"), displayName(it.spec), it.spec.name);
     if (v === null) return;
@@ -1335,8 +1335,15 @@ async function boot() {
   function hud() {
     const it = gun.item, s = it?.spec;
     $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
-    const iconEl = $("wicon"), iconKey = s?.type ?? "fists";
-    if (iconEl.dataset.t !== iconKey) { iconEl.dataset.t = iconKey; iconEl.innerHTML = weaponIconSvg(s?.type); }
+    const iconEl = $("wicon"), iconKey = it ? "u" + it.uid : "fists";
+    if (iconEl.dataset.t !== iconKey) {
+      iconEl.dataset.t = iconKey;
+      if (it) {
+        // Silueta del tipo mientras carga; luego la misma miniatura que usa el inventario (Thumbnails.get)
+        iconEl.innerHTML = weaponIconSvg(s?.type);
+        thumbs.get(it).then((url) => { if (iconEl.dataset.t === iconKey) iconEl.innerHTML = `<img class="wthumb" src="${url}" alt="">`; }).catch(() => undefined);
+      } else iconEl.innerHTML = "";
+    }
     const ammo = $("ammo");
     // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
     const hg = gun.heatGauge, heatEl = $("heat");
