@@ -17,8 +17,8 @@ import { propGroup } from "./props/mesh";
 import { enemyGround } from "./ground";
 import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
-import { levelPos } from "./campaign";
-import { applyEliteMix } from "./elitevariants";
+import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
+import { pickObjectiveSpot } from "./objspot";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
@@ -53,6 +53,8 @@ const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
+  /** Campaña: aviso de "fuera del anillo" (evita repetirlo cada fotograma). */
+  hackHintT?: number;
   /** Jefe final de la campaña: el núcleo (muñeco) y su pelea (fases y ataques). */
   core?: Dummy; coreFight?: CoreBossFight;
   /** Jefes propios de las etapas 3, 4, 7 y 9 (stageboss.ts → bossfight.ts). */
@@ -277,43 +279,14 @@ export class Raid {
    * si no hay jefe, la de salida). Cada objetivo va en su sala; las demás son de solo combate.
    */
   startCampaign(run: CampaignRun, seed: number): { pos: THREE.Vector3; yaw: number } {
-    const L = run.level, hasBoss = L.objectives.some((o) => o.type === "boss"), kind = L.kind ?? "normal";
-    const layouts = ["linear", "open", "patio", "floors"] as const;
-    const lr = rng((seed ^ 0x5bd1e995) >>> 0);
-    const layout = kind === "tower" || kind === "platform" ? undefined : layouts[Math.floor(lr() * layouts.length)];
-    const at = this.start(seed, {
-      rooms: L.rooms + (hasBoss ? 1 : 2), difficulty: L.difficulty, theme: L.theme, layout,
-      vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign",
-    }, (map) => {
-      const path = map.rooms.filter((r) => r.kind === "fight" || r.kind === "boss").sort((a, b) => a.i - b.i);
-      const fightRooms = hasBoss ? path : path.slice(0, -1);
-      fightRooms.forEach((room, k) => {
-        const o = run.roomObjective(k + 1);
-        room.kind = o?.type === "boss" ? "boss" : "fight";
-        if (o) { room.goal = "purge"; room.limit = 0; }
-        // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián
-        // de siempre lleva escolta)
-        if (o?.type === "boss") room.enemies = o.boss === "core" || (STAGE_BOSS_KINDS as readonly string[]).includes(o.boss ?? "")
-          ? [o.boss ?? "warden"] : [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + L.difficulty * 2)];
-        if (o?.type === "eliminate") room.enemies = [o.target ?? "commander", ...room.enemies.filter((e) => e !== "commander")];
-        // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
-        if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
-        if (room.kind === "fight") room.enemies = room.enemies.filter((e) => e !== "warden");
-        // Variantes de élite de la etapa (escudo / veloz / sanador / artillero), distintas en cada etapa.
-        if (room.kind === "fight") room.enemies = applyEliteMix(room.enemies, levelPos(run.level.id)?.e ?? 1, k);
-      });
-      // Duelo de élite: la sala central de combate baja a un único élite con un par de acompañantes.
-      if (kind === "duel" && fightRooms.length) {
-        const mid = fightRooms[Math.floor(fightRooms.length / 2)];
-        if (mid && mid.kind === "fight") mid.enemies = ["elite", "small", "small"];
-      }
-      if (!hasBoss) { const ex = path[path.length - 1]; ex.kind = "start"; ex.enemies = []; ex.covers = ex.covers.filter((c) => c.kind === "notch"); }
-    }, () => this.setupCampaign(run));
+    const at = this.start(seed, campaignRaidOptions(seed, run.level),
+      (map) => prepareCampaignMap(map, run.level, run.plan),
+      () => this.setupCampaign(run));
     this.campaign = run;
     // Convoy: dron aliado que acompaña al jugador; si lo destruyen, se pierde el nivel.
-    if ((L.kind ?? "normal") === "convoy") {
+    if ((run.level.kind ?? "normal") === "convoy") {
       const d = this.hooks.mobs.spawnAt("drone", at.pos.clone().add(new THREE.Vector3(1.4, 0, 1.4)));
-      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + L.difficulty * 60; this.convoy = d;
+      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + run.level.difficulty * 60; this.convoy = d;
     }
     return at;
   }
@@ -361,21 +334,27 @@ export class Raid {
       if (st) { const r = st.room, sx = r.i % 2 ? 1 : -1, sz = r.i % 3 ? -1 : 1; st.chest = this.chest(new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6), 0, O.z + r.cz + sz * (r.d / 2 - 1.6)), 0xffd040); st.chest.userData.campaign = true; }
     }
   }
+  /** ¿Hay algún colisionador sólido a altura de suelo en (x, z) con el margen dado? (muros, muebles, consolas…) */
+  private solidAt(x: number, z: number, half = 0.6, y0 = 0.2, y1 = 1.4): boolean {
+    for (const b of this.hooks.colliders) {
+      if (b.max.y <= y0 || b.min.y >= y1) continue;
+      if (x > b.min.x - half && x < b.max.x + half && z > b.min.z - half && z < b.max.z + half) return true;
+    }
+    return false;
+  }
   /** Terminal del hack: consola con pantalla y un anillo en el suelo (la zona que hay que mantener). */
   private makeTerminal(st: RoomState) {
     // (si ya había uno, se retira antes de montar el nuevo: sin duplicar colisiones)
     if (this.terminal) { this.group.remove(this.terminal.g); const i = this.hooks.colliders.indexOf(this.terminal.box); if (i >= 0) this.hooks.colliders.splice(i, 1); this.terminal = null; }
     const O = RAID_ORIGIN, r = st.room;
-    // Nunca dentro de una cobertura (pilar, muro interior, caja): la consola era inalcanzable y el jugador no
-    // sabía qué hackear. Se busca el centro o, si está ocupado, un punto libre cerca, sin salir de la sala.
-    const blocked = (x: number, z: number) => r.covers.some((c) => Math.abs(x - c.x) < c.w / 2 + 1.3 && Math.abs(z - c.z) < c.d / 2 + 1.3);
-    let tx = r.cx, tz = r.cz;
-    for (const [ox, oz] of [[0, 0], [2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8], [2.4, 2.4], [-2.4, 2.4], [2.4, -2.4], [-2.4, -2.4]]) {
-      const x = r.cx + ox, z = r.cz + oz;
-      if (Math.abs(x - r.cx) > r.w / 2 - 2 || Math.abs(z - r.cz) > r.d / 2 - 2) continue;
-      if (blocked(x, z)) continue;
-      tx = x; tz = z; break;
-    }
+    // Nunca dentro de una cobertura ni de un mueble, y con sitio alrededor para que el jugador entre en el anillo:
+    // antes solo se probaban 9 puntos fijos y, en salas grandes o con el centro ocupado, caía dentro de un pilar o
+    // una plataforma y el jugador no podía acercarse.
+    const spot = pickObjectiveSpot(r, {
+      pad: 1.2, margin: 1.4, prefer: r.i * 1.31,
+      avoid: (x, z) => this.solidAt(O.x + x, O.z + z, 0.85),
+    });
+    const tx = spot.x, tz = spot.z;
     const g = new THREE.Group(); g.position.set(O.x + tx, 0, O.z + tz); g.position.y = this.floorAt(g.position.x, g.position.z);
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.6, roughness: 0.45 })); body.position.y = 0.6; g.add(body);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshBasicMaterial({ color: 0x3fd0d8 })); scr.position.set(0, 1.05, 0.31); scr.rotation.x = -0.35; g.add(scr);
@@ -388,7 +367,9 @@ export class Raid {
   }
   /** Núcleo de datos (retrieve): aparece al despejar la sala; se recoge al acercarse. */
   private makeCore(st: RoomState) {
-    const g = new THREE.Group(); g.position.set(RAID_ORIGIN.x + st.room.cx, 1.1, RAID_ORIGIN.z + st.room.cz); g.userData.base = this.floorAt(g.position.x, g.position.z);
+    const O = RAID_ORIGIN, r = st.room;
+    const spot = pickObjectiveSpot(r, { pad: 0.8, margin: 1.4, prefer: r.i * 0.7, avoid: (x, z) => this.solidAt(O.x + x, O.z + z, 0.7) });
+    const g = new THREE.Group(); g.position.set(O.x + spot.x, 1.1, O.z + spot.z); g.userData.base = this.floorAt(g.position.x, g.position.z);
     g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
     g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
     this.group.add(g); this.coreItem = g;
@@ -422,11 +403,15 @@ export class Raid {
     const run = this.campaign!, o = st.obj;
     if (!o) return false;
     if (this.newObjectiveTick(st, o, dt, player)) return true;
-    if (o.type === "hack" && run.current?.type === "hack") {
+    if (o.type === "hack" && run.current === o) {
       const tm = this.terminal; if (!tm) return true;
-      const inside = Math.hypot(player.x - tm.g.position.x, player.z - tm.g.position.z) < 3.5;
+      const dist = Math.hypot(player.x - tm.g.position.x, player.z - tm.g.position.z);
+      const inside = dist < 3.5;
       (tm.ring.material as THREE.MeshBasicMaterial).color.setHex(inside ? 0x7affc8 : 0xff7a3a);
-      if (run.hackTick(dt, inside)) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.hack"); return false; }
+      if (run.hackTick(dt, inside)) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.hack"); this.clear(st); return true; }
+      // Aviso de por qué no avanza: fuera del anillo no se hackea (el anillo se pone naranja). Como mucho cada 6 s.
+      st.hackHintT = (st.hackHintT ?? 0) - dt;
+      if (!inside && st.hackHintT <= 0) { st.hackHintT = 6; this.hooks.announce("cp.hackOut"); }
       // Refuerzos mientras dura: siempre hay presión en la zona
       st.reinforceT = (st.reinforceT ?? 3) - dt;
       if (st.reinforceT <= 0 && this.roomLiving(st) < 4 + this.opt.difficulty * 2) { st.reinforceT = 4; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
@@ -458,13 +443,24 @@ export class Raid {
   /** Punto del suelo de la sala lejos del centro y de las coberturas (para cargas, fragmentos, interruptores). */
   private spot(st: RoomState, i: number, n: number, radius = 0.3): THREE.Vector3 {
     const r = st.room, a = (i / Math.max(1, n)) * Math.PI * 2 + r.i * 0.7, rr = Math.min(r.w, r.d) * radius;
-    return new THREE.Vector3(RAID_ORIGIN.x + r.cx + Math.cos(a) * rr, 0, RAID_ORIGIN.z + r.cz + Math.sin(a) * rr);
+    const O = RAID_ORIGIN;
+    const p = pickObjectiveSpot(r, {
+      pad: 0.7, margin: 1.5, prefer: a,
+      around: { x: r.cx + Math.cos(a) * rr, z: r.cz + Math.sin(a) * rr },
+      avoid: (x, z) => this.solidAt(O.x + x, O.z + z, 0.55),
+    });
+    return new THREE.Vector3(O.x + p.x, 0, O.z + p.z);
   }
   /** Construye los marcadores del objetivo nuevo al entrar en su sala. */
   private newObjectiveBegin(st: RoomState, o: Objective) {
     const O = RAID_ORIGIN, r = st.room, cx = O.x + r.cx, cz = O.z + r.cz;
+    const free = (pad: number) => {
+      const p = pickObjectiveSpot(r, { pad, margin: 1.6, prefer: r.i * 0.7, avoid: (x, z) => this.solidAt(O.x + x, O.z + z, pad) });
+      return new THREE.Vector3(O.x + p.x, 0, O.z + p.z);
+    };
     if (o.type === "escort") {
-      const d = this.hooks.mobs.spawnAt("drone", new THREE.Vector3(cx, 0, cz)); st.mobs.push(d); d.chase = null; st.drone = d;
+      const at = free(0.9);
+      const d = this.hooks.mobs.spawnAt("drone", at); st.mobs.push(d); d.chase = null; st.drone = d;
       st.droneHp = st.droneMax = o.hp ?? 100; d.layers[0].max = d.layers[0].value = st.droneHp;
       // rumbo hacia la sala siguiente (el dron avanza por delante del jugador cuando está cerca)
       const next = this.map!.rooms.find((x) => x !== r && (x.kind === "fight" || x.kind === "boss" || x.kind === "start"));
@@ -472,7 +468,8 @@ export class Raid {
       d.group.userData.dir = dir; st.droneMark = this.objMark(cx, cz, 0x7affc8, 3.4);
     }
     if (o.type === "zone") {
-      st.zoneG = new THREE.Group(); st.zoneG.position.set(cx, 0, cz);
+      const zp = free(1.2);
+      st.zoneG = new THREE.Group(); st.zoneG.position.set(zp.x, 0, zp.z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(3.44, 3.6, 40), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.userData.noMerge = true; st.zoneG.add(ring);
       const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, depthTest: false, transparent: true, opacity: 0.9 })); mark.position.y = 1.8; st.zoneG.add(mark);
@@ -501,8 +498,9 @@ export class Raid {
       }
     }
     if (o.type === "chase") {
-      const d = this.hooks.mobs.spawnAt("drone", new THREE.Vector3(cx, 1.1, cz)); st.mobs.push(d); d.chase = null; st.courier = d;
-      st.courierMark = this.objMark(cx, cz, 0xff7a3a, 3.2);
+      const cp = free(0.9);
+      const d = this.hooks.mobs.spawnAt("drone", new THREE.Vector3(cp.x, 1.1, cp.z)); st.mobs.push(d); d.chase = null; st.courier = d;
+      st.courierMark = this.objMark(cp.x, cp.z, 0xff7a3a, 3.2);
     }
     if (o.type === "power") {
       const n = o.count ?? 3; st.switches = []; st.switchOrder = o.order ?? Array.from({ length: n }, (_, i) => i + 1); st.switchNext = 0;
@@ -524,9 +522,9 @@ export class Raid {
     }
     if (o.type === "rescue") {
       st.captiveHp = st.captiveMax = 60;
-      const g = new THREE.Group(); g.position.set(cx, this.floorAt(cx, cz), cz);
+      const rp = free(1.0), g = new THREE.Group(); g.position.set(rp.x, this.floorAt(rp.x, rp.z), rp.z);
       const cage = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, emissive: 0x3fd0d8, emissiveIntensity: 0.35, transparent: true, opacity: 0.6, wireframe: true })); cage.position.y = 1.2; g.add(cage);
-      g.add(this.objRing(cx, cz, 0x7affc8, 2.4)); g.children[1].position.set(0, 0.03, 0);
+      g.add(this.objRing(rp.x, rp.z, 0x7affc8, 2.4)); g.children[1].position.set(0, 0.03, 0);
       this.group.add(g); st.captive = g;
     }
   }
@@ -1290,6 +1288,9 @@ export class Raid {
   }
 
   private begin(st: RoomState, player: THREE.Vector3) {
+    // Campaña: una sala con objetivo solo se activa cuando su objetivo es el que toca en la cadena. Así entrar antes
+    // de tiempo (mapas abiertos, atajos) o salir de una sala sin resolverla no deja el objetivo desincronizado y mudo.
+    if (this.campaign && st.obj && st.obj !== this.campaign.current) return;
     st.started = true; st.queue = st.pre ? [] : [...st.room.enemies]; st.spawnT = 0.6; st.t = 0;
     if (this.campaign && st.cpEv) this.fireCampaignEvent(st, st.cpEv, player);
     // Jefe final de la campaña «El Núcleo»: aparece en el centro de la sala y monta su pelea (fases en coreboss.ts)
@@ -1473,7 +1474,15 @@ export class Raid {
     });
     if (inside) { st.escT = 0; return; }
     st.escT = (st.escT ?? 0) + dt;
-    if (st.escT > 2.5) { st.escT = 0; this.openBarriers(st); }
+    if (st.escT > 2.5) {
+      st.escT = 0;
+      // Los enemigos que se han ido de la sala se retiran (mueren de verdad): si solo se abrían las barreras, la
+      // sala quedaba sin despejar y su objetivo colgado (hack/destroy no avanzaban). No son «escapados» el dron de
+      // escolta, el mensajero, los generadores ni el objetivo prioritario.
+      const keep = (d: Dummy) => d === st.drone || d === st.courier || d === st.target || !!st.pylons?.includes(d);
+      for (const d of alive) if (!keep(d) && d.alive) d.damage(1e9, null, false, d.center);
+      this.openBarriers(st);
+    }
   }
   private clear(st: RoomState) {
     if (st.cleared) return;

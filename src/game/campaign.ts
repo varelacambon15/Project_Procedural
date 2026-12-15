@@ -6,8 +6,10 @@
 // migración suave de partidas antiguas (h1–h5 → e1-l1..e1-l5).
 // La campaña SUSTITUYE al modo hack por sectores (hackgen.ts); defensa, arena e incursión no cambian.
 import data from "../data/campaign.json";
-import { rng } from "./raidgen";
+import { rng, generateRaid, type RaidMap, type RaidOptions } from "./raidgen";
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
+import { applyEliteMix } from "./elitevariants";
+import { STAGE_BOSS_KINDS } from "./stageboss";
 import type { RarityId } from "../weapons/types";
 
 export type ObjectiveType =
@@ -364,6 +366,56 @@ export function planLevel(level: CampaignLevel, seed: number): LevelPlan {
   const chest = 1 + Math.floor(r() * level.rooms);
   const exit = level.objectives.find((o) => o.type === "extract") ?? null;
   return { level, seed, rooms, chestRoom: chest, exit };
+}
+
+/** Opciones del mapa de una partida de campaña (las usa el juego y las pruebas de alcanzabilidad). */
+export function campaignRaidOptions(seed: number, level: CampaignLevel): RaidOptions {
+  const hasBoss = level.objectives.some((o) => o.type === "boss"), kind = level.kind ?? "normal";
+  const layouts = ["linear", "open", "patio", "floors"] as const;
+  const lr = rng((seed ^ 0x5bd1e995) >>> 0);
+  const layout = kind === "tower" || kind === "platform" ? undefined : layouts[Math.floor(lr() * layouts.length)];
+  return {
+    rooms: level.rooms + (hasBoss ? 1 : 2), difficulty: level.difficulty, theme: level.theme, layout,
+    vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign",
+  };
+}
+
+/**
+ * Prepara las salas de combate del mapa para los objetivos del plan: tipo de sala, enemigos propios del objetivo
+ * (menos en hack/generadores, objetivo prioritario primero), variantes de élite y la sala de salida si no hay jefe.
+ */
+export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: LevelPlan): void {
+  const hasBoss = level.objectives.some((o) => o.type === "boss"), kind = level.kind ?? "normal";
+  const path = map.rooms.filter((r) => r.kind === "fight" || r.kind === "boss").sort((a, b) => a.i - b.i);
+  const fightRooms = hasBoss ? path : path.slice(0, -1);
+  fightRooms.forEach((room, k) => {
+    const o = plan.rooms.find((r) => r.room === k + 1)?.objective ?? null;
+    room.kind = o?.type === "boss" ? "boss" : "fight";
+    if (o) { room.goal = "purge"; room.limit = 0; }
+    // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián
+    // de siempre lleva escolta)
+    if (o?.type === "boss") room.enemies = o.boss === "core" || (STAGE_BOSS_KINDS as readonly string[]).includes(o.boss ?? "")
+      ? [o.boss ?? "warden"] : [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + level.difficulty * 2)];
+    if (o?.type === "eliminate") room.enemies = [o.target ?? "commander", ...room.enemies.filter((e) => e !== "commander")];
+    // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
+    if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
+    if (room.kind === "fight") room.enemies = room.enemies.filter((e) => e !== "warden");
+    // Variantes de élite de la etapa (escudo / veloz / sanador / artillero), distintas en cada etapa.
+    if (room.kind === "fight") room.enemies = applyEliteMix(room.enemies, levelPos(level.id)?.e ?? 1, k);
+  });
+  // Duelo de élite: la sala central de combate baja a un único élite con un par de acompañantes.
+  if (kind === "duel" && fightRooms.length) {
+    const mid = fightRooms[Math.floor(fightRooms.length / 2)];
+    if (mid && mid.kind === "fight") mid.enemies = ["elite", "small", "small"];
+  }
+  if (!hasBoss) { const ex = path[path.length - 1]; ex.kind = "start"; ex.enemies = []; ex.covers = ex.covers.filter((c) => c.kind === "notch"); }
+}
+
+/** Mapa de una partida de campaña (idéntico al que monta la incursión: misma semilla y mismas opciones). */
+export function campaignRaidMap(seed: number, level: CampaignLevel, plan: LevelPlan): RaidMap {
+  const map = generateRaid(seed, campaignRaidOptions(seed, level));
+  prepareCampaignMap(map, level, plan);
+  return map;
 }
 
 // ---------- Desafíos (sustituyen a las estrellas) ----------
