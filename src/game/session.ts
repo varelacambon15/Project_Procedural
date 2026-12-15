@@ -9,6 +9,7 @@ export interface PerfSample { calls: number; tris: number }
 const KEY_EVENTS = new Set(["muerte", "fin-oleada", "fin-incursion", "botin-legendario", "inicio", "nota", "marca", "error"]);
 export const AUTO_EVERY = 60;   // segundos entre capturas automáticas
 export const MAX_CAPTURES = 200;
+export const SLOW_FRAME_MS = 1000; // un fotograma de más de 1 s es un cuelgue: al registro
 const FLUSH_EVERY = 5, PERF_EVERY = 10;
 
 const b64 = (s: string) => { const u = new TextEncoder().encode(s); let bin = ""; for (const c of u) bin += String.fromCharCode(c); return btoa(bin); };
@@ -65,6 +66,14 @@ export class SessionRecorder {
   note(text: string) { const s = text.trim().slice(0, 300); if (s) this.event("nota", { texto: s }); }
   mark() { this.event("marca"); }
   error(msg: string) { if (!this.active) return; if (this.errors.length < 50) this.errors.push(`${clock(this.t)} ${msg.slice(0, 200)}`); this.event("error", { mensaje: msg.slice(0, 200) }); }
+  /**
+   * Fotograma que ha tardado más de SLOW_FRAME_MS (bloqueo del hilo, compilación de materiales, GC o el driver
+   * de la GPU). Sin error de JavaScript, un cuelgue así no dejaba rastro en el registro: esto lo deja.
+   */
+  slowFrame(ms: number, data: Record<string, unknown> = {}) {
+    if (!this.active || ms < SLOW_FRAME_MS) return;
+    this.event("fotograma-lento", { ms: Math.round(ms), ...data });
+  }
 
   private request(reason: string) { if (this.caps.length < MAX_CAPTURES && !this.pending) this.pending = reason; }
 

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
+import { disposeLoose } from "./dispose";
 import { blastDamage, pickHealTarget, separation, strikePattern } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad } from "./squad";
@@ -68,6 +69,8 @@ const beamCoreGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true);
 const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
 /** Chispazo pequeño del proyectil al dar en un obstáculo (sin daño). Geometría propia: se escala y se desvanece. */
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
+/** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
+const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo]);
 const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
 
 /** Cada cuántas oleadas sale el jefe (y la arena cambia al vencerlo). */
@@ -141,12 +144,13 @@ export class Waves {
     this.active = false; this.queue = [];
     for (const d of this.alive) this.remove(d);
     this.alive = [];
-    for (const o of this.orbs) this.scene.remove(o.mesh); this.orbs = [];
+    for (const o of this.orbs) disposeLoose(o.mesh, SHARED_GEO);
+    this.orbs = [];
     this.volleys = []; // (si no, el jefe ya retirado seguía lanzando ráfagas)
-    this.bursts = []; for (const a of this.aims) this.scene.remove(a.line); this.aims = [];
-    for (const b of this.beams) this.scene.remove(b.m); this.beams = [];
-    for (const s of this.strikes) { this.scene.remove(s.ring); this.scene.remove(s.fill); if (s.shell) this.scene.remove(s.shell.m); } this.strikes = []; this.salvos = [];
-    for (const f of this.puffs) this.scene.remove(f.m); this.puffs = [];
+    this.bursts = []; for (const a of this.aims) disposeLoose(a.line, SHARED_GEO); this.aims = [];
+    for (const b of this.beams) disposeLoose(b.m, SHARED_GEO); this.beams = [];
+    for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); disposeLoose(s.fill, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
+    for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = [];
   }
 
   private next() {
@@ -201,7 +205,7 @@ export class Waves {
         if (k.gun === "sniper" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
         if (rg && !k.boss) this.orb(d, rg.orbSpeed, od); else hitP(x);
       } };
-    if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; d.group.add(ring); }
+    if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring); }
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }
     this.scene.add(d.group); this.dummies.push(d); this.alive.push(d);
@@ -263,7 +267,7 @@ export class Waves {
       f.m.scale.setScalar(0.45 + k * 2.6);
       const fade = Math.max(0, 1 - k);
       for (const p of f.parts) (p.m.material as THREE.MeshBasicMaterial).opacity = p.base * fade;
-      if (f.t <= 0) { this.scene.remove(f.m); this.puffs.splice(this.puffs.indexOf(f), 1); }
+      if (f.t <= 0) { disposeLoose(f.m, SHARED_GEO); this.puffs.splice(this.puffs.indexOf(f), 1); }
     }
   }
   /** Impactos anunciados: un círculo rojo en el suelo que se llena; al acabar, explosión con daño de área al jugador. */
@@ -348,6 +352,8 @@ export class Waves {
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */
   private tidy() { for (const d of [...this.alive]) if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); } }
   private remove(d: Dummy) {
+    // (las piezas propias del enemigo —el anillo del comandante— se liberan; su modelo es compartido y no se toca)
+    for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c);
     this.scene.remove(d.group); d.bar.remove();
     const i = this.dummies.indexOf(d); if (i >= 0) this.dummies.splice(i, 1);
   }
@@ -368,15 +374,15 @@ export class Waves {
       // el mismo tramo hay una pared antes que el jugador, gana la pared.
       const hitT = segmentHitsPlayer(_vp, p, eye);
       const len = _vp.distanceTo(p) || 1;
-      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { this.spark(wall); this.scene.remove(o.mesh); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
+      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { this.spark(wall); disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
       const hit = hitT !== null;
       const coreHit = o.core && this.core && p.distanceTo(this.core.pos.clone().setY(1.2)) < 1.4;
       if (coreHit) this.core!.hit(o.dmg);
       else if (hit) this.ev.onPlayerHit(o.dmg, "orb", _vp.copy(p).sub(o.v)) /* de dónde venía: al final del paso puede haber rebasado al jugador */;
-      if (hit || coreHit || o.t <= 0 || p.y < 0) { this.scene.remove(o.mesh); this.orbs.splice(this.orbs.indexOf(o), 1); }
+      if (hit || coreHit || o.t <= 0 || p.y < 0) { disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); }
     }
     this.updatePuffs(dt);
-    for (const b of [...this.beams]) { b.t -= dt; (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.3) * 0.8; if (b.t <= 0) { this.scene.remove(b.m); this.beams.splice(this.beams.indexOf(b), 1); } }
+    for (const b of [...this.beams]) { b.t -= dt; (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.3) * 0.8; if (b.t <= 0) { disposeLoose(b.m, SHARED_GEO); this.beams.splice(this.beams.indexOf(b), 1); } }
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
@@ -392,7 +398,7 @@ export class Waves {
       a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(end, 0.5); a.line.lookAt(end);
       (a.line.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * (1 - a.t / 1.2) * (Math.sin(a.t * 40) > -0.3 ? 1 : 0.4);
       // (si al disparar hay una pared en medio, no dispara: el aviso nunca atraviesa la geometría)
-      if (a.t <= 0 || !a.d.alive) { this.scene.remove(a.line); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) this.orb(a.d, a.speed, a.dmg, 0, true); }
+      if (a.t <= 0 || !a.d.alive) { disposeLoose(a.line, SHARED_GEO); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) this.orb(a.d, a.speed, a.dmg, 0, true); }
     }
     for (const s of [...this.strikes]) {
       s.t -= dt; const k = 1 - Math.max(0, s.t) / s.max;
@@ -449,6 +455,7 @@ export class Waves {
 
 /** Geometrías compartidas del jefe (se crean una vez y se reutilizan). */
 const coreBitGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+SHARED_GEO.add(coreBitGeo);
 
 /** Lo que el jefe núcleo necesita del resto del juego; se lo pasa la incursión (raid.ts). */
 export interface CoreFightWorld {
@@ -723,22 +730,22 @@ export class CoreBossFight {
       const q = o.m.position;
       // (proyectil del módulo que cruza una columna o una pared: chispa y fuera, sin daño)
       const wall = segmentBlocked(_vp, q);
-      if (wall) { this.spark(wall); this.g.remove(o.m); this.orbs.splice(i, 1); continue; }
+      if (wall) { this.spark(wall); disposeLoose(o.m, SHARED_GEO); this.orbs.splice(i, 1); continue; }
       const hit = Math.abs(q.x - p.x) < 0.6 && Math.abs(q.z - p.z) < 0.6 && q.y > p.y + 0.3 && q.y < p.y + 2;
       if (hit) this.w.hit(18, "orb");
-      if (hit || o.t <= 0 || q.y < 0.15) { this.g.remove(o.m); this.orbs.splice(i, 1); }
+      if (hit || o.t <= 0 || q.y < 0.15) { disposeLoose(o.m, SHARED_GEO); this.orbs.splice(i, 1); }
     }
     for (const f of this.fx) {
       f.t -= dt; const k = 1 - Math.max(0, f.t) / f.max;
       f.o.scale.setScalar(0.4 + k * f.grow);
       (f.o.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.max(0, 1 - k);
     }
-    this.fx = this.fx.filter((f) => { if (f.t > 0) return true; this.g.remove(f.o); return false; });
+    this.fx = this.fx.filter((f) => { if (f.t > 0) return true; disposeLoose(f.o, SHARED_GEO); return false; });
     for (const b of this.bits) {
       b.t -= dt; b.v.y -= 14 * dt; b.m.position.addScaledVector(b.v, dt);
       (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, Math.min(1, b.t));
     }
-    this.bits = this.bits.filter((b) => { if (b.t > 0) return true; this.g.remove(b.m); return false; });
+    this.bits = this.bits.filter((b) => { if (b.t > 0) return true; disposeLoose(b.m, SHARED_GEO); return false; });
   }
 
   /** Quita las mallas del jefe (al salir de la incursión). */

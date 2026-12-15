@@ -3,6 +3,7 @@
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
 import * as THREE from "three";
 import { dataPanel } from "./simtex";
+import { disposeObject3D } from "./dispose";
 import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
@@ -248,20 +249,10 @@ export class Raid {
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; }
     for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
-    // (las baldosas del suelo usan map + emissiveMap; si solo se libera `map`, queda una textura por incursión)
-    const freed = new Set<THREE.Texture>();
-    this.group.traverse((o) => {
-      const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1);
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) {
-        const slots = m as unknown as Record<string, THREE.Texture | null>;
-        for (const key of ["map", "emissiveMap", "roughnessMap", "metalnessMap", "normalMap", "alphaMap", "aoMap", "lightMap"] as const) {
-          const tex = slots[key]; if (tex && !freed.has(tex)) { freed.add(tex); tex.dispose(); }
-        }
-        m.dispose();
-      }
-    });
+    // Todos los recursos del mapa (geometrías, materiales y texturas, incluidas las de líneas, puntos y sprites) se
+    // liberan en un solo sitio (dispose.ts). Antes solo se recorrían mallas: cada visita dejaba basura en la GPU.
+    this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
+    disposeObject3D(this.group);
     this.scene.remove(this.group); this.group = new THREE.Group();
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null;
