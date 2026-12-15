@@ -399,3 +399,37 @@ export function fadeOut(h: { g: GainNode; src: AudioBufferSourceNode } | null, t
   if (!h) return;
   try { const a = audio(), t = a.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0, t + time); h.src.stop(t + time + 0.01); } catch { /* ya parado */ }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Feedback de daño recibido (15/12): golpe grave sintético, corto y sin destello sonoro.
+let hurtLastT = 0;
+/**
+ * «Thud» al recibir daño (procedural, como el resto del audio): ruido grave filtrado + seno que cae.
+ * Con `heavy` (golpe fuerte) es más grave, algo más largo y alto; `pan` (−1..1) lo pone en el lado del golpe.
+ * Como mucho uno cada 90 ms: una ráfaga de impactos suena como golpes, no como zumbido.
+ */
+export function hurtCue(heavy: boolean, pan = 0) {
+  try {
+    const a = audio(), t = a.currentTime;
+    if (t - hurtLastT < 0.09) return;
+    hurtLastT = t;
+    let tail: AudioNode = out();
+    try {
+      if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out()); tail = p; }
+    } catch { /* sin panorámica: al centro */ }
+    const thump = (f0: number, f1: number, len: number, vol: number) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(tail); o.start(t); o.stop(t + len + 0.02);
+    };
+    thump(heavy ? 96 : 132, heavy ? 38 : 55, heavy ? 0.26 : 0.15, heavy ? 0.085 : 0.055);
+    const nlen = heavy ? 0.12 : 0.08;
+    const buf = a.createBuffer(1, Math.max(1, Math.floor(a.sampleRate * nlen)), a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), ng = a.createGain();
+    src.buffer = buf; f.type = "lowpass"; f.frequency.value = heavy ? 320 : 480; ng.gain.value = heavy ? 0.06 : 0.045;
+    src.connect(f); f.connect(ng); ng.connect(tail); src.start(t);
+  } catch { /* sin audio */ }
+}
+

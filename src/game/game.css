@@ -390,3 +390,20 @@ body.in-menu #modulehud { visibility: hidden; }
 #furnbar .fh-empty { opacity: .7; }
 #furntouch { position: fixed; right: 10px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 62; display: flex; gap: 8px; pointer-events: auto; }
 #furntouch button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--amber); background: rgba(16,18,14,.82); color: var(--amber); font: 20px var(--mono); }
+
+/* ── Feedback de daño recibido (15/12) ─────────────────────────────────────────────
+   Capa propia #hitfx: cuñas direccionales, viñeta roja de vida baja y fantasma del
+   segmento perdido. No pinta dentro de #phealth (la barra la rediseña otra rama).
+   Todo se anima por JS con cambios graduales: sin keyframes que alternen ni destellos. */
+#hitfx { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+/* Cuña: triángulo anclado al centro de la pantalla que órbita hasta el borde; la punta mira hacia dentro */
+#hitfx .arc { position: absolute; left: 50%; top: 50%; width: 30px; height: 34px; margin: -17px 0 0 -15px; opacity: 0;
+  background: linear-gradient(180deg, rgba(255,96,72,.95), rgba(212,42,28,.7)); clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 0 7px rgba(255,70,45,.55)); }
+/* Viñeta de vida baja: opacidad continua marcada por JS (nunca on/off: sin parpadeo) */
+#hitfx .lowvig { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 150px 30px rgba(150,24,16,.5), inset 0 0 56px rgba(110,8,4,.3); }
+/* Fantasma del segmento perdido: tira fina sobre la barra (mismo anclaje y ancho que .ptrack.hp hoy) */
+#hitfx .ghost { position: absolute; display: block; left: calc(36px + env(safe-area-inset-left, 0px)); bottom: calc(33px + env(safe-area-inset-bottom, 0px)); width: clamp(180px, 24vw, 280px); height: 13px; }
+#hitfx .ghost b { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; display: block; background: rgba(255,120,96,.5); transition: width .45s cubic-bezier(.22,.7,.3,1); }
+body.in-menu #hitfx { visibility: hidden; }
+
