@@ -263,7 +263,7 @@ let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
       gpuBox.hidden = false;
       session.error("WebGL: contexto perdido (posible cuelgue de GPU)");
     },
-    onRestored: () => { gpuBox.hidden = true; session.event("webgl-restaurado"); },
+    onRestored: () => { gpuBox.hidden = true; session.event("webgl-restaurado"); resize(); },
     onStuck: (ms) => {
       gpuBox.textContent = "GPU sin respuesta: recargando… / GPU not responding: reloading…";
       gpuBox.hidden = false;
