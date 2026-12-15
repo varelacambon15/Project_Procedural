@@ -44,9 +44,14 @@ describe("HUD de combate", () => {
     expect(main).toContain("radarHud(");
     expect(css).toMatch(/body\.touch #radarhud \{ display: none/);
   });
-  it("última cifra de munición en ámbar y equipo centrado abajo", () => {
+  it("ámbar de munición por estado (no por posición), cifra de vida con contraste y equipo centrado abajo", () => {
     expect(main).toContain('class="ld"');
-    expect(css).toMatch(/#ammo \.ld \{ color: var\(--hud-warn\)/);
+    expect(css).not.toMatch(/#ammo \.ld \{ color/); /* el último dígito no lleva ámbar fijo */
+    expect(css).toMatch(/#ammo\.low \.ld \{ color: var\(--hud-warn\)/); /* solo ámbar dentro del estado low */
+    expect(css).toMatch(/#ammo\.low \{ color: var\(--hud-crit\)/);
+    expect(main).toMatch(/lowAmmo[^;]*cargador \* 0\.25/); /* el umbral de low decide, no la posición */
+    expect(css).toMatch(/#phealth #phpnum \{[^}]*color-mix[^}]*text-shadow[^}]*\}/); /* cifra clareada + halo */
+    expect(css).not.toMatch(/#phealth #phpnum \{[^}]*background/); /* sin fondo opaco */
     expect(css).toMatch(/#eqdock \{[^}]*left: 50%/);
   });
   it("variables del HUD en un único bloque y curación sin parpadeo", () => {
