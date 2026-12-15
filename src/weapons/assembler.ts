@@ -114,6 +114,47 @@ export interface AssembledWeapon {
 
 const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
+/**
+ * Centro del hueco de una mira (mira de hierro o ventana de una óptica), en coordenadas locales de la pieza.
+ * Rayos a lo largo del arma (local +X, z = 0): se buscan los tramos sin material; el que cuenta es el más alto
+ * que está cerrado por material arriba y abajo (el agujero del alza, no el hueco de debajo de su base). Cristales,
+ * retículas e insertos no cuentan como material. Null si la mira es una muesca abierta (sin agujero cerrado).
+ */
+export function apertureCenter(object: THREE.Object3D): number | null {
+  object.updateMatrixWorld(true);
+  const inv = object.matrixWorld.clone().invert();
+  const meshes: THREE.Mesh[] = [];
+  object.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || m.visible === false) return;
+    const mats = ([] as THREE.Material[]).concat(m.material);
+    if (mats.some((x) => x.transparent && (x.opacity ?? 1) < 0.98)) return;
+    if (/lens|glass|cristal|dot|reticle|rejilla|inserto/i.test(m.name) || mats.some((x) => /glass|lens|cristal|dot|reticle/i.test(x.name))) return;
+    meshes.push(m);
+  });
+  if (!meshes.length) return null;
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  for (const m of meshes) { const pos = m.geometry.attributes.position; if (!pos) continue; for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv)); }
+  if (box.isEmpty()) return null;
+  const ray = new THREE.Raycaster(), dir = new THREE.Vector3(1, 0, 0).transformDirection(object.matrixWorld).normalize(), at = new THREE.Vector3();
+  const N = 80, ys: number[] = [], open: boolean[] = [];
+  for (let i = 0; i <= N; i++) {
+    const y = box.min.y + (box.max.y - box.min.y) * i / N; ys.push(y);
+    at.set(box.min.x - 0.03, y, 0).applyMatrix4(object.matrixWorld);
+    ray.set(at, dir); ray.far = (box.max.x - box.min.x) + 0.06;
+    open.push(ray.intersectObjects(meshes, false).length === 0);
+  }
+  let bi = -1, bj = -1;
+  for (let i = 1; i < N; i++) {
+    if (!open[i]) continue;
+    let j = i; while (j < N && open[j + 1]) j++;
+    // cerrado por material a los dos lados y con un mínimo de 2 muestras (no una rendija de un pelo)
+    if (!open[i - 1] && j < N && !open[j + 1] && j - i >= 2 && i > bi) { bi = i; bj = j; }
+    i = j;
+  }
+  if (bi < 0) return null;
+  return (ys[bi] + ys[bj]) / 2;
+}
+
 export class WeaponAssembler {
   private loader = new GLTFLoader();
   private cache = new Map<string, Promise<THREE.Group>>();
@@ -278,6 +319,19 @@ export class WeaponAssembler {
     const get = (id: string) => this.gen.byId.get(id)!;
     const add = (object: THREE.Object3D, role: PartRole, from: AssetEntry, explode: [number, number, number]) => {
       group.add(object); parts.push({ object, role, from, explode: new THREE.Vector3(...explode), base: object.position.clone() });
+    };
+    /** Techo real del arma (sin miras ni boca) en una franja de X: rayos hacia abajo. Sirve para apoyar una mira
+     *  sobre lo que hay DEBAJO de ella, no sobre el punto más alto del arma entero (que puede estar en otra zona). */
+    const topUnder = (x0: number, x1: number): number => {
+      group.updateMatrixWorld(true);
+      const solids: THREE.Object3D[] = parts.filter((p) => p.role !== "scope" && p.role !== "muzzle").map((p) => p.object);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0); let top = -Infinity;
+      for (let x = x0; x <= x1 + 1e-6; x += 0.01) for (const z of [0, -0.006, 0.006]) {
+        ray.set(new THREE.Vector3(x, 2, z), down);
+        const h = ray.intersectObjects(solids, true).find((q) => (q.object as THREE.Mesh).isMesh);
+        if (h && h.point.y > top) top = h.point.y;
+      }
+      return top;
     };
     let muzzle: THREE.Vector3 | null = null;
     // Monturas de las 4 ranuras de accesorio (30j): se van fijando según el arma; al final se centran como la boca
@@ -676,21 +730,58 @@ export class WeaponAssembler {
           const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position;
           for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; }
         });
+        // (15/12: los vértices no ven las caras grandes de los modelos de pocos polígonos —un cajón con esquinas en
+        //  z = ±3 cm deja la cara superior fuera de la franja—; se remata con rayos hacia abajo en la franja de la mira)
+        {
+          const solids: THREE.Object3D[] = parts.filter((p) => !["scope", "muzzle", "magazine"].includes(p.role)).map((p) => p.object);
+          const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+          for (let x = Math.max(x0, railTop.x); x <= x1; x += 0.004) for (const z of [0, -0.006, 0.006]) {
+            ray.set(new THREE.Vector3(x, (top === -Infinity ? railTop.y : top) + 0.03, z), down);
+            const h = ray.intersectObjects(solids, true).find((q) => (q.object as THREE.Mesh).isMesh);
+            if (h && h.point.y > top) top = h.point.y;
+          }
+        }
         const lift = Math.max(0, top + 0.004 - (railTop.y + ar + ironSet.rear.h));
         if (lift > 0) { ar = Math.min(ironSet.riser.max + 0.06, ar + lift); af = Math.min(ironSet.riser.max + 0.06, af + lift); }
       }
-      const rear = await this.ironNode(ironSet.rear.file, ar, ironSet.riser.glb), front = await this.ironNode(ironSet.front.file, af, ironSet.riser.glb);
-      rear.position.copy(railTop); front.position.copy(railFront); ironRearX = railTop.x + ironSet.rear.lens[0];
+      // La línea de mira (y la punta del punto de mira) la fijan los datos del alza; el hueco real del alza puede
+      // quedar unos milímetros por debajo porque el modelo no estira el cabezal igual que su `centro_lente`. Al
+      // apuntar, el ojo iba por el centro_lente y el agujero salía bajo el punto de mira (nota del usuario: «hay
+      // que alinear la mira»): se sube el alza (se estira su alzador) lo justo para que el hueco quede en la línea.
+      const lineY = railTop.y + ar + ironSet.rear.h;
+      let rear = await this.ironNode(ironSet.rear.file, ar, ironSet.riser.glb);
+      for (let it = 0; it < 3; it++) {
+        const hole = apertureCenter(rear);
+        if (hole === null) break;
+        const d = lineY - (railTop.y + hole);
+        if (Math.abs(d) < 0.0015) break;
+        ar = Math.min(ironSet.riser.max + 0.08, ar + d);
+        rear = await this.ironNode(ironSet.rear.file, ar, ironSet.riser.glb);
+      }
+      const front = await this.ironNode(ironSet.front.file, af, ironSet.riser.glb);
+      const hole2 = apertureCenter(rear);
+      const liftAfter = hole2 === null ? 0 : lineY - (railTop.y + hole2); // (alzas sin alzador elástico: se sube la pieza)
+      rear.position.copy(railTop); rear.position.y += Math.abs(liftAfter) < 0.001 ? 0 : liftAfter; front.position.copy(railFront); ironRearX = railTop.x + ironSet.rear.lens[0];
       rear.userData.ironRear = ironSet.subtype; // (02/12: el visor oculta el alza de mirilla al apuntar del todo, ver gun.ts)
       const from = { id: spec.optic ?? `iron:${ironSet.id}`, label: ironSet.name, pack: "iron" } as AssetEntry;
+      if (Math.abs(liftAfter) > 0.002) {
+        // Alza sin alzador elástico: la pieza sube sobre un taco (no queda flotando sobre el raíl)
+        const block = new THREE.Mesh(new THREE.BoxGeometry(0.032, Math.abs(liftAfter) + 0.002, 0.02), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+        block.position.set(railTop.x, railTop.y + liftAfter / 2, 0);
+        add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
+      }
       add(rear, "scope", from, [0, 1.4, 0]); add(front, "scope", from, [0.6, 1.2, 0]);
-      sight = railTop.y + ar + ironSet.rear.h; // (centro_lente: a altura_linea_cabeza sobre la base de la cabeza) zoom = optAcc?.zoom ?? 1.1;
+      sight = lineY; // (la línea no se mueve: solo se sube el alza hasta su hueco; el punto de mira sigue en ella)
     } else if (optAcc && opticTarget && !isKit(spec.optic) && !isIron(spec.optic)) {
       // Mira propia, generada a medida del raíl
       const { group: opt, sightHeight } = buildOptic(optAcc.id, opticLength, length0);
       // Si alguna parte del arma (cajón, culata, alzas) queda por encima de la línea de mira, la mira va sobre
       // un elevador, como en un arma real: así al apuntar siempre se ve por encima del arma.
-      const top = new THREE.Box3().setFromObject(group).max.y;
+      const half = Math.max(0.03, opticLength / 2);
+      // (detrás de la mira también cuenta: el ojo va 18 cm por detrás de la lente y la culata/cajón de ahí no
+      //  puede asomar sobre la línea; antes solo se miraba el techo justo bajo la mira)
+      const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
+      const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
       const riser = Math.max(0, top + 0.006 - (opticTarget.y + sightHeight));
       opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser - 0.002, 0));
       if (riser > 0.002) {
@@ -709,7 +800,9 @@ export class WeaponAssembler {
         const lens = opt.children.find((c) => /lens/i.test(c.name));
         const lb = lens ? new THREE.Box3().setFromObject(lens) : null;
         const lensY = kp.lens ? kp.lens[1] : lb ? (lb.min.y + lb.max.y) / 2 : kp.bounds.max[1] * 0.6;
-        const top = new THREE.Box3().setFromObject(group).max.y;
+        const half = Math.max(0.03, (kp.bounds.max[0] - kp.bounds.min[0]) / 2);
+        const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
+        const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
         const riser = Math.max(0, top + 0.004 - (opticTarget.y + lensY));
         opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
         if (riser > 0.002) {
@@ -1070,7 +1163,10 @@ export class WeaponAssembler {
       const ob = new THREE.Box3(); for (const p of decor) ob.expandByObject(p.object);
       if (!ob.isEmpty()) {
         const lx = os.lens ? os.lens[0] * size : os.kind === "alza" ? ob.min.x : (ob.min.x + ob.max.x) / 2;
-        const ly = os.lens ? os.lens[1] * size : os.kind === "alza" ? ob.max.y - 0.003 : ob.min.y + (ob.max.y - ob.min.y) * 0.62;
+        // Alza de serie: la línea pasa por el agujero real de la mira (no por el borde de su caja); si es una
+        // muesca abierta, por su borde alto, como antes.
+        const hole = os.kind === "alza" && !os.lens ? apertureCenter(decor[0].object) : null;
+        const ly = os.lens ? os.lens[1] * size : os.kind === "alza" ? (hole ?? ob.max.y - 0.003) : ob.min.y + (ob.max.y - ob.min.y) * 0.62;
         sight = ly; ironRearX = lx; ownSight = { kind: os.kind, zoom: os.zoom };
       }
     }
@@ -1109,7 +1205,7 @@ export class WeaponAssembler {
     //  Margen: 11 mm en las líneas del lomo (el círculo de mira mide ~11 mm a la distancia del ojo: con 4 mm la tapa del
     //  cajón seguía dentro —nota del usuario, 799A—); 4 mm si hay miras propias. En armas cortas y escopetas no se toca
     //  (nota del usuario: las cortas llevan la mira en la corredera y en las escopetas el apuntado se queda como está).
-    if (!spec.optic && ironRearX !== null && sight !== null && !ownSight) {
+    if (!spec.optic && !ironSet && ironRearX !== null && sight !== null && !ownSight) {
       const lift = bodyLine && !handgunT && spec.type !== "shotgun";
       const margin = lift ? 0.011 : 0.004;
       group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity;
@@ -1119,7 +1215,7 @@ export class WeaponAssembler {
     }
     // Miras de hierro: la línea de mira pasa por la punta del punto de mira (la pieza de mira más adelantada), que es la
     // que marca el blanco; si el alza y el punto no están a la misma altura, manda el punto (hasta 2,5 cm de diferencia)
-    if (ironRearX !== null && sight !== null) {
+    if (!ironSet && ironRearX !== null && sight !== null) {
       group.updateMatrixWorld(true);
       let best: THREE.Box3 | null = null, bx = -Infinity;
       for (const p of parts) if (p.role === "scope" && p.from.id !== "rail" && p.from.id !== "riser") { const bb = new THREE.Box3().setFromObject(p.object); if (!bb.isEmpty() && bb.min.x > ironRearX + 0.08 && bb.max.x > bx) { bx = bb.max.x; best = bb; } }
