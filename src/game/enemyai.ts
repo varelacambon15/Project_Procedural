@@ -89,6 +89,24 @@ export function gaitRate(speed: number, amp: number, leg = 0.6): number {
   return Math.PI * Math.max(0, speed) / Math.max(0.05, step);
 }
 
+/** Duración de la reacción de alerta (s): giro rápido + respingo corto de postura (auditoría 15-12, D3). */
+export const ALERT_SECONDS = 0.3;
+/**
+ * Transición de reposo a avistamiento: devuelve los segundos de reacción (`ALERT_SECONDS`) JUSTO en el frame en
+ * que el enemigo GANA visión del jugador (`seen` pasa de false a true) y 0 en cualquier otro caso —ni antes
+ * (no veía), ni mientras sigue viendo, ni con `cool` > 0—. El chequeo de línea de visión va a saltos de 0,3 s y
+ * en una esquina parpadea: sin enfriamiento el enemigo se estremecería cada vez que asoma. Para el sonido no se
+ * crea nada: la escuadra ya avisa por radio en el mismo flanco de subida (squad.ts «spot», con su propia puerta).
+ */
+export function alertGain(prevSeen: boolean, seen: boolean, cool = 0): number {
+  return seen && !prevSeen && cool <= 0 ? ALERT_SECONDS : 0;
+}
+/** Envolvente del respingo de alerta según el tiempo restante (0..`dur`): 0 al empezar y acabar, 1 en el pico. */
+export function alertPose(remain: number, dur = ALERT_SECONDS): number {
+  if (remain <= 0 || remain > dur) return 0;
+  return Math.sin((1 - remain / dur) * Math.PI);
+}
+
 /**
  * Aviso antes de disparar a distancia (segundos): el humanoide levanta el arma y se le enciende el visor (`windT`
  * reutiliza el mismo amago que el golpe cuerpo a cuerpo), así se ve venir y se puede esquivar o cortar pegándole.

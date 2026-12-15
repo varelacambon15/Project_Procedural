@@ -6,7 +6,7 @@ import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
-import { chargeLevel, flankPoint, gaitRate, pounceState, shotWind, turnToward } from "./enemyai";
+import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, pounceState, shotWind, turnToward } from "./enemyai";
 import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
@@ -717,6 +717,9 @@ export class Dummy {
   squadHold = false;
   seesPlayer = false;
   private losT = Math.random() * 0.3;
+  /** Alerta (D3, auditoría 15-12): s restantes de la reacción al ganar visión, envoltorio del respingo y
+   * estado visto del frame anterior (el flanco de subida lo marca `alertGain`; radio «spot» ya lo avisa solo). */
+  alertT = 0; private alertLift = 0; private seenPrev = false; private alertCool = 0;
 
   private part(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, zone: Zone | null) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
@@ -1576,13 +1579,24 @@ export class Dummy {
         }
       }
       this.aimYaw = Math.atan2(to.x, to.z);
+      // Alerta (D3): justo al GANAR visión (flanco de subida de `seesPlayer`, el dato real de LOS) arranca una
+      // reacción corta: giro rápido del torso/cabeza al jugador y respingo de postura de 5 cm en 0,3 s. Sin
+      // destellos ni luces nuevas; sin audio nuevo (la escuadra ya suelta su «spot» por radio en el mismo flanco).
+      this.alertCool = Math.max(0, this.alertCool - dt);
+      const ag = alertGain(this.seenPrev, this.seesPlayer, this.alertCool);
+      if (ag > 0) { this.alertT = ag; this.alertCool = 6; }
+      this.seenPrev = this.seesPlayer;
+      this.alertLift = alertPose(this.alertT);
+      if (this.alertT > 0) this.alertT = Math.max(0, this.alertT - dt);
       if (this.kind.shape === "sentinel" || this.kind.shape === "gunroller" || this.kind.shape === "bomber" || this.kind.shape === "mech") this.charge = d <= c.range ? chargeLevel(c.cd, this.kind.shape === "sentinel" ? 0.75 : 0.5) : 0;
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
         const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
         // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave)
-        this.group.rotation.y = turnToward(this.group.rotation.y, face, dt * (this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
+        // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave; en la
+        //  reacción de alerta mira al jugador de golpe: el torso gira a 16 rad/s y la cabeza adelanta con `rel`)
+        this.group.rotation.y = turnToward(this.group.rotation.y, this.alertT > 0 ? this.aimYaw : face, dt * (this.alertT > 0 ? 16 : this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
       }
       // Velocidad real (también de lado o hacia atrás): la zancada va con ella, no con «se está acercando»
       { const v = Math.hypot(this.group.position.x - px0, this.group.position.z - pz0) / Math.max(1e-4, dt); this.speedNow += (v - this.speedNow) * Math.min(1, dt * 10); }
@@ -1689,7 +1703,7 @@ export class Dummy {
     // Lerp del brillo de impacto: normal 0.125 y crítico 0.25 (antes del suavizado, 0.55); con «Reducir destellos», la mitad
     const glowK = this.hitGlow * (settings.reduceFlash ? 0.25 : 0.5);
     for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m) || this.charred) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
-    if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY, this.pushOff.z + this.deathOff.z);
+    if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY + (this.alive ? this.alertLift * 0.05 : 0), this.pushOff.z + this.deathOff.z);
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
     const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
     const sm = this.scan.material as THREE.MeshBasicMaterial;
