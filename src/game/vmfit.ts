@@ -17,6 +17,10 @@ export const HIP_W_MAX = 0.55;
 export const HIP_H_MAX = 0.5;
 /** Suelo de la escala en cadera: por debajo, la mano y el antebrazo quedaban desproporcionados. */
 export const VM_SCALE_MIN = 0.82;
+/** Armas pequeñas (nota: "se ve pequeña"): tamaño aparente mínimo en cadera y tope de ampliación. */
+export const HIP_APPARENT_MIN_W = 0.3;
+export const HIP_APPARENT_MIN_H = 0.28;
+export const HIP_ENLARGE_MAX = 1.35;
 /** Suelo duro de la escala en cadera (encargo 54: 0,78). Las atípicas que ni así caben ya no se miniaturizan más: el
  *  límite las aleja y converge primero (gun.ts, `planAtypicalFit`). */
 export const VM_SCALE_FLOOR = 0.78;
@@ -59,6 +63,19 @@ export function projectPoint(p: VmCorner, fov: number, aspect: number): [number,
     if (!(x1 > x0) || !(y1 > y0)) return { w: 0, h: 0 };
   }
   return { w: (x1 - x0) / 2, h: (y1 - y0) / 2 };
+}
+
+/**
+ * Ampliación de cadera para armas pequeñas: 1 si la silueta ya llega al mínimo aparente (`minW`×`minH`), o la
+ * escala que la lleva justo a él sin pasar de `max` ni de los límites de recorte (`maxW`×`maxH`). Nunca encoge.
+ * Se desvanece al apuntar con `aimScale`.
+ */
+export function apparentEnlarge(w: number, h: number, minW = HIP_APPARENT_MIN_W, minH = HIP_APPARENT_MIN_H, max = HIP_ENLARGE_MAX, maxW = HIP_W_MAX, maxH = HIP_H_MAX): number {
+  if (!(w > 0) || !(h > 0) || !Number.isFinite(w) || !Number.isFinite(h)) return 1;
+  const need = Math.max(minW / w, minH / h);
+  if (need <= 1) return 1;
+  const room = Math.min(maxW / w, maxH / h);
+  return Math.max(1, Math.min(need, room, max));
 }
 
 /**

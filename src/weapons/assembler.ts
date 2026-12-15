@@ -15,7 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { ensureGrip, gripTraits, type Support, type SupportSegment } from "./grip";
+import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
@@ -107,7 +107,11 @@ export interface AssembledWeapon {
     /** Punto de la mano de apoyo para cada soporte del perfil de agarre (05-E); null si el arma no lo tiene. */
     anchors: Record<Support, THREE.Vector3 | null>;
     /** Cara inferior del guardamanos y cinco secciones para el agarre paramétrico (88). */
-    supportSegment: SupportSegment | null };
+    supportSegment: SupportSegment | null;
+    /** Sin sitio delante (guardamanos ni parte delantera del cajon): la mano de apoyo envuelve la del gatillo. */
+    supportWrap: boolean;
+    /** Pieza en la que apoya la mano de apoyo: guardamanos (`front`/`pump`), cajon, envuelta al gatillo o pistola. */
+    supportPiece: "front" | "pump" | "receiver" | "wrap" | "handgun" };
   /** Monturas de las 4 ranuras de accesorio (coordenadas del grupo, ya centrado); null si el arma no tiene esa zona. */
   mounts: WeaponMounts;
 }
@@ -1300,12 +1304,21 @@ export class WeaponAssembler {
     if (![support.x, support.y, support.z].every(Number.isFinite)) support = grip.clone();
     const magwell = magBox ? new THREE.Vector3((magBox.min.x + magBox.max.x) / 2, magBox.min.y + (magBox.max.y - magBox.min.y) * 0.2, 0) : grip.clone().add(new THREE.Vector3(L * 0.1, -H * 0.1, 0));
     const charge = new THREE.Vector3(handgun ? box.min.x + L * 0.25 : box.min.x + L * 0.5, box.max.y - H * 0.15, 0);
+    const supBuild = buildSupportSegment(parts, grip, magBox, muzzle, spec);
+    const supportSegment = supBuild.seg, supportWrap = supBuild.wrap;
+    // Mano de apoyo en armas largas: guardamanos delantero si lo hay; si no, la parte delantera del cajon delante
+    // del cargador; sin sitio, envuelve la mano del gatillo (`supportWrap`). Nunca en el cargador ni en el aire.
+    let frontAnchor: THREE.Vector3 | null = null;
+    if (!handgun && !stockPistol) {
+      if (supportWrap) frontAnchor = grip.clone().add(new THREE.Vector3(0.012, -0.018, 0));
+      else if (supportSegment) frontAnchor = supportPointAtT(supportSegment, grip.x, spec.type, supportParameter(spec.type, "front") ?? 0.5);
+    }
     // Anclajes de la mano de apoyo por soporte (perfil de agarre): cada uno sobre su pieza
     const anchors: Record<Support, THREE.Vector3 | null> = {
       none: null,
       // Dos manos en la empuñadura: la de apoyo envuelve a la principal, algo por delante y por debajo
       grip: grip.clone().add(new THREE.Vector3(0.012, -0.018, 0)),
-      front: fb2 ? new THREE.Vector3(fb2.min.x + (fb2.max.x - fb2.min.x) * 0.35, fb2.min.y + (fb2.max.y - fb2.min.y) * 0.2, 0) : handgun && !stockPistol ? null : support.clone(),
+      front: frontAnchor ? frontAnchor.clone() : (fb2 ? new THREE.Vector3(fb2.min.x + (fb2.max.x - fb2.min.x) * 0.35, fb2.min.y + (fb2.max.y - fb2.min.y) * 0.2, 0) : handgun && !stockPistol ? null : support.clone()),
       vgrip: vgripAnchor(parts) ?? (db ? new THREE.Vector3((db.min.x + db.max.x) / 2, db.min.y + (db.max.y - db.min.y) * 0.45, 0) : null),
       mag: magBox ? new THREE.Vector3(magBox.max.x - (magBox.max.x - magBox.min.x) * 0.3, magBox.max.y - (magBox.max.y - magBox.min.y) * 0.4, 0) : null,
       frame: frb ? new THREE.Vector3(frb.min.x + (frb.max.x - frb.min.x) * 0.72, frb.min.y + 0.004, 0) : null,
@@ -1346,8 +1359,41 @@ export class WeaponAssembler {
       const a = anchors[k];
       if (a && ![a.x, a.y, a.z].every(Number.isFinite)) anchors[k] = null;
     }
-    const supportSegment = buildSupportSegment(parts, grip, magBox, muzzle);
-    return { grip, support, magwell, charge, anchors, supportSegment };
+    if (frontAnchor) anchors.front = frontAnchor;
+    if (!handgun && !pb && frontAnchor) anchors.pump = frontAnchor.clone();
+    // Empuñadura vertical fuera del alcance: la mano vuelve al guardamanos (pieza valida), no al aire.
+    if (!handgun && anchors.front && supportSegment) {
+      const v = anchors.vgrip;
+      if (v && (![v.x, v.y, v.z].every(Number.isFinite) || v.x - grip.x > 0.34 || v.x - grip.x < 0.06)) {
+        const fx = anchors.front.x, x0 = supportSegment.start[0], x1 = supportSegment.end[0];
+        const magBlocksX = (x: number) => !!magBox && magBox.max.x > grip.x + 0.01 && x > magBox.min.x + 0.004 && x < magBox.max.x - 0.004;
+        let done = false;
+        if (x1 > x0 + 0.025) {
+          let x = Math.min(x1, Math.max(x0, fx));
+          x = Math.min(x, grip.x + 0.32);
+          x = Math.min(x1, Math.max(x0, Math.max(x, grip.x + 0.09)));
+          if (x - grip.x >= 0.08 && x - grip.x <= 0.345 && !magBlocksX(x)) {
+            const off = x - 0.012 >= x0 + 0.002 ? -0.012 : 0.012;
+            const sx = THREE.MathUtils.clamp(x + off, x0, x1);
+            const p = sampleSupportSegment(supportSegment, (sx - x0) / (x1 - x0)).at;
+            anchors.vgrip = new THREE.Vector3(p[0], p[1], p[2]);
+            done = true;
+          }
+        }
+        if (!done && frb) {
+          // Guardamanos fuera de alcance o tapado por el cargador: parte delantera del cajon (pieza valida).
+          const lo = Math.max(frb.min.x + 0.008, grip.x + 0.08), hi = Math.min(frb.max.x - 0.008, grip.x + 0.32);
+          let x = Math.min(hi, Math.max(lo, grip.x + 0.12));
+          if (magBlocksX(x)) {
+            const ahead = magBox!.max.x + 0.008, behind = magBox!.min.x - 0.008;
+            if (ahead >= lo && ahead <= hi) x = ahead;
+            else if (behind >= lo && behind <= hi) x = behind;
+          }
+          anchors.vgrip = new THREE.Vector3(THREE.MathUtils.clamp(x, Math.min(lo, hi), Math.max(lo, hi)), frb.min.y + 0.004, 0);
+        }
+      }
+    }
+    return { grip, support, magwell, charge, anchors, supportSegment, supportWrap, supportPiece: supportWrap ? "wrap" : supBuild.piece };
   }
 }
 
@@ -1416,29 +1462,40 @@ function colBottom(parts: AssembledPart[], x: number): number | null {
  * Se mide una sola vez al ensamblar; las cinco rodajas conservan centro, ancho y alto para que las manos no dependan
  * de nombres de piezas ni de ajustes por modelo. Los anclajes antiguos se conservan para recargas y otros sistemas.
  */
-function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox: THREE.Box3 | null, muzzle: THREE.Vector3): SupportSegment | null {
-  const roles = new Set<PartRole>(["front", "pump", "frame", "body", "receiver", "barrel", "slide"]);
-  const tris: THREE.Vector3[][] = [];
-  for (const p of parts) {
-    if (!roles.has(p.role)) continue;
-    p.object.updateMatrixWorld(true);
-    p.object.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh) return;
-      const pos = m.geometry.attributes.position, idx = m.geometry.index; if (!pos) return;
-      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld);
-      for (let t = 0, n = idx ? idx.count : pos.count; t + 2 < n; t += 3) tris.push([at(t), at(t + 1), at(t + 2)]);
-    });
-  }
-  if (tris.length < 2) return null;
-  const xMax = muzzle.x - 0.02;
-  // (91) Un cargador tubular o que llega muy adelante corre bajo el guardamanos: no marca dónde empieza
-  const boxMag = magBox && magBox.max.x - grip.x < 0.3 && magBox.max.x - magBox.min.x < 0.22 ? magBox : null;
-  let x0 = boxMag ? boxMag.max.x + 0.006 : magBox ? grip.x + Math.min(0.14, (xMax - grip.x) * 0.3) : grip.x + Math.min(0.06, Math.max(0.025, (xMax - grip.x) * 0.15));
-  // Armas muy cortas o cargador adelantado: conserva un tramo útil sin inventar una línea fuera del arma.
-  if (xMax - x0 < 0.025) x0 = Math.min(x0, grip.x + Math.max(0.01, (xMax - grip.x) * 0.2));
-  if (!(xMax > x0 + 0.012) || ![x0, xMax, muzzle.y].every(Number.isFinite)) return null;
-  // Corte exacto por triángulos (los guardamanos rectos solo tienen vértices en sus extremos)
-  const cut = (x: number) => {
+function supportPointAtT(sg: SupportSegment, gripX: number, type: string, t: number): THREE.Vector3 {
+  const x0 = sg.start[0], x1 = sg.end[0], len = x1 - x0 || 1;
+  const lo = Math.min(x0 + 0.04, (x0 + x1) / 2);
+  const hi = Math.max(lo, Math.min(x1 - 0.075, gripX + (type === "lmg" ? 0.36 : 0.28)));
+  const x = THREE.MathUtils.clamp(x0 + len * t, lo, hi);
+  return new THREE.Vector3(...sampleSupportSegment(sg, (x - x0) / len).at);
+}
+
+function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox: THREE.Box3 | null, muzzle: THREE.Vector3, spec: WeaponSpec): { seg: SupportSegment | null; wrap: boolean; piece: "front" | "pump" | "receiver" | "wrap" | "handgun" } {
+  const handgun = spec.type === "pistol" || spec.type === "revolver";
+  const boxOfPart = (p: AssembledPart): THREE.Box3 | null => {
+    const b = new THREE.Box3().setFromObject(p.object);
+    return b.isEmpty() || ![b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].every(Number.isFinite) ? null : b;
+  };
+  const unionBox = (rs: PartRole[]): THREE.Box3 | null => {
+    const set = new Set(rs); let u: THREE.Box3 | null = null;
+    for (const p of parts) { if (!set.has(p.role)) continue; const b = boxOfPart(p); if (!b) continue; u = u ? u.union(b) : b.clone(); }
+    return u;
+  };
+  const mkTris = (rs: PartRole[]): THREE.Vector3[][] => {
+    const set = new Set(rs), tris: THREE.Vector3[][] = [];
+    for (const p of parts) {
+      if (!set.has(p.role)) continue;
+      p.object.updateMatrixWorld(true);
+      p.object.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const pos = m.geometry.attributes.position, idx = m.geometry.index; if (!pos) return;
+        const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld);
+        for (let t = 0, n = idx ? idx.count : pos.count; t + 2 < n; t += 3) tris.push([at(t), at(t + 1), at(t + 2)]);
+      });
+    }
+    return tris;
+  };
+  const cutWith = (tris: THREE.Vector3[][]) => (x: number) => {
     let top = -Infinity, bottom = Infinity, z0 = Infinity, z1 = -Infinity;
     for (const tr of tris) for (let e = 0; e < 3; e++) {
       const a = tr[e], b = tr[(e + 1) % 3], da = a.x - x, db = b.x - x;
@@ -1448,36 +1505,119 @@ function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox
     }
     return top > bottom && z1 > z0 ? { top, bottom, z0, z1 } : null;
   };
-  // (91) El tramo acaba donde acaba el guardamanos: donde el arma deja de ser ancha (el cañón desnudo no se agarra).
-  const N = 48, dx = (xMax - x0) / N, cols = Array.from({ length: N + 1 }, (_, k) => cut(x0 + dx * k));
-  const widths = cols.slice(0, Math.max(3, Math.floor(N * 0.35))).filter((c) => !!c).map((c) => c!.z1 - c!.z0).sort((a, b) => a - b);
-  const ref = widths[widths.length >> 1] ?? 0, need = Math.min(0.042, Math.max(0.02, ref * 0.7));
-  let last = 0, gap = 0;
-  for (let k = 0; k <= N; k++) {
-    const c = cols[k];
-    if (c && c.z1 - c.z0 >= need) { last = k; gap = 0; } else if ((gap += dx) > 0.03) break;
+  const xMax = muzzle.x - 0.02;
+  let roles: PartRole[] = ["receiver", "frame", "body", "front", "pump", "slide"];
+  let piece: "front" | "pump" | "receiver" | "wrap" | "handgun" = handgun ? "handgun" : "receiver";
+  let tris: THREE.Vector3[][] = [];
+  let x0 = NaN, x1 = NaN, wrap = false;
+  if (handgun) {
+    const b = unionBox(["frame", "body", "slide", "front"]) ?? unionBox(["body", "frame", "slide"]);
+    if (!b) return { seg: null, wrap: false, piece: "handgun" };
+    const magEnd = magBox && magBox.max.x > grip.x ? magBox.max.x + 0.006 : grip.x + 0.02;
+    x0 = Math.max(b.min.x + 0.003, Math.min(magEnd, b.max.x - 0.02));
+    x1 = Math.min(b.max.x - 0.002, xMax);
+    if (!(x1 > x0 + 0.012)) { x0 = Math.max(b.min.x + 0.002, grip.x + 0.01); x1 = Math.min(b.max.x - 0.002, xMax); }
+    roles = ["frame", "body", "slide", "front"];
+    tris = mkTris(roles);
+  } else {
+    // Armas largas: primero el guardamanos delantero (pieza `front` o `pump` con cara inferior real bajo el eje del
+    // canon), nunca la pieza de arriba; si no lo hay, la parte delantera del cajon delante del cargador (subfusiles
+    // compactos tipo Vector); si no queda sitio, envolver la mano del gatillo.
+    type Pick = { roles: PartRole[]; tris: THREE.Vector3[][]; x0: number; x1: number };
+    const validSpan = (tr: THREE.Vector3[][], xa: number, xb: number): { xa: number; xb: number } | null => {
+      if (!(xb > xa + 0.005)) return null;
+      const cut = cutWith(tr), N = 24, dx = (xb - xa) / N;
+      let first = -1, last = -1;
+      for (let i = 0; i <= N; i++) {
+        const c = cut(xa + dx * i);
+        if (c && c.bottom < muzzle.y - 0.001 && c.z1 - c.z0 >= 0.028 && c.top - c.bottom >= 0.018) { if (first < 0) first = i; last = i; }
+      }
+      if (first < 0 || last <= first) return null;
+      return { xa: xa + dx * first, xb: xa + dx * last };
+    };
+    let picked: Pick | null = null;
+    for (const rs of [["front"], ["pump"]] as PartRole[][]) {
+      const b = unionBox(rs);
+      if (!b || b.max.x - b.min.x < 0.03 || b.max.x <= grip.x + 0.04 || b.min.y >= muzzle.y - 0.004) continue;
+      const xa0 = Math.max(b.min.x + 0.003, grip.x + 0.045);
+      const xb0 = Math.min(b.max.x - 0.003, xMax);
+      if (xb0 - xa0 < 0.02) continue;
+      // Un cargador que sube hasta la pieza (p. ej. bullpup o escopeta con cargador delante): el apoyo va delante o
+      // detras de el, nunca encima (se prueban los dos tramos que deja libres y se elige el mayor).
+      const block = magBox && magBox.max.x > grip.x + 0.01 && magBox.min.y < b.min.y + 0.002 && magBox.max.y > b.min.y - 0.02
+        ? [magBox.min.x - 0.006, magBox.max.x + 0.008] as [number, number] : null;
+      const intervals: [number, number][] = block
+        ? [[xa0, Math.min(xb0, block[0])], [Math.max(xa0, block[1]), xb0]].filter(([a, z]) => z - a >= 0.022) as [number, number][]
+        : [[xa0, xb0]];
+      if (!intervals.length) continue;
+      const tr = mkTris(rs);
+      let best: { xa: number; xb: number } | null = null;
+      for (const [a, z] of intervals) {
+        const span = validSpan(tr, a, z);
+        if (span && span.xb - span.xa >= 0.022 && (!best || span.xb - span.xa > best.xb - best.xa)) best = span;
+      }
+      if (!best) continue;
+      picked = { roles: rs, tris: tr, x0: best.xa, x1: best.xb };
+      piece = rs[0] === "pump" ? "pump" : "front";
+      break;
+    }
+    if (!picked) {
+      const frb = unionBox(["receiver", "frame", "body"]);
+      if (frb) {
+        roles = ["receiver", "frame", "body"];
+        const magLow = !!magBox && magBox.min.y < frb.min.y - 0.004;
+        const magFront = !!magBox && magLow && magBox.max.x > grip.x + 0.015;
+        const frontEdge = Math.min(frb.max.x - 0.002, xMax);
+        let start = grip.x + 0.05;
+        let blocked = false;
+        if (magFront && magBox) {
+          if (magBox.max.x + 0.022 < frontEdge) start = Math.max(start, magBox.max.x + 0.008);
+          else blocked = true; // el cargador ocupa todo el frente: no hay sitio delante
+        }
+        let xa = Math.max(frb.min.x + 0.003, start);
+        let xb = frontEdge - 0.001;
+        tris = mkTris(roles);
+        if (blocked || xb - xa < 0.025) {
+          wrap = true;
+          xa = Math.max(frb.min.x + 0.002, Math.min(frontEdge - 0.012, grip.x + 0.01));
+          xb = Math.max(xa + 0.008, Math.min(frontEdge, xa + 0.02));
+        } else {
+          const span = validSpan(tris, xa, xb);
+          if (span && span.xb - span.xa >= 0.012) { xa = span.xa; xb = span.xb; }
+        }
+        x0 = xa; x1 = xb;
+      } else {
+        const any = unionBox(["receiver", "frame", "body", "front"]);
+        if (!any) return { seg: null, wrap: false, piece: "receiver" };
+        roles = ["receiver", "frame", "body", "front"];
+        x0 = Math.max(any.min.x + 0.003, grip.x + 0.04);
+        x1 = Math.min(any.max.x - 0.003, xMax);
+        tris = mkTris(roles);
+      }
+    } else {
+      roles = picked.roles; tris = picked.tris; x0 = picked.x0; x1 = picked.x1;
+    }
   }
-  const x1 = Math.max(Math.min(xMax, x0 + Math.max(0.1, dx * 4)), x0 + dx * last);
-  // (91b) Si el tramo empieza bajo el cajón (más bajo que el guardamanos), arranca tras el escalón: ahí la mano apoya en plano.
-  const used = cols.slice(0, last + 1).filter((c) => !!c).map((c) => c!.bottom).sort((a, b) => b - a);
-  const level = used[Math.floor(used.length * 0.4)] ?? -Infinity;
-  let step = 0;
-  while (step < last && (!cols[step] || cols[step]!.bottom < level - 0.012)) step++;
-  if (step > 0 && x1 - (x0 + dx * step) >= 0.11) x0 += dx * step;
-  const samples = Array.from({ length: 5 }, (_, i) => {
-    const t = i / 4, x = x0 + (x1 - x0) * t;
+  if (!(x1 > x0 + 0.004) || ![x0, x1, muzzle.y].every(Number.isFinite)) return { seg: null, wrap, piece };
+  const cut = cutWith(tris);
+  const fallback = unionBox(roles) ?? unionBox(["front", "pump", "receiver", "frame", "body"]);
+  const mk = (t: number): SupportSection => {
+    const x = x0 + (x1 - x0) * t;
     let c = cut(x);
-    for (let d = 0.002; !c && d < 0.06; d += 0.002) c = cut(x - d) ?? cut(x + d);
-    let { top, bottom, z0, z1 } = c ?? { top: muzzle.y + 0.01, bottom: muzzle.y - 0.01, z0: muzzle.z - 0.01, z1: muzzle.z + 0.01 };
-    // La boca marca el eje del cañón incluso en una malla degenerada: la palma debe poder quedar por debajo.
-    bottom = Math.min(bottom, muzzle.y - 0.004); top = Math.max(top, bottom + 0.006);
+    for (let d = 0.002; !c && d < 0.08; d += 0.002) c = cut(x - d) ?? cut(x + d);
+    const bx = fallback;
+    const fb = c ?? { top: (bx ? bx.max.y : muzzle.y + 0.01), bottom: (bx ? bx.min.y : muzzle.y - 0.01), z0: (bx ? bx.min.z : muzzle.z - 0.01), z1: (bx ? bx.max.z : muzzle.z + 0.01) };
+    let { top, bottom, z0, z1 } = fb;
+    if (bottom > muzzle.y - 0.004) bottom = muzzle.y - 0.004;
+    top = Math.max(top, bottom + 0.006);
     return { t, center: [x, (top + bottom) / 2, (z0 + z1) / 2] as [number, number, number], bottom, top,
       width: Math.max(0.006, z1 - z0), height: Math.max(0.006, top - bottom) };
-  });
+  };
+  const fine = Array.from({ length: 33 }, (_, i) => mk(i / 32));
+  const samples = [0, 8, 16, 24, 32].map((k) => ({ ...fine[k], t: k / 32 }));
   const a = samples[0], b = samples[4];
-  return { start: [a.center[0], a.bottom, a.center[2]], end: [b.center[0], b.bottom, b.center[2]], boreY: muzzle.y, samples };
+  return { seg: { start: [a.center[0], a.bottom, a.center[2]], end: [b.center[0], b.bottom, b.center[2]], boreY: muzzle.y, samples, fine }, wrap, piece: wrap ? "wrap" : piece };
 }
-
 /** Hasta dónde llega por delante el cuerpo grueso del arma (columnas con al menos el 55 % del alto del cajón). */
 function thickEnd(parts: AssembledPart[], box: THREE.Box3, gx: number): number | null {
   const N = 48, L = box.max.x - box.min.x, lo = new Array<number>(N).fill(Infinity), hi = new Array<number>(N).fill(-Infinity), v = new THREE.Vector3();

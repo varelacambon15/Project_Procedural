@@ -41,7 +41,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
-import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, aimScale, hipScale, projectPoint, projectedSize } from "./vmfit";
+import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, hipScale, projectPoint, projectedSize } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
@@ -1731,7 +1731,9 @@ export class Gun {
       }
       const raw = projectedSize(this.vmPts, VM_FOV, this.camera.aspect, true);
       rawW = raw.w; rawH = raw.h;
-      target = this.hipSol ? 1 : this.fitScale(raw); // (el encuadre por objetivos ya decide el tamaño: sin encoger)
+      // Armas pequeñas: se acercan/agrandan en cadera hasta un tamaño aparente similar al resto (ADS no cambia).
+      const small = apparentEnlarge(raw.w, raw.h, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, HIP_W_MAX, this.anim.p.hipMaxH ?? HIP_H_MAX);
+      target = this.hipSol ? small : this.fitScale(raw) * small; // (el encuadre por objetivos ya decide el tamaño: sin encoger)
     }
     this.vmScale = this.snap ? target : this.vmScale + (target - this.vmScale) * Math.min(1, dt * 8);
     // Encargo 54: la clase puede pedir una silueta mayor en cadera (subfusiles, que salían pequeños); `aimScale` la
@@ -2628,6 +2630,7 @@ export class Gun {
     const twoHanded = !hold ? true : hold.stance !== "hip";
     const at = (s: Support | undefined) => {
       if (!s || s === "none") return null;
+      if (h.supportWrap && s === "front" && fin(A.front)) return A.front!.clone(); // (sin sitio: envuelve la mano del gatillo)
       const t = supportParameter(this.spec?.type, s, hold?.at);
       if (t !== null && h.supportSegment && (!handgun || twoHanded)) {
         // (91) La mano entera cabe en el guardamanos (4 cm por detrás; 7,5 por delante, que el índice sale en diagonal) y nunca a más de 28 cm de la empuñadura
@@ -2906,7 +2909,7 @@ export class Gun {
     // (la de apoyo no cae sobre el anclaje del modelo: va algo atrás, a un brazo cómodo; en reposo se mide la sección
     //  en su punto real —una vez por sitio—, durante recargas e inspección se deja el estilo de `GRIPS` de siempre)
     const leftRest = !ph && this.cycleT <= 0 && !this.keyed?.track.left && !pathOrient && this.drawIn <= 0 && this.inspectIn === null;
-    const underLeft = leftRest && !!h.supportSegment && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
+    const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
       const bore = Math.max(0, palm.y - m.muzzle.y - 0.001);
