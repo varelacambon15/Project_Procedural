@@ -16,6 +16,7 @@ import { SUPER_IDS } from "./supers";
 import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign";
 import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
+import { HALL_STATIONS, stationCollider } from "./hallcollide";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -365,10 +366,11 @@ export function buildRange(scene: THREE.Scene): World {
   // ALMACÉN en la esquina frontal izquierda; OPERACIONES a la derecha, junto a la puerta de la sala de mando (contratos,
   // modos, récords y la esfera quedan así en el mismo lado); ENTRENAMIENTO en el eje del fondo, sin nada que lo tape.
   // Cada puesto mira a la sala; su collider es la caja local girada con el puesto.
-  const SPOT = { chest: [-23.1, 15.4, Math.PI / 2], bench: [-22.9, 12.0, Math.PI / 2], storage: [-21.5, 0.55, 0], contracts: [23.1, 22.0, -Math.PI / 2], forge: [-22.6, 18.4, Math.PI / 2] } as const;
+  const SP = Object.fromEntries(HALL_STATIONS.map((s) => [s.id, [s.x, s.z, s.yaw] as const])) as Record<string, readonly [number, number, number]>;
+  const SPOT = { chest: SP.chest, bench: SP.bench, storage: SP.storage, contracts: SP.contracts, forge: SP.forge } as const;
   const station = (g: THREE.Group, [x, z, yaw]: readonly [number, number, number], hx: number, h: number, hz: number) => {
     g.position.set(x, 0, z); g.rotation.y = yaw; g.updateMatrixWorld(true);
-    colliders.push(new THREE.Box3(new THREE.Vector3(-hx, 0, -hz), new THREE.Vector3(hx, h, hz)).applyMatrix4(g.matrixWorld));
+    colliders.push(stationCollider(x, z, yaw, hx, h, hz));
   };
   const chest = new THREE.Group(); // (colocado con `station` al final de su montaje)
   const term = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.8), wall); term.position.y = 0.8; term.castShadow = true; chest.add(term);
