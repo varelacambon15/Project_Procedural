@@ -16,6 +16,7 @@ import { SUPER_IDS } from "./supers";
 import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign";
 import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
+import { HALL_STATIONS, stationCollider } from "./hallcollide";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -177,6 +178,8 @@ export function buildRange(scene: THREE.Scene): World {
   // Zócalo, friso inferior con remate metálico, pilastras con tira de luz, moldura en el techo, marcos de puerta y una
   // banda oscura en el suelo junto a las paredes. Todo se corta en los huecos de las puertas. Sin luces nuevas.
   {
+    // Caras interiores de las paredes del kit (el relieve va pegado a ellas, no a las paredes antiguas de colisión).
+    const FX = W / 2 - 0.08, FZ0 = 0.08, FZ1 = BACK - 0.08;
     const skirt = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.55, metalness: 0.3 });
     const wains = new THREE.MeshStandardMaterial({ color: 0x5d6671, roughnessMap: roughnessTexture("panel"), roughness: 0.62, metalness: 0.22 });
     const cap = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.32, metalness: 0.75, roughnessMap: roughnessTexture("steel") });
@@ -195,30 +198,31 @@ export function buildRange(scene: THREE.Scene): World {
         box(0.09, 0.05, L, x + n * 0.045, 1.28, zc, cap, false, false);
       }
       box(0.25, 0.3, BACK, x + n * 0.125, H - 0.35, BACK / 2, cornice, false, false);
-      const band = new THREE.Mesh(new THREE.PlaneGeometry(0.9, BACK), bandMat); band.rotation.x = -Math.PI / 2; band.position.set(x + n * 0.45, 0.006, BACK / 2); band.receiveShadow = true; scene.add(band);
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(0.9, BACK), bandMat); band.rotation.x = -Math.PI / 2; band.position.set(x + n * 0.45, 0.026, BACK / 2); band.receiveShadow = true; scene.add(band);
     };
     const alongX = (z: number, n: number, gaps: [number, number][]) => {
-      for (const [x0, x1] of spans(-W / 2, W / 2, gaps)) {
+      for (const [x0, x1] of spans(-FX, FX, gaps)) {
         const L = x1 - x0, xc = (x0 + x1) / 2;
         box(L, 0.16, 0.06, xc, 0.08, z + n * 0.03, skirt, false, false);
         box(L, 1.1, 0.05, xc, 0.55 + 0.16, z + n * 0.025, wains, false, false);
         box(L, 0.05, 0.09, xc, 1.28, z + n * 0.045, cap, false, false);
       }
       box(W, 0.3, 0.25, 0, H - 0.35, z + n * 0.125, cornice, false, false);
-      const band = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), bandMat); band.rotation.x = -Math.PI / 2; band.position.set(0, 0.006, z + n * 0.45); band.receiveShadow = true; scene.add(band);
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), bandMat); band.rotation.x = -Math.PI / 2; band.position.set(0, 0.026, z + n * 0.45); band.receiveShadow = true; scene.add(band);
     };
-    alongZ(-W / 2, 1, []); alongZ(W / 2, -1, [[SD0, SD1]]);
-    alongX(0, 1, []); alongX(BACK, -1, [[-DOOR, DOOR]]);
+    alongZ(-FX, 1, []); alongZ(FX, -1, [[SD0, SD1]]);
+    alongX(FZ0, 1, []); alongX(FZ1, -1, [[-DOOR, DOOR]]);
     // Pilastras con una tira de luz vertical (huecos elegidos para no tapar lo que va colgado en las paredes)
     const pilaster = (x: number, z: number, alongWallX: boolean, n: number) => {
       const w = 0.55, d = 0.32;
       if (alongWallX) { box(w, H - 0.5, d, x, (H - 0.5) / 2, z + n * d / 2, pil, false, false); box(0.05, H - 1.6, 0.02, x, 0.9 + (H - 1.6) / 2, z + n * (d + 0.01), strip, false, false); }
       else { box(d, H - 0.5, w, x + n * d / 2, (H - 0.5) / 2, z, pil, false, false); box(0.02, H - 1.6, 0.05, x + n * (d + 0.01), 0.9 + (H - 1.6) / 2, z, strip, false, false); }
     };
-    for (const z of [3.2, 10.0, 21.5]) pilaster(-W / 2, z, false, 1);
-    for (const z of [6.0, 10.0, 26.2]) pilaster(W / 2, z, false, -1);
-    for (const x of [-16, -7, 7, 16]) pilaster(x, BACK, true, -1);
-    for (const x of [-18.8, -4, 4, 19.5]) pilaster(x, 0, true, 1);
+    // Pilastras por zonas, entre puestos y sin chocar con los pilares del kit, la entreplanta ni los carteles
+    for (const z of [2.75, 20.55]) pilaster(-FX, z, false, 1); // armería (izquierda)
+    for (const z of [2.0, 15.0, 25.8]) pilaster(FX, z, false, -1); // tienda / operaciones / fondo (derecha)
+    for (const x of [13.5, 19.5]) pilaster(x, FZ1, true, -1); // fondo derecho (el izquierdo queda bajo la entreplanta)
+    for (const x of [-18.8, -4, 4, 19.5]) pilaster(x, FZ0, true, 1); // frente: almacén, servicios, tablón y radio
     // Marcos de las puertas: jambas y dintel gruesos con una franja luminosa
     const frame = (cx: number, cz: number, width: number, alongX: boolean, n: number) => {
       const jw = 0.35, jd = 0.45, hh = DOOR_H;
@@ -229,8 +233,8 @@ export function buildRange(scene: THREE.Scene): World {
       if (alongX) { box(width + jw * 2, 0.35, jd, cx, hh + 0.175, cz + n * 0.05, pil, false, false); box(width, 0.04, 0.02, cx, hh + 0.02, cz + n * 0.28, strip, false, false); }
       else { box(jd, 0.35, width + jw * 2, cx + n * 0.05, hh + 0.175, cz, pil, false, false); box(0.02, 0.04, width, cx + n * 0.28, hh + 0.02, cz, strip, false, false); }
     };
-    frame(0, BACK, DOOR * 2, true, -1);
-    frame(W / 2, (SD0 + SD1) / 2, SD1 - SD0, false, -1);
+    frame(0, FZ1, DOOR * 2, true, -1);
+    frame(FX, (SD0 + SD1) / 2, SD1 - SD0, false, -1);
 
     // ---------- Techo: casetones (vigas longitudinales que cruzan las transversales), conductos y bandejas de cables ----------
     const duct = new THREE.MeshStandardMaterial({ color: 0xa8b0b8, roughness: 0.45, metalness: 0.65, roughnessMap: roughnessTexture("steel") });
@@ -244,29 +248,36 @@ export function buildRange(scene: THREE.Scene): World {
     {
       const grate = pixelTexture(64, 64, (g) => { g.fillStyle = "#4a5058"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#2a2e34"; for (let i = 0; i < 64; i += 8) { g.fillRect(i, 0, 3, 64); g.fillRect(0, i, 64, 3); } g.fillStyle = "#6a727c"; for (let i = 0; i < 64; i += 8) g.fillRect(i + 3, 0, 1, 64); }, [4, 28]);
       const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, BACK - 4), new THREE.MeshStandardMaterial({ map: grate, roughness: 0.5, metalness: 0.6 })); walk.userData.surface = "rejilla";
-      walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.007, 4 + (BACK - 4) / 2); walk.receiveShadow = true; scene.add(walk);
-      for (const sx of [-1.85, 1.85]) box(0.1, 0.02, BACK - 4, sx, 0.01, 4 + (BACK - 4) / 2, strip, false, false);
+      walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.026, 4 + (BACK - 4) / 2); walk.receiveShadow = true; scene.add(walk);
+      for (const sx of [-1.85, 1.85]) box(0.1, 0.02, BACK - 4, sx, 0.027, 4 + (BACK - 4) / 2, strip, false, false);
     }
 
     // ---------- Paredes: tuberías con abrazaderas y válvulas, rejillas de ventilación y extintores ----------
     const pipeMats = [new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.75, roughness: 0.35, roughnessMap: roughnessTexture("steel") }), new THREE.MeshStandardMaterial({ color: 0x3a6a8a, metalness: 0.55, roughness: 0.4, roughnessMap: roughnessTexture("steel") }), new THREE.MeshStandardMaterial({ color: 0xa8402e, metalness: 0.45, roughness: 0.5, roughnessMap: roughnessTexture("panel") })];
     pipeMats.forEach((m, i) => {
-      const r = 0.07 + i * 0.015, y = H - 1.35 - i * 0.24;
-      const pp = new THREE.Mesh(new THREE.CylinderGeometry(r, r, W - 1, 12), m); pp.rotation.z = Math.PI / 2; pp.position.set(0, y, 0.46 + i * 0.03); scene.add(pp);
-      for (let x = -21; x <= 21; x += 6) box(0.06, 0.06, 0.5, x + i, y, 0.25, steel, false, false);
+      const r = 0.07 + i * 0.015, y = H - 1.35 - i * 0.24, pz = FZ0 + 0.40 + i * 0.11;
+      const pp = new THREE.Mesh(new THREE.CylinderGeometry(r, r, W - 1, 12), m); pp.rotation.z = Math.PI / 2; pp.position.set(0, y, pz); scene.add(pp);
+      for (let x = -21; x <= 21; x += 6) box(0.06, 0.06, 0.72, x + i, y, FZ0 + 0.36, steel, false, false);
     });
-    for (const x of [-12.5, 9.5]) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 16), new THREE.MeshStandardMaterial({ color: 0xc8302a })); v.position.set(x, H - 1.35, 0.62); scene.add(v); }
+    for (const x of [-12.5, 9.5]) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 16), new THREE.MeshStandardMaterial({ color: 0xc8302a })); v.position.set(x, H - 1.35, FZ0 + 0.40); v.rotation.y = Math.PI / 2; scene.add(v); }
     const vent = pixelTexture(32, 20, (g) => { g.fillStyle = "#3a4048"; g.fillRect(0, 0, 32, 20); g.fillStyle = "#14171a"; for (let y = 3; y < 18; y += 3) g.fillRect(2, y, 28, 2); });
     const ventMat = new THREE.MeshStandardMaterial({ map: vent, roughness: 0.6, metalness: 0.4 });
-    for (const [x, z, ry] of [[-W / 2 + 0.03, 5, Math.PI / 2], [-W / 2 + 0.03, 15.5, Math.PI / 2], [W / 2 - 0.03, 11, -Math.PI / 2], [W / 2 - 0.03, 23, -Math.PI / 2], [-12, BACK - 0.03, Math.PI], [13, BACK - 0.03, Math.PI]] as const) {
+    for (const [x, z, ry] of [[-FX + 0.01, 5, Math.PI / 2], [-FX + 0.01, 15.5, Math.PI / 2], [FX - 0.01, 11, -Math.PI / 2], [FX - 0.01, 23, -Math.PI / 2], [-12, FZ1 - 0.01, Math.PI], [11.5, FZ1 - 0.01, Math.PI]] as const) {
       const vm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.85), ventMat); vm.position.set(x, 5.4, z); vm.rotation.y = ry; scene.add(vm);
     }
     const ext = new THREE.MeshStandardMaterial({ color: 0xc8241e, roughness: 0.4, metalness: 0.2 });
-    for (const [x, z] of [[-W / 2 + 0.42, 12.0], [W / 2 - 0.42, 13.0], [16, 0.45], [-7, BACK - 0.45]] as const) {
+    // Extintores pegados a la cara del kit y señal orientada según la pared (uno por zona)
+    const extinguisher = (wall: "L" | "R" | "F" | "B", a: number) => {
+      const alongZ = wall === "L" || wall === "R";
+      const x = wall === "L" ? -FX + 0.1 : wall === "R" ? FX - 0.1 : a;
+      const z = wall === "F" ? FZ0 + 0.1 : wall === "B" ? FZ1 - 0.1 : a;
       const e = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 12), ext); e.position.set(x, 0.55, z); e.castShadow = true; scene.add(e);
       const head = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.1, 8), dark); head.position.set(x, 0.85, z); scene.add(head);
-      box(0.3, 0.3, 0.02, x, 1.35, z + (z < 1 ? -0.4 : z > BACK - 1 ? 0.4 : 0), new THREE.MeshBasicMaterial({ color: 0xc8241e }), false, false);
-    }
+      const sx = wall === "L" ? -FX + 0.01 : wall === "R" ? FX - 0.01 : a;
+      const sz = wall === "F" ? FZ0 + 0.01 : wall === "B" ? FZ1 - 0.01 : a;
+      box(alongZ ? 0.02 : 0.3, 0.3, alongZ ? 0.3 : 0.02, sx, 1.35, sz, new THREE.MeshBasicMaterial({ color: 0xc8241e }), false, false);
+    };
+    extinguisher("L", 3.6); extinguisher("R", 5.6); extinguisher("F", -17.5); extinguisher("B", -19);
 
     // ---------- Cámaras de seguridad en las esquinas (giran despacio) y reloj de pared ----------
     for (const [x, z, base] of [[-W / 2 + 0.4, 0.4, Math.PI * 0.75], [W / 2 - 0.4, 0.4, -Math.PI * 0.75], [-W / 2 + 0.4, BACK - 0.4, Math.PI * 0.25], [W / 2 - 0.4, BACK - 0.4, -Math.PI * 0.25]] as const) {
@@ -280,8 +291,8 @@ export function buildRange(scene: THREE.Scene): World {
     }
     {
       clockCv.width = 128; clockCv.height = 128; clockTex.colorSpace = THREE.SRGBColorSpace;
-      const ck = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ map: clockTex, toneMapped: false })); ck.position.set(0, 4.15, 0.04); scene.add(ck);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 8, 32), steel); rim.position.set(0, 4.15, 0.05); scene.add(rim);
+      const ck = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ map: clockTex, toneMapped: false })); ck.position.set(0, 4.15, FZ0 + 0.006); scene.add(ck);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 8, 32), steel); rim.position.set(0, 4.15, FZ0 + 0.012); scene.add(rim);
       drawClock();
     }
   }
@@ -365,10 +376,11 @@ export function buildRange(scene: THREE.Scene): World {
   // ALMACÉN en la esquina frontal izquierda; OPERACIONES a la derecha, junto a la puerta de la sala de mando (contratos,
   // modos, récords y la esfera quedan así en el mismo lado); ENTRENAMIENTO en el eje del fondo, sin nada que lo tape.
   // Cada puesto mira a la sala; su collider es la caja local girada con el puesto.
-  const SPOT = { chest: [-23.1, 15.4, Math.PI / 2], bench: [-22.9, 12.0, Math.PI / 2], storage: [-21.5, 0.55, 0], contracts: [23.1, 22.0, -Math.PI / 2], forge: [-22.6, 18.4, Math.PI / 2] } as const;
+  const SP = Object.fromEntries(HALL_STATIONS.map((s) => [s.id, [s.x, s.z, s.yaw] as const])) as Record<string, readonly [number, number, number]>;
+  const SPOT = { chest: SP.chest, bench: SP.bench, storage: SP.storage, contracts: SP.contracts, forge: SP.forge } as const;
   const station = (g: THREE.Group, [x, z, yaw]: readonly [number, number, number], hx: number, h: number, hz: number) => {
     g.position.set(x, 0, z); g.rotation.y = yaw; g.updateMatrixWorld(true);
-    colliders.push(new THREE.Box3(new THREE.Vector3(-hx, 0, -hz), new THREE.Vector3(hx, h, hz)).applyMatrix4(g.matrixWorld));
+    colliders.push(stationCollider(x, z, yaw, hx, h, hz));
   };
   const chest = new THREE.Group(); // (colocado con `station` al final de su montaje)
   const term = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.8), wall); term.position.y = 0.8; term.castShadow = true; chest.add(term);
@@ -473,11 +485,11 @@ export function buildRange(scene: THREE.Scene): World {
   {
     const lane = (color: string, w: number, l: number, x: number, z: number, rot = 0) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, 0.013, z); scene.add(decal(m));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, 0.027, z); scene.add(decal(m));
     };
     // Hub en el punto de entrada: un anillo tenue del que salen los tres carriles
     const hub = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 48), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.5, depthWrite: false }));
-    hub.rotation.x = -Math.PI / 2; hub.position.set(0, 0.013, 6); scene.add(decal(hub));
+    hub.rotation.x = -Math.PI / 2; hub.position.set(0, 0.027, 6); scene.add(decal(hub));
     // ARMERÍA (cian): hacia la pared izquierda, a lo largo de la línea de puestos
     lane("#3fd0d8", 0.16, 36, -12, 12.5, Math.PI / 2);
     lane("#3fd0d8", 0.16, 15, -19.2, 12.5);
@@ -495,7 +507,7 @@ export function buildRange(scene: THREE.Scene): World {
       g.fillText(t(key), 256, 70, 500);
       const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.8, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, 0.014, z); scene.add(decal(m));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, 0.028, z); scene.add(decal(m));
     };
     zoneLabel("zone.armory", "#5fe0e8", -14.5, 12.5, Math.PI / 2);
     zoneLabel("zone.ops", "#f2b45a", 14.5, 18.5, -Math.PI / 2);

@@ -96,6 +96,9 @@ export interface AssembledWeapon {
   /** Altura de la línea de mira (centro de la mira, si la lleva), en coordenadas del grupo. */ sightY: number | null;
   /** Con miras de hierro: posición (X, hacia la boca) del alza respecto al centro; el ojo se pone justo detrás. */ sightX?: number;
   /** Sin mira montada: la de serie del modelo (alza, punto rojo, visor…) con la que se apunta. */ ownSight?: { kind: string; zoom: number };
+  /** La línea de mira sale del lomo del cajón porque el modelo no trae alza que mirar (ni pieza ni `ownSight`): no hay
+   *  nada entre el ojo y el blanco que recortar con el plano cercano del viewmodel (ver `Gun.vmNear`). */
+  bodyLine?: boolean;
   /** Con óptica (montada o propia del modelo) y sin alza: X de su lente trasera (coordenadas del grupo); el ojo se coloca por ella al apuntar. */ opticX?: number;
   /** Aumentos de la mira (1 = sin mira). */ zoom: number;
   /** Puntos de agarre (coordenadas del grupo): mano derecha en la empuñadura, izquierda en el guardamanos,
@@ -1137,7 +1140,7 @@ export class WeaponAssembler {
     const muzzleOut = (muzzle ?? new THREE.Vector3(box.max.x, center.y, 0)).clone().sub(center);
     group.updateMatrixWorld(true);
     const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group), muzzleOut);
-    return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, zoom, handles, mounts };
+    return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, bodyLine, zoom, handles, mounts };
   }
 
   /** Estima dónde agarran las manos: empuñadura (junta o detrás del cargador), guardamanos, pozo y palanca. */

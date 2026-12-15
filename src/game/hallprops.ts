@@ -19,6 +19,33 @@ import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnpla
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
 /** Entreplanta comprable: altura de la pisada y escalera (x0, x1, z0 suelo, z1 pisada). */
 export const MEZZANINE = { top: 3.4, stair: [-8, -6.6, 20.7, 24] as const };
+
+/** Cajas sólidas de la entreplanta (datos puros: las usan el constructor y el test de solapes). */
+export function mezzanineBoxes(): { name: string; box: THREE.Box3 }[] {
+  const out: { name: string; box: THREE.Box3 }[] = [];
+  const B = (name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>
+    out.push({ name, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)) });
+  const TOP = MEZZANINE.top, RAIL = TOP + 1.1;
+  // Pisada: retranqueada de la cara de la pared y de los pilares del kit (los bordes quedan a ras, sin atravesarlos).
+  B("mezz_slab_l", -23.08, 3.2, 11, -20, TOP, 27.9);
+  for (const [x0, x1] of [[-20, -16.42], [-15.58, -8.42], [-7.58, -5]] as const) B(`mezz_slab_b@${x0}`, x0, 3.2, 24, x1, TOP, 27.9);
+  // Barandillas (las esquinas se tocan, no se cruzan)
+  B("mezz_rail_l", -20.05, TOP, 11, -19.85, RAIL, 24);
+  B("mezz_rail_f", -23.08, TOP, 10.9, -20.05, RAIL, 11);
+  B("mezz_rail_s0", -19.85, TOP, 23.85, -8.1, RAIL, 24.05);
+  B("mezz_rail_s1", -6.5, TOP, 23.85, -5.15, RAIL, 24.05);
+  B("mezz_rail_r", -5.15, TOP, 24, -4.95, RAIL, 27.9);
+  // Escalera: peldaños macizos hasta su altura, cada uno en su tramo de z (sin solaparse entre sí)
+  const [sx0, sx1, sz0, sz1] = MEZZANINE.stair, n = 10, run = (sz1 - sz0) / n;
+  for (let k = 1; k <= n; k++) B(`mezz_step_${k}`, sx0, 0, sz0 + (k - 1) * run, sx1, k * TOP / n, sz0 + k * run);
+  B("mezz_side_l", sx0 - 0.1, 0, sz0, sx0, RAIL, sz1); B("mezz_side_r", sx1, 0, sz0, sx1 + 0.1, RAIL, sz1);
+  // Postes
+  for (const [x, z] of [[-20, 11.2], [-20, 17.5], [-20, 23.8], [-14, 23.8], [-9.2, 23.8], [-5.2, 23.8]] as const) B(`mezz_post@${x},${z}`, x - 0.15, 0, z - 0.15, x + 0.15, 3.04, z + 0.15);
+  return out;
+}
+/** Caja visible del armero (pared izquierda) y del terminal de la tienda, para el test de atrezo. */
+export const RACK_ATREZO_BOX = new THREE.Box3(new THREE.Vector3(-23.95, 0.55, 4.55), new THREE.Vector3(-23.77, 3.35, 9.05));
+export const SHOP_COLLIDER_BOX = new THREE.Box3(new THREE.Vector3(23, 0, 3.6), new THREE.Vector3(23.9, 1.8, 4.8));
 /** Objetos de la tienda de mobiliario (el armero es gratis y no se vende). */
 export type FurnId = "rack" | "shop" | "vending" | "cooler" | "board" | "radio" | "bag" | "benches" | "plants" | "crates" | "posters" | "drones"
   | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine";
@@ -100,7 +127,7 @@ export class HallProps {
     begin("rack");
     // ---------- Armero (pared izquierda, z ≈ 7,5): panel perforado con 6 huecos ----------
     {
-      const g = new THREE.Group(); g.position.set(-23.95, 0, 7.5); g.rotation.y = Math.PI / 2; into.add(g); g.updateMatrixWorld(true);
+      const g = new THREE.Group(); g.position.set(-23.95, 0, 6.8); g.rotation.y = Math.PI / 2; into.add(g); g.updateMatrixWorld(true);
       box(4.4, 2.6, 0.08, 0, 1.95, 0.04, dark, g);
       box(4.6, 0.1, 0.18, 0, 3.3, 0.09, steel, g); box(4.6, 0.1, 0.18, 0, 0.6, 0.09, steel, g);
       box(0.06, 2.6, 0.04, -2.25, 1.95, 0.1, glowC, g); box(0.06, 2.6, 0.04, 2.25, 1.95, 0.1, glowC, g);
@@ -111,7 +138,7 @@ export class HallProps {
         const at = new THREE.Vector3(lx, ly, 0.22); g.localToWorld(at); this.rackSlots.push({ at, uid: null, obj: null });
       }
       const sg = label(t("hb.rack"), "#e0a030"); sg.position.set(0, 3.6, 0.1); g.add(sg);
-      cProps.push({ id: "rack", position: new THREE.Vector3(-22.6, 0, 7.5), radius: 3, label: "rack", object: g });
+      cProps.push({ id: "rack", position: new THREE.Vector3(-22.6, 0, 6.8), radius: 3, label: "rack", object: g });
     }
 
     // ---------- Pared frontal (z = 0): máquina de bebidas, fuente de agua, tablón y radio ----------
@@ -207,10 +234,10 @@ export class HallProps {
       m.position.set(x, 2.3, z); m.rotation.y = ry; into.add(m);
     };
     begin("posters");
-    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", 23.96, 10, -Math.PI / 2);
-    poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.96, 24.5, -Math.PI / 2);
-    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -13.5, 0.03, 0);
-    poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 16, 0.03, 0);
+    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", 23.90, 6.8, -Math.PI / 2);
+    poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.90, 18.3, -Math.PI / 2);
+    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -16.5, 0.10, 0);
+    poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 16, 0.10, 0);
 
     begin("drones");
     // ---------- Drones de mantenimiento ----------
@@ -254,6 +281,13 @@ export class HallProps {
 
   /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
    *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
+  /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
+  iconGroup(id: FurnId): THREE.Object3D | null {
+    const it = this.items.get(id); if (!it) return null;
+    const g = new THREE.Group(); g.add(it.group.clone(true));
+    return g;
+  }
+
   apply(owned: Set<string>, placed: PlacedFurniture[] = this.placed) {
     this.placed = placed;
     const byId = new Map(placed.map((p) => [p.id, p] as const));
@@ -309,7 +343,7 @@ export class HallProps {
       sc.position.set(0, 1.4, -0.135); g.add(sc);
       const lab = canvasPlane(2.0, 0.34, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("fs.sign"), W / 2, H / 2 + 3); });
       lab.position.set(0, 2.2, -0.2); g.add(lab);
-      addBox(new THREE.Box3(new THREE.Vector3(23, 0, 3.6), new THREE.Vector3(23.9, 1.8, 4.8)));
+      addBox(SHOP_COLLIDER_BOX.clone());
       addProp({ id: "furniture", position: new THREE.Vector3(22.2, 0, 4.2), radius: 2, label: "furniture", object: g });
     }
     // Acuario holográfico (pared del fondo, a la izquierda de la puerta del campo de tiro)
@@ -361,7 +395,7 @@ export class HallProps {
     begin("rug");
     {
       const rug = canvasPlane(7, 4, 512, (c, W, H) => { c.fillStyle = "#3a2a4a"; c.fillRect(0, 0, W, H); c.strokeStyle = "#d8a84a"; c.lineWidth = 10; c.strokeRect(14, 14, W - 28, H - 28); c.lineWidth = 3; c.strokeRect(34, 34, W - 68, H - 68); c.fillStyle = "#7a4a8a"; for (let i = 0; i < 6; i++) { c.save(); c.translate(W / 2, H / 2); c.rotate((i * Math.PI) / 3); c.fillRect(-6, -90, 12, 180); c.restore(); } c.fillStyle = "#d8a84a"; c.beginPath(); c.arc(W / 2, H / 2, 30, 0, Math.PI * 2); c.fill(); });
-      (rug.material as THREE.MeshBasicMaterial).toneMapped = true; rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.011, 18); into().add(rug);
+      (rug.material as THREE.MeshBasicMaterial).toneMapped = true; rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.028, 18); into().add(rug);
     }
     // Cafetera (pared frontal, junto a la máquina de bebidas): el café recarga el equipamiento al momento
     begin("coffee");
@@ -411,15 +445,7 @@ export class HallProps {
         gl.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; it.shoot.push(m); if (it.on) this.shootables.push(m); });
         g.add(gl.scene);
       }, () => { /* sin modelo: quedan las colisiones */ });
-      const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => addBox(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
-      const TOP = MEZZANINE.top, RAIL = TOP + 1.1;
-      B(-24, 3.2, 11, -20, TOP, 28); B(-20, 3.2, 24, -5, TOP, 28);                                   // pisada
-      B(-20.05, TOP, 11, -19.85, RAIL, 24); B(-24, TOP, 10.9, -20, RAIL, 11.1);                          // barandillas
-      B(-20, TOP, 23.85, MEZZANINE.stair[0], RAIL, 24.05); B(MEZZANINE.stair[1], TOP, 23.85, -5, RAIL, 24.05); B(-5.15, TOP, 24, -4.95, RAIL, 28);
-      const [sx0, sx1, sz0, sz1] = MEZZANINE.stair, n = 10, run = (sz1 - sz0) / n;
-      for (let k = 1; k <= n; k++) B(sx0, 0, sz0 + (k - 1) * run, sx1, k * TOP / n, sz1);               // peldaños (macizos hasta arriba)
-      B(sx0 - 0.1, 0, sz0, sx0, RAIL, sz1); B(sx1, 0, sz0, sx1 + 0.1, RAIL, sz1);                         // laterales de la escalera
-      for (const [x, z] of [[-20, 11.2], [-20, 17.5], [-20, 23.8], [-14, 23.8], [-9.2, 23.8], [-5.2, 23.8]] as const) B(x - 0.15, 0, z - 0.15, x + 0.15, 3.04, z + 0.15);
+      for (const { box: b } of mezzanineBoxes()) addBox(b);
     }
   }
   private dart(pt?: THREE.Vector3) {

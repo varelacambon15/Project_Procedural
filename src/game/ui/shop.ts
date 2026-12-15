@@ -389,15 +389,16 @@ export class ShopScreen {
     el.style.setProperty("--c", r.done ? c : k > 0.75 ? c : cycle);
     el.classList.toggle("open", r.done);
     el.innerHTML = r.done
-      ? `<div class="capsule open"><i></i></div><div class="result"><div class="revealimg"><img data-reveal-thumb alt=""></div>${weaponCard(r.spec, this.inv.current?.spec ?? null, t("shop.got"), { wide: true })}
+      ? `<div class="capsule open"><i></i><img data-capsule-thumb alt=""></div><div class="result"><div class="revealimg"><img data-reveal-thumb alt=""></div>${weaponCard(r.spec, this.inv.current?.spec ?? null, t("shop.got"), { wide: true })}
           <p class="note">${t(`shop.where.${r.where}`)}</p>
           <div class="actions">${r.where !== "tray" ? `<button type="button" class="btn" data-act="equip">${t("shop.equipNow")}</button>` : ""}<button type="button" class="btn ghost" data-act="ok">${t("ui.continue")}</button></div></div>`
       : `<div class="capsule" style="--k:${k.toFixed(3)}"><i></i><span>${t("shop.sealed")}</span></div><p class="skip">${t("shop.skipHint")}</p>`;
     if (r.done) {
-      // (la cápsula abierta enseña el icono del arma que ha salido)
-      const img = el.querySelector<HTMLImageElement>("img[data-reveal-thumb]");
-      if (img) void this.thumbs.get({ uid: -(Math.abs(r.spec.seed) % 1e9) - 1, spec: r.spec, ammo: 0 } as Item)
-        .then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
+      // (la cápsula abierta y la ficha enseñan el icono del arma que ha salido)
+      const urlP = this.thumbs.get({ uid: -(Math.abs(r.spec.seed) % 1e9) - 1, spec: r.spec, ammo: 0 } as Item);
+      for (const img of el.querySelectorAll<HTMLImageElement>("img[data-reveal-thumb], img[data-capsule-thumb]")) {
+        void urlP.then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
+      }
       el.querySelector<HTMLElement>("[data-act]")?.focus({ preventScroll: true });
     }
   }

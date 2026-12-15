@@ -34,7 +34,7 @@ export function hallKitLayout(): KitPlacement[] {
   // Variante B (con armario saliente a 1,5–3 m) solo donde no cuelga nada de la pared antigua (armero, máquinas, radio,
   // carteles: `hallprops.ts`); en el resto, la A, cuya cara queda casi a ras
   const wall = (busy: readonly number[], at: number): KitPiece => ((n++ * 7) % 3 === 1 && busy.every((b) => Math.abs(b - at) > 2.6) ? "pared_modulo_b" : "pared_modulo");
-  const busyL = [7.5, 12, 15.4, 17], busyR = [4.2, 10, 21.5], busyF = [-17.5, -13.5, -11, -8, -5.8, -2, 8], busyB = [-14, -10, -5.5, 10];
+  const busyL = [6.8, 12, 15.4, 17], busyR = [4.2, 10, 21.5], busyF = [-17.5, -13.5, -11, -8, -5.8, -2, 8], busyB = [-14, -10, -5.5, 10];
   // Hundidos en la pared antigua: el cuerpo del panel (x = 0,14 en el GLB) asoma 2 cm y la cara de chapa 6 cm, así
   // que lo que cuelga de la pared (armero, carteles, máquinas) sigue delante. Solo la bandeja de cables (a 5,5 m) sale.
   const back = -0.12;
@@ -68,9 +68,9 @@ export function hallKitLayout(): KitPlacement[] {
     out.push({ piece: band ? "suelo_banda" : "suelo_modulo", pos: [x, -0.048, z], rotY: rot });
   }
   // Contenedores de carga en la esquina del almacén (delante a la izquierda): dos en el suelo y uno encima
-  out.push({ piece: "contenedor_carga", pos: [-21.6, 0, 2.6], rotY: Math.PI / 2, collide: true });
-  out.push({ piece: "contenedor_carga", pos: [-21.6, 0, 4.9], rotY: Math.PI / 2 + 0.06, collide: true });
-  out.push({ piece: "contenedor_carga", pos: [-21.55, 1.2, 3.7], rotY: Math.PI / 2 - 0.05 });
+  out.push({ piece: "contenedor_carga", pos: [-15.5, 0, 2.6], rotY: Math.PI / 2, collide: true });
+  out.push({ piece: "contenedor_carga", pos: [-15.5, 0, 4.9], rotY: Math.PI / 2 + 0.06, collide: true });
+  out.push({ piece: "contenedor_carga", pos: [-15.45, 1.2, 3.7], rotY: Math.PI / 2 - 0.05 });
   return out;
 }
 

@@ -26,17 +26,30 @@ export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
   roomba: { w: 0.6, d: 0.6 }, arcade: { w: 1.2, d: 1.2 },
 };
 
-/** Terminales, armero, tienda, pilares y zonas de paso de las tres puertas del hall. */
+/** Terminales, armero, tienda, entreplanta, contenedores y la franja de 2,5 m delante de cada puesto/pantalla. */
 export const HALL_BLOCKERS: FurnRect[] = [
-  { x: -23, z: 7.5, w: 2, d: 5.6, rot: 0 }, { x: 23, z: 4.2, w: 2, d: 2, rot: 0 },
-  // (80c: terminal de la tienda y banco en la armería, almacén junto a la entrada y contratos al fondo)
-  { x: -22.6, z: 15.4, w: 2.4, d: 2.2, rot: 0 }, { x: -22.4, z: 12, w: 3, d: 3.2, rot: 0 },
-  { x: -17.5, z: 1, w: 3.2, d: 2, rot: 0 }, { x: -5.5, z: 26.9, w: 3, d: 2.2, rot: 0 },
-  { x: -21.75, z: 22, w: 4.5, d: 5, rot: 0 }, { x: 21.75, z: 18, w: 4.5, d: 5, rot: 0 },
-  { x: 0, z: 25.5, w: 5, d: 5, rot: 0 }, { x: -7.3, z: 22.2, w: 2, d: 4.2, rot: 0 }, // (pie de la escalera de la entreplanta)
-  { x: -14, z: 26.6, w: 3.4, d: 2.4, rot: 0 }, // (forja digital)
-  { x: 21.5, z: 13.2, w: 2.4, d: 2.4, rot: 0 }, // (holograma de la IA)
-  ...[-22.8, 22.8].flatMap((x) => [1.5, 26.5].map((z) => ({ x, z, w: 1.2, d: 1.2, rot: 0 }))),
+  // Paredes fijas: armero y tienda (con su acceso despejado)
+  { x: -22.65, z: 6.8, w: 2.7, d: 4.4, rot: 0 }, { x: 22.25, z: 4.2, w: 3.5, d: 1.2, rot: 0 },
+  // Armería (pared izquierda): terminal, banco, forja y diana, con 2,5 m libres delante
+  { x: -21.85, z: 15.4, w: 3.4, d: 1.5, rot: 0 }, { x: -21.65, z: 12.0, w: 3.7, d: 2.8, rot: 0 },
+  { x: -21.35, z: 18.4, w: 3.4, d: 2.3, rot: 0 }, { x: -22.75, z: 17.0, w: 2.5, d: 1.1, rot: 0 },
+  // Almacén (pared frontal, esquina izquierda) con acceso al frente
+  { x: -21.5, z: 1.7, w: 2.6, d: 3.4, rot: 0 },
+  // Operaciones (pared derecha): tablón de contratos y asistente con su aproximación
+  { x: 21.85, z: 22.0, w: 2.9, d: 2.4, rot: 0 }, { x: 20.25, z: 13.2, w: 4.6, d: 2.1, rot: 0 },
+  // Pared frontal: tablón de anuncios, máquinas de pared y reloj
+  { x: 0, z: 1.3, w: 3.2, d: 2.6, rot: 0 }, { x: -9.5, z: 1.25, w: 5.4, d: 2.5, rot: 0 }, { x: 8, z: 1.5, w: 1.4, d: 3.0, rot: 0 },
+  // Pared del fondo: TV y puerta del campo de tiro (paso central)
+  { x: 10, z: 26.7, w: 3.0, d: 2.6, rot: 0 }, { x: 0, z: 25.5, w: 5.0, d: 5.0, rot: 0 },
+  // Entreplanta en L y pie de la escalera
+  { x: -21.75, z: 19.5, w: 4.5, d: 17.0, rot: 0 }, { x: -12.5, z: 26.0, w: 15.0, d: 4.0, rot: 0 },
+  { x: -7.3, z: 22.35, w: 2.0, d: 4.2, rot: 0 },
+  // Contenedores de carga (trasladados junto a la zona de almacén, sin tapar el acceso)
+  { x: -15.5, z: 3.8, w: 2.3, d: 3.6, rot: 0 },
+  // Pilares del kit dentro de la sala
+  ...[-23.5, 23.5].flatMap((x) => [0.5, 9.5, 10, 22, 24, 27.5].map((z) => ({ x, z, w: 0.9, d: 0.9, rot: 0 }))),
+  ...[-13, -6, 5, 13].map((x) => ({ x, z: 0.5, w: 0.9, d: 0.9, rot: 0 })),
+  ...[-16, -8, 8, 16].map((x) => ({ x, z: 27.5, w: 0.9, d: 0.9, rot: 0 })),
 ];
 
 export const isFloorFurniture = (id: string): id is FloorFurnId => Object.prototype.hasOwnProperty.call(FOOTPRINT, id);
