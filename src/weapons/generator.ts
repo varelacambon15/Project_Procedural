@@ -394,7 +394,7 @@ export class WeaponGenerator {
   }
 
   /** Tipos que salen en el botín. Lanzallamas y lanzacohetes quedan fuera por ahora (como la minigun). */
-  get types(): BaseType[] { return [...this.byType.keys()].filter((t): t is BaseType => t !== "accessory" && t !== "flamethrower" && t !== "launcher"); }
+  get types(): BaseType[] { return [...this.byType.keys()].filter((t): t is BaseType => t !== "accessory" && t !== "flamethrower" && t !== "launcher" && t !== "harpoon"); /* (lanzaarpones fuera del sorteo hasta que exista como subcañón; el código y los tests siguen) */ }
 
   /** Miras (accesorio) que admite un arma. Las que llevan mira integrada en el cuerpo no admiten otra. */
   /**
