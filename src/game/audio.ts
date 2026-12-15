@@ -94,6 +94,72 @@ export function armorCue(id: string) {
   } catch { /* sin audio */ }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Sonido procedural de las bajas y de los impactos (15/12): capas sintetizadas, sin ficheros nuevos. Todo sale por
+// `out()`, que ya respeta el volumen general. Variación aleatoria de tono para que no suene igual cada vez.
+/** Ruido con envolvente por filtro: base de golpes sordos, chorros húmedos y estruendos. */
+function noiseBurst(a: AudioContext, at: number, len: number, type: BiquadFilterType, f0: number, f1: number, vol: number, q = 1) {
+  const n = Math.max(1, Math.floor(a.sampleRate * len));
+  const buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), at + len);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  src.connect(f); f.connect(g); g.connect(out()); src.start(at);
+}
+function tone(a: AudioContext, type: OscillatorType, f0: number, f1: number, at: number, len: number, vol: number) {
+  const o = a.createOscillator(), g = a.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + len);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  o.connect(g); g.connect(out()); o.start(at); o.stop(at + len + 0.02);
+}
+const jp = (m: number) => 1 + (Math.random() - 0.5) * m; // variación de tono ±m/2
+
+/**
+ * Impacto de bala por zona (disparo normal): cabeza seca y aguda, torso sordo y grave, extremidad intermedia. Corto
+ * y suave; como mucho uno cada 40 ms (el fuego automático no satura). NO lleva hit-stop (eso es solo cuerpo a cuerpo).
+ */
+let hitLast = 0;
+export function impactHit(zone: "head" | "body" | "limb", heavy: boolean) {
+  try {
+    const a = audio(), t = a.currentTime; if (t - hitLast < 0.04) return; hitLast = t;
+    const k = heavy ? 1 : 0.7;
+    if (zone === "head") { tone(a, "square", 1150 * jp(0.1), 420 * jp(0.12), t, 0.06, 0.05 * k); noiseBurst(a, t, 0.05, "bandpass", 2600, 1400, 0.05 * k, 1.6); }
+    else if (zone === "limb") { tone(a, "triangle", 520 * jp(0.14), 180 * jp(0.12), t, 0.09, 0.045 * k); noiseBurst(a, t, 0.07, "lowpass", 900, 300, 0.04 * k); }
+    else { tone(a, "sine", 260 * jp(0.12), 120 * jp(0.1), t, 0.11, 0.06 * k); noiseBurst(a, t, 0.09, "lowpass", 700, 220, 0.05 * k); }
+  } catch { /* sin audio */ }
+}
+/** Estallido de cabeza (disparo fuerte): golpe sordo + crujido + chorro húmedo corto, tono variado. */
+export function headExplode() {
+  try {
+    const a = audio(), t = a.currentTime;
+    tone(a, "sine", 150 * jp(0.2), 60 * jp(0.15), t, 0.22, 0.11);
+    noiseBurst(a, t, 0.16, "bandpass", 2400 * jp(0.3), 700, 0.09, 2.2);
+    noiseBurst(a, t + 0.02, 0.28, "lowpass", 1600 * jp(0.2), 240, 0.07);
+    tone(a, "triangle", 900 * jp(0.4), 260, t + 0.01, 0.09, 0.05);
+  } catch { /* sin audio */ }
+}
+/** Corte limpio (filo/cuchillo): silbido que sube, contacto y tajada. */
+export function slashCut() {
+  try {
+    const a = audio(), t = a.currentTime;
+    noiseBurst(a, t, 0.16, "bandpass", 3200 * jp(0.4), 5200, 0.06, 3.5);
+    tone(a, "sawtooth", 1800 * jp(0.3), 500, t + 0.08, 0.08, 0.05);
+    noiseBurst(a, t + 0.09, 0.12, "highpass", 1800, 900, 0.05);
+  } catch { /* sin audio */ }
+}
+/** Explosión que despedaza: estruendo grave + crepitar de fragmentos (se suma al boom del arma, no lo sustituye). */
+export function goreBlast(mech = false) {
+  try {
+    const a = audio(), t = a.currentTime;
+    tone(a, "sine", 90 * jp(0.2), 40, t, 0.5, 0.1);
+    noiseBurst(a, t, 0.4, "lowpass", 1200, 180, 0.08);
+    for (let i = 0; i < 5; i++) noiseBurst(a, t + 0.05 + Math.random() * 0.35, 0.05, "bandpass", mech ? 3000 : 1800, 900, 0.035, 4);
+  } catch { /* sin audio */ }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 /**
  * Música de ambiente (pista pregrabada en bucle, assets/music). Arranca con el primer gesto del jugador (los
  * navegadores no dejan reproducir sonido antes) y sigue el volumen general × el de la música.
