@@ -9,3 +9,6 @@ release/
 # Voces (Kokoro): entorno y modelo locales
 tools/voces/.venv/
 tools/voces/modelo/
+
+# Capturas de la auditoria de armas: los PNG son material de trabajo, no se versionan
+docs/capturas/diseno-15-12/armas-auditoria/*.png
