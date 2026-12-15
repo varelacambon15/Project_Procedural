@@ -11,16 +11,17 @@ import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
 import { gore, sideOf } from "./gore";
+import { DEATH_BIT_BUDGET, deathBitCount, deathChunkCount } from "./dismember";
 import { settings } from "./settings";
 import { layoutBossBars } from "./bossbar";
 /** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
 const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento"]);
 let dummyNum = 0;
 
-export type Element = "fuego" | "electrico" | "explosive" | null;
-/** Corte de la muerte (LISTA 5): por zona y tipo de daño. La cabeza rueda, la explosión parte por las junturas, el
- *  fuego carboniza y deshace, y la electricidad deja chispas con caída tiesa. */
-export type DeathCut = "head" | "explosion" | "fire" | "shock";
+export type Element = "fuego" | "electrico" | "explosive" | "cortante" | null;
+/** Corte de la muerte (LISTA 5): por zona y tipo de daño. La cabeza FUERTE estalla (`headExplode`) o, si es de filo,
+ *  se decapita limpia (`head`); la explosión parte por las junturas, el fuego carboniza y la electricidad deja tieso. */
+export type DeathCut = "headExplode" | "head" | "explosion" | "fire" | "shock";
 export type Zone = "head" | "body" | "limb" | "shield";
 /** Capa de protección. Por ahora solo existe "health". */
 export interface Layer { id: "health"; value: number; max: number }
@@ -89,7 +90,7 @@ export const KINDS: Record<string, Kind> = {
   glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
 };
 
-const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060" };
+const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060", cortante: "#dfe9ff" };
 const BURN_DPS_CAP = 60;
 /** Frontera entre el campo de tiro y la sala de oleadas (pared del fondo, ver world.ts). */
 export const WAVES_ROOM_Z = 28.5; // tope de daño por segundo de la quemadura
@@ -381,6 +382,40 @@ export class Dummy {
     return chunk;
   }
   /**
+   * La cabeza ESTALLA (disparo muy fuerte): se oculta entera (no queda pieza rígida, el ragdoll descarta el segmento),
+   * y salen fragmentos + salpicadura + humo con muñón en el cuello. NO la corta limpia (eso es `deathCut("head")`,
+   * reservado al filo). En modo «violencia reducida» solo se desvanece, sin restos.
+   */
+  private headExplode(at: THREE.Vector3, power = 1) {
+    const cands = this.hitboxes.filter((m) => m.userData.zone === "head" && m.visible);
+    if (!cands.length) return;
+    this.group.updateMatrixWorld(true);
+    const mech = this.mech, floor = this.floorY(), reduced = settings.goreReduced, sc = this.kind.scale ?? 1;
+    const c = new THREE.Vector3(); for (const h of cands) c.add(h.getWorldPosition(new THREE.Vector3())); c.multiplyScalar(1 / cands.length);
+    const color = (cands[0].userData.debris as number | undefined) ?? ((cands[0].material as THREE.MeshStandardMaterial)?.color?.getHex() ?? 0xd2702e);
+    // Muñón en el cuello, prendido al torso (gotea mientras el cuerpo cae o vuela con el ragdoll).
+    const piece = this.segOf(cands[0]);
+    const holder = piece === cands[0] ? this.body : (piece.parent ?? this.body);
+    const anchor = new THREE.Object3D(); holder.add(anchor); anchor.position.copy(holder.worldToLocal(c.clone().setY(c.y - 0.16 * sc)));
+    // Ocultar la cabeza entera y lo que lleva encima (casco/visor): no vuelve a aparecer hasta reaparecer el muñeco.
+    for (const h of cands) { const p = this.segOf(h); p.traverse((o) => { o.visible = false; this.severed.push(o); }); }
+    for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
+    this.cutLog.push("head");
+    if (reduced) { gore.smoke(c, 5, floor); return; } // violencia reducida: la cabeza se desvanece, sin restos
+    gore.headBurst(c, color, floor, mech, deathBitCount("headExplode", DEATH_BIT_BUDGET.headExplode, false));
+    gore.stump(anchor, color, mech ? 1.4 : 2.6, mech);
+    // Uno o dos fragmentos grandes salen despedidos (casquete de cráneo o placa de armadura), nunca la cabeza entera.
+    const away = c.clone().sub(at).setY(0); if (away.lengthSq() < 1e-4) away.set(Math.random() - 0.5, 0, Math.random() - 0.5); away.normalize();
+    const frags = deathChunkCount("headExplode", 1, false) + (power >= 1.3 ? 1 : 0);
+    for (let i = 0; i < Math.min(2, frags); i++) {
+      const s = (0.1 + Math.random() * 0.08) * sc;
+      const frag = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshBasicMaterial({ color: mech ? 0x8a8f96 : color }));
+      this.group.parent?.add(frag); frag.position.copy(c).add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1));
+      gore.chunk(frag, away.clone().multiplyScalar(4 + Math.random() * 3).add(new THREE.Vector3(0, 3 + Math.random() * 2.5 * Math.min(1.4, power), 0)),
+        new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14), floor, 4);
+    }
+  }
+  /**
    * Cortes de la muerte (LISTA 5): lo que se desprende según la zona y el tipo de daño. Se llama una vez, justo
    * cuando el enemigo acaba de morir. Contundente y legible, sin salpicaduras de pantalla: la cabeza se va y rueda,
    * la explosión parte por las junturas ya marcadas del modelo, el fuego carboniza y deshace, y la chispa deja el
@@ -389,7 +424,8 @@ export class Dummy {
   deathCut(cause: DeathCut, at: THREE.Vector3, power = 1) {
     // (solo la baja recién ocurrida: no mutilar un cadáver que ya está en el ragdoll por una explosión posterior)
     if (this.kind.boss || this.gone || this.deadT > 0.4) return;
-    if (cause === "head") {
+    if (cause === "headExplode") this.headExplode(at, power);
+    else if (cause === "head") {
       const chunk = this.dismemberNear("head", at, Math.max(0.8, Math.min(1.4, power)), true);
       if (chunk) { this.cutLog.push("head"); this.trail = { obj: chunk, t: 0.55, acc: 0 }; }
     } else if (cause === "explosion") {
