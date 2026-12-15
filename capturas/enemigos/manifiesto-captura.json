@@ -1,0 +1,4214 @@
+[
+ {
+  "ok": true,
+  "kind": "basic",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.4,
+  "file": "basic_ataque.png",
+  "kb": 859
+ },
+ {
+  "ok": true,
+  "kind": "basic",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 4.2,
+  "file": "basic_aturdido.png",
+  "kb": 831
+ },
+ {
+  "ok": true,
+  "kind": "basic",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "basic_caminar.png",
+  "kb": 832
+ },
+ {
+  "ok": true,
+  "kind": "basic",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.7,
+  "file": "basic_impacto.png",
+  "kb": 829
+ },
+ {
+  "ok": true,
+  "kind": "basic",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.2,
+  "file": "basic_muerte.png",
+  "kb": 838
+ },
+ {
+  "ok": true,
+  "kind": "basic",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.3,
+  "file": "basic_reposo.png",
+  "kb": 836
+ },
+ {
+  "ok": true,
+  "kind": "bomber",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.5,
+  "file": "bomber_ataque.png",
+  "kb": 635
+ },
+ {
+  "ok": true,
+  "kind": "bomber",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "bomber_aturdido.png",
+  "kb": 586
+ },
+ {
+  "ok": true,
+  "kind": "bomber",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "bomber_caminar.png",
+  "kb": 628
+ },
+ {
+  "ok": true,
+  "kind": "bomber",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.3,
+  "file": "bomber_impacto.png",
+  "kb": 586
+ },
+ {
+  "ok": true,
+  "kind": "bomber",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.7,
+  "file": "bomber_muerte.png",
+  "kb": 642
+ },
+ {
+  "ok": true,
+  "kind": "bomber",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.1,
+  "file": "bomber_reposo.png",
+  "kb": 582
+ },
+ {
+  "ok": true,
+  "kind": "boss",
+  "state": "ataque",
+  "scale": 1.7,
+  "dist": 8.3,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.8,
+  "file": "boss_ataque.png",
+  "kb": 704
+ },
+ {
+  "ok": true,
+  "kind": "boss",
+  "state": "aturdido",
+  "scale": 1.7,
+  "dist": 8.3,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.3,
+  "file": "boss_aturdido.png",
+  "kb": 779
+ },
+ {
+  "ok": true,
+  "kind": "boss",
+  "state": "caminar",
+  "scale": 1.7,
+  "dist": 8.3,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.3,
+  "file": "boss_caminar.png",
+  "kb": 788
+ },
+ {
+  "ok": true,
+  "kind": "boss",
+  "state": "impacto",
+  "scale": 1.7,
+  "dist": 8.3,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.8,
+  "file": "boss_impacto.png",
+  "kb": 777
+ },
+ {
+  "ok": true,
+  "kind": "boss",
+  "state": "muerte",
+  "scale": 1.7,
+  "dist": 8.3,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.4,
+  "file": "boss_muerte.png",
+  "kb": 780
+ },
+ {
+  "ok": true,
+  "kind": "boss",
+  "state": "reposo",
+  "scale": 1.7,
+  "dist": 8.3,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "boss_reposo.png",
+  "kb": 777
+ },
+ {
+  "ok": true,
+  "kind": "butcher",
+  "state": "ataque",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "butcher_ataque.png",
+  "kb": 650
+ },
+ {
+  "ok": true,
+  "kind": "butcher",
+  "state": "aturdido",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "butcher_aturdido.png",
+  "kb": 775
+ },
+ {
+  "ok": true,
+  "kind": "butcher",
+  "state": "caminar",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "butcher_caminar.png",
+  "kb": 783
+ },
+ {
+  "ok": true,
+  "kind": "butcher",
+  "state": "impacto",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "butcher_impacto.png",
+  "kb": 776
+ },
+ {
+  "ok": true,
+  "kind": "butcher",
+  "state": "muerte",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "butcher_muerte.png",
+  "kb": 774
+ },
+ {
+  "ok": true,
+  "kind": "butcher",
+  "state": "reposo",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "butcher_reposo.png",
+  "kb": 776
+ },
+ {
+  "ok": true,
+  "kind": "carrion",
+  "state": "ataque",
+  "scale": 2.4,
+  "dist": 10.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "carrion_ataque.png",
+  "kb": 708
+ },
+ {
+  "ok": true,
+  "kind": "carrion",
+  "state": "aturdido",
+  "scale": 2.4,
+  "dist": 10.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "carrion_aturdido.png",
+  "kb": 766
+ },
+ {
+  "ok": true,
+  "kind": "carrion",
+  "state": "caminar",
+  "scale": 2.4,
+  "dist": 10.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "carrion_caminar.png",
+  "kb": 765
+ },
+ {
+  "ok": true,
+  "kind": "carrion",
+  "state": "impacto",
+  "scale": 2.4,
+  "dist": 10.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "carrion_impacto.png",
+  "kb": 764
+ },
+ {
+  "ok": true,
+  "kind": "carrion",
+  "state": "muerte",
+  "scale": 2.4,
+  "dist": 10.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "carrion_muerte.png",
+  "kb": 766
+ },
+ {
+  "ok": true,
+  "kind": "carrion",
+  "state": "reposo",
+  "scale": 2.4,
+  "dist": 10.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "carrion_reposo.png",
+  "kb": 763
+ },
+ {
+  "ok": true,
+  "kind": "caster",
+  "state": "ataque",
+  "scale": 0.95,
+  "dist": 5.6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "caster_ataque.png",
+  "kb": 869
+ },
+ {
+  "ok": true,
+  "kind": "caster",
+  "state": "aturdido",
+  "scale": 0.95,
+  "dist": 5.6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.2,
+  "file": "caster_aturdido.png",
+  "kb": 841
+ },
+ {
+  "ok": true,
+  "kind": "caster",
+  "state": "caminar",
+  "scale": 0.95,
+  "dist": 5.6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "caster_caminar.png",
+  "kb": 835
+ },
+ {
+  "ok": true,
+  "kind": "caster",
+  "state": "impacto",
+  "scale": 0.95,
+  "dist": 5.6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "caster_impacto.png",
+  "kb": 837
+ },
+ {
+  "ok": true,
+  "kind": "caster",
+  "state": "muerte",
+  "scale": 0.95,
+  "dist": 5.6,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.2,
+  "file": "caster_muerte.png",
+  "kb": 840
+ },
+ {
+  "ok": true,
+  "kind": "caster",
+  "state": "reposo",
+  "scale": 0.95,
+  "dist": 5.6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "caster_reposo.png",
+  "kb": 838
+ },
+ {
+  "ok": true,
+  "kind": "commander",
+  "state": "ataque",
+  "scale": 1.12,
+  "dist": 6.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "commander_ataque.png",
+  "kb": 867
+ },
+ {
+  "ok": true,
+  "kind": "commander",
+  "state": "aturdido",
+  "scale": 1.12,
+  "dist": 6.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "commander_aturdido.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "commander",
+  "state": "caminar",
+  "scale": 1.12,
+  "dist": 6.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "commander_caminar.png",
+  "kb": 835
+ },
+ {
+  "ok": true,
+  "kind": "commander",
+  "state": "impacto",
+  "scale": 1.12,
+  "dist": 6.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "commander_impacto.png",
+  "kb": 839
+ },
+ {
+  "ok": true,
+  "kind": "commander",
+  "state": "muerte",
+  "scale": 1.12,
+  "dist": 6.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "commander_muerte.png",
+  "kb": 845
+ },
+ {
+  "ok": true,
+  "kind": "commander",
+  "state": "reposo",
+  "scale": 1.12,
+  "dist": 6.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "commander_reposo.png",
+  "kb": 853
+ },
+ {
+  "ok": true,
+  "kind": "condenser",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.9,
+  "file": "condenser_ataque.png",
+  "kb": 824
+ },
+ {
+  "ok": true,
+  "kind": "condenser",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "condenser_aturdido.png",
+  "kb": 841
+ },
+ {
+  "ok": true,
+  "kind": "condenser",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "condenser_caminar.png",
+  "kb": 822
+ },
+ {
+  "ok": true,
+  "kind": "condenser",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "condenser_impacto.png",
+  "kb": 836
+ },
+ {
+  "ok": true,
+  "kind": "condenser",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.7,
+  "file": "condenser_muerte.png",
+  "kb": 835
+ },
+ {
+  "ok": true,
+  "kind": "condenser",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "condenser_reposo.png",
+  "kb": 842
+ },
+ {
+  "ok": true,
+  "kind": "core",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.1,
+  "file": "core_ataque.png",
+  "kb": 621
+ },
+ {
+  "ok": true,
+  "kind": "core",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "core_aturdido.png",
+  "kb": 694
+ },
+ {
+  "ok": true,
+  "kind": "core",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "core_caminar.png",
+  "kb": 718
+ },
+ {
+  "ok": true,
+  "kind": "core",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.7,
+  "file": "core_impacto.png",
+  "kb": 652
+ },
+ {
+  "ok": true,
+  "kind": "core",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "core_muerte.png",
+  "kb": 728
+ },
+ {
+  "ok": true,
+  "kind": "core",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.7,
+  "file": "core_reposo.png",
+  "kb": 660
+ },
+ {
+  "ok": true,
+  "kind": "coremod",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.5,
+  "file": "coremod_ataque.png",
+  "kb": 629
+ },
+ {
+  "ok": true,
+  "kind": "coremod",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.6,
+  "file": "coremod_aturdido.png",
+  "kb": 755
+ },
+ {
+  "ok": true,
+  "kind": "coremod",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.6,
+  "file": "coremod_caminar.png",
+  "kb": 757
+ },
+ {
+  "ok": true,
+  "kind": "coremod",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.6,
+  "file": "coremod_impacto.png",
+  "kb": 751
+ },
+ {
+  "ok": true,
+  "kind": "coremod",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.7,
+  "file": "coremod_muerte.png",
+  "kb": 804
+ },
+ {
+  "ok": true,
+  "kind": "coremod",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.6,
+  "file": "coremod_reposo.png",
+  "kb": 743
+ },
+ {
+  "ok": true,
+  "kind": "drone",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "drone_ataque.png",
+  "kb": 682
+ },
+ {
+  "ok": true,
+  "kind": "drone",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 5.4,
+  "file": "drone_aturdido.png",
+  "kb": 650
+ },
+ {
+  "ok": true,
+  "kind": "drone",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 4.5,
+  "file": "drone_caminar.png",
+  "kb": 692
+ },
+ {
+  "ok": true,
+  "kind": "drone",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "drone_impacto.png",
+  "kb": 689
+ },
+ {
+  "ok": true,
+  "kind": "drone",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 5,
+  "file": "drone_muerte.png",
+  "kb": 738
+ },
+ {
+  "ok": true,
+  "kind": "drone",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "drone_reposo.png",
+  "kb": 699
+ },
+ {
+  "ok": true,
+  "kind": "elite",
+  "state": "ataque",
+  "scale": 1.08,
+  "dist": 6.1,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "elite_ataque.png",
+  "kb": 867
+ },
+ {
+  "ok": true,
+  "kind": "elite",
+  "state": "aturdido",
+  "scale": 1.08,
+  "dist": 6.1,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "elite_aturdido.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "elite",
+  "state": "caminar",
+  "scale": 1.08,
+  "dist": 6.1,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "elite_caminar.png",
+  "kb": 824
+ },
+ {
+  "ok": true,
+  "kind": "elite",
+  "state": "impacto",
+  "scale": 1.08,
+  "dist": 6.1,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "elite_impacto.png",
+  "kb": 839
+ },
+ {
+  "ok": true,
+  "kind": "elite",
+  "state": "muerte",
+  "scale": 1.08,
+  "dist": 6.1,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.5,
+  "file": "elite_muerte.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "elite",
+  "state": "reposo",
+  "scale": 1.08,
+  "dist": 6.1,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.9,
+  "file": "elite_reposo.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "glitch",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "glitch_ataque.png",
+  "kb": 842
+ },
+ {
+  "ok": true,
+  "kind": "glitch",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "glitch_aturdido.png",
+  "kb": 843
+ },
+ {
+  "ok": true,
+  "kind": "glitch",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "glitch_caminar.png",
+  "kb": 831
+ },
+ {
+  "ok": true,
+  "kind": "glitch",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "glitch_impacto.png",
+  "kb": 842
+ },
+ {
+  "ok": true,
+  "kind": "glitch",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "glitch_muerte.png",
+  "kb": 843
+ },
+ {
+  "ok": true,
+  "kind": "glitch",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "glitch_reposo.png",
+  "kb": 842
+ },
+ {
+  "ok": true,
+  "kind": "guardian",
+  "state": "ataque",
+  "scale": 1.25,
+  "dist": 6.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "guardian_ataque.png",
+  "kb": 425
+ },
+ {
+  "ok": true,
+  "kind": "guardian",
+  "state": "aturdido",
+  "scale": 1.25,
+  "dist": 6.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.7,
+  "file": "guardian_aturdido.png",
+  "kb": 819
+ },
+ {
+  "ok": true,
+  "kind": "guardian",
+  "state": "caminar",
+  "scale": 1.25,
+  "dist": 6.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.7,
+  "file": "guardian_caminar.png",
+  "kb": 810
+ },
+ {
+  "ok": true,
+  "kind": "guardian",
+  "state": "impacto",
+  "scale": 1.25,
+  "dist": 6.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.7,
+  "file": "guardian_impacto.png",
+  "kb": 818
+ },
+ {
+  "ok": true,
+  "kind": "guardian",
+  "state": "muerte",
+  "scale": 1.25,
+  "dist": 6.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.7,
+  "file": "guardian_muerte.png",
+  "kb": 815
+ },
+ {
+  "ok": true,
+  "kind": "guardian",
+  "state": "reposo",
+  "scale": 1.25,
+  "dist": 6.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "guardian_reposo.png",
+  "kb": 818
+ },
+ {
+  "ok": true,
+  "kind": "gunner",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "gunner_ataque.png",
+  "kb": 869
+ },
+ {
+  "ok": true,
+  "kind": "gunner",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "gunner_aturdido.png",
+  "kb": 830
+ },
+ {
+  "ok": true,
+  "kind": "gunner",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "gunner_caminar.png",
+  "kb": 841
+ },
+ {
+  "ok": true,
+  "kind": "gunner",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "gunner_impacto.png",
+  "kb": 830
+ },
+ {
+  "ok": true,
+  "kind": "gunner",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "gunner_muerte.png",
+  "kb": 832
+ },
+ {
+  "ok": true,
+  "kind": "gunner",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "gunner_reposo.png",
+  "kb": 828
+ },
+ {
+  "ok": true,
+  "kind": "gunroller",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.1,
+  "file": "gunroller_ataque.png",
+  "kb": 815
+ },
+ {
+  "ok": true,
+  "kind": "gunroller",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.9,
+  "file": "gunroller_aturdido.png",
+  "kb": 816
+ },
+ {
+  "ok": true,
+  "kind": "gunroller",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "gunroller_caminar.png",
+  "kb": 824
+ },
+ {
+  "ok": true,
+  "kind": "gunroller",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.5,
+  "file": "gunroller_impacto.png",
+  "kb": 815
+ },
+ {
+  "ok": true,
+  "kind": "gunroller",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "gunroller_muerte.png",
+  "kb": 815
+ },
+ {
+  "ok": true,
+  "kind": "gunroller",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "gunroller_reposo.png",
+  "kb": 813
+ },
+ {
+  "ok": true,
+  "kind": "hound",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.7,
+  "file": "hound_ataque.png",
+  "kb": 839
+ },
+ {
+  "ok": true,
+  "kind": "hound",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "hound_aturdido.png",
+  "kb": 818
+ },
+ {
+  "ok": true,
+  "kind": "hound",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "hound_caminar.png",
+  "kb": 838
+ },
+ {
+  "ok": true,
+  "kind": "hound",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "hound_impacto.png",
+  "kb": 819
+ },
+ {
+  "ok": true,
+  "kind": "hound",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.7,
+  "file": "hound_muerte.png",
+  "kb": 821
+ },
+ {
+  "ok": true,
+  "kind": "hound",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "hound_reposo.png",
+  "kb": 817
+ },
+ {
+  "ok": true,
+  "kind": "large",
+  "state": "ataque",
+  "scale": 1.4,
+  "dist": 7.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "large_ataque.png",
+  "kb": 843
+ },
+ {
+  "ok": true,
+  "kind": "large",
+  "state": "aturdido",
+  "scale": 1.4,
+  "dist": 7.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "large_aturdido.png",
+  "kb": 800
+ },
+ {
+  "ok": true,
+  "kind": "large",
+  "state": "caminar",
+  "scale": 1.4,
+  "dist": 7.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "large_caminar.png",
+  "kb": 794
+ },
+ {
+  "ok": true,
+  "kind": "large",
+  "state": "impacto",
+  "scale": 1.4,
+  "dist": 7.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "large_impacto.png",
+  "kb": 799
+ },
+ {
+  "ok": true,
+  "kind": "large",
+  "state": "muerte",
+  "scale": 1.4,
+  "dist": 7.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "large_muerte.png",
+  "kb": 801
+ },
+ {
+  "ok": true,
+  "kind": "large",
+  "state": "reposo",
+  "scale": 1.4,
+  "dist": 7.2,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.9,
+  "file": "large_reposo.png",
+  "kb": 797
+ },
+ {
+  "ok": true,
+  "kind": "mech",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "mech_ataque.png",
+  "kb": 761
+ },
+ {
+  "ok": true,
+  "kind": "mech",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.8,
+  "file": "mech_aturdido.png",
+  "kb": 762
+ },
+ {
+  "ok": true,
+  "kind": "mech",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "mech_caminar.png",
+  "kb": 767
+ },
+ {
+  "ok": true,
+  "kind": "mech",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.1,
+  "file": "mech_impacto.png",
+  "kb": 762
+ },
+ {
+  "ok": true,
+  "kind": "mech",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "mech_muerte.png",
+  "kb": 759
+ },
+ {
+  "ok": true,
+  "kind": "mech",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "mech_reposo.png",
+  "kb": 760
+ },
+ {
+  "ok": true,
+  "kind": "medic",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "medic_ataque.png",
+  "kb": 842
+ },
+ {
+  "ok": true,
+  "kind": "medic",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "medic_aturdido.png",
+  "kb": 841
+ },
+ {
+  "ok": true,
+  "kind": "medic",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "medic_caminar.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "medic",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "medic_impacto.png",
+  "kb": 839
+ },
+ {
+  "ok": true,
+  "kind": "medic",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "medic_muerte.png",
+  "kb": 841
+ },
+ {
+  "ok": true,
+  "kind": "medic",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "medic_reposo.png",
+  "kb": 838
+ },
+ {
+  "ok": true,
+  "kind": "mirror",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "mirror_ataque.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "mirror",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "mirror_aturdido.png",
+  "kb": 843
+ },
+ {
+  "ok": true,
+  "kind": "mirror",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "mirror_caminar.png",
+  "kb": 823
+ },
+ {
+  "ok": true,
+  "kind": "mirror",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "mirror_impacto.png",
+  "kb": 840
+ },
+ {
+  "ok": true,
+  "kind": "mirror",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "mirror_muerte.png",
+  "kb": 837
+ },
+ {
+  "ok": true,
+  "kind": "mirror",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.7,
+  "file": "mirror_reposo.png",
+  "kb": 836
+ },
+ {
+  "ok": true,
+  "kind": "nodule",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "nodule_ataque.png",
+  "kb": 821
+ },
+ {
+  "ok": true,
+  "kind": "nodule",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.7,
+  "file": "nodule_aturdido.png",
+  "kb": 795
+ },
+ {
+  "ok": true,
+  "kind": "nodule",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "nodule_caminar.png",
+  "kb": 812
+ },
+ {
+  "ok": true,
+  "kind": "nodule",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "nodule_impacto.png",
+  "kb": 803
+ },
+ {
+  "ok": true,
+  "kind": "nodule",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "nodule_muerte.png",
+  "kb": 818
+ },
+ {
+  "ok": true,
+  "kind": "nodule",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "nodule_reposo.png",
+  "kb": 802
+ },
+ {
+  "ok": true,
+  "kind": "overcharge",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "overcharge_ataque.png",
+  "kb": 480
+ },
+ {
+  "ok": true,
+  "kind": "overcharge",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "overcharge_aturdido.png",
+  "kb": 720
+ },
+ {
+  "ok": true,
+  "kind": "overcharge",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "overcharge_caminar.png",
+  "kb": 749
+ },
+ {
+  "ok": true,
+  "kind": "overcharge",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "overcharge_impacto.png",
+  "kb": 727
+ },
+ {
+  "ok": true,
+  "kind": "overcharge",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "overcharge_muerte.png",
+  "kb": 777
+ },
+ {
+  "ok": true,
+  "kind": "overcharge",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "overcharge_reposo.png",
+  "kb": 724
+ },
+ {
+  "ok": true,
+  "kind": "polymorph",
+  "state": "ataque",
+  "scale": 1.05,
+  "dist": 6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "polymorph_ataque.png",
+  "kb": 857
+ },
+ {
+  "ok": true,
+  "kind": "polymorph",
+  "state": "aturdido",
+  "scale": 1.05,
+  "dist": 6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "polymorph_aturdido.png",
+  "kb": 834
+ },
+ {
+  "ok": true,
+  "kind": "polymorph",
+  "state": "caminar",
+  "scale": 1.05,
+  "dist": 6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "polymorph_caminar.png",
+  "kb": 832
+ },
+ {
+  "ok": true,
+  "kind": "polymorph",
+  "state": "impacto",
+  "scale": 1.05,
+  "dist": 6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "polymorph_impacto.png",
+  "kb": 831
+ },
+ {
+  "ok": true,
+  "kind": "polymorph",
+  "state": "muerte",
+  "scale": 1.05,
+  "dist": 6,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "polymorph_muerte.png",
+  "kb": 835
+ },
+ {
+  "ok": true,
+  "kind": "polymorph",
+  "state": "reposo",
+  "scale": 1.05,
+  "dist": 6,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "polymorph_reposo.png",
+  "kb": 839
+ },
+ {
+  "ok": true,
+  "kind": "pylon",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [
+   "ataque forzado: la IA no disparo en 300 pasos"
+  ],
+  "secs": 2.4,
+  "file": "pylon_ataque.png",
+  "kb": 834
+ },
+ {
+  "ok": true,
+  "kind": "pylon",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "pylon_aturdido.png",
+  "kb": 832
+ },
+ {
+  "ok": true,
+  "kind": "pylon",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [
+   "sin desplazamiento (speedNow bajo: quieto por diseno)"
+  ],
+  "secs": 3.3,
+  "file": "pylon_caminar.png",
+  "kb": 820
+ },
+ {
+  "ok": true,
+  "kind": "pylon",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.5,
+  "file": "pylon_impacto.png",
+  "kb": 833
+ },
+ {
+  "ok": true,
+  "kind": "pylon",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.3,
+  "file": "pylon_muerte.png",
+  "kb": 833
+ },
+ {
+  "ok": true,
+  "kind": "pylon",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.1,
+  "file": "pylon_reposo.png",
+  "kb": 835
+ },
+ {
+  "ok": true,
+  "kind": "repairer",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.5,
+  "file": "repairer_ataque.png",
+  "kb": 738
+ },
+ {
+  "ok": true,
+  "kind": "repairer",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.7,
+  "file": "repairer_aturdido.png",
+  "kb": 749
+ },
+ {
+  "ok": true,
+  "kind": "repairer",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [
+   "sin desplazamiento (speedNow bajo: quieto por diseno)"
+  ],
+  "secs": 3.3,
+  "file": "repairer_caminar.png",
+  "kb": 759
+ },
+ {
+  "ok": true,
+  "kind": "repairer",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "repairer_impacto.png",
+  "kb": 730
+ },
+ {
+  "ok": true,
+  "kind": "repairer",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "repairer_muerte.png",
+  "kb": 785
+ },
+ {
+  "ok": true,
+  "kind": "repairer",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "repairer_reposo.png",
+  "kb": 751
+ },
+ {
+  "ok": true,
+  "kind": "roller",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [
+   "ataque forzado: la IA no disparo en 300 pasos"
+  ],
+  "secs": 6.6,
+  "file": "roller_ataque.png",
+  "kb": 618
+ },
+ {
+  "ok": true,
+  "kind": "roller",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7,
+  "file": "roller_aturdido.png",
+  "kb": 793
+ },
+ {
+  "ok": true,
+  "kind": "roller",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.4,
+  "file": "roller_caminar.png",
+  "kb": 812
+ },
+ {
+  "ok": true,
+  "kind": "roller",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.2,
+  "file": "roller_impacto.png",
+  "kb": 796
+ },
+ {
+  "ok": true,
+  "kind": "roller",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 8.1,
+  "file": "roller_muerte.png",
+  "kb": 795
+ },
+ {
+  "ok": true,
+  "kind": "roller",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 6.9,
+  "file": "roller_reposo.png",
+  "kb": 795
+ },
+ {
+  "ok": true,
+  "kind": "sentinel",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "sentinel_ataque.png",
+  "kb": 822
+ },
+ {
+  "ok": true,
+  "kind": "sentinel",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.8,
+  "file": "sentinel_aturdido.png",
+  "kb": 808
+ },
+ {
+  "ok": true,
+  "kind": "sentinel",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "sentinel_caminar.png",
+  "kb": 822
+ },
+ {
+  "ok": true,
+  "kind": "sentinel",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 1.9,
+  "file": "sentinel_impacto.png",
+  "kb": 819
+ },
+ {
+  "ok": true,
+  "kind": "sentinel",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "sentinel_muerte.png",
+  "kb": 850
+ },
+ {
+  "ok": true,
+  "kind": "sentinel",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.5,
+  "file": "sentinel_reposo.png",
+  "kb": 809
+ },
+ {
+  "ok": true,
+  "kind": "small",
+  "state": "ataque",
+  "scale": 0.72,
+  "dist": 4.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.9,
+  "file": "small_ataque.png",
+  "kb": 709
+ },
+ {
+  "ok": true,
+  "kind": "small",
+  "state": "aturdido",
+  "scale": 0.72,
+  "dist": 4.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 4,
+  "file": "small_aturdido.png",
+  "kb": 817
+ },
+ {
+  "ok": true,
+  "kind": "small",
+  "state": "caminar",
+  "scale": 0.72,
+  "dist": 4.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.2,
+  "file": "small_caminar.png",
+  "kb": 826
+ },
+ {
+  "ok": true,
+  "kind": "small",
+  "state": "impacto",
+  "scale": 0.72,
+  "dist": 4.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.1,
+  "file": "small_impacto.png",
+  "kb": 814
+ },
+ {
+  "ok": true,
+  "kind": "small",
+  "state": "muerte",
+  "scale": 0.72,
+  "dist": 4.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.2,
+  "file": "small_muerte.png",
+  "kb": 823
+ },
+ {
+  "ok": true,
+  "kind": "small",
+  "state": "reposo",
+  "scale": 0.72,
+  "dist": 4.8,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 6.8,
+  "file": "small_reposo.png",
+  "kb": 816
+ },
+ {
+  "ok": true,
+  "kind": "sniper",
+  "state": "ataque",
+  "scale": 0.97,
+  "dist": 5.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.9,
+  "file": "sniper_ataque.png",
+  "kb": 852
+ },
+ {
+  "ok": true,
+  "kind": "sniper",
+  "state": "aturdido",
+  "scale": 0.97,
+  "dist": 5.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "sniper_aturdido.png",
+  "kb": 834
+ },
+ {
+  "ok": true,
+  "kind": "sniper",
+  "state": "caminar",
+  "scale": 0.97,
+  "dist": 5.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.9,
+  "file": "sniper_caminar.png",
+  "kb": 801
+ },
+ {
+  "ok": true,
+  "kind": "sniper",
+  "state": "impacto",
+  "scale": 0.97,
+  "dist": 5.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.6,
+  "file": "sniper_impacto.png",
+  "kb": 832
+ },
+ {
+  "ok": true,
+  "kind": "sniper",
+  "state": "muerte",
+  "scale": 0.97,
+  "dist": 5.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.2,
+  "file": "sniper_muerte.png",
+  "kb": 834
+ },
+ {
+  "ok": true,
+  "kind": "sniper",
+  "state": "reposo",
+  "scale": 0.97,
+  "dist": 5.7,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "sniper_reposo.png",
+  "kb": 833
+ },
+ {
+  "ok": true,
+  "kind": "spider",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 6,
+  "file": "spider_ataque.png",
+  "kb": 664
+ },
+ {
+  "ok": true,
+  "kind": "spider",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 9.2,
+  "file": "spider_aturdido.png",
+  "kb": 841
+ },
+ {
+  "ok": true,
+  "kind": "spider",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 8.9,
+  "file": "spider_caminar.png",
+  "kb": 831
+ },
+ {
+  "ok": true,
+  "kind": "spider",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.3,
+  "file": "spider_impacto.png",
+  "kb": 836
+ },
+ {
+  "ok": true,
+  "kind": "spider",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 6.5,
+  "file": "spider_muerte.png",
+  "kb": 830
+ },
+ {
+  "ok": true,
+  "kind": "spider",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 9.2,
+  "file": "spider_reposo.png",
+  "kb": 823
+ },
+ {
+  "ok": true,
+  "kind": "sturdy",
+  "state": "ataque",
+  "scale": 1.04,
+  "dist": 5.9,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.9,
+  "file": "sturdy_ataque.png",
+  "kb": 869
+ },
+ {
+  "ok": true,
+  "kind": "sturdy",
+  "state": "aturdido",
+  "scale": 1.04,
+  "dist": 5.9,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.8,
+  "file": "sturdy_aturdido.png",
+  "kb": 843
+ },
+ {
+  "ok": true,
+  "kind": "sturdy",
+  "state": "caminar",
+  "scale": 1.04,
+  "dist": 5.9,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "sturdy_caminar.png",
+  "kb": 827
+ },
+ {
+  "ok": true,
+  "kind": "sturdy",
+  "state": "impacto",
+  "scale": 1.04,
+  "dist": 5.9,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.2,
+  "file": "sturdy_impacto.png",
+  "kb": 843
+ },
+ {
+  "ok": true,
+  "kind": "sturdy",
+  "state": "muerte",
+  "scale": 1.04,
+  "dist": 5.9,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "sturdy_muerte.png",
+  "kb": 844
+ },
+ {
+  "ok": true,
+  "kind": "sturdy",
+  "state": "reposo",
+  "scale": 1.04,
+  "dist": 5.9,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "sturdy_reposo.png",
+  "kb": 838
+ },
+ {
+  "ok": true,
+  "kind": "swarmling",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "swarmling_ataque.png",
+  "kb": 617
+ },
+ {
+  "ok": true,
+  "kind": "swarmling",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.3,
+  "file": "swarmling_aturdido.png",
+  "kb": 805
+ },
+ {
+  "ok": true,
+  "kind": "swarmling",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.6,
+  "file": "swarmling_caminar.png",
+  "kb": 810
+ },
+ {
+  "ok": true,
+  "kind": "swarmling",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "swarmling_impacto.png",
+  "kb": 802
+ },
+ {
+  "ok": true,
+  "kind": "swarmling",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "swarmling_muerte.png",
+  "kb": 804
+ },
+ {
+  "ok": true,
+  "kind": "swarmling",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": true,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.5,
+  "file": "swarmling_reposo.png",
+  "kb": 804
+ },
+ {
+  "ok": true,
+  "kind": "turret",
+  "state": "ataque",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.3,
+  "file": "turret_ataque.png",
+  "kb": 837
+ },
+ {
+  "ok": true,
+  "kind": "turret",
+  "state": "aturdido",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.4,
+  "file": "turret_aturdido.png",
+  "kb": 837
+ },
+ {
+  "ok": true,
+  "kind": "turret",
+  "state": "caminar",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [
+   "sin desplazamiento (speedNow bajo: quieto por diseno)"
+  ],
+  "secs": 7,
+  "file": "turret_caminar.png",
+  "kb": 822
+ },
+ {
+  "ok": true,
+  "kind": "turret",
+  "state": "impacto",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 6.9,
+  "file": "turret_impacto.png",
+  "kb": 837
+ },
+ {
+  "ok": true,
+  "kind": "turret",
+  "state": "muerte",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": false,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 4.6,
+  "file": "turret_muerte.png",
+  "kb": 837
+ },
+ {
+  "ok": true,
+  "kind": "turret",
+  "state": "reposo",
+  "scale": 1,
+  "dist": 5.8,
+  "glb": false,
+  "humanoid": false,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 7.5,
+  "file": "turret_reposo.png",
+  "kb": 838
+ },
+ {
+  "ok": true,
+  "kind": "warden",
+  "state": "ataque",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [
+   "ataque forzado: la IA no disparo en 300 pasos"
+  ],
+  "secs": 3.2,
+  "file": "warden_ataque.png",
+  "kb": 692
+ },
+ {
+  "ok": true,
+  "kind": "warden",
+  "state": "aturdido",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2,
+  "file": "warden_aturdido.png",
+  "kb": 757
+ },
+ {
+  "ok": true,
+  "kind": "warden",
+  "state": "caminar",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3,
+  "file": "warden_caminar.png",
+  "kb": 777
+ },
+ {
+  "ok": true,
+  "kind": "warden",
+  "state": "impacto",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 3.4,
+  "file": "warden_impacto.png",
+  "kb": 757
+ },
+ {
+  "ok": true,
+  "kind": "warden",
+  "state": "muerte",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": false,
+  "gone": false,
+  "ragdolled": true,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.4,
+  "file": "warden_muerte.png",
+  "kb": 756
+ },
+ {
+  "ok": true,
+  "kind": "warden",
+  "state": "reposo",
+  "scale": 2,
+  "dist": 9.4,
+  "glb": true,
+  "humanoid": true,
+  "alive": true,
+  "gone": false,
+  "ragdolled": false,
+  "proj": {
+   "x": 0,
+   "y": 0
+  },
+  "notes": [],
+  "secs": 2.5,
+  "file": "warden_reposo.png",
+  "kb": 771
+ }
+]

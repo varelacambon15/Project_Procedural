@@ -9,3 +9,4 @@ release/
 # Voces (Kokoro): entorno y modelo locales
 tools/voces/.venv/
 tools/voces/modelo/
+capturas/enemigos/*.png
