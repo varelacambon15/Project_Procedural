@@ -247,7 +247,13 @@ let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
     else if (e.key === "F10") { e.preventDefault(); void downloadSession(); }
     else if (e.key === "F9" && !session.noteOpen) { e.preventDefault(); session.noteOpen = true; box.hidden = false; input.focus(); }
   });
-  window.addEventListener("error", (e) => session.error(`${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`));
+  // Errores de JavaScript y de carga de recursos (window.onerror equivalente: se usa addEventListener para tener también
+  // los recursos que no cargan, con su etiqueta).
+  window.addEventListener("error", (ev) => {
+    const e = ev as Event;
+    if (e instanceof ErrorEvent) session.error(`error: ${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`);
+    else { const el = e.target as HTMLElement | null; session.error(`recurso no cargado: ${el?.tagName ?? "?"} ${(el as HTMLImageElement | HTMLScriptElement | null)?.src ?? ""}`.trim()); }
+  });
   window.addEventListener("unhandledrejection", (e) => session.error(`promesa rechazada: ${String(e.reason).slice(0, 160)}`));
   // Pérdida del contexto WebGL (driver reiniciado, GPU sin memoria): al registro, para saber por qué se quedó la
   // pantalla congelada sin error de JavaScript (notas-bugs, punto del cuelgue). Preventdefault deja que se restaure.
