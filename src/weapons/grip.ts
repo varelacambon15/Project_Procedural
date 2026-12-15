@@ -19,6 +19,8 @@ export interface SupportSection {
 }
 export interface SupportSegment {
   start: SupportVec; end: SupportVec; boreY: number; samples: SupportSection[];
+  /** Tabla densa opcional (las cinco `samples` se conservan para el contrato pǧblico); si estǭ, se interpola con ella. */
+  fine?: SupportSection[];
 }
 
 /** Posición de apoyo sobre el segmento: una sola tabla por clase, válida también para modelos aún no creados. */
@@ -39,7 +41,7 @@ export function supportParameter(type: WeaponType | string | undefined, support:
 /** Interpola posición y sección en cualquier `t`; no extrapola fuera del guardamanos. */
 export function sampleSupportSegment(segment: SupportSegment, t: number): { at: SupportVec; section: SupportSection } {
   const u = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
-  const s = segment.samples;
+  const s = segment.fine && segment.fine.length >= 2 ? segment.fine : segment.samples;
   let i = 0; while (i + 1 < s.length - 1 && s[i + 1].t < u) i++;
   const a = s[i], b = s[Math.min(i + 1, s.length - 1)];
   const f = a === b ? 0 : Math.min(1, Math.max(0, (u - a.t) / (b.t - a.t || 1)));
@@ -118,9 +120,8 @@ export function gripOptions(spec: Pick<WeaponSpec, "type" | "layout" | "tweaks" 
   // Con agarre vertical, la mano de apoyo va siempre en él
   if (t.vgrip) return [P("vgrip", "vgrip", "vgrip", stance)];
   const out: GripProfile[] = [];
+  // Con guardamanos (o compacta con cargador delante), la mano de apoyo va delante; nunca al cargador.
   out.push(P("front", "front", "front", stance));
-  // Subfusiles: a veces agarrados por el cargador (sin tambor)
-  if (spec.type === "smg" && !spec.tweaks?.drum && !t.vgrip) out.push(P("mag", "mag", "mag", stance));
   return dedupe(out);
 }
 const dedupe = (l: GripProfile[]) => l.filter((g, i) => l.findIndex((h) => h.variant === g.variant) === i);
