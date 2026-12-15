@@ -4,8 +4,10 @@
 // Uso (vida): node tools/capture/hud15.mjs vida <v1|v2> <normal|media|baja|trauma> [puerto] [ancho] [alto]
 // Uso (mira): node tools/capture/hud15.mjs xh [puerto] [ancho] [alto]  ← recorre tipos reales de arma
 // Uso (granadas): node tools/capture/hud15.mjs nade <3|0> [puerto] [ancho] [alto]  ← cuenta real de la bolsa
+// Uso (fotogramas): node tools/capture/hud15.mjs full [puerto] [ancho] [alto]  ← pantalla completa + contraste hp
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 const req = createRequire("C:/Users/varel/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.js");
 const { chromium } = req("playwright");
 const TAG = process.argv[2] ?? "antes";
@@ -17,6 +19,7 @@ const HP_VARIANT = HPM ? process.argv[3] : "v1";
 const HP_STATE = HPM ? (process.argv[4] ?? "normal") : "normal";
 const NADE = TAG === "nade";
 const NADE_N = NADE ? (process.argv[3] ?? "3") : "3";
+const FULL = TAG === "full";
 /* Glifos reales de los módulos (se leen del fuente: si falta uno en el navegador, la captura lo dice). */
 const SP_GLYPH_CHARS = SP ? [...new Set([...(((await readFile("src/game/supers.ts", "utf8")).match(/export const SUPER_GLYPH[^=]+=\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/:\s*"([^"]+)"/g)).map((m) => m[1])])] : [];
 const PORT = SP || HPM ? +(process.argv[5] || 5312) : NADE ? +(process.argv[4] || 5312) : +(process.argv[3] || 5312);
@@ -82,7 +85,7 @@ const spPre = SP ? await p.evaluate(async ([variant, charge]) => {
   return { variantClass: el.className, keptClass: before, hasSuper: g.inv.hasSuper(g.inv.superId), charge: g.meter.charge, ready: g.meter.ready, casting: g.sfx.casting, activeLeft: g.sfx.activeLeft, activeTotal: g.sfx.activeTotal };
 }, [SP_VARIANT, SP_CHARGE]) : null;
 if (SP && SP_CHARGE === "use") await p.waitForTimeout(700); // que el anillo se vea ya en consumo, no al 100 %
-const shots = SP || HPM || TAG === "xh" || NADE ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
+const shots = SP || HPM || TAG === "xh" || NADE || FULL ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
 for (const [sel, name] of shots) await p.locator(sel).screenshot({ path: `${OUT}/${name}_${TAG}_${W}.png` }).catch(() => undefined);
 if (SP) {
   const band = Math.round(H * 0.4);
@@ -131,7 +134,90 @@ const nade = NADE ? await p.evaluate(([n]) => {
   const boxes = { nade: r(el), eqdock: r(eq), superhud: r(document.getElementById("superhud")), gadget: r(document.getElementById("gadgethud")), weaponhud: r(document.getElementById("weaponhud")), crhud: r(document.getElementById("crhud")) };
   return { n, charges: g.pouch.charges, max: g.inv.grenade?.charges ?? null, kind: g.inv.grenade?.kind ?? null, rarity: g.inv.grenade?.rarity ?? null, hidden: el.hidden, text: cnt?.textContent ?? null, color: getComputedStyle(el).color, countColor: cnt ? getComputedStyle(cnt).color : null, reserveColor: cnt?.querySelector("small") ? getComputedStyle(cnt.querySelector("small")).color : null, rcShown: !!rc, rcW: rc ? Math.round(rc.getBoundingClientRect().width) : null, boxes, overlaps: Object.fromEntries(["superhud", "gadget", "weaponhud", "crhud"].map((k) => [k, inter(boxes.nade, boxes[k])])) };
 }, [NADE_N]) : null;
-if (!SP && TAG !== "xh") await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
+/* --- MODO FOTOGRAMA (full): pantalla completa (1920×1080) con el nivel detrás y la misma arma y
+   cámara para todo el lote; los estados se fijan por la vía real (bolsa, medidor, php). La sonda de
+   contraste compara la luminancia media de la línea de vida con su alrededor inmediato (bandas de
+   14 px, excluida la propia línea) sobre los píxeles del PNG. Salida: docs/capturas/hud/completos +
+   docs/capturas/hud/medidas/fotogramas-full.json. --- */
+let full = null;
+if (FULL) {
+  const FD = `${OUT}/completos`; await mkdir(FD, { recursive: true }); await mkdir(`${OUT}/medidas`, { recursive: true });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const probeRect = () => p.evaluate(() => {
+    const el = document.getElementById("phealth"), tr = el.querySelector(".ptrack.hp"), fi = tr.querySelector("i");
+    const a = tr.getBoundingClientRect(), b = fi.getBoundingClientRect();
+    return { x: b.left, y: a.top, h: a.height, cy: a.top + a.height / 2, w: b.width };
+  });
+  const contrast = async (file, q, v) => {
+    const data = (await readFile(file)).toString("base64");
+    return p.evaluate(async ([d, r, varv]) => {
+      const img = new Image(); img.src = "data:image/png;base64," + d; await img.decode();
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+      const lum = (x, y, w, h) => { const px = ctx.getImageData(Math.max(0, Math.round(x)), Math.max(0, Math.round(y)), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))).data; let s = 0, n = 0; for (let i = 0; i < px.length; i += 4) { s += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; n++; } return [s / n, n]; };
+      const line = varv === "v1" ? { x: r.x, y: r.cy - 1, w: r.w, h: 2 } : { x: r.x, y: r.y, w: Math.max(4, r.w - 9), h: r.h }; /* v2: fuera la punta biselada (no rellena) */
+      const [lL, lN] = lum(line.x, line.y, line.w, line.h);
+      const [uL, uN] = lum(line.x - 4, line.y - 14, line.w + 8, 14);
+      const [dL, dN] = lum(line.x - 4, line.y + line.h, line.w + 8, 14);
+      const aL = (uL * uN + dL * dN) / (uN + dN);
+      return { lineLum: Math.round(lL * 10) / 10, aroundLum: Math.round(aL * 10) / 10, delta: Math.round((lL - aL) * 10) / 10, lineW: Math.round(line.w), samples: Math.round(lN + uN + dN) };
+    }, [data, q, v]);
+  };
+  const g0 = await p.evaluate(async () => {
+    const g = window.__game;
+    if (!g.inv.grenades.some((x) => x.kind === "frag")) { const mod = await import("/src/game/grenades.ts"); g.inv.grenades.push(mod.makeGrenade(4242, "frag", "epica")); }
+    g.inv.grenadeActive = g.inv.grenades.findIndex((x) => x.kind === "frag");
+    g.inv.supersOwned = [...new Set([...(g.inv.supersOwned ?? []), "timestop"])]; g.inv.superId = "timestop";
+    if (!g.inv.gadget && typeof g.makeGadget === "function") { g.inv.gadgets.push(g.makeGadget(4242, "mine", "epica")); g.inv.gadgetActive = g.inv.gadgets.length - 1; }
+    g.inv.changed?.();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (g.inv.grenade) g.inv.grenade.recharge = 9999; /* recarga congelada: la cuenta no cambia durante el lote */
+    g.php.noRegen = true; g.php.shield = 40; g.php.shieldMax = 100;
+    return { grenade: g.inv.grenade?.kind ?? null, super: g.inv.superId, gadget: g.inv.gadget?.kind ?? null };
+  });
+  const shotsOut = [];
+  const shot = async (name) => { const f = `${FD}/${name}.png`; await p.screenshot({ path: f }); shotsOut.push(name); return f; };
+  /* granadas: 3 = bolsa plena (sin barra de recarga), 0 = agotada (recarga al 0 %) */
+  for (const n of [3, 0]) { await p.evaluate((v) => { window.__game.pouch.charges = v; }, n); await wait(300); await shot(`granadas-${n}`); }
+  /* munición: LMG 4242 lleno y luego ≤25 % (ámbar el contador entero a la vez); se rellena para el resto */
+  await shot("municion-normal");
+  await p.evaluate(() => { const g = window.__game; g.gun.item.ammo = Math.max(1, Math.round((g.gun.item.spec.stats.cargador || 30) * 0.12)); g.inv.changed?.(); }); await wait(400);
+  await shot("municion-baja");
+  await p.evaluate(() => { const g = window.__game; g.gun.item.ammo = g.gun.item.spec.stats.cargador; g.inv.changed?.(); }); await wait(400);
+  /* vida: las dos variantes al 100 % y al ~40 %, asentadas (traza sin volar) + contraste de píxeles */
+  const contrastes = {};
+  for (const v of ["v1", "v2"]) {
+    for (const pct of [100, 40]) {
+      await p.evaluate(([vv, pc]) => { const el = document.getElementById("phealth"); el.classList.remove("hp-v1", "hp-v2"); el.classList.add("hp-" + vv); const g = window.__game; g.php.value = Math.round(g.php.max * pc / 100); }, [v, pct]);
+      await wait(pct === 40 ? 1600 : 900); /* en v2 la traza (retardo 0,15 s + 0,55 s) debe quedar asentada */
+      const f = await shot(`hp-${v}-${pct}`);
+      contrastes[`hp-${v}-${pct}`] = await contrast(f, await probeRect(), v);
+    }
+  }
+  /* súper: 0/50/100 por variante; la carga se reajusta en cada foto (el pasivo suma ~0,4 %/s) */
+  const sup = [];
+  for (const v of ["v1", "v2"]) {
+    for (const ch of [0, 50, 100]) {
+      await p.evaluate(([vv, cc]) => { const el = document.getElementById("superhud"); el.classList.remove("sp-v1", "sp-v2"); el.classList.add("sp-" + vv); window.__game.meter.charge = cc / 100; }, [v, ch]);
+      await wait(350);
+      await shot(`sp-${v}-${ch}`);
+      sup.push(await p.evaluate(([vv, cc]) => { const el = document.getElementById("superhud"); const r = (x) => { if (!x) return null; const b = x.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; }; return { variant: vv, charge: cc, state: el.className, box: r(el), shown: el.querySelector(".sp-num")?.textContent?.trim() ?? null, realPct: Math.round(window.__game.meter.charge * 100) }; }, [v, ch]));
+    }
+  }
+  /* créditos: chip real tal cual llega el lote (sin gastar ni ganar) */
+  await shot("creditos");
+  /* mira: pistola y escopeta reales — único cambio de arma del lote porque el aro se decide por tipo */
+  const mira = [];
+  for (const [ty, name] of [["pistol", "mira-pistola"], ["shotgun", "mira-escopeta"]]) {
+    await p.evaluate(([type]) => { const g = window.__game; const spec = g.gen.generate(777, type, "epica"); const item = { uid: 993000 + type.length, spec, ammo: spec.stats.cargador }; g.inv.set({ area: "equip", index: 0 }, item); g.inv.active = 0; g.inv.changed(); g.gun.equip(item, true); }, [ty]);
+    await wait(900);
+    await shot(name);
+    mira.push(await p.evaluate(() => { const el = document.getElementById("crosshair"), q = (s) => el.querySelector(s); return { type: el.dataset.type, ring: getComputedStyle(q(".ring")).display, dot: getComputedStyle(q(".dot")).display, tk: getComputedStyle(q(".tk")).display }; }));
+  }
+  writeFileSync(`${OUT}/medidas/fotogramas-full.json`, JSON.stringify({ size: [W, H], base: g0, shots: shotsOut, contrast: contrastes, super: sup, mira, errs: errs.slice(0, 6) }, null, 1));
+  full = { shots: shotsOut.length, contrast: contrastes, superOk: sup.every((s) => s.realPct === s.charge), miraRing: mira.map((m) => `${m.type}:${m.ring}`), errs: errs.slice(0, 6) };
+}
+if (!SP && TAG !== "xh" && !FULL) await p.screenshot({ path: `${OUT}/pantalla_${TAG}_${W}.png` });
 /* --- Sonda del súper: carga real vs. trazado, geometría, colores, parpadeos y solapes --- */
 const sp = SP ? await p.evaluate(async ({ variant, charge, glyphChars }) => {
   const g = window.__game, el = document.getElementById("superhud");
@@ -225,7 +311,7 @@ if (XH) {
 // de animación (nunca en bucle), con el icono y el número del mismo color. Se mide dos veces: con el
 // ajuste «reducir parpadeo» (por defecto ON, debe suprimir la animación) y con los destellos activados
 // (debe existir crgain 0.36s de 1 ciclo), para no dejar CSS muerto.
-const crGain = !SP && TAG !== "xh" && !NADE ? await p.evaluate(async () => {
+const crGain = !SP && TAG !== "xh" && !NADE && !FULL ? await p.evaluate(async () => {
   const g = window.__game, box = document.getElementById("crhud"), num = document.getElementById("crnum"), coin = document.querySelector("#crhud .crcoin");
   const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const pulse = async () => {
@@ -265,5 +351,5 @@ const meta = await p.evaluate(() => {
     ammo: { text: ammoEl?.textContent ?? null, low: ammoEl?.classList.contains("low") ?? null, markup: ammoEl?.innerHTML.slice(0, 60) ?? null, digits: glyphs.length, firstDigit: glyph(glyphs[0]), lastDigit: glyph(glyphs[glyphs.length - 1]), reserve: resDigit, counter: cs(ammoEl, "color"), bg: cs(ammoEl, "backgroundColor") },
     hpnum: { text: hp?.textContent ?? null, color: cs(hp, "color"), shadow: cs(hp, "textShadow"), bg: cs(hp, "backgroundColor") } };
 });
-console.log(JSON.stringify({ tag: TAG, ...(SP ? { variant: SP_VARIANT, charge: SP_CHARGE, spPre, sp } : {}), ...(HPM ? { variant: HP_VARIANT, state: HP_STATE, hp } : {}), ...(XH ? { xh: XH } : {}), ...(NADE ? { nadeN: NADE_N, nade } : {}), size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
+console.log(JSON.stringify({ tag: TAG, ...(SP ? { variant: SP_VARIANT, charge: SP_CHARGE, spPre, sp } : {}), ...(HPM ? { variant: HP_VARIANT, state: HP_STATE, hp } : {}), ...(XH ? { xh: XH } : {}), ...(NADE ? { nadeN: NADE_N, nade } : {}), ...(FULL ? { full } : {}), size: [W, H], meta, crGain, errs: errs.slice(0, 6) }));
 await b.close();
