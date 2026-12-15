@@ -42,7 +42,13 @@ export interface RaidHooks {
   /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
   /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
+  /** Aspecto de la etapa (tema actual o null al salir): main ajusta exposición y bloom para que no deslumbre. */
+  onLook?(theme: string | null): void;
 }
+/** Temas con suelo/emisivos que se quemaban en blanco (notas): se atenúan reflejos y emisivos, y bajan bloom/exposición. */
+const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
+/** Temas que seguían apagados: se les levanta la lectura del mapa con un emisivo suave sobre la propia textura. */
+const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -236,6 +242,7 @@ export class Raid {
     this.tickers = []; this.animT = 0;
     stopAmbience();
     if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
+    this.hooks.onLook?.(null);
     this.hooks.mobs.stop();
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
@@ -817,6 +824,36 @@ export class Raid {
           box(2.2, 0.25, 2.2, x, 0.12, z, accentMat, false); box(2.2, 0.25, 2.2, x, H - 0.12, z, accentMat, false);
         }
       }
+      // Transiciones y rincones (encargo «suelo rico»): umbral metálico en cada puerta, zócalo oscuro al pie de las
+      // paredes y manchas de suciedad en las cuatro esquinas, para que el suelo no acabe plano contra el muro.
+      const grimeTex = (() => {
+        const c = document.createElement("canvas"); c.width = c.height = 64; const gg = c.getContext("2d")!;
+        const q = gg.createRadialGradient(32, 32, 2, 32, 32, 32);
+        if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, "rgba(8,10,12,0.72)"); q.addColorStop(0.55, "rgba(8,10,12,0.32)"); q.addColorStop(1, "rgba(8,10,12,0)"); gg.fillStyle = q; }
+        else gg.fillStyle = "rgba(8,10,12,0.4)";
+        gg.fillRect(0, 0, 64, 64);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+      const grimeMat = new THREE.MeshBasicMaterial({ map: grimeTex, transparent: true, depthWrite: false, opacity: 0.85 });
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), grimeMat);
+        m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx + sx * (w / 2 - 1.5), 0.012, O.z + cz + sz * (d / 2 - 1.5));
+        m.userData.noBlock = true; m.renderOrder = 1; g.add(m);
+      }
+      for (const [sx, sz, sw, sd] of [[0, -1, w, 0.7], [0, 1, w, 0.7], [-1, 0, 0.7, d], [1, 0, 0.7, d]] as const) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd), grimeMat);
+        m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx + sx * (w / 2 - 0.3), 0.013, O.z + cz + sz * (d / 2 - 0.3));
+        m.userData.noBlock = true; m.renderOrder = 1; g.add(m);
+      }
+      for (const sd of doors) {
+        const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
+        const DW = doorWidth(map, room, sd);
+        // umbral de chapa gastada en la transición de la puerta (sin colisión)
+        if (alongX) box(DW, 0.035, 0.8, cx, 0.02, pos, coverMat, false);
+        else box(0.8, 0.035, DW, pos, 0.02, cz, coverMat, false);
+        const th = alongX ? box(DW - 0.2, 0.04, 0.06, cx, 0.04, pos, accentMat, false) : box(0.06, 0.04, DW - 0.2, pos, 0.04, cz, accentMat, false);
+        th.userData.noBlock = true;
+      }
       for (const sd of doors) {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
         const DW = doorWidth(map, room, sd);
@@ -1055,6 +1092,30 @@ export class Raid {
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));
+    // Aspecto de los temas que deslumbraban (encargo «suelo, cajas y aspecto plano»): reflejos de entorno y emisivos
+    // contenidos (el suelo pulido devolvía el estudio en blanco y alimentaba el bloom) y, en datacore/ciudadela, un
+    // leve emisivo sobre la propia textura para que muros y suelos se lean sin encender luces nuevas.
+    const dim = DIMMED[map.theme] ?? 1, lift = !!LIFTED[map.theme];
+    if (dim < 1) {
+      const done = new Set<THREE.Material>();
+      g.traverse((o) => {
+        const me = o as THREE.Mesh; if (!me.isMesh) return;
+        const isFloor = Math.abs(me.rotation.x) > 1 && (me.rotation.x < 0);
+        for (const mm of ([] as THREE.Material[]).concat(me.material)) {
+          if (done.has(mm)) continue; done.add(mm);
+          const sm = mm as THREE.MeshStandardMaterial;
+          if (sm.isMeshStandardMaterial) {
+            if (isFloor) { sm.userData.envBoost = 0.12; sm.roughness = Math.max(sm.roughness, 0.58); sm.metalness = Math.min(sm.metalness, 0.2); }
+            else sm.userData.envBoost = Math.min((sm.userData.envBoost as number | undefined) ?? 0.7, 0.65);
+            if (sm.emissiveIntensity > 0) sm.emissiveIntensity = Math.min(0.8, sm.emissiveIntensity * dim);
+            if (lift && sm.map && sm.emissive.getHex() === 0 && !sm.transparent) {
+              sm.emissive = new THREE.Color(0xffffff); sm.emissiveMap = sm.map; sm.emissiveIntensity = isFloor ? 0.14 : 0.2;
+            }
+          }
+        }
+      });
+    }
+    this.hooks.onLook?.(map.theme);
     enemyGround.at = this.surfaces.length ? (x, z, y) => this.floorAt(x, z, y) : null;
     this.scene.add(g);
   }
@@ -1125,9 +1186,48 @@ export class Raid {
   /** Cofre de una sala de botín: se abre al pasar cerca. */
   private chest(at: THREE.Vector3, accent: number) {
     const c = new THREE.Group(); c.position.copy(at); c.position.y = Math.max(at.y, this.floorAt(at.x, at.z));
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.5, roughness: 0.5 })); body.position.y = 0.35; c.add(body);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.16, 0.85), new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.5, roughness: 0.5 })); lid.position.y = 0.78; lid.name = "lid"; c.add(lid);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.04, 0.86), new THREE.MeshBasicMaterial({ color: accent })); glow.position.y = 0.7; c.add(glow);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3d4650, metalness: 0.65, roughness: 0.42 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1a2027, metalness: 0.72, roughness: 0.35 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.0, roughness: 0.4 });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.9, metalness: 0.1 });
+    const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent: THREE.Object3D = c) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.receiveShadow = true; parent.add(b); return b;
+    };
+    // Base, caja hueca (fondo + cuatro paredes) y forro interior oscuro
+    add(1.48, 0.1, 0.92, 0, 0.05, 0, trimMat);
+    add(1.32, 0.08, 0.78, 0, 0.1, 0, bodyMat);
+    add(1.36, 0.46, 0.07, 0, 0.36, 0.365, bodyMat);
+    add(1.36, 0.46, 0.07, 0, 0.36, -0.365, bodyMat);
+    add(0.07, 0.46, 0.76, -0.645, 0.36, 0, bodyMat);
+    add(0.07, 0.46, 0.76, 0.645, 0.36, 0, bodyMat);
+    add(1.2, 0.03, 0.66, 0, 0.155, 0, innerMat);
+    // Herrajes en las cuatro esquinas: cantoneras, remaches y asas laterales
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      add(0.12, 0.56, 0.12, sx * 0.67, 0.35, sz * 0.395, trimMat);
+      add(0.15, 0.05, 0.15, sx * 0.67, 0.62, sz * 0.395, trimMat);
+      add(0.04, 0.04, 0.04, sx * 0.67, 0.42, sz * 0.465, accentMat);
+    }
+    for (const sx of [-1, 1]) add(0.06, 0.07, 0.42, sx * 0.7, 0.42, 0, trimMat);
+    // Panel frontal con rótulo, cerradura y piloto de estado
+    add(0.56, 0.22, 0.025, 0, 0.36, 0.41, trimMat);
+    add(0.4, 0.08, 0.028, 0, 0.36, 0.425, accentMat);
+    add(0.16, 0.1, 0.06, 0, 0.54, 0.41, trimMat);
+    const lamp = add(0.1, 0.1, 0.04, 0.52, 0.2, 0.405, accentMat); lamp.name = "lamp";
+    // Contenido visible dentro: banda luminosa en el fondo y tres piezas de botín
+    add(1.18, 0.015, 0.64, 0, 0.172, 0, accentMat);
+    for (const [ix, iz] of [[-0.32, 0.02], [0, -0.06], [0.32, 0.04]] as const) {
+      const it = add(0.2, 0.16, 0.2, ix, 0.25, iz, accentMat); it.rotation.y = ix * 1.4;
+      add(0.24, 0.04, 0.24, ix, 0.185, iz, trimMat);
+    }
+    // Tapa abatible: bisagra detrás (pivote), chapa con nervios, cantoneras, asa y barra de luz de estado
+    const pivot = new THREE.Group(); pivot.name = "lid"; pivot.position.set(0, 0.6, -0.42); c.add(pivot);
+    add(1.44, 0.12, 0.86, 0, 0.07, 0.42, bodyMat, pivot);
+    add(1.46, 0.05, 0.1, 0, 0.12, 0.05, trimMat, pivot);
+    for (const rx of [-0.42, 0, 0.42]) add(0.14, 0.05, 0.68, rx, 0.155, 0.42, trimMat, pivot);
+    for (const sx of [-1, 1]) for (const zz of [0.06, 0.78]) add(0.17, 0.09, 0.14, sx * 0.67, 0.11, zz, trimMat, pivot);
+    add(0.46, 0.06, 0.1, 0, 0.2, 0.78, trimMat, pivot);
+    const status = add(0.9, 0.06, 0.05, 0, 0.08, 0.86, accentMat, pivot); status.name = "status";
+    c.userData.accent = accent;
     this.group.add(c); return c;
   }
 
@@ -1145,9 +1245,20 @@ export class Raid {
     const here = this.roomAt(player);
     if (here) this.current = here;
     const st = this.current;
-    // Cofres: se abren al acercarse
-    for (const s of this.states) if (s.chest && !s.chest.userData.open && s.chest.position.distanceTo(player) < 2.2) {
-      s.chest.userData.open = true; s.chest.getObjectByName("lid")!.rotation.x = -1.2; s.chest.getObjectByName("lid")!.position.z = -0.3; this.hooks.onChest(s.chest.position.clone().setY(1));
+    // Cofres: se abren al acercarse (la tapa gira con muelle y el piloto late mientras está cerrado)
+    for (const s of this.states) {
+      const c = s.chest; if (!c) continue;
+      const lamp = c.getObjectByName("lamp") as THREE.Mesh | undefined;
+      if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
+      if (!c.userData.open && c.position.distanceTo(player) < 2.2) {
+        c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
+        this.hooks.onChest(c.position.clone().setY(1));
+      }
+      if (c.userData.open && (c.userData.openT ?? 1) < 1) {
+        c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
+        const k = 1 - Math.pow(1 - c.userData.openT, 3);
+        const lid = c.getObjectByName("lid"); if (lid) lid.rotation.x = -1.8 * k;
+      }
     }
     if (this.campaign) this.campaignWorld(dt, player);
     if (!this.populated && !this.holdBegin) this.populate(player);

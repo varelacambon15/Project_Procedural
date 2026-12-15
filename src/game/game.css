@@ -361,3 +361,32 @@ body.in-menu #modulehud { visibility: hidden; }
 #stimfx { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 58; background: radial-gradient(ellipse at center, rgba(140,255,90,0) 42%, rgba(140,255,90,.26) 100%), linear-gradient(180deg, rgba(160,255,110,.10), transparent 30%, transparent 70%, rgba(160,255,110,.10)); mix-blend-mode: screen; }
 #stimfx.on { animation: stimPulse 1.15s ease-out both; }
 @keyframes stimPulse { 0% { opacity: 0; } 18% { opacity: 1; } 55% { opacity: .75; } 100% { opacity: 0; } }
+
+/* (t2≈260) Modo edición del mobiliario (estilo Fallout 4): retícula, HUD de pieza y barra de teclas.
+   Sustituye la barra de texto plano anterior; todo va en la capa DOM sobre el canvas. */
+#furncursor { position: fixed; left: 50%; top: 50%; width: 0; height: 0; z-index: 62; pointer-events: none; --rc: rgba(242,165,65,.75); }
+#furncursor i { position: absolute; display: block; }
+#furncursor .ring { width: 26px; height: 26px; left: -13px; top: -13px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--rc); box-shadow: 0 0 6px rgba(0,0,0,.75); transition: width .1s, height .1s, left .1s, top .1s, border-color .1s; }
+#furncursor .dot { width: 4px; height: 4px; left: -2px; top: -2px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 4px rgba(0,0,0,.8); }
+#furncursor .tk { width: 2px; height: 7px; left: -1px; top: -3.5px; background: var(--rc); box-shadow: 0 0 3px rgba(0,0,0,.8); transform: rotate(var(--a)) translateY(-18px); }
+#furncursor.hit .ring { width: 20px; height: 20px; left: -10px; top: -10px; border-width: 2px; }
+#furncursor.bad .ring { border-style: dashed; }
+#furnhud { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 61; min-width: 270px; max-width: min(560px, 92vw); padding: 8px 14px 9px; text-align: center; background: linear-gradient(180deg, rgba(10,12,11,.92), rgba(10,12,11,.72)); border: 1px solid rgba(242,165,65,.35); border-top: 2px solid var(--amber); box-shadow: 0 6px 22px rgba(0,0,0,.45); pointer-events: none; }
+#furnhud .fh-head { font-family: var(--display); font-size: 10px; letter-spacing: 2px; color: var(--amber); opacity: .9; }
+#furnhud .fh-name { font-family: var(--display); font-size: 17px; color: var(--ink); margin: 2px 0 1px; text-shadow: 0 1px 2px #000; }
+#furnhud .fh-status { font-size: 11px; letter-spacing: .4px; min-height: 14px; }
+#furnhud .fh-btns { display: flex; gap: 6px; justify-content: center; margin-top: 6px; pointer-events: auto; }
+#furnhud .fh-btns button { font: 11px var(--mono); padding: 3px 9px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+#furnhud .fh-btns button:hover { border-color: var(--amber); color: #ffd08a; }
+#furnhud .fh-btns button.on { border-color: var(--amber); color: var(--amber); }
+#furnhud .fh-btns button:disabled { opacity: .38; cursor: default; border-color: var(--line); color: var(--ink); }
+#furnbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: flex; flex-direction: column; gap: 5px; padding: 7px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(0deg, rgba(5,7,6,.94), rgba(5,7,6,.55)); border-top: 1px solid rgba(242,165,65,.3); font: 11px var(--mono); color: #cfd6cd; pointer-events: none; }
+#furnbar .fh-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; align-items: center; }
+#furnbar .fh-k { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#furnbar kbd { font: 10px var(--mono); color: #1a1206; background: var(--amber); border-radius: 2px; padding: 1px 5px; min-width: 12px; text-align: center; }
+#furnbar .fh-slots { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+#furnbar .fh-slot { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid rgba(255,255,255,.13); border-radius: 3px; opacity: .62; pointer-events: auto; cursor: pointer; }
+#furnbar .fh-slot.on { opacity: 1; border-color: var(--amber); color: #ffd08a; box-shadow: inset 0 0 12px rgba(242,165,65,.12); }
+#furnbar .fh-empty { opacity: .7; }
+#furntouch { position: fixed; right: 10px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 62; display: flex; gap: 8px; pointer-events: auto; }
+#furntouch button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--amber); background: rgba(16,18,14,.82); color: var(--amber); font: 20px var(--mono); }
