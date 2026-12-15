@@ -110,6 +110,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #ammo { font-family: var(--display); font-weight: 400; font-size: 52px; line-height: .82; font-variant-numeric: tabular-nums; letter-spacing: .05em; color: #d7f6f8; }
 #ammo small { font-size: 17px; color: var(--dim); margin-left: 3px; }
 #ammo .ld { color: var(--hud-warn); }
+#ammo.low { color: var(--hud-crit); } /* munición baja: contador ámbar vivo (legibilidad en combate) */
 /* Calor (armas que se sobrecalientan, Núcleo Solar): barra con su rótulo a la izquierda; parpadea en rojo bloqueada */
 #heat { position: relative; display: block; width: 140px; height: 5px; margin-top: 3px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
 #heat[hidden] { display: none; }
