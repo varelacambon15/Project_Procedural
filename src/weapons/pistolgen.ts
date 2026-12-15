@@ -36,13 +36,13 @@ export type RevolverCal = "micro" | "light" | "medium" | "heavy" | "magnum" | "s
  */
 export const CAL_EFFECT: Record<RevolverCal, { arch: string; mods: { dano?: number; cadencia?: number; cargador?: number; manejo?: number }; recoil: number; label: string }> = {
   // Micro: bala pequeña y ligera; dispara rápido, cabe una más y apenas patea
-  micro: { arch: "quick", mods: { dano: 0.86, cadencia: 1.18, cargador: 8 / 6, manejo: 3 }, recoil: 0.55, label: "32" },
+  micro: { arch: "quick", mods: { dano: 0.87, cadencia: 1.13, cargador: 7 / 6, manejo: 3 }, recoil: 0.55, label: "32" },
   light: { arch: "quick", mods: { dano: 0.95, cargador: 7 / 6 }, recoil: 0.75, label: "38" },
   medium: { arch: "standard", mods: {}, recoil: 1, label: "357" },
   heavy: { arch: "heavy", mods: {}, recoil: 1.3, label: "454" },
   magnum: { arch: "heavy", mods: { dano: 1.1, cadencia: 0.86, manejo: -5, cargador: 5 / 6 }, recoil: 1.6, label: "500" },
   // Super: el más grande; daño y pateo muy altos a cambio de cadencia, capacidad y manejo
-  super: { arch: "heavy", mods: { dano: 1.22, cadencia: 0.75, manejo: -8, cargador: 4 / 6 }, recoil: 2, label: "600" },
+  super: { arch: "heavy", mods: { dano: 1.18, cadencia: 0.78, manejo: -8, cargador: 4 / 6 }, recoil: 2, label: "600" },
 };
 /** Medidas por calibre de revólver (radio y largo del tambor, diámetro del cañón, alto del armazón). */
 export const REVOLVER_CAL: Record<RevolverCal, { r: number; len: number; d: number; h: number }> = {

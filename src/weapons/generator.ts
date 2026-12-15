@@ -665,6 +665,12 @@ export class WeaponGenerator {
     }
     const lineage = { base: layout === "modular-pistol" ? ppArchId(parts[0].from) : parts[0].from, swaps: this.swapsOf(layout, parts), changes, ops: tweaks, similarity: +simNow.toFixed(3), era, modLevel };
     const spec: WeaponSpec = { seed, type, archetype: arch.id, fireMode, modeShift: shift?.mode ?? null, burst, layout, parts, barrelLength, muzzle, optic, rarity, paint, level, stats: { ...info.base }, effects, name, statSeed, bonus, tweaks, lineage, era, modLevel };
+    // La serie «SD» nombra armas silenciadas: con los cañones nuevos la semilla de una SD podía montar un compensador
+    // y el nombre mentía. Al generar se monta una boca que calla (estable por semilla), si el arma admite alguna.
+    if (seriesCode(spec) === "SD" && spec.muzzle && !accessory(spec.muzzle)?.quiet) {
+      const quiet = this.muzzleOptions(spec).filter((id) => accessory(id)?.quiet);
+      if (quiet.length) spec.muzzle = quiet[spec.statSeed % quiet.length];
+    }
     return this.refresh(spec);
   }
 
@@ -1775,11 +1781,21 @@ function applyBudget(s: Stats, spec: WeaponSpec) {
   for (const [k, share] of shares) {
     const want = budget * share * total;
     const contrib = POWER_WEIGHTS[k] * (s[k] / base[k]);
+    // Balas enteras (un lanza arpones de un solo tiro, por ejemplo): el cargador se queda en el número de balas más
+    // cercano al reparto y la parte del presupuesto que no cabe en balas pasa al daño, para no salirse de la banda
+    if (k === "cargador") {
+      const per = POWER_WEIGHTS.cargador / base.cargador; // poder que añade una bala
+      const got = Math.max(0, Math.round(s.cargador + want / per) - s.cargador);
+      leftover += want - got * per;
+      s.cargador += got;
+      continue;
+    }
     let next = s[k] * (1 + want / Math.max(1e-6, contrib));
     if ((k === "precision" || k === "manejo") && next > 100) { leftover += (POWER_WEIGHTS[k] * (next - 100)) / base[k]; next = 100; }
     s[k] = next;
   }
-  if (leftover > 0) s.dano *= 1 + leftover / (POWER_WEIGHTS.dano * (s.dano / base.dano));
+  // El poder que no cabe (balas enteras, topes de precisión/manejo) pasa al daño; si sobra, lo descuenta.
+  if (leftover !== 0) s.dano *= 1 + leftover / (POWER_WEIGHTS.dano * (s.dano / base.dano));
 }
 
 /** Palabras para los nombres de modelo, una lista propia por tipo (ningún nombre se repite entre tipos). */
@@ -1801,11 +1817,19 @@ const NAME_WORDS: Record<string, string[]> = {
  * Designación de las armas no legendarias. Varios estilos (código de serie, nombre de modelo, modelo con número…)
  * elegidos de forma estable según las piezas, así dos armas parecidas rara vez se llaman igual.
  */
+/**
+ * Código de serie del arma (letra del tipo + una de nueve, estable por base y arquetipo). «SD» es la serie silenciada.
+ */
+function seriesCode(spec: Pick<WeaponSpec, "type" | "archetype" | "parts">): string {
+  const info = TYPE_INFO[spec.type as BaseType];
+  return info.letter + "KRVMCLDTX"[hashString(spec.parts[0].from + spec.archetype) % 9];
+}
+
 export function technicalName(spec: WeaponSpec): string {
   const info = TYPE_INFO[spec.type as BaseType];
   const body = spec.parts[0].from;
   const h = hashString(spec.parts.map((p) => p.from).join("|") + spec.archetype + spec.statSeed);
-  const series = info.letter + "KRVMCLDTX"[hashString(body + spec.archetype) % 9];
+  const series = seriesCode(spec);
   const cyl = spec.tweaks?.pistol?.cyl;
   const cal = cyl ? CAL_EFFECT[cyl.cal].label : info.calibers[hashString(spec.parts[1]?.from ?? body) % info.calibers.length];
   const L = spec.barrelLength;
