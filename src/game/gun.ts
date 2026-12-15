@@ -753,6 +753,10 @@ export class Gun {
     // (notas 04/12: «atravieso el arma al apuntar», en pistolas: el corte se comía la corredera delante del ojo. Su alza es
     //  una muesca abierta que no tapa el blanco: sin corte.)
     if (this.spec?.type === "pistol" || this.spec?.type === "revolver") return 0.02;
+    // (JWM, 15/12) Armas sin alza en el modelo (se apunta por el lomo, `bodyLine`): el ojo queda ~1 cm sobre el lomo del
+    // cajón, así que adelantar el plano cercano hasta casi el alza recortaba el propio cajón bajo el ojo y se veía hueco
+    // por detrás/arriba (interior vacío). Aquí no hay ninguna pieza entre el ojo y el blanco que quitar: el plano no avanza.
+    if (this.model.bodyLine) return 0.02;
     // (auditoría 4c, 04/12) Solo hasta justo delante del alza, no 12 cm fijos: en el bullpup el alza va a ~20 cm y el
     // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
     const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
