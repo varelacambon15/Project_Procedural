@@ -2,11 +2,33 @@
 .SYNOPSIS
   Convierte los PNG empaquetados (albedo/normal/orm) a KTX2 con toktx de
   KTX-Software, listo para Three.js 0.160 (KTX2Loader):
-    albedo  sRGB   -> UASTC -> BC7   (--assign_oetf srgb)
-    normal  lineal -> UASTC -> BC5   (--assign_oetf linear --normal_mode)
-    orm     lineal -> UASTC -> BC7   (--assign_oetf linear)
-  Con mipmaps (--genmipmap) y supercompresion Zstd (--zcmp, nivel 18).
-  Comandos verificados en el documento tecnico (PIPELINE-MATERIALES-TECNICO §1.2).
+    albedo  1024^2 sRGB   -> ETC1S   (--encode etc1s --qlevel 200 --assign_oetf srgb)
+    normal   512^2 lineal -> ETC1S   (--encode etc1s --qlevel 128 --assign_oetf linear --normal_mode)
+    orm     1024^2 lineal -> ETC1S   (--encode etc1s --qlevel 200 --assign_oetf linear)
+  Con mipmaps (--genmipmap). SIN --zcmp: toktx prohibe --zcmp con etc1s
+  («Only one of '--encode etc1s | --bcmp' and --zcmp can be specified»);
+  ETC1S ya lleva BasisLZ integrado.
+
+  OPCION DE COMPRESION ELEGIDA (Paso A, medidas reales M04/PaintedMetal014,
+  toktx v4.4.2, objetivo: media <=300 KB/mapa a 1024^2, <=100 KB a 512^2,
+  ningun mapa por encima de su objetivo, total 12 materiales << 80 MB):
+    albedo1024 ETC1S q200 .......... 239.508 B  (q255: 267.219 / q170: 218.515)
+    orm1024    ETC1S q200 .......... 231.300 B  (q255: 252.929 / q170: 210.521)
+    normal512  ETC1S q128 nm .......  89.874 B  (q170: 103.517 / q255: 139.309)
+    media mapas 1024^2 = 235.404 B <= 300 KB OK; total/material ~0,56 MB.
+  OPCIONES MEDIDAS Y RECHAZADAS (M04, mismas PNG de entrada):
+    UASTC RDO2+Zstd22 1024^2: albedo 1.172.310 / normal 1.223.959 / orm 1.100.648 B
+      -> ~1,2 MB/mapa incumple el tope (12x3 mapas > 36 MB solo en bruto;
+         con mipmaps el lote completo superaria 80 MB). Tambien RDO1 orm: 1.195.361 B.
+    normal1024 ETC1S q128 nm: 349.239 B (q150: 365.343 / q170: 379.497 / q200: 400.120)
+      -> media del material 273 KB cumpliria, pero el mapa individual supera
+         300 KB; por eso la normal va a 512^2 (opcion 1 del director: solo
+         normales a menor resolucion), donde q128 cumple <=100 KB.
+    normal512 UASTC (RDO0,5): 304.040 B y ETC1S q255: 139.309 B -> ambos >100 KB.
+  [sin confirmar] Calidad visual de normal 512^2 q128 y transcodificacion
+  ETC1S->BC1/BC4 en navegador (RX 580 WebGL2): comportamiento estandar del
+  transcoder Basis, no probado en motor en este lote (capturas prohibidas).
+  El pack debe entregar la normal a 512^2 (pack-orm --normal-size 512).
 
 .DESCRIPTION
   Uso un material (carpeta con albedo.png/normal.png/orm.png):
@@ -47,8 +69,9 @@ param(
   [Parameter(Mandatory = $true)][string]$OutputDir,
   [string]$Material,
   [string]$ToktxPath,
-  [int]$UastcQuality = 3,
-  [int]$ZstdLevel = 18
+  [int]$AlbedoQ = 200,
+  [int]$NormalQ = 128,
+  [int]$OrmQ = 200
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,8 +91,9 @@ function Resolve-Toktx {
 }
 
 function Invoke-Toktx([string]$OutKtX2, [string[]]$CommonArgs, [string]$InPng) {
-  $argsList = @('--t2', '--encode', 'uastc', '--uastc_quality', "$UastcQuality") + $CommonArgs +
-              @('--genmipmap', '--zcmp', "$ZstdLevel", $OutKtX2, $InPng)
+  # ETC1S ya supercomprime (BasisLZ): NUNCA --zcmp aqui (toktx lo rechaza con etc1s).
+  $argsList = @('--t2', '--encode', 'etc1s', '--genmipmap') + $CommonArgs +
+              @($OutKtX2, $InPng)
   & $script:ToktxExe @argsList
   if ($LASTEXITCODE -ne 0) { throw "toktx fallo (codigo $LASTEXITCODE) para $OutKtX2" }
   $size = (Get-Item -LiteralPath $OutKtX2).Length
@@ -85,10 +109,11 @@ function Convert-Material([string]$MatDir, [string]$MatName, [string]$DestDir) {
   foreach ($req in @($albedo, $normal, $orm)) {
     if (-not (Test-Path -LiteralPath $req)) { throw "Falta $req (ejecuta pack-orm/stylize antes)" }
   }
-  # Albedo: sRGB -> BC7. ORM: lineal -> BC7. Normal: lineal -> BC5 (--normal_mode, tec. §1.2).
-  Invoke-Toktx (Join-Path $DestDir "${MatName}_albedo.ktx2") @('--uastc_rdo_l', '0.5', '--assign_oetf', 'srgb') $albedo
-  Invoke-Toktx (Join-Path $DestDir "${MatName}_normal.ktx2") @('--uastc_rdo_l', '0.5', '--assign_oetf', 'linear', '--normal_mode') $normal
-  Invoke-Toktx (Join-Path $DestDir "${MatName}_orm.ktx2")    @('--uastc_rdo_l', '1.0', '--assign_oetf', 'linear') $orm
+  # ETC1S (ver cabecera): albedo sRGB q200, normal lineal q128 + --normal_mode
+  # (esperada a 512^2 desde pack-orm), orm lineal q200.
+  Invoke-Toktx (Join-Path $DestDir "${MatName}_albedo.ktx2") @('--qlevel', "$AlbedoQ", '--assign_oetf', 'srgb') $albedo
+  Invoke-Toktx (Join-Path $DestDir "${MatName}_normal.ktx2") @('--qlevel', "$NormalQ", '--assign_oetf', 'linear', '--normal_mode') $normal
+  Invoke-Toktx (Join-Path $DestDir "${MatName}_orm.ktx2")    @('--qlevel', "$OrmQ", '--assign_oetf', 'linear') $orm
 }
 
 $script:ToktxExe = Resolve-Toktx

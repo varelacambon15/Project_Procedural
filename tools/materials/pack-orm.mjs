@@ -9,7 +9,9 @@
  * de resolucion (_1k/_2k...). PNG o JPEG.
  *
  * Uso un material:
- *   node pack-orm.mjs --material-dir <dir> --out <dir> --size 1024 [--source auto|polyhaven|ambientcg]
+ *   node pack-orm.mjs --material-dir <dir> --out <dir> --size 1024 [--normal-size 512] [--source auto|polyhaven|ambientcg]
+ *   (--normal-size: tamano propio para la normal, p. ej. 512 con albedo/ORM a 1024;
+ *    por defecto la normal sale a --size. En modo manifiesto manda m.normal_res.)
  * Uso por lote (manifiesto):
  *   node pack-orm.mjs --manifest manifest.json --src-root <raiz> --out-root <raiz> [--only M01,M04]
  *
@@ -94,9 +96,12 @@ export function composeORM({ ao, rough, metal }, size) {
 /**
  * Empaqueta un material desde su directorio de fuentes.
  * @returns {{ albedo, normal, orm, mode: 'arm'|'compose', defaultsUsed: string[] }}
- *   imagenes ya a `size` (buffers RGBA listos para savePNG).
+ *   albedo/orm a `size`; normal a `normalSize` (null -> `size`), siempre
+ *   renormalizada tras reescalar (buffers RGBA listos para savePNG).
  */
-export function packMaterialDir(srcDir, { size = 1024, source = 'auto' } = {}) {
+export function packMaterialDir(srcDir, { size = 1024, normalSize = null, source = 'auto' } = {}) {
+  const nSize = normalSize ?? size;
+  if (!Number.isInteger(nSize) || nSize <= 0) throw new Error(`normalSize invalido: ${normalSize}`);
   const names = readdirSync(srcDir);
   const maps = classifyMaps(names, source);
   const albedoF = pickOne('albedo', maps.albedo, true, srcDir);
@@ -104,7 +109,7 @@ export function packMaterialDir(srcDir, { size = 1024, source = 'auto' } = {}) {
   const armF = maps.arm.length ? pickOne('arm', maps.arm, false, srcDir) : null;
 
   const albedo = resizeBilinear(loadImage(join(srcDir, albedoF)), size, size);
-  const normal = renormalizeNormal(resizeBilinear(loadImage(join(srcDir, normalF)), size, size));
+  const normal = renormalizeNormal(resizeBilinear(loadImage(join(srcDir, normalF)), nSize, nSize));
 
   if (armF) {
     // Poly Haven _arm ya viene AO/Rough/Metal: uso directo (tec. §2.1).
@@ -137,6 +142,7 @@ function parseArgs(argv) {
     if (a === '--material-dir') opts.materialDir = argv[++i];
     else if (a === '--out') opts.out = argv[++i];
     else if (a === '--size') opts.size = parseInt(argv[++i], 10);
+    else if (a === '--normal-size') opts.normalSize = parseInt(argv[++i], 10);
     else if (a === '--source') opts.source = argv[++i];
     else if (a === '--material') opts.material = argv[++i];
     else if (a === '--manifest') opts.manifest = argv[++i];
@@ -168,7 +174,7 @@ function main() {
     const list = manifest.materials.filter(m => !opts.only || opts.only.includes(m.id) || opts.only.includes(m.id.slice(0, 3)));
     for (const m of list) {
       const srcDir = findSrcDir(opts, m);
-      const packed = packMaterialDir(srcDir, { size: m.out_res, source: opts.source });
+      const packed = packMaterialDir(srcDir, { size: m.out_res, normalSize: m.normal_res ?? opts.normalSize ?? null, source: opts.source });
       writePacked(join(opts.outRoot, m.id), packed);
       console.log(`[OK] ${m.id} ${m.out_res}px modo=${packed.mode}${packed.defaultsUsed.length ? ' defaults=' + packed.defaultsUsed.join(',') : ''} <- ${srcDir}`);
     }
@@ -177,10 +183,11 @@ function main() {
   }
 
   if (!opts.materialDir || !opts.out) {
-    throw new Error('Uso: --material-dir <dir> --out <dir> [--size 512|1024|2048] [--source auto|polyhaven|ambientcg]\n     o --manifest manifest.json --src-root <raiz> --out-root <raiz> [--only M01,M04]');
+    throw new Error('Uso: --material-dir <dir> --out <dir> [--size 512|1024|2048] [--normal-size 512] [--source auto|polyhaven|ambientcg]\n     o --manifest manifest.json --src-root <raiz> --out-root <raiz> [--only M01,M04]');
   }
   if (!Number.isInteger(opts.size) || opts.size <= 0) throw new Error(`--size invalido: ${opts.size}`);
-  const packed = packMaterialDir(opts.materialDir, { size: opts.size, source: opts.source });
+  if (opts.normalSize != null && (!Number.isInteger(opts.normalSize) || opts.normalSize <= 0)) throw new Error(`--normal-size invalido: ${opts.normalSize}`);
+  const packed = packMaterialDir(opts.materialDir, { size: opts.size, normalSize: opts.normalSize ?? null, source: opts.source });
   writePacked(opts.out, packed);
   console.log(`[OK] ${opts.material || basename(opts.materialDir)} ${opts.size}px modo=${packed.mode}${packed.defaultsUsed.length ? ' defaults=' + packed.defaultsUsed.join(',') : ''} -> ${opts.out}`);
 }
