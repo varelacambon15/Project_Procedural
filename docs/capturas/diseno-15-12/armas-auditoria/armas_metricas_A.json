@@ -23,3830 +23,6 @@
   "juegoBrilloMin": 25
  },
  "armas": {
-  "pistol_comun": {
-   "clave": "pistol_comun",
-   "tipo": "pistol",
-   "arco": null,
-   "era": null,
-   "parecido": null,
-   "rareza": "comun",
-   "semilla": 1,
-   "nombre": "Wasp",
-   "from": "pp-burst-modern-hlhsx9",
-   "accesorios": [],
-   "geometrico": {
-    "cajaMetros": [
-     0.3423,
-     0.1837,
-     0.034
-    ],
-    "tamano": [
-     0.3423,
-     0.1837,
-     0.034
-    ],
-    "pivoteOffset": [
-     0,
-     0,
-     0
-    ],
-    "proporcion": 10.07,
-    "mallas": 27,
-    "triangulos": 5848,
-    "distanciaViewmodel": 0.495,
-    "partes": [
-     {
-      "rol": "slide",
-      "id": "pp-slide",
-      "pack": "proc",
-      "min": [
-       -0.15142094080511015,
-       0.04742810458242874,
-       -0.013000000014249113
-      ],
-      "max": [
-       -0.009305739775300054,
-       0.09182810366451721,
-       0.013399999588728008
-      ],
-      "mallas": 5,
-      "triangulos": 1680
-     },
-     {
-      "rol": "frame",
-      "id": "pp-frame",
-      "pack": "proc",
-      "min": [
-       -0.14745342079550028,
-       0.005428183379769136,
-       -0.013349999673664513
-      ],
-      "max": [
-       -0.03775326348841192,
-       0.04742810458242874,
-       0.01219999976456171
-      ],
-      "mallas": 4,
-      "triangulos": 1244
-     },
-     {
-      "rol": "trigger",
-      "id": "pp-trigger",
-      "pack": "proc",
-      "min": [
-       -0.16456334106624126,
-       0.011544756147265245,
-       -0.003937500063329879
-      ],
-      "max": [
-       -0.07707523740828039,
-       0.06870810456871967,
-       0.00393750006332999
-      ],
-      "mallas": 3,
-      "triangulos": 184
-     },
-     {
-      "rol": "grip",
-      "id": "pp-grip",
-      "pack": "proc",
-      "min": [
-       -0.16902561485767365,
-       -0.06012350737750549,
-       -0.014279999770224037
-      ],
-      "max": [
-       -0.09859073348343372,
-       0.028428105193376352,
-       0.014279999770224148
-      ],
-      "mallas": 2,
-      "triangulos": 1148
-     },
-     {
-      "rol": "barrel",
-      "id": "pp-barrel",
-      "pack": "proc",
-      "min": [
-       -0.011163342538103457,
-       0.048788104577176084,
-       -0.012749999761581358
-      ],
-      "max": [
-       0.1711655911058187,
-       0.07870538488328438,
-       0.012749999761581482
-      ],
-      "mallas": 5,
-      "triangulos": 400
-     },
-     {
-      "rol": "front",
-      "id": "pp-front",
-      "pack": "proc",
-      "min": [
-       -0.013037377968430547,
-       0.02872810468375664,
-       -0.012574999593198239
-      ],
-      "max": [
-       0.11266753636300558,
-       0.08204519704282265,
-       0.01257499959319836
-      ],
-      "mallas": 3,
-      "triangulos": 636
-     },
-     {
-      "rol": "device",
-      "id": "pp-device",
-      "pack": "proc",
-      "min": [
-       -0.09764334000647068,
-       -0.004543897208571623,
-       -0.011250000447034777
-      ],
-      "max": [
-       -0.05565934069454671,
-       0.023400105091929246,
-       0.011250000447034893
-      ],
-      "mallas": 1,
-      "triangulos": 288
-     },
-     {
-      "rol": "magazine",
-      "id": "pp-magazine",
-      "pack": "proc",
-      "min": [
-       -0.17116559110581875,
-       -0.0918281045526268,
-       -0.009687500074505749
-      ],
-      "max": [
-       -0.12827200628817081,
-       -0.045327973064780425,
-       0.00968750007450586
-      ],
-      "mallas": 3,
-      "triangulos": 220
-     },
-     {
-      "rol": "charging",
-      "id": "sim-mark",
-      "pack": "proc",
-      "min": [
-       -0.10949716530740261,
-       0.028678129914402772,
-       -0.014449999667704046
-      ],
-      "max": [
-       -0.0809497255831957,
-       0.034878130558132936,
-       0.013299999758601244
-      ],
-      "mallas": 1,
-      "triangulos": 48
-     }
-    ],
-    "solapes": [
-     {
-      "piezas": "slide:pp-slide ↔ frame:pp-frame",
-      "dims": [
-       0.11,
-       0,
-       0.025
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 100
-     },
-     {
-      "piezas": "slide:pp-slide ↔ device:pp-device",
-      "dims": [
-       0.042,
-       -0.024,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 100
-     },
-     {
-      "piezas": "slide:pp-slide ↔ charging:sim-mark",
-      "dims": [
-       0.029,
-       -0.013,
-       0.026
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 100
-     },
-     {
-      "piezas": "frame:pp-frame ↔ device:pp-device",
-      "dims": [
-       0.042,
-       0.018,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 100
-     },
-     {
-      "piezas": "frame:pp-frame ↔ charging:sim-mark",
-      "dims": [
-       0.029,
-       0.006,
-       0.026
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 100
-     },
-     {
-      "piezas": "barrel:pp-barrel ↔ front:pp-front",
-      "dims": [
-       0.124,
-       0.03,
-       0.025
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 98.5
-     },
-     {
-      "piezas": "slide:pp-slide ↔ trigger:pp-trigger",
-      "dims": [
-       0.074,
-       0.021,
-       0.008
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 85
-     },
-     {
-      "piezas": "frame:pp-frame ↔ trigger:pp-trigger",
-      "dims": [
-       0.07,
-       0.036,
-       0.008
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 80.4
-     },
-     {
-      "piezas": "grip:pp-grip ↔ device:pp-device",
-      "dims": [
-       -0.001,
-       0.028,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 66.6
-     },
-     {
-      "piezas": "slide:pp-slide ↔ grip:pp-grip",
-      "dims": [
-       0.053,
-       -0.019,
-       0.026
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 59.7
-     },
-     {
-      "piezas": "frame:pp-frame ↔ grip:pp-grip",
-      "dims": [
-       0.049,
-       0.023,
-       0.026
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 55.2
-     },
-     {
-      "piezas": "slide:pp-slide ↔ front:pp-front",
-      "dims": [
-       0.004,
-       0.035,
-       0.025
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 27.5
-     },
-     {
-      "piezas": "slide:pp-slide ↔ barrel:pp-barrel",
-      "dims": [
-       0.002,
-       0.03,
-       0.025
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 21.1
-     }
-    ],
-    "anclas": {
-     "grip": {
-      "pos": [
-       -0.134,
-       -0.003,
-       0
-      ],
-      "piezaMasCercana": "grip:pp-grip",
-      "distancia": 0,
-      "dentroDe": [
-       "grip:pp-grip"
-      ]
-     },
-     "support": {
-      "pos": [
-       -0.124,
-       -0.013,
-       0
-      ],
-      "piezaMasCercana": "grip:pp-grip",
-      "distancia": 0,
-      "dentroDe": [
-       "grip:pp-grip"
-      ]
-     },
-     "magwell": {
-      "pos": [
-       -0.15,
-       -0.083,
-       0
-      ],
-      "piezaMasCercana": "magazine:pp-magazine",
-      "distancia": 0,
-      "dentroDe": [
-       "magazine:pp-magazine"
-      ]
-     },
-     "charge": {
-      "pos": [
-       -0.086,
-       0.064,
-       0
-      ],
-      "piezaMasCercana": "slide:pp-slide",
-      "distancia": 0,
-      "dentroDe": [
-       "slide:pp-slide"
-      ]
-     },
-     "muzzle": {
-      "pos": [
-       0.171,
-       0.062,
-       0
-      ],
-      "piezaMasCercana": "barrel:pp-barrel",
-      "distancia": 0,
-      "dentroDe": []
-     },
-     "alza": {
-      "pos": [
-       -0.128,
-       0.096,
-       0
-      ],
-      "piezaMasCercana": "slide:pp-slide",
-      "distancia": 0.004,
-      "dentroDe": []
-     }
-    },
-    "manos": {
-     "derecha": {
-      "disponible": false
-     },
-     "izquierda": {
-      "disponible": false
-     }
-    },
-    "ejes": {
-     "avance": [
-      0.94,
-      0.34,
-      0
-     ],
-     "arriba": [
-      0.34,
-      -0.94,
-      0
-     ]
-    }
-   },
-   "pantallajuego": {
-    "rectBucle": {
-     "x0": 0.51,
-     "y0": 0.547,
-     "x1": 0.644,
-     "y1": 1.164
-    },
-    "altoPantallaPct": 61.7,
-    "anchoPantallaPct": 13.4,
-    "canionPctAncho": 0.082,
-    "miraDesvioPx": [
-     191,
-     85
-    ],
-    "bocaEnPantalla": [
-     0.518,
-     0.568
-    ],
-    "GripEnPantalla": [
-     0.6,
-     0.86
-    ],
-    "hayGeometriaTrasCamara": false,
-    "vmFitEscala": 1.167687981320432,
-    "fueraDeEncuadre": [],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      -0.038,
-      1.513,
-      3.465
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1.168,
-      1.168,
-      1.168
-     ],
-     "cerca": 0.02,
-     "lejos": 30,
-     "zCamGrip": 0.341,
-     "zCamCentro": 0.495,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "enApunte": {
-    "rectBucle": {
-     "x0": 0.461,
-     "y0": 0.51,
-     "x1": 0.539,
-     "y1": 1.385
-    },
-    "altoPantallaPct": 87.4,
-    "anchoPantallaPct": 7.8,
-    "canionPctAncho": 0,
-    "miraDesvioPx": [
-     0,
-     -1
-    ],
-    "bocaEnPantalla": [
-     0.5,
-     0.556
-    ],
-    "GripEnPantalla": [
-     0.5,
-     0.9
-    ],
-    "hayGeometriaTrasCamara": false,
-    "vmFitEscala": 1.0142041566498416,
-    "fueraDeEncuadre": [],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      0.015,
-      1.497,
-      3.511
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1.6,
-      1.6,
-      1.6
-     ],
-     "cerca": 0.02,
-     "lejos": 30,
-     "zCamGrip": 0.327,
-     "zCamCentro": 0.541,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "vistasEncuadre": {
-    "lateral-izq": {
-     "mat": [
-      -1.2572138496226586,
-      0.45317815744217155,
-      -6.098905251620638e-16,
-      0,
-      -0.4531781574421717,
-      -1.2572138496226588,
-      2.8941588992182005e-15,
-      0,
-      4.0766834796950223e-16,
-      2.9294929091346477e-15,
-      1.3363970615298832,
-      0,
-      -2.0123586206842156e-10,
-      -5.58271674462525e-10,
-      -0.49511976263689267,
-      1
-     ],
-     "rho": 0,
-     "k": 1.336,
-     "d": 0.495,
-     "tx": 1.0569250970277086e-16,
-     "ty": 1.4863009176952165e-16,
-     "f": 0.68,
-     "Rmat": [
-      -0.9407487383902378,
-      0.33910442523974227,
-      -4.563692503662587e-16,
-      0,
-      -0.3391044252397424,
-      -0.9407487383902379,
-      2.165642968344318e-15,
-      0,
-      3.0505031753273303e-16,
-      2.192082722616149e-15,
-      1,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.19216313035321078,
-      0.14443018248166598,
-      0.017000000923872268
-     ],
-     "alto": 0.68,
-     "ancho": 0.565,
-     "valido": true,
-     "depthMin": 0.4724
-    },
-    "lateral-dcho": {
-     "mat": [
-      0.9919025205461554,
-      0.6026470377194048,
-      5.296742830827727e-16,
-      0,
-      0.6026470377194049,
-      -0.9919025205461555,
-      -2.513502795708589e-15,
-      0,
-      -8.524445098925105e-16,
-      2.423136295743238e-15,
-      -1.1606265817814918,
-      0,
-      2.6760833307898986e-10,
-      -4.4045938193639375e-10,
-      -0.49511976263689256,
-      1
-     ],
-     "rho": 0.2,
-     "k": 1.161,
-     "d": 0.495,
-     "tx": 4.3140830754274083e-32,
-     "ty": -3.3028909282115884e-16,
-     "f": 0.68,
-     "Rmat": [
-      0.8546267474105623,
-      0.519242835877822,
-      4.563692503662587e-16,
-      0,
-      0.5192428358778222,
-      -0.8546267474105624,
-      -2.165642968344318e-15,
-      0,
-      -7.344692283232559e-16,
-      2.087782869856272e-15,
-      -1,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.19396377758599093,
-      0.16735526086567645,
-      0.017000000923872268
-     ],
-     "alto": 0.68,
-     "ancho": 0.493,
-     "valido": true,
-     "depthMin": 0.4754
-    },
-    "trescuartos": {
-     "mat": [
-      0.4612330156852545,
-      0.7707208984150316,
-      0.6484991656118416,
-      0,
-      0.8311854812323984,
-      -0.694107316377808,
-      0.23375948098484972,
-      0,
-      0.5689398622362425,
-      0.38923270148866795,
-      -0.8672387808795693,
-      0,
-      -0.03928200022937597,
-      -0.03059778195592742,
-      -0.49511976253309053,
-      1
-     ],
-     "rho": 0.6,
-     "k": 1.108,
-     "d": 0.495,
-     "tx": -0.03928200059846784,
-     "ty": -0.03059778164770574,
-     "f": 0.68,
-     "Rmat": [
-      0.41633739000175757,
-      0.6957002563860096,
-      0.5853753761057642,
-      0,
-      0.7502793210705425,
-      -0.6265441081933795,
-      0.21100573656203944,
-      0,
-      0.5135602380056797,
-      0.35134546212040824,
-      -0.7828232547561081,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.1488898875854396,
-      0.18258717639322022,
-      0.13288037506854128
-     ],
-     "alto": 0.68,
-     "ancho": 0.347,
-     "valido": true,
-     "depthMin": 0.3478
-    },
-    "frontal": {
-     "mat": [
-      -9.6803580251725e-16,
-      0.719297420149705,
-      1.9954860219084,
-      0,
-      4.5936923382645765e-15,
-      -1.9954860219084003,
-      0.7192974201497052,
-      0,
-      2.121167895821977,
-      4.649775496199407e-15,
-      -6.470629401607332e-16,
-      0,
-      -2.273875667748538e-15,
-      -0.09607672298869425,
-      -0.7921916198996207,
-      1
-     ],
-     "rho": 0,
-     "k": 2.121,
-     "d": 0.792,
-     "tx": -2.1561271979365263e-15,
-     "ty": -0.09607672210258915,
-     "f": 0.68,
-     "Rmat": [
-      -4.563692503662587e-16,
-      0.33910442523974227,
-      0.9407487383902378,
-      0,
-      2.165642968344318e-15,
-      -0.9407487383902379,
-      0.3391044252397424,
-      0,
-      1,
-      2.192082722616149e-15,
-      -3.0505031753273303e-16,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.017000000923872268,
-      0.14443018248166598,
-      0.19216313035321078
-     ],
-     "alto": 0.684,
-     "ancho": 0.099,
-     "valido": true,
-     "depthMin": 0.3823
-    }
-   },
-   "capturas": [
-    {
-     "vista": "lateral-izq",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_lateral-izq.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.2173,
-      "x1": 0.7827,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.565,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 86.2,
-      "brilloArma": 82.7,
-      "desvioArma": 27.2,
-      "ocupaSujeto": 0.992,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5864,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 82.7,
-      "brilloOk": true,
-      "desvioArma": 27.2,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "lateral-dcho",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_lateral-dcho.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.2537,
-      "x1": 0.7463,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.493,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.3,
-      "brilloArma": 84.3,
-      "desvioArma": 25.5,
-      "ocupaSujeto": 0.994,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5864,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 84.3,
-      "brilloOk": true,
-      "desvioArma": 25.5,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "trescuartos",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_trescuartos.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3267,
-      "x1": 0.6732,
-      "y0": 0.1601,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.346,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.7,
-      "brilloArma": 82.3,
-      "desvioArma": 29.2,
-      "ocupaSujeto": 0.992,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5864,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 82.3,
-      "brilloOk": true,
-      "desvioArma": 29.2,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "frontal",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_frontal.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.4512,
-      "x1": 0.5488,
-      "y0": 0.1613,
-      "y1": 0.838
-     },
-     "alto": 0.677,
-     "ancho": 0.098,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 90,
-      "brilloArma": 87.8,
-      "desvioArma": 20.3,
-      "ocupaSujeto": 0.89,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5864,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 87.8,
-      "brilloOk": true,
-      "desvioArma": 20.3,
-      "sdOk": true,
-      "ocupaLin": 0.677,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "juego",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_juego.png",
-     "existe": true,
-     "tam": [
-      1920,
-      1080
-     ],
-     "rect": {
-      "x0": 0.51,
-      "y0": 0.547,
-      "x1": 0.644,
-      "y1": 1.164
-     },
-     "pixel": {
-      "lienzo": [
-       1920,
-       1080
-      ],
-      "mediaFrame": 70.4,
-      "brilloArma": 63,
-      "desvioArma": 53.2,
-      "ocupaSujeto": null,
-      "bgLuma": 34.6,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 571452,
-      "exposicion": 1
-     },
-     "criterios": {
-      "mediaFrame": 70.4,
-      "brilloOk": true,
-      "rectNoNulo": true,
-      "domLimpio": true,
-      "startOpen": false,
-      "pintadas": []
-     }
-    }
-   ],
-   "banderas": [
-    "solapes graves"
-   ]
-  },
-  "revolver_comun": {
-   "clave": "revolver_comun",
-   "tipo": "revolver",
-   "arco": null,
-   "era": null,
-   "parecido": null,
-   "rareza": "comun",
-   "semilla": 1,
-   "nombre": "Bushwhack",
-   "from": "pp-rmicro-classic-1csnmua",
-   "accesorios": [],
-   "geometrico": {
-    "cajaMetros": [
-     0.1517,
-     0.1208,
-     0.043
-    ],
-    "tamano": [
-     0.1517,
-     0.1208,
-     0.043
-    ],
-    "pivoteOffset": [
-     0,
-     0,
-     0
-    ],
-    "proporcion": 3.53,
-    "mallas": 18,
-    "triangulos": 5492,
-    "distanciaViewmodel": 0.357,
-    "partes": [
-     {
-      "rol": "frame",
-      "id": "pp-frame",
-      "pack": "proc",
-      "min": [
-       -0.03704756293445755,
-       -0.024821407880214925,
-       -0.011800000444054494
-      ],
-      "max": [
-       0.040796439349652054,
-       0.06037767997798517,
-       0.011500000022351855
-      ],
-      "mallas": 4,
-      "triangulos": 2324
-     },
-     {
-      "rol": "trigger",
-      "id": "pp-trigger",
-      "pack": "proc",
-      "min": [
-       0.008684463053942439,
-       -0.022705666508106463,
-       -0.0020999999251215527
-      ],
-      "max": [
-       0.017362541705370663,
-       -0.003410009454516639,
-       0.0020999999251217773
-      ],
-      "mallas": 1,
-      "triangulos": 120
-     },
-     {
-      "rol": "magazine",
-      "id": "pp-magazine",
-      "pack": "proc",
-      "min": [
-       -0.01912556290626455,
-       0.011294473058963252,
-       -0.02150999940931786
-      ],
-      "max": [
-       0.030174437165261032,
-       0.05506088605937555,
-       0.02150999940931808
-      ],
-      "mallas": 3,
-      "triangulos": 936
-     },
-     {
-      "rol": "barrel",
-      "id": "pp-barrel",
-      "pack": "proc",
-      "min": [
-       0.038874436914921436,
-       0.028677679811092156,
-       -0.012299999594688305
-      ],
-      "max": [
-       0.0758744373917586,
-       0.05925767890033319,
-       0.012299999594688532
-      ],
-      "mallas": 5,
-      "triangulos": 648
-     },
-     {
-      "rol": "grip",
-      "id": "pp-grip",
-      "pack": "proc",
-      "min": [
-       -0.07587443739175727,
-       -0.06037767955246377,
-       -0.013460000045597444
-      ],
-      "max": [
-       -0.004166382178663498,
-       0.007777679458679689,
-       0.013460000045597666
-      ],
-      "mallas": 4,
-      "triangulos": 1416
-     },
-     {
-      "rol": "charging",
-      "id": "sim-mark",
-      "pack": "proc",
-      "min": [
-       -0.010113538056611306,
-       0.02758797651943757,
-       -0.01290000043809403
-      ],
-      "max": [
-       0.010724711418152568,
-       0.033787975300522584,
-       0.012600000016391392
-      ],
-      "mallas": 1,
-      "triangulos": 48
-     }
-    ],
-    "solapes": [
-     {
-      "piezas": "frame:pp-frame ↔ magazine:pp-magazine",
-      "dims": [
-       0.049,
-       0.044,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 100
-     },
-     {
-      "piezas": "magazine:pp-magazine ↔ charging:sim-mark",
-      "dims": [
-       0.021,
-       0.006,
-       0.026
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 100
-     },
-     {
-      "piezas": "frame:pp-frame ↔ charging:sim-mark",
-      "dims": [
-       0.021,
-       0.006,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 91.4
-     },
-     {
-      "piezas": "frame:pp-frame ↔ barrel:pp-barrel",
-      "dims": [
-       0.002,
-       0.031,
-       0.023
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 82.6
-     },
-     {
-      "piezas": "magazine:pp-magazine ↔ barrel:pp-barrel",
-      "dims": [
-       -0.009,
-       0.026,
-       0.025
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 71.3
-     },
-     {
-      "piezas": "frame:pp-frame ↔ grip:pp-grip",
-      "dims": [
-       0.033,
-       0.033,
-       0.023
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 45.9
-     }
-    ],
-    "anclas": {
-     "grip": {
-      "pos": [
-       -0.04,
-       -0.016,
-       0
-      ],
-      "piezaMasCercana": "grip:pp-grip",
-      "distancia": 0,
-      "dentroDe": [
-       "grip:pp-grip"
-      ]
-     },
-     "support": {
-      "pos": [
-       -0.03,
-       -0.026,
-       0
-      ],
-      "piezaMasCercana": "grip:pp-grip",
-      "distancia": 0,
-      "dentroDe": [
-       "grip:pp-grip"
-      ]
-     },
-     "magwell": {
-      "pos": [
-       0.006,
-       0.02,
-       0
-      ],
-      "piezaMasCercana": "frame:pp-frame",
-      "distancia": 0,
-      "dentroDe": [
-       "frame:pp-frame",
-       "magazine:pp-magazine"
-      ]
-     },
-     "charge": {
-      "pos": [
-       -0.038,
-       0.042,
-       0
-      ],
-      "piezaMasCercana": "frame:pp-frame",
-      "distancia": 0.0009,
-      "dentroDe": []
-     },
-     "muzzle": {
-      "pos": [
-       0.076,
-       0.045,
-       0
-      ],
-      "piezaMasCercana": "barrel:pp-barrel",
-      "distancia": 0,
-      "dentroDe": [
-       "barrel:pp-barrel"
-      ]
-     },
-     "alza": {
-      "pos": [
-       -0.058,
-       0.063,
-       0
-      ],
-      "piezaMasCercana": "frame:pp-frame",
-      "distancia": 0.0208,
-      "dentroDe": []
-     }
-    },
-    "manos": {
-     "derecha": {
-      "disponible": false
-     },
-     "izquierda": {
-      "disponible": false
-     }
-    },
-    "ejes": {
-     "avance": [
-      0.86,
-      0.51,
-      0
-     ],
-     "arriba": [
-      0.51,
-      -0.86,
-      0
-     ]
-    }
-   },
-   "pantallajuego": {
-    "rectBucle": {
-     "x0": 0.541,
-     "y0": 0.563,
-     "x1": 0.64,
-     "y1": 1.052
-    },
-    "altoPantallaPct": 48.9,
-    "anchoPantallaPct": 10,
-    "canionPctAncho": 0.051,
-    "miraDesvioPx": [
-     221,
-     113
-    ],
-    "bocaEnPantalla": [
-     0.549,
-     0.593
-    ],
-    "GripEnPantalla": [
-     0.6,
-     0.872
-    ],
-    "hayGeometriaTrasCamara": false,
-    "vmFitEscala": 1.2946907979241127,
-    "fueraDeEncuadre": [],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      -0.044,
-      1.537,
-      3.325
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1.295,
-      1.295,
-      0.913
-     ],
-     "cerca": 0.02,
-     "lejos": 30,
-     "zCamGrip": 0.305,
-     "zCamCentro": 0.355,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "enApunte": {
-    "rectBucle": {
-     "x0": 0.467,
-     "y0": 0.511,
-     "x1": 0.532,
-     "y1": 1.069
-    },
-    "altoPantallaPct": 55.8,
-    "anchoPantallaPct": 6.6,
-    "canionPctAncho": 0,
-    "miraDesvioPx": [
-     0,
-     0
-    ],
-    "bocaEnPantalla": [
-     0.5,
-     0.548
-    ],
-    "GripEnPantalla": [
-     0.5,
-     0.845
-    ],
-    "hayGeometriaTrasCamara": false,
-    "vmFitEscala": 1.349999854899797,
-    "fueraDeEncuadre": [],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      0.015,
-      1.536,
-      3.386
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1.8,
-      1.8,
-      1.27
-     ],
-     "cerca": 0.02,
-     "lejos": 30,
-     "zCamGrip": 0.344,
-     "zCamCentro": 0.416,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "vistasEncuadre": {
-    "lateral-izq": {
-     "mat": [
-      -1.2576499416179336,
-      0.7518221543263104,
-      -1.6784340102046722e-14,
-      0,
-      -0.7518221543263097,
-      -1.257649941617933,
-      3.166335626881816e-14,
-      0,
-      1.8402402370127806e-15,
-      3.5789603500700575e-14,
-      1.465237157386969,
-      0,
-      1.5995922503382633e-10,
-      2.6757838336989203e-10,
-      -0.35697709450584786,
-      1
-     ],
-     "rho": 0,
-     "k": 1.465,
-     "d": 0.357,
-     "tx": 1.8098305439575264e-16,
-     "ty": 4.048305164115521e-16,
-     "f": 0.68,
-     "Rmat": [
-      -0.8583251764245209,
-      0.5131061211053866,
-      -1.1455033075996435e-14,
-      0,
-      -0.5131061211053861,
-      -0.8583251764245206,
-      2.1609714242631555e-14,
-      0,
-      1.2559333673291316e-15,
-      2.4425809378548638e-14,
-      1,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.0961050969260694,
-      0.09075532089772845,
-      0.021509999409320146
-     ],
-     "alto": 0.68,
-     "ancho": 0.45,
-     "valido": true,
-     "depthMin": 0.3255
-    },
-    "lateral-dcho": {
-     "mat": [
-      1.0316620237830199,
-      0.9397315785447615,
-      1.5985505721134074e-14,
-      0,
-      0.939731578544761,
-      -1.0316620237830194,
-      -3.015636955091117e-14,
-      0,
-      -8.489608271445439e-15,
-      3.30585778437146e-14,
-      -1.3955006166355874,
-      0,
-      -1.9993851945531163e-10,
-      2.19496065689211e-10,
-      -0.3569770945058475,
-      1
-     ],
-     "rho": 0.2,
-     "k": 1.396,
-     "d": 0.357,
-     "tx": 1.1430508698679115e-16,
-     "ty": -4.4055085609492294e-16,
-     "f": 0.68,
-     "Rmat": [
-      0.7392773686265033,
-      0.6734010485859623,
-      1.1455033075996435e-14,
-      0,
-      0.6734010485859618,
-      -0.7392773686265031,
-      -2.1609714242631555e-14,
-      0,
-      -6.083557520678877e-15,
-      2.3689403967026202e-14,
-      -1,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.09675064728608487,
-      0.09572977792108905,
-      0.021509999409320146
-     ],
-     "alto": 0.68,
-     "ancho": 0.43,
-     "valido": true,
-     "depthMin": 0.327
-    },
-    "trescuartos": {
-     "mat": [
-      0.6058911805447692,
-      1.0616073963528008,
-      0.7721957920485891,
-      0,
-      1.018164249288046,
-      -0.9168702593124575,
-      0.4616180422930514,
-      0,
-      0.8286363295923181,
-      0.3503418209517508,
-      -1.1318229409595992,
-      0,
-      -0.02179970550073705,
-      -0.005016443148130631,
-      -0.35697709460406224,
-      1
-     ],
-     "rho": 0.4,
-     "k": 1.446,
-     "d": 0.357,
-     "tx": -0.02179970528411122,
-     "ty": -0.005016443343203841,
-     "f": 0.68,
-     "Rmat": [
-      0.4190635202887337,
-      0.7342588025132832,
-      0.5340877988636081,
-      0,
-      0.704211429773828,
-      -0.6341516279706471,
-      0.31927726965457276,
-      0,
-      0.5731247928148938,
-      0.24231327589287757,
-      -0.7828232547561087,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.08664277498212611,
-      0.09921223587817447,
-      0.07663935974750193
-     ],
-     "alto": 0.68,
-     "ancho": 0.365,
-     "valido": true,
-     "depthMin": 0.2462
-    },
-    "frontal": {
-     "mat": [
-      -0.1594912428944202,
-      0.7867950024979324,
-      1.3429216315254218,
-      0,
-      0.2667973418454004,
-      -1.3161526077180896,
-      0.8027975040542461,
-      0,
-      1.5333962510580392,
-      0.3108348085008794,
-      -1.9650129497153015e-15,
-      0,
-      0.002657886966738082,
-      -0.02183540236570024,
-      -0.35697709467665234,
-      1
-     ],
-     "rho": 0.2,
-     "k": 1.565,
-     "d": 0.357,
-     "tx": 0.0026578870235021345,
-     "ty": -0.02183540264572523,
-     "f": 0.68,
-     "Rmat": [
-      -0.10193844970686801,
-      0.5028781601811476,
-      0.8583251764245209,
-      0,
-      0.17052288840483354,
-      -0.8412158183333555,
-      0.5131061211053861,
-      0,
-      0.9800665778412367,
-      0.19866933079508514,
-      -1.2559333673291316e-15,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.039111530379302054,
-      0.09321963396117136,
-      0.0961050969260694
-     ],
-     "alto": 0.68,
-     "ancho": 0.2,
-     "valido": true,
-     "depthMin": 0.2066
-    }
-   },
-   "capturas": [
-    {
-     "vista": "lateral-izq",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\revolver_comun_lateral-izq.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.275,
-      "x1": 0.725,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.45,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.6,
-      "brilloArma": 84.4,
-      "desvioArma": 29.5,
-      "ocupaSujeto": 0.995,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5508,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 84.4,
-      "brilloOk": true,
-      "desvioArma": 29.5,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "lateral-dcho",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\revolver_comun_lateral-dcho.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.2852,
-      "x1": 0.7148,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.43,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.8,
-      "brilloArma": 84.8,
-      "desvioArma": 28.6,
-      "ocupaSujeto": 0.984,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5508,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 84.8,
-      "brilloOk": true,
-      "desvioArma": 28.6,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "trescuartos",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\revolver_comun_trescuartos.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3175,
-      "x1": 0.6825,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.365,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87,
-      "brilloArma": 79.9,
-      "desvioArma": 33.6,
-      "ocupaSujeto": 0.992,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5508,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 79.9,
-      "brilloOk": true,
-      "desvioArma": 33.6,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "frontal",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\revolver_comun_frontal.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3997,
-      "x1": 0.5998,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.2,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 89.4,
-      "brilloArma": 86.3,
-      "desvioArma": 26.8,
-      "ocupaSujeto": 0.993,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 5508,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 86.3,
-      "brilloOk": true,
-      "desvioArma": 26.8,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "juego",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\revolver_comun_juego.png",
-     "existe": true,
-     "tam": [
-      1920,
-      1080
-     ],
-     "rect": {
-      "x0": 0.541,
-      "y0": 0.563,
-      "x1": 0.64,
-      "y1": 1.052
-     },
-     "pixel": {
-      "lienzo": [
-       1920,
-       1080
-      ],
-      "mediaFrame": 72.3,
-      "brilloArma": 82.1,
-      "desvioArma": 55.1,
-      "ocupaSujeto": null,
-      "bgLuma": 34.6,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 575063,
-      "exposicion": 1
-     },
-     "criterios": {
-      "mediaFrame": 72.3,
-      "brilloOk": true,
-      "rectNoNulo": true,
-      "domLimpio": true,
-      "startOpen": false,
-      "pintadas": []
-     }
-    }
-   ],
-   "banderas": [
-    "solapes graves"
-   ]
-  },
-  "smg_comun": {
-   "clave": "smg_comun",
-   "tipo": "smg",
-   "arco": null,
-   "era": null,
-   "parecido": null,
-   "rareza": "comun",
-   "semilla": 1,
-   "nombre": "SK-10",
-   "from": "x-p2-vk-45",
-   "accesorios": [],
-   "geometrico": {
-    "cajaMetros": [
-     0.4969,
-     0.1743,
-     0.0428
-    ],
-    "tamano": [
-     0.4969,
-     0.1743,
-     0.0428
-    ],
-    "pivoteOffset": [
-     0,
-     0,
-     0
-    ],
-    "proporcion": 11.61,
-    "mallas": 7,
-    "triangulos": 8538,
-    "distanciaViewmodel": 0.341,
-    "partes": [
-     {
-      "rol": "receiver",
-      "id": "x-p2-vk-45",
-      "pack": "kit39",
-      "min": [
-       -0.09511311352252919,
-       -0.02110088395111287,
-       -0.020303789526224136
-      ],
-      "max": [
-       0.16583986580371904,
-       0.07813341764576709,
-       0.020303789526224136
-      ],
-      "mallas": 1,
-      "triangulos": 5650
-     },
-     {
-      "rol": "stock",
-      "id": "x-p2-vk-45",
-      "pack": "kit39",
-      "min": [
-       -0.2484368532896038,
-       -0.01142923022434747,
-       -0.01397426798939705
-      ],
-      "max": [
-       -0.09511311352252919,
-       0.0870917380058022,
-       0.01397426798939705
-      ],
-      "mallas": 1,
-      "triangulos": 700
-     },
-     {
-      "rol": "front",
-      "id": "x-p2-vk-45",
-      "pack": "kit39",
-      "min": [
-       0.1514916121959691,
-       0.04676405189402377,
-       -0.011919227428734304
-      ],
-      "max": [
-       0.2484368532896047,
-       0.08175030199654376,
-       0.011919227428734304
-      ],
-      "mallas": 1,
-      "triangulos": 1060
-     },
-     {
-      "rol": "grip",
-      "id": "x-p2-sr-1216",
-      "pack": "kit39",
-      "min": [
-       -0.06734979765479351,
-       -0.05750421526495164,
-       -0.012464088387787344
-      ],
-      "max": [
-       -0.001537251103356754,
-       0.044936761747358306,
-       0.012464088387787344
-      ],
-      "mallas": 1,
-      "triangulos": 720
-     },
-     {
-      "rol": "magazine",
-      "id": "x-p2-vk-45",
-      "pack": "kit39",
-      "min": [
-       0.027367234230041955,
-       -0.08709173800580228,
-       -0.011508220806717873
-      ],
-      "max": [
-       0.05695980042219208,
-       0.02223635686404979,
-       0.011508220806717873
-      ],
-      "mallas": 1,
-      "triangulos": 228
-     },
-     {
-      "rol": "charging",
-      "id": "sim-mark",
-      "pack": "proc",
-      "min": [
-       0.0003633759915833146,
-       0.04078227130539691,
-       -0.021403789520263672
-      ],
-      "max": [
-       0.05736337602138565,
-       0.046982268223836776,
-       0.021403789520263672
-      ],
-      "mallas": 1,
-      "triangulos": 48
-     },
-     {
-      "rol": "scope",
-      "id": "x-p2-vk-45",
-      "pack": "kit39",
-      "min": [
-       -0.0786727964878078,
-       0.07731140998966968,
-       -0.009042172692716122
-      ],
-      "max": [
-       -0.06223248317837672,
-       0.08717559872038638,
-       0.009042172692716122
-      ],
-      "mallas": 1,
-      "triangulos": 132
-     }
-    ],
-    "solapes": [
-     {
-      "piezas": "receiver:x-p2-vk-45 ↔ charging:sim-mark",
-      "dims": [
-       0.057,
-       0.006,
-       0.041
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 100
-     },
-     {
-      "piezas": "grip:x-p2-sr-1216 ↔ magazine:x-p2-vk-45",
-      "dims": [
-       -0.029,
-       0.08,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 77.8
-     },
-     {
-      "piezas": "receiver:x-p2-vk-45 ↔ grip:x-p2-sr-1216",
-      "dims": [
-       0.066,
-       0.066,
-       0.025
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 64.5
-     },
-     {
-      "piezas": "receiver:x-p2-vk-45 ↔ stock:x-p2-vk-45",
-      "dims": [
-       0,
-       0.09,
-       0.028
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 58.4
-     },
-     {
-      "piezas": "stock:x-p2-vk-45 ↔ grip:x-p2-sr-1216",
-      "dims": [
-       -0.028,
-       0.056,
-       0.025
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 55
-     },
-     {
-      "piezas": "magazine:x-p2-vk-45 ↔ charging:sim-mark",
-      "dims": [
-       0.03,
-       -0.019,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 51.9
-     },
-     {
-      "piezas": "receiver:x-p2-vk-45 ↔ magazine:x-p2-vk-45",
-      "dims": [
-       0.03,
-       0.043,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 39.6
-     },
-     {
-      "piezas": "stock:x-p2-vk-45 ↔ front:x-p2-vk-45",
-      "dims": [
-       -0.247,
-       0.035,
-       0.024
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 36.1
-     },
-     {
-      "piezas": "receiver:x-p2-vk-45 ↔ front:x-p2-vk-45",
-      "dims": [
-       0.014,
-       0.031,
-       0.024
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 32.4
-     },
-     {
-      "piezas": "stock:x-p2-vk-45 ↔ magazine:x-p2-vk-45",
-      "dims": [
-       -0.122,
-       0.034,
-       0.023
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 30.8
-     }
-    ],
-    "anclas": {
-     "grip": {
-      "pos": [
-       -0.034,
-       0.009,
-       0
-      ],
-      "piezaMasCercana": "receiver:x-p2-vk-45",
-      "distancia": 0,
-      "dentroDe": [
-       "receiver:x-p2-vk-45",
-       "grip:x-p2-sr-1216"
-      ]
-     },
-     "support": {
-      "pos": [
-       0.121,
-       -0.017,
-       0
-      ],
-      "piezaMasCercana": "receiver:x-p2-vk-45",
-      "distancia": 0,
-      "dentroDe": [
-       "receiver:x-p2-vk-45"
-      ]
-     },
-     "magwell": {
-      "pos": [
-       0.042,
-       -0.065,
-       0
-      ],
-      "piezaMasCercana": "magazine:x-p2-vk-45",
-      "distancia": 0,
-      "dentroDe": [
-       "magazine:x-p2-vk-45"
-      ]
-     },
-     "charge": {
-      "pos": [
-       0,
-       0.061,
-       0
-      ],
-      "piezaMasCercana": "receiver:x-p2-vk-45",
-      "distancia": 0,
-      "dentroDe": [
-       "receiver:x-p2-vk-45"
-      ]
-     },
-     "muzzle": {
-      "pos": [
-       0.248,
-       0.058,
-       0
-      ],
-      "piezaMasCercana": "front:x-p2-vk-45",
-      "distancia": 0,
-      "dentroDe": []
-     },
-     "alza": {
-      "pos": [
-       -0.079,
-       0.084,
-       0
-      ],
-      "piezaMasCercana": "scope:x-p2-vk-45",
-      "distancia": 0,
-      "dentroDe": []
-     }
-    },
-    "manos": {
-     "derecha": {
-      "disponible": false
-     },
-     "izquierda": {
-      "disponible": false
-     }
-    },
-    "ejes": {
-     "avance": [
-      0.97,
-      0.23,
-      0
-     ],
-     "arriba": [
-      0.23,
-      -0.97,
-      0
-     ]
-    }
-   },
-   "pantallajuego": {
-    "rectBucle": {
-     "x0": 0.587,
-     "y0": 0.603,
-     "x1": 1.319,
-     "y1": 2.067
-    },
-    "altoPantallaPct": 146.5,
-    "anchoPantallaPct": 73.3,
-    "canionPctAncho": 0.108,
-    "miraDesvioPx": [
-     461,
-     249
-    ],
-    "bocaEnPantalla": [
-     0.592,
-     0.627
-    ],
-    "GripEnPantalla": [
-     0.7,
-     0.898
-    ],
-    "hayGeometriaTrasCamara": false,
-    "vmFitEscala": 1.0000000000006253,
-    "fueraDeEncuadre": [],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      -0.113,
-      1.497,
-      3.307
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1,
-      1,
-      1
-     ],
-     "cerca": 0.02,
-     "lejos": 30,
-     "zCamGrip": 0.303,
-     "zCamCentro": 0.337,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "enApunte": {
-    "rectBucle": {
-     "x0": 0.401,
-     "y0": 0.486,
-     "x1": 0.601,
-     "y1": 1.399
-    },
-    "altoPantallaPct": 91.3,
-    "anchoPantallaPct": 20,
-    "canionPctAncho": 0,
-    "miraDesvioPx": [
-     0,
-     -2
-    ],
-    "bocaEnPantalla": [
-     0.5,
-     0.543
-    ],
-    "GripEnPantalla": [
-     0.5,
-     0.766
-    ],
-    "hayGeometriaTrasCamara": true,
-    "vmFitEscala": 1.0000000000000007,
-    "fueraDeEncuadre": [
-     "stock:x-p2-vk-45 (tras la cámara)"
-    ],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      0.015,
-      1.566,
-      3.239
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1,
-      1,
-      1
-     ],
-     "cerca": 0.1101,
-     "lejos": 30,
-     "zCamGrip": 0.234,
-     "zCamCentro": 0.269,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "vistasEncuadre": {
-    "lateral-izq": {
-     "mat": [
-      -0.4082776952388632,
-      -0.39792505134642453,
-      0,
-      0,
-      0.39792505134642453,
-      -0.40827769523886315,
-      0,
-      0,
-      0,
-      0,
-      0.5701184288537011,
-      0,
-      -0.000016685139578241763,
-      0.000017119229636020455,
-      -0.34122580685913206,
-      1
-     ],
-     "rho": 1,
-     "k": 0.57,
-     "d": 0.341,
-     "tx": -9.105123301436396e-18,
-     "ty": 1.0243263714115945e-16,
-     "f": 0.68,
-     "Rmat": [
-      -0.7161278684847283,
-      -0.6979691081842517,
-      0,
-      0,
-      0.6979691081842517,
-      -0.7161278684847282,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.23872916299954874,
-      0.2358000971287648,
-      0.021403789520263672
-     ],
-     "alto": 0.68,
-     "ancho": 0.43,
-     "valido": true,
-     "depthMin": 0.329
-    },
-    "lateral-dcho": {
-     "mat": [
-      0.376491089139923,
-      0.4095594494040503,
-      0,
-      0,
-      0.4095594494040502,
-      -0.37649108913992296,
-      0,
-      0,
-      0,
-      0,
-      -0.5563132955430009,
-      0,
-      -0.00001717297404611553,
-      0.00001578640588462669,
-      -0.34122580685913206,
-      1
-     ],
-     "rho": 0.6,
-     "k": 0.556,
-     "d": 0.341,
-     "tx": -1.0015635631580035e-16,
-     "ty": -1.0243263714115946e-16,
-     "f": 0.68,
-     "Rmat": [
-      0.6767609046130045,
-      0.7362028782797497,
-      0,
-      0,
-      0.7362028782797495,
-      -0.6767609046130044,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.23228040701546404,
-      0.2418685866862278,
-      0.021403789520263672
-     ],
-     "alto": 0.68,
-     "ancho": 0.408,
-     "valido": true,
-     "depthMin": 0.3293
-    },
-    "trescuartos": {
-     "mat": [
-      0.2217969245066653,
-      0.4225917547178189,
-      0.3637938823959039,
-      0,
-      0.49320155133679167,
-      -0.3313403170909485,
-      0.08419904853284778,
-      0,
-      0.2601576633181345,
-      0.2678683610644784,
-      -0.4697746130883018,
-      0,
-      -0.02638490329820175,
-      -0.02957126083977661,
-      -0.34122933735532085,
-      1
-     ],
-     "rho": 0.8,
-     "k": 0.6,
-     "d": 0.341,
-     "tx": -0.026364223180937105,
-     "ty": -0.02958515405765731,
-     "f": 0.68,
-     "Rmat": [
-      0.3695980700101525,
-      0.7041986596221532,
-      0.6062190317295668,
-      0,
-      0.8218614478336168,
-      -0.5521390433422639,
-      0.14030765261353526,
-      0,
-      0.4335216571402188,
-      0.44637061350793755,
-      -0.7828232547561078,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.1727125906330852,
-      0.23261282203974068,
-      0.17958805329516384
-     ],
-     "alto": 0.677,
-     "ancho": 0.314,
-     "valido": true,
-     "depthMin": 0.2339
-    },
-    "frontal": {
-     "mat": [
-      -0.0725073585119633,
-      0.35769002915921855,
-      1.5768829690152362,
-      0,
-      0.3132782841963862,
-      -1.5454502950988989,
-      0.3649650311992984,
-      0,
-      1.5863034928982527,
-      0.321559637372936,
-      0,
-      0,
-      0.015064537177726127,
-      -0.005015013105615419,
-      -0.6008969113937962,
-      1
-     ],
-     "rho": 0.2,
-     "k": 1.619,
-     "d": 0.601,
-     "tx": 0.01507767304811429,
-     "ty": -0.005079814388665865,
-     "f": 0.68,
-     "Rmat": [
-      -0.044797252885886374,
-      0.2209917864869094,
-      0.9742462914680262,
-      0,
-      0.19355285875552292,
-      -0.9548262288535891,
-      0.2254865041655437,
-      0,
-      0.9800665778412416,
-      0.19866933079506122,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.048971397896479876,
-      0.14235229254743764,
-      0.261686149255697
-     ],
-     "alto": 0.417,
-     "ancho": 0.107,
-     "valido": false,
-     "depthMin": 0.3414
-    }
-   },
-   "capturas": [
-    {
-     "vista": "lateral-izq",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_lateral-izq.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.2849,
-      "x1": 0.7151,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.43,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.8,
-      "brilloArma": 84.6,
-      "desvioArma": 25.4,
-      "ocupaSujeto": 0.995,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 8554,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 84.6,
-      "brilloOk": true,
-      "desvioArma": 25.4,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "lateral-dcho",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_lateral-dcho.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.2959,
-      "x1": 0.7041,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.408,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 88,
-      "brilloArma": 84.8,
-      "desvioArma": 24.2,
-      "ocupaSujeto": 0.995,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 8554,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 84.8,
-      "brilloOk": true,
-      "desvioArma": 24.2,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "trescuartos",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_trescuartos.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3423,
-      "x1": 0.6585,
-      "y0": 0.1587,
-      "y1": 0.8399
-     },
-     "alto": 0.681,
-     "ancho": 0.316,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.2,
-      "brilloArma": 78.9,
-      "desvioArma": 33,
-      "ocupaSujeto": 0.986,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 8554,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 78.9,
-      "brilloOk": true,
-      "desvioArma": 33,
-      "sdOk": true,
-      "ocupaLin": 0.681,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "frontal",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_frontal.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3614,
-      "x1": 0.671,
-      "y0": 0,
-      "y1": 0.7711
-     },
-     "alto": 1.049,
-     "ancho": 0.31,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 88.9,
-      "brilloArma": 87.3,
-      "desvioArma": 20.1,
-      "ocupaSujeto": 0.97,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 8554,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 87.3,
-      "brilloOk": true,
-      "desvioArma": 20.1,
-      "sdOk": true,
-      "ocupaLin": 0.771,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "juego",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_juego.png",
-     "existe": true,
-     "tam": [
-      1920,
-      1080
-     ],
-     "rect": {
-      "x0": 0.587,
-      "y0": 0.603,
-      "x1": 1.319,
-      "y1": 2.067
-     },
-     "pixel": {
-      "lienzo": [
-       1920,
-       1080
-      ],
-      "mediaFrame": 66.8,
-      "brilloArma": 81.2,
-      "desvioArma": 60.7,
-      "ocupaSujeto": null,
-      "bgLuma": 34.6,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 357626,
-      "exposicion": 1
-     },
-     "criterios": {
-      "mediaFrame": 66.8,
-      "brilloOk": true,
-      "rectNoNulo": true,
-      "domLimpio": true,
-      "startOpen": false,
-      "pintadas": []
-     }
-    }
-   ],
-   "banderas": [
-    "arma enorme en pantalla",
-    "solapes graves"
-   ]
-  },
-  "rifle_comun": {
-   "clave": "rifle_comun",
-   "tipo": "rifle",
-   "arco": null,
-   "era": null,
-   "parecido": null,
-   "rareza": "comun",
-   "semilla": 1,
-   "nombre": "AL-556B3",
-   "from": "w-xm8",
-   "accesorios": [],
-   "geometrico": {
-    "cajaMetros": [
-     0.891,
-     0.309,
-     0.0593
-    ],
-    "tamano": [
-     0.891,
-     0.309,
-     0.0593
-    ],
-    "pivoteOffset": [
-     0,
-     0,
-     0.0035
-    ],
-    "proporcion": 15.02,
-    "mallas": 11,
-    "triangulos": 4171,
-    "distanciaViewmodel": 0.529,
-    "partes": [
-     {
-      "rol": "receiver",
-      "id": "w-xm8",
-      "pack": "modern",
-      "min": [
-       -0.19926243476141942,
-       -0.027635103631816982,
-       -0.024587254971265803
-      ],
-      "max": [
-       0.1766987646413898,
-       0.12805787419895065,
-       0.03206485137343407
-      ],
-      "mallas": 1,
-      "triangulos": 956
-     },
-     {
-      "rol": "stock",
-      "id": "w-barrett",
-      "pack": "modern",
-      "min": [
-       -0.4455092706989191,
-       -0.08112026042757002,
-       -0.026169327087700516
-      ],
-      "max": [
-       -0.19923744705428104,
-       0.08373360160004108,
-       0.026169332675635686
-      ],
-      "mallas": 1,
-      "triangulos": 1056
-     },
-     {
-      "rol": "front",
-      "id": "proc-front-quad",
-      "pack": "proc",
-      "min": [
-       0.17666255481968876,
-       0.02737855670968425,
-       -0.020654300227761265
-      ],
-      "max": [
-       0.3825093562198735,
-       0.09217855280259979,
-       0.020654300227761276
-      ],
-      "mallas": 1,
-      "triangulos": 468
-     },
-     {
-      "rol": "barrel",
-      "id": "proc-barrel",
-      "pack": "proc",
-      "min": [
-       0.3625093707155132,
-       0.05002855613002911,
-       -0.010549999773502341
-      ],
-      "max": [
-       0.4455092706989193,
-       0.06952855653236047,
-       0.010549999773502359
-      ],
-      "mallas": 2,
-      "triangulos": 72
-     },
-     {
-      "rol": "grip",
-      "id": "w-xm8",
-      "pack": "modern",
-      "min": [
-       -0.2100093501389581,
-       -0.15051850845798315,
-       -0.021979551762342564
-      ],
-      "max": [
-       0.045265768479751514,
-       0.03799174060422313,
-       0.029457138851284873
-      ],
-      "mallas": 1,
-      "triangulos": 803
-     },
-     {
-      "rol": "magazine",
-      "id": "w-scarh",
-      "pack": "modern",
-      "min": [
-       0.03478499045778829,
-       -0.1544947596899644,
-       -0.017116043091205325
-      ],
-      "max": [
-       0.13172702683951507,
-       0.024931359508913946,
-       0.0211515911885732
-      ],
-      "mallas": 1,
-      "triangulos": 168
-     },
-     {
-      "rol": "scope",
-      "id": "iron:hi_scifi",
-      "pack": "iron",
-      "min": [
-       -0.014999999664723877,
-       0.12749475931743517,
-       -0.010999999940395355
-      ],
-      "max": [
-       0.014999999664723877,
-       0.15449476001778975,
-       0.010999999940395355
-      ],
-      "mallas": 1,
-      "triangulos": 316
-     },
-     {
-      "rol": "scope",
-      "id": "iron:hi_scifi",
-      "pack": "iron",
-      "min": [
-       0.3670481585503254,
-       0.0877285563490764,
-       -0.010999999940395466
-      ],
-      "max": [
-       0.3970481578797732,
-       0.15021542097548404,
-       0.010999999940395244
-      ],
-      "mallas": 1,
-      "triangulos": 224
-     },
-     {
-      "rol": "charging",
-      "id": "era-display",
-      "pack": "proc",
-      "min": [
-       -0.04708244852293976,
-       0.0675835529528035,
-       0.02438874915242195
-      ],
-      "max": [
-       -0.013082446675195761,
-       0.07958355491975677,
-       0.030888749286532402
-      ],
-      "mallas": 1,
-      "triangulos": 60
-     },
-     {
-      "rol": "charging",
-      "id": "sim-mark",
-      "pack": "proc",
-      "min": [
-       -0.046281838934316706,
-       0.07235765403131378,
-       -0.025687254965305335
-      ],
-      "max": [
-       0.010718164820775923,
-       0.07855765467504394,
-       0.0331648513674736
-      ],
-      "mallas": 1,
-      "triangulos": 48
-     }
-    ],
-    "solapes": [
-     {
-      "piezas": "receiver:w-xm8 ↔ scope:iron:hi_scifi",
-      "dims": [
-       0.03,
-       0.001,
-       0.022
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 100
-     },
-     {
-      "piezas": "grip:w-xm8 ↔ scope:iron:hi_scifi",
-      "dims": [
-       0.03,
-       -0.09,
-       0.022
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 100
-     },
-     {
-      "piezas": "grip:w-xm8 ↔ magazine:w-scarh",
-      "dims": [
-       0.01,
-       0.175,
-       0.038
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 97.8
-     },
-     {
-      "piezas": "receiver:w-xm8 ↔ charging:sim-mark",
-      "dims": [
-       0.057,
-       0.006,
-       0.057
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 96.9
-     },
-     {
-      "piezas": "grip:w-xm8 ↔ charging:sim-mark",
-      "dims": [
-       0.057,
-       -0.034,
-       0.051
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 96.9
-     },
-     {
-      "piezas": "receiver:w-xm8 ↔ grip:w-xm8",
-      "dims": [
-       0.245,
-       0.066,
-       0.051
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 95.8
-     },
-     {
-      "piezas": "scope:iron:hi_scifi ↔ charging:sim-mark",
-      "dims": [
-       0.026,
-       -0.049,
-       0.022
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 85.7
-     },
-     {
-      "piezas": "scope:iron:hi_scifi ↔ scope:iron:hi_scifi",
-      "dims": [
-       -0.352,
-       0.023,
-       0.022
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 75.7
-     },
-     {
-      "piezas": "receiver:w-xm8 ↔ scope:iron:hi_scifi",
-      "dims": [
-       -0.19,
-       0.04,
-       0.022
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 64.5
-     },
-     {
-      "piezas": "stock:w-barrett ↔ magazine:w-scarh",
-      "dims": [
-       -0.234,
-       0.106,
-       0.038
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": true,
-      "sevPct": 59.1
-     },
-     {
-      "piezas": "receiver:w-xm8 ↔ magazine:w-scarh",
-      "dims": [
-       0.097,
-       0.053,
-       0.038
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 54
-     },
-     {
-      "piezas": "stock:w-barrett ↔ grip:w-xm8",
-      "dims": [
-       0.011,
-       0.119,
-       0.048
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 48.4
-     },
-     {
-      "piezas": "barrel:proc-barrel ↔ scope:iron:hi_scifi",
-      "dims": [
-       0.03,
-       -0.018,
-       0.021
-      ],
-      "tipo": "montaje",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 48
-     },
-     {
-      "piezas": "receiver:w-xm8 ↔ stock:w-barrett",
-      "dims": [
-       0,
-       0.111,
-       0.051
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 45.2
-     },
-     {
-      "piezas": "receiver:w-xm8 ↔ front:proc-front-quad",
-      "dims": [
-       0,
-       0.065,
-       0.041
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 31.5
-     },
-     {
-      "piezas": "stock:w-barrett ↔ front:proc-front-quad",
-      "dims": [
-       -0.376,
-       0.056,
-       0.041
-      ],
-      "tipo": "cuerpos",
-      "unionDeclarada": true,
-      "grave": false,
-      "sevPct": 27.4
-     }
-    ],
-    "anclas": {
-     "grip": {
-      "pos": [
-       -0.082,
-       -0.028,
-       0
-      ],
-      "piezaMasCercana": "grip:w-xm8",
-      "distancia": 0,
-      "dentroDe": [
-       "grip:w-xm8"
-      ]
-     },
-     "support": {
-      "pos": [
-       0.155,
-       0.006,
-       0
-      ],
-      "piezaMasCercana": "receiver:w-xm8",
-      "distancia": 0,
-      "dentroDe": [
-       "receiver:w-xm8"
-      ]
-     },
-     "magwell": {
-      "pos": [
-       0.083,
-       -0.119,
-       0
-      ],
-      "piezaMasCercana": "magazine:w-scarh",
-      "distancia": 0,
-      "dentroDe": [
-       "magazine:w-scarh"
-      ]
-     },
-     "charge": {
-      "pos": [
-       0,
-       0.108,
-       0
-      ],
-      "piezaMasCercana": "receiver:w-xm8",
-      "distancia": 0,
-      "dentroDe": [
-       "receiver:w-xm8"
-      ]
-     },
-     "muzzle": {
-      "pos": [
-       0.446,
-       0.06,
-       0
-      ],
-      "piezaMasCercana": "barrel:proc-barrel",
-      "distancia": 0,
-      "dentroDe": []
-     },
-     "alza": {
-      "pos": [
-       -0.009,
-       0.147,
-       0
-      ],
-      "piezaMasCercana": "scope:iron:hi_scifi",
-      "distancia": 0,
-      "dentroDe": [
-       "scope:iron:hi_scifi"
-      ]
-     }
-    },
-    "manos": {
-     "derecha": {
-      "disponible": false
-     },
-     "izquierda": {
-      "disponible": false
-     }
-    },
-    "ejes": {
-     "avance": [
-      0.99,
-      0.13,
-      -0.01
-     ],
-     "arriba": [
-      -0.13,
-      0.96,
-      0.24
-     ]
-    }
-   },
-   "pantallajuego": {
-    "rectBucle": {
-     "x0": 0.516,
-     "y0": 0.491,
-     "x1": 1.763,
-     "y1": 2.748
-    },
-    "altoPantallaPct": 225.7,
-    "anchoPantallaPct": 124.7,
-    "canionPctAncho": 0.135,
-    "miraDesvioPx": [
-     243,
-     52
-    ],
-    "bocaEnPantalla": [
-     0.52,
-     0.566
-    ],
-    "GripEnPantalla": [
-     0.655,
-     0.893
-    ],
-    "hayGeometriaTrasCamara": false,
-    "vmFitEscala": 1,
-    "fueraDeEncuadre": [],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      -0.116,
-      1.475,
-      3.494
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1,
-      1,
-      1
-     ],
-     "cerca": 0.02,
-     "lejos": 30,
-     "zCamGrip": 0.447,
-     "zCamCentro": 0.524,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "enApunte": {
-    "rectBucle": {
-     "x0": 0.346,
-     "y0": 0.468,
-     "x1": 0.713,
-     "y1": 4.464
-    },
-    "altoPantallaPct": 399.6,
-    "anchoPantallaPct": 36.6,
-    "canionPctAncho": 0,
-    "miraDesvioPx": [
-     0,
-     -1
-    ],
-    "bocaEnPantalla": [
-     0.5,
-     0.613
-    ],
-    "GripEnPantalla": [
-     0.5,
-     1.751
-    ],
-    "hayGeometriaTrasCamara": true,
-    "vmFitEscala": 1,
-    "fueraDeEncuadre": [
-     "receiver:w-xm8 (tras la cámara)",
-     "stock:w-barrett (tras la cámara)",
-     "grip:w-xm8 (tras la cámara)"
-    ],
-    "fov": 62,
-    "diag": {
-     "posCamMundo": [
-      0.015,
-      1.65,
-      3
-     ],
-     "posVm": [
-      0,
-      0,
-      0.03
-     ],
-     "posArmaMundo": [
-      0.015,
-      1.503,
-      3.169
-     ],
-     "escalaArma": null,
-     "escalaGrupo": [
-      1,
-      1,
-      1
-     ],
-     "cerca": 0.1101,
-     "lejos": 30,
-     "zCamGrip": 0.117,
-     "zCamCentro": 0.199,
-     "hijoDeCamara": true,
-     "padresArma": [
-      "Group",
-      "Group",
-      "Group",
-      "Group",
-      "Group<cam",
-      "PerspectiveCamera"
-     ]
-    }
-   },
-   "vistasEncuadre": {
-    "lateral-izq": {
-     "mat": [
-      -0.28345509970952826,
-      -0.3782344750986267,
-      -0.01868143549912185,
-      0,
-      -0.3703416445751222,
-      0.2719903502113479,
-      0.1123629094589592,
-      0,
-      -0.07910360597871155,
-      0.08195754373793092,
-      -0.45911075818628994,
-      0,
-      0.0011481274734547369,
-      -0.008348627009277701,
-      -0.5272757031035763,
-      1
-     ],
-     "rho": 0.8,
-     "k": 0.473,
-     "d": 0.529,
-     "tx": 0.0008714418146301757,
-     "ty": -0.008061958971130446,
-     "f": 0.68,
-     "Rmat": [
-      -0.5992331833727504,
-      -0.7995998265931095,
-      -0.039493154561633,
-      0,
-      -0.7829141294041441,
-      0.5749963347663718,
-      0.23753879890365195,
-      0,
-      -0.16722756329119473,
-      0.1732608793626192,
-      -0.9705748862185656,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.39288122395295805,
-      0.4502032022207696,
-      0.08308719793045226
-     ],
-     "alto": 0.68,
-     "ancho": 0.37,
-     "valido": true,
-     "depthMin": 0.4896
-    },
-    "lateral-dcho": {
-     "mat": [
-      0.23896329437504607,
-      0.3911048680345435,
-      0.01811503379637405,
-      0,
-      -0.3779442939439702,
-      0.23596883099333463,
-      -0.10895618285884096,
-      0,
-      -0.1022217341124444,
-      0.041836841511491724,
-      0.4451909972986016,
-      0,
-      -0.004571011137556192,
-      0.0021928150651646257,
-      -0.5304387355106672,
-      1
-     ],
-     "rho": 1.15,
-     "k": 0.459,
-     "d": 0.529,
-     "tx": -0.004928558510958083,
-     "ty": 0.002339150424134281,
-     "f": 0.68,
-     "Rmat": [
-      0.5209713890348756,
-      0.8526600158033939,
-      0.03949315456163302,
-      0,
-      -0.8239682345723334,
-      0.5144430652960178,
-      -0.23753879890365207,
-      0,
-      -0.222856815518003,
-      0.09120981317267039,
-      0.970574886218566,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.3660078711423545,
-      0.4620526292919248,
-      0.0830871979304523
-     ],
-     "alto": 0.68,
-     "ancho": 0.333,
-     "valido": true,
-     "depthMin": 0.4908
-    },
-    "trescuartos": {
-     "mat": [
-      0.17487416191355967,
-      0.3728594281468542,
-      0.35002521751457827,
-      0,
-      -0.4646976283969336,
-      0.2703101672049998,
-      -0.05577908413524847,
-      0,
-      -0.21353669524555324,
-      -0.2828975767070171,
-      0.4080365417900728,
-      0,
-      -0.043969721852346925,
-      -0.05399694515929547,
-      -0.5303087780715778,
-      1
-     ],
-     "rho": 1.3,
-     "k": 0.54,
-     "d": 0.529,
-     "tx": -0.04471662249662312,
-     "ty": -0.05498645354825962,
-     "f": 0.68,
-     "Rmat": [
-      0.32355114027886445,
-      0.6898623091058582,
-      0.6476145876208937,
-      0,
-      -0.8597808041363574,
-      0.5001262729217782,
-      -0.10320213162531802,
-      0,
-      -0.3950843308243006,
-      -0.5234154235485463,
-      0.7549467967536589,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.28869766349644654,
-      0.40013515471759803,
-      0.32685956514819925
-     ],
-     "alto": 0.678,
-     "ancho": 0.306,
-     "valido": true,
-     "depthMin": 0.3526
-    },
-    "frontal": {
-     "mat": [
-      -0.024861574902596086,
-      -0.24533360399556908,
-      1.8346143537829704,
-      0,
-      0.07707632526174679,
-      1.8330511552656494,
-      0.24616905680042434,
-      0,
-      -1.8493397860966778,
-      0.0796955907965475,
-      -0.01440384081004898,
-      0,
-      -0.040398602825462294,
-      -0.19689498422017432,
-      -1.3538864209129786,
-      1
-     ],
-     "rho": 0.2,
-     "k": 1.851,
-     "d": 1.354,
-     "tx": -0.04686715350042335,
-     "ty": -0.19661622769950998,
-     "f": 0.68,
-     "Rmat": [
-      -0.013430614550613743,
-      -0.13253307903809958,
-      0.9910875852080249,
-      0,
-      0.04163784553568883,
-      0.9902431207348577,
-      0.13298440380900411,
-      0,
-      -0.9990424957988219,
-      0.04305281405403247,
-      -0.007781181792629205,
-      0,
-      0,
-      0,
-      0,
-      1
-     ],
-     "ext": [
-      0.04205497510536621,
-      0.21330934019667128,
-      0.46231494583010124
-     ],
-     "alto": 0.51,
-     "ancho": 0.076,
-     "valido": false,
-     "depthMin": 0.7119
-    }
-   },
-   "capturas": [
-    {
-     "vista": "lateral-izq",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_comun_lateral-izq.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3148,
-      "x1": 0.6852,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.37,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.9,
-      "brilloArma": 83.7,
-      "desvioArma": 27.3,
-      "ocupaSujeto": 0.991,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 4187,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 83.7,
-      "brilloOk": true,
-      "desvioArma": 27.3,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "lateral-dcho",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_comun_lateral-dcho.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3337,
-      "x1": 0.6663,
-      "y0": 0.16,
-      "y1": 0.84
-     },
-     "alto": 0.68,
-     "ancho": 0.333,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 88.1,
-      "brilloArma": 83.4,
-      "desvioArma": 27.1,
-      "ocupaSujeto": 0.993,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 4187,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 83.4,
-      "brilloOk": true,
-      "desvioArma": 27.1,
-      "sdOk": true,
-      "ocupaLin": 0.68,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "trescuartos",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_comun_trescuartos.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3468,
-      "x1": 0.6538,
-      "y0": 0.1591,
-      "y1": 0.8399
-     },
-     "alto": 0.681,
-     "ancho": 0.307,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 87.2,
-      "brilloArma": 78.3,
-      "desvioArma": 33.4,
-      "ocupaSujeto": 0.989,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 4187,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 78.3,
-      "brilloOk": true,
-      "desvioArma": 33.4,
-      "sdOk": true,
-      "ocupaLin": 0.681,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "frontal",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_comun_frontal.png",
-     "existe": true,
-     "tam": [
-      1600,
-      1000
-     ],
-     "rect": {
-      "x0": 0.3872,
-      "x1": 0.5092,
-      "y0": 0.4227,
-      "y1": 1
-     },
-     "alto": 0.934,
-     "ancho": 0.122,
-     "ajustes": [],
-     "pixel": {
-      "lienzo": [
-       1600,
-       1000
-      ],
-      "mediaFrame": 89.4,
-      "brilloArma": 77.8,
-      "desvioArma": 40,
-      "ocupaSujeto": 0.988,
-      "bgLuma": 69.5,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 4187,
-      "exposicion": 1
-     },
-     "criterios": {
-      "brilloArma": 77.8,
-      "brilloOk": true,
-      "desvioArma": 40,
-      "sdOk": true,
-      "ocupaLin": 0.577,
-      "ocupaOk": true,
-      "intentos": 1,
-      "luz": null
-     }
-    },
-    {
-     "vista": "juego",
-     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_comun_juego.png",
-     "existe": true,
-     "tam": [
-      1920,
-      1080
-     ],
-     "rect": {
-      "x0": 0.516,
-      "y0": 0.491,
-      "x1": 1.763,
-      "y1": 2.748
-     },
-     "pixel": {
-      "lienzo": [
-       1920,
-       1080
-      ],
-      "mediaFrame": 65.2,
-      "brilloArma": 82.2,
-      "desvioArma": 59,
-      "ocupaSujeto": null,
-      "bgLuma": 34.6,
-      "quemadosEnSujeto": 0,
-      "quemadosFueraSujeto": 0,
-      "triangulos": 353131,
-      "exposicion": 1
-     },
-     "criterios": {
-      "mediaFrame": 65.2,
-      "brilloOk": true,
-      "rectNoNulo": true,
-      "domLimpio": true,
-      "startOpen": false,
-      "pintadas": []
-     }
-    }
-   ],
-   "banderas": [
-    "arma enorme en pantalla",
-    "solapes graves"
-   ]
-  },
   "bullpup_comun": {
    "clave": "bullpup_comun",
    "tipo": "bullpup",
@@ -6017,11 +2193,1042 @@
     "solapes sin declarar",
     "solapes graves"
    ]
+  },
+  "pistol_comun": {
+   "clave": "pistol_comun",
+   "tipo": "pistol",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "comun",
+   "semilla": 1,
+   "nombre": "Wasp",
+   "from": "pp-burst-modern-hlhsx9",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.3423,
+     0.1837,
+     0.034
+    ],
+    "tamano": [
+     0.3423,
+     0.1837,
+     0.034
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0
+    ],
+    "proporcion": 10.07,
+    "mallas": 27,
+    "triangulos": 5848,
+    "distanciaViewmodel": 0.496,
+    "partes": [
+     {
+      "rol": "slide",
+      "id": "pp-slide",
+      "pack": "proc",
+      "min": [
+       -0.15142094080511012,
+       0.04742810458242917,
+       -0.013000000014249221
+      ],
+      "max": [
+       -0.009305739775300024,
+       0.09182810366451764,
+       0.013399999588727944
+      ],
+      "mallas": 5,
+      "triangulos": 1680
+     },
+     {
+      "rol": "frame",
+      "id": "pp-frame",
+      "pack": "proc",
+      "min": [
+       -0.14745342079550025,
+       0.005428183379769572,
+       -0.013349999673664566
+      ],
+      "max": [
+       -0.037753263488411896,
+       0.04742810458242917,
+       0.012199999764561646
+      ],
+      "mallas": 4,
+      "triangulos": 1244
+     },
+     {
+      "rol": "trigger",
+      "id": "pp-trigger",
+      "pack": "proc",
+      "min": [
+       -0.16456334106624124,
+       0.01154475614726568,
+       -0.003937500063329933
+      ],
+      "max": [
+       -0.07707523740828036,
+       0.0687081045687201,
+       0.003937500063329933
+      ],
+      "mallas": 3,
+      "triangulos": 184
+     },
+     {
+      "rol": "grip",
+      "id": "pp-grip",
+      "pack": "proc",
+      "min": [
+       -0.16902561485767362,
+       -0.06012350737750506,
+       -0.014279999770224087
+      ],
+      "max": [
+       -0.0985907334834337,
+       0.028428105193376785,
+       0.014279999770224087
+      ],
+      "mallas": 2,
+      "triangulos": 1148
+     },
+     {
+      "rol": "barrel",
+      "id": "pp-barrel",
+      "pack": "proc",
+      "min": [
+       -0.01116334253810347,
+       0.048788104577176514,
+       -0.012749999761581421
+      ],
+      "max": [
+       0.17116559110581872,
+       0.07870538488328481,
+       0.012749999761581409
+      ],
+      "mallas": 5,
+      "triangulos": 400
+     },
+     {
+      "rol": "front",
+      "id": "pp-front",
+      "pack": "proc",
+      "min": [
+       -0.013037377968430516,
+       0.028728104683757073,
+       -0.0125749995931983
+      ],
+      "max": [
+       0.11266753636300561,
+       0.08204519704282308,
+       0.012574999593198289
+      ],
+      "mallas": 3,
+      "triangulos": 636
+     },
+     {
+      "rol": "device",
+      "id": "pp-device",
+      "pack": "proc",
+      "min": [
+       -0.09764334000647065,
+       -0.004543897208571192,
+       -0.011250000447034836
+      ],
+      "max": [
+       -0.055659340694546686,
+       0.02340010509192968,
+       0.01125000044703483
+      ],
+      "mallas": 1,
+      "triangulos": 288
+     },
+     {
+      "rol": "magazine",
+      "id": "pp-magazine",
+      "pack": "proc",
+      "min": [
+       -0.17116559110581872,
+       -0.09182810455262637,
+       -0.009687500074505802
+      ],
+      "max": [
+       -0.1282720062881708,
+       -0.04532797306477999,
+       0.009687500074505802
+      ],
+      "mallas": 3,
+      "triangulos": 220
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.10949716530740258,
+       0.028678129914403206,
+       -0.0144499996677041
+      ],
+      "max": [
+       -0.08094972558319567,
+       0.03487813055813337,
+       0.01329999975860118
+      ],
+      "mallas": 1,
+      "triangulos": 48
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "slide:pp-slide ↔ frame:pp-frame",
+      "dims": [
+       0.11,
+       0,
+       0.025
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "slide:pp-slide ↔ device:pp-device",
+      "dims": [
+       0.042,
+       -0.024,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "slide:pp-slide ↔ charging:sim-mark",
+      "dims": [
+       0.029,
+       -0.013,
+       0.026
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "frame:pp-frame ↔ device:pp-device",
+      "dims": [
+       0.042,
+       0.018,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "frame:pp-frame ↔ charging:sim-mark",
+      "dims": [
+       0.029,
+       0.006,
+       0.026
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:pp-barrel ↔ front:pp-front",
+      "dims": [
+       0.124,
+       0.03,
+       0.025
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98.5
+     },
+     {
+      "piezas": "slide:pp-slide ↔ trigger:pp-trigger",
+      "dims": [
+       0.074,
+       0.021,
+       0.008
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 85
+     },
+     {
+      "piezas": "frame:pp-frame ↔ trigger:pp-trigger",
+      "dims": [
+       0.07,
+       0.036,
+       0.008
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 80.4
+     },
+     {
+      "piezas": "grip:pp-grip ↔ device:pp-device",
+      "dims": [
+       -0.001,
+       0.028,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 66.6
+     },
+     {
+      "piezas": "slide:pp-slide ↔ grip:pp-grip",
+      "dims": [
+       0.053,
+       -0.019,
+       0.026
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.7
+     },
+     {
+      "piezas": "frame:pp-frame ↔ grip:pp-grip",
+      "dims": [
+       0.049,
+       0.023,
+       0.026
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 55.2
+     },
+     {
+      "piezas": "slide:pp-slide ↔ front:pp-front",
+      "dims": [
+       0.004,
+       0.035,
+       0.025
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 27.5
+     },
+     {
+      "piezas": "slide:pp-slide ↔ barrel:pp-barrel",
+      "dims": [
+       0.002,
+       0.03,
+       0.025
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 21.1
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.134,
+       -0.003,
+       0
+      ],
+      "piezaMasCercana": "grip:pp-grip",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:pp-grip"
+      ]
+     },
+     "support": {
+      "pos": [
+       -0.124,
+       -0.013,
+       0
+      ],
+      "piezaMasCercana": "grip:pp-grip",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:pp-grip"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       -0.15,
+       -0.083,
+       0
+      ],
+      "piezaMasCercana": "magazine:pp-magazine",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:pp-magazine"
+      ]
+     },
+     "charge": {
+      "pos": [
+       -0.086,
+       0.064,
+       0
+      ],
+      "piezaMasCercana": "slide:pp-slide",
+      "distancia": 0,
+      "dentroDe": [
+       "slide:pp-slide"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.171,
+       0.062,
+       0
+      ],
+      "piezaMasCercana": "barrel:pp-barrel",
+      "distancia": 0,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.128,
+       0.096,
+       0
+      ],
+      "piezaMasCercana": "slide:pp-slide",
+      "distancia": 0.004,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.219,
+        -0.073,
+        -0.054
+       ],
+       "max": [
+        -0.034,
+        0.091,
+        0.068
+       ]
+      },
+      "tamano": [
+       0.185,
+       0.165,
+       0.122
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.16,
+        -0.058,
+        -0.07
+       ],
+       "max": [
+        -0.014,
+        0.075,
+        0.054
+       ]
+      },
+      "tamano": [
+       0.146,
+       0.133,
+       0.124
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.94,
+      0.34,
+      0
+     ],
+     "arriba": [
+      0.34,
+      -0.94,
+      0
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.51,
+     "y0": 0.546,
+     "x1": 0.644,
+     "y1": 1.165
+    },
+    "altoPantallaPct": 61.8,
+    "anchoPantallaPct": 13.4,
+    "canionPctAncho": 0.081,
+    "miraDesvioPx": [
+     191,
+     89
+    ],
+    "bocaEnPantalla": [
+     0.519,
+     0.566
+    ],
+    "GripEnPantalla": [
+     0.6,
+     0.863
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.1640151738313949,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.038,
+      1.513,
+      3.465
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1.164,
+      1.164,
+      1.164
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.341,
+     "zCamCentro": 0.495,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": 0.461,
+     "y0": 0.51,
+     "x1": 0.539,
+     "y1": 1.385
+    },
+    "altoPantallaPct": 87.4,
+    "anchoPantallaPct": 7.8,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     0
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.555
+    ],
+    "GripEnPantalla": [
+     0.5,
+     0.901
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.014367312782984,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.497,
+      3.511
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1.6,
+      1.6,
+      1.6
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.327,
+     "zCamCentro": 0.541,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "lateral-izq": {
+     "mat": [
+      -1.260432740195377,
+      0.45433844604318063,
+      0,
+      0,
+      -0.4543384460431813,
+      -1.2604327401953774,
+      0,
+      0,
+      0,
+      0,
+      1.339818687774342,
+      0,
+      -2.0175091613755684e-10,
+      -5.597008227724011e-10,
+      -0.4963874358627285,
+      1
+     ],
+     "rho": 0,
+     "k": 1.34,
+     "d": 0.496,
+     "tx": 5.2981559049311247e-17,
+     "ty": -1.6556737202909757e-16,
+     "f": 0.68,
+     "Rmat": [
+      -0.9407487383902385,
+      0.3391044252397398,
+      0,
+      0,
+      -0.3391044252397403,
+      -0.9407487383902388,
+      0,
+      0,
+      0,
+      0,
+      1.0000000000000002,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.19216313035321073,
+      0.1444301824816656,
+      0.01700000092387199
+     ],
+     "alto": 0.68,
+     "ancho": 0.565,
+     "valido": true,
+     "depthMin": 0.4736
+    },
+    "lateral-dcho": {
+     "mat": [
+      0.9944421248254124,
+      0.6041900169579569,
+      0,
+      0,
+      0.6041900169579575,
+      -0.9944421248254125,
+      0,
+      0,
+      0,
+      0,
+      -1.1635981764419099,
+      0,
+      2.682931996996088e-10,
+      -4.415863640061213e-10,
+      -0.4963874358627285,
+      1
+     ],
+     "rho": 0.2,
+     "k": 1.164,
+     "d": 0.496,
+     "tx": -1.324538976232783e-17,
+     "ty": 0,
+     "f": 0.68,
+     "Rmat": [
+      0.8546267474105637,
+      0.5192428358778198,
+      0,
+      0,
+      0.5192428358778203,
+      -0.8546267474105638,
+      0,
+      0,
+      0,
+      0,
+      -1.0000000000000002,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.193963777585991,
+      0.16735526086567618,
+      0.01700000092387199
+     ],
+     "alto": 0.68,
+     "ancho": 0.493,
+     "valido": true,
+     "depthMin": 0.4766
+    },
+    "trescuartos": {
+     "mat": [
+      0.4624139274342479,
+      0.7726942033025368,
+      0.6501595417294189,
+      0,
+      0.8333135958013843,
+      -0.6958844647108575,
+      0.2343579839283633,
+      0,
+      0.5703965397613471,
+      0.39022926820147313,
+      -0.8694592040294598,
+      0,
+      -0.03938257537039461,
+      -0.03067612257547518,
+      -0.4963874357586608,
+      1
+     ],
+     "rho": 0.6,
+     "k": 1.111,
+     "d": 0.496,
+     "tx": -0.03938257574043114,
+     "ty": -0.03067612226646465,
+     "f": 0.68,
+     "Rmat": [
+      0.41633739000175973,
+      0.6957002563860082,
+      0.5853753761057643,
+      0,
+      0.7502793210705405,
+      -0.6265441081933819,
+      0.21100573656203986,
+      0,
+      0.5135602380056813,
+      0.3513454621204066,
+      -0.7828232547561081,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.1488898875854398,
+      0.18258717639322017,
+      0.13288037506854133
+     ],
+     "alto": 0.68,
+     "ancho": 0.347,
+     "valido": true,
+     "depthMin": 0.3487
+    },
+    "frontal": {
+     "mat": [
+      0,
+      0.7211390636261793,
+      2.0005951377090514,
+      0,
+      0,
+      -2.000595137709052,
+      0.7211390636261803,
+      0,
+      2.1265987995183164,
+      0,
+      0,
+      0,
+      -9.006865038382911e-17,
+      -0.09632271173434456,
+      -0.7942198970601406,
+      1
+     ],
+     "rho": 0,
+     "k": 2.127,
+     "d": 0.794,
+     "tx": -9.006865038382911e-17,
+     "ty": -0.09632271084597156,
+     "f": 0.68,
+     "Rmat": [
+      0,
+      0.3391044252397398,
+      0.9407487383902385,
+      0,
+      0,
+      -0.9407487383902388,
+      0.3391044252397403,
+      0,
+      1.0000000000000002,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.01700000092387199,
+      0.1444301824816656,
+      0.19216313035321073
+     ],
+     "alto": 0.684,
+     "ancho": 0.099,
+     "valido": true,
+     "depthMin": 0.3832
+    }
+   },
+   "capturas": [
+    {
+     "vista": "lateral-izq",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_lateral-izq.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.2173,
+      "x1": 0.7827,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.565,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 86.2,
+      "brilloArma": 82.7,
+      "desvioArma": 27.2,
+      "ocupaSujeto": 0.992,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 5864,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 82.7,
+      "brilloOk": true,
+      "desvioArma": 27.2,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "lateral-dcho",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_lateral-dcho.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.2537,
+      "x1": 0.7463,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.493,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.3,
+      "brilloArma": 84.3,
+      "desvioArma": 25.5,
+      "ocupaSujeto": 0.994,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 5864,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 84.3,
+      "brilloOk": true,
+      "desvioArma": 25.5,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.3267,
+      "x1": 0.6732,
+      "y0": 0.1601,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.346,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.7,
+      "brilloArma": 82.3,
+      "desvioArma": 29.2,
+      "ocupaSujeto": 0.992,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 5864,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 82.3,
+      "brilloOk": true,
+      "desvioArma": 29.2,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "frontal",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_frontal.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.4512,
+      "x1": 0.5488,
+      "y0": 0.1613,
+      "y1": 0.838
+     },
+     "alto": 0.677,
+     "ancho": 0.098,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 90,
+      "brilloArma": 87.8,
+      "desvioArma": 20.2,
+      "ocupaSujeto": 0.89,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 5864,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 87.8,
+      "brilloOk": true,
+      "desvioArma": 20.2,
+      "sdOk": true,
+      "ocupaLin": 0.677,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\pistol_comun_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.51,
+      "y0": 0.546,
+      "x1": 0.644,
+      "y1": 1.165
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 68.8,
+      "brilloArma": 56.1,
+      "desvioArma": 49.6,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 600141,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 68.8,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "solapes graves"
+   ]
   }
  },
  "errores": [],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
- "reanudado": 5,
+ "reanudado": 2,
  "camara": {
   "fovJuego": 75,
   "fovViewmodel": 62,
