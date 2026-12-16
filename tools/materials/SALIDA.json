@@ -156,8 +156,38 @@
                                                         }
                                             },
                                   "total_bytes":  471808
+                              },
+                      "M06":  {
+                                  "id":  "M06_hormigon_liso",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Concrete034",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M06/M06_albedo.ktx2",
+                                                               "bytes":  157846,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M06/M06_normal.ktx2",
+                                                               "bytes":  86213,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M06/M06_orm.ktx2",
+                                                            "bytes":  99519,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  343578
                               }
                   },
-    "total_bytes":  2394567,
-    "total_mb":  2.284
+    "total_bytes":  2738145,
+    "total_mb":  2.611
 }
