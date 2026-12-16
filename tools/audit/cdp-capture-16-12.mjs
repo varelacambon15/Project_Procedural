@@ -167,6 +167,8 @@ window.__aud3 = (function () {
   }
   function renderNow() {
     hideWorld();
+    // "glitch" se oculta a si mismo 1 frame de cada 16 (~6 %) y durante el salto: para hoja de modelos se fuerza visible
+    if (d) { d.group.visible = true; if (d.body) d.body.visible = true; }
     rc.updateMatrixWorld(true);
     g.renderer.render(g.scene, rc);
   }
