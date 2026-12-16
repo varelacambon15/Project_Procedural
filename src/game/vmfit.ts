@@ -134,9 +134,15 @@ export interface VmFitOpts {
   clear?: number; scaleMin?: number; scaleMax?: number;
   /** Si se da, `[xMin,xMax,yMin,yMax]` de pantalla donde debe quedar la empuñadura (evita sacarla del rincón inferior). */
   gripRegion?: readonly [number, number, number, number];
+  /**
+   * Arreglo 16-12: si se da `[x,y]`, la empuñadura se ANCLA a ese punto de pantalla en cada celda de la rejilla
+   * (el arma no se sale del rincón inferior derecho por mucho que escale o se aleje) y la búsqueda se queda solo en
+   * escala y profundidad. Sin ancla, comportamiento histórico: offsets nulos y `gripRegion` como dureza blanda.
+   */
+  gripAnchor?: readonly [number, number];
 }
 
-type VmMeasure = { w: number; h: number; clear: boolean; sx: number; sy: number; gx: number; gy: number };
+type VmMeasure = { w: number; h: number; clear: boolean; sx: number; sy: number; gx: number; gy: number; y0: number; y1: number; x0: number };
 
 /**
  * Encadre del viewmodel desde la CAJA ENVOLVENTE REAL de cada arma. Busca (rejilla determinista, una vez por arma)
@@ -173,10 +179,13 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
     }
     const sv = opts.sight ? scr(tp(opts.sight, k, o)) : null;
     const gv = scr(tp(pivot, k, o));
+    const inFrame = x1 >= x0 && y1 >= y0;
     return {
-      w: x1 >= x0 ? (x1 - x0) / 2 : 0, h: y1 >= y0 ? (y1 - y0) / 2 : 0,
+      w: inFrame ? (x1 - x0) / 2 : 0, h: inFrame ? (y1 - y0) / 2 : 0,
       clear: closest <= clearZ + 1e-9, sx: sv ? sv[0] : NaN, sy: sv ? sv[1] : NaN,
       gx: gv ? gv[0] : NaN, gy: gv ? gv[1] : NaN,
+      // Extremos verticales en fracción de pantalla (0 = borde superior): permiten ver lo que se salía por abajo.
+      y0: inFrame ? 0.5 - y1 / 2 : NaN, y1: inFrame ? 0.5 - y0 / 2 : NaN, x0: inFrame ? 0.5 + x0 / 2 : NaN,
     };
   };
 
@@ -195,6 +204,15 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
     if (!Number.isFinite(m.gx) || !Number.isFinite(m.gy)) return 4;
     return Math.max(0, xn - m.gx) + Math.max(0, m.gx - xx) + Math.max(0, yn - m.gy) + Math.max(0, m.gy - yx);
   };
+  // Con `gripAnchor`, la traslación x/y se deriva en cada celda (empuñadura fijada al punto pedido de pantalla) y la
+  // rejilla solo decide tamaño y distancia — así las armas cortas pueden AGRANDARSE sin que la empuñadura se salga
+  // del cuadro, que era lo que dejaba a SMG/LMG/arpón fuera de banda. Sin ancla: comportamiento histórico.
+  const anch = opts.gripAnchor;
+  const offAt = (oz: number): VmCorner => {
+    if (!anch) return [0, 0, oz];
+    const z = Math.max(0.05, -(pivot[2] + oz)); // (k no mueve el pivote: la distancia de la empuñadura es pivote+oz)
+    return [(anch[0] - 0.5) * 2 * hw * z - pivot[0], (0.5 - anch[1]) * 2 * hh * z - pivot[1], oz];
+  };
   let best: { k: number; oz: number; m: VmMeasure; hard: boolean; cost: number } | null = null;
   const better = (cand: { hard: boolean; m: VmMeasure; cost: number }, cur: { hard: boolean; m: VmMeasure; cost: number }): boolean => {
     if (cand.hard !== cur.hard) return cand.hard;
@@ -203,13 +221,13 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   };
   // Alejar todo el arma (oz negativo) encoge la silueta y saca la culata de junto al plano; acotar solo al mínimo
   // de despeje dejaba la parte trasera pegada a la cámara y la proyección se disparaba. Se barre hasta lejos.
-  const ozMin = -(Math.abs(pivot[2]) + 1.2);
+  const ozMin = -(Math.abs(pivot[2]) + 1.2); // (topa por el despeje de cámara de las armas largas: sin margen ancho, las k grandes mueren en `clear` y la rejilla encoge el arma a la mitad)
   for (let k = scaleMax; k >= scaleMin - 1e-9; k -= 0.02) {
     for (let oz = 0; oz >= ozMin - 1e-9; oz -= 0.02) {
-      const m = measure(k, [0, 0, oz]);
-      if (!m.clear) continue; // dureza: ninguna parte detrás del plano de seguridad
-      const gp = gripPen(m);
-      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && gp < 1e-6;
+      const m = measure(k, offAt(oz));
+      if (!m.clear || !Number.isFinite(m.gx) || !Number.isFinite(m.gy)) continue; // dureza: nada tras el plano de seguridad
+      const gp = anch ? 0 : gripPen(m);
+      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && (!!anch || gp < 1e-6);
       const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4;
       const cand = { k, oz, m, hard, cost };
       if (!best || better(cand, best)) best = cand;
@@ -219,26 +237,58 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
     // Ni a la escala mínima con el empuje máximo entra: se aleja lo justo para despejar la cámara y se reporta ok=false.
     let maxZ0 = -Infinity;
     for (const p of pts) { const z0 = pivot[2] + scaleMin * (p[2] - pivot[2]); if (z0 > maxZ0) maxZ0 = z0; }
-    const m = measure(scaleMin, [0, 0, Math.min(0, clearZ - maxZ0)]);
-    return { scale: scaleMin, off: [0, 0, Math.min(0, clearZ - maxZ0)], w: m.w, h: m.h, sightX: m.sx, sightY: m.sy, clear: m.clear, ok: false };
+    const ozF = Math.min(0, clearZ - maxZ0);
+    const m = measure(scaleMin, offAt(ozF));
+    return { scale: scaleMin, off: offAt(ozF), w: m.w, h: m.h, sightX: m.sx, sightY: m.sy, clear: m.clear, ok: false };
   }
   const k = best.k;
-  let o: VmCorner = [0, 0, best.oz];
+  let o: VmCorner = offAt(best.oz);
   let m = best.m;
 
-  // Centrado horizontal de la mira con un desplazamiento lateral; no empeora el despeje (solo mueve x). Se limita
-  // para no sacar la empuñadura de su región cuando la banda lo exija.
-  if (opts.sight && Number.isFinite(m.sx)) {
-    for (let it = 0; it < 6 && Math.abs(m.sx - 0.5) > tol; it++) {
-      const z = Math.max(0.02, -(pivot[2] + k * (opts.sight[2] - pivot[2]) + o[2]));
-      const step = (0.5 - m.sx) * 2 * hw * z;
-      const trial: VmCorner = [o[0] + step, o[1], o[2]];
-      const mm = measure(k, trial);
-      if (!mm.clear || !gripOK(mm)) break; // (no compensa: se queda sin centrar más)
-      o = trial; m = mm;
+  // Centrado horizontal de la mira con un desplazamiento lateral; no empeora el despeje (solo mueve x). Primero
+  // mete la silueta en el cuadro (con ancla asomaba la culata hasta un 9 % por el borde derecho) y luego acerca la
+  // mira al centro todo lo que permitan la región de empuñadura y la dureza de no cruzar el centro exacto. Pasos
+  // completo/mitad/cuarto: el paso pleno se comía la región de un bocado y rompía antes de nada (mira a 0,8).
+  // El ≤4 px pedido es solo del apuntado, que no recibe este offset.
+  {
+    const zS = Math.max(0.02, -(pivot[2] + k * (opts.sight ? opts.sight[2] - pivot[2] : 0) + o[2]));
+    const inFrame = (mm: VmMeasure): boolean => !anch || (Number.isFinite(mm.x0) && mm.x0 >= 0.515 && mm.x0 + mm.w <= 0.995);
+    const push = (dx: number): boolean => {
+      for (const c of [1, 0.5, 0.25]) {
+        const trial: VmCorner = [o[0] + dx * c, o[1], o[2]];
+        const mm = measure(k, trial);
+        if (!mm.clear || !gripOK(mm) || !inFrame(mm)) continue;
+        o = trial; m = mm; return true;
+      }
+      return false;
+    };
+    if (anch && Number.isFinite(m.x0) && m.x0 + m.w > 0.99) push(-(m.x0 + m.w - 0.97) * 2 * hw * zS);
+    if (!anch && opts.sight && Number.isFinite(m.sx)) {
+      for (let it = 0; it < 6 && Math.abs(m.sx - 0.5) > tol; it++) {
+        if (!push((0.5 - m.sx) * 2 * hw * zS)) break;
+      }
     }
   }
+  // Desplazamiento vertical: la empuñadura va abajo pero la silueta se salía hasta un 23 % por el borde inferior
+  // (contaba como alto y como pieza fuera de cuadro). Se sube lo que sobresalga (y se baja si raspa el techo)
+  // probando paso completo/mitad/cuarto para no sacar la empuñadura de su región. No cambia el despeje en Z.
+  {
+    const zc = Math.max(0.02, -(pivot[2] + o[2]));
+    const shift = (target: number, over: number) => {
+      if (!(over > 0)) return;
+      for (const c of [1, 0.5, 0.25]) {
+        const dy = target * over * 2 * hh * zc * c;
+        const trial: VmCorner = [o[0], o[1] + dy, o[2]];
+        const mm = measure(k, trial);
+        if (mm.clear && gripOK(mm)) { o = trial; m = mm; return; }
+      }
+    };
+    shift(1, (m.y1 ?? 0) - 0.98); // subir: el borde inferior vuelve al 98 % de la pantalla
+    shift(-1, 0.02 - (m.y0 ?? 1)); // bajar: el cañón no raspa el borde superior
+  }
+  // Con ancla la empuñadura manda (rincón abajo-derecha) y la mira de cadera queda donde la pose la deja: el ≤4 px
+  // pedido es del apuntado, que no recibe este offset. Sin ancla se sigue exigiendo centrada como dureza del `ok`.
   const ok = m.clear && m.w <= wMax + 1e-6 && m.h <= hMax + 1e-6 && m.w >= wMin - 1e-6
-    && (!opts.sight || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6));
+    && (!opts.sight || !!anch || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6));
   return { scale: k, off: o, w: m.w, h: m.h, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, clear: m.clear, ok };
 }

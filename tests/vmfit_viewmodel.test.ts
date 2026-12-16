@@ -92,4 +92,48 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
     expect(r.scale).toBeGreaterThan(0);
     expect(r.clear).toBe(true);
   });
+
+  it("con ancla de empuñadura, la deja en su esquina y la silueta entra entera en el cuadro", () => {
+    // Modo ancla (armas menudas): la rejilla deriva x/y en cada celda para acercar la empuñadura a [0,72 ; 0,90].
+    // Si la culata cuelga del borde inferior, el desplazamiento vertical manda (nada fuera de cuadro) y la empuñadura
+    // queda algo más alta: lo que se exige es que siga en su región abajo-derecha y que ningún vértice asome.
+    const { corners, sight } = gunBox(1.31); // (larga y pesada: sin margen de profundidad no cabría; se aleja lo que haga falta)
+    const region = [0.52, 0.96, 0.46, 1.04] as const;
+    const r = fitViewModelBox(corners, { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripAnchor: [0.72, 0.9], gripRegion: region, scaleMax: 2 });
+    expect(r.clear).toBe(true);
+    const g = projectPoint([GRIP[0] + r.off[0], GRIP[1] + r.off[1], GRIP[2] + r.off[2]], FOV, ASPECT);
+    expect(g).not.toBeNull();
+    expect(g![0]).toBeGreaterThanOrEqual(region[0] - 0.02);
+    expect(g![0]).toBeLessThanOrEqual(region[1] + 0.02);
+    expect(g![1]).toBeGreaterThanOrEqual(region[2] - 0.02);
+    expect(g![1]).toBeLessThanOrEqual(region[3] + 0.02);
+    let ymax = -Infinity;
+    for (const c of corners) {
+      const q: VmCorner = [GRIP[0] + r.scale * (c[0] - GRIP[0]) + r.off[0], GRIP[1] + r.scale * (c[1] - GRIP[1]) + r.off[1], GRIP[2] + r.scale * (c[2] - GRIP[2]) + r.off[2]];
+      const p = projectPoint(q, FOV, ASPECT);
+      if (p) ymax = Math.max(ymax, p[1]);
+    }
+    expect(ymax).toBeLessThan(1.0);
+    expect(r.h).toBeLessThanOrEqual(VM_BAND_H_MAX + 1e-6);
+  });
+
+  it("sube la silueta que se salía por el borde inferior hasta dejarla dentro del cuadro", () => {
+    // Caja desplazada hacia abajo (como la pistola medida, cuyo cargador asomaba un 11 % por debajo): tras aplicar
+    // la solución (escala + off), ningún vértice proyectado debe colgar del borde inferior de la pantalla.
+    const { corners, sight } = gunBox(0.6);
+    const low = corners.map((c) => [c[0], c[1] - 0.12, c[2]] as VmCorner);
+    const r = fitViewModelBox(low, { fov: FOV, aspect: ASPECT, pivot: GRIP, sight });
+    expect(r.clear).toBe(true);
+    let ymax = -Infinity;
+    for (const c of low) {
+      const q: VmCorner = [
+        GRIP[0] + r.scale * (c[0] - GRIP[0]) + r.off[0],
+        GRIP[1] + r.scale * (c[1] - GRIP[1]) + r.off[1],
+        GRIP[2] + r.scale * (c[2] - GRIP[2]) + r.off[2],
+      ];
+      const p = projectPoint(q, FOV, ASPECT);
+      if (p) ymax = Math.max(ymax, p[1]);
+    }
+    expect(ymax).toBeLessThan(1.0); // (entrentero: el objetivo del solver es el 98 %)
+  });
 });
