@@ -588,7 +588,7 @@ export function buildRange(scene: THREE.Scene): World {
       g.beginPath(); g.moveTo(592, 100); g.lineTo(592, 480); g.stroke();
       g.fillStyle = "#aef4ff"; g.font = "bold 60px monospace"; g.fillText(t("sala.content.title"), 32, 70, 960);
       g.fillStyle = "#c39aff"; g.font = "bold 64px monospace"; g.fillText(t("sala.content.into"), 40, 142, 536);
-      const gg = (window as unknown as { __game?: { inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } }; camp?: CampaignState } }).__game;
+      const gg = (window as unknown as { __game?: { inv?: { progress?: { level?: number; superTokens?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } }; camp?: CampaignState } }).__game;
       const camp = gg?.camp;
       g.font = "bold 46px monospace";
       // (04/12: diez etapas en dos columnas de cinco: etapa, estrellas o candado, y ✓ si el jefe ha caído)
@@ -606,6 +606,9 @@ export function buildRange(scene: THREE.Scene): World {
       const rec = gg?.inv?.records;
       g.fillText(t("sala.content.survival", { n: rec?.survival || "—" }), 628, 218, 344);
       g.fillText(t("sala.content.defense", { n: rec?.defense || "—" }), 628, 292, 344);
+      g.font = "bold 40px monospace"; g.fillStyle = "#ffe38a";
+      g.fillText(t("sala.content.tokens", { n: gg?.inv?.progress?.superTokens ?? 0 }), 628, 338, 344);
+      g.font = "bold 64px monospace"; g.fillStyle = "#e9f8ff";
       const supers = gg?.inv?.supersOwned?.length ?? 0;
       g.fillText(t("sala.content.supers", { n: supers, of: SUPER_IDS.length }), 628, 386, 344);
       const level = gg?.inv?.progress?.level ?? 1;
