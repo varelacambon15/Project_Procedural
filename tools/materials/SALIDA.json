@@ -306,8 +306,38 @@
                                                         }
                                             },
                                   "total_bytes":  390066
+                              },
+                      "M11":  {
+                                  "id":  "M11_prop_metal_cepillado",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Metal009",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M11/M11_albedo.ktx2",
+                                                               "bytes":  160872,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M11/M11_normal.ktx2",
+                                                               "bytes":  24017,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M11/M11_orm.ktx2",
+                                                            "bytes":  149608,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  334497
                               }
                   },
-    "total_bytes":  4599944,
-    "total_mb":  4.387
+    "total_bytes":  4934441,
+    "total_mb":  4.706
 }
