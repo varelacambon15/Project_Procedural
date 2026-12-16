@@ -216,8 +216,38 @@
                                                         }
                                             },
                                   "total_bytes":  476370
+                              },
+                      "M08":  {
+                                  "id":  "M08_rejilla",
+                                  "provider":  "polyhaven",
+                                  "asset":  "metal_grate_rusty",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M08/M08_albedo.ktx2",
+                                                               "bytes":  225455,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M08/M08_normal.ktx2",
+                                                               "bytes":  87851,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M08/M08_orm.ktx2",
+                                                            "bytes":  217897,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  531203
                               }
                   },
-    "total_bytes":  3214515,
-    "total_mb":  3.066
+    "total_bytes":  3745718,
+    "total_mb":  3.572
 }
