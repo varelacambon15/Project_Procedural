@@ -9,6 +9,7 @@ import type { GadgetSpec } from "../gadgets";
 import { armorCard, armorTile, gadgetCard, gadgetTile, grenadeCard, grenadeTile } from "./common";
 import { armorHoloSVG } from "./holo";
 import { fillArmorThumbs } from "../armormodel";
+import { shieldOf } from "../armor";
 import type { ArmorSpec } from "../armor";
 import { RARITIES } from "../../weapons/generator";
 import { accName, typeName } from "../../weapons/labels";
@@ -273,8 +274,9 @@ export class InventoryScreen {
     const slot = (sl: "head" | "torso" | "legs") => { const a = i.wornOf(sl); return `<div class="slotwrap" data-armorslot="${sl}">${a ? armorTile(a, { sel: this.selArmor === a.uid, slot: t(`ar.key.${sl}`), attrs: `data-armor="${a.uid}" draggable="true"` }) : `<div class="tile empty"><span class="slotno">${t(`ar.key.${sl}`)}</span>${t(`ar.slot.${sl}`)}</div>`}</div>`; };
     const bag = i.armors.filter((a) => !i.wornList.includes(a));
     const tot = i.wornList.reduce((s2, a) => s2 + (a?.reduction ?? 0), 0);
+    const shield = i.wornList.reduce((s2, a) => s2 + (a ? shieldOf(a) : 0), 0); // escudo total de las piezas puestas (16-12)
     $("inv-body").innerHTML = `
-      <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}</small></h2>
+      <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}${shield > 0 ? ` · +${shield} ${t("ar.shield")}` : ""}</small></h2>
         <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}</div></div>
         <h2>${t("ar.stored")} <small>${i.armors.length}/12</small></h2>
         <div class="tiles" data-packzone>${bag.map((a) => armorTile(a, { sel: this.selArmor === a.uid, attrs: `data-armor="${a.uid}" draggable="true"` })).join("") || `<div class="tile empty wide">${t("ar.none")}</div>`}</div>
