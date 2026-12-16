@@ -126,8 +126,38 @@
                                                         }
                                             },
                                   "total_bytes":  560682
+                              },
+                      "M05":  {
+                                  "id":  "M05_chapa_corrugada",
+                                  "provider":  "ambientcg",
+                                  "asset":  "CorrugatedSteel005",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M05/M05_albedo.ktx2",
+                                                               "bytes":  193597,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M05/M05_normal.ktx2",
+                                                               "bytes":  47842,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M05/M05_orm.ktx2",
+                                                            "bytes":  230369,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  471808
                               }
                   },
-    "total_bytes":  1922759,
-    "total_mb":  1.834
+    "total_bytes":  2394567,
+    "total_mb":  2.284
 }
