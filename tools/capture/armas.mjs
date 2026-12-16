@@ -67,7 +67,7 @@ async function arcosDeFuentes() {
 }
 
 await mkdir(OUT, { recursive: true });
-const resumen = { url: URLA, calidad: "medium", closeup: [CW, CH], juego: [GW, GH], fill: FILL, armas: {}, errores: [], aviso: "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada" };
+const resumen = { url: URLA, calidad: "medium", closeup: [CW, CH], juego: [GW, GH], fill: FILL, criterios: { brilloArma: [60, 170], desvioMin: 15, ocupaLin: [0.5, 0.85], juegoBrilloMin: 25 }, armas: {}, errores: [], aviso: "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada" };
 // Reanudable: si ya hay JSON con la misma etiqueta, se conservan las armas ya medidas.
 try {
   const viejo = JSON.parse(await readFile(JSON_SALIDA, "utf8"));
@@ -143,7 +143,9 @@ resumen.camara = await p.evaluate(async () => {
   try { g.start.close(); } catch { /* */ }
   g.debug.manual = true; g.debug.fire = false; g.debug.aim = false; g.debug.noDraw = false;
   const st = document.createElement("style"); st.id = "cap-hud";
-  st.textContent = "body > *:not(canvas){visibility:hidden !important} canvas{visibility:visible !important}";
+  // El lienzo vive DENTRO de #game (index.html:11): ocultar «body > *:not(canvas)» tapaba también el lienzo
+  // (causa de las capturas de juego negras del 15/12). Se ocultan las hermanas de #game y solo se deja su canvas.
+  st.textContent = "body > *:not(#game){visibility:hidden !important} #game,#game canvas{visibility:visible !important}";
   document.head.appendChild(st);
   if (g.player) { g.player.pos.set(0, 0, 3); g.player.yaw = Math.PI; g.player.pitch = 0; if (g.player.vel) g.player.vel.set(0, 0, 0); }
   const cam = g.gun.camera;
@@ -152,6 +154,27 @@ resumen.camara = await p.evaluate(async () => {
   const V = cam.position.constructor, M = cam.matrixWorld.constructor;
   const cap = { g, cam, vmCam, V, M, rig: null, oculto: [], bgOld: g.scene.background, vistas: null };
   window.__cap = cap;
+
+  // Luces de estudio para los primeros planos: la misma tanda del banco del juego (bench/main.ts:19-22,
+  // cómo se ilumina un arma allí) + el environment map del arma (scene.environment=weaponEnv, main.ts:127),
+  // que no se toca. Colgadas de la cámara del viewmodel y en capa 1, para que al ocultar el mundo el clon
+  // no quede a oscuras (causa de la silueta negra del 15/12: ocultarMundo apagaba las luces de la escena).
+  if (!cap.studio) {
+    const Hemi = g.scene.children.find((o) => o.isHemisphereLight)?.constructor;
+    const Dir = g.scene.children.find((o) => o.isDirectionalLight)?.constructor;
+    if (Hemi && Dir) {
+      const mkDir = (color, inten, pos) => {
+        const l = new Dir(color, inten); l.position.set(...pos); l.layers.set(1); vmCam.add(l);
+        l.target.position.set(0, 0, -0.32); vmCam.add(l.target);
+        return l;
+      };
+      const hemi = new Hemi(0xffffff, 0x666666, 1.5); hemi.layers.set(1); vmCam.add(hemi);
+      cap.studio = { hemi, key: mkDir(0xffffff, 1.9, [0.8, 1.2, 1.1]), rim: mkDir(0xdff0ff, 2.6, [-1.2, 1.1, -1.4]), top: mkDir(0xffffff, 0.9, [0, 2.2, 0.4]) };
+      cap.baseInt = Object.fromEntries(Object.entries(cap.studio).map(([k, l]) => [k, l.intensity]));
+      cap.luzEstudio = (ver) => { for (const l of Object.values(cap.studio)) l.visible = ver; };
+      cap.luzEstudio(false);
+    }
+  }
 
   /** Caja alineada con los ejes del objeto, en el espacio de `espacio` (por defecto, el suyo propio). */
   cap.boxEn = (root, espacio, ignorarVisible) => {
@@ -207,8 +230,8 @@ resumen.camara = await p.evaluate(async () => {
   };
   cap.mostrarMundo = () => { for (const o of cap.oculto) o.visible = o.userData.capv; cap.oculto.length = 0; g.scene.background = cap.bgOld; };
   cap.hud = (ver) => { const s = document.getElementById("cap-hud"); if (s) s.disabled = !ver; };
-  /** Fotogramas de reposo y estadística del lienzo (quemados y triángulos dibujados). */
-  cap.disparo = (rect) => {
+  /** Fotogramas de reposo y estadística por píxeles del lienzo (media, desviación típica, ocupación, quemados). */
+  cap.disparo = (rect, fondoNeutral) => {
     g.debug.noDraw = false;
     for (let i = 0; i < 3; i++) g.step(1 / 60);
     const cv = g.renderer.domElement;
@@ -219,13 +242,50 @@ resumen.camara = await p.evaluate(async () => {
     const W = c2.width, H = c2.height, px = ctx.getImageData(0, 0, W, H).data;
     const r0 = Math.max(0, Math.floor((rect ? rect.x0 : 0) * W)), r1 = Math.min(W, Math.ceil((rect ? rect.x1 : 1) * W));
     const t0 = Math.max(0, Math.floor((rect ? rect.y0 : 0) * H)), t1 = Math.min(H, Math.ceil((rect ? rect.y1 : 1) * H));
-    let qDentro = 0, nDentro = 0, qFuera = 0, nFuera = 0;
+    const lum = (i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    // Fondo neutral: se muestrea en las esquinas del fotograma (en el primer plano el fondo es uniforme).
+    const cs = [[1, 1], [W - 2, 1], [1, H - 2], [W - 2, H - 2]].map(([x, y]) => { const i = (y * W + x) * 4; return [px[i], px[i + 1], px[i + 2]]; });
+    const bg = [0, 1, 2].map((k) => Math.round(cs.reduce((s, c) => s + c[k], 0) / cs.length));
+    const dBg = (i) => Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]);
+    let qDentro = 0, nDentro = 0, qFuera = 0, nFuera = 0, armaDentro = 0;
+    let sSum = 0, sSum2 = 0, sN = 0, fSum = 0, fSum2 = 0, fN = 0;
     for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
       const i = (y * W + x) * 4;
       const quemado = px[i] >= 250 && px[i + 1] >= 250 && px[i + 2] >= 250;
-      if (x >= r0 && x < r1 && y >= t0 && y < t1) { nDentro++; if (quemado) qDentro++; } else { nFuera++; if (quemado) qFuera++; }
+      const L = lum(i);
+      fSum += L; fSum2 += L * L; fN++;
+      if (x >= r0 && x < r1 && y >= t0 && y < t1) {
+        nDentro++; if (quemado) qDentro++;
+        const esArma = fondoNeutral ? dBg(i) > 42 : true;
+        if (esArma) { sSum += L; sSum2 += L * L; sN++; }
+        if (fondoNeutral && dBg(i) > 42) armaDentro++;
+      } else { nFuera++; if (quemado) qFuera++; }
     }
-    return { lienzo: [W, H], quemadosEnSujeto: nDentro ? +(qDentro / nDentro).toFixed(4) : null, quemadosFueraSujeto: nFuera ? +(qFuera / nFuera).toFixed(4) : null, triangulos: g.renderer.info.render.triangles, exposicion: g.renderer.toneMappingExposure };
+    return {
+      lienzo: [W, H], mediaFrame: +(fSum / Math.max(1, fN)).toFixed(1),
+      brilloArma: sN ? +(sSum / sN).toFixed(1) : null,
+      desvioArma: sN ? +Math.sqrt(Math.max(0, sSum2 / sN - (sSum / sN) ** 2)).toFixed(1) : null,
+      ocupaSujeto: nDentro && fondoNeutral ? +(armaDentro / nDentro).toFixed(3) : null,
+      bgLuma: +(0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]).toFixed(1),
+      quemadosEnSujeto: nDentro ? +(qDentro / nDentro).toFixed(4) : null,
+      quemadosFueraSujeto: nFuera ? +(qFuera / nFuera).toFixed(4) : null,
+      triangulos: g.renderer.info.render.triangles, exposicion: g.renderer.toneMappingExposure,
+    };
+  };
+  /** Estado del DOM y del render antes de cada PNG de juego (patrón de tools/capture/detalle.mjs). */
+  cap.estadoDom = () => {
+    const IDS = ["start", "loading", "raidmenu", "inventory", "workbench", "shop", "contracts", "forge", "furniture",
+      "crosshair", "weaponhud", "hint", "phealth", "numbers", "bars", "dmgflash", "scope", "reddot", "superhud",
+      "xphud", "eqdock", "loot", "prompt", "toast", "bossbar", "hitmark", "pickcard"];
+    const pintada = (id) => { const el = document.getElementById(id); if (!el) return false; const cs = getComputedStyle(el), r = el.getBoundingClientRect(); return cs.display !== "none" && cs.visibility !== "hidden" && parseFloat(cs.opacity || "1") > 0.01 && r.width > 0 && r.height > 0; };
+    const cv = g.renderer.domElement, info = g.renderer.info.render;
+    return {
+      state: g.state, startOpen: !!g.start?.isOpen, bodyClass: document.body.className,
+      pintadas: IDS.filter(pintada),
+      bodyHijosPintados: [...document.body.children].filter((el) => el.id !== "game" && pintada(el.id)).map((el) => el.id || el.tagName.toLowerCase()),
+      canvas: { attr: [cv.width, cv.height], css: [cv.clientWidth, cv.clientHeight], dpr: devicePixelRatio, cssPadre: cv.parentElement?.id ?? null },
+      frame: info.frame, calls: info.calls, noDraw: g.debug.noDraw, noGun: g.debug.noGun,
+    };
   };
   for (let i = 0; i < 30; i++) g.step(1 / 60);
   return { fovJuego: +cam.fov.toFixed(2), fovViewmodel: +vmCam.fov.toFixed(2), near: +vmCam.near.toFixed(4), calidad: g.renderer.toneMapping ? "tonemap" : "directo", exposicion: g.renderer.toneMappingExposure };
@@ -430,20 +490,43 @@ const ENCUADRAR = () => p.evaluate(({ fill, VISTAS }) => {
         if (it > 5 && Math.abs(caja.h - f) < 0.004 && Math.abs(caja.cx) < 0.004 && Math.abs(caja.cy) < 0.004) break;
       }
       if (!caja || !Number.isFinite(caja.h)) continue;
-      const v = { rho, k, d, tx, ty, h: caja.h, w: caja.w, cx: caja.cx, cy: caja.cy, dmin: caja.dmin, f };
+      const v = { rho, k, d, tx, ty, h: caja.h, w: caja.w, cx: caja.cx, cy: caja.cy, dmin: caja.dmin, f, ext: [Ex, Ey, Ez] };
       v.valido = v.h >= 0.6 && v.w <= 0.95 && v.dmin > vmCam.near * 1.15 && Math.abs(v.cx) < 0.03 && Math.abs(v.cy) < 0.03;
       const punt = (v.valido ? 0 : 100) + (v.valido ? 0 : Math.abs(v.h - 0.6) * 2) + ratio + v.rho * 0.02 + Math.abs(v.cx) + Math.abs(v.cy);
-      if (!mejor || punt < mejor.punt) mejor = { ...v, punt };
+      if (!mejor || punt < mejor.punt) mejor = { ...v, punt, R };
     }
     if (!mejor) throw new Error(`encuadre imposible en ${nombre}: ${JSON.stringify(intentos).slice(0, 500)}`);
-    const R = giro(par[0], par[1], mejor.rho);
+    const R = mejor.R;
     vistas[nombre] = {
       mat: matriz(R, mejor.k, mejor.d, mejor.tx, mejor.ty).toArray(),
-      rho: +mejor.rho.toFixed(2), k: +mejor.k.toFixed(3), d: +mejor.d.toFixed(3),
+      rho: +mejor.rho.toFixed(2), k: +mejor.k.toFixed(3), d: +mejor.d.toFixed(3), tx: mejor.tx, ty: mejor.ty, f: mejor.f,
+      Rmat: R.toArray(), ext: mejor.ext,
       alto: +mejor.h.toFixed(3), ancho: +mejor.w.toFixed(3), valido: !!mejor.valido, depthMin: +mejor.dmin.toFixed(4),
     };
   }
   cap.vistas = vistas;
+  /** Rearma una vista con otro relleno (f) sin cambiar el giro: para cumplir el criterio de ocupación 50-85 %. */
+  cap.refito = (nombre, fNueva) => {
+    const v = cap.vistas[nombre];
+    if (!v || !v.ext) return null;
+    const [Ex, Ey, Ez] = v.ext;
+    const R = new M().fromArray(v.Rmat);
+    let d = Math.max(v.d, Math.max(r.dReal, vmCam.near * 6, (fNueva * tan * Ez) / Ey * 0.5));
+    let k = (fNueva * 2 * d * tan) / Ey, tx = v.tx ?? 0, ty = v.ty ?? 0, caja = null;
+    for (let it = 0; it < 30; it++) {
+      caja = mide(R, k, d, tx, ty);
+      if (!Number.isFinite(caja.h) || caja.h <= 0) return null;
+      if (caja.dmin <= vmCam.near * 1.2) { d *= 1.6; continue; }
+      k = Math.max(0.02, Math.min(400, k * (fNueva / caja.h)));
+      tx -= caja.cx * d * tan * asp; ty -= caja.cy * d * tan;
+      if (it > 5 && Math.abs(caja.h - fNueva) < 0.004 && Math.abs(caja.cx) < 0.004 && Math.abs(caja.cy) < 0.004) break;
+    }
+    if (!caja || !Number.isFinite(caja.h)) return null;
+    v.mat = matriz(R, k, d, tx, ty).toArray();
+    v.k = +k.toFixed(3); v.d = +d.toFixed(3); v.tx = tx; v.ty = ty; v.f = fNueva;
+    v.alto = +caja.h.toFixed(3); v.ancho = +caja.w.toFixed(3);
+    return { alto: v.alto, ancho: v.ancho, f: fNueva };
+  };
   cap.pose = (nombre) => {
     const v = cap.vistas[nombre];
     r.clon.matrix.fromArray(v.mat);
@@ -554,7 +637,7 @@ for (const obj of objetivos) {
     const clave = obj.clave, rar = obj.rar;
     const t0 = Date.now();
     try {
-      const spec = await p.evaluate(({ o, semilla, parecido }) => {
+      const spec = await p.evaluate(({ o, semilla, parecido, rar }) => {
         const g = window.__game;
         if (o.arco) {
           const era = o.arco.eras[0];
@@ -562,17 +645,49 @@ for (const obj of objetivos) {
             : g.gen.generatePistolAt(semilla, o.arco.id, era, parecido, rar);
         }
         return g.gen.generate(Number(semilla), o.tipo, rar);
-      }, { o: { arco: obj.arco, tipo: obj.tipo }, semilla: obj.semilla ?? SEMILLA_ARCO, parecido: PARECIDO });
+      }, { o: { arco: obj.arco, tipo: obj.tipo }, semilla: obj.semilla ?? SEMILLA_ARCO, parecido: PARECIDO, rar });
       await EQUIPAR(spec);
       const geo = await ARMAR();
+      await p.evaluate(() => { const cap = window.__cap; if (cap.studio && cap.baseInt) for (const [k, l] of Object.entries(cap.studio)) l.intensity = cap.baseInt[k]; });
       const vistas = await ENCUADRAR();
       const capturas = [];
+      await p.evaluate(() => { window.__cap.luzEstudio?.(true); });
+      const ocupaLin = (rc) => +Math.max(rc.x1 - rc.x0, rc.y1 - rc.y0).toFixed(3);
       for (const nombre of VISTAS) {
-        const caja = await p.evaluate((n) => { const cap = window.__cap; const c = cap.pose(n); cap.ocultarMundo(); return { rect: cap.rect(c), h: +c.h.toFixed(3), w: +c.w.toFixed(3), dmin: +c.dmin.toFixed(3) }; }, nombre);
-        const med = DRY ? {} : await p.evaluate((rr) => window.__cap.disparo(rr), caja.rect);
+        let caja = await p.evaluate((n) => { const cap = window.__cap; const c = cap.pose(n); cap.ocultarMundo(); return { rect: cap.rect(c), h: +c.h.toFixed(3), w: +c.w.toFixed(3), dmin: +c.dmin.toFixed(3) }; }, nombre);
+        const ajustes = [];
+        for (let it = 0; it < 3; it++) {
+          const oc = ocupaLin(caja.rect);
+          if (oc >= 0.5 && oc <= 0.85) break;
+          const r = await p.evaluate(({ n, f }) => window.__cap.refito(n, f) ?? null, { n: nombre, f: oc > 0.85 ? 0.8 : 0.7 });
+          if (!r) break;
+          const caja2 = await p.evaluate((n) => { const cap = window.__cap; const c = cap.pose(n); return { rect: cap.rect(c), h: +c.h.toFixed(3), w: +c.w.toFixed(3), dmin: +c.dmin.toFixed(3) }; }, nombre);
+          ajustes.push({ antes: oc, f: r.alto, despues: ocupaLin(caja2.rect) });
+          const moved = Math.abs(ocupaLin(caja2.rect) - oc) > 0.015;
+          caja = caja2;
+          if (!moved) break;
+        }
+        let med = {}, criterios = null;
+        for (let intento = 0; intento < 4; intento++) {
+          med = DRY ? {} : await p.evaluate(({ rr }) => window.__cap.disparo(rr, true), { rr: caja.rect });
+          const oc = ocupaLin(caja.rect);
+          const okB = med.brilloArma != null && med.brilloArma >= 60 && med.brilloArma <= 170;
+          const okD = med.desvioArma != null && med.desvioArma > 15;
+          const okE = oc >= 0.5 && oc <= 0.85;
+          criterios = { brilloArma: med.brilloArma ?? null, brilloOk: okB, desvioArma: med.desvioArma ?? null, sdOk: okD, ocupaLin: oc, ocupaOk: okE, intentos: intento + 1, luz: null };
+          if (DRY || (okB && okD && okE)) break;
+          const demasiadoLuz = (med.brilloArma ?? 999) > 170;
+          await p.evaluate(({ bajar }) => {
+            const cap = window.__cap; if (!cap.studio) return;
+            const f = bajar ? 0.72 : 1.32;
+            for (const k of ["key", "rim", "top"]) cap.studio[k].intensity = Math.min(14, Math.max(0.15, cap.studio[k].intensity * f));
+            if (!bajar) cap.studio.hemi.intensity = Math.max(0.3, cap.studio.hemi.intensity * 0.85);
+          }, { bajar: demasiadoLuz });
+          criterios.luz = await p.evaluate(() => Object.fromEntries(Object.entries(window.__cap.studio ?? {}).map(([k, l]) => [k, +l.intensity.toFixed(2)])));
+        }
         const fich = path.join(OUT, `${clave}_${nombre}.png`);
         if (!DRY) { await p.screenshot({ path: fich, timeout: 240000 }); }
-        capturas.push({ vista: nombre, fichero: fich, existe: !DRY, tam: [CW, CH], rect: caja.rect, alto: caja.h, ancho: caja.w, ...med });
+        capturas.push({ vista: nombre, fichero: fich, existe: !DRY, tam: [CW, CH], rect: caja.rect, alto: caja.h, ancho: caja.w, ajustes, pixel: med, criterios });
       }
       // --- métricas en juego y captura del viewmodel a 1920×1080 con HUD visible ---
       // Los asientos de animación se hacen SIN dibujar (debug.noDraw): las métricas salen de las matrices,
@@ -580,7 +695,7 @@ for (const obj of objetivos) {
       await p.setViewportSize({ width: 960, height: 540 });
       await p.evaluate(() => {
         const cap = window.__cap;
-        cap.rig.rig.visible = false; cap.mostrarMundo(); cap.g.debug.noGun = false; cap.hud(true);
+        cap.luzEstudio?.(false); cap.rig.rig.visible = false; cap.mostrarMundo(); cap.g.debug.noGun = false; cap.hud(true);
         cap.g.debug.noDraw = true;
         for (let i = 0; i < 20; i++) cap.g.step(1 / 60);
         cap.g.debug.noDraw = false;
@@ -608,11 +723,25 @@ for (const obj of objetivos) {
         return null;
       });
       await p.setViewportSize({ width: GW, height: GH });
-      await p.evaluate(() => { for (let i = 0; i < 6; i++) window.__cap.g.step(1 / 60); });
-      const medJuego = DRY ? {} : await p.evaluate(() => window.__cap.disparo(null));
+      // Captura de juego según tools/capture/detalle.mjs: N fotogramas, volcar .dom.json ANTES del PNG y
+      // no escribir el PNG si el plano está sucio (capas DOM pintadas, state!=play, lienzo negro o rect nulo).
+      let dom = null, medJuego = {}, limpio = false;
+      const rectJ = pantalla.rectBucle && pantalla.rectBucle.x1 > pantalla.rectBucle.x0 && pantalla.rectBucle.y1 > pantalla.rectBucle.y0 ? pantalla.rectBucle : null;
+      for (let intento = 0; intento < 3 && !limpio; intento++) {
+        await p.evaluate(() => { for (let i = 0; i < 8; i++) window.__cap.g.step(1 / 60); });
+        dom = await p.evaluate(() => window.__cap.estadoDom());
+        medJuego = DRY ? {} : await p.evaluate(({ rr }) => window.__cap.disparo(rr, false), { rr: rectJ });
+        limpio = !DRY && dom.state === "play" && !dom.startOpen && dom.pintadas.length === 0 && dom.bodyHijosPintados.length === 0 &&
+          dom.canvas.attr[0] > 0 && dom.canvas.attr[1] > 0 && (medJuego.mediaFrame ?? 0) > 25 && !!rectJ;
+        if (!limpio && !DRY) await p.evaluate(() => { const cap = window.__cap; try { cap.g.start.close(); } catch { /* */ } cap.g.state = "play"; cap.hud(true); for (let i = 0; i < 10; i++) cap.g.step(1 / 60); });
+      }
       const fichJuego = path.join(OUT, `${clave}_juego.png`);
-      if (!DRY) { await p.screenshot({ path: fichJuego, timeout: 300000 }); }
-      capturas.push({ vista: "juego", fichero: fichJuego, existe: !DRY, tam: [GW, GH], rect: null, ...medJuego });
+      if (!DRY) {
+        await writeFile(fichJuego.replace(/\.png$/, ".dom.json"), JSON.stringify({ dom, pixel: medJuego, limpio, rectArma: rectJ }, null, 1));
+        if (limpio) await p.screenshot({ path: fichJuego, timeout: 300000 });
+      }
+      capturas.push({ vista: "juego", fichero: fichJuego, existe: !DRY && limpio, tam: [GW, GH], rect: rectJ, pixel: medJuego,
+        criterios: { mediaFrame: medJuego.mediaFrame ?? null, brilloOk: (medJuego.mediaFrame ?? 0) > 25, rectNoNulo: !!rectJ, domLimpio: limpio, startOpen: dom?.startOpen ?? null, pintadas: dom?.pintadas ?? [] } });
       await p.evaluate(() => {
         const cap = window.__cap;
         cap.hud(false); cap.g.debug.noGun = true; cap.rig.rig.visible = true; cap.ocultarMundo();
@@ -629,6 +758,10 @@ for (const obj of objetivos) {
       if (geo.anclas.grip && geo.anclas.grip.distancia > 0.04) banderas.push("empuñadura sin contacto");
       if (pantalla.fueraDeEncuadre.length) banderas.push("piezas fuera del encuadre");
       if (pantalla.hayGeometriaTrasCamara) banderas.push("geometría tras la cámara");
+      if (capturas.some((c) => c.vista !== "juego" && c.criterios && !c.criterios.brilloOk)) banderas.push("closeup: brillo fuera de 60-170");
+      if (capturas.some((c) => c.vista !== "juego" && c.criterios && !c.criterios.sdOk)) banderas.push("closeup: desviación típica <=15");
+      if (capturas.some((c) => c.vista !== "juego" && c.criterios && !c.criterios.ocupaOk)) banderas.push("closeup: ocupación fuera de 50-85%");
+      if (capturas.some((c) => c.vista === "juego" && !c.existe)) banderas.push("juego: plano sucio, sin PNG");
       resumen.armas[clave] = {
         clave,
         tipo: obj.familia, arco: obj.arco?.id ?? null, era: obj.arco?.eras[0] ?? null, parecido: obj.arco ? PARECIDO : null,

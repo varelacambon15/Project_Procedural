@@ -18,9 +18,21 @@ const out = await p.evaluate(async () => {
   const ge = await imp("/src/weapons/generator.ts");
   const ty = await imp("/src/weapons/types.ts");
   const lo = await imp("/src/weapons/loadouts.ts");
+  const asm = await imp("/src/weapons/assembler.ts");
+  const pp = await imp("/src/weapons/procparts.ts");
+  const fd = await imp("/src/weapons/finish-data.ts");
+  const ab = await imp("/src/weapons/accbank.ts");
   r.pistolExports = Object.keys(pg); r.longExports = Object.keys(lg);
+  r.assemblerExports = Object.keys(asm).slice(0, 40);
+  r.procExports = Object.keys(pp).slice(0, 40);
+  r.finishExports = Object.keys(fd).slice(0, 40);
+  r.accExports = Object.keys(ab).slice(0, 40);
   r.genExports = Object.keys(ge).filter((k) => !/^(default)/.test(k)).slice(0, 80);
   r.loadoutExports = Object.keys(lo);
+  // lista REAL de familias: tabla del generador (la única fuente con sentido de gameplay)
+  r.tiposGen = Object.keys(ge.TYPE_INFO ?? {});
+  r.rarezas = (ge.RARITIES ?? []).map((x) => x.id);
+  r.tiposDelJuego = Object.keys(ge.TYPE_INFO ?? {}).map((t) => ({ t, letra: ge.TYPE_INFO[t].letter, calibres: ge.TYPE_INFO[t].calibers?.length ?? 0, arq: (ge.TYPE_INFO[t].archetypes ?? []).map((a) => a.id) }));
   r.archesPistol = (pg.PISTOL_ARCHES ?? []).map((a) => ({ id: a.id, family: a.family, label: a.label, eras: a.eras }));
   r.archesLong = (lg.LONG_ARCHES ?? []).map((a) => ({ id: a.id, family: a.family, label: a.label }));
   // clases de revólver: buscar tablas con ids r*
