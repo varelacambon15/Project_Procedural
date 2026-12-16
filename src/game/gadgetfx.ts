@@ -17,7 +17,7 @@ export interface GadgetHooks {
   /** Pies del jugador. */ feet(): THREE.Vector3;
   lunge(dir: THREE.Vector3, dist: number, time: number): void;
   launch(vy: number): void;
-  /** Gancho clavado en `p` (estilo Just Cause, 03/12): `floor` si la superficie mira hacia arriba (se aterriza). */ anchor?(p: THREE.Vector3, dist: number, floor: boolean): void;
+  /** Gancho clavado en `p` (estilo Just Cause, 03/12): `floor` si la superficie mira hacia arriba (se aterriza); `range` es el alcance usado. */ anchor?(p: THREE.Vector3, dist: number, floor: boolean, range?: number): void;
   /** Objetos a los que se engancha el gancho (toda la escena visible; si falta, `shootables`). */ hookables?(): THREE.Object3D[];
   /** Recarga el arma al momento (caja de munición). */ refill(): void;
   /** Mejora temporal de velocidad y cadencia (inyector). */ boost(sec: number, k: number): void;
@@ -132,7 +132,7 @@ export class GadgetFx {
         this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), hit.point, c);
         const hook = this.model("hook"); if (hook) { this.releaseHook(); this.stage(hook, hit.point.clone(), "hook", 600, Math.atan2(-dir.z, dir.x)); }
         const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-        this.hooks.anchor?.(hit.point.clone(), hit.distance, n.y > 0.7 || hit.point.y < 0.05);
+        this.hooks.anchor?.(hit.point.clone(), hit.distance, n.y > 0.7 || hit.point.y < 0.05, range);
         return true;
       }
       case "orb": {
