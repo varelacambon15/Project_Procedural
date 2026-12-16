@@ -29,6 +29,9 @@ const REPO = "C:\\Github\\PP-enemigos";
 const OUT = A.out || path.join(REPO, "capturas", "enemigos");
 const BEFORE_COMMIT = "ee3469e";
 const SEC = String(A.sec || "after");
+// --filetag: sufijo del archivo y del hueco del manifiesto, para recapturar un subconjunto (p. ej. los
+// humanoides del 16/12) sin pisar la hoja de los 35 tipos que ya esta capturada.
+const FTAG = A.filetag ? "-" + String(A.filetag) : "";
 const SMOKE = !!A.smoke;
 const ALL_KINDS = [
   "small", "basic", "large", "sturdy", "elite", "boss", "caster", "warden",
@@ -622,8 +625,14 @@ async function modelsSheet(tag, views) {
   const cw = 348, ch = 372, gap = 10, rowH = 30 + ch + 12, x0 = 14;
   const W = x0 + views.length * (cw + gap) + 8;
   const H = 52 + KINDS.length * rowH + 14;
-  const file = path.join(OUT, "G_H_" + tag + ".png");
-  await evalJs("__aud3.beginSheet(" + W + "," + H + "," + JSON.stringify(tag === "after" ? "ENEMIGOS DESPUES (HEAD d57c8fa) - 35 tipos x 3 vistas - camara pecho >=3m, recorte+15%, sin HUD" : "ENEMIGOS ANTES (ee3469e) - 35 tipos - 3/4 - camara identica") + ")");
+  const file = path.join(OUT, "G_H_" + tag + FTAG + ".png");
+  // Título con el HEAD real y el número de tipos de la hoja: sirve tanto para la hoja de los 35
+  // como para la recaptura de los humanoides del 16/12 (`--kinds`), que es lo que se mira después.
+  const head = gitRun(["rev-parse", "--short", "HEAD"]).out.trim() || "?";
+  await evalJs("__aud3.beginSheet(" + W + "," + H + "," + JSON.stringify(
+    tag === "after"
+      ? "ENEMIGOS DESPUES (HEAD " + head + ") - " + KINDS.length + " tipos x " + views.length + " vistas - camara pecho >=3m, recorte+15%, sin HUD"
+      : "ENEMIGOS ANTES (" + BEFORE_COMMIT + ") - " + KINDS.length + " tipos - " + views.length + "/4 - camara identica") + ")");
   const rows = [];
   for (let i = 0; i < KINDS.length; i++) {
     const kind = KINDS[i];
@@ -652,7 +661,7 @@ async function modelsSheet(tag, views) {
     rows.push({ eNum, kind, label, y, ...meta });
     const vs = Object.entries(meta.views || {}).map(([v, m]) => v + (m.ok ? " lum=" + m.lum + " occ=" + m.occ + " bg=" + JSON.stringify(m.bg) + " dbg=" + JSON.stringify(m.dbg) + (m.pass ? "" : " !QA") : ":FAIL " + JSON.stringify(m.notes || [])));
     log("  " + eNum + " " + kind + " " + (meta.ok ? "hp=" + Math.round(meta.maxHp) + " " + vs.join(" | ") : "FAIL " + JSON.stringify(meta.notes || [])));
-    MAN[tag === "after" ? "after" : "before"] = { file: path.basename(file), W, H, rows };
+    MAN[(tag === "after" ? "after" : "before") + FTAG] = { file: path.basename(file), W, H, rows };
     saveMan();
   }
   const info = await evalJs("__aud3.finishSheet()");
