@@ -336,8 +336,38 @@
                                                         }
                                             },
                                   "total_bytes":  334497
+                              },
+                      "M12":  {
+                                  "id":  "M12_prop_plastico",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Plastic001",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M12/M12_albedo.ktx2",
+                                                               "bytes":  172748,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M12/M12_normal.ktx2",
+                                                               "bytes":  71825,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M12/M12_orm.ktx2",
+                                                            "bytes":  176241,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  420814
                               }
                   },
-    "total_bytes":  4934441,
-    "total_mb":  4.706
+    "total_bytes":  5355255,
+    "total_mb":  5.107
 }
