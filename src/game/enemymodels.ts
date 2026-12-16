@@ -4,6 +4,7 @@
 // El envoltorio gira el modelo para que mire a +Z, como el resto de enemigos del juego, y lo escala.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Zone } from "./dummies";
 
 export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "core" | "coremod";
@@ -185,6 +186,265 @@ export function humanoidBasePose(root: THREE.Object3D, rig: Map<string, THREE.Ob
     fa.rotation.x += (a2 - drop - obj) * side; // (el codo devuelve el antebrazo a la recta: lo que cerró el hombro lo compensa)
     fa.rotation.z += ARM_ELBOW_FWD; // (codo ligeramente doblado hacia delante, igual en los dos lados)
   }
+}
+
+// ---------- Silueta por tipo (16/12, PASO 2) ----------
+/**
+ * Cara del hueso a la que se pega una prenda. En el marco local del pack: +X = frente, +Y = alto, +Z = lado
+ * derecho del personaje (los nueve GLB comparten esqueleto y orientación de nodos, medido 16/12).
+ */
+export type Cara = "frente" | "atras" | "der" | "izq" | "alto" | "bajo";
+/** Pieza de equipo: caja pegada a la cara de un hueso, medida sobre SU caja real (nada de constantes por modelo). */
+export interface Prenda {
+  hueso: string;
+  cara: Cara;
+  /**
+   * Posición a lo largo de la cara (−1..1): lateral en frente/atras, de frente a atrás en der/izq y en alto/bajo.
+   */
+  u?: number;
+  /** Altura en la cara (0 = abajo, 1 = arriba) en frente/atras/der/izq; lateral (−1..1) en alto/bajo. */
+  v?: number;
+  /** Tamaño [frente, alto, lado] en metros del modelo (antes del `scale` del tipo). */
+  tam: [number, number, number];
+  /** Ranura de color: toma la paleta del tipo en `tintMaterial` y se fusiona con las piezas de ese ranura. */
+  ranura: "traje" | "chaleco" | "oscuro" | "acento";
+}
+/** Proporciones de un tipo: escala de los huesos de región (1 = la del GLB) y sus prendas. */
+export interface Silueta {
+  torso?: [number, number, number];
+  cabeza?: number;
+  brazo?: number;
+  muslo?: [number, number, number];
+  equipo?: Prenda[];
+}
+
+/**
+ * Silueta por tipo (encargo 16/12, ojo de pago: «los cuerpos siguen siendo el mismo muñeco con otro color»).
+ * Los nueve GLB del pack tienen el MISMO esqueleto y las mismas cajas de región (medido: torso de los cuatro
+ * soldados 0,33×0,49×0,46 y hombros a ±0,22 en todos), así que hasta ahora solo cambiaban el color y el
+ * `scale` uniforme del tipo: a 10 m la proporción hombros/altura era 0,36-0,37 en siete tipos distintos.
+ * Aquí cada tipo compra proporción (escalando huesos existentes en SU marco local) y bulto (prendas), que es
+ * lo que se lee de lejos. Los jefes de etapa comparten cuerpo con un tipo base: se diferencian por rasgo.
+ */
+export const HUMANOID_SILUETA: Record<string, Silueta> = {
+  // E01 Pequeño: casco grande y cuerpo estrecho (ya va a 0,72 de escala de tipo: más bajo de lo pedido).
+  small: { torso: [1, 1, 0.94], cabeza: 1.2, brazo: 0.94, equipo: [{ hueso: "mov_torso", cara: "atras", v: 0.5, tam: [0.13, 0.26, 0.24], ranura: "chaleco" }] },
+  // E02 Básico: referencia neutra, con mochila y radio en la espalda.
+  basic: { torso: [1, 1, 1], equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.16, 0.34, 0.30], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "atras", u: 0.55, v: 0.8, tam: [0.07, 0.11, 0.09], ranura: "oscuro" }] },
+  // E03 Grande: hombros de verdad (+24 % de ancho: 0,67 → 0,86 m) y placa de pecho, no solo más alto.
+  large: { torso: [1.06, 1.02, 1.24], brazo: 1.1, muslo: [1.1, 1, 1.12], equipo: [
+    { hueso: "mov_torso", cara: "frente", v: 0.62, tam: [0.09, 0.26, 0.36], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "atras", v: 0.4, tam: [0.14, 0.26, 0.40], ranura: "oscuro" }] },
+  // E04 Robusto: torso GRUESO de delante a atrás (no ancho, para no repetirse con E03) + depósito de espalda.
+  sturdy: { torso: [1.26, 1.02, 1.1], brazo: 1.06, muslo: [1.08, 1, 1.08], equipo: [
+    { hueso: "mov_torso", cara: "frente", v: 0.6, tam: [0.13, 0.34, 0.32], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "atras", v: 0.5, tam: [0.24, 0.40, 0.26], ranura: "oscuro" },
+    { hueso: "mov_cabeza", cara: "frente", v: 0.12, tam: [0.09, 0.12, 0.22], ranura: "oscuro" }] },
+  // E05 Élite: rasgo asimétrico (hombrera grande solo en el hombro izquierdo) + cresta; visor naranja/rojo.
+  elite: { torso: [1, 1, 1.18], brazo: 1.06, equipo: [
+    { hueso: "mov_brazo_izq", cara: "izq", u: 0, v: 0.9, tam: [0.24, 0.13, 0.11], ranura: "acento" },
+    { hueso: "mov_cabeza", cara: "alto", u: 0, v: 0, tam: [0.22, 0.11, 0.045], ranura: "acento" }] },
+  // E06 Jefe de oleada: pesado con mochila de antenas y placas de cadera.
+  boss: { torso: [1.06, 1.02, 1.14], brazo: 1.08, equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.18, 0.32, 0.34], ranura: "oscuro" },
+    { hueso: "mov_torso", cara: "atras", u: 0.7, v: 0.9, tam: [0.03, 0.34, 0.03], ranura: "acento" },
+    { hueso: "pelvis", cara: "der", u: 0, v: 0.5, tam: [0.16, 0.20, 0.09], ranura: "chaleco" },
+    { hueso: "pelvis", cara: "izq", u: 0, v: 0.5, tam: [0.16, 0.20, 0.09], ranura: "chaleco" }] },
+  // E07 Invocador: capucha y talismán a la cintura (bulto alto y estrecho).
+  caster: { torso: [1.02, 1, 1], cabeza: 1.05, equipo: [
+    { hueso: "mov_cabeza", cara: "alto", u: 0.15, v: 0, tam: [0.26, 0.16, 0.28], ranura: "chaleco" },
+    { hueso: "pelvis", cara: "izq", u: 0.2, v: 0.55, tam: [0.12, 0.16, 0.07], ranura: "acento" }] },
+  // E08 Guardián de oleada: pesado ANCHOS hombreras (sin antenas, para no repetirse con E06).
+  warden: { torso: [1.02, 1.02, 1.26], brazo: 1.12, equipo: [
+    { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.9, tam: [0.28, 0.16, 0.14], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "izq", u: 0, v: 0.9, tam: [0.28, 0.16, 0.14], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "frente", v: 0.65, tam: [0.10, 0.30, 0.42], ranura: "oscuro" }] },
+  // E22 Carrión: dos tanques a la espalda y joroba (lee «pelele quemado», distinto de los berserker).
+  carrion: { torso: [1.16, 1, 1.14], brazo: 1.04, equipo: [
+    { hueso: "mov_torso", cara: "atras", u: 0.45, v: 0.55, tam: [0.16, 0.36, 0.16], ranura: "oscuro" },
+    { hueso: "mov_torso", cara: "atras", u: -0.45, v: 0.55, tam: [0.16, 0.36, 0.16], ranura: "oscuro" },
+    { hueso: "mov_torso", cara: "alto", u: 0, v: 0, tam: [0.16, 0.10, 0.30], ranura: "chaleco" }] },
+  // E23 Verdugo: pesado con mandobles cruzados en la espalda y visera (bulto hacia delante, no hacia los lados).
+  butcher: { torso: [1.2, 1.02, 1.06], brazo: 1.08, equipo: [
+    { hueso: "mov_torso", cara: "atras", u: 0.35, v: 0.55, tam: [0.05, 0.46, 0.12], ranura: "acento" },
+    { hueso: "mov_torso", cara: "atras", u: -0.35, v: 0.55, tam: [0.05, 0.46, 0.12], ranura: "acento" },
+    { hueso: "mov_cabeza", cara: "frente", v: 0.62, tam: [0.10, 0.07, 0.30], ranura: "oscuro" }] },
+  // E25 Polimorfo: manto ancho y encapuchado sobre piernas finas (lo contrario del pequeño, que comparte GLB).
+  polymorph: { torso: [0.98, 1.04, 1.12], cabeza: 1.22, brazo: 1.04, muslo: [0.94, 1, 0.94], equipo: [
+    { hueso: "mov_cabeza", cara: "alto", u: 0.1, v: 0, tam: [0.30, 0.18, 0.32], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "atras", v: 0.35, tam: [0.06, 0.56, 0.42], ranura: "chaleco" }] },
+  // E28 Espejo: aleta dorsal y hombrera a un lado (silueta asimétrica, como su reflejo roto).
+  mirror: { torso: [1.05, 1, 1.04], equipo: [
+    { hueso: "mov_torso", cara: "alto", u: -0.1, v: 0, tam: [0.20, 0.16, 0.05], ranura: "acento" },
+    { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.88, tam: [0.20, 0.11, 0.09], ranura: "acento" }] },
+  // E30 Guardián blindado (escudo en la mano): pecho ancho y placa lumbar.
+  guardian: { torso: [1.1, 1.04, 1.18], brazo: 1.06, muslo: [1.06, 1, 1.1], equipo: [
+    { hueso: "mov_torso", cara: "frente", v: 0.6, tam: [0.11, 0.32, 0.40], ranura: "chaleco" },
+    { hueso: "pelvis", cara: "atras", v: 0.6, tam: [0.08, 0.16, 0.30], ranura: "oscuro" }] },
+  // E31 Ametrallador: cofre con bandolera y cinturón de munición (cintura ancha, cabeza normal).
+  gunner: { torso: [1.04, 1, 1.1], muslo: [1.06, 1, 1.06], equipo: [
+    { hueso: "pelvis", cara: "frente", v: 0.7, tam: [0.10, 0.13, 0.40], ranura: "acento" },
+    { hueso: "mov_torso", cara: "frente", u: 0.35, v: 0.5, tam: [0.07, 0.34, 0.11], ranura: "oscuro" }] },
+  // E32 Francotirador: cuerpo estrecho y capucha; visera larga (lee «agazapado» aun de pie).
+  sniper: { torso: [1, 1, 0.92], cabeza: 1.04, muslo: [0.96, 1, 0.96], equipo: [
+    { hueso: "mov_cabeza", cara: "frente", v: 0.68, tam: [0.22, 0.05, 0.26], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "atras", v: 0.6, tam: [0.11, 0.30, 0.22], ranura: "chaleco" }] },
+  // E33 Médico: sin arma, brazalete y mochila sanitaria de color propio.
+  medic: { torso: [1, 1, 1.06], equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.15, 0.28, 0.32], ranura: "acento" },
+    { hueso: "mov_brazo_izq", cara: "izq", u: 0, v: 0.75, tam: [0.10, 0.09, 0.05], ranura: "acento" }] },
+  // E34 Comandante: oficial alto de torso, hombreras planas, radio de espalda con antena.
+  commander: { torso: [1.04, 1.04, 1.22], brazo: 1.1, equipo: [
+    { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.22, 0.07, 0.20], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.22, 0.07, 0.20], ranura: "chaleco" },
+    { hueso: "mov_torso", cara: "atras", v: 0.6, tam: [0.14, 0.30, 0.26], ranura: "oscuro" },
+    { hueso: "mov_torso", cara: "atras", u: -0.5, v: 0.9, tam: [0.03, 0.40, 0.03], ranura: "oscuro" }] },
+  // E35 Fallo de código: casco grande, placas desparejadas y una antena torcida.
+  glitch: { torso: [0.96, 1, 1.08], cabeza: 1.12, equipo: [
+    { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.9, tam: [0.18, 0.14, 0.10], ranura: "acento" },
+    { hueso: "mov_cabeza", cara: "alto", u: 0.45, v: 0.6, tam: [0.03, 0.24, 0.03], ranura: "acento" }] },
+};
+
+/** Caja de las mallas que cuelgan del propio hueso, en el marco local del hueso (0,49 de torso, 0,31 de casco…). */
+function cajaHueso(o: THREE.Object3D): THREE.Box3 | null {
+  const box = new THREE.Box3();
+  for (const c of o.children) {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || !m.geometry) continue;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    m.updateMatrix();
+    box.union(new THREE.Box3().copy(m.geometry.boundingBox as THREE.Box3).applyMatrix4(m.matrix));
+  }
+  return box.isEmpty() ? null : box;
+}
+
+/** Centro de la prenda en el marco del hueso, pegada a la cara pedida. `k` acerca la prenda al centro de la cara. */
+function lugarPrenda(b: THREE.Box3, p: Prenda, k: number): THREE.Vector3 {
+  const mn = [b.min.x, b.min.y, b.min.z], mx = [b.max.x, b.max.y, b.max.z];
+  const c = [0, 1, 2].map((i) => (mn[i] + mx[i]) / 2), h = [0, 1, 2].map((i) => (mx[i] - mn[i]) / 2);
+  const arriba = p.cara === "alto" || p.cara === "bajo";
+  // `u` es una fracción centrada en 0 en todas las caras; `v` es altura (0..1) en los laterales y 0 en las tapas
+  const u = THREE.MathUtils.clamp(p.u ?? 0, -1, 1) * k;
+  const v = arriba ? THREE.MathUtils.clamp(p.v ?? 0, -1, 1) * k : (p.v ?? 0.5) + (0.5 - (p.v ?? 0.5)) * (1 - k);
+  const p1 = (e: number) => e / 2 - 0.02; // (mitad del grosor, metido 2 cm en la carne)
+  const c2 = [...c];
+  if (p.cara === "frente") { c2[0] = mx[0] + p1(p.tam[0]); c2[1] = mn[1] + (mx[1] - mn[1]) * v; c2[2] = c[2] + h[2] * u; }
+  else if (p.cara === "atras") { c2[0] = mn[0] - p1(p.tam[0]); c2[1] = mn[1] + (mx[1] - mn[1]) * v; c2[2] = c[2] + h[2] * u; }
+  else if (p.cara === "der") { c2[2] = mx[2] + p1(p.tam[2]); c2[1] = mn[1] + (mx[1] - mn[1]) * v; c2[0] = c[0] + h[0] * u; }
+  else if (p.cara === "izq") { c2[2] = mn[2] - p1(p.tam[2]); c2[1] = mn[1] + (mx[1] - mn[1]) * v; c2[0] = c[0] + h[0] * u; }
+  else if (p.cara === "alto") { c2[1] = mx[1] + p1(p.tam[1]); c2[0] = c[0] + h[0] * u; c2[2] = c[2] + h[2] * v; }
+  else { c2[1] = mn[1] - p1(p.tam[1]); c2[0] = c[0] + h[0] * u; c2[2] = c[2] + h[2] * v; }
+  return new THREE.Vector3(c2[0], c2[1], c2[2]);
+}
+
+/** Distancia de una caja a unos vértices (0 si alguno cae dentro): lo que separa una prenda mal puesta del cuerpo. */
+function distCajaVerts(c: THREE.Vector3, tam: [number, number, number], vs: THREE.Vector3[]): number {
+  const d = (a: number, mn: number, mx: number) => Math.max(mn - a, 0, a - mx);
+  let best = Infinity;
+  for (const v of vs) best = Math.min(best, Math.hypot(d(v.x, c.x - tam[0] / 2, c.x + tam[0] / 2), d(v.y, c.y - tam[1] / 2, c.y + tam[1] / 2), d(v.z, c.z - tam[2] / 2, c.z + tam[2] / 2)));
+  return best;
+}
+
+/** Vértices de las mallas que cuelgan del hueso, en su marco local: la carne real, no su caja (los hombros son más
+ *  estrechos que la caja del torso y una antena pegada a la esquina quedaría flotando en el aire). */
+function vertsHueso(o: THREE.Object3D): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (const c of o.children) {
+    const m = c as THREE.Mesh;
+    const p = m.isMesh ? m.geometry?.attributes?.position : undefined;
+    if (!p) continue;
+    m.updateMatrix();
+    for (let i = 0; i < p.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrix));
+  }
+  return out;
+}
+
+/** Ranura de reserva (el procedural no trae `mat_*`): mismo nombre, así `tintMaterial` y `fuseSegments` lo reconocen. */
+const EQUIPO_MAT = new Map<string, THREE.MeshStandardMaterial>();
+function equipoMat(ranura: string): THREE.MeshStandardMaterial {
+  let m = EQUIPO_MAT.get(ranura);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ name: `mat_${ranura}`, color: 0x808080, metalness: 0.45, roughness: 0.5 });
+    EQUIPO_MAT.set(ranura, m);
+  }
+  return m;
+}
+
+/**
+ * Materiales del propio modelo por ranura. Se usan en lugar de crear materiales nuevos: `useModel` clona uno por
+ * material de origen, así que compartir el del GLB evita cuatro clones y cuatro `gore.warm` por enemigo.
+ */
+function ranurasDelModelo(root: THREE.Object3D): Map<string, THREE.Material> {
+  const map = new Map<string, THREE.Material>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || /^equipo_/.test(m.name)) return;
+    const mt = m.material as THREE.Material;
+    if (mt?.name && !map.has(mt.name)) map.set(mt.name, mt);
+  });
+  return map;
+}
+
+/** Prendas de un tipo, fundidas por (hueso, ranura) para no añadir una llamada de dibujo por caja. */
+const EQUIPO_CACHE = new Map<string, { hueso: string; ranura: string; geo: THREE.BufferGeometry }[]>();
+function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE.Object3D) {
+  let g = EQUIPO_CACHE.get(kindKey);
+  if (g) return g;
+  const S = HUMANOID_SILUETA[kindKey], grupos = new Map<string, THREE.BufferGeometry[]>();
+  for (const p of S?.equipo || []) {
+    const hueso = rig.get(p.hueso) ?? root.getObjectByName(p.hueso);
+    const caja = hueso && cajaHueso(hueso);
+    if (!caja) continue; // (modelo sin ese hueso: se omite la prenda, no se inventa una posición)
+    // Se busca el punto de la cara donde de verdad hay carne: la caja del torso envuelve hombreras y arma, así que
+    // una antena pegada a su esquina caería al vacío. Se acercar al centro de la cara hasta tocar el modelo.
+    const carne = vertsHueso(hueso);
+    const k = [1, 0.72, 0.5, 0.34, 0.18, 0].find((f) => !carne.length || distCajaVerts(lugarPrenda(caja, p, f), p.tam, carne) < 0.012) ?? 0;
+    const geo = new THREE.BoxGeometry(p.tam[0], p.tam[1], p.tam[2]);
+    geo.applyMatrix4(new THREE.Matrix4().makeTranslation(lugarPrenda(caja, p, k)));
+    const kk = `${p.hueso}|${p.ranura}`;
+    (grupos.get(kk) ?? grupos.set(kk, []).get(kk)!).push(geo);
+  }
+  g = [...grupos].map(([k, geos]) => ({ hueso: k.split("|")[0], ranura: k.split("|")[1], geo: mergeGeometries(geos, false) || geos[0] }));
+  EQUIPO_CACHE.set(kindKey, g);
+  return g;
+}
+
+/**
+ * PASO 2 (16/12): proporción y bulto propios por tipo. Se llama al montar el modelo (`Dummy.useModel`), DESPUÉS
+ * de `humanoidBasePose` y ANTES de la muñeca y el arma, sobre la copia de un solo enemigo.
+ *
+ * Solo escala los huesos `mov_*` que ya existen y añade mallas `equipo_*` colgadas de ellos: el esqueleto, los
+ * nombres de pivote y `userData.rest` (posición y rotación) no cambian, y la animación no escribe `scale`, así
+ * que alerta, carrera, impacto y ragdoll siguen igual. Las prendas usan las ranuras `mat_*` del pack, entran en
+ * `fuseSegments` (se funden con las piezas del mismo hueso: ni dibujadas ni memoria extra) y no son caja de
+ * impacto nueva: su zona es la del hueso al que van pegadas.
+ */
+export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.Object3D>, kindKey: string) {
+  const S = HUMANOID_SILUETA[kindKey];
+  if (!S) return;
+  const pone = (n: string, s: [number, number, number] | number) => {
+    const o = rig.get(n) ?? root.getObjectByName(n);
+    if (!o) return;
+    const v = typeof s === "number" ? [s, s, s] : s;
+    o.scale.set(v[0], v[1], v[2]);
+  };
+  if (S.torso) pone("mov_torso", S.torso);
+  if (S.cabeza) pone("mov_cabeza", S.cabeza);
+  if (S.brazo) for (const s of ["der", "izq"]) pone(`mov_brazo_${s}`, S.brazo);
+  if (S.muslo) for (const s of ["der", "izq"]) pone(`mov_muslo_${s}`, S.muslo);
+  const ranuras = ranurasDelModelo(root);
+  for (const prenda of equipoDe(kindKey, rig, root)) {
+    const hueso = rig.get(prenda.hueso) ?? root.getObjectByName(prenda.hueso);
+    if (!hueso) continue;
+    const m = new THREE.Mesh(prenda.geo, ranuras.get(`mat_${prenda.ranura}`) ?? equipoMat(prenda.ranura));
+    m.name = `equipo_${kindKey}_${prenda.hueso}_${prenda.ranura}`;
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.zone = humanoidZoneOf(hueso); // (la misma zona que las piezas del hueso: mochila = cuerpo)
+    hueso.add(m);
+  }
+  root.updateMatrixWorld(true);
 }
 
 const bases = new Map<ModelShape | HumanoidShape, Promise<THREE.Group | null>>();

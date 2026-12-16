@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
-import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
 import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
@@ -114,7 +114,7 @@ const pouchMat = new THREE.MeshStandardMaterial({ color: 0x2c3128, roughness: 0.
 const bootMat = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.6, metalness: 0.3 }), soleMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.9 });
 const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.6, side: THREE.DoubleSide });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff2a6a, sniper: 0xff2a1a };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
 const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; accent: number; visor: number }> = {
@@ -122,7 +122,7 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   basic: { suit: 0xd2702e, dark: 0x3a3f45, vest: 0x5c5e4a, accent: 0xe8a040, visor: 0xff3a1e },
   large: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
   sturdy: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
-  elite: { suit: 0x6a2a3a, dark: 0x2c3036, vest: 0x5a0f22, accent: 0xff2a6a, visor: 0xff2a6a },
+  elite: { suit: 0x6a2a3a, dark: 0x2c3036, vest: 0x5a0f22, accent: 0xff4a12, visor: 0xff4a12 },
   caster: { suit: 0x23304a, dark: 0x141a26, vest: 0x2c3a58, accent: 0x8fd8ff, visor: 0x8fd8ff },
   boss: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
   warden: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
@@ -140,7 +140,7 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
 };
 /** Venas de luz (los «víricos» de la simulación): lanzadores, élites y fallos de código. */
 function veinMat(kind: { key: string }) {
-  const c = ({ caster: 0x5fd8ff, elite: 0xff3a8a, glitch: 0x3fd0ff, commander: 0xffb040 } as Record<string, number>)[kind.key];
+  const c = ({ caster: 0x5fd8ff, elite: 0xff4a12, glitch: 0x3fd0ff, commander: 0xffb040 } as Record<string, number>)[kind.key];
   return c ? new THREE.MeshStandardMaterial({ color: 0x0a0a0a, emissive: c, emissiveIntensity: 1.6 }) : null;
 }
 // Robots: chapa clara, metal oscuro y piezas negras (las luces de cada uno van aparte)
@@ -968,6 +968,9 @@ export class Dummy {
       this.body.clear();
     }
     this.model = m; this.lights = null; this.body.add(m.root);
+    // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
+    //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
+    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key);
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
     if (m.fromGlb && (this.kind.shape === "core" || this.kind.shape === "coremod")) m.root.position.y = this.kind.cy ?? 0;
