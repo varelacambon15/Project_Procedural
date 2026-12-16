@@ -1,9 +1,14 @@
-// Capturas de enemigos 16-12 (PASO 1-3): hojas compuestas DENTRO de la pagina (canvas 2D) con etiquetas
-// E01..E35, nombre, vida real medida y vista; camara a la altura del pecho a ~3 m (min 3), recorte al enemigo
-// con margen 15 %, fondo liso (mallas del mundo ocultas), sin HUD. QA por pixeles: brillo medio del enemigo
-// 50-200 y ocupacion vertical >= 60 % del recorte; si falla, sube luz ambiental de relleno y reintenta.
-// Secciones: --sec after|afterseq|before|beforeseq [--smoke] [--keep]. Reutiliza patrones de
-// tools/audit/cdp-capture-15-12.mjs y cdp-capture-full-15-12.mjs. No toca src/ salvo checkout temporal ANTES.
+// Capturas de enemigos 16-12 (PASO 1-3). Hojas compuestas DENTRO de la pagina: cada celda hace
+// renderNow + drawImage(del canvas WebGL al canvas 2D de la hoja) en el MISMO tick (probado 16-12:
+// preserveDrawingBuffer=false impide leer los pixeles mas tarde, y Page.captureScreenshot llega tarde
+// y sale lisa; drawImage sincrono si funciona). QA por pixeles sobre esos mismos pixels: fondo real por
+// esquinas + umbral dinamico (el tonemapping altera el color de scene.background), brillo medio del
+// enemigo 50-200 y ocupacion vertical >= 60 % del recorte; si baja de 50 sube luz ambiental de relleno
+// y re-renderiza (max 4). Etiqueta por celda: E01..E35, nombre, vida real (maxHp medido en spawn) y vista.
+// Camara al pecho (62 % del alto del bbox) a >=3 m, recorte margen 15 %, fondo liso (mallas del mundo
+// ocultas en runtime), sin HUD (CSS + debug.noGun). Orden E = orden de KINDS en src/game/dummies.ts.
+// Secciones: --sec after|afterseq|before|beforeseq [--smoke] [--keep]. No toca src/ salvo checkout
+// temporal ANTES (git checkout ee3469e -- src; restauracion HEAD verificada).
 // Uso remoto: node tools\audit\cdp-capture-16-12.mjs --sec after --keep
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +27,6 @@ const OUT = A.out || path.join(REPO, "capturas", "enemigos");
 const BEFORE_COMMIT = "ee3469e";
 const SEC = String(A.sec || "after");
 const SMOKE = !!A.smoke;
-// Orden canonico E01..E35 = orden de KINDS en src/game/dummies.ts (verificado por el driver 15-12).
 const ALL_KINDS = [
   "small", "basic", "large", "sturdy", "elite", "boss", "caster", "warden",
   "drone", "spider", "roller", "turret", "hound", "repairer", "sentinel", "gunroller",
@@ -41,8 +45,7 @@ const KIND_LABEL = {
 };
 let KINDS = ALL_KINDS.slice();
 if (A.kinds) KINDS = String(A.kinds).split(",").map((s) => s.trim()).filter(Boolean);
-if (SMOKE && !A.kinds) KINDS = ["basic", "spider", "roller", "core"];
-const VIEWS = ["front", "threequarter", "profile"];
+if (SMOKE && !A.kinds) KINDS = ["basic", "spider", "roller", "mech"];
 const VIEW_ES = { front: "Frente", threequarter: "3/4", profile: "Perfil" };
 const ALERT_KINDS = SMOKE ? ["basic"] : ["basic", "hound"];
 const RUN_KINDS = SMOKE ? ["hound"] : ["hound", "spider", "roller"];
@@ -137,10 +140,10 @@ async function connect() {
 // ---------- codigo de pagina ----------
 const PAGE = String.raw`
 window.__aud3 = (function () {
-  var g = null, V3 = null, cam = null, d = null, seq = null;
+  var g = null, V3 = null, cam = null, d = null, seq = null, rc = null;
+  var VIEW_ES = { front: "Frente", threequarter: "3/4", profile: "Perfil" };
   var sheet = null, sctx = null, png = "";
-  var hidden = [], fillLight = null, fillI = 0, AmbientCtor = null, HemiCtor = null, ColorCtor = null;
-  var BGR = 21, BGG = 26, BGB = 34;
+  var hidden = [], fillLight = null, fillI = 0, AmbientCtor = null, HemiCtor = null;
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function stepN(n) { g.debug.manual = true; g.debug.noDraw = true; for (var i = 0; i < n; i++) g.step(1 / 60); }
   function clearAll() {
@@ -164,11 +167,11 @@ window.__aud3 = (function () {
   }
   function renderNow() {
     hideWorld();
-    if (fillLight && d) { var p = new V3(); p.copy(cam.position); p.y += 0.5; fillLight.position.copy(p); }
-    cam.updateMatrixWorld(true);
-    g.renderer.render(g.scene, cam);
+    rc.updateMatrixWorld(true);
+    g.renderer.render(g.scene, rc);
   }
   function boundsOf(root) {
+    if (root.updateMatrixWorld) root.updateMatrixWorld(true);
     var mn = new V3(1e9, 1e9, 1e9), mx = new V3(-1e9, -1e9, -1e9), found = false;
     root.traverse(function (o) {
       if (!o.isMesh || !o.geometry) return;
@@ -195,7 +198,7 @@ window.__aud3 = (function () {
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, mxn = 0, behind = false;
     var xs = [box.min.x, box.max.x], ys = [box.min.y, box.max.y], zs = [box.min.z, box.max.z];
     for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) for (var c = 0; c < 2; c++) {
-      var p = new V3(xs[a], ys[b], zs[c]).project(cam);
+      var p = new V3(xs[a], ys[b], zs[c]).project(rc);
       if (p.z > 1 || p.z < -1) behind = true;
       var px = (p.x * 0.5 + 0.5) * vw.w, py = (0.5 - p.y * 0.5) * vw.h;
       if (px < x0) x0 = px; if (px > x1) x1 = px;
@@ -214,19 +217,21 @@ window.__aud3 = (function () {
     return { x: x, y: y, width: Math.max(8, x1 - x), height: Math.max(8, y1 - y) };
   }
   function placeCam(aim, az, dist) {
-    cam.position.set(aim.x + Math.sin(az) * dist, aim.y, aim.z + Math.cos(az) * dist);
-    cam.lookAt(aim.x, aim.y - 0.1, aim.z);
-    cam.updateMatrixWorld(true);
+    rc.position.set(aim.x + Math.sin(az) * dist, aim.y, aim.z + Math.cos(az) * dist);
+    rc.up.set(0, 1, 0);
+    rc.lookAt(aim.x, aim.y - 0.1, aim.z);
+    rc.updateMatrixWorld(true);
+    rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
   }
-  // Camara al pecho, a 3 m como minimo; se aleja solo si el modelo no entra.
+  // Camara al pecho (62 % del alto del bbox), a 3 m como minimo; se aleja solo si el modelo no entra.
   function fitAndPlace(az) {
     var box = boundsOf(d.group);
     if (!box) return null;
     var size = box.max.clone().sub(box.min);
     var aim = new V3((box.min.x + box.max.x) / 2, box.min.y + size.y * 0.62, (box.min.z + box.max.z) / 2);
     var rad = 0.5 * Math.sqrt(size.x * size.x + size.y * size.y + size.z * size.z);
-    var fovV = cam.fov * Math.PI / 180;
-    var fovH = 2 * Math.atan(Math.tan(fovV / 2) * (cam.aspect || 16 / 9));
+    var fovV = rc.fov * Math.PI / 180;
+    var fovH = 2 * Math.atan(Math.tan(fovV / 2) * (rc.aspect || 16 / 9));
     var f = Math.min(fovV, fovH);
     var dist = Math.max(3, Math.min(12, rad / Math.sin(f / 2) * 1.12));
     var res = null;
@@ -241,30 +246,6 @@ window.__aud3 = (function () {
     res = projectBox(box);
     return { dist: +dist.toFixed(2), aim: aim.toArray().map(function (v) { return +v.toFixed(2); }), boxSize: size.toArray().map(function (v) { return +v.toFixed(2); }), clip: res ? clipFromRect(res) : null };
   }
-  // ---- QA por pixeles: brillo medio del enemigo y ocupacion vertical del recorte ----
-  function measure(clip) {
-    var cv = document.createElement("canvas");
-    var el = g.renderer.domElement, sc = el.width / (el.clientWidth || el.width);
-    cv.width = clip.width; cv.height = clip.height;
-    var cx = cv.getContext("2d", { willReadFrequently: true });
-    cx.drawImage(el, clip.x * sc, clip.y * sc, clip.width * sc, clip.height * sc, 0, 0, clip.width, clip.height);
-    var px = cx.getImageData(0, 0, cv.width, cv.height).data;
-    var sum = 0, cnt = 0, minR = 1e9, maxR = -1;
-    for (var yy = 0; yy < cv.height; yy++) {
-      var inRow = 0;
-      for (var xx = 0; xx < cv.width; xx++) {
-        var i = (yy * cv.width + xx) * 4;
-        var r = px[i], gg = px[i + 1], b = px[i + 2];
-        if (Math.abs(r - BGR) + Math.abs(gg - BGG) + Math.abs(b - BGB) > 45) {
-          inRow++; cnt++;
-          sum += 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-        }
-      }
-      if (inRow >= 3) { if (yy < minR) minR = yy; if (yy > maxR) maxR = yy; }
-    }
-    if (!cnt) return { lum: -1, occ: 0, frac: 0 };
-    return { lum: +Math.round(sum / cnt), occ: +( (maxR - minR + 1) / cv.height ).toFixed(2), frac: +(cnt / (cv.width * cv.height)).toFixed(2) };
-  }
   function setFill(v) {
     if (!fillLight) {
       if (AmbientCtor) fillLight = new AmbientCtor(0xffffff, 0);
@@ -276,56 +257,81 @@ window.__aud3 = (function () {
     fillI = v;
     return true;
   }
-  // Ajusta luz de relleno hasta cumplir brillo objetivo (sin pasarse del techo).
-  function tuneLight(clip) {
-    var m = measure(clip), tries = 0;
-    while (m.lum >= 0 && m.lum < 50 && tries < 5) {
-      if (!setFill((fillI || 0) + 0.55)) break;
-      renderNow();
-      m = measure(clip);
-      tries++;
+  // Mide sobre el canvas 2D de la hoja YA pintado (misma llamada sync tras drawImage del WebGL).
+  // (x,y,w,h) = rectangulo real de la imagen del juego dentro de la celda; el fondo se toma de SUS esquinas.
+  function measureRect(x, y, w, h) {
+    if (w < 12 || h < 12) return { lum: -1, occ: 0, frac: 0, bg: [0, 0, 0] };
+    var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    var cx2 = cv.getContext("2d", { willReadFrequently: true });
+    cx2.drawImage(sheet, x, y, w, h, 0, 0, w, h);
+    var px = cx2.getImageData(0, 0, w, h).data;
+    var cs = [[1, 1], [w - 5, 1], [1, h - 5], [w - 5, h - 5]];
+    var br = 0, bg = 0, bb = 0, samples = [], i, ci, ox, oy;
+    for (ci = 0; ci < cs.length; ci++) for (oy = 0; oy < 4; oy++) for (ox = 0; ox < 4; ox++) {
+      i = ((cs[ci][1] + oy) * w + cs[ci][0] + ox) * 4;
+      br += px[i]; bg += px[i + 1]; bb += px[i + 2];
+      samples.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
     }
-    while (m.lum > 200 && tries < 8) {
-      setFill(Math.max(0, (fillI || 0) - 0.4));
-      renderNow();
-      m = measure(clip);
-      tries++;
-      if (fillI <= 0 && m.lum > 200) { m.lumOver = true; break; }
+    var n = samples.length;
+    br = Math.round(br / n); bg = Math.round(bg / n); bb = Math.round(bb / n);
+    var mb = samples.reduce(function (a, b) { return a + b; }, 0) / n, sd = 0;
+    for (i = 0; i < n; i++) sd += (samples[i] - mb) * (samples[i] - mb);
+    sd = Math.sqrt(sd / n);
+    var thr = Math.max(30, 6 + 3 * sd);
+    var sum = 0, cnt = 0, minR = 1e9, maxR = -1;
+    for (var yy = 0; yy < h; yy++) {
+      var inRow = 0;
+      for (var xx = 0; xx < w; xx++) {
+        i = (yy * w + xx) * 4;
+        if (Math.abs(px[i] - br) + Math.abs(px[i + 1] - bg) + Math.abs(px[i + 2] - bb) > thr) {
+          inRow++; cnt++;
+          sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+        }
+      }
+      if (inRow >= 3) { if (yy < minR) minR = yy; if (yy > maxR) maxR = yy; }
     }
+    if (!cnt) return { lum: -1, occ: 0, frac: 0, bg: [br, bg, bb] };
+    return { lum: Math.round(sum / cnt), occ: +((maxR - minR + 1) / h).toFixed(2), frac: +(cnt / (w * h)).toFixed(2), bg: [br, bg, bb] };
+  }
+  // Celda sincrona: render + copiar al canvas de la hoja + QA (ajusta luz y repite) + caption.
+  function shoot(clip, azOrAim, x, y, w, h, caption, isAim) {
+    if (!clip) return { ok: false, notes: ["sin clip"] };
+    var q = null, m = { ok: true };
+    for (var tries = 0; tries < 6; tries++) {
+      renderNow();
+      // copiar la region al canvas 2D (misma synchronous tick: unica forma de leer WebGL aqui)
+      var el = g.renderer.domElement, sc = el.width / (el.clientWidth || el.width);
+      var s = Math.min(w / clip.width, h / clip.height);
+      var dw = Math.round(clip.width * s), dh = Math.round(clip.height * s);
+      var dx = x + Math.round((w - dw) / 2), dy = y + Math.round((h - dh) / 2);
+      sctx.fillStyle = "#0b0e14"; sctx.fillRect(x, y, w, h);
+      sctx.drawImage(el, clip.x * sc, clip.y * sc, clip.width * sc, clip.height * sc, dx, dy, dw, dh);
+      sctx.fillStyle = "rgba(10,12,18,0.78)"; sctx.fillRect(x, y, w, 22);
+      sctx.fillStyle = "#cdd7e8"; sctx.font = "15px sans-serif";
+      sctx.fillText(caption, x + 6, y + 16);
+      var my = Math.max(dy, y + 23);
+      q = measureRect(dx, my, dw, dy + dh - my);
+      if (q.lum < 0) break;
+      if (q.lum < 55 && setFill(fillI + 1.4)) { m.fillUp = +fillI.toFixed(2); continue; }
+      if (q.lum > 210 && fillI > 0.1) { setFill(Math.max(0, fillI - 1.0)); continue; }
+      break;
+    }
+    m.clip = clip; m.lum = q.lum; m.occ = q.occ; m.frac = q.frac; m.bg = q.bg;
     m.fill = +fillI.toFixed(2);
-    m.pass = m.lum >= 50 && m.lum <= 200 && m.occ >= 0.6;
+    m.pass = q.lum >= 50 && q.lum <= 200 && q.occ >= 0.6;
+    // diagnostico 16-12: centro leido del WebGL directamente vs lo que quedo en la hoja
+    try {
+      var t = document.createElement("canvas"); t.width = 16; t.height = 16;
+      var tc = t.getContext("2d", { willReadFrequently: true });
+      tc.drawImage(el, (clip.x + clip.width / 2) * sc - 8, (clip.y + clip.height / 2) * sc - 8, 16, 16, 0, 0, 16, 16);
+      var p = tc.getImageData(0, 0, 16, 16).data, sr = 0, sg = 0, sb = 0, ii, n2 = p.length / 4;
+      for (ii = 0; ii < p.length; ii += 4) { sr += p[ii]; sg += p[ii + 1]; sb += p[ii + 2]; }
+      var sp = sctx.getImageData(dx + Math.round(dw / 2) - 4, my + Math.round((dy + dh - my) / 2) - 4, 8, 8).data;
+      var ar = 0, ag = 0, ab = 0, n3 = sp.length / 4;
+      for (ii = 0; ii < sp.length; ii += 4) { ar += sp[ii]; ag += sp[ii + 1]; ab += sp[ii + 2]; }
+      m.dbg = { direct: [Math.round(sr / n2), Math.round(sg / n2), Math.round(sb / n2)], sheet: [Math.round(ar / n3), Math.round(ag / n3), Math.round(ab / n3)], al: sp[3], dw: dw, dh: dh, my: my };
+    } catch (e) { m.dbg = { err: String(e.message).slice(0, 80) }; }
     return m;
-  }
-  // ---- hoja compuesta ----
-  function beginSheet(w, h, title) {
-    sheet = document.createElement("canvas"); sheet.width = w; sheet.height = h;
-    sctx = sheet.getContext("2d");
-    sctx.fillStyle = "#0d1017"; sctx.fillRect(0, 0, w, h);
-    sctx.fillStyle = "#e8ecf4"; sctx.font = "bold 26px sans-serif";
-    sctx.fillText(title, 14, 34);
-    png = "";
-  }
-  // Dibuja el ultimo render del canvas WebGL recortado (clip) dentro de la celda (contain) con capton.
-  function drawCell(x, y, w, h, clip, caption) {
-    var el = g.renderer.domElement, sc = el.width / (el.clientWidth || el.width);
-    var s = Math.min(w / clip.width, h / clip.height);
-    var dw = Math.round(clip.width * s), dh = Math.round(clip.height * s);
-    var dx = x + Math.round((w - dw) / 2), dy = y + Math.round((h - dh) / 2);
-    sctx.fillStyle = "#161b25"; sctx.fillRect(x, y, w, h);
-    sctx.drawImage(el, clip.x * sc, clip.y * sc, clip.width * sc, clip.height * sc, dx, dy, dw, dh);
-    sctx.fillStyle = "rgba(10,12,18,0.78)"; sctx.fillRect(x, y, w, 22);
-    sctx.fillStyle = "#cdd7e8"; sctx.font = "15px sans-serif";
-    sctx.fillText(caption, x + 6, y + 16);
-    return { dx: dx, dy: dy, dw: dw, dh: dh };
-  }
-  function drawBar(x, y, w, h, text) {
-    sctx.fillStyle = "#1d2634"; sctx.fillRect(x, y, w, h);
-    sctx.fillStyle = "#f2c94c"; sctx.font = "bold 18px sans-serif";
-    sctx.fillText(text, x + 8, y + h - 8);
-  }
-  async function finishSheet() {
-    png = sheet.toDataURL("image/png").split(",")[1];
-    return { len: png.length, w: sheet.width, h: sheet.height };
   }
   async function waitModel(dd) {
     var t = 0;
@@ -347,100 +353,163 @@ window.__aud3 = (function () {
     g.player.pos.set(0, 0, 7); g.player.yaw = Math.PI; g.player.pitch = -0.05;
     try { g.player.health = 1e9; } catch (e) {}
     g.debug.manual = true; g.debug.noDraw = true; g.debug.aim = false; g.debug.fire = false; g.debug.noGun = true;
-    cam = null; g.scene.traverse(function (o) { if (o.isPerspectiveCamera && o.parent === g.scene) cam = o; });
+    cam = null; rc = null;
+    g.scene.traverse(function (o) { if (o.isPerspectiveCamera && o.parent === g.scene && !cam) cam = o; });
+    g.scene.traverse(function (o) { if (o.isPerspectiveCamera && !rc) rc = o; });
+    if (rc) {
+      var CK2 = rc.constructor;
+      var vw0 = VW();
+      rc = new CK2(45, vw0.w / vw0.h, 0.1, 2000);
+      rc.updateProjectionMatrix();
+    }
     g.scene.traverse(function (o) {
       if (o.isAmbientLight && !AmbientCtor) AmbientCtor = o.constructor;
       if (o.isHemisphereLight && !HemiCtor) HemiCtor = o.constructor;
     });
     var CK = (g.scene.background && g.scene.background.constructor) || null;
     if (!CK) g.scene.traverse(function (o) { if (!CK && o.isMesh && o.material && o.material.color) CK = o.material.color.constructor; });
-    if (CK) { g.scene.background = new CK(BGR / 255, BGG / 255, BGB / 255); BGR = Math.round(g.scene.background.r * 255); BGG = Math.round(g.scene.background.g * 255); BGB = Math.round(g.scene.background.b * 255); }
+    if (CK) g.scene.background = new CK(21 / 255, 26 / 255, 34 / 255);
     g.scene.fog = null;
+    setFill(0);
     stepN(60);
-    return { cam: !!cam, ambient: !!AmbientCtor, hemi: !!HemiCtor, vw: VW() };
+    return { cam: !!cam, rc: !!rc, ambient: !!AmbientCtor, hemi: !!HemiCtor, vw: VW() };
   }
-  async function spawnReady(kind, px, pz, rotY) {
+  async function beginRow(kind) {
     clearAll();
+    fillI = 0; if (fillLight) fillLight.intensity = 0;
     d = g.waves.spawnAt(kind, new V3(0, 0, 15));
     if (!d) return { ok: false, notes: ["spawnAt null"] };
-    d.group.position.set(px, 0, pz);
-    d.group.rotation.y = rotY;
+    d.group.position.set(0, 0, 10);
+    d.group.rotation.y = Math.PI;
     var ready = await waitModel(d);
     d.chase = null;
     if (d.bar) d.bar.visible = false;
     stepN(24);
-    return { ok: true, glb: !!(d.model && d.model.fromGlb), humanoid: !!(d.model && d.model.humanoid), maxHp: d.maxHp };
+    return { ok: true, glb: !!(d.model && d.model.fromGlb), humanoid: !!(d.model && d.model.humanoid), maxHp: d.maxHp, modelReady: ready };
   }
   var AZ = { front: Math.PI, threequarter: Math.PI - Math.PI / 4, profile: Math.PI - Math.PI / 2 };
-  // Una fila de la hoja: spawnea el kind y dispara las 3 vistas en el mismo tick (sin await tras render).
-  async function modelRow(kind, eNum, label, views, y, cw, ch, x0, gap) {
-    var s = await spawnReady(kind, 0, 10, Math.PI);
-    if (!s.ok) return { ok: false, kind: kind, eNum: eNum, notes: s.notes };
-    var meta = { ok: true, eNum: eNum, kind: kind, glb: s.glb, maxHp: s.maxHp, y: y, views: {} };
-    for (var vi = 0; vi < views.length; vi++) {
-      var view = views[vi];
-      var fit = fitAndPlace(AZ[view] !== undefined ? AZ[view] : Math.PI);
-      if (!fit || !fit.clip) { meta.views[view] = { ok: false, notes: ["bounds vacio"] }; continue; }
-      renderNow();
-      var q = tuneLight(fit.clip);
-      drawCell(x0 + vi * (cw + gap), y + 30, cw, ch, fit.clip, eNum + " " + label + " hp " + s.maxHp + " - " + VIEW_ES[view]);
-      meta.views[view] = { ok: true, dist: fit.dist, aimY: fit.aim[1], boxSize: fit.boxSize, clip: fit.clip, lum: q.lum, occ: q.occ, frac: q.frac, fill: q.fill, pass: q.pass };
-    }
-    return meta;
+  function shootView(view, x, y, w, h, caption) {
+    var fit = fitAndPlace(AZ[view] !== undefined ? AZ[view] : Math.PI);
+    if (!fit) return { ok: false, notes: ["bounds vacio"] };
+    var m = shoot(fit.clip, null, x, y, w, h, caption);
+    m.dist = fit.dist; m.aimY = fit.aim[1]; m.boxSize = fit.boxSize;
+    return m;
   }
-  // ---- alerta: enemigo girado; en f3 asoma el jugador y gana vision ----
   async function setupAlerta(kind) {
-    var s = await spawnReady(kind, 0, 10, Math.PI + 0.9);
+    var s = await beginRow(kind);
     if (!s.ok) return { ok: false, notes: s.notes };
+    d.group.rotation.y = Math.PI + 0.9;
     g.player.pos.set(0, 0, -40); g.player.vel.set(0, 0, 0);
     stepN(6);
     var fit = fitAndPlace(Math.PI - 0.7);
     if (!fit) return { ok: false, notes: ["bounds vacio"] };
-    seq = { mode: "alerta", kind: kind, az: Math.PI - 0.7, dist: fit.dist, aim: new V3(fit.aim[0], fit.aim[1], fit.aim[2]) };
-    return { ok: true, glb: s.glb };
+    seq = { mode: "alerta", kind: kind, az: Math.PI - 0.7, dist: fit.dist, aim: fit.aim };
+    return { ok: true, glb: s.glb, maxHp: s.maxHp };
   }
-  function alertaFrame(i, x, y, cw, ch, caption) {
+  function alertaFrame(i, x, y, w, h) {
     if (!seq || seq.mode !== "alerta") return { ok: false, notes: ["sin setupAlerta"] };
     if (i === 3) {
-      g.player.pos.set(cam.position.x, 0, cam.position.z);
+      g.player.pos.set(rc.position.x, 0, rc.position.z);
       g.player.vel.set(0, 0, 0);
       d.chase = { target: function () { return g.player.pos; }, speed: 0, range: 6, interval: 1e9, damage: 0, cd: 1e9, onAttack: function () {} };
     }
     stepN(6);
-    placeCam(seq.aim, seq.az, seq.dist);
+    placeCam(new V3(seq.aim[0], seq.aim[1], seq.aim[2]), seq.az, seq.dist);
     renderNow();
-    var box = boundsOf(d.group), clip = box ? clipFromRect(projectBox(box)) : null;
-    var m = { ok: true, frame: i, ms: i * 100, alertT: +(d.alertT || 0).toFixed(3), sees: !!d.seesPlayer, rotY: +d.group.rotation.y.toFixed(3) };
-    if (clip) { m.lum = measure(clip).lum; drawCell(x, y, cw, ch, clip, caption); }
-    else { m.notes = ["sin clip"]; }
+    var box = boundsOf(d.group);
+    var m = { ms: i * 100, alertT: +(d.alertT || 0).toFixed(3), sees: !!d.seesPlayer, rotY: +d.group.rotation.y.toFixed(3) };
+    var sh = box ? shoot(clipFromRect(projectBox(box)), null, x, y, w, h,
+      "f" + i + " - " + (i * 100) + " ms - alertT " + m.alertT + " - ve " + (m.sees ? 1 : 0) + " - rotY " + m.rotY) : { ok: false, notes: ["sin bounds"] };
+    m.ok = sh.ok !== false;
+    m.lum = sh.lum; m.occ = sh.occ; m.frac = sh.frac; m.clip = sh.clip;
+    if (sh.notes) m.notes = sh.notes;
     return m;
   }
-  // ---- carrera: de parado a velocidad maxima, lateral frente a camara fija ----
   async function setupCarrera(kind) {
-    var s = await spawnReady(kind, -3.2, 10, Math.PI / 2);
+    var s = await beginRow(kind);
     if (!s.ok) return { ok: false, notes: s.notes };
+    d.group.position.set(-3.2, 0, 10);
+    d.group.rotation.y = Math.PI / 2;
     var sp = (d.chase && d.chase.speed) || 0;
     g.player.pos.set(0, 0, -40); g.player.vel.set(0, 0, 0);
     d.speedNow = 0; d.walkT = 0;
+    stepN(2);
     var ctr = d.center.clone();
-    seq = { mode: "carrera", kind: kind, az: Math.PI + 0.4, dist: 4.2, aim: new V3(-1.2, Math.max(ctr.y, 0.55), 10), tgt: new V3(14, 0, 10), sp: sp };
-    return { ok: true, glb: s.glb, chaseSpeed: sp };
+    seq = { mode: "carrera", kind: kind, az: Math.PI + 0.4, dist: 4.2, aim: [-1.2, Math.max(0.55, ctr.y), 10], tgt: new V3(14, 0, 10), sp: sp };
+    return { ok: true, glb: s.glb, maxHp: s.maxHp, chaseSpeed: sp };
   }
-  function carreraFrame(i, x, y, cw, ch, caption) {
+  function carreraFrame(i, x, y, w, h) {
     if (!seq || seq.mode !== "carrera") return { ok: false, notes: ["sin setupCarrera"] };
     if (i === 1) {
       d.chase = { target: function () { return seq.tgt; }, speed: seq.sp, range: 0.5, interval: 1e9, damage: 0, cd: 1e9, onAttack: function () {} };
     }
     if (i > 0) stepN(6);
-    placeCam(seq.aim, seq.az, seq.dist);
+    var box = boundsOf(d.group);
+    if (!box) return { ok: false, notes: ["sin bounds"] };
+    // la camara sigue al corredor (mismo az/dist): el recorte lo mantiene centrado
+    var sz = box.max.clone().sub(box.min);
+    var aim = new V3((box.min.x + box.max.x) / 2, box.min.y + sz.y * 0.62, (box.min.z + box.max.z) / 2);
+    placeCam(aim, seq.az, seq.dist);
     renderNow();
-    var box = boundsOf(d.group), clip = box ? clipFromRect(projectBox(box)) : null;
-    var m = { ok: true, frame: i, ms: i * 100, speedNow: +(d.speedNow || 0).toFixed(2), posX: +d.group.position.x.toFixed(2) };
-    if (clip) drawCell(x, y, cw, ch, clip, caption);
-    else m.notes = ["sin clip"];
+    var m = { ok: true, ms: i * 100, speedNow: +(d.speedNow || 0).toFixed(2), posX: +d.group.position.x.toFixed(2) };
+    var sh = shoot(clipFromRect(projectBox(box)), null, x, y, w, h, "f" + i + " - " + (i * 100) + " ms - v " + m.speedNow + " m/s - x " + m.posX);
+    m.ok = sh.ok !== false;
+    m.lum = sh.lum; m.occ = sh.occ; m.clip = sh.clip;
+    if (sh.notes) m.notes = sh.notes;
     return m;
   }
-  return { boot: boot, modelRow: modelRow, setupAlerta: setupAlerta, alertaFrame: alertaFrame, setupCarrera: setupCarrera, carreraFrame: carreraFrame, beginSheet: beginSheet, drawBar: drawBar, finishSheet: finishSheet, clearAll: clearAll,
+  function beginSheet(w, h, title) {
+    sheet = document.createElement("canvas"); sheet.width = w; sheet.height = h;
+    sctx = sheet.getContext("2d", { willReadFrequently: true });
+    sctx.fillStyle = "#0d1017"; sctx.fillRect(0, 0, w, h);
+    sctx.fillStyle = "#e8ecf4"; sctx.font = "bold 26px sans-serif";
+    sctx.fillText(title, 14, 34);
+    png = "";
+  }
+  function drawBar(x, y, w, h, text) {
+    sctx.fillStyle = "#1d2634"; sctx.fillRect(x, y, w, h);
+    sctx.fillStyle = "#f2c94c"; sctx.font = "bold 18px sans-serif";
+    sctx.fillText(text, x + 8, y + h - 8);
+  }
+  async function finishSheet() {
+    png = sheet.toDataURL("image/png").split(",")[1];
+    return { len: png.length, w: sheet.width, h: sheet.height };
+  }
+  // ---- diagnostico 16-12: por que el render sale liso ----
+  function diag(view) {
+    if (!d) return { err: "sin enemigo (beginRow primero)" };
+    var info = g.renderer.info.render;
+    var kids = [], n = 0, vis = 0;
+    d.group.traverse(function (o) {
+      n++;
+      if (o.isMesh) { kids.push({ t: o.type, v: !!o.visible, cast: !!o.castShadow, mat: (o.material && o.material.type) || "?", op: o.material ? o.material.opacity : 1 }); if (o.visible) vis++; }
+    });
+    var el = g.renderer.domElement, sc = el.width / (el.clientWidth || el.width);
+    function sample(tag) {
+      var t = document.createElement("canvas"); t.width = 16; t.height = 16;
+      var tc = t.getContext("2d", { willReadFrequently: true });
+      var box = boundsOf(d.group);
+      var fit = projectBox(box); var c = clipFromRect(fit);
+      tc.drawImage(el, (c.x + c.width / 2) * sc - 8, (c.y + c.height / 2) * sc - 8, 16, 16, 0, 0, 16, 16);
+      var p = tc.getImageData(0, 0, 16, 16).data;
+      return { tag: tag, c: [c.x, c.y, c.width, c.height], px: [p[0], p[1], p[2], p[3]], mid: [p[256], p[257], p[258], p[259]] };
+    }
+    var fit = fitAndPlace(AZ[view] || Math.PI);
+    var out = { dInScene: d.group.parent === g.scene, dPos: d.group.position.toArray(), nObjs: n, meshes: kids.slice(0, 8), visMeshes: vis,
+      camFound: !!cam, rcPos: rc ? rc.position.toArray().map(function (v) { return +v.toFixed(2); }) : null, rcFov: rc ? rc.fov : null, fit: fit ? { dist: fit.dist, aim: fit.aim, clip: fit.clip } : null,
+      infoBefore: { calls: info.calls, tris: info.triangles } };
+    renderNow();
+    out.afterRenderNow = { calls: info.calls, tris: info.triangles, px: sample("renderNow") };
+    // restaurar visibilidad y render del mundo entero con rc
+    for (var i = 0; i < hidden.length; i++) hidden[i].visible = true;
+    hidden = [];
+    rc.updateMatrixWorld(true);
+    g.renderer.render(g.scene, rc);
+    out.renderFull = { calls: info.calls, tris: info.triangles, px: sample("full") };
+    return out;
+  }
+  return { boot: boot, beginRow: beginRow, shootView: shootView, setupAlerta: setupAlerta, alertaFrame: alertaFrame,
+    setupCarrera: setupCarrera, carreraFrame: carreraFrame, beginSheet: beginSheet, drawBar: drawBar, finishSheet: finishSheet, diag: diag,
     get chunks() { return Math.ceil(png.length / 1600000); },
     chunk: function (i) { return png.substr(i * 1600000, 1600000); } };
 })();
@@ -498,7 +567,7 @@ async function modelsSheet(tag, views) {
   const W = x0 + views.length * (cw + gap) + 8;
   const H = 52 + KINDS.length * rowH + 14;
   const file = path.join(OUT, "G_H_" + tag + ".png");
-  await evalJs("__aud3.beginSheet(" + W + "," + H + "," + JSON.stringify(tag === "after" ? "ENEMIGOS DESPUES (HEAD) - 35 tipos x 3 vistas - camara pecho ~3m, recorte+15%, sin HUD" : "ENEMIGOS ANTES (ee3469e) - 35 tipos - 3/4 - camara identica") + ")");
+  await evalJs("__aud3.beginSheet(" + W + "," + H + "," + JSON.stringify(tag === "after" ? "ENEMIGOS DESPUES (HEAD d57c8fa) - 35 tipos x 3 vistas - camara pecho >=3m, recorte+15%, sin HUD" : "ENEMIGOS ANTES (ee3469e) - 35 tipos - 3/4 - camara identica") + ")");
   const rows = [];
   for (let i = 0; i < KINDS.length; i++) {
     const kind = KINDS[i];
@@ -506,13 +575,27 @@ async function modelsSheet(tag, views) {
     const y = 52 + i * rowH;
     const label = KIND_LABEL[kind] || kind;
     let meta;
-    try { meta = await evalJs("__aud3.modelRow(" + JSON.stringify(kind) + "," + JSON.stringify(eNum) + "," + JSON.stringify(label) + "," + JSON.stringify(views) + "," + y + "," + cw + "," + ch + "," + x0 + "," + gap + ")"); }
-    catch (e) { meta = { ok: false, notes: ["driver: " + String(e.message).slice(0, 160)] }; }
-    if (meta.ok) await evalJs("__aud3.drawBar(" + x0 + "," + y + "," + (W - 2 * x0) + ",24," + JSON.stringify(eNum + " · " + label + " · " + kind + " · vida real " + meta.maxHp) + ")");
-    else await evalJs("__aud3.drawBar(" + x0 + "," + y + "," + (W - 2 * x0) + ",24," + JSON.stringify(eNum + " · " + label + " · " + kind + " · FALLO: " + (meta.notes || []).join(" ")) + ")");
-    rows.push(meta);
-    const vs = Object.entries(meta.views || {}).map(([v, m]) => v + (m.ok ? " lum=" + m.lum + " occ=" + m.occ + (m.pass ? "" : " !QA") : ":FAIL"));
-    log("  " + eNum + " " + kind + " " + (meta.ok ? "hp=" + meta.maxHp + " " + vs.join(" | ") : "FAIL " + JSON.stringify(meta.notes || [])));
+    try { meta = await evalJs("__aud3.beginRow(" + JSON.stringify(kind) + ")"); }
+    catch (e) { meta = { ok: false, notes: ["beginRow: " + String(e.message).slice(0, 160)] }; }
+    if (meta.ok) {
+      meta.views = {};
+      for (let vi = 0; vi < views.length; vi++) {
+        const view = views[vi];
+        let vm = { ok: false, notes: ["sin disparo"] };
+        try {
+          vm = await evalJs("__aud3.shootView(" + JSON.stringify(view) + "," + (x0 + vi * (cw + gap)) + "," + (y + 30) + "," + cw + "," + ch + "," +
+            JSON.stringify(eNum + " " + label + " hp " + Math.round(meta.maxHp) + " - " + VIEW_ES[view]) + ")");
+        } catch (e) { vm = { ok: false, notes: ["shootView: " + String(e.message).slice(0, 160)] }; }
+        meta.views[view] = vm;
+      }
+    }
+    const barTxt = meta.ok
+      ? eNum + " · " + label + " · " + kind + " · vida real " + Math.round(meta.maxHp) + (meta.glb ? " · GLB" : " · procedural")
+      : eNum + " · " + label + " · " + kind + " · FALLO " + (meta.notes || []).join(" ").slice(0, 90);
+    try { await evalJs("__aud3.drawBar(" + x0 + "," + y + "," + (W - 2 * x0) + ",24," + JSON.stringify(barTxt) + ")"); } catch {}
+    rows.push({ eNum, kind, label, y, ...meta });
+    const vs = Object.entries(meta.views || {}).map(([v, m]) => v + (m.ok ? " lum=" + m.lum + " occ=" + m.occ + " bg=" + JSON.stringify(m.bg) + " dbg=" + JSON.stringify(m.dbg) + (m.pass ? "" : " !QA") : ":FAIL " + JSON.stringify(m.notes || [])));
+    log("  " + eNum + " " + kind + " " + (meta.ok ? "hp=" + Math.round(meta.maxHp) + " " + vs.join(" | ") : "FAIL " + JSON.stringify(meta.notes || [])));
     MAN[tag === "after" ? "after" : "before"] = { file: path.basename(file), W, H, rows };
     saveMan();
   }
@@ -520,36 +603,39 @@ async function modelsSheet(tag, views) {
   log("  sheet " + JSON.stringify(info));
   await pullPng(file);
   const fails = rows.filter((r) => !r.ok).length;
-  const qaBad = rows.flatMap((r) => Object.values(r.views || {})).filter((v) => v.ok && !v.pass);
-  log("  filas=" + rows.length + " fail=" + fails + " celdas QA-fuera=" + qaBad.length + "/" + rows.flatMap((r) => Object.values(r.views || {})).filter((v) => v.ok).length);
+  const cells = rows.flatMap((r) => Object.values(r.views || {}));
+  const qaBad = cells.filter((v) => v.ok && !v.pass);
+  log("  filas=" + rows.length + " fail=" + fails + " celdas=" + cells.filter((v) => v.ok).length + " QA-fuera=" + qaBad.length + (qaBad.length ? " -> " + qaBad.map((v) => v.lum + "/" + v.occ).join(",") : ""));
 }
 async function seqSection(kindList, mode) {
-  const tagA = mode === "alerta" ? "alerta" : "carrera";
-  const cw = 456, ch = 356, gap = 8, x0 = 12, labelH = 30;
-  const rowsN = kindList.length;
+  const side = SEC === "beforeseq" ? "before" : "after";
+  const cw = 456, ch = 356, gap = 8, x0 = 12, labelH = 28;
   const W = x0 + 4 * (cw + gap) + 4;
-  const H = 52 + rowsN * (labelH + 2 * ch + 12 + gap) + 14;
-  const file = path.join(OUT, "G_s_" + tagA + "_" + (SEC === "beforeseq" ? "before" : "after") + ".png");
-  await evalJs("__aud3.beginSheet(" + W + "," + H + "," + JSON.stringify((SEC === "beforeseq" ? "ANTES (ee3469e) " : "DESPUES (HEAD) ") + tagA + " - 8 fotogramas x 100 ms") + ")");
+  const H = 52 + kindList.length * (labelH + 2 * (ch + gap)) + 14;
+  const file = path.join(OUT, "G_s_" + mode + "_" + side + ".png");
+  await evalJs("__aud3.beginSheet(" + W + "," + H + "," + JSON.stringify((side === "before" ? "ANTES (ee3469e) · " : "DESPUES (HEAD) · ") + mode + " · 8 fotogramas x 100 ms de sim, recorte al enemigo") + ")");
   const rec = { file: path.basename(file), W, H, seqs: [] };
-  for (let r = 0; r < rowsN; r++) {
+  for (let r = 0; r < kindList.length; r++) {
     const kind = kindList[r];
     const eNum = "E" + String(ALL_KINDS.indexOf(kind) + 1).padStart(2, "0");
-    const su = await evalJs("__aud3.setup" + (mode === "alerta" ? "Alerta" : "Carrera") + "(" + JSON.stringify(kind) + ")");
-    if (!su.ok) { log("  " + tagA + " " + kind + " SETUP FAIL " + JSON.stringify(su.notes || [])); rec.seqs.push({ kind, eNum, setup: su, frames: [] }); continue; }
-    const yLab = 52 + r * (labelH + 2 * ch + 12 + gap);
-    await evalJs("__aud3.drawBar(" + x0 + "," + yLab + "," + (W - 24) + ",24," + JSON.stringify(eNum + " · " + KIND_LABEL[kind] + " · " + kind + (mode === "carrera" ? " (vel persecucion " + su.chaseSpeed + " m/s)" : " (alerta al asomar el jugador en f3)")) + ")");
+    let su;
+    try { su = await evalJs("__aud3.setup" + (mode === "alerta" ? "Alerta" : "Carrera") + "(" + JSON.stringify(kind) + ")"); }
+    catch (e) { su = { ok: false, notes: [String(e.message).slice(0, 160)] }; }
+    if (!su.ok) { log("  " + mode + " " + kind + " SETUP FAIL " + JSON.stringify(su.notes || [])); rec.seqs.push({ kind, eNum, setup: su, frames: [] }); continue; }
+    const yLab = 52 + r * (labelH + 2 * (ch + gap));
     const frames = [];
     for (let f = 0; f < 8; f++) {
       const col = f % 4, row = Math.floor(f / 4);
-      const x = x0 + col * (cw + gap), y = yLab + labelH + 6 + row * (ch + gap);
-      const cap = mode === "alerta" ? "f" + f + " · " + (f * 100) + " ms" : "f" + f + " · " + (f * 100) + " ms";
-      const fm = await evalJs("__aud3." + (mode === "alerta" ? "alerta" : "carrera") + "Frame(" + f + "," + x + "," + y + "," + cw + "," + ch + "," + JSON.stringify(cap) + ")");
+      const x = x0 + col * (cw + gap), y = yLab + labelH + 4 + row * (ch + gap);
+      let fm;
+      try { fm = await evalJs("__aud3." + mode + "Frame(" + f + "," + x + "," + y + "," + cw + "," + ch + ")"); }
+      catch (e) { fm = { ok: false, notes: [String(e.message).slice(0, 160)] }; }
       frames.push(fm);
-      log("  " + tagA + " " + kind + " f" + f + " " + JSON.stringify(mode === "alerta" ? { alertT: fm.alertT, sees: fm.sees, rotY: fm.rotY } : { v: fm.speedNow, x: fm.posX }));
+      log("  " + mode + " " + kind + " f" + f + " " + JSON.stringify(mode === "alerta" ? { alertT: fm.alertT, sees: fm.sees, rotY: fm.rotY, lum: fm.lum, occ: fm.occ } : { v: fm.speedNow, x: fm.posX, lum: fm.lum, occ: fm.occ }));
     }
+    await evalJs("__aud3.drawBar(" + x0 + "," + yLab + "," + (W - 24) + ",24," + JSON.stringify(eNum + " · " + KIND_LABEL[kind] + " · " + kind + (mode === "carrera" ? " · vel persecucion " + su.chaseSpeed + " m/s" : " · vida real " + Math.round(su.maxHp) + " · el jugador asoma en f3")) + ")");
     rec.seqs.push({ kind, eNum, setup: su, frames });
-    (MAN["seq" + (SEC === "beforeseq" ? "Before" : "After")] ||= {})[tagA] = rec;
+    (MAN["seq" + (side === "before" ? "Before" : "After")] ||= {})[mode] = rec;
     saveMan();
   }
   const info = await evalJs("__aud3.finishSheet()");
@@ -576,10 +662,24 @@ async function main() {
   if (!(await waitGame())) { log("__game no aparecio"); process.exit(1); }
   await evalJs(PAGE);
   await evalJs("__aud3.boot()");
+  if (A.probe) {
+    await send("Page.enable");
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    const b = await evalJs("__aud3.beginRow('basic')");
+    log("beginRow " + JSON.stringify(b));
+    const dg = await evalJs("__aud3.diag('threequarter')");
+    log("DIAG " + JSON.stringify(dg, null, 1));
+    // intente un shoot manual y reporte dbg (requiere beginSheet para crear la hoja)
+    await evalJs("__aud3.beginSheet(400,420,'probe')");
+    const sh = await evalJs("__aud3.shootView('threequarter',10,10,360,360,'probe')");
+    log("shootView " + JSON.stringify(sh));
+    killChrome();
+    process.exit(0);
+  }
 
   let didBefore = false;
   try {
-    if (SEC === "after") { await modelsSheet("after", SMOKE ? ["threequarter"] : VIEWS); }
+    if (SEC === "after") { await modelsSheet("after", SMOKE ? ["threequarter"] : ["front", "threequarter", "profile"]); }
     else if (SEC === "afterseq") {
       await seqSection(ALERT_KINDS, "alerta");
       await seqSection(RUN_KINDS, "carrera");
