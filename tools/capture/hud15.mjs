@@ -5,6 +5,7 @@
 // Uso (mira): node tools/capture/hud15.mjs xh [puerto] [ancho] [alto]  ← recorre tipos reales de arma
 // Uso (granadas): node tools/capture/hud15.mjs nade <3|0> [puerto] [ancho] [alto]  ← cuenta real de la bolsa
 // Uso (fotogramas): node tools/capture/hud15.mjs full [puerto] [ancho] [alto]  ← pantalla completa + contraste hp
+// Uso (escudo): node tools/capture/hud15.mjs shield <full|half|cero|noarm> [puerto] [ancho] [alto]  ← armadura real + barra #pshield (16-12)
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 import { writeFileSync } from "node:fs";
@@ -19,12 +20,14 @@ const HP_VARIANT = HPM ? process.argv[3] : "v1";
 const HP_STATE = HPM ? (process.argv[4] ?? "normal") : "normal";
 const NADE = TAG === "nade";
 const NADE_N = NADE ? (process.argv[3] ?? "3") : "3";
+const SH = TAG === "shield"; // escudo de armadura (16-12)
+const SH_STATE = SH ? (process.argv[3] ?? "full") : "full";
 const FULL = TAG === "full";
 /* Glifos reales de los módulos (se leen del fuente: si falta uno en el navegador, la captura lo dice). */
 const SP_GLYPH_CHARS = SP ? [...new Set([...(((await readFile("src/game/supers.ts", "utf8")).match(/export const SUPER_GLYPH[^=]+=\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/:\s*"([^"]+)"/g)).map((m) => m[1])])] : [];
-const PORT = SP || HPM ? +(process.argv[5] || 5312) : NADE ? +(process.argv[4] || 5312) : +(process.argv[3] || 5312);
-const W = SP || HPM ? +(process.argv[6] || 1280) : NADE ? +(process.argv[5] || 1280) : +(process.argv[4] || 1280);
-const H = SP || HPM ? +(process.argv[7] || 720) : NADE ? +(process.argv[6] || 720) : +(process.argv[5] || 720);
+const PORT = SP || HPM ? +(process.argv[5] || 5312) : NADE || SH ? +(process.argv[4] || 5312) : +(process.argv[3] || 5312);
+const W = SP || HPM ? +(process.argv[6] || 1280) : NADE || SH ? +(process.argv[5] || 1280) : +(process.argv[4] || 1280);
+const H = SP || HPM ? +(process.argv[7] || 720) : NADE || SH ? +(process.argv[6] || 720) : +(process.argv[5] || 720);
 const OUT = "docs/capturas/hud";
 await mkdir(OUT, { recursive: true });
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -62,6 +65,22 @@ await p.evaluate(() => {
 });
 // Fija la vida para ver el llenado; congela la regeneración para que la captura sea estable.
 await p.evaluate((tag) => { const g = window.__game; g.php.noRegen = true; g.php.value = tag === "low" ? 20 : tag === "mid" ? 45 : 74; if (tag === "baja" && g.gun.item) g.gun.item.ammo = Math.max(1, Math.round((g.gun.item.spec.stats.cargador || 30) * 0.12)); const d = (g.dummies || []).find((x) => x.alive); if (d) { d.group.visible = true; d.group.position.set(g.player.pos.x + 10, 0, g.player.pos.z - 14); } }, TAG);
+/* --- MODO ESCUDO (16-12): armadura real puesta y estado de la barra #pshield; congelado para que la captura no se autorellene --- */
+if (SH) {
+  await p.evaluate(async ([st]) => {
+    const g = window.__game;
+    g.inv.armors = []; g.inv.worn = { head: null, torso: null, legs: null };
+    if (st !== "noarm") { // piezas reales por la vía de siempre (makeArmor + worn por uid)
+      const mod = await import("/src/game/armor.ts");
+      for (const [seed, sl] of [[4242, "head"], [4243, "torso"], [4244, "legs"]]) { const a = mod.makeArmor(seed, sl, "epica", "standard"); g.inv.armors.push(a); g.inv.worn[sl] = a.uid; }
+    }
+    g.applyPerks(); // tope y regen salen de ArmorTotals real
+    g.pshield.freeze = true;
+    if (st === "half") g.pshield.value = Math.round(g.pshield.cap / 2); else if (st === "cero") g.pshield.value = 0;
+    g.inv.changed?.();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }, [SH_STATE]);
+}
 // Espera a que el icono del arma tenga imagen (miniatura) o SVG; con o sin, seguimos.
 await p.waitForFunction(() => { const el = document.getElementById("wicon"); return el && (el.querySelector("img")?.src.startsWith("data:") || el.querySelector("svg")); }, null, { timeout: 20000 }).catch(() => undefined);
 await p.waitForTimeout(1400);
@@ -85,8 +104,22 @@ const spPre = SP ? await p.evaluate(async ([variant, charge]) => {
   return { variantClass: el.className, keptClass: before, hasSuper: g.inv.hasSuper(g.inv.superId), charge: g.meter.charge, ready: g.meter.ready, casting: g.sfx.casting, activeLeft: g.sfx.activeLeft, activeTotal: g.sfx.activeTotal };
 }, [SP_VARIANT, SP_CHARGE]) : null;
 if (SP && SP_CHARGE === "use") await p.waitForTimeout(700); // que el anillo se vea ya en consumo, no al 100 %
-const shots = SP || HPM || TAG === "xh" || NADE || FULL ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
+const shots = SP || HPM || TAG === "xh" || NADE || FULL || SH ? [] : [["#phealth", "vida"], ["#weaponhud", "arma"], ["#radarhud", "radar"], ["#eqdock", "equipo"]];
 for (const [sel, name] of shots) await p.locator(sel).screenshot({ path: `${OUT}/${name}_${TAG}_${W}.png` }).catch(() => undefined);
+if (SH) {
+  await p.waitForTimeout(500); // barras asentadas
+  await p.screenshot({ path: `${OUT}/escudo_${SH_STATE}_${W}x${H}.png` });
+  const shDom = await p.evaluate(([st]) => {
+    const g = window.__game, el = document.getElementById("pshield"), i = el.querySelector("i");
+    const r = (x) => { const q = x.getBoundingClientRect(); return { x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.width), h: Math.round(q.height) }; };
+    return { game: g.state, shield: st, cap: g.pshield.cap, value: Math.round(g.pshield.value * 10) / 10, hidden: el.hidden, track: r(el), fill: r(i), styleWidth: i.style.width || "0",
+      cells: getComputedStyle(el, "::after").backgroundImage.includes("repeating-linear-gradient"), fillBg: getComputedStyle(i).backgroundImage.slice(0, 70), fillColor: getComputedStyle(i).backgroundColor,
+      worn: { ...g.inv.worn }, armors: g.inv.armors.map((a) => ({ slot: a.slot, shieldMax: a.shieldMax, epic: a.epic ?? null })), hp: { value: g.php.value, max: g.php.max } };
+  }, [SH_STATE]);
+  await mkdir(`${OUT}/medidas`, { recursive: true });
+  writeFileSync(`${OUT}/medidas/escudo_${SH_STATE}_${W}x${H}.dom.json`, JSON.stringify({ size: [W, H], dom: shDom, errs: errs.slice(0, 6) }, null, 1));
+  console.log(JSON.stringify({ shield: SH_STATE, cap: shDom.cap, value: shDom.value, hidden: shDom.hidden, fill: shDom.fill, errs: errs.slice(0, 4) }));
+}
 if (SP) {
   const band = Math.round(H * 0.4);
   await p.screenshot({ path: `${OUT}/super_${SP_VARIANT}_${SP_CHARGE}_${W}.png`, clip: { x: 0, y: H - band, width: W, height: band } });
@@ -96,11 +129,16 @@ if (SP) {
 /* --- MODO VIDA: variante de barra y estado reales; con trauma se captura la traza a mitad de retardo --- */
 if (HPM) {
   const HPVAL = { normal: 74, media: 45, baja: 20 };
-  await p.evaluate(([v, start]) => {
+  await p.evaluate(async ([v, start]) => {
     const el = document.getElementById("phealth"), g = window.__game;
     if (v === "v2") { el.classList.remove("hp-v1"); el.classList.add("hp-v2"); }
     g.php.noRegen = true; g.php.value = start;
-    try { g.php.shield = 40; g.php.shieldMax = 100; } catch { } /* escudo real: demuestra que sus celdas siguen */
+    try { // escudo real (16-12): pieza épica puesta por la vía de siempre; demuestra que sus celdas siguen
+      const mod = await import("/src/game/armor.ts");
+      const a = mod.makeArmor(4242, "torso", "epica", "standard");
+      g.inv.armors.push(a); g.inv.worn.torso = a.uid; g.applyPerks();
+      g.pshield.freeze = true; g.pshield.value = Math.round(g.pshield.cap * 0.4);
+    } catch { }
   }, [HP_VARIANT, HP_STATE === "trauma" ? 74 : HPVAL[HP_STATE] ?? 74]);
   await p.waitForTimeout(1200); // relleno y traza asentados
   if (HP_STATE === "trauma") { await p.evaluate(() => { window.__game.php.value = 18; }); await p.waitForTimeout(380); } // la traza aún abierta (retardo 0,15 s + 0,55 s)
