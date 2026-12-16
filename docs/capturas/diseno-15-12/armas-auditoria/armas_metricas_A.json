@@ -26401,11 +26401,2900 @@
     "piezas fuera del encuadre",
     "geometría tras la cámara"
    ]
+  },
+  "lmg_rara": {
+   "clave": "lmg_rara",
+   "tipo": "lmg",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "rara",
+   "semilla": 1,
+   "nombre": "Thunderhide 556 Mk II",
+   "from": "pl-belt-modern-1kqbhmz",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     1.2745,
+     0.314,
+     0.0831
+    ],
+    "tamano": [
+     1.2745,
+     0.314,
+     0.0831
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0.0084
+    ],
+    "proporcion": 15.34,
+    "mallas": 27,
+    "triangulos": 4904,
+    "distanciaViewmodel": 0.806,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "pl-receiver",
+      "pack": "proc",
+      "min": [
+       -0.4381434258103146,
+       0.013067580782342613,
+       -0.032000001519918476
+      ],
+      "max": [
+       0.025856560890399068,
+       0.11606758090155192,
+       0.03200000151991842
+      ],
+      "mallas": 6,
+      "triangulos": 1392
+     },
+     {
+      "rol": "charging",
+      "id": "pl-charging",
+      "pack": "proc",
+      "min": [
+       -0.10094343977717299,
+       0.05906758110458023,
+       0.029999999329447725
+      ],
+      "max": [
+       -0.0889434154584779,
+       0.07106758097605771,
+       0.050000000745058046
+      ],
+      "mallas": 1,
+      "triangulos": 44
+     },
+     {
+      "rol": "grip",
+      "id": "pl-grip",
+      "pack": "proc",
+      "min": [
+       -0.3256954456494339,
+       -0.07939037678344184,
+       -0.019530000165104897
+      ],
+      "max": [
+       -0.2619322623565568,
+       0.029991891257930458,
+       0.019530000165104842
+      ],
+      "mallas": 2,
+      "triangulos": 556
+     },
+     {
+      "rol": "trigger",
+      "id": "pl-trigger",
+      "pack": "proc",
+      "min": [
+       -0.28005498009470836,
+       -0.006883636094164191,
+       -0.008999999612569838
+      ],
+      "max": [
+       -0.21423187213686842,
+       0.021606341027188957,
+       0.008999999612569783
+      ],
+      "mallas": 2,
+      "triangulos": 108
+     },
+     {
+      "rol": "stock",
+      "id": "pl-stock",
+      "pack": "proc",
+      "min": [
+       -0.6372328343346491,
+       -0.06734515209808967,
+       -0.02652000077068809
+      ],
+      "max": [
+       -0.43834051516633565,
+       0.10802923517720767,
+       0.026520000770688036
+      ],
+      "mallas": 3,
+      "triangulos": 936
+     },
+     {
+      "rol": "barrel",
+      "id": "pl-barrel",
+      "pack": "proc",
+      "min": [
+       -0.0041434209897883165,
+       0.044615672924090084,
+       -0.017675001174211537
+      ],
+      "max": [
+       0.5058565694734686,
+       0.08469258064823217,
+       0.017675001174211474
+      ],
+      "mallas": 3,
+      "triangulos": 148
+     },
+     {
+      "rol": "muzzle",
+      "id": "pl-muzzle",
+      "pack": "proc",
+      "min": [
+       0.5058565738693105,
+       0.036565883107948956,
+       -0.021874999627471
+      ],
+      "max": [
+       0.5558565746143685,
+       0.0855692792912013,
+       0.02559375017881391
+      ],
+      "mallas": 2,
+      "triangulos": 100
+     },
+     {
+      "rol": "front",
+      "id": "pl-front",
+      "pack": "proc",
+      "min": [
+       -0.3583285893752946,
+       0.04606758153485125,
+       -0.028400000184774437
+      ],
+      "max": [
+       0.2016565863535033,
+       0.15701222422020503,
+       0.028400000184774378
+      ],
+      "mallas": 3,
+      "triangulos": 904
+     },
+     {
+      "rol": "magazine",
+      "id": "pl-magazine",
+      "pack": "proc",
+      "min": [
+       -0.21328631895331282,
+       -0.1570122241745704,
+       -0.016499999910593064
+      ],
+      "max": [
+       -0.15585791426447768,
+       0.024888999782968227,
+       0.01649999991059301
+      ],
+      "mallas": 2,
+      "triangulos": 324
+     },
+     {
+      "rol": "muzzle",
+      "id": "acc:brake",
+      "pack": "acc",
+      "min": [
+       0.5538565738678135,
+       0.04723458087490885,
+       -0.013833000324666476
+      ],
+      "max": [
+       0.6372328328535192,
+       0.07490058152424185,
+       0.013833000324666531
+      ],
+      "mallas": 2,
+      "triangulos": 296
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.24114342885760207,
+       0.07429258061991996,
+       -0.03310000151395801
+      ],
+      "max": [
+       -0.18414341765192885,
+       0.08369258048431939,
+       0.033100001513957956
+      ],
+      "mallas": 1,
+      "triangulos": 96
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:pl-receiver ↔ muzzle:pl-muzzle",
+      "dims": [
+       -0.48,
+       0.049,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98
+     },
+     {
+      "piezas": "stock:pl-stock ↔ muzzle:pl-muzzle",
+      "dims": [
+       -0.944,
+       0.049,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.064
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.7
+     },
+     {
+      "piezas": "grip:pl-grip ↔ magazine:pl-magazine",
+      "dims": [
+       -0.049,
+       0.104,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 95.3
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ front:pl-front",
+      "dims": [
+       -0.304,
+       0.04,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 94.9
+     },
+     {
+      "piezas": "grip:pl-grip ↔ stock:pl-stock",
+      "dims": [
+       -0.113,
+       0.097,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 89
+     },
+     {
+      "piezas": "front:pl-front ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 86.1
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ front:pl-front",
+      "dims": [
+       0.384,
+       0.07,
+       0.057
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 82.8
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ muzzle:pl-muzzle",
+      "dims": [
+       0,
+       0.04,
+       0.035
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 80.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ grip:pl-grip",
+      "dims": [
+       0.064,
+       0.017,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "grip:pl-grip ↔ front:pl-front",
+      "dims": [
+       0.064,
+       -0.016,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ muzzle:acc:brake",
+      "dims": [
+       0.002,
+       0.028,
+       0.028
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 55.3
+     },
+     {
+      "piezas": "stock:pl-stock ↔ magazine:pl-magazine",
+      "dims": [
+       -0.225,
+       0.092,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 50.7
+     },
+     {
+      "piezas": "magazine:pl-magazine ↔ charging:sim-mark",
+      "dims": [
+       0.029,
+       -0.049,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 49.8
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ stock:pl-stock",
+      "dims": [
+       0,
+       0.095,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47.7
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ front:pl-front",
+      "dims": [
+       0.206,
+       0.039,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 40.4
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ muzzle:acc:brake",
+      "dims": [
+       -0.528,
+       0.028,
+       0.028
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 33.2
+     },
+     {
+      "piezas": "stock:pl-stock ↔ muzzle:acc:brake",
+      "dims": [
+       -0.992,
+       0.028,
+       0.028
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 33.2
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ muzzle:acc:brake",
+      "dims": [
+       -0.048,
+       0.028,
+       0.028
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 33.2
+     },
+     {
+      "piezas": "front:pl-front ↔ muzzle:acc:brake",
+      "dims": [
+       -0.352,
+       0.028,
+       0.028
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 33.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ magazine:pl-magazine",
+      "dims": [
+       0.057,
+       0.012,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "front:pl-front ↔ magazine:pl-magazine",
+      "dims": [
+       0.057,
+       -0.021,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "stock:pl-stock ↔ front:pl-front",
+      "dims": [
+       -0.08,
+       0.062,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.2
+     },
+     {
+      "piezas": "stock:pl-stock ↔ barrel:pl-barrel",
+      "dims": [
+       -0.434,
+       0.04,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 20.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ barrel:pl-barrel",
+      "dims": [
+       0.03,
+       0.04,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 8.6
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.294,
+       -0.008,
+       0
+      ],
+      "piezaMasCercana": "grip:pl-grip",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:pl-grip"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.004,
+       0.025,
+       0
+      ],
+      "piezaMasCercana": "receiver:pl-receiver",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:pl-receiver"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       -0.185,
+       -0.121,
+       0
+      ],
+      "piezaMasCercana": "magazine:pl-magazine",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:pl-magazine"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.11,
+       0
+      ],
+      "piezaMasCercana": "receiver:pl-receiver",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:pl-receiver",
+       "front:pl-front"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.639,
+       0.061,
+       0
+      ],
+      "piezaMasCercana": "muzzle:acc:brake",
+      "distancia": 0.002,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.108,
+       0.168,
+       0
+      ],
+      "piezaMasCercana": "front:pl-front",
+      "distancia": 0.011,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.377,
+        -0.082,
+        -0.062
+       ],
+       "max": [
+        -0.181,
+        0.078,
+        0.104
+       ]
+      },
+      "tamano": [
+       0.196,
+       0.16,
+       0.166
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.004,
+        -0.039,
+        -0.103
+       ],
+       "max": [
+        0.166,
+        0.115,
+        0.071
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.174
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      1,
+      0.1,
+      -0.01
+     ],
+     "arriba": [
+      0.09,
+      -0.84,
+      0.53
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.553,
+     "y0": 0.562,
+     "x1": 1.146,
+     "y1": 1.943
+    },
+    "altoPantallaPct": 138.1,
+    "anchoPantallaPct": 59.3,
+    "canionPctAncho": 0.123,
+    "miraDesvioPx": [
+     249,
+     53
+    ],
+    "bocaEnPantalla": [
+     0.557,
+     0.578
+    ],
+    "GripEnPantalla": [
+     0.68,
+     0.861
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.0000000000023404,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.174,
+      1.443,
+      3.771
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.507,
+     "zCamCentro": 0.801,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": -0.803,
+     "y0": 0.534,
+     "x1": 1.804,
+     "y1": 11.923
+    },
+    "altoPantallaPct": 1138.9,
+    "anchoPantallaPct": 260.7,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     1
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.588
+    ],
+    "GripEnPantalla": [
+     0.5,
+     2.131
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "receiver:pl-receiver (tras la cámara)",
+     "stock:pl-stock (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.482,
+      3.354
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.09,
+     "zCamCentro": 0.384,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      -0.06375397789838731,
+      0.43743134306410575,
+      0.3782459235869085,
+      0,
+      0.4836326590665285,
+      0.24895871426361205,
+      -0.20639703965729983,
+      0,
+      -0.31704196834050186,
+      0.2918117663840694,
+      -0.3909104905389959,
+      0,
+      0.04358291905730638,
+      -0.08040879175186959,
+      -0.8031421023081292,
+      1
+     ],
+     "rho": 1.6,
+     "k": 0.582,
+     "d": 0.806,
+     "tx": 0.04090391460496508,
+     "ty": -0.07794298275637698,
+     "f": 0.68,
+     "Rmat": [
+      -0.10958227543377343,
+      0.7518702910650663,
+      0.6501405927370549,
+      0,
+      0.8312825176033003,
+      0.4279178068159937,
+      -0.35476150656026445,
+      0,
+      -0.5449413737622382,
+      0.501574935601374,
+      -0.6719088354372208,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.22299325560698574,
+      0.5671452018332183,
+      0.49791063822035714
+     ],
+     "alto": 0.677,
+     "ancho": 0.166,
+     "valido": true,
+     "depthMin": 0.518
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\lmg_rara_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.4159,
+      "x1": 0.5834,
+      "y0": 0.1585,
+      "y1": 0.8398
+     },
+     "alto": 0.681,
+     "ancho": 0.168,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 89.2,
+      "brilloArma": 83,
+      "desvioArma": 28.3,
+      "ocupaSujeto": 0.995,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 4920,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 83,
+      "brilloOk": true,
+      "desvioArma": 28.3,
+      "sdOk": true,
+      "ocupaLin": 0.681,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\lmg_rara_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.553,
+      "y0": 0.562,
+      "x1": 1.146,
+      "y1": 1.943
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 69.5,
+      "brilloArma": 102.6,
+      "desvioArma": 55.8,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 349817,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 69.5,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
+  },
+  "lmg_epica": {
+   "clave": "lmg_epica",
+   "tipo": "lmg",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "epica",
+   "semilla": 1,
+   "nombre": "J35-AF Mk III",
+   "from": "pl-belt-modern-1kqbhmz",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     1.2566,
+     0.314,
+     0.0831
+    ],
+    "tamano": [
+     1.2566,
+     0.314,
+     0.0831
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0.0084
+    ],
+    "proporcion": 15.12,
+    "mallas": 27,
+    "triangulos": 4884,
+    "distanciaViewmodel": 0.798,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "pl-receiver",
+      "pack": "proc",
+      "min": [
+       -0.429210254545737,
+       0.013067580782342388,
+       -0.03200000151991849
+      ],
+      "max": [
+       0.034789732154976605,
+       0.11606758090155167,
+       0.03200000151991838
+      ],
+      "mallas": 6,
+      "triangulos": 1392
+     },
+     {
+      "rol": "charging",
+      "id": "pl-charging",
+      "pack": "proc",
+      "min": [
+       -0.09201026851259542,
+       0.05906758110457999,
+       0.02999999932944769
+      ],
+      "max": [
+       -0.08001024419390035,
+       0.07106758097605748,
+       0.050000000745058
+      ],
+      "mallas": 1,
+      "triangulos": 44
+     },
+     {
+      "rol": "grip",
+      "id": "pl-grip",
+      "pack": "proc",
+      "min": [
+       -0.3167622743848564,
+       -0.07939037678344205,
+       -0.01953000016510489
+      ],
+      "max": [
+       -0.25299909109197927,
+       0.02999189125793023,
+       0.019530000165104835
+      ],
+      "mallas": 2,
+      "triangulos": 556
+     },
+     {
+      "rol": "trigger",
+      "id": "pl-trigger",
+      "pack": "proc",
+      "min": [
+       -0.2711218088301308,
+       -0.006883636094164411,
+       -0.008999999612569861
+      ],
+      "max": [
+       -0.20529870087229085,
+       0.02160634102718873,
+       0.008999999612569753
+      ],
+      "mallas": 2,
+      "triangulos": 108
+     },
+     {
+      "rol": "stock",
+      "id": "pl-stock",
+      "pack": "proc",
+      "min": [
+       -0.6282996630700715,
+       -0.06734515209808987,
+       -0.026520000770688053
+      ],
+      "max": [
+       -0.42940734390175805,
+       0.10802923517720742,
+       0.026520000770688053
+      ],
+      "mallas": 3,
+      "triangulos": 936
+     },
+     {
+      "rol": "barrel",
+      "id": "pl-barrel",
+      "pack": "proc",
+      "min": [
+       0.004789750274788673,
+       0.044615672924089855,
+       -0.01767500117421155
+      ],
+      "max": [
+       0.5147897407380455,
+       0.08469258064823193,
+       0.017675001174211447
+      ],
+      "mallas": 3,
+      "triangulos": 148
+     },
+     {
+      "rol": "muzzle",
+      "id": "pl-muzzle",
+      "pack": "proc",
+      "min": [
+       0.5147897451338874,
+       0.03656588310794873,
+       -0.021874999627471022
+      ],
+      "max": [
+       0.5647897458789455,
+       0.08556927929120106,
+       0.025593750178813882
+      ],
+      "mallas": 2,
+      "triangulos": 100
+     },
+     {
+      "rol": "front",
+      "id": "pl-front",
+      "pack": "proc",
+      "min": [
+       -0.34939541811071706,
+       0.04606758153485102,
+       -0.028400000184774447
+      ],
+      "max": [
+       0.21058975761808085,
+       0.15701222422020478,
+       0.028400000184774343
+      ],
+      "mallas": 3,
+      "triangulos": 904
+     },
+     {
+      "rol": "magazine",
+      "id": "pl-magazine",
+      "pack": "proc",
+      "min": [
+       -0.20435314768873525,
+       -0.15701222417457059,
+       -0.016499999910593085
+      ],
+      "max": [
+       -0.1469247429999001,
+       0.024888999782967998,
+       0.016499999910592977
+      ],
+      "mallas": 2,
+      "triangulos": 324
+     },
+     {
+      "rol": "muzzle",
+      "id": "acc:flashhider",
+      "pack": "acc",
+      "min": [
+       0.5627897456906223,
+       0.04981758075254006,
+       -0.011250000447034862
+      ],
+      "max": [
+       0.6282996608582847,
+       0.07240758093493027,
+       0.011250000447034806
+      ],
+      "mallas": 2,
+      "triangulos": 252
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.2322102575930245,
+       0.07429258061991972,
+       -0.033100001513958026
+      ],
+      "max": [
+       -0.17521024638735128,
+       0.08369258048431916,
+       0.033100001513957915
+      ],
+      "mallas": 1,
+      "triangulos": 120
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:pl-receiver ↔ muzzle:pl-muzzle",
+      "dims": [
+       -0.48,
+       0.049,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98
+     },
+     {
+      "piezas": "stock:pl-stock ↔ muzzle:pl-muzzle",
+      "dims": [
+       -0.944,
+       0.049,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.064
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.7
+     },
+     {
+      "piezas": "grip:pl-grip ↔ magazine:pl-magazine",
+      "dims": [
+       -0.049,
+       0.104,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 95.3
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ front:pl-front",
+      "dims": [
+       -0.304,
+       0.04,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 94.9
+     },
+     {
+      "piezas": "grip:pl-grip ↔ stock:pl-stock",
+      "dims": [
+       -0.113,
+       0.097,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 89
+     },
+     {
+      "piezas": "front:pl-front ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 86.1
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ front:pl-front",
+      "dims": [
+       0.384,
+       0.07,
+       0.057
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 82.8
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ muzzle:pl-muzzle",
+      "dims": [
+       0,
+       0.04,
+       0.035
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 80.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ grip:pl-grip",
+      "dims": [
+       0.064,
+       0.017,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "grip:pl-grip ↔ front:pl-front",
+      "dims": [
+       0.064,
+       -0.016,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "stock:pl-stock ↔ magazine:pl-magazine",
+      "dims": [
+       -0.225,
+       0.092,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 50.7
+     },
+     {
+      "piezas": "magazine:pl-magazine ↔ charging:sim-mark",
+      "dims": [
+       0.029,
+       -0.049,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 49.8
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ stock:pl-stock",
+      "dims": [
+       0,
+       0.095,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47.7
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ muzzle:acc:flashhider",
+      "dims": [
+       0.002,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 45.2
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ front:pl-front",
+      "dims": [
+       0.206,
+       0.039,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 40.4
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.528,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "stock:pl-stock ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.992,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.048,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "front:pl-front ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.352,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ magazine:pl-magazine",
+      "dims": [
+       0.057,
+       0.012,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "front:pl-front ↔ magazine:pl-magazine",
+      "dims": [
+       0.057,
+       -0.021,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "stock:pl-stock ↔ front:pl-front",
+      "dims": [
+       -0.08,
+       0.062,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.2
+     },
+     {
+      "piezas": "stock:pl-stock ↔ barrel:pl-barrel",
+      "dims": [
+       -0.434,
+       0.04,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 20.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ barrel:pl-barrel",
+      "dims": [
+       0.03,
+       0.04,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 8.6
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.285,
+       -0.008,
+       0
+      ],
+      "piezaMasCercana": "grip:pl-grip",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:pl-grip"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.007,
+       0.025,
+       0
+      ],
+      "piezaMasCercana": "receiver:pl-receiver",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:pl-receiver"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       -0.176,
+       -0.121,
+       0
+      ],
+      "piezaMasCercana": "magazine:pl-magazine",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:pl-magazine"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.11,
+       0
+      ],
+      "piezaMasCercana": "receiver:pl-receiver",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:pl-receiver",
+       "front:pl-front"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.63,
+       0.061,
+       0
+      ],
+      "piezaMasCercana": "muzzle:acc:flashhider",
+      "distancia": 0.002,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.099,
+       0.168,
+       0
+      ],
+      "piezaMasCercana": "front:pl-front",
+      "distancia": 0.011,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.391,
+        -0.107,
+        -0.05
+       ],
+       "max": [
+        -0.176,
+        0.059,
+        0.071
+       ]
+      },
+      "tamano": [
+       0.215,
+       0.165,
+       0.121
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.004,
+        -0.039,
+        -0.103
+       ],
+       "max": [
+        0.175,
+        0.115,
+        0.071
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.174
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      1,
+      0.1,
+      -0.01
+     ],
+     "arriba": [
+      0.09,
+      -0.84,
+      0.54
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.554,
+     "y0": 0.562,
+     "x1": 1.146,
+     "y1": 1.943
+    },
+    "altoPantallaPct": 138.1,
+    "anchoPantallaPct": 59.1,
+    "canionPctAncho": 0.122,
+    "miraDesvioPx": [
+     249,
+     53
+    ],
+    "bocaEnPantalla": [
+     0.558,
+     0.579
+    ],
+    "GripEnPantalla": [
+     0.68,
+     0.861
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.0000000000023594,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.174,
+      1.443,
+      3.762
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.507,
+     "zCamCentro": 0.792,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": -0.803,
+     "y0": 0.534,
+     "x1": 1.804,
+     "y1": 11.925
+    },
+    "altoPantallaPct": 1139.1,
+    "anchoPantallaPct": 260.8,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     1
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.589
+    ],
+    "GripEnPantalla": [
+     0.5,
+     2.131
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "receiver:pl-receiver (tras la cámara)",
+     "stock:pl-stock (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.482,
+      3.345
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.09,
+     "zCamCentro": 0.375,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      -0.0642830789141897,
+      0.4370769936083154,
+      0.3789596193879493,
+      0,
+      0.481053811647862,
+      0.2521644426899826,
+      -0.20923510662636094,
+      0,
+      -0.3213003606711424,
+      0.2900961930191395,
+      -0.3890877571081192,
+      0,
+      0.04358413172262601,
+      -0.07911693481433363,
+      -0.7942279041472029,
+      1
+     ],
+     "rho": 1.6,
+     "k": 0.582,
+     "d": 0.798,
+     "tx": 0.04086914388054527,
+     "ty": -0.07666562257245628,
+     "f": 0.68,
+     "Rmat": [
+      -0.11044305851467486,
+      0.750930428284851,
+      0.6510805040099528,
+      0,
+      0.8264858368008974,
+      0.4332370628436501,
+      -0.35948130541952744,
+      0,
+      -0.5520176558711184,
+      0.4984066003320354,
+      -0.6684813896826285,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.22209605005976157,
+      0.5605416438985626,
+      0.49329202239858877
+     ],
+     "alto": 0.677,
+     "ancho": 0.167,
+     "valido": true,
+     "depthMin": 0.5115
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\lmg_epica_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.4153,
+      "x1": 0.5841,
+      "y0": 0.1586,
+      "y1": 0.8398
+     },
+     "alto": 0.681,
+     "ancho": 0.169,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 88.9,
+      "brilloArma": 80.4,
+      "desvioArma": 31.2,
+      "ocupaSujeto": 0.994,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 4900,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 80.4,
+      "brilloOk": true,
+      "desvioArma": 31.2,
+      "sdOk": true,
+      "ocupaLin": 0.681,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\lmg_epica_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.554,
+      "y0": 0.562,
+      "x1": 1.146,
+      "y1": 1.943
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 65.9,
+      "brilloArma": 84.2,
+      "desvioArma": 59.7,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 653972,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 65.9,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
+  },
+  "lmg_legendaria": {
+   "clave": "lmg_legendaria",
+   "tipo": "lmg",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "legendaria",
+   "semilla": 1,
+   "nombre": "Throwaway",
+   "from": "pl-belt-modern-1kqbhmz",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     1.2566,
+     0.314,
+     0.0832
+    ],
+    "tamano": [
+     1.2566,
+     0.314,
+     0.0832
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0.0084
+    ],
+    "proporcion": 15.1,
+    "mallas": 28,
+    "triangulos": 5112,
+    "distanciaViewmodel": 0.798,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "pl-receiver",
+      "pack": "proc",
+      "min": [
+       -0.4292102545457366,
+       0.013067580782342825,
+       -0.03200000151991847
+      ],
+      "max": [
+       0.03478973215497699,
+       0.11606758090155211,
+       0.032000001519918414
+      ],
+      "mallas": 6,
+      "triangulos": 1440
+     },
+     {
+      "rol": "charging",
+      "id": "pl-charging",
+      "pack": "proc",
+      "min": [
+       -0.09201026851259503,
+       0.059067581104580436,
+       0.02999999932944772
+      ],
+      "max": [
+       -0.08001024419389996,
+       0.07106758097605792,
+       0.05000000074505803
+      ],
+      "mallas": 1,
+      "triangulos": 44
+     },
+     {
+      "rol": "grip",
+      "id": "pl-grip",
+      "pack": "proc",
+      "min": [
+       -0.3167622743848555,
+       -0.07939037678344163,
+       -0.01953000016510492
+      ],
+      "max": [
+       -0.2529990910919788,
+       0.02999189125793067,
+       0.01953000016510481
+      ],
+      "mallas": 2,
+      "triangulos": 556
+     },
+     {
+      "rol": "trigger",
+      "id": "pl-trigger",
+      "pack": "proc",
+      "min": [
+       -0.2711218088301304,
+       -0.006883636094163981,
+       -0.008999999612569837
+      ],
+      "max": [
+       -0.20529870087229043,
+       0.02160634102718917,
+       0.008999999612569781
+      ],
+      "mallas": 2,
+      "triangulos": 108
+     },
+     {
+      "rol": "stock",
+      "id": "pl-stock",
+      "pack": "proc",
+      "min": [
+       -0.628299663070071,
+       -0.06734515209808944,
+       -0.026520000770688085
+      ],
+      "max": [
+       -0.4294073439017576,
+       0.10802923517720786,
+       0.02652000077068803
+      ],
+      "mallas": 3,
+      "triangulos": 936
+     },
+     {
+      "rol": "barrel",
+      "id": "pl-barrel",
+      "pack": "proc",
+      "min": [
+       0.004789750274790061,
+       0.0446156729240903,
+       -0.01767500117421153
+      ],
+      "max": [
+       0.5147897407380468,
+       0.08469258064823237,
+       0.017675001174211474
+      ],
+      "mallas": 3,
+      "triangulos": 148
+     },
+     {
+      "rol": "muzzle",
+      "id": "pl-muzzle",
+      "pack": "proc",
+      "min": [
+       0.5147897451338879,
+       0.03656588310794917,
+       -0.021874999627471026
+      ],
+      "max": [
+       0.5647897458789459,
+       0.0855692792912015,
+       0.025593750178813907
+      ],
+      "mallas": 2,
+      "triangulos": 100
+     },
+     {
+      "rol": "front",
+      "id": "pl-front",
+      "pack": "proc",
+      "min": [
+       -0.3493954181107166,
+       0.046067581534851465,
+       -0.028400000184774427
+      ],
+      "max": [
+       0.21058975761808119,
+       0.15701222422020522,
+       0.02840000018477437
+      ],
+      "mallas": 3,
+      "triangulos": 904
+     },
+     {
+      "rol": "magazine",
+      "id": "pl-magazine",
+      "pack": "proc",
+      "min": [
+       -0.20435314768873483,
+       -0.15701222417457017,
+       -0.01649999991059306
+      ],
+      "max": [
+       -0.14692474299989972,
+       0.024888999782968435,
+       0.016499999910593005
+      ],
+      "mallas": 2,
+      "triangulos": 324
+     },
+     {
+      "rol": "muzzle",
+      "id": "acc:flashhider",
+      "pack": "acc",
+      "min": [
+       0.5627897456906228,
+       0.0498175807525405,
+       -0.011250000447034891
+      ],
+      "max": [
+       0.6282996608582851,
+       0.07240758093493072,
+       0.01125000044703478
+      ],
+      "mallas": 2,
+      "triangulos": 252
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.23221025759302408,
+       0.07429258061992017,
+       -0.033100001513958005
+      ],
+      "max": [
+       -0.1752102463873509,
+       0.0836925804843196,
+       0.03310000151395795
+      ],
+      "mallas": 1,
+      "triangulos": 144
+     },
+     {
+      "rol": "charging",
+      "id": "legend-vein",
+      "pack": "proc",
+      "min": [
+       -0.31760278487526206,
+       0.05639258122490731,
+       -0.03319999948143962
+      ],
+      "max": [
+       0.3104497701493617,
+       0.08559258098201838,
+       0.03319999948143956
+      ],
+      "mallas": 1,
+      "triangulos": 156
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "charging:sim-mark ↔ charging:legend-vein",
+      "dims": [
+       0.057,
+       0.009,
+       0.066
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ muzzle:pl-muzzle",
+      "dims": [
+       -0.48,
+       0.049,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98
+     },
+     {
+      "piezas": "stock:pl-stock ↔ muzzle:pl-muzzle",
+      "dims": [
+       -0.944,
+       0.049,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 98
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.064
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.7
+     },
+     {
+      "piezas": "grip:pl-grip ↔ magazine:pl-magazine",
+      "dims": [
+       -0.049,
+       0.104,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 95.3
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ front:pl-front",
+      "dims": [
+       -0.304,
+       0.04,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 94.9
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ charging:legend-vein",
+      "dims": [
+       -0.204,
+       0.029,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 94.9
+     },
+     {
+      "piezas": "front:pl-front ↔ charging:legend-vein",
+      "dims": [
+       0.528,
+       0.029,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 94.3
+     },
+     {
+      "piezas": "grip:pl-grip ↔ stock:pl-stock",
+      "dims": [
+       -0.113,
+       0.097,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 89
+     },
+     {
+      "piezas": "front:pl-front ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 86.1
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ front:pl-front",
+      "dims": [
+       0.384,
+       0.07,
+       0.057
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 82.8
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ muzzle:pl-muzzle",
+      "dims": [
+       0,
+       0.04,
+       0.035
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 80.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ charging:legend-vein",
+      "dims": [
+       0.352,
+       0.029,
+       0.064
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 75.9
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ charging:legend-vein",
+      "dims": [
+       0.306,
+       0.028,
+       0.035
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.9
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ grip:pl-grip",
+      "dims": [
+       0.064,
+       0.017,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "grip:pl-grip ↔ front:pl-front",
+      "dims": [
+       0.064,
+       -0.016,
+       0.039
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "grip:pl-grip ↔ charging:legend-vein",
+      "dims": [
+       0.064,
+       -0.026,
+       0.039
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.3
+     },
+     {
+      "piezas": "stock:pl-stock ↔ magazine:pl-magazine",
+      "dims": [
+       -0.225,
+       0.092,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 50.7
+     },
+     {
+      "piezas": "magazine:pl-magazine ↔ charging:sim-mark",
+      "dims": [
+       0.029,
+       -0.049,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 49.8
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ stock:pl-stock",
+      "dims": [
+       0,
+       0.095,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47.7
+     },
+     {
+      "piezas": "muzzle:pl-muzzle ↔ muzzle:acc:flashhider",
+      "dims": [
+       0.002,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 45.2
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ front:pl-front",
+      "dims": [
+       0.206,
+       0.039,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 40.4
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.528,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "stock:pl-stock ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.992,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "barrel:pl-barrel ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.048,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "front:pl-front ↔ muzzle:acc:flashhider",
+      "dims": [
+       -0.352,
+       0.023,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.5
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ magazine:pl-magazine",
+      "dims": [
+       0.057,
+       0.012,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "front:pl-front ↔ magazine:pl-magazine",
+      "dims": [
+       0.057,
+       -0.021,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "magazine:pl-magazine ↔ charging:legend-vein",
+      "dims": [
+       0.057,
+       -0.032,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.6
+     },
+     {
+      "piezas": "stock:pl-stock ↔ front:pl-front",
+      "dims": [
+       -0.08,
+       0.062,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.2
+     },
+     {
+      "piezas": "stock:pl-stock ↔ charging:legend-vein",
+      "dims": [
+       -0.112,
+       0.029,
+       0.053
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 26.7
+     },
+     {
+      "piezas": "stock:pl-stock ↔ barrel:pl-barrel",
+      "dims": [
+       -0.434,
+       0.04,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 20.2
+     },
+     {
+      "piezas": "receiver:pl-receiver ↔ barrel:pl-barrel",
+      "dims": [
+       0.03,
+       0.04,
+       0.035
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 8.6
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.285,
+       -0.008,
+       0
+      ],
+      "piezaMasCercana": "grip:pl-grip",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:pl-grip"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.007,
+       0.025,
+       0
+      ],
+      "piezaMasCercana": "receiver:pl-receiver",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:pl-receiver"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       -0.176,
+       -0.121,
+       0
+      ],
+      "piezaMasCercana": "magazine:pl-magazine",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:pl-magazine"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.11,
+       0
+      ],
+      "piezaMasCercana": "receiver:pl-receiver",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:pl-receiver",
+       "front:pl-front"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.63,
+       0.061,
+       0
+      ],
+      "piezaMasCercana": "muzzle:acc:flashhider",
+      "distancia": 0.002,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.099,
+       0.168,
+       0
+      ],
+      "piezaMasCercana": "front:pl-front",
+      "distancia": 0.011,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.384,
+        -0.102,
+        -0.053
+       ],
+       "max": [
+        -0.17,
+        0.063,
+        0.072
+       ]
+      },
+      "tamano": [
+       0.214,
+       0.165,
+       0.125
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.004,
+        -0.039,
+        -0.103
+       ],
+       "max": [
+        0.175,
+        0.115,
+        0.071
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.174
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      1,
+      0.1,
+      -0.01
+     ],
+     "arriba": [
+      0.09,
+      -0.84,
+      0.53
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.554,
+     "y0": 0.56,
+     "x1": 1.146,
+     "y1": 1.93
+    },
+    "altoPantallaPct": 137,
+    "anchoPantallaPct": 59.2,
+    "canionPctAncho": 0.122,
+    "miraDesvioPx": [
+     249,
+     50
+    ],
+    "bocaEnPantalla": [
+     0.558,
+     0.578
+    ],
+    "GripEnPantalla": [
+     0.68,
+     0.858
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.0000000000024372,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.174,
+      1.445,
+      3.762
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.507,
+     "zCamCentro": 0.792,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": -0.824,
+     "y0": 0.534,
+     "x1": 1.825,
+     "y1": 11.997
+    },
+    "altoPantallaPct": 1146.3,
+    "anchoPantallaPct": 264.9,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     1
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.588
+    ],
+    "GripEnPantalla": [
+     0.5,
+     2.134
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "receiver:pl-receiver (tras la cámara)",
+     "stock:pl-stock (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.482,
+      3.345
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.09,
+     "zCamCentro": 0.375,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      -0.06433333934739667,
+      0.4372037861611985,
+      0.3789386304674751,
+      0,
+      0.481987645171237,
+      0.251408123551931,
+      -0.2082361163684692,
+      0,
+      -0.3200461626024261,
+      0.2907356524821987,
+      -0.38977384343366556,
+      0,
+      0.043565552449349274,
+      -0.07914337413444615,
+      -0.7942405950781074,
+      1
+     ],
+     "rho": 1.6,
+     "k": 0.582,
+     "d": 0.798,
+     "tx": 0.040877164563424336,
+     "ty": -0.07670119494767029,
+     "f": 0.68,
+     "Rmat": [
+      -0.11051287056991331,
+      0.7510358691595539,
+      0.6509470244759946,
+      0,
+      0.8279663202227615,
+      0.43187301794312394,
+      -0.35771143251156734,
+      0,
+      -0.5497805726061786,
+      0.49943049527281697,
+      -0.6695599318779248,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.22230690460314884,
+      0.5604612344939177,
+      0.49300855631627843
+     ],
+     "alto": 0.677,
+     "ancho": 0.168,
+     "valido": true,
+     "depthMin": 0.5116
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\lmg_legendaria_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.4152,
+      "x1": 0.5842,
+      "y0": 0.1586,
+      "y1": 0.8398
+     },
+     "alto": 0.681,
+     "ancho": 0.169,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 88.9,
+      "brilloArma": 80.4,
+      "desvioArma": 31.2,
+      "ocupaSujeto": 0.994,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 5128,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 80.4,
+      "brilloOk": true,
+      "desvioArma": 31.2,
+      "sdOk": true,
+      "ocupaLin": 0.681,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\lmg_legendaria_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.554,
+      "y0": 0.56,
+      "x1": 1.146,
+      "y1": 1.93
+     },
+     "pixel": {
+      "lienzo": [
+       960,
+       540
+      ],
+      "mediaFrame": 66.5,
+      "brilloArma": 84.6,
+      "desvioArma": 58.8,
+      "ocupaSujeto": null,
+      "bgLuma": 35.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 354056,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 66.5,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
   }
  },
- "errores": [
-  "flamethrower: sin semilla válida en el escaneo"
- ],
+ "errores": [],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
  "reanudado": 30,
  "camara": {
