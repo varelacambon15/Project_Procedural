@@ -276,8 +276,38 @@
                                                         }
                                             },
                                   "total_bytes":  464160
+                              },
+                      "M10":  {
+                                  "id":  "M10_madera",
+                                  "provider":  "polyhaven",
+                                  "asset":  "weathered_planks",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M10/M10_albedo.ktx2",
+                                                               "bytes":  194026,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M10/M10_normal.ktx2",
+                                                               "bytes":  68111,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M10/M10_orm.ktx2",
+                                                            "bytes":  127929,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  390066
                               }
                   },
-    "total_bytes":  4209878,
-    "total_mb":  4.015
+    "total_bytes":  4599944,
+    "total_mb":  4.387
 }
