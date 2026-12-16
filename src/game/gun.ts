@@ -1802,7 +1802,7 @@ export class Gun {
     const base = {
       // Márgenes sobre la banda pedida (ancho 30–45 %, alto ≤ 60 %): la respiración y el balanceo mueven la silueta
       // 1–3 puntos y la sonda mide un fotograma concreto; se resuelve un poco más dentro para que quepa siempre.
-      fov: VM_FOV, aspect: this.camera.aspect, wMin: VM_BAND_W_MIN + 0.015, wMax: VM_BAND_W_MAX - 0.02, hMax: VM_BAND_H_MAX - 0.02,
+      fov: VM_FOV, aspect: this.camera.aspect, wMin: VM_BAND_W_MIN + 0.015, wMax: VM_BAND_W_MAX - 0.02, hMax: VM_BAND_H_MAX - 0.045,
       pivot: [pv.x, pv.y, pv.z - VM_BACK], sight: [sv.x, sv.y, sv.z - VM_BACK],
       gripRegion: [0.52, 0.96, 0.46, 1.04], // la empuñadura sigue abajo a la derecha
     } as const;
@@ -1811,10 +1811,10 @@ export class Gun {
     // ametralladoras, arpón) se agrandan sin sacar la empuñadura del cuadro y las altas se aplastan en diagonal —
     // y se prefiere la anclada salvo que la suelta tenga más presencia sin sufrir en alto.
     let r = fitViewModelBox(pts, { ...base, scaleMax: 2 });
-    const ra = fitViewModelBox(pts, { ...base, scaleMax: 2.8, gripAnchor: [0.72, 0.9] });
-    // Se prefiere la anclada si conserva presencia (≤3 puntos menos de ancho) o si baja claramente el alto: la diagonal
-    // empuñadura-esquina → cañón-al-centro ocupa menos vertical que el centrado de mira sin ancla (franco 62 %→~45).
-    if (ra.w > r.w - 0.03 || ra.h < r.h - 0.06) r = ra;
+    const ra = fitViewModelBox(pts, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
+    // Se prefiere la anclada si conserva presencia (≤1,5 puntos menos de ancho) o si baja claramente el alto: la
+    // diagonal empuñadura-esquina → cañón-al-centro aplasta la silueta vertical (franco 62 % → ~45).
+    if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06) r = ra;
     this.vmBoxFit = { k: r.scale, off: r.off, sightX: r.sightX, w: r.w, h: r.h, ok: r.ok };
     // Offset en espacio de cámara; `anim` lo suma a la pose de cadera (con factor 1 - apuntado) → ADS intacto.
     this.fit = [r.off[0], r.off[1], r.off[2], this.fit?.[3] ?? 0];

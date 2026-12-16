@@ -227,8 +227,11 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
       const m = measure(k, offAt(oz));
       if (!m.clear || !Number.isFinite(m.gx) || !Number.isFinite(m.gy)) continue; // dureza: nada tras el plano de seguridad
       const gp = anch ? 0 : gripPen(m);
-      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && (!!anch || gp < 1e-6);
-      const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4;
+      // Criterio de encuadre: la silueta mira al centro pero NO lo cruza (borde izquierdo ≥ 0,505, con medio punto
+      // de holgura para el balanceo). Dura sin ancla; con ancla manda la región de empuñadura y el empuje posterior.
+      const cr = Number.isFinite(m.x0) ? Math.max(0, 0.505 - m.x0) : 0;
+      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && (!!anch || (gp < 1e-6 && cr < 1e-6));
+      const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4 + cr * 14;
       const cand = { k, oz, m, hard, cost };
       if (!best || better(cand, best)) best = cand;
     }
@@ -252,17 +255,36 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   // El ≤4 px pedido es solo del apuntado, que no recibe este offset.
   {
     const zS = Math.max(0.02, -(pivot[2] + k * (opts.sight ? opts.sight[2] - pivot[2] : 0) + o[2]));
-    const inFrame = (mm: VmMeasure): boolean => !anch || (Number.isFinite(mm.x0) && mm.x0 >= 0.515 && mm.x0 + mm.w <= 0.995);
+    // (en modo ancla la caja debe entrar holgada: 0,53 deja margen al balanceo de inercia, que desplaza ~2 puntos
+    // la silueta y sacaba el borde del arma por encima del centro exacto en la pistola)
+    const inFrame = (mm: VmMeasure): boolean => !anch || (Number.isFinite(mm.x0) && mm.x0 >= 0.53 && mm.x0 + mm.w <= 0.995);
     const push = (dx: number): boolean => {
       for (const c of [1, 0.5, 0.25]) {
         const trial: VmCorner = [o[0] + dx * c, o[1], o[2]];
         const mm = measure(k, trial);
         if (!mm.clear || !gripOK(mm) || !inFrame(mm)) continue;
+        if (Number.isFinite(mm.x0) && mm.x0 < 0.505) continue; // el centrado de mira nunca reempuja el arma sobre el centro
         o = trial; m = mm; return true;
       }
       return false;
     };
     if (anch && Number.isFinite(m.x0) && m.x0 + m.w > 0.99) push(-(m.x0 + m.w - 0.97) * 2 * hw * zS);
+    // Y por la izquierda: con la pose muy tendida (pistolas y revólveres en diagonal) la boca cruzaba el centro
+    // exacto; se mete la silueta dentro del semicuadro derecho a pasitos decrecientes (un salto pleno se comía de
+    // golpe el margen del borde derecho —la culata cercana— y el empuje se rechazaba entero) hasta x0 ≥ 0,525 o la
+    // región de empuñadura. La dureza de no cruzar ya pesa en la rejilla; aquí se remata el encuadre.
+    if (anch) {
+      for (let it = 0; it < 10 && Number.isFinite(m.x0) && m.x0 < 0.525; it++) {
+        let moved = false;
+        for (const c of [1, 0.5, 0.25, 0.12]) {
+          const trial: VmCorner = [o[0] + (0.55 - m.x0) * 2 * hw * zS * c, o[1], o[2]];
+          const mm = measure(k, trial);
+          if (!mm.clear || !gripOK(mm) || !Number.isFinite(mm.x0) || mm.x0 + mm.w > 0.995) continue;
+          o = trial; m = mm; moved = true; break;
+        }
+        if (!moved) break;
+      }
+    }
     if (!anch && opts.sight && Number.isFinite(m.sx)) {
       for (let it = 0; it < 6 && Math.abs(m.sx - 0.5) > tol; it++) {
         if (!push((0.5 - m.sx) * 2 * hw * zS)) break;
@@ -289,6 +311,7 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   // Con ancla la empuñadura manda (rincón abajo-derecha) y la mira de cadera queda donde la pose la deja: el ≤4 px
   // pedido es del apuntado, que no recibe este offset. Sin ancla se sigue exigiendo centrada como dureza del `ok`.
   const ok = m.clear && m.w <= wMax + 1e-6 && m.h <= hMax + 1e-6 && m.w >= wMin - 1e-6
-    && (!opts.sight || !!anch || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6));
+    && (!opts.sight || !!anch || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6))
+    && (!Number.isFinite(m.x0) || m.x0 >= 0.505 - 1e-6); // y la silueta sin cruzar el centro exacto
   return { scale: k, off: o, w: m.w, h: m.h, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, clear: m.clear, ok };
 }

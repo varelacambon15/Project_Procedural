@@ -1,10 +1,11 @@
 // Arreglo del viewmodel en primera persona (16-12), PASO 1: `fitViewModelBox` encuadra cada arma a partir de su caja
 // envolvente REAL para cumplir la banda pedida — ancho 30–45 % de la pantalla, alto ≤ 60 %, sin geometría por detrás
-// del plano de seguridad y la mira de cadera cerca del centro (± 6 % del ancho). Se prueban cuatro cajas sintéticas
-// con las longitudes de la auditoría: pistola 0,34 m, fusil 0,89 m, francotirador 1,31 m y arpón 0,77 m.
+// del plano de seguridad, la silueta sin cruzar el centro exacto y la mira de cadera cerca del centro (± 6 % del
+// ancho). Se prueban cuatro cajas sintéticas con las longitudes de la auditoría: pistola 0,34 m, fusil 0,89 m,
+// francotirador 1,31 m y arpón 0,77 m.
 import { describe, expect, it } from "vitest";
 import {
-  VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN, VM_SIGHT_TOL,
+  VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN,
   fitViewModelBox, projectPoint, type VmCorner,
 } from "../src/game/vmfit";
 import { VM_FOV } from "../src/game/anim"; // (el FOV real con que vmCam dibuja el arma: main.ts:143; el arnés mide con él)
@@ -16,27 +17,31 @@ const ASPECT = 16 / 9;
 
 // Empuñadura del arma en el espacio de la cámara del viewmodel: abajo a la derecha, a 24 cm de la cámara.
 const GRIP: VmCorner = [0.09, -0.1, -0.24];
-// Dirección del cañón: arriba-izquierda-delante. La culata va por el lado contrario (abajo-derecha-ATRÁS), que es
-// justo lo que en las armas largas cruzaba el plano cercano y salía detrás de la cámara.
+// Dirección del cañón: hacia el centro SIN cruzarlo (como los marcos de cadera reales de anim.json, boca objetivo
+// ~0,55) y arriba-delante. La culata va por el lado contrario (abajo-derecha-ATRÁS), que es justo lo que en las
+// armas largas cruzaba el plano cercano y salía detrás de la cámara.
 const norm = (v: VmCorner): VmCorner => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: VmCorner, b: VmCorner): VmCorner =>
   [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const add = (a: VmCorner, b: VmCorner): VmCorner => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a: VmCorner, s: number): VmCorner => [a[0] * s, a[1] * s, a[2] * s];
 
-const DIR = norm([-0.55, 0.5, -0.67]);
-const PERP = norm(cross([0, 1, 0], DIR));
-const VERT = norm(cross(DIR, PERP));
+const DIR = norm([-0.38, 0.48, -0.79]);
+// Pose agresiva (la histórica): cañón muy tendido que cruza el centro exacto. Sirve para comprobar que el encuadre
+// mete la silueta en el semicuadro derecho (criterio del arreglo 16-12).
+const DIR_X = norm([-0.55, 0.5, -0.67]);
 
 /** Caja envolvente de un arma de longitud `L` en pose de cadera (65 % hacia la boca, 35 % hacia la culata). */
-function gunBox(L: number): { corners: VmCorner[]; sight: VmCorner } {
+function gunBox(L: number, dir: VmCorner = DIR): { corners: VmCorner[]; sight: VmCorner } {
+  const PERP2 = norm(cross([0, 1, 0], dir));
+  const VERT2 = norm(cross(dir, PERP2));
   const fwd = 0.65 * L, rear = 0.35 * L, th = 0.05, ht = 0.06;
   const corners: VmCorner[] = [];
   for (const s of [-rear, fwd])
     for (const pv of [-th, th])
       for (const vv of [-ht, ht])
-        corners.push(add(add(add(GRIP, mul(DIR, s)), mul(PERP, pv)), mul(VERT, vv)));
-  const sight = add(add(GRIP, mul(DIR, 0.5 * L)), mul(VERT, ht)); // alza cerca de la boca, sobre el lomo
+        corners.push(add(add(add(GRIP, mul(dir, s)), mul(PERP2, pv)), mul(VERT2, vv)));
+  const sight = add(add(GRIP, mul(dir, 0.5 * L)), mul(VERT2, ht)); // alza cerca de la boca, sobre el lomo
   return { corners, sight };
 }
 
@@ -44,9 +49,15 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
   const armas: [string, number][] = [["pistola", 0.34], ["fusil", 0.89], ["francotirador", 1.31], ["arpón", 0.77]];
 
   for (const [nombre, L] of armas) {
-    it(`${nombre} (${L} m): entra en la banda, sin geometría tras la cámara y con la mira centrada`, () => {
+    it(`${nombre} (${L} m): entra en la banda, sin geometría tras la cámara y sin cruzar el centro`, () => {
+      // Se resuelve EXACTAMENTE que en el juego (gun.ts `computeBoxFit`): sin ancla primero, anclada después, y se
+      // prefiere la anclada si conserva presencia o aplasta el alto. Con la dureza de no cruzar el centro, las cajas
+      // tendidas solo cumplen banda en modo ancla (la empuñadura anclada permite alejar y agrandar a la vez).
       const { corners, sight } = gunBox(L);
-      const r = fitViewModelBox(corners, { fov: FOV, aspect: ASPECT, pivot: GRIP, sight });
+      const base = { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripRegion: [0.52, 0.96, 0.46, 1.04] } as const;
+      let r = fitViewModelBox(corners, { ...base, scaleMax: 2 });
+      const ra = fitViewModelBox(corners, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
+      if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06) r = ra;
 
       // Dureza 1: ninguna parte del arma queda por detrás del plano de seguridad (0,06 m).
       expect(r.clear).toBe(true);
@@ -55,8 +66,18 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
       expect(r.w).toBeLessThanOrEqual(VM_BAND_W_MAX + 1e-6);
       // Dureza 3: alto ≤ 60 %.
       expect(r.h).toBeLessThanOrEqual(VM_BAND_H_MAX + 1e-6);
-      // Dureza 4: la mira cae cerca del centro horizontal (± 6 % del ancho).
-      expect(Math.abs(r.sightX - 0.5)).toBeLessThanOrEqual(VM_SIGHT_TOL + 1e-6);
+      // Dureza 4: ningún vértice proyectado cruza el centro exacto (0,5 + holgura de rejilla).
+      let xmin = Infinity;
+      for (const c of corners) {
+        const q: VmCorner = [
+          GRIP[0] + r.scale * (c[0] - GRIP[0]) + r.off[0],
+          GRIP[1] + r.scale * (c[1] - GRIP[1]) + r.off[1],
+          GRIP[2] + r.scale * (c[2] - GRIP[2]) + r.off[2],
+        ];
+        const p = projectPoint(q, FOV, ASPECT);
+        if (p) xmin = Math.min(xmin, p[0]);
+      }
+      expect(xmin).toBeGreaterThanOrEqual(0.505 - 0.02);
       // Y la solución se declara válida.
       expect(r.ok).toBe(true);
     });
@@ -135,5 +156,28 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
       if (p) ymax = Math.max(ymax, p[1]);
     }
     expect(ymax).toBeLessThan(1.0); // (entrentero: el objetivo del solver es el 98 %)
+  });
+
+  it("pose tendida que cruza el centro: la solución deja toda la silueta a la derecha del centro exacto", () => {
+    // Pose histórica agresiva (boca al 44 % de la pantalla): el criterio del arreglo prohíbe cruzar el centro.
+    // Se resuelve como en el juego (dos pasadas y se prefiere la anclada) y se proyectan TODOS los vértices con la
+    // solución: ninguno debe quedar a la izquierda del centro (0,505 = centro + holgura de rejilla/balanceo).
+    const { corners, sight } = gunBox(0.34, DIR_X);
+    const base = { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripRegion: [0.52, 0.96, 0.46, 1.04] } as const;
+    let r = fitViewModelBox(corners, { ...base, scaleMax: 2 });
+    const ra = fitViewModelBox(corners, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
+    if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06) r = ra;
+    expect(r.clear).toBe(true);
+    let xmin = Infinity;
+    for (const c of corners) {
+      const q: VmCorner = [
+        GRIP[0] + r.scale * (c[0] - GRIP[0]) + r.off[0],
+        GRIP[1] + r.scale * (c[1] - GRIP[1]) + r.off[1],
+        GRIP[2] + r.scale * (c[2] - GRIP[2]) + r.off[2],
+      ];
+      const p = projectPoint(q, FOV, ASPECT);
+      if (p) xmin = Math.min(xmin, p[0]);
+    }
+    expect(xmin).toBeGreaterThanOrEqual(0.505 - 0.02); // (paso de rejilla 0,02 m + empujes fraccionarios)
   });
 });
