@@ -567,8 +567,40 @@ window.__aud3 = (function () {
     out.renderFull = { calls: info.calls, tris: info.triangles, px: sample("full") };
     return out;
   }
+  // ---- sonda 16-12 (pase 2/3): coste real por tipo. Las llamadas se miden por resta (escena con el
+  // dummy menos escena sin el dummy) porque el entorno aporta un fijo que varia entre sesiones.
+  function probeKind() {
+    var meshes = 0, tris = 0, conMap = 0, mats = {}, seen = [];
+    d.group.traverse(function (o) {
+      var m = o; if (!m.isMesh || !m.visible) return;
+      meshes++;
+      var g2 = m.geometry;
+      if (g2 && g2.attributes && g2.attributes.position) tris += (g2.index ? g2.index.count : g2.attributes.position.count) / 3;
+      var mt = m.material;
+      if (mt) {
+        var nm = mt.name || mt.type; mats[nm] = (mats[nm] || 0) + 1;
+        if (seen.indexOf(mt) < 0) { seen.push(mt); if (mt.map) conMap++; }
+      }
+    });
+    var inf = g.renderer.info;
+    // El juego trabaja con info.autoReset=false (los contadores quedan congelados: explica los valores
+    // uniformes de las pasadas de 20:0x). Para la resta hay que resetear a mano entre render y render.
+    var ar = inf.autoReset; inf.autoReset = true;
+    fitAndPlace(Math.PI); // (sin encuadrar, el dummy queda fuera de la pirámide y el cull lo borra: llamadas 0)
+    renderNow(); var ca = inf.render.calls, ta = inf.render.triangles;
+    // renderNow fuerza visible al dummy (caso glitch): para la pasada sin dummy se retira d un momento.
+    var dd = d; d = null;
+    renderNow(); var cb = inf.render.calls, tb = inf.render.triangles;
+    d = dd; inf.autoReset = ar;
+    return {
+      meshes: meshes, trisGeo: Math.round(tris), materiales: seen.length, ranuras: mats, mallasConMapa: conMap,
+      calls: ca - cb, trisRender: ta - tb,
+      texturasGPU: inf.memory.textures, geomsGPU: inf.memory.geometries,
+      programas: inf.programs ? inf.programs.length : -1
+    };
+  }
   return { boot: boot, beginRow: beginRow, shootView: shootView, setupAlerta: setupAlerta, alertaFrame: alertaFrame,
-    setupCarrera: setupCarrera, carreraFrame: carreraFrame, beginSheet: beginSheet, drawBar: drawBar, finishSheet: finishSheet, diag: diag,
+    setupCarrera: setupCarrera, carreraFrame: carreraFrame, beginSheet: beginSheet, drawBar: drawBar, finishSheet: finishSheet, diag: diag, probeKind: probeKind,
     get chunks() { return Math.ceil(png.length / 1600000); },
     chunk: function (i) { return png.substr(i * 1600000, 1600000); } };
 })();
@@ -730,16 +762,28 @@ async function main() {
   await evalJs(PAGE);
   await evalJs("__aud3.boot()");
   if (A.probe) {
-    await send("Page.enable");
-    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-    const b = await evalJs("__aud3.beginRow('basic')");
-    log("beginRow " + JSON.stringify(b));
-    const dg = await evalJs("__aud3.diag('threequarter')");
-    log("DIAG " + JSON.stringify(dg, null, 1));
-    // intente un shoot manual y reporte dbg (requiere beginSheet para crear la hoja)
-    await evalJs("__aud3.beginSheet(400,420,'probe')");
-    const sh = await evalJs("__aud3.shootView('threequarter',10,10,360,360,'probe')");
-    log("shootView " + JSON.stringify(sh));
+    // Sonda de coste por tipo (mallas, materiales, llamadas de dibujo y texturas) con el enemigo solo en pantalla.
+    // El arma del generador llega asíncrona: sin espera hay filas que se miden sin ella (elite 25 vs 43 mallas
+    // entre pasadas del mismo código) y el antes/después no es comparable.
+    const head = gitRun(["rev-parse", "--short", "HEAD"]).out.trim() || "?";
+    const rows = [];
+    for (const kind of KINDS) {
+      let s, p = null;
+      try { s = await evalJs("__aud3.beginRow(" + JSON.stringify(kind) + ")"); } catch (e) { s = { ok: false, notes: [String(e.message).slice(0, 120)] }; }
+      // Varias pasadas con descanso: el arma llega asíncrona y hubo filas sorprendidas a medio montar
+      // (basic sin cuerpo en pv). La medida buena es la del estado completo => la de más mallas visibles.
+      for (let t = 0; t < 5; t++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        let q;
+        try { q = await evalJs("__aud3.probeKind()"); } catch (e) { q = { err: String(e.message).slice(0, 120) }; }
+        if (q && (!p || (q.meshes || 0) > (p.meshes || 0))) p = q;
+      }
+      rows.push({ kind, glb: !!(s && s.glb), ...p });
+      log("  " + kind + " " + JSON.stringify(p));
+    }
+    const f = path.join(OUT, "P-coste" + FTAG + ".json");
+    fs.writeFileSync(f, JSON.stringify({ head, url: URL, rows }, null, 1));
+    log("sonda " + f + " head=" + head);
     killChrome();
     process.exit(0);
   }
