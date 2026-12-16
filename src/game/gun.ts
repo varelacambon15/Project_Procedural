@@ -722,7 +722,7 @@ export class Gun {
   private bootRequested = false;
   private punchT = 0; private punchDur = 0.34; private punchSide: 1 | -1 = -1; private punchHeavy = false; private punchDone = false;
   private fistCombo = new FistCombo(); private punchStep: FistStep = 1;
-  private fistCd = 0; private fistTime = 0; private fistRun = 0;
+  private fistCd = 0; private fistTime = 0; private fistRun = 0; private walkT = 0;
   private reloadPhase: Phase | null = null;
   private sprayIndex = 0; private sprayT = 0;
   private casings: { mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number }[] = [];
@@ -809,6 +809,7 @@ export class Gun {
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
+    this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4)); }
@@ -1491,6 +1492,7 @@ export class Gun {
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
     this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
+    this.walkT += ((c.sprinting ? 0 : Math.min(1, c.moving)) - this.walkT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
     this.hitmarker = Math.max(0, this.hitmarker - dt); this.critmarker = Math.max(0, this.critmarker - dt); this.killmarker = Math.max(0, this.killmarker - dt);
     if (this.reloadT > 0 && this.reloadSnd) {
@@ -2042,7 +2044,7 @@ export class Gun {
   private restFore: (THREE.Vector3 | null)[] = [null, null];
   private updateFists(dt: number) {
     this.fistTime += dt;
-    const tm = this.fistTime, sp = this.sprintT; this.fistRun += dt * 11.5 * sp; // zancada al correr
+    const tm = this.fistTime, sp = this.sprintT, wk = this.walkT; this.fistRun += dt * (11.5 * sp + 7.5 * wk); // zancada al correr; vaivén más corto al andar
     const raise = this.equipDur > 0 ? ease(1 - this.equipT / this.equipDur) : 1;
     const breathe = Math.sin(tm * 1.7) * 0.006;
     const k = this.punchT > 0 ? this.punchT / this.punchDur : 0;
@@ -2058,7 +2060,7 @@ export class Gun {
       const run = Math.sin(this.fistRun + (side > 0 ? 0 : Math.PI)); // un puño adelante mientras el otro va atrás
       const heave = 0.5 + 0.5 * Math.cos(this.fistRun * 2); // dos pisadas por zancada: el cuerpo baja en cada apoyo
       // (la guardia se mantiene visible: al esprintar sube ~2 cm en vez de hundirse fuera de pantalla)
-      base.z -= 0.075 * run * sp; base.y += (0.022 + 0.024 * run - 0.012 * heave) * sp; base.x += side * 0.012 * sp; // bombeo de carrera, sin vaivén lateral
+      base.z -= (0.075 * sp + 0.022 * wk) * run; base.y += (0.022 + 0.024 * run - 0.012 * heave) * sp + (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * (0.012 * sp + 0.004 * wk); // bombeo de carrera, sin vaivén lateral
       const hitting = this.punchT > 0 && side === this.punchSide;
       let pos = base, back = new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2]);
       if (hitting) {
@@ -2071,17 +2073,19 @@ export class Gun {
       const pose = tuneFist(side, { pos, orient: handBasis(fingersDir, back), curl: fistCurl(side), thumbTurn: 0.6, thumbSwing: 0.4, anchored: true, girth: 1.08, handScale: ARMS_V2 ? 1.24 : 1.28, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) }, hitting ? ext : 0, this.punchHeavy);
       // Al correr la mano sube, baja y avanza: el antebrazo conserva el angulo del reposo y el brazo va de una pieza
       const rest = this.restFore[side > 0 ? 1 : 0];
-      return !hitting && rest && sp > 0 ? { ...pose, foreDir: rest, foreMix: Math.min(1, sp * 3) } : pose;
+      const stride = Math.min(1, sp + wk);
+      return !hitting && rest && stride > 0 ? { ...pose, foreDir: rest, foreMix: Math.min(1, stride * 3) } : pose;
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
     const left = gk && gc && this.gesture.side === -1 ? this.gestureHand(fl, -1, gc, gk) : fl;
     const right = gk && gc && this.gesture.side === 1 ? this.gestureHand(fr, 1, gc, gk) : fr;
     // (esprint: los hombros acompañan la zancada —traslado lateral corto y bajada en cada pisada— sin abrir los codos)
-    const sway = 0.01 * Math.sin(this.fistRun) * sp, bounce = 0.008 * (0.5 + 0.5 * Math.cos(this.fistRun * 2)) * sp;
+    const swayK = Math.min(1, sp + 0.55 * wk);
+    const sway = 0.01 * Math.sin(this.fistRun) * swayK, bounce = 0.008 * (0.5 + 0.5 * Math.cos(this.fistRun * 2)) * swayK;
     const hL = this.helmetEqHand(this.v2Clean(left), -1), hR = this.helmetEqHand(this.v2Clean(right), 1);
     this.arms.update({ right: hR!, left: this.helmetLeft(hL), dt, shoulder: new THREE.Vector3(sway, -bounce, -0.06 * ext) });
-    if (sp < 0.02 && this.punchT <= 0 && !gk) this.restFore = [this.arms.foreAxis(-1), this.arms.foreAxis(1)];
+    if (sp < 0.02 && wk < 0.02 && this.punchT <= 0 && !gk) this.restFore = [this.arms.foreAxis(-1), this.arms.foreAxis(1)];
   }
   /** El cargador vacío cae al suelo (copia del real, con física simple como los casquillos). */
   private dropMag() {
