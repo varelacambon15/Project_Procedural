@@ -16020,11 +16020,2867 @@
     "arma enorme en pantalla",
     "solapes graves"
    ]
+  },
+  "rifle_rara": {
+   "clave": "rifle_rara",
+   "tipo": "rifle",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "rara",
+   "semilla": 1,
+   "nombre": "Ironside 556-B3 O Mk II",
+   "from": "w-xm8",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.891,
+     0.3003,
+     0.0617
+    ],
+    "tamano": [
+     0.891,
+     0.3003,
+     0.0617
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0.0023
+    ],
+    "proporcion": 14.45,
+    "mallas": 17,
+    "triangulos": 4707,
+    "distanciaViewmodel": 0.517,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "w-xm8",
+      "pack": "modern",
+      "min": [
+       -0.19926243476141936,
+       -0.02328002527495521,
+       -0.024587254971265803
+      ],
+      "max": [
+       0.17669876464138978,
+       0.13241295255581242,
+       0.03206485137343408
+      ],
+      "mallas": 1,
+      "triangulos": 956
+     },
+     {
+      "rol": "stock",
+      "id": "w-barrett",
+      "pack": "modern",
+      "min": [
+       -0.445509270698919,
+       -0.076765182070708,
+       -0.026169327087700367
+      ],
+      "max": [
+       -0.19923744705428098,
+       0.08808867995690307,
+       0.026169332675635815
+      ],
+      "mallas": 1,
+      "triangulos": 1056
+     },
+     {
+      "rol": "front",
+      "id": "proc-front-quad",
+      "pack": "proc",
+      "min": [
+       0.17666255481968873,
+       0.03173363506654602,
+       -0.02065430022776128
+      ],
+      "max": [
+       0.38250935621987336,
+       0.09653363115946156,
+       0.02065430022776127
+      ],
+      "mallas": 1,
+      "triangulos": 468
+     },
+     {
+      "rol": "barrel",
+      "id": "proc-barrel",
+      "pack": "proc",
+      "min": [
+       0.3625093707155136,
+       0.05438363448689087,
+       -0.01054999977350236
+      ],
+      "max": [
+       0.44550927069891966,
+       0.07388363488922224,
+       0.010549999773502343
+      ],
+      "mallas": 2,
+      "triangulos": 72
+     },
+     {
+      "rol": "grip",
+      "id": "w-xm8",
+      "pack": "modern",
+      "min": [
+       -0.21000935013895672,
+       -0.14616343010112115,
+       -0.021979551762342456
+      ],
+      "max": [
+       0.04526576847975284,
+       0.042346818961085136,
+       0.029457138851284988
+      ],
+      "mallas": 1,
+      "triangulos": 803
+     },
+     {
+      "rol": "magazine",
+      "id": "w-scarh",
+      "pack": "modern",
+      "min": [
+       0.03478499045778827,
+       -0.15013968133310215,
+       -0.017116043091205325
+      ],
+      "max": [
+       0.13172702683951504,
+       0.029286437865776158,
+       0.0211515911885732
+      ],
+      "mallas": 1,
+      "triangulos": 168
+     },
+     {
+      "rol": "scope",
+      "id": "riser",
+      "pack": "proc",
+      "min": [
+       -0.036237446339621115,
+       0.08943363510737523,
+       -0.010999999940395357
+      ],
+      "max": [
+       0.013762554405436944,
+       0.11503515251646146,
+       0.010999999940395357
+      ],
+      "mallas": 1,
+      "triangulos": 12
+     },
+     {
+      "rol": "scope",
+      "id": "k-att-reflex-west",
+      "pack": "kit",
+      "min": [
+       -0.04031529252399446,
+       0.10687137468660568,
+       -0.024609912186861156
+      ],
+      "max": [
+       0.025073495013818725,
+       0.15013968133310174,
+       0.024609912186860934
+      ],
+      "mallas": 3,
+      "triangulos": 744
+     },
+     {
+      "rol": "front",
+      "id": "era-cover",
+      "pack": "proc",
+      "min": [
+       0.20892416485081666,
+       0.02918963245908123,
+       -0.028514999896287932
+      ],
+      "max": [
+       0.36485526510010713,
+       0.10257763154665334,
+       0.02851500175893307
+      ],
+      "mallas": 3,
+      "triangulos": 272
+     },
+     {
+      "rol": "charging",
+      "id": "era-adapter",
+      "pack": "proc",
+      "min": [
+       0.19292415976453814,
+       0.05913363479981548,
+       -0.025888750329613696
+      ],
+      "max": [
+       0.20892416052449736,
+       0.06913363457629806,
+       0.02588875032961369
+      ],
+      "mallas": 2,
+      "triangulos": 60
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.0462818389343167,
+       0.07351273782411916,
+       -0.025687254965305332
+      ],
+      "max": [
+       0.010718164820775922,
+       0.08291273303190572,
+       0.033164851367473616
+      ],
+      "mallas": 1,
+      "triangulos": 96
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:w-xm8 ↔ scope:riser",
+      "dims": [
+       0.05,
+       0.026,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ scope:k-att-reflex-west",
+      "dims": [
+       0.065,
+       0.026,
+       0.049
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "front:proc-front-quad ↔ front:era-cover",
+      "dims": [
+       0.156,
+       0.065,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ scope:riser",
+      "dims": [
+       0.05,
+       -0.047,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ scope:k-att-reflex-west",
+      "dims": [
+       0.065,
+       -0.065,
+       0.047
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "scope:riser ↔ scope:k-att-reflex-west",
+      "dims": [
+       0.05,
+       0.008,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ magazine:w-scarh",
+      "dims": [
+       0.01,
+       0.175,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 97.8
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       -0.031,
+       0.051
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ grip:w-xm8",
+      "dims": [
+       0.245,
+       0.066,
+       0.051
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 95.8
+     },
+     {
+      "piezas": "scope:riser ↔ charging:sim-mark",
+      "dims": [
+       0.047,
+       -0.007,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 93.9
+     },
+     {
+      "piezas": "scope:k-att-reflex-west ↔ charging:sim-mark",
+      "dims": [
+       0.051,
+       -0.024,
+       0.049
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 86.7
+     },
+     {
+      "piezas": "stock:w-barrett ↔ magazine:w-scarh",
+      "dims": [
+       -0.234,
+       0.106,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.1
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ magazine:w-scarh",
+      "dims": [
+       0.097,
+       0.053,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 54
+     },
+     {
+      "piezas": "stock:w-barrett ↔ grip:w-xm8",
+      "dims": [
+       0.011,
+       0.119,
+       0.048
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 48.4
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ front:era-cover",
+      "dims": [
+       -0.032,
+       0.073,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47.1
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ stock:w-barrett",
+      "dims": [
+       0,
+       0.111,
+       0.051
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 45.2
+     },
+     {
+      "piezas": "stock:w-barrett ↔ front:era-cover",
+      "dims": [
+       -0.408,
+       0.059,
+       0.052
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 37.8
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ front:proc-front-quad",
+      "dims": [
+       0,
+       0.065,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.5
+     },
+     {
+      "piezas": "stock:w-barrett ↔ front:proc-front-quad",
+      "dims": [
+       -0.376,
+       0.056,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 27.4
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.082,
+       -0.024,
+       0
+      ],
+      "piezaMasCercana": "grip:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:w-xm8"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.155,
+       0.01,
+       0
+      ],
+      "piezaMasCercana": "receiver:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:w-xm8"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       0.083,
+       -0.114,
+       0
+      ],
+      "piezaMasCercana": "magazine:w-scarh",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:w-scarh"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.105,
+       0
+      ],
+      "piezaMasCercana": "receiver:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:w-xm8",
+       "scope:riser"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.446,
+       0.064,
+       0
+      ],
+      "piezaMasCercana": "barrel:proc-barrel",
+      "distancia": 0,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.022,
+       0.136,
+       0
+      ],
+      "piezaMasCercana": "scope:k-att-reflex-west",
+      "distancia": 0,
+      "dentroDe": [
+       "scope:k-att-reflex-west"
+      ]
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.171,
+        -0.103,
+        -0.044
+       ],
+       "max": [
+        0.032,
+        0.063,
+        0.097
+       ]
+      },
+      "tamano": [
+       0.203,
+       0.166,
+       0.141
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.149,
+        -0.059,
+        -0.107
+       ],
+       "max": [
+        0.319,
+        0.094,
+        0.065
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.172
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.99,
+      0.14,
+      -0.01
+     ],
+     "arriba": [
+      -0.14,
+      0.96,
+      0.23
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.516,
+     "y0": 0.538,
+     "x1": 1.933,
+     "y1": 3.012
+    },
+    "altoPantallaPct": 247.3,
+    "anchoPantallaPct": 141.8,
+    "canionPctAncho": 0.135,
+    "miraDesvioPx": [
+     252,
+     74
+    ],
+    "bocaEnPantalla": [
+     0.52,
+     0.565
+    ],
+    "GripEnPantalla": [
+     0.655,
+     0.891
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.000000000000117,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.113,
+      1.476,
+      3.483
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.434,
+     "zCamCentro": 0.513,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": 0.278,
+     "y0": 0.452,
+     "x1": 0.739,
+     "y1": 8.263
+    },
+    "altoPantallaPct": 781.1,
+    "anchoPantallaPct": 46.1,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     -1
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.586
+    ],
+    "GripEnPantalla": [
+     0.5,
+     1.291
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "stock:w-barrett (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.514,
+      3.22
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.168,
+     "zCamCentro": 0.25,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      0.17723216390349206,
+      0.36524875441519566,
+      0.3431319774968751,
+      0,
+      -0.45736931762375904,
+      0.26665439101274474,
+      -0.04760451191516807,
+      0,
+      -0.20484021548305617,
+      -0.27936755297717103,
+      0.4031770119551519,
+      0,
+      -0.043141131912227404,
+      -0.05345612882333717,
+      -0.5176889100668919,
+      1
+     ],
+     "rho": 1.3,
+     "k": 0.532,
+     "d": 0.517,
+     "tx": -0.04361737020088819,
+     "ty": -0.05410563763694332,
+     "f": 0.68,
+     "Rmat": [
+      0.3334180916278381,
+      0.6871243908801588,
+      0.6455171939095203,
+      0,
+      -0.8604262437052805,
+      0.5016436983981378,
+      -0.08955601041057584,
+      0,
+      -0.3853557516353838,
+      -0.5255603403178447,
+      0.7584769432003317,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.28960931560174513,
+      0.39764515309118204,
+      0.32442117766854556
+     ],
+     "alto": 0.678,
+     "ancho": 0.308,
+     "valido": true,
+     "depthMin": 0.3449
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_rara_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.3453,
+      "x1": 0.6554,
+      "y0": 0.1587,
+      "y1": 0.8398
+     },
+     "alto": 0.681,
+     "ancho": 0.31,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.1,
+      "brilloArma": 78.1,
+      "desvioArma": 33.6,
+      "ocupaSujeto": 0.99,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 4723,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 78.1,
+      "brilloOk": true,
+      "desvioArma": 33.6,
+      "sdOk": true,
+      "ocupaLin": 0.681,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_rara_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.516,
+      "y0": 0.538,
+      "x1": 1.933,
+      "y1": 3.012
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 64.5,
+      "brilloArma": 84.4,
+      "desvioArma": 60.1,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 353727,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 64.5,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
+  },
+  "rifle_epica": {
+   "clave": "rifle_epica",
+   "tipo": "rifle",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "epica",
+   "semilla": 1,
+   "nombre": "Ironside 556-B3 SD O Mk III",
+   "from": "w-xm8",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.9159,
+     0.3054,
+     0.0593
+    ],
+    "tamano": [
+     0.9159,
+     0.3054,
+     0.0593
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0.0035
+    ],
+    "proporcion": 15.44,
+    "mallas": 13,
+    "triangulos": 7216,
+    "distanciaViewmodel": 0.537,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "w-xm8",
+      "pack": "modern",
+      "min": [
+       -0.21170802915570874,
+       -0.0258452608003239,
+       -0.024587254971265796
+      ],
+      "max": [
+       0.1642531702471004,
+       0.12984771703044373,
+       0.032064851373434074
+      ],
+      "mallas": 1,
+      "triangulos": 956
+     },
+     {
+      "rol": "stock",
+      "id": "w-barrett",
+      "pack": "modern",
+      "min": [
+       -0.4579548650932084,
+       -0.07933041759607672,
+       -0.026169327087700346
+      ],
+      "max": [
+       -0.21168304144857036,
+       0.0855234444315344,
+       0.02616933267563585
+      ],
+      "mallas": 1,
+      "triangulos": 1056
+     },
+     {
+      "rol": "front",
+      "id": "proc-front-quad",
+      "pack": "proc",
+      "min": [
+       0.16421696042539935,
+       0.029168399541177337,
+       -0.020654300227761276
+      ],
+      "max": [
+       0.370063761825584,
+       0.09396839563409287,
+       0.020654300227761265
+      ],
+      "mallas": 1,
+      "triangulos": 468
+     },
+     {
+      "rol": "barrel",
+      "id": "proc-barrel",
+      "pack": "proc",
+      "min": [
+       0.3500637763212242,
+       0.0518183989615224,
+       -0.010549999773502359
+      ],
+      "max": [
+       0.4330636763046303,
+       0.07131839936385377,
+       0.010549999773502341
+      ],
+      "mallas": 2,
+      "triangulos": 72
+     },
+     {
+      "rol": "grip",
+      "id": "w-xm8",
+      "pack": "modern",
+      "min": [
+       -0.22245494453324655,
+       -0.14872866562648984,
+       -0.02197955176234245
+      ],
+      "max": [
+       0.03282017408546301,
+       0.039781583435716444,
+       0.029457138851284995
+      ],
+      "mallas": 1,
+      "triangulos": 803
+     },
+     {
+      "rol": "magazine",
+      "id": "w-scarh",
+      "pack": "modern",
+      "min": [
+       0.022339396063499772,
+       -0.15270491685847107,
+       -0.017116043091205214
+      ],
+      "max": [
+       0.11928143244522656,
+       0.026721202340407244,
+       0.021151591188573314
+      ],
+      "mallas": 1,
+      "triangulos": 168
+     },
+     {
+      "rol": "scope",
+      "id": "riser",
+      "pack": "proc",
+      "min": [
+       -0.04868304073391094,
+       0.08686839927653267,
+       -0.010999999940395355
+      ],
+      "max": [
+       0.001316960011147117,
+       0.09346991729656651,
+       0.010999999940395355
+      ],
+      "mallas": 1,
+      "triangulos": 12
+     },
+     {
+      "rol": "scope",
+      "id": "k-att-scope-lp5mikittelescopica",
+      "pack": "kit",
+      "min": [
+       -0.13752793423411935,
+       0.09146991741041122,
+       -0.021461309865117077
+      ],
+      "max": [
+       0.09016185351135642,
+       0.1527049168584722,
+       0.021461309865117077
+      ],
+      "mallas": 2,
+      "triangulos": 3437
+     },
+     {
+      "rol": "muzzle",
+      "id": "k-att-suppressor-lp5supmg338",
+      "pack": "kit",
+      "min": [
+       0.43106367723537087,
+       0.045327223108806214,
+       -0.016284663788974287
+      ],
+      "max": [
+       0.4579548650932074,
+       0.07804446617858907,
+       0.016246666107326748
+      ],
+      "mallas": 1,
+      "triangulos": 64
+     },
+     {
+      "rol": "charging",
+      "id": "era-display",
+      "pack": "proc",
+      "min": [
+       -0.05952804291722913,
+       0.06937339578429658,
+       0.024388749152421955
+      ],
+      "max": [
+       -0.02552804106948514,
+       0.08137339775124985,
+       0.030888749286532406
+      ],
+      "mallas": 1,
+      "triangulos": 60
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.05872743332860608,
+       0.07094750229875046,
+       -0.02568725496530533
+      ],
+      "max": [
+       -0.0017274295735134615,
+       0.08034749750653702,
+       0.0331648513674736
+      ],
+      "mallas": 1,
+      "triangulos": 120
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:w-xm8 ↔ scope:riser",
+      "dims": [
+       0.05,
+       0.007,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.228,
+       0.038,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ muzzle:k-att-suppressor-lp5supmg338",
+      "dims": [
+       -0.267,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "stock:w-barrett ↔ muzzle:k-att-suppressor-lp5supmg338",
+      "dims": [
+       -0.643,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "front:proc-front-quad ↔ muzzle:k-att-suppressor-lp5supmg338",
+      "dims": [
+       -0.061,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ scope:riser",
+      "dims": [
+       0.05,
+       -0.047,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "scope:riser ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.05,
+       0.002,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ magazine:w-scarh",
+      "dims": [
+       0.01,
+       0.175,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 97.8
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       -0.031,
+       0.051
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "scope:k-att-scope-lp5mikittelescopica ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       -0.011,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ grip:w-xm8",
+      "dims": [
+       0.245,
+       0.066,
+       0.051
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 95.8
+     },
+     {
+      "piezas": "scope:riser ↔ charging:sim-mark",
+      "dims": [
+       0.047,
+       -0.007,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 93.9
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.17,
+       -0.052,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 74.8
+     },
+     {
+      "piezas": "stock:w-barrett ↔ magazine:w-scarh",
+      "dims": [
+       -0.234,
+       0.106,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.1
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ magazine:w-scarh",
+      "dims": [
+       0.097,
+       0.053,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 54
+     },
+     {
+      "piezas": "stock:w-barrett ↔ grip:w-xm8",
+      "dims": [
+       0.011,
+       0.119,
+       0.048
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 48.4
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ stock:w-barrett",
+      "dims": [
+       0,
+       0.111,
+       0.051
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 45.2
+     },
+     {
+      "piezas": "magazine:w-scarh ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.068,
+       -0.065,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 37.8
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ front:proc-front-quad",
+      "dims": [
+       0,
+       0.065,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.5
+     },
+     {
+      "piezas": "stock:w-barrett ↔ front:proc-front-quad",
+      "dims": [
+       -0.376,
+       0.056,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 27.4
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.095,
+       -0.026,
+       0
+      ],
+      "piezaMasCercana": "grip:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:w-xm8"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.154,
+       0.008,
+       0
+      ],
+      "piezaMasCercana": "receiver:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:w-xm8"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       0.071,
+       -0.117,
+       0
+      ],
+      "piezaMasCercana": "magazine:w-scarh",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:w-scarh"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.107,
+       0
+      ],
+      "piezaMasCercana": "receiver:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:w-xm8",
+       "scope:k-att-scope-lp5mikittelescopica"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.46,
+       0.062,
+       0
+      ],
+      "piezaMasCercana": "muzzle:k-att-suppressor-lp5supmg338",
+      "distancia": 0.002,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.035,
+       0.134,
+       0
+      ],
+      "piezaMasCercana": "scope:k-att-scope-lp5mikittelescopica",
+      "distancia": 0,
+      "dentroDe": [
+       "scope:k-att-scope-lp5mikittelescopica"
+      ]
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.182,
+        -0.106,
+        -0.044
+       ],
+       "max": [
+        0.029,
+        0.059,
+        0.086
+       ]
+      },
+      "tamano": [
+       0.211,
+       0.165,
+       0.13
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.137,
+        -0.059,
+        -0.094
+       ],
+       "max": [
+        0.307,
+        0.095,
+        0.068
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.162
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.99,
+      0.13,
+      -0.01
+     ],
+     "arriba": [
+      -0.12,
+      0.95,
+      0.3
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.515,
+     "y0": 0.55,
+     "x1": 1.808,
+     "y1": 2.832
+    },
+    "altoPantallaPct": 228.2,
+    "anchoPantallaPct": 129.4,
+    "canionPctAncho": 0.135,
+    "miraDesvioPx": [
+     252,
+     79
+    ],
+    "bocaEnPantalla": [
+     0.52,
+     0.567
+    ],
+    "GripEnPantalla": [
+     0.655,
+     0.89
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.114,
+      1.476,
+      3.502
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.441,
+     "zCamCentro": 0.532,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": 0.332,
+     "y0": 0.454,
+     "x1": 0.666,
+     "y1": 4.961
+    },
+    "altoPantallaPct": 450.7,
+    "anchoPantallaPct": 33.3,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     1
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.575
+    ],
+    "GripEnPantalla": [
+     0.5,
+     1.028
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1,
+    "fueraDeEncuadre": [
+     "stock:w-barrett (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.516,
+      3.318
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.253,
+     "zCamCentro": 0.348,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      0.17055119689092776,
+      0.366345370354287,
+      0.34898591141785906,
+      0,
+      -0.445061698506399,
+      0.2837989114991338,
+      -0.08041187638407722,
+      0,
+      -0.24066611990633985,
+      -0.2652113401817296,
+      0.39601839765008373,
+      0,
+      -0.04539915901662101,
+      -0.05500226345790106,
+      -0.5379995538937778,
+      1
+     ],
+     "rho": 1.3,
+     "k": 0.534,
+     "d": 0.537,
+     "tx": -0.046240951859183164,
+     "ty": -0.05592990964265733,
+     "f": 0.68,
+     "Rmat": [
+      0.31942245962752397,
+      0.6861220642535827,
+      0.6536098264483974,
+      0,
+      -0.8335485473833085,
+      0.531522193940636,
+      -0.150602046811157,
+      0,
+      -0.4507395161738962,
+      -0.49670984517415795,
+      0.7416961765213472,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.2869401604768617,
+      0.4101149251038627,
+      0.3443254395804031
+     ],
+     "alto": 0.683,
+     "ancho": 0.299,
+     "valido": true,
+     "depthMin": 0.352
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_epica_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.3512,
+      "x1": 0.6479,
+      "y0": 0.1615,
+      "y1": 0.8402
+     },
+     "alto": 0.679,
+     "ancho": 0.297,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.4,
+      "brilloArma": 78.4,
+      "desvioArma": 33.3,
+      "ocupaSujeto": 0.995,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 7232,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 78.4,
+      "brilloOk": true,
+      "desvioArma": 33.3,
+      "sdOk": true,
+      "ocupaLin": 0.679,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_epica_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.515,
+      "y0": 0.55,
+      "x1": 1.808,
+      "y1": 2.832
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 64.5,
+      "brilloArma": 83.8,
+      "desvioArma": 61,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 628793,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 64.5,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
+  },
+  "rifle_legendaria": {
+   "clave": "rifle_legendaria",
+   "tipo": "rifle",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "legendaria",
+   "semilla": 1,
+   "nombre": "Crit Ricochet",
+   "from": "w-xm8",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.9159,
+     0.3054,
+     0.0618
+    ],
+    "tamano": [
+     0.9159,
+     0.3054,
+     0.0618
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0.0024
+    ],
+    "proporcion": 14.83,
+    "mallas": 19,
+    "triangulos": 7728,
+    "distanciaViewmodel": 0.536,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "w-xm8",
+      "pack": "modern",
+      "min": [
+       -0.2117080291557088,
+       -0.0258452608003239,
+       -0.0245872549712658
+      ],
+      "max": [
+       0.16425317024710043,
+       0.12984771703044373,
+       0.032064851373434074
+      ],
+      "mallas": 1,
+      "triangulos": 956
+     },
+     {
+      "rol": "stock",
+      "id": "w-barrett",
+      "pack": "modern",
+      "min": [
+       -0.45795486509320815,
+       -0.07933041759607717,
+       -0.026169327087700374
+      ],
+      "max": [
+       -0.21168304144857003,
+       0.08552344443153397,
+       0.02616933267563582
+      ],
+      "mallas": 1,
+      "triangulos": 1056
+     },
+     {
+      "rol": "front",
+      "id": "proc-front-quad",
+      "pack": "proc",
+      "min": [
+       0.16421696042539938,
+       0.029168399541177337,
+       -0.020654300227761272
+      ],
+      "max": [
+       0.37006376182558404,
+       0.09396839563409287,
+       0.020654300227761272
+      ],
+      "mallas": 1,
+      "triangulos": 468
+     },
+     {
+      "rol": "barrel",
+      "id": "proc-barrel",
+      "pack": "proc",
+      "min": [
+       0.3500637763212242,
+       0.051818398961521954,
+       -0.010549999773502352
+      ],
+      "max": [
+       0.4330636763046303,
+       0.07131839936385333,
+       0.010549999773502352
+      ],
+      "mallas": 2,
+      "triangulos": 72
+     },
+     {
+      "rol": "grip",
+      "id": "w-xm8",
+      "pack": "modern",
+      "min": [
+       -0.22245494453324705,
+       -0.14872866562649031,
+       -0.021979551762342456
+      ],
+      "max": [
+       0.03282017408546256,
+       0.039781583435716014,
+       0.029457138851284988
+      ],
+      "mallas": 1,
+      "triangulos": 803
+     },
+     {
+      "rol": "magazine",
+      "id": "w-scarh",
+      "pack": "modern",
+      "min": [
+       0.02233939606349933,
+       -0.15270491685847107,
+       -0.017116043091205218
+      ],
+      "max": [
+       0.11928143244522611,
+       0.026721202340407244,
+       0.021151591188573314
+      ],
+      "mallas": 1,
+      "triangulos": 168
+     },
+     {
+      "rol": "scope",
+      "id": "riser",
+      "pack": "proc",
+      "min": [
+       -0.048683040733910506,
+       0.08686839927653223,
+       -0.010999999940395246
+      ],
+      "max": [
+       0.001316960011147568,
+       0.09346991729656606,
+       0.010999999940395468
+      ],
+      "mallas": 1,
+      "triangulos": 12
+     },
+     {
+      "rol": "scope",
+      "id": "k-att-scope-lp5mikittelescopica",
+      "pack": "kit",
+      "min": [
+       -0.13752793423411938,
+       0.09146991741041077,
+       -0.021461309865117077
+      ],
+      "max": [
+       0.09016185351135644,
+       0.15270491685847176,
+       0.021461309865117077
+      ],
+      "mallas": 2,
+      "triangulos": 3437
+     },
+     {
+      "rol": "muzzle",
+      "id": "k-att-suppressor-lp5supmg338",
+      "pack": "kit",
+      "min": [
+       0.4310636772353713,
+       0.045327223108806214,
+       -0.016284663788974287
+      ],
+      "max": [
+       0.4579548650932078,
+       0.07804446617858907,
+       0.016246666107326748
+      ],
+      "mallas": 1,
+      "triangulos": 64
+     },
+     {
+      "rol": "front",
+      "id": "era-cover",
+      "pack": "proc",
+      "min": [
+       0.1964785704565273,
+       0.026624396933712546,
+       -0.028514999896287925
+      ],
+      "max": [
+       0.3524096707058178,
+       0.10001239602128464,
+       0.028515001758933074
+      ],
+      "mallas": 3,
+      "triangulos": 272
+     },
+     {
+      "rol": "charging",
+      "id": "era-display",
+      "pack": "proc",
+      "min": [
+       -0.05952804291722916,
+       0.06937339578429658,
+       0.024388749152421958
+      ],
+      "max": [
+       -0.025528041069485155,
+       0.08137339775124985,
+       0.03088874928653241
+      ],
+      "mallas": 1,
+      "triangulos": 60
+     },
+     {
+      "rol": "charging",
+      "id": "era-adapter",
+      "pack": "proc",
+      "min": [
+       0.1804785653702492,
+       0.05656839927444657,
+       -0.025888750329613693
+      ],
+      "max": [
+       0.19647856613020842,
+       0.06656839905092915,
+       0.025888750329613693
+      ],
+      "mallas": 2,
+      "triangulos": 60
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.05872743332860611,
+       0.07094750229875046,
+       -0.025687254965305335
+      ],
+      "max": [
+       -0.0017274295735134754,
+       0.08034749750653702,
+       0.03316485136747361
+      ],
+      "mallas": 1,
+      "triangulos": 144
+     },
+     {
+      "rol": "charging",
+      "id": "legend-vein",
+      "pack": "proc",
+      "min": [
+       -0.12127683067796372,
+       0.03987425614754159,
+       -0.025787254795432098
+      ],
+      "max": [
+       0.39980838691713677,
+       0.07221839998523194,
+       0.03326485306024552
+      ],
+      "mallas": 1,
+      "triangulos": 156
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:w-xm8 ↔ scope:riser",
+      "dims": [
+       0.05,
+       0.007,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.228,
+       0.038,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ muzzle:k-att-suppressor-lp5supmg338",
+      "dims": [
+       -0.267,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "stock:w-barrett ↔ muzzle:k-att-suppressor-lp5supmg338",
+      "dims": [
+       -0.643,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "front:proc-front-quad ↔ muzzle:k-att-suppressor-lp5supmg338",
+      "dims": [
+       -0.061,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "front:proc-front-quad ↔ front:era-cover",
+      "dims": [
+       0.156,
+       0.065,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "front:proc-front-quad ↔ charging:legend-vein",
+      "dims": [
+       0.206,
+       0.032,
+       0.041
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ scope:riser",
+      "dims": [
+       0.05,
+       -0.047,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "scope:riser ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.05,
+       0.002,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "scope:riser ↔ charging:legend-vein",
+      "dims": [
+       0.05,
+       -0.015,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "muzzle:k-att-suppressor-lp5supmg338 ↔ front:era-cover",
+      "dims": [
+       -0.079,
+       0.033,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "front:era-cover ↔ charging:legend-vein",
+      "dims": [
+       0.156,
+       0.032,
+       0.054
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "charging:sim-mark ↔ charging:legend-vein",
+      "dims": [
+       0.057,
+       0.001,
+       0.059
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "muzzle:k-att-suppressor-lp5supmg338 ↔ charging:legend-vein",
+      "dims": [
+       -0.031,
+       0.027,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 99.4
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ magazine:w-scarh",
+      "dims": [
+       0.01,
+       0.175,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 97.8
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       -0.031,
+       0.051
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "scope:k-att-scope-lp5mikittelescopica ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       -0.011,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 96.9
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ grip:w-xm8",
+      "dims": [
+       0.245,
+       0.066,
+       0.051
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 95.8
+     },
+     {
+      "piezas": "scope:riser ↔ charging:sim-mark",
+      "dims": [
+       0.047,
+       -0.007,
+       0.022
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 93.9
+     },
+     {
+      "piezas": "scope:k-att-scope-lp5mikittelescopica ↔ charging:legend-vein",
+      "dims": [
+       0.211,
+       -0.019,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 92.9
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ charging:legend-vein",
+      "dims": [
+       0.286,
+       0.032,
+       0.057
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 75.9
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.17,
+       -0.052,
+       0.043
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 74.8
+     },
+     {
+      "piezas": "grip:w-xm8 ↔ charging:legend-vein",
+      "dims": [
+       0.154,
+       0,
+       0.051
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 60.4
+     },
+     {
+      "piezas": "barrel:proc-barrel ↔ charging:legend-vein",
+      "dims": [
+       0.05,
+       0.02,
+       0.021
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.9
+     },
+     {
+      "piezas": "stock:w-barrett ↔ magazine:w-scarh",
+      "dims": [
+       -0.234,
+       0.106,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.1
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ magazine:w-scarh",
+      "dims": [
+       0.097,
+       0.053,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 54
+     },
+     {
+      "piezas": "magazine:w-scarh ↔ charging:legend-vein",
+      "dims": [
+       0.097,
+       -0.013,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 54
+     },
+     {
+      "piezas": "stock:w-barrett ↔ grip:w-xm8",
+      "dims": [
+       0.011,
+       0.119,
+       0.048
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 48.4
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ front:era-cover",
+      "dims": [
+       -0.032,
+       0.073,
+       0.053
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47.1
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ stock:w-barrett",
+      "dims": [
+       0,
+       0.111,
+       0.051
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 45.2
+     },
+     {
+      "piezas": "stock:w-barrett ↔ front:era-cover",
+      "dims": [
+       -0.408,
+       0.059,
+       0.052
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 37.8
+     },
+     {
+      "piezas": "magazine:w-scarh ↔ scope:k-att-scope-lp5mikittelescopica",
+      "dims": [
+       0.068,
+       -0.065,
+       0.038
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 37.8
+     },
+     {
+      "piezas": "receiver:w-xm8 ↔ front:proc-front-quad",
+      "dims": [
+       0,
+       0.065,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 31.5
+     },
+     {
+      "piezas": "stock:w-barrett ↔ front:proc-front-quad",
+      "dims": [
+       -0.376,
+       0.056,
+       0.041
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 27.4
+     },
+     {
+      "piezas": "stock:w-barrett ↔ charging:legend-vein",
+      "dims": [
+       -0.09,
+       0.032,
+       0.052
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 21.1
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.095,
+       -0.026,
+       0
+      ],
+      "piezaMasCercana": "grip:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "grip:w-xm8"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.154,
+       0.008,
+       0
+      ],
+      "piezaMasCercana": "receiver:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:w-xm8"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       0.071,
+       -0.117,
+       0
+      ],
+      "piezaMasCercana": "magazine:w-scarh",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:w-scarh"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.107,
+       0
+      ],
+      "piezaMasCercana": "receiver:w-xm8",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:w-xm8",
+       "scope:k-att-scope-lp5mikittelescopica"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.46,
+       0.062,
+       0
+      ],
+      "piezaMasCercana": "muzzle:k-att-suppressor-lp5supmg338",
+      "distancia": 0.002,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.035,
+       0.134,
+       0
+      ],
+      "piezaMasCercana": "scope:k-att-scope-lp5mikittelescopica",
+      "distancia": 0,
+      "dentroDe": [
+       "scope:k-att-scope-lp5mikittelescopica"
+      ]
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.17,
+        -0.107,
+        -0.041
+       ],
+       "max": [
+        0.033,
+        0.056,
+        0.106
+       ]
+      },
+      "tamano": [
+       0.203,
+       0.163,
+       0.147
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.137,
+        -0.062,
+        -0.107
+       ],
+       "max": [
+        0.307,
+        0.092,
+        0.065
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.172
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.99,
+      0.13,
+      -0.01
+     ],
+     "arriba": [
+      -0.13,
+      0.97,
+      0.21
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.515,
+     "y0": 0.545,
+     "x1": 1.811,
+     "y1": 2.831
+    },
+    "altoPantallaPct": 228.6,
+    "anchoPantallaPct": 129.7,
+    "canionPctAncho": 0.135,
+    "miraDesvioPx": [
+     253,
+     76
+    ],
+    "bocaEnPantalla": [
+     0.52,
+     0.562
+    ],
+    "GripEnPantalla": [
+     0.655,
+     0.888
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.114,
+      1.478,
+      3.502
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.442,
+     "zCamCentro": 0.532,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": 0.332,
+     "y0": 0.454,
+     "x1": 0.666,
+     "y1": 4.956
+    },
+    "altoPantallaPct": 450.2,
+    "anchoPantallaPct": 33.4,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     0
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.574
+    ],
+    "GripEnPantalla": [
+     0.5,
+     1.027
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1,
+    "fueraDeEncuadre": [
+     "stock:w-barrett (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.516,
+      3.318
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.253,
+     "zCamCentro": 0.348,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      0.17538618779544754,
+      0.37306017640718225,
+      0.34556233914039175,
+      0,
+      -0.468846329633627,
+      0.26017083450813067,
+      -0.0429161552678717,
+      0,
+      -0.19690186551227382,
+      -0.2872016399203557,
+      0.4099907483192782,
+      0,
+      -0.04395190401823308,
+      -0.055716522108296265,
+      -0.5373930654250701,
+      1
+     ],
+     "rho": 1.3,
+     "k": 0.538,
+     "d": 0.536,
+     "tx": -0.04441953149267959,
+     "ty": -0.056398604917330994,
+     "f": 0.68,
+     "Rmat": [
+      0.32605096574749104,
+      0.6935359752579583,
+      0.6424162348183003,
+      0,
+      -0.8716068265449723,
+      0.48366951193239033,
+      -0.07978310063719882,
+      0,
+      -0.36604959726153474,
+      -0.5339210187378609,
+      0.7621916019575347,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.29372251916003655,
+      0.40795966760717167,
+      0.32992495444623643
+     ],
+     "alto": 0.678,
+     "ancho": 0.305,
+     "valido": true,
+     "depthMin": 0.3596
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_legendaria_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.3471,
+      "x1": 0.6537,
+      "y0": 0.1586,
+      "y1": 0.8398
+     },
+     "alto": 0.681,
+     "ancho": 0.307,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.2,
+      "brilloArma": 78,
+      "desvioArma": 33.7,
+      "ocupaSujeto": 0.995,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 7744,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 78,
+      "brilloOk": true,
+      "desvioArma": 33.7,
+      "sdOk": true,
+      "ocupaLin": 0.681,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\rifle_legendaria_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.515,
+      "y0": 0.545,
+      "x1": 1.811,
+      "y1": 2.831
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 64.6,
+      "brilloArma": 84.9,
+      "desvioArma": 61.1,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 352665,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 64.6,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
   }
  },
  "errores": [],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
- "reanudado": 15,
+ "reanudado": 18,
  "camara": {
   "fovJuego": 75,
   "fovViewmodel": 62,
