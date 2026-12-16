@@ -14,8 +14,10 @@ import { GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type G
 import type { GadgetSpec } from "./gadgets";
 import { sanitizePlaced, type PlacedFurniture } from "./furnplace";
 import { ensureUbglState, ubglOf } from "./ubgl";
+import { MAX_SUPER_TOKENS, tokensAtLevel } from "./progress";
+import { SUPER_IDS } from "./supers";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SLOTS = ["slot1", "slot2", "slot3"] as const;
 export const AUTO = "auto";
 export type SlotId = (typeof SLOTS)[number] | typeof AUTO;
@@ -44,7 +46,7 @@ export interface SaveData {
   grenades?: import("./grenades").GrenadeSpec[]; grenadeActive?: number; gadgets?: import("./gadgets").GadgetSpec[]; gadgetActive?: number; furniture?: string[]; placed?: PlacedFurniture[]; superId?: string;
   /** Nivel, experiencia y habilidades (opcional: las partidas antiguas empiezan al nivel de su mejor arma). */
   progress?: import("./progress").ProgressState;
-  /** Súperes desbloqueados con módulos e incursiones completadas (opcional). */ supersOwned?: string[]; raidsDone?: number;
+  /** Súperes desbloqueados (fichas de súper, Spirit Nova secretas; se conservan los de módulos antiguos) y contador legado de incursiones (opcional). */ supersOwned?: string[]; raidsDone?: number;
   /** Tarea 5: progreso de retículas (bajas por familia de óptica y formas desbloqueadas; opcional). */ reticles?: unknown;
   /** Tarea 3: campaña Hack (niveles completados, estrellas, mejores tiempos; opcional: se valida con migrateCampaign). */ campaign?: unknown;
   /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number; gallery?: number };
@@ -112,6 +114,21 @@ const MIGRATIONS: Record<number, (d: Raw) => Raw> = {
       if (isObj(s.rarity) && s.rarity.id === "legendaria") s.bossGuaranteed = true;
     }
     return { ...d, version: 4 };
+  },
+  /**
+   * v4: las súperes se desbloqueaban con módulos e incursiones. v5: ficha de súper cada 5 niveles (máx. 20),
+   * Spirit Nova secreta aparte. No se quita nada ya desbloqueado (`supersOwned` se conserva): las fichas
+   * retroactivas son las ganadas por nivel menos las súperes de sorteo ya desbloqueadas (Spirit Nova no cuenta).
+   */
+  4: (d) => {
+    const rawOwned = Array.isArray(d.supersOwned) ? d.supersOwned : (typeof d.superId === "string" ? [d.superId] : []);
+    const rollable = new Set(rawOwned.filter((x): x is string => typeof x === "string").map((x) => (x === "chrono" ? "timestop" : x)).filter((x) => x !== "spirit" && (SUPER_IDS as string[]).includes(x)));
+    if (!isObj(d.progress)) return { ...d, version: 5 };
+    const prog = { ...(d.progress as Raw) };
+    const level = typeof prog.level === "number" && Number.isFinite(prog.level) ? Math.max(1, Math.floor(prog.level)) : 1;
+    const existing = typeof prog.superTokens === "number" && Number.isFinite(prog.superTokens) ? Math.floor(prog.superTokens) : null;
+    prog.superTokens = Math.max(0, Math.min(MAX_SUPER_TOKENS, existing ?? Math.max(0, tokensAtLevel(level) - rollable.size)));
+    return { ...d, version: 5, progress: prog };
   },
 };
 

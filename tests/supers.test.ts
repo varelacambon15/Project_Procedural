@@ -38,11 +38,26 @@ describe("súperes: muestreo y medidor", () => {
   });
 });
 
-import { rollModule } from "../src/game/supers";
-describe("súperes: módulos", () => {
-  it("dan un súper que aún no tienes, y nada cuando ya están todos", () => {
-    expect(rollModule([], 0)).toBe(SUPER_IDS[0]);
-    const some = SUPER_IDS.slice(0, 21); expect(rollModule(some, 0.5)).toBe(SUPER_IDS[21]);
-    expect(rollModule(SUPER_IDS, 0.3)).toBeNull();
+import { ROLLABLE_IDS, SPIRIT_REQ, rollSuperToken, spiritProgressVisible, spiritUnlocked } from "../src/game/supers";
+describe("súperes: fichas y Spirit Nova", () => {
+  it("el sorteo da una súper bloqueada sin repetir y excluye a Spirit Nova", () => {
+    expect(ROLLABLE_IDS).toHaveLength(21); expect(ROLLABLE_IDS).not.toContain("spirit");
+    expect(rollSuperToken([], 0)).toBe(ROLLABLE_IDS[0]);
+    expect(rollSuperToken(["spirit"], 0)).toBe(ROLLABLE_IDS[0]);
+    expect(rollSuperToken([ROLLABLE_IDS[0]], 0)).toBe(ROLLABLE_IDS[1]);
+    expect(rollSuperToken(ROLLABLE_IDS.slice(0, -1), 0.5)).toBe(ROLLABLE_IDS[ROLLABLE_IDS.length - 1]);
+    for (let i = 0; i < ROLLABLE_IDS.length; i++) expect(rollSuperToken(ROLLABLE_IDS.slice(0, i), 0.5)).not.toBe("spirit");
+    expect(rollSuperToken(ROLLABLE_IDS, 0.3)).toBeNull();
+  });
+  it("Spirit Nova exige campaña, defensa 15 y supervivencia 20; el progreso solo se ve tras la primera", () => {
+    expect(SPIRIT_REQ).toEqual({ defense: 15, survival: 20 });
+    expect(spiritUnlocked({ campaign: false, defense: 15, survival: 20 })).toBe(false);
+    expect(spiritUnlocked({ campaign: true, defense: 14, survival: 20 })).toBe(false);
+    expect(spiritUnlocked({ campaign: true, defense: 15, survival: 19 })).toBe(false);
+    expect(spiritUnlocked({ campaign: true, defense: 15, survival: 20 })).toBe(true);
+    expect(spiritProgressVisible({ campaign: false, defense: 0, survival: 0 })).toBe(false);
+    expect(spiritProgressVisible({ campaign: true, defense: 0, survival: 0 })).toBe(true);
+    expect(spiritProgressVisible({ campaign: false, defense: 15, survival: 0 })).toBe(true);
+    expect(spiritProgressVisible({ campaign: false, defense: 0, survival: 20 })).toBe(true);
   });
 });

@@ -11,8 +11,13 @@ export const SKILLS = data.skills as Record<Branch, SkillNode[]>;
 const NODE = new Map<string, { node: SkillNode; branch: Branch }>();
 for (const b of BRANCHES) for (const n of SKILLS[b]) NODE.set(n.id, { node: n, branch: b });
 
-export interface ProgressState { level: number; xp: number; skills: Record<string, number> }
-export const newProgress = (): ProgressState => ({ level: 1, xp: 0, skills: {} });
+export interface ProgressState { level: number; xp: number; skills: Record<string, number>; /** Fichas de súper sin usar (una cada 5 niveles, hasta 20). */ superTokens: number }
+/** Cada cuántos niveles se gana una ficha de súper y tope total (niveles 1–100 → 20 fichas). */
+export const SUPER_TOKEN_EVERY = 5;
+export const MAX_SUPER_TOKENS = Math.floor(MAX_LEVEL / SUPER_TOKEN_EVERY);
+/** Fichas de súper ganadas por nivel: 1 en el 5, 2 en el 10, …, 20 en el 100. */
+export const tokensAtLevel = (level: number) => Math.max(0, Math.min(MAX_SUPER_TOKENS, Math.floor(Math.max(1, level) / SUPER_TOKEN_EVERY)));
+export const newProgress = (): ProgressState => ({ level: 1, xp: 0, skills: {}, superTokens: 0 });
 
 /** Experiencia para pasar del nivel `l` al siguiente. */
 export function xpToNext(l: number): number { return Math.round(data.xp.base + data.xp.mult * Math.pow(Math.max(0, l - 1), data.xp.exp)); }
@@ -20,9 +25,12 @@ export function xpToNext(l: number): number { return Math.round(data.xp.base + d
 /** Suma experiencia; devuelve cuántos niveles se han subido. En el nivel máximo la barra se queda llena. */
 export function addXp(p: ProgressState, n: number): number {
   if (p.level >= MAX_LEVEL || n <= 0) return 0;
+  const before = tokensAtLevel(p.level);
   p.xp += Math.round(n); let up = 0;
   while (p.level < MAX_LEVEL && p.xp >= xpToNext(p.level)) { p.xp -= xpToNext(p.level); p.level++; up++; }
   if (p.level >= MAX_LEVEL) p.xp = 0;
+  const earned = Math.max(0, tokensAtLevel(p.level) - before);
+  if (earned) p.superTokens = Math.max(0, Math.min(MAX_SUPER_TOKENS, Math.floor(p.superTokens ?? 0) + earned));
   return up;
 }
 
@@ -92,8 +100,18 @@ export function perks(p: ProgressState): Perks {
   };
 }
 
-/** Partidas sin progreso guardado: el jugador empieza al nivel de su mejor arma (sin penalizaciones de golpe). */
-export function migrateProgress(saved: Partial<ProgressState> | undefined, weaponLevels: number[]): ProgressState {
-  if (saved && typeof saved.level === "number") return { level: Math.max(1, Math.min(MAX_LEVEL, Math.floor(saved.level))), xp: Math.max(0, saved.xp ?? 0), skills: { ...(saved.skills ?? {}) } };
-  return { level: Math.max(1, Math.min(MAX_LEVEL, ...(weaponLevels.length ? [Math.max(...weaponLevels)] : [1]))), xp: 0, skills: {} };
+/**
+ * Partidas sin progreso guardado: el jugador empieza al nivel de su mejor arma (sin penalizaciones de golpe).
+ * Migración retroactiva de fichas: si el guardado no trae `superTokens`, se calculan las ganadas por nivel menos
+ * las súperes de sorteo ya desbloqueadas (`ownedRollable`), sin quitar nada de lo que ya se tenía.
+ */
+export function migrateProgress(saved: Partial<ProgressState> | undefined, weaponLevels: number[], ownedRollable = 0): ProgressState {
+  const has = !!saved && typeof saved.level === "number";
+  const level = has ? Math.max(1, Math.min(MAX_LEVEL, Math.floor(saved!.level!))) : Math.max(1, Math.min(MAX_LEVEL, ...(weaponLevels.length ? [Math.max(...weaponLevels)] : [1])));
+  const xp = has ? Math.max(0, saved!.xp ?? 0) : 0;
+  const skills = has ? { ...(saved!.skills ?? {}) } : {};
+  const owned = Math.max(0, Math.floor(ownedRollable));
+  const rawTokens = saved && typeof saved.superTokens === "number" && Number.isFinite(saved.superTokens) ? Math.floor(saved.superTokens) : null;
+  const superTokens = Math.max(0, Math.min(MAX_SUPER_TOKENS, rawTokens ?? Math.max(0, tokensAtLevel(level) - owned)));
+  return { level, xp, skills, superTokens };
 }

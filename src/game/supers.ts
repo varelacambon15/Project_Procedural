@@ -55,10 +55,22 @@ export class SuperMeter {
   use(): boolean { if (!this.ready) return false; this.charge = 0; return true; }
 }
 
-/** Probabilidad de que caiga un módulo de súper (los súperes se desbloquean con módulos; no son fáciles de conseguir). */
-export const MODULE_CHANCE = { kill: 0.003, big: 0.012, boss: 0.06, raidChest: 0.06, raidBoss: 0.25, raidBossPerDifficulty: 0.1 };
-/** Súper al azar de los que faltan (null si ya los tienes todos). */
-export function rollModule(owned: readonly SuperId[], rnd: number): SuperId | null {
-  const left = SUPER_IDS.filter((id) => !owned.includes(id));
-  return left.length ? left[Math.floor(rnd * left.length)] : null;
+/** Súperes que entran en el sorteo de las fichas: todas menos Spirit Nova (legendaria y secreta). */
+export const ROLLABLE_IDS: SuperId[] = SUPER_IDS.filter((id) => id !== "spirit");
+/**
+ * Umbrales de Spirit Nova (acordados 22/11, fáciles de cambiar aquí): oleada 15 en defensa del núcleo y
+ * oleada 20 en supervivencia, además de completar la campaña Hack. Se desbloquea sola al cumplir las tres.
+ */
+export const SPIRIT_REQ = { defense: 15, survival: 20 } as const;
+export interface SpiritProgress { campaign: boolean; defense: number; survival: number }
+/** ¿Se cumplen las tres condiciones secretas de Spirit Nova? */
+export const spiritUnlocked = (p: SpiritProgress) => p.campaign && p.defense >= SPIRIT_REQ.defense && p.survival >= SPIRIT_REQ.survival;
+/** El progreso de las tres condiciones solo se muestra al conseguir la primera. */
+export const spiritProgressVisible = (p: SpiritProgress) => p.campaign || p.defense >= SPIRIT_REQ.defense || p.survival >= SPIRIT_REQ.survival;
+/** Súper al azar de las bloqueadas que sí entran en el sorteo (null si ya están todas). `rnd` en [0,1). */
+export function rollSuperToken(owned: readonly SuperId[], rnd: number): SuperId | null {
+  const left = ROLLABLE_IDS.filter((id) => !owned.includes(id));
+  if (!left.length) return null;
+  const r = Math.max(0, Math.min(0.999999999, rnd));
+  return left[Math.floor(r * left.length)];
 }
