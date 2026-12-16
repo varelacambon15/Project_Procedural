@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { PBR_SURFACE_CODE, PBR_TILE_M, applyPbrToMaterial, estimatePbrVramMb, matsOld, pbrUrl, transcoderUrl, type PbrCode } from "../src/game/pbrmaterials";
+import { PBR_SURFACE_CODE, PBR_TILE_M, applyPbrToMaterial, estimatePbrVramMb, matsOld, pbrUrl, tagPbr, transcoderUrl, type PbrCode } from "../src/game/pbrmaterials";
+import { kitPbrSurface } from "../src/game/hallkit";
 
 const manifest = JSON.parse(readFileSync(new URL("../tools/materials/manifest.json", import.meta.url), "utf8")) as {
   materials: { id: string; tile_m: [number, number] }[];
@@ -44,9 +45,30 @@ describe("materiales PBR KTX2 (carga)", () => {
     expect(mat.roughnessMap).toBe(orm);
     expect(mat.metalnessMap).toBe(orm);
     expect(mat.aoMap).toBe(orm);
-    expect(mat.roughness).toBe(1);
-    expect(mat.metalness).toBe(1);
+    // los escalares se conservan: surfaceOf clasifica impactos/pasos por ellos (no debe cambiar el sonido)
+    expect(mat.roughness).toBe(0.62);
+    expect(mat.metalness).toBe(0.15);
     expect(mat.color.getHex()).toBe(0x3c4046); // el tono lo sigue mandando el color previo
+  });
+
+  it("el kit del hall mapea pieza+material a superficie PBR y respeta los acentos", () => {
+    expect(kitPbrSurface("suelo_modulo", "hormigon", "concrete")).toBe("suelo");
+    expect(kitPbrSurface("pared_modulo", "hormigon", "concrete")).toBe("pared");
+    expect(kitPbrSurface("pilar_hangar", "hormigon2", "concrete")).toBe("pared");
+    expect(kitPbrSurface("viga_techo", "acero", "steel")).toBe("techo");
+    expect(kitPbrSurface("pared_modulo", "acero", "steel")).toBe("metalCepillado");
+    expect(kitPbrSurface("pared_modulo", "acero_pint", "painted")).toBe("metalPintado");
+    expect(kitPbrSurface("contenedor_carga", "acero_pint", "painted")).toBe("chapa");
+    expect(kitPbrSurface("suelo_banda", "baldosa", "tile")).toBe("suelo");
+    expect(kitPbrSurface("pared_modulo", "goma", "rubber")).toBe("goma");
+    for (const a of ["amarillo", "cian", "negro", "ambar", "foco"]) expect(kitPbrSurface("pared_modulo", a, "painted"), a).toBeNull();
+  });
+
+  it("tagPbr guarda superficie y repetición en el material sin tocar sus mapas", () => {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+    tagPbr(mat, "suelo", [7.5, 17.1875]);
+    expect(mat.userData.pbr).toEqual({ surface: "suelo", repeat: [7.5, 17.1875] });
+    expect(mat.map).toBeNull();
   });
 
   it("la estimación de VRAM cuenta el ORM una sola vez y suma mipmaps", () => {

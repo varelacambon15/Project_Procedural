@@ -99,6 +99,7 @@ import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
 import { mountHallKit } from "./hallkit";
+import { applyPbrSurfaces, estimatePbrVramMb, matsOld } from "./pbrmaterials";
 import { gore } from "./gore";
 
 const ASSETS = "./weapons/";
@@ -131,7 +132,22 @@ scene.add(camera);
 const rim = new THREE.DirectionalLight(0xbfd8ff, 0.4); rim.position.set(0.8, 0.6, -1.2); camera.add(rim); camera.add(rim.target); rim.target.position.set(0, -0.2, 0.5);
 const world = buildRange(scene);
 // Kit del hangar (80c): paredes, pilares, vigas, suelo y contenedores de Blender sobre el hall; colisiones al momento
-mountHallKit(scene, world.colliders);
+const kit = mountHallKit(scene, world.colliders);
+// Materiales PBR KTX2 sobre las superficies etiquetadas (world/hallkit): primero el mundo ya montado y, cuando el
+// kit GLB termina de cargar, otra pasada (idempotente). Con ?mats=old no se toca nada. Solo capa de render:
+// si un KTX2 falla, esa superficie conserva su material anterior.
+const pbrReady = (async () => {
+  try {
+    const first = await applyPbrSurfaces(scene, renderer);
+    await kit.ready.catch(() => 0);
+    const second = await applyPbrSurfaces(scene, renderer);
+    return { first, second, vramMb: estimatePbrVramMb(scene) };
+  } catch (e) {
+    console.warn("materiales PBR no disponibles, se mantiene el material anterior", e);
+    return { first: null, second: null, error: String(e), vramMb: estimatePbrVramMb(scene) };
+  }
+})();
+void pbrReady;
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
 const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
@@ -3027,6 +3043,8 @@ async function boot() {
     gpuWatch, guard,
     /** Recursos vivos de la escena (geometrías, materiales y texturas): para comprobar fugas al ir y volver del nivel. */
     sceneResources: () => countResources(scene),
+    /** Materiales PBR KTX2: promesa de aplicación, modo viejo (?mats=old) y VRAM estimada. */
+    pbrReady, matsOld: matsOld(), pbrVram: () => estimatePbrVramMb(scene),
   };
 }
 

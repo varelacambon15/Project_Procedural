@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { dress, kindOfName } from "./surfmaps";
+import { dress, kindOfName, type SurfKind } from "./surfmaps";
+import { tagPbr, type PbrSurface } from "./pbrmaterials";
 
 export type KitPiece = "pared_modulo" | "pared_modulo_b" | "pilar_hangar" | "viga_techo" | "suelo_modulo" | "suelo_banda" | "contenedor_carga";
 
@@ -93,8 +94,30 @@ const FILE: Record<KitPiece, string> = {
 /** Mallas que se quitan del suelo liso (la franja solo va en `suelo_banda`). */
 const NO_BAND = /^banda_/;
 
+/** Acentos de color del kit que NO se visten de PBR: su color plano es la señal (amarillo, cian, negro…). */
+const KIT_ACCENTS = new Set(["amarillo", "cian", "negro", "ambar", "foco"]);
+
+/**
+ * Superficie PBR de un material del kit según la pieza y su tipo (`kindOfName`), siguiendo el `use` del manifiesto:
+ * suelo de hormigón M01, pared/pilar M02, techo M03, metal pintado M04, contenedor de chapa M05, rejilla/goma/madera…
+ * Los acentos devuelven null (conservan su material anterior).
+ */
+export function kitPbrSurface(piece: KitPiece, matName: string, kind: SurfKind): PbrSurface | null {
+  if (KIT_ACCENTS.has(matName.toLowerCase())) return null;
+  switch (kind) {
+    case "concrete": return piece.startsWith("suelo") ? "suelo" : "pared";
+    case "steel": return piece === "viga_techo" ? "techo" : "metalCepillado";
+    case "painted": return piece === "contenedor_carga" ? "chapa" : "metalPintado";
+    case "rubber": return "goma";
+    case "tile": return "suelo";
+    case "wood": return "madera";
+    case "ceiling": return "techo";
+    case "crate": return "madera";
+  }
+}
+
 /** Funde las mallas de un GLB por material, en el sistema del GLB. */
-function mergeByMaterial(root: THREE.Object3D, skip?: RegExp): { geo: THREE.BufferGeometry; mat: THREE.Material }[] {
+function mergeByMaterial(root: THREE.Object3D, skip?: RegExp, piece?: KitPiece): { geo: THREE.BufferGeometry; mat: THREE.Material }[] {
   root.updateMatrixWorld(true);
   const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
   root.traverse((o) => {
@@ -123,7 +146,12 @@ function mergeByMaterial(root: THREE.Object3D, skip?: RegExp): { geo: THREE.Buff
     const geo = mergeGeometries(list, false); if (!geo) continue;
     if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
       const sm = mat as THREE.MeshStandardMaterial, { kind } = kindOfName(sm.name || "");
-      if (!sm.transparent && sm.emissive.getHex() === 0) dress(sm, kind, 1, 1);
+      if (!sm.transparent && sm.emissive.getHex() === 0) {
+        dress(sm, kind, 1, 1);
+        // PBR con repetición [1,1]: la UV ya va en metros/tile (ver arriba), la misma densidad que hoy.
+        const surf = piece ? kitPbrSurface(piece, sm.name || "", kind) : null;
+        if (surf) tagPbr(sm, surf, [1, 1]);
+      }
     }
     out.push({ geo, mat });
   }
@@ -150,7 +178,7 @@ export function mountHallKit(scene: THREE.Scene, colliders: THREE.Box3[], baseUr
     if (!root) return 0;
     const m = new THREE.Matrix4();
     let calls = 0;
-    for (const { geo, mat } of mergeByMaterial(root, piece === "suelo_modulo" ? NO_BAND : undefined)) {
+    for (const { geo, mat } of mergeByMaterial(root, piece === "suelo_modulo" ? NO_BAND : undefined, piece)) {
       const im = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach((p, i) => im.setMatrixAt(i, placementMatrix(p, m)));
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();

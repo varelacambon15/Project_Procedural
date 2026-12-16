@@ -118,8 +118,12 @@ export function loadPbrTextures(code: PbrCode, repeat: readonly [number, number]
 
 /**
  * Pone los mapas PBR en un material existente. Se conserva su `color` (tiñe como el mapa procedural anterior,
- * casi gris), su `emissive`/`emissiveMap` y su `normalScale`: no cambia el tono global ni añade luces.
- * `roughness`/`metalness` pasan a 1 porque el ORM ya lleva los valores absolutos (G y B del manifiesto).
+ * casi gris), su `emissive`/`emissiveMap`, su `normalScale` y sus escalares `roughness`/`metalness`: no cambia
+ * el tono global, no añade luces y —importante— no cambia el sonido de impactos/pasos, porque `surfaceOf`
+ * (surfaces.ts, vía main/gun) clasifica la superficie por esos escalares. El ORM modula sobre el escalar igual
+ * que hacían los mapas procedurales (que tampoco eran 1).
+ * shortcut: el escalar se conserva en vez de valer 1 (ORM absoluto del manifiesto); mejorarlo si surfaceOf
+ * llegara a leer el ORM o si se acepta recalibrar la clasificación de sonido a la vez.
  */
 export function applyPbrToMaterial(mat: THREE.MeshStandardMaterial, tex: PbrTextures): THREE.MeshStandardMaterial {
   mat.map = tex.albedo;
@@ -128,8 +132,6 @@ export function applyPbrToMaterial(mat: THREE.MeshStandardMaterial, tex: PbrText
   mat.metalnessMap = tex.orm; // B
   mat.aoMap = tex.orm; // R (channel 0 = uv)
   mat.aoMapIntensity = 1;
-  mat.roughness = 1;
-  mat.metalness = 1;
   mat.userData.pbrApplied = true;
   mat.needsUpdate = true;
   return mat;
