@@ -1,0 +1,1874 @@
+{
+ "inicio": 1797456392868,
+ "siguienteSemilla": 881,
+ "bases": {
+  "x-p4-nagant": {
+   "id": "x-p4-nagant",
+   "label": "NAGANT",
+   "layout": "modular-long",
+   "descubiertaEn": 1,
+   "combos": [
+    {
+     "seed": 2,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "AAL-377H",
+     "rareza": "comun",
+     "era": "rustic",
+     "arquetipo": "standard",
+     "nivel": 10,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "rust",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail",
+      "tape"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 4,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "P-6711G Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 9,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:brake-short",
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 20,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "PMAL806",
+     "rareza": "comun",
+     "era": "rustic",
+     "arquetipo": "standard",
+     "nivel": 12,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "rust",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail",
+      "tape"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 64,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "J67 Mesquite Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 11,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:weight",
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 69,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "RX-38 Mk III",
+     "rareza": "epica",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 15,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:comp-vent",
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 81,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Throwaway",
+     "rareza": "legendaria",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 13,
+     "modLevel": 3,
+     "mira": "iron:hi_revolver",
+     "boca": "acc:comp-vent",
+     "acabado": "woodbrass",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-judge-44"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  },
+  "x-rev-h": {
+   "id": "x-rev-h",
+   "label": "REV-H",
+   "layout": "modular-long",
+   "descubiertaEn": 1,
+   "combos": [
+    {
+     "seed": 3,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "TM-72G",
+     "rareza": "comun",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 11,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "woodbrass",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "grip",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-rev-h"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 120,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "RV-44 O Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "quick",
+     "nivel": 14,
+     "modLevel": 1,
+     "mira": "iron:hi_revolver",
+     "boca": null,
+     "acabado": "parkerized",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "grip",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-rev-h"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 193,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "B-4874N",
+     "rareza": "comun",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 9,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "grip",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-rev-h"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 228,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Bushwhack 44 Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "standard",
+     "nivel": 10,
+     "modLevel": 1,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "grip",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-rev-h"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 294,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Sundown O Mk III",
+     "rareza": "epica",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 8,
+     "modLevel": 0,
+     "mira": "iron:hi_revolver",
+     "boca": "acc:flashhider-c",
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "grip",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-rev-h"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 300,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Resonance",
+     "rareza": "legendaria",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 9,
+     "modLevel": 2,
+     "mira": "iron:hi_revolver",
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "grip",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-rev-h"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  },
+  "x-p6-mp412rex": {
+   "id": "x-p6-mp412rex",
+   "label": "MP412REX",
+   "layout": "modular-long",
+   "descubiertaEn": 1,
+   "combos": [
+    {
+     "seed": 5,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Sundown",
+     "rareza": "comun",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 12,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 31,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Tombstone Mk II",
+     "rareza": "rara",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 8,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 111,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "M-5K",
+     "rareza": "comun",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 13,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 119,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "L77-TJG Mk II",
+     "rareza": "rara",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 8,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "twotone",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 299,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "CWNV44 O Mk III",
+     "rareza": "epica",
+     "era": "rustic",
+     "arquetipo": "standard",
+     "nivel": 14,
+     "modLevel": 0,
+     "mira": "acc:reddot",
+     "boca": "acc:comp-vent",
+     "acabado": "rust",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail",
+      "tape"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 303,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Two Minds",
+     "rareza": "legendaria",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 16,
+     "modLevel": 1,
+     "mira": null,
+     "boca": "acc:flashhider-c",
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  },
+  "x-p3-rev-45lc": {
+   "id": "x-p3-rev-45lc",
+   "label": "REV-45LC",
+   "layout": "modular-long",
+   "descubiertaEn": 1,
+   "combos": [
+    {
+     "seed": 17,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "VK7",
+     "rareza": "comun",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 9,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "parkerized",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 43,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Mesquite Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 11,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 44,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "J-254A",
+     "rareza": "comun",
+     "era": "rustic",
+     "arquetipo": "heavy",
+     "nivel": 8,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "rust",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail",
+      "tape"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 57,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Tombstone 16 Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 12,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "woodbrass",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 62,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "V-54 O Mk III",
+     "rareza": "epica",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 10,
+     "modLevel": 0,
+     "mira": "iron:hi_revolver",
+     "boca": "acc:flashhider-c",
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 70,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "The Echo",
+     "rareza": "legendaria",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 10,
+     "modLevel": 0,
+     "mira": "iron:hi_revolver",
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-k-desperado"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  },
+  "x-k-judge-44": {
+   "id": "x-k-judge-44",
+   "label": "JUDGE-44",
+   "layout": "modular-long",
+   "descubiertaEn": 21,
+   "combos": [
+    {
+     "seed": 30,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "HX85 Sidewinder",
+     "rareza": "comun",
+     "era": "rustic",
+     "arquetipo": "standard",
+     "nivel": 8,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "parkerized",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "grip",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 36,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "CF-978 Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 11,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "grip",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 104,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "ZZ60 Tombstone",
+     "rareza": "comun",
+     "era": "classic",
+     "arquetipo": "quick",
+     "nivel": 10,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "grip",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 116,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Rattler 357 Mk II",
+     "rareza": "rara",
+     "era": "classic",
+     "arquetipo": "quick",
+     "nivel": 13,
+     "modLevel": 1,
+     "mira": null,
+     "boca": "acc:comp-vent",
+     "acabado": "woodbrass",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "grip",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 125,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "SE6211B3 Mk III",
+     "rareza": "epica",
+     "era": "classic",
+     "arquetipo": "heavy",
+     "nivel": 15,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:flashhider-c",
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "grip",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 162,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Last Will",
+     "rareza": "legendaria",
+     "era": "rustic",
+     "arquetipo": "standard",
+     "nivel": 11,
+     "modLevel": 0,
+     "mira": "k-att-reddot-lprtubo30",
+     "boca": null,
+     "acabado": "rust",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "grip",
+       "from": "x-k-judge-44"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  },
+  "x-p2-rb-454": {
+   "id": "x-p2-rb-454",
+   "label": "RB-454",
+   "layout": "modular-long",
+   "descubiertaEn": 41,
+   "combos": [
+    {
+     "seed": 41,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Rattler",
+     "rareza": "comun",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 12,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "sand",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "front",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p2-rb-454"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 48,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "PCNS-3N Mk II",
+     "rareza": "rara",
+     "era": "rustic",
+     "arquetipo": "standard",
+     "nivel": 10,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "rust",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "front",
+       "from": "x-p6-mp412rex"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p2-rb-454"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail",
+      "tape"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p6-mp412rex"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 67,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "LF247",
+     "rareza": "comun",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 14,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p2-rb-454"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 91,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "W24 Rattler Mk II",
+     "rareza": "rara",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 13,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p2-rb-454"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p4-nagant"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 102,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Outlaw 890 Mk III",
+     "rareza": "epica",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 16,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:brake-short",
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p2-rb-454"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 143,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Hailstorm",
+     "rareza": "legendaria",
+     "era": "modern",
+     "arquetipo": "standard",
+     "nivel": 10,
+     "modLevel": 0,
+     "mira": "iron:hi_tres_puntos",
+     "boca": null,
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p2-rb-454"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p2-rb-454"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  },
+  "x-p5-magnum": {
+   "id": "x-p5-magnum",
+   "label": "MAGNUM",
+   "layout": "modular-long",
+   "descubiertaEn": 61,
+   "combos": [
+    {
+     "seed": 80,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Gravedigger 357",
+     "rareza": "comun",
+     "era": "rustic",
+     "arquetipo": "heavy",
+     "nivel": 8,
+     "modLevel": 2,
+     "mira": null,
+     "boca": null,
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p5-magnum"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 88,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "RC-357 Mk II",
+     "rareza": "rara",
+     "era": "modern",
+     "arquetipo": "heavy",
+     "nivel": 11,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:flashhider-c",
+     "acabado": "sand",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p5-magnum"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 113,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Tombstone 37",
+     "rareza": "comun",
+     "era": "modern",
+     "arquetipo": "heavy",
+     "nivel": 9,
+     "modLevel": 0,
+     "mira": null,
+     "boca": null,
+     "acabado": "twotone",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p5-magnum"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "comun"
+    },
+    {
+     "seed": 141,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "RC-357 Mk II",
+     "rareza": "rara",
+     "era": "modern",
+     "arquetipo": "heavy",
+     "nivel": 16,
+     "modLevel": 0,
+     "mira": null,
+     "boca": "acc:compensator",
+     "acabado": "black",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p5-magnum"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-rev-h"
+      }
+     ],
+     "rarezaPedida": "rara"
+    },
+    {
+     "seed": 142,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "JR-900S O Mk III",
+     "rareza": "epica",
+     "era": "modern",
+     "arquetipo": "heavy",
+     "nivel": 9,
+     "modLevel": 1,
+     "mira": "iron:hi_tres_puntos",
+     "boca": "acc:weight",
+     "acabado": "sand",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p5-magnum"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "epica"
+    },
+    {
+     "seed": 195,
+     "type": "revolver",
+     "layout": "modular-long",
+     "nombre": "Hoarder",
+     "rareza": "legendaria",
+     "era": "modern",
+     "arquetipo": "heavy",
+     "nivel": 15,
+     "modLevel": 0,
+     "mira": "k-att-reflex-east",
+     "boca": null,
+     "acabado": "olive",
+     "partes": [
+      {
+       "rol": "receiver",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "grip",
+       "from": "x-p5-magnum"
+      },
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      },
+      {
+       "rol": "magazine",
+       "from": "x-p5-magnum"
+      }
+     ],
+     "cambios": [
+      "swap:front",
+      "front-len",
+      "rail"
+     ],
+     "piezasCambiadas": [
+      {
+       "rol": "front",
+       "from": "x-p3-rev-45lc"
+      }
+     ],
+     "rarezaPedida": "legendaria"
+    }
+   ]
+  }
+ },
+ "ultimaBaseNueva": 61,
+ "escaneadas": 880
+}
