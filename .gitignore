@@ -9,3 +9,6 @@ release/
 # Voces (Kokoro): entorno y modelo locales
 tools/voces/.venv/
 tools/voces/modelo/
+
+# Materiales PBR generados (KTX2 ETC1S; registro versionado en tools/materials/SALIDA.json)
+public/materials/**/*.ktx2
