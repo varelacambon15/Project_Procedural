@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { PBR_SURFACE_CODE, PBR_TILE_M, applyPbrToMaterial, estimatePbrVramMb, matsOld, pbrUrl, tagPbr, transcoderUrl, type PbrCode } from "../src/game/pbrmaterials";
 import { kitPbrSurface } from "../src/game/hallkit";
+import { tuneMaterials } from "../src/game/gfx";
 
 const manifest = JSON.parse(readFileSync(new URL("../tools/materials/manifest.json", import.meta.url), "utf8")) as {
   materials: { id: string; tile_m: [number, number] }[];
@@ -69,6 +70,25 @@ describe("materiales PBR KTX2 (carga)", () => {
     tagPbr(mat, "suelo", [7.5, 17.1875]);
     expect(mat.userData.pbr).toEqual({ surface: "suelo", repeat: [7.5, 17.1875] });
     expect(mat.map).toBeNull();
+  });
+
+  it("tuneMaterials afina todos los slots PBR con tope 8 y respeta NearestFilter", () => {
+    const tex = (minFilter = THREE.LinearMipmapLinearFilter) => { const t = new THREE.Texture(); t.minFilter = minFilter; return t; };
+    const orm = tex(), near = tex(THREE.NearestFilter);
+    const mat = new THREE.MeshStandardMaterial();
+    applyPbrToMaterial(mat, { albedo: tex(), normal: tex(), orm });
+    mat.emissiveMap = near;
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+    tuneMaterials(scene, 16, false); // ultra pediría 16: el tope es 8
+    expect(mat.map!.anisotropy).toBe(8);
+    expect(mat.normalMap!.anisotropy).toBe(8);
+    expect(mat.roughnessMap!.anisotropy).toBe(8);
+    expect(mat.metalnessMap!.anisotropy).toBe(8);
+    expect(mat.aoMap!.anisotropy).toBe(8);
+    expect(near.anisotropy).toBe(1); // NearestFilter (pixel art del juego) no se toca
+    tuneMaterials(scene, 4, false);
+    expect(mat.map!.anisotropy).toBe(4);
   });
 
   it("la estimación de VRAM cuenta el ORM una sola vez y suma mipmaps", () => {

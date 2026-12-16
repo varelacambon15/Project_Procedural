@@ -71,13 +71,16 @@ export function initPbr(renderer: THREE.WebGLRenderer): KTX2Loader {
 }
 export const pbrAnisotropy = () => aniso;
 
-function configure(tex: THREE.Texture, srgb: boolean): THREE.Texture {
+function configure(tex: THREE.Texture, kind: PbrMap): THREE.Texture {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  // colorSpace correcto: albedo sRGB; normal y ORM lineales (NoColorSpace). Mipmaps: los KTX2 ya traen la
+  // cadena (--genmipmap al codificar) y se generan si faltara alguno; filtrado lineal con mipmaps.
+  tex.colorSpace = kind === "albedo" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = aniso;
+  tex.anisotropy = aniso; // min(8, máximo de la GPU), fijado en initPbr
+  tex.userData.pbrMap = kind;
   tex.needsUpdate = true;
   return tex;
 }
@@ -93,7 +96,7 @@ function loadRaw(code: PbrCode): Promise<PbrTextures> {
       l.loadAsync(pbrUrl(code, "orm")),
     ]).then(([albedo, normal, orm]) => {
       orm.channel = 0; // aoMap desde `uv` (sin uv2 en el nivel), ver cabecera
-      return { albedo: configure(albedo, true), normal: configure(normal, false), orm: configure(orm, false) };
+      return { albedo: configure(albedo, "albedo"), normal: configure(normal, "normal"), orm: configure(orm, "orm") };
     });
     p.catch(() => rawCache.delete(code)); // un fallo no se cachea: se podrá reintentar
     rawCache.set(code, p);
@@ -108,8 +111,9 @@ export function loadPbrTextures(code: PbrCode, repeat: readonly [number, number]
   let p = repCache.get(key);
   if (!p) {
     p = loadRaw(code).then((raw) => {
-      const clone = (t: THREE.Texture) => { const c = t.clone(); c.repeat.set(repeat[0], repeat[1]); c.needsUpdate = true; return c; };
-      return { albedo: clone(raw.albedo), normal: clone(raw.normal), orm: clone(raw.orm) };
+      // El clon re-aplica el configure: colorSpace/anisotropía/filtros no se dan por heredados del crudo.
+      const clone = (t: THREE.Texture, kind: PbrMap) => { const c = configure(t.clone(), kind); c.repeat.set(repeat[0], repeat[1]); c.needsUpdate = true; return c; };
+      return { albedo: clone(raw.albedo, "albedo"), normal: clone(raw.normal, "normal"), orm: clone(raw.orm, "orm") };
     });
     repCache.set(key, p);
   }
