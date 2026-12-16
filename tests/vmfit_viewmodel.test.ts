@@ -7,9 +7,11 @@ import {
   VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN, VM_SIGHT_TOL,
   fitViewModelBox, projectPoint, type VmCorner,
 } from "../src/game/vmfit";
+import { VM_FOV } from "../src/game/anim"; // (el FOV real con que vmCam dibuja el arma: main.ts:143; el arnés mide con él)
 
-// El FOV del viewmodel es propio (41,9°) y la pantalla de medición, 16:9.
-const FOV = 41.9;
+// El encuadre se comprueba con el FOV de la cámara del viewmodel (VM_FOV = 62°, el que se renderiza y el que midió
+// la auditoría) y la pantalla de medición 16:9 (1920×1080), no con un valor teórico.
+const FOV = VM_FOV;
 const ASPECT = 16 / 9;
 
 // Empuñadura del arma en el espacio de la cámara del viewmodel: abajo a la derecha, a 24 cm de la cámara.
