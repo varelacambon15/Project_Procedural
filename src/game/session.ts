@@ -114,3 +114,21 @@ export class SessionRecorder {
     } catch { /* si el disco falla, el juego sigue */ }
   }
 }
+
+/** Paquete .json que descarga F10 en el navegador: versión, archivos de la sesión (capturas, eventos, resumen) y notas. */
+export function sessionBundle(files: Map<string, string>, notas: string[]) {
+  return { version: 1, files: Object.fromEntries(files), notas };
+}
+
+/**
+ * E/S del registro en el navegador: envía al servidor de desarrollo si lo hay y conserva siempre la copia en memoria
+ * para que F10 descargue el paquete completo con notas y capturas.
+ */
+export function browserSessionIo(files: Map<string, string>, send: (rel: string, b64: string) => Promise<void>): SessionIO {
+  return {
+    write: async (rel, b64) => {
+      files.set(rel, b64);
+      try { await send(rel, b64); } catch { /* sin servidor de desarrollo: queda en memoria para F10 */ }
+    },
+  };
+}

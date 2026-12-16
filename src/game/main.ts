@@ -7,7 +7,7 @@ import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
 import { Post } from "./post";
-import { SessionRecorder, type SessionIO } from "./session";
+import { SessionRecorder, browserSessionIo, sessionBundle, type SessionIO } from "./session";
 import { LoopGuard } from "./loopguard";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
@@ -207,32 +207,28 @@ const grabShot = async (): Promise<string | null> => {
   } catch { return null; }
 };
 let sessionCtx: () => Record<string, unknown> = () => ({}); // (se rellena más abajo, donde existen el modo de juego y el inventario)
-// Registro de sesión en el navegador: sin el puente de escritorio (window.ppSession) los archivos van al servidor de
-// desarrollo (POST /__session/write → Documentos/ProvingGrounds/sesiones); si no hay servidor (build de producción),
-// quedan en memoria y F10 descarga un solo paquete .json. Las notas se apuntan además en localStorage.
+// Registro de sesión en el navegador: sin el puente de escritorio (window.ppSession) los archivos se envían al servidor
+// de desarrollo (POST /__session/write -> Documentos/ProvingGrounds/sesiones) y además se guardan en memoria: F10 descarga
+// un solo paquete .json con todos los archivos y las notas (que también se apuntan en localStorage).
 const NOTES_KEY = "pp.session.notes";
 const readNotes = (): string[] => {
   try { const v: unknown = JSON.parse(localStorage.getItem(NOTES_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
 };
 const addNote = (text: string) => { const s = text.trim().slice(0, 300); if (!s) return; try { localStorage.setItem(NOTES_KEY, JSON.stringify([...readNotes(), s])); } catch { /* sin almacenamiento */ } };
 const sessionFiles = new Map<string, string>();
-const browserSessionIo: SessionIO = {
-  write: async (rel, b64) => {
-    try {
-      const r = await fetch("/__session/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rel, b64 }) });
-      if (!r.ok) throw new Error(`write ${r.status}`);
-    } catch { sessionFiles.set(rel, b64); } // sin servidor de desarrollo: respaldo para F10
-  },
-};
+const sessionIo: SessionIO = browserSessionIo(sessionFiles, async (rel, b64) => {
+  const r = await fetch("/__session/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rel, b64 }) });
+  if (!r.ok) throw new Error(`write ${r.status}`);
+});
 function downloadSession() {
   const notes = readNotes();
   if (!sessionFiles.size && !notes.length) return;
-  const blob = new Blob([JSON.stringify({ version: 1, files: Object.fromEntries(sessionFiles), notas: notes })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(sessionBundle(sessionFiles, notes))], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = `sesion_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const session = new SessionRecorder((globalThis as unknown as { ppSession?: SessionIO }).ppSession ?? browserSessionIo, grabShot,
+const session = new SessionRecorder((globalThis as unknown as { ppSession?: SessionIO }).ppSession ?? sessionIo, grabShot,
   () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
   () => sessionCtx());
 let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
