@@ -6,6 +6,7 @@ import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { acabadoMaterial, texturaAcabado } from "./acabado";
 import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
 import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
@@ -906,7 +907,13 @@ export class Dummy {
     let mat: VertexPbrMaterial | null = null;
     for (const ms of groups.values()) {
       if (ms.length < 2) continue;
-      if (!mat) { mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] }); gore.warm(mat); }
+      if (!mat) {
+        mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] });
+        // (16/12 pase 3: el humanoide fundido comparte la textura de tela — una instancia para los 18 tipos,
+        // 0 llamadas extra; los robots no se tocan porque su fusión no dependía del `map`)
+        if (md.humanoid) mat.map = texturaAcabado("tela");
+        gore.warm(mat);
+      }
       const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
       const f = mergeByVertexPbr(ms, mat); if (!f) continue;
       const gone = new Set<THREE.Object3D>(ms);
@@ -925,6 +932,8 @@ export class Dummy {
     else if (c.name === "mat_visor") { sm.color.set(0x220806); sm.emissive.set(T.visor); sm.emissiveIntensity = 1.8; }
     else if (c.name === "mat_oscuro") sm.color.set(this.look?.dark ?? T.dark);
     else if (c.name === "mat_chaleco") sm.color.set(this.look?.vest ?? T.vest);
+    // (16/12 pase 3: metal 0,3-0,6 / rough 0,45-0,75 según pieza + textura procedural cacheada como map)
+    acabadoMaterial(c);
   }
 
   get center() { return this.group.localToWorld(new THREE.Vector3(0, (this.kind.cy ?? 1.5) * (this.kind.scale ?? 1), 0)); }

@@ -30,11 +30,14 @@ export class VertexPbrMaterial extends THREE.MeshStandardMaterial {
 export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material): THREE.Mesh | null {
   if (meshes.length < 2) return null;
   const parent = meshes[0].parent; if (!parent) return null;
+  // (16/12 pase 3: si todas las piezas traen UV se conserva — la textura procedural del acabado va como `map`
+  // del material fundido; si alguna no trae, se quitan todas para que `mergeGeometries` no descarte el grupo)
+  const conUv = meshes.every((m) => !!m.geometry.attributes.uv);
   const geos: THREE.BufferGeometry[] = [];
   for (const m of meshes) {
     const src = m.material as THREE.MeshStandardMaterial;
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && !(conUv && k === "uv")) g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     m.updateMatrix(); g.applyMatrix4(m.matrix); // (al espacio del padre)
     const n = g.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2);
