@@ -48,9 +48,12 @@ describe("reticleFor: ópticas del kit", () => {
 });
 
 describe("reticleFor: ópticas procedurales", () => {
-  it("reddot, holo y visores sin modelo", () => {
+  it("reddot, holo, ACOG y visores sin modelo", () => {
     expect(reticleFor("acc:reddot", "dot")).toBe("dot");
     expect(reticleFor("acc:holo", "holo")).toBe("ring-dot");
+    // La ACOG (y su versión compacta) llevan chevron aunque el juego las apunte con sight "holo"
+    expect(reticleFor("acc:acog", "holo")).toBe("chevron");
+    expect(reticleFor("acc:acog-c", "holo")).toBe("chevron");
     expect(reticleFor("acc:scope2", "holo")).toBe("cross");
     expect(reticleFor("acc:scope6", "scope")).toBe("cross");
   });
