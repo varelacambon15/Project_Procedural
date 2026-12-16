@@ -41,7 +41,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
-import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, aimScale, apparentEnlarge, fitViewModelBox, hipScale, projectPoint, projectedSize, type VmCorner } from "./vmfit";
+import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, aimScale, apparentEnlarge, fitViewModelBox, hipScale, projectPoint, projectedSize, type VmCorner, type VmFitResult } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
@@ -186,8 +186,8 @@ export class Gun {
   /** Arreglo 16-12 (paso 1): encuadre del viewmodel por caja envolvente real (fitViewModelBox en vmfit.ts). Resuelto
    *  una vez por arma en reposo: `k` escala sobre la empuñadura y `off` es el offset de cámara (z<0 aleja, saca la
    *  culata de tras el plano). `null` = arma ya encuadrada por objetivos (hipSol) o todavía por resolver. */
-  vmBoxFit: { k: number; off: VmCorner; sightX: number; w: number; h: number; ok: boolean } | null = null; private boxFitDone = false; private boxFitAspect = 0; private boxFitFrames = 0; private boxFitSettle = false;
-  private vmMatBox = new THREE.Matrix4(); private vmBoxPivot = new THREE.Vector3(); private vmBoxSight = new THREE.Vector3(); private vmBoxPos = new THREE.Vector3();
+  vmBoxFit: { k: number; off: VmCorner; sightX: number; w: number; h: number; ok: boolean; grip: readonly [number, number] } | null = null; private boxFitDone = false; private boxFitAspect = 0; private boxFitFrames = 0; private boxFitSettle = false;
+  private vmMatBox = new THREE.Matrix4(); private vmBoxPivot = new THREE.Vector3(); private vmBoxSight = new THREE.Vector3(); private vmBoxPos = new THREE.Vector3(); private vmBoxInv = new THREE.Matrix4();
   /** Tarea 13: acción animada ahora por una pista de poses clave (vmtracks.ts), su progreso y la pista. */
   keyed: { action: VmAction; t: number; track: Track } | null = null;
   /** Estado del cargador en la pista del fotograma anterior (para soltar el viejo al pasar del brocal a «oculto»). */
@@ -1786,6 +1786,44 @@ export class Gun {
     // pose de cadera base (en reposo puro el factor de desvanecimiento de `aimScale` vale ~1).
     const fx = this.fit ? this.fit[0] : 0, fy = this.fit ? this.fit[1] : 0, fz = this.fit ? this.fit[2] : 0;
     this.viewmodel.updateMatrix(); this.sway.updateMatrix(); m.group.updateMatrix();
+    // El cache de `vmLocal` se tomó al ensamblar, con las mallas en su pose de fábrica: piezas que luego mueven el
+    // IK/la animación (la bomba de la escopeta) quedaban fuera de la caja del solver y la sonda medía más silueta
+    // de la planificada. Se vuelven a muestrear AHORA, con el grafo de escena vivo, y ADEMÁS de la rejilla de ~40
+    // puntos por malla se fuerzan los seis vértices extremos (los bordes de la caja envolvente): la rejilla, a
+    // pasos de decenas, se saltaba con frecuencia el vértice más bajo del guardamanos y dejaba la silueta corta.
+    m.group.updateMatrixWorld(true);
+    const invBox = this.vmBoxInv.copy(m.group.matrixWorld).invert();
+    this.vmLocal.length = 0;
+    for (const pt of m.parts) {
+      if (!pt.object.visible) continue;
+      pt.object.traverse((o) => {
+        const me = o as THREE.Mesh;
+        if (!me.isMesh || me.visible === false || !me.geometry) return;
+        const mat = me.material as THREE.Material | THREE.Material[];
+        if ((Array.isArray(mat) ? mat[0] : mat)?.visible === false) return;
+        const pos = me.geometry.attributes.position;
+        let iLo = 0, iHi = 0, xLo = 0, xHi = 0, zLo = 0, zHi = 0;
+        let lo = Infinity, hi = -Infinity, xl = Infinity, xh = -Infinity, zl = Infinity, zh = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          const v = this.vmVec.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(me.matrixWorld).applyMatrix4(invBox);
+          if (v.y < lo) { lo = v.y; iLo = i; } if (v.y > hi) { hi = v.y; iHi = i; }
+          if (v.x < xl) { xl = v.x; xLo = i; } if (v.x > xh) { xh = v.x; xHi = i; }
+          if (v.z < zl) { zl = v.z; zLo = i; } if (v.z > zh) { zh = v.z; zHi = i; }
+        }
+        const step = Math.max(1, Math.ceil(pos.count / 40));
+        const idx = new Set([iLo, iHi, xLo, xHi, zLo, zHi]);
+        for (let i = 0; i < pos.count; i += step) idx.add(i);
+        for (const i of idx) {
+          const v = this.vmVec.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(me.matrixWorld).applyMatrix4(invBox);
+          this.vmLocal.push([v.x, v.y, v.z]);
+        }
+      });
+    }
+    // `vmPts`/`vmScaled` son los buffers de trabajo de `updateViewScale` (paralelos a `vmLocal`): se redimensionan.
+    while (this.vmPts.length < this.vmLocal.length) this.vmPts.push([0, 0, 0]);
+    this.vmPts.length = this.vmLocal.length;
+    while (this.vmScaled.length < this.vmLocal.length) this.vmScaled.push([0, 0, 0]);
+    this.vmScaled.length = this.vmLocal.length;
     this.vmMat2.multiplyMatrices(this.viewmodel.matrix, this.sway.matrix);
     // El `fit` se suma a la pose en su espacio (anim lo aplica al `pos` que persigue el holder): se descuenta ahí,
     // antes de `vmMat2`, para resolver contra la pose base de la clase.
@@ -1807,15 +1845,30 @@ export class Gun {
       gripRegion: [0.52, 0.96, 0.46, 1.04], // la empuñadura sigue abajo a la derecha
     } as const;
     // Primero SIN ancla (comportamiento 1ª versión): acerca la mira al centro con la empuñadura suelta. Se rehace
-    // SIEMPRE CON la empuñadura anclada abajo a la derecha y más margen de escala — así las cortas y menudas (SMG,
-    // ametralladoras, arpón) se agrandan sin sacar la empuñadura del cuadro y las altas se aplastan en diagonal —
-    // y se prefiere la anclada salvo que la suelta tenga más presencia sin sufrir en alto.
-    let r = fitViewModelBox(pts, { ...base, scaleMax: 2 });
-    const ra = fitViewModelBox(pts, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
+    // SIEMPRE CON la empuñadura anclada abajo a la derecha — así las cortas y menudas (SMG, ametralladoras, arpón)
+    // se agrandan sin sacar la empuñadura del cuadro y las altas se aplastan en diagonal — y se prefiere la anclada
+    // salvo que la suelta tenga más presencia sin sufrir en alto.
+    // Techo de escala (arreglo 16-12): la rejilla, para llegar a banda, estiraba el modelo ×4 y lo reculaba 1,7 m —
+    // la silueta cuadraba pero la empuñadura caía a un metro y medio de la cámara y el brazo de IK, de ~0,56 m, no
+    // llegaba: mano descomunal y antebrazo cruzando la pantalla (queja original). Ahora la distancia de la
+    // empuñadura la fija el solver (`minGrip`/`maxGrip`: 0,55–0,90 m), así que el techo ya no protege el brazo —
+    // solo evita que las menudas (revólver, que con 3,0 se quedaba en 26 % de ancho) se queden sin margen. Lo que
+    // falte se gana con pose, no con escala.
+    // Ancla por familia (arreglo 16-12): las de mano (pistola, revólver) se empuñan con el brazo casi estirado y
+    // toda la silueta queda A LA IZQUIERDA de la mano; con el ancla en 0,72 y el suelo de cruce del centro en 0,53
+    // el revólver no podía pasar de 27 % de ancho (medido). Se va la mano al 0,78 y la caja gana 6 puntos de curso
+    // hacia la derecha, que es exactamente el hueco que le faltaba. Las largas mantienen 0,72 (ahí el ancho lo da el
+    // cañón echado hacia el centro).
+    const anchor: [number, number] = this.spec?.type === "pistol" || this.spec?.type === "revolver" ? [0.78, 0.9] : [0.72, 0.9];
+    let r = fitViewModelBox(pts, { ...base, scaleMax: 3.8 });
+    const ra = fitViewModelBox(pts, { ...base, scaleMax: 3.8, gripAnchor: anchor });
     // Se prefiere la anclada si conserva presencia (≤1,5 puntos menos de ancho) o si baja claramente el alto: la
-    // diagonal empuñadura-esquina → cañón-al-centro aplasta la silueta vertical (franco 62 % → ~45).
-    if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06) r = ra;
-    this.vmBoxFit = { k: r.scale, off: r.off, sightX: r.sightX, w: r.w, h: r.h, ok: r.ok };
+    // diagonal empuñadura-esquina → cañón-al-centro aplasta la silueta vertical (franco 62 % → ~45). Y también si
+    // la suelta dejaba la empuñadura pegada al borde (x > 0,86 o y > 0,96): ahí la mano, de ~0,19 m, se salía del
+    // cuadro por la derecha (pistola) — con la anclada la empuñadura va justita a 0,72/0,90 y la mano entra entera.
+    const gripOff = (f: VmFitResult) => !(f.grip[0] >= 0.56 && f.grip[0] <= 0.86 && f.grip[1] <= 0.96);
+    if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06 || (gripOff(r) && !gripOff(ra))) r = ra;
+    this.vmBoxFit = { k: r.scale, off: r.off, sightX: r.sightX, w: r.w, h: r.h, ok: r.ok, grip: r.grip };
     // Offset en espacio de cámara; `anim` lo suma a la pose de cadera (con factor 1 - apuntado) → ADS intacto.
     this.fit = [r.off[0], r.off[1], r.off[2], this.fit?.[3] ?? 0];
     this.boxFitDone = true; this.boxFitAspect = this.camera.aspect;

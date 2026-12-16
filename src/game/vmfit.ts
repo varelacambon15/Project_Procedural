@@ -122,6 +122,8 @@ export interface VmFitResult {
   /** Ancho y alto proyectados resultantes (fracción de pantalla, sin recortar). */ w: number; h: number;
   /** Centro de la mira proyectado (fracción); NaN si no se pasó `sight` o queda detrás. */ sightX: number; sightY: number;
   /** true si toda la caja queda por delante del plano de seguridad (`clear`). */ clear: boolean;
+  /** Empuñadura proyectada (fracción de pantalla); NaN si cae detrás del plano. Sirve para elegir pose anclada. */
+  grip: [number, number];
   /** true si se cumplen banda de ancho, alto máximo, despeje de cámara y (si procede) la mira centrada. */ ok: boolean;
 }
 
@@ -140,6 +142,13 @@ export interface VmFitOpts {
    * escala y profundidad. Sin ancla, comportamiento histórico: offsets nulos y `gripRegion` como dureza blanda.
    */
   gripAnchor?: readonly [number, number];
+  /**
+   * Distancia mínima (m, desde la cámara del viewmodel) de la empuñadura al fondo. Suelo de profundidad de la
+   * rejilla: por debajo, el brazo de IK se pliega delante del ojo y la mano se come el cuadro. Defecto 0,55.
+   */
+  minGrip?: number;
+  /** Distancia máxima (m) de la empuñadura al fondo: más allá el brazo queda tieso y la mano diminuta. Defecto 0,90. */
+  maxGrip?: number;
 }
 
 type VmMeasure = { w: number; h: number; clear: boolean; sx: number; sy: number; gx: number; gy: number; y0: number; y1: number; x0: number };
@@ -158,7 +167,7 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   const tol = opts.sightTol ?? VM_SIGHT_TOL, clearZ = -(opts.clear ?? VM_FIT_CLEAR);
   const scaleMin = opts.scaleMin ?? VM_FIT_SCALE_MIN, scaleMax = opts.scaleMax ?? 1;
   const pts = corners.filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]) && Number.isFinite(c[2]));
-  const fail: VmFitResult = { scale: 1, off: [0, 0, 0], w: 0, h: 0, sightX: NaN, sightY: NaN, clear: false, ok: false };
+  const fail: VmFitResult = { scale: 1, off: [0, 0, 0], w: 0, h: 0, sightX: NaN, sightY: NaN, grip: [NaN, NaN], clear: false, ok: false };
   if (!pts.length) return fail;
 
   const tp = (p: VmCorner, k: number, o: VmCorner): VmCorner => [
@@ -213,40 +222,84 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
     const z = Math.max(0.05, -(pivot[2] + oz)); // (k no mueve el pivote: la distancia de la empuñadura es pivote+oz)
     return [(anch[0] - 0.5) * 2 * hw * z - pivot[0], (0.5 - anch[1]) * 2 * hh * z - pivot[1], oz];
   };
-  let best: { k: number; oz: number; m: VmMeasure; hard: boolean; cost: number } | null = null;
-  const better = (cand: { hard: boolean; m: VmMeasure; cost: number }, cur: { hard: boolean; m: VmMeasure; cost: number }): boolean => {
+  type Cell = { k: number; oz: number; m: VmMeasure; hard: boolean; cost: number };
+  const better = (cand: Cell, cur: Cell): boolean => {
     if (cand.hard !== cur.hard) return cand.hard;
     if (!cand.hard) return cand.cost < cur.cost - 1e-9;
-    return cand.m.w > cur.m.w + 1e-9; // entre duras, más presencia
+    // entre duras, más presencia; pero con medio punto de empate manda la ESCALA MENOR: un `k` grande estira el
+    // modelo y lo empuja hacia el horizonte para caber en banda, y con ello el anclaje de la mano y el IK del
+    // brazo se van a 1,5 m de la cámara (mano desproporcionada). Misma silueta = misma silueta; gana la anatomía.
+    if (cand.m.w > cur.m.w + 0.005) return true;
+    if (cand.m.w >= cur.m.w - 0.005 && cand.k < cur.k - 1e-9) return true;
+    return false;
   };
   // Alejar todo el arma (oz negativo) encoge la silueta y saca la culata de junto al plano; acotar solo al mínimo
   // de despeje dejaba la parte trasera pegada a la cámara y la proyección se disparaba. Se barre hasta lejos.
-  const ozMin = -(Math.abs(pivot[2]) + 1.2); // (topa por el despeje de cámara de las armas largas: sin margen ancho, las k grandes mueren en `clear` y la rejilla encoge el arma a la mitad)
-  for (let k = scaleMax; k >= scaleMin - 1e-9; k -= 0.02) {
-    for (let oz = 0; oz >= ozMin - 1e-9; oz -= 0.02) {
-      const m = measure(k, offAt(oz));
-      if (!m.clear || !Number.isFinite(m.gx) || !Number.isFinite(m.gy)) continue; // dureza: nada tras el plano de seguridad
-      const gp = anch ? 0 : gripPen(m);
-      // Criterio de encuadre: la silueta mira al centro pero NO lo cruza (borde izquierdo ≥ 0,505, con medio punto
-      // de holgura para el balanceo). Dura sin ancla; con ancla manda la región de empuñadura y el empuje posterior.
-      const cr = Number.isFinite(m.x0) ? Math.max(0, 0.505 - m.x0) : 0;
-      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && (!!anch || (gp < 1e-6 && cr < 1e-6));
-      const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4 + cr * 14;
-      const cand = { k, oz, m, hard, cost };
-      if (!best || better(cand, best)) best = cand;
+  const ozMin = -(Math.abs(pivot[2]) + 1.7); // (topa por el despeje de cámara de las armas largas: sin margen ancho, las k grandes mueren en `clear` y la rejilla encoge el arma a la mitad. Con 1,2 la escopeta, alta de caja por el guardamanos colgado, no hallaba celda en banda: alejada 1,7 m gana perspectiva sin que la culata toque el plano.)
+  // Suelo de distancia de la empuñadura (arreglo 16-12): la mano cuelga de la empuñadura y el codo del hombro, así
+  // que si la empuñadura se queda a 20–30 cm de la cámara del viewmodel el brazo se pliega POR DELANTE del ojo
+  // (medido: codo a 7 cm) y la mano, de 0,19 m, ocupa un tercio del cuadro — la queja de «manos enormes» y «arma
+  // pegada a la cara». Se exige 0,55 m y el tamaño de silueta se sigue cerrando con `k` (truco estándar: el modelo
+  // del viewmodel va sobredimensionado, la anatomía no). Por eso el barrido empieza en `ozMax`, no en 0.
+  const ozMax = Math.min(0, -(opts.minGrip ?? 0.55) - pivot[2]);
+  // Y techo (0,90 m): sin él, la rejilla descubre que alejar el arma 1,4 m y escalarla ×1,7 da la MISMA silueta sin
+  // cruzar el centro (la perspectiva aplasta la culata) y se va fuera de alcance del brazo: manos al 4 % de
+  // pantalla y brazos tiesos hacia el horizonte. En 0,55–0,90 m el brazo flexiona y la mano sale de tamaño normal.
+  const ozFar = Math.max(ozMin, -pivot[2] - (opts.maxGrip ?? 0.9));
+  // Rejilla en dos niveles: un barrido grueso (paso 6 cm de escala / 5 cm de profundidad) localiza la región buena y
+  // un refinamiento alrededor del mejor (paso 2 cm) la afina. Con el margen de profundidad ancho, un barrido único
+  // fino costaría ~20 M de proyecciones por pasada y rasparía el fotograma al equipar. Devuelve la mejor celda
+  // (no guarda el estado fuera: así el llamador ve el resultado con los tipos por delante, sin astucia de closures).
+  const scan = (kHi: number, oHi: number, dk: number, dz: number, from: Cell | null): Cell | null => {
+    let best = from;
+    for (let k = kHi; k >= scaleMin - 1e-9; k -= dk) {
+      for (let oz = oHi; oz >= ozFar - 1e-9; oz -= dz) {
+        const m = measure(k, offAt(oz));
+        if (!m.clear || !Number.isFinite(m.gx) || !Number.isFinite(m.gy)) continue; // dureza: nada tras el plano de seguridad
+        const gp = anch ? 0 : gripPen(m);
+        // Criterio de encuadre: la silueta mira al centro pero NO lo cruza (borde izquierdo ≥ 0,53: 3 puntos de
+        // holgura para el balanceo de inercia, que desplaza 2–3 puntos y con el suelo en 0,512 se medía cruzando).
+        // Dura sin ancla; con ancla manda la región de empuñadura y el empuje posterior.
+        const cr = Number.isFinite(m.x0) ? Math.max(0, 0.53 - m.x0) : 0;
+        const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && (!!anch || (gp < 1e-6 && cr < 1e-6));
+        const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4 + cr * 14;
+        const cand = { k, oz, m, hard, cost };
+        if (!best || better(cand, best)) best = cand;
+      }
     }
-  }
+    return best;
+  };
+  let best = scan(scaleMax, ozMax, 0.06, 0.05, null);
+  if (best) best = scan(best.k + 0.06, Math.min(ozMax, best.oz + 0.05), 0.02, 0.01, best);
   if (!best) {
     // Ni a la escala mínima con el empuje máximo entra: se aleja lo justo para despejar la cámara y se reporta ok=false.
     let maxZ0 = -Infinity;
     for (const p of pts) { const z0 = pivot[2] + scaleMin * (p[2] - pivot[2]); if (z0 > maxZ0) maxZ0 = z0; }
-    const ozF = Math.min(0, clearZ - maxZ0);
+    const ozF = Math.min(ozMax, clearZ - maxZ0);
     const m = measure(scaleMin, offAt(ozF));
-    return { scale: scaleMin, off: offAt(ozF), w: m.w, h: m.h, sightX: m.sx, sightY: m.sy, clear: m.clear, ok: false };
+    return { scale: scaleMin, off: offAt(ozF), w: m.w, h: m.h, sightX: m.sx, sightY: m.sy, grip: [m.gx, m.gy], clear: m.clear, ok: false };
   }
-  const k = best.k;
+  let k = best.k;
   let o: VmCorner = offAt(best.oz);
   let m = best.m;
+
+  // Deslize de banda (arreglo 16-12): si la rejilla no halló celda dura —típico al crecer la caja con los vértices
+  // extremos del guardamanos—, se crece (w < wMin) o se encoge (w > wMax) SOBRE EL MISMO offset: con ancla el
+  // offset depende solo de `oz`, así que la empuñadura no se mueve de su punto. Se rechaza lo que rompería cámara,
+  // región, alto o cruzaría el centro / sacaría la culata por el borde derecho.
+  const slide = (up: boolean) => {
+    for (let it = 0; it < 160; it++) {
+      const k2 = k + (up ? 0.02 : -0.02);
+      if (k2 > scaleMax + 1e-9 || k2 < scaleMin - 1e-9) break;
+      const mm = measure(k2, o);
+      if (!mm.clear || !gripOK(mm) || (mm.h ?? 1) > hMax + 1e-9) break;
+      if (anch && (!Number.isFinite(mm.x0) || mm.x0 < 0.53 || mm.x0 + mm.w > 0.995)) break;
+      k = k2; m = mm;
+      if (up ? m.w >= wMin - 1e-9 : m.w <= wMax + 1e-9) return;
+    }
+  };
+  if (m.w < wMin - 1e-9) slide(true);
+  else if (m.w > wMax + 1e-9) slide(false);
 
   // Centrado horizontal de la mira con un desplazamiento lateral; no empeora el despeje (solo mueve x). Primero
   // mete la silueta en el cuadro (con ancla asomaba la culata hasta un 9 % por el borde derecho) y luego acerca la
@@ -263,7 +316,7 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
         const trial: VmCorner = [o[0] + dx * c, o[1], o[2]];
         const mm = measure(k, trial);
         if (!mm.clear || !gripOK(mm) || !inFrame(mm)) continue;
-        if (Number.isFinite(mm.x0) && mm.x0 < 0.505) continue; // el centrado de mira nunca reempuja el arma sobre el centro
+        if (Number.isFinite(mm.x0) && mm.x0 < 0.53) continue; // el centrado de mira nunca reempuja el arma sobre el centro
         o = trial; m = mm; return true;
       }
       return false;
@@ -305,13 +358,29 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
         if (mm.clear && gripOK(mm)) { o = trial; m = mm; return; }
       }
     };
-    shift(1, (m.y1 ?? 0) - 0.98); // subir: el borde inferior vuelve al 98 % de la pantalla
+    shift(1, (m.y1 ?? 0) - 0.95); // subir: el borde inferior vuelve al 95 % de la pantalla (margen de respiración)
     shift(-1, 0.02 - (m.y0 ?? 1)); // bajar: el cañón no raspa el borde superior
+    // Asentado (PASO 2): un arma de cadera vive en el RINCÓN de abajo —si flota con hueco libre por debajo se
+    // asienta para que el antebrazo de apoyo baje con la mano hasta el tercio inferior. Cautela: al bajar, la
+    // perspectiva DILATA la caja y el balanceo añade ~2–4 pts de curso, así que cada intento se rechaza si
+    // sacaría el borde inferior de la caja (0,945), la empuñadura (0,94) o si en vez de acercar lo pasa.
+    for (let it = 0; it < 8 && Number.isFinite(m.y1) && m.y1 < 0.91; it++) {
+      let moved = false;
+      for (const c of [1, 0.5, 0.25, 0.1]) {
+        const dy = -(0.92 - m.y1) * 2 * hh * zc * c;
+        const trial: VmCorner = [o[0], o[1] + dy, o[2]];
+        const mm = measure(k, trial);
+        if (!mm.clear || !gripOK(mm) || !Number.isFinite(mm.y1) || mm.y1 > 0.945 || !Number.isFinite(mm.gy) || mm.gy > 0.94
+          || !Number.isFinite(mm.y0) || mm.y0 < 0.02) continue;
+        o = trial; m = mm; moved = true; break;
+      }
+      if (!moved) break;
+    }
   }
   // Con ancla la empuñadura manda (rincón abajo-derecha) y la mira de cadera queda donde la pose la deja: el ≤4 px
   // pedido es del apuntado, que no recibe este offset. Sin ancla se sigue exigiendo centrada como dureza del `ok`.
   const ok = m.clear && m.w <= wMax + 1e-6 && m.h <= hMax + 1e-6 && m.w >= wMin - 1e-6
     && (!opts.sight || !!anch || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6))
-    && (!Number.isFinite(m.x0) || m.x0 >= 0.505 - 1e-6); // y la silueta sin cruzar el centro exacto
-  return { scale: k, off: o, w: m.w, h: m.h, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, clear: m.clear, ok };
+    && (!Number.isFinite(m.x0) || m.x0 >= 0.53 - 1e-6); // y la silueta sin cruzar el centro exacto
+  return { scale: k, off: o, w: m.w, h: m.h, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, grip: [m.gx, m.gy], clear: m.clear, ok };
 }

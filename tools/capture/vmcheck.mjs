@@ -66,7 +66,19 @@ const MEDIR = () => {
   const grip = scr(wm(new V(m.handles.grip.x, m.handles.grip.y, m.handles.grip.z)));
   const boca = scr(wm(new V(m.muzzle.x, m.muzzle.y, m.muzzle.z)));
   const alza = scr(wm(new V(m.sightX ?? m.handles.grip.x + 0.06, m.sightY ?? m.handles.grip.y, 0)));
+  // (diagnóstico 16-12) quiénes son los puntos más bajos de la silueta y desde qué malla vienen.
+  const bajos = [];
+  m.group.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    const pos = o.geometry?.attributes?.position; if (!pos) return;
+    for (let i = 0; i < pos.count; i += 3) {
+      const s = scr(new V().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+      if (!s.detras) bajos.push([+s.y.toFixed(3), +s.x.toFixed(3), String(o.name || "sin-nombre").slice(0, 30), String(o.parent?.name || "").slice(0, 20)]);
+    }
+  });
+  bajos.sort((a2, b2) => b2[0] - a2[0]);
   return {
+    bajos: bajos.slice(0, 4),
     anchoPct: +((b.x1 - b.x0) * 100).toFixed(1), altoPct: +((b.y1 - b.y0) * 100).toFixed(1),
     bbox: [+b.x0.toFixed(3), +b.y0.toFixed(3), +b.x1.toFixed(3), +b.y1.toFixed(3)],
     miraPx: [Math.round((alza.x - 0.5) * innerWidth), Math.round((alza.y - 0.5) * innerHeight)],
@@ -74,6 +86,7 @@ const MEDIR = () => {
     trasCamaraPct: +(100 * detras / Math.max(1, total)).toFixed(2), escala: +(g.gun.vmFit?.scale ?? 1).toFixed(3),
   };
 };
+await p.evaluate((src) => { window.__MEDIR = eval(src); }, MEDIR.toString());
 
 const informe = {};
 for (const t of TIPOS) {
@@ -90,7 +103,18 @@ for (const t of TIPOS) {
     g.debug.aim = false;
     for (let i = 0; i < 420; i++) g.step(1 / 60); // asentado + encuadre por caja (1ª pasada + definitiva a los 90 f) sin render
   }, s.spec);
-  const reposo = await p.evaluate(MEDIR);
+  const reposo = await p.evaluate(() => window.__MEDIR());
+  // (diagnóstico 16-12) curso vertical de la silueta durante 90 fotogramas de reposo: separa balanceo de sesgo.
+  const curso = await p.evaluate(async () => {
+    const g = window.__game; let lo = 9, hi = -9, loF = 9, hiF = -9;
+    for (let i = 0; i < 90; i++) {
+      g.step(1 / 60);
+      const r = window.__MEDIR();
+      lo = Math.min(lo, r.bbox[1]); hi = Math.max(hi, r.bbox[3]);
+      loF = Math.min(loF, r.bbox[0]); hiF = Math.max(hiF, r.bbox[2]);
+    }
+    return { y: [+lo.toFixed(3), +hi.toFixed(3)], x: [+loF.toFixed(3), +hiF.toFixed(3)] };
+  });
   const fit = await p.evaluate(() => {
     const gun = window.__game.gun, p = gun.anim?.p;
     return {
@@ -98,6 +122,26 @@ for (const t of TIPOS) {
       flags: { aimT: +(gun.aimT ?? 0).toFixed(3), drawIn: +(gun.drawIn ?? 0).toFixed(3), reloadT: +(gun.reloadT ?? 0).toFixed(3), holsterT: +(gun.holsterT ?? 0).toFixed(3), equipT: +(gun.equipT ?? 0).toFixed(3), hipSol: !!gun.hipSol, boxFitDone: gun.boxFitDone, boxFitSettle: gun.boxFitSettle, vmPtsN: (gun.vmPts ?? []).length, vmLocalN: (gun.vmLocal ?? []).length, snap: gun.snap },
       pose: { hipYaw: +(p?.hipYaw ?? 0).toFixed(3), hipPitch: +(p?.hipPitch ?? 0).toFixed(3), hipRoll: +(p?.hipRoll ?? 0).toFixed(3), hipScale: p?.hipScale ?? null, hip: p?.hip ?? null, aimZ: p?.aimZ ?? null },
       aspect: +gun.camera.aspect.toFixed(3), vmScale: +gun.vmScale.toFixed(3),
+      // (diagnóstico 16-12) mallas visibles del grupo que NO están bajo ninguna part (el solver las ignora): nombres
+      // y su y mínima en pantalla. Si algún "kit" sale por abajo, ahí está.
+      fueraDePart: (() => {
+        const mm = gun.model; if (!mm) return [];
+        const inParts = new Set(); for (const pt of mm.parts) pt.object.traverse((o) => inParts.add(o));
+        const cam2 = gun.camera, vm2 = cam2.children.find((o) => o.isPerspectiveCamera); const V2 = cam2.position.constructor;
+        mm.group.updateMatrixWorld(true);
+        const out = [];
+        mm.group.traverse((o) => {
+          if (!o.isMesh || !o.visible || inParts.has(o)) return;
+          const pos = o.geometry?.attributes?.position; if (!pos) return;
+          let ymin = 9;
+          for (let i = 0; i < pos.count; i += 5) {
+            const q = new V2().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(vm2);
+            ymin = Math.min(ymin, 0.5 - q.y / 2);
+          }
+          out.push(String(o.name || "sin-nombre").slice(0, 22) + "@" + ymin.toFixed(3));
+        });
+        return out;
+      })(),
     };
   });
   await p.evaluate(async () => {
@@ -106,7 +150,8 @@ for (const t of TIPOS) {
   });
   const apunte = await p.evaluate(MEDIR);
   await p.evaluate(() => { window.__game.debug.aim = false; });
-  informe[t] = { nombre: s.nombre, semilla: s.sd, reposo, apunte, fit };
+  informe[t] = { nombre: s.nombre, semilla: s.sd, reposo, curso, apunte, fit };
+  console.log(`${t} (${s.nombre}) curso ${JSON.stringify(curso)}`);
   console.log(`${t} (${s.nombre}) reposo: ${reposo.anchoPct}%Ax${reposo.altoPct}%H bbox ${JSON.stringify(reposo.bbox)} mira ${JSON.stringify(reposo.miraPx)} detras ${reposo.trasCamaraPct}% escala ${reposo.escala} | fit ${JSON.stringify(fit.box)} flags ${JSON.stringify(fit.flags)} hip ${JSON.stringify(fit.pose.hip)} aimZ ${fit.pose.aimZ} | ADS: ${apunte.anchoPct}%Ax${apunte.altoPct}%H mira ${JSON.stringify(apunte.miraPx)}`);
 }
 console.log("### " + JSON.stringify({ viewport: [GW, GH], errs: errs.slice(0, 6), informe }));
