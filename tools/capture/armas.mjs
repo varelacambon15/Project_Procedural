@@ -84,7 +84,7 @@ if (MODO === "hojas") {
     for (const [k, v] of Object.entries(j.armas ?? {})) (armas[k] ??= []).push(v);
   }
   const porTipo = {};
-  for (const vs of Object.values(armas)) for (const v of vs) (porTipo[v.tipo] ??= []).push(v);
+  for (const [clave, vs] of Object.entries(armas)) for (const v of vs) (porTipo[v.tipo] ??= []).push({ ...v, clave });
   /** Lee un PNG y lo pinta recortado (fracciones rect) en una celda de la hoja. Nunca se mira: solo se compone. */
   const hoja = async (tiles, titulo, fich) => {
     const pg = await b.newPage({ viewport: { width: 1800, height: 400 } });
@@ -115,7 +115,7 @@ if (MODO === "hojas") {
   const resumenTiles = [];
   for (const lista of Object.values(porTipo)) for (const v of lista) {
     const g = (v.capturas ?? []).find((c) => c.vista === "juego" && c.existe);
-    if (g) resumenTiles.push({ file: g.fichero, w: GW, h: GH, rect: marge(v.pantalla?.rectBucle ?? { x0: 0.15, y0: 0.2, x1: 0.95, y1: 0.95 }, 0.03), label: `${v.tipo}/${v.rareza} ${v.nombre}` });
+    if (g) resumenTiles.push({ file: g.fichero, w: GW, h: GH, rect: marge(v.pantallajuego?.rectBucle ?? v.pantalla?.rectBucle ?? { x0: 0.15, y0: 0.2, x1: 0.95, y1: 0.95 }, 0.03), label: `${v.tipo}/${v.rareza} ${v.nombre}` });
   }
   if (resumenTiles.length) await hoja(resumenTiles, `Viewmodels en juego (todas las armas medidas)`, path.join(OUT, "hojas", `hoja_RESUMEN_juego.png`));
   await b.close();
@@ -398,11 +398,22 @@ const ARMAR = () => p.evaluate(({ umbralSolape }) => {
     for (const r of arr) { const bb = cap.boxEn(r, m.group); if (!bb) continue; out = out ?? { min: bb.min.clone(), max: bb.max.clone() }; out.min.min(bb.min); out.max.max(bb.max); }
     return out;
   };
-  // Cada lado del rig: `hand.g` es la malla de la mano; `fore.g` el antebrazo (incluye la muñeca).
+  // Cada lado del rig: v1 tiene `hand.g` (malla); v2 (GLG con huesos) no tiene `.g`: se toma la caja de los
+  // huesos de los dedos y pulgar, ensanchada medio grosor de palma (la malla skinned no da caja fiable).
+  const PALM_HALF = 0.038;
   const manos = {};
   for (const [lado, hm] of [["derecha", g.gun.arms?.right], ["izquierda", g.gun.arms?.left]]) {
-    const raizMano = hm?.hand?.g ?? hm?.g;
-    const bb = raizMano ? cap.boxEn(raizMano, m.group) : null;
+    let bb = hm?.hand?.g ? cap.boxEn(hm.hand.g, m.group) : null;
+    if (!bb && hm?.hand?.fingers) {
+      g.scene.updateMatrixWorld(true);
+      const pts = [...hm.hand.fingers.flat(), ...hm.hand.thumb].map((b) => b?.getWorldPosition?.(new V()));
+      const inv = m.group.matrixWorld.clone().invert();
+      for (const q of pts) if (q) {
+        const p = q.applyMatrix4(inv);
+        if (!bb) bb = { min: p.clone(), max: p.clone() }; else { bb.min.min(p); bb.max.max(p); }
+      }
+      if (bb) { bb.min.add(new V(-PALM_HALF, -PALM_HALF, -PALM_HALF)); bb.max.add(new V(PALM_HALF, PALM_HALF, PALM_HALF)); }
+    }
     if (!bb) { manos[lado] = { disponible: false }; continue; }
     const caja = { min: new V(...[bb.min.x, bb.min.y, bb.min.z]), max: new V(...[bb.max.x, bb.max.y, bb.max.z]) };
     const tocando = [], atravesadas = [];
