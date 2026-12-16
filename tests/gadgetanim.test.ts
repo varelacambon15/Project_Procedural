@@ -1,7 +1,7 @@
-// Gestos de manos al usar equipamiento o lanzar granadas (encargo 34): duración ≤ 0,45 s, la mano vuelve a su reposo y
+﻿// Gestos de manos al usar equipamiento o lanzar granadas (encargo 34): duración ≤ 0,45 s, la mano vuelve a su reposo y
 // el daño recibido no cancela ni reinicia el gesto. Solo se prueba la capa pura (src/game/anim.ts), sin escena.
 import { describe, expect, it } from "vitest";
-import { GESTURE_MAX, GadgetGesture, gestureCurve, gestureParams, type GestureKind } from "../src/game/anim";
+import { GESTURE_LONG_MAX, GESTURE_MAX, GadgetGesture, gestureCurve, gestureParams, type GestureKind } from "../src/game/anim";
 
 const KINDS: GestureKind[] = ["activate", "throw", "soft"];
 
@@ -45,6 +45,22 @@ describe("gestos de equipamiento y granadas", () => {
       expect(t, k).toBeLessThanOrEqual(GESTURE_MAX + 1 / 60);
       expect(g.progress).toBe(1);
       expect(g.curve()).toBeNull();
+    }
+  });
+
+  it("los gestos largos (lanzar granada, inyector) caben en su tope y vuelven al reposo", () => {
+    const long: GestureKind[] = ["nade", "inject"];
+    for (const k of long) {
+      const p = gestureParams(k);
+      expect(p.dur, k).toBeGreaterThan(GESTURE_MAX);
+      expect(p.dur, k).toBeLessThanOrEqual(GESTURE_LONG_MAX);
+      const b = gestureCurve(k, 1);
+      expect(b.out, k).toBeCloseTo(0, 5); expect(b.hit, k).toBeCloseTo(0, 5); expect(b.grip, k).toBeCloseTo(0, 5);
+      const g = new GadgetGesture(); g.start(k);
+      let t = 0;
+      for (let i = 0; i < 300 && g.active; i++) { g.update(1 / 60); t += 1 / 60; }
+      expect(g.active, k).toBe(false);
+      expect(t, k).toBeLessThanOrEqual(GESTURE_LONG_MAX + 1 / 60);
     }
   });
 

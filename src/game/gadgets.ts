@@ -1,6 +1,6 @@
 // Equipamiento (botón LB / X): objetos de apoyo con tipo, rareza y cargas que se recargan solas, como las granadas
 // pero en su propia sección. Datos y generación puros (sin DOM ni three); el efecto en juego está en gadgetfx.ts.
-import { GADGET_GRENADE_KINDS } from "./grenades";
+import { GADGET_GRENADE_KINDS, type GadgetGrenadeKind, type GrenadeSpec } from "./grenades";
 
 export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress";
 export type GadgetRarity = "comun" | "poco" | "rara" | "epica" | "legendaria";
@@ -74,6 +74,12 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
   };
 }
 export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
+
+/** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
+export function gadgetSpecForGrenade(g: GrenadeSpec): GadgetSpec {
+  const kind = g.kind as GadgetGrenadeKind; // (solo se llama para los 5 tipos de GADGET_GRENADE_KINDS)
+  return { uid: g.uid, kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: GADGET_KINDS[kind].duration, charges: g.charges, recharge: g.recharge };
+}
 
 /**
  * Efecto de cada equipamiento nuevo (lógica pura, con test). Todo se resuelve con las mismas piezas que ya existen
