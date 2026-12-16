@@ -22,8 +22,14 @@ await p.waitForTimeout(2000);
 await p.evaluate(async () => {
   const g = window.__game;
   try { g.setSetting("quality", "medium"); } catch { /* */ }
-  g.newGame?.();
-  try { g.start.close(); } catch { /* */ }
+  g.newGame?.(); // (el flujo de carga necesita fotogramas: con `manual` puesto ya, el juego se queda en `title` y
+  // `gun.update` ignora `debug.aim` → la medida de ADS salía falsa; 16-12 paso 3)
+});
+await p.waitForFunction(() => window.__game.state === "play", null, { timeout: 90000 }).catch(async () => {
+  await p.evaluate(() => { try { window.__game.start.close(); } catch { /* */ } window.__game.state = "play"; });
+});
+await p.evaluate(() => {
+  const g = window.__game;
   g.debug.manual = true; g.debug.fire = false; g.debug.aim = false; g.debug.noDraw = true;
   const st = document.createElement("style"); st.id = "cap-hud";
   st.textContent = "body > *:not(#game){visibility:hidden !important} #game,#game canvas{visibility:visible !important}";
@@ -108,12 +114,12 @@ for (const t of TIPOS) {
     await g.gun.equip(it, true);
     for (let i = 0; i < 600 && !g.gun.model; i++) await new Promise((r) => setTimeout(r, 20));
     g.debug.aim = false;
-    for (let i = 0; i < 420; i++) g.step(1 / 60);
+    for (let i = 0; i < 420; i++) { if (g.player?.vel) g.player.vel.set(0, 0, 0); g.step(1 / 60); }
   }, s.spec);
   const hipR = await p.evaluate(HAND, "R"), hipL = await p.evaluate(HAND, "L");
-  await p.evaluate(async () => { window.__game.debug.aim = true; for (let i = 0; i < 150; i++) window.__game.step(1 / 60); });
+  await p.evaluate(async () => { window.__game.debug.aim = true; for (let i = 0; i < 150; i++) { if (window.__game.player?.vel) window.__game.player.vel.set(0, 0, 0); window.__game.step(1 / 60); } });
   const adsR = await p.evaluate(HAND, "R"), adsL = await p.evaluate(HAND, "L");
-  await p.evaluate(() => { window.__game.debug.aim = false; for (let i = 0; i < 40; i++) window.__game.step(1 / 60); });
+  await p.evaluate(() => { window.__game.debug.aim = false; for (let i = 0; i < 40; i++) { if (window.__game.player?.vel) window.__game.player.vel.set(0, 0, 0); window.__game.step(1 / 60); } });
   console.log(`${t} (${s.nombre})`);
   console.log(`${t} HIP R ${JSON.stringify(hipR)}`);
   console.log(`${t} HIP L ${JSON.stringify(hipL)}`);

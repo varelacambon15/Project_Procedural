@@ -21,9 +21,15 @@ await p.waitForTimeout(2000);
 await p.evaluate(async () => {
   const g = window.__game;
   try { g.setSetting("quality", "medium"); } catch { /* */ }
-  g.newGame?.();
-  try { g.start.close(); } catch { /* */ }
-  g.debug.manual = true; g.debug.fire = false; g.debug.aim = false; g.debug.noDraw = true; // (sin dibujar: solo lógica, muy rápido)
+  g.newGame?.(); // (SIN `manual` todavía: el flujo de carga necesita fotogramas reales; si se corta el bucle aquí, el juego
+  // se queda en `title` y `gun.update` ignora `debug.aim` → el apuntado nunca entra y la medida de ADS sale falsa.)
+});
+await p.waitForFunction(() => window.__game.state === "play", null, { timeout: 90000 }).catch(async () => {
+  await p.evaluate(() => { try { window.__game.start.close(); } catch { /* */ } window.__game.state = "play"; });
+});
+await p.evaluate(() => {
+  const g = window.__game;
+  g.debug.manual = true; g.debug.fire = false; g.debug.aim = false; g.debug.noDraw = true;
   const st = document.createElement("style"); st.id = "cap-hud";
   st.textContent = "body > *:not(#game){visibility:hidden !important} #game,#game canvas{visibility:visible !important}";
   document.head.appendChild(st);
@@ -101,13 +107,17 @@ for (const t of TIPOS) {
     await g.gun.equip(it, true);
     for (let i = 0; i < 600 && !g.gun.model; i++) await new Promise((r) => setTimeout(r, 20));
     g.debug.aim = false;
-    for (let i = 0; i < 420; i++) g.step(1 / 60); // asentado + encuadre por caja (1ª pasada + definitiva a los 90 f) sin render
+    // Jugador fijado (16-12, paso 3): en el estado `play` de verdad la física mueve al personaje y el balanceo de
+    // poses (bob/zancada) cambia la caja que mide el solver y la silueta medida 2–4 puntos → sin fijar, las armas
+    // entraban y salían de banda según el fotograma. Con `vel` a cero cada paso: `moving` = 0, apoyado, sin temblor.
+    for (let i = 0; i < 420; i++) { if (g.player?.vel) g.player.vel.set(0, 0, 0); g.step(1 / 60); } // asentado + encuadre por caja (1ª pasada + definitiva a los 90 f) sin render
   }, s.spec);
   const reposo = await p.evaluate(() => window.__MEDIR());
   // (diagnóstico 16-12) curso vertical de la silueta durante 90 fotogramas de reposo: separa balanceo de sesgo.
   const curso = await p.evaluate(async () => {
     const g = window.__game; let lo = 9, hi = -9, loF = 9, hiF = -9;
     for (let i = 0; i < 90; i++) {
+      if (g.player?.vel) g.player.vel.set(0, 0, 0);
       g.step(1 / 60);
       const r = window.__MEDIR();
       lo = Math.min(lo, r.bbox[1]); hi = Math.max(hi, r.bbox[3]);
@@ -119,7 +129,7 @@ for (const t of TIPOS) {
     const gun = window.__game.gun, p = gun.anim?.p;
     return {
       box: gun.vmBoxFit ? { k: +gun.vmBoxFit.k.toFixed(3), off: gun.vmBoxFit.off?.map((n) => +n.toFixed(3)), w: +gun.vmBoxFit.w.toFixed(3), h: +gun.vmBoxFit.h.toFixed(3), ok: gun.vmBoxFit.ok, sx: +gun.vmBoxFit.sightX.toFixed(3) } : null,
-      flags: { aimT: +(gun.aimT ?? 0).toFixed(3), drawIn: +(gun.drawIn ?? 0).toFixed(3), reloadT: +(gun.reloadT ?? 0).toFixed(3), holsterT: +(gun.holsterT ?? 0).toFixed(3), equipT: +(gun.equipT ?? 0).toFixed(3), hipSol: !!gun.hipSol, boxFitDone: gun.boxFitDone, boxFitSettle: gun.boxFitSettle, vmPtsN: (gun.vmPts ?? []).length, vmLocalN: (gun.vmLocal ?? []).length, snap: gun.snap },
+      flags: { aimT: +(gun.aimT ?? 0).toFixed(3), moving: +(Math.min(1, Math.hypot(window.__game.player?.vel?.x ?? 0, window.__game.player?.vel?.z ?? 0) / 5)).toFixed(3), grounded: !!window.__game.player?.onGround, drawIn: +(gun.drawIn ?? 0).toFixed(3), reloadT: +(gun.reloadT ?? 0).toFixed(3), holsterT: +(gun.holsterT ?? 0).toFixed(3), equipT: +(gun.equipT ?? 0).toFixed(3), hipSol: !!gun.hipSol, boxFitDone: gun.boxFitDone, boxFitSettle: gun.boxFitSettle, vmPtsN: (gun.vmPts ?? []).length, vmLocalN: (gun.vmLocal ?? []).length, snap: gun.snap },
       pose: { hipYaw: +(p?.hipYaw ?? 0).toFixed(3), hipPitch: +(p?.hipPitch ?? 0).toFixed(3), hipRoll: +(p?.hipRoll ?? 0).toFixed(3), hipScale: p?.hipScale ?? null, hip: p?.hip ?? null, aimZ: p?.aimZ ?? null },
       aspect: +gun.camera.aspect.toFixed(3), vmScale: +gun.vmScale.toFixed(3),
       // (diagnóstico 16-12) mallas visibles del grupo que NO están bajo ninguna part (el solver las ignora): nombres
@@ -146,13 +156,14 @@ for (const t of TIPOS) {
   });
   await p.evaluate(async () => {
     const g = window.__game; g.debug.aim = true;
-    for (let i = 0; i < 120; i++) g.step(1 / 60);
+    for (let i = 0; i < 120; i++) { if (g.player?.vel) g.player.vel.set(0, 0, 0); g.step(1 / 60); }
   });
   const apunte = await p.evaluate(MEDIR);
+  const aimTAds = await p.evaluate(() => +window.__game.gun.aimT.toFixed(3)); // (control: sin esto el ADS medía la cadera)
   await p.evaluate(() => { window.__game.debug.aim = false; });
-  informe[t] = { nombre: s.nombre, semilla: s.sd, reposo, curso, apunte, fit };
+  informe[t] = { nombre: s.nombre, semilla: s.sd, reposo, curso, apunte, aimTAds, fit };
   console.log(`${t} (${s.nombre}) curso ${JSON.stringify(curso)}`);
-  console.log(`${t} (${s.nombre}) reposo: ${reposo.anchoPct}%Ax${reposo.altoPct}%H bbox ${JSON.stringify(reposo.bbox)} mira ${JSON.stringify(reposo.miraPx)} detras ${reposo.trasCamaraPct}% escala ${reposo.escala} | fit ${JSON.stringify(fit.box)} flags ${JSON.stringify(fit.flags)} hip ${JSON.stringify(fit.pose.hip)} aimZ ${fit.pose.aimZ} | ADS: ${apunte.anchoPct}%Ax${apunte.altoPct}%H mira ${JSON.stringify(apunte.miraPx)}`);
+  console.log(`${t} (${s.nombre}) reposo: ${reposo.anchoPct}%Ax${reposo.altoPct}%H bbox ${JSON.stringify(reposo.bbox)} mira ${JSON.stringify(reposo.miraPx)} detras ${reposo.trasCamaraPct}% escala ${reposo.escala} | fit ${JSON.stringify(fit.box)} flags ${JSON.stringify(fit.flags)} hip ${JSON.stringify(fit.pose.hip)} aimZ ${fit.pose.aimZ} | ADS(${aimTAds}): ${apunte.anchoPct}%Ax${apunte.altoPct}%H mira ${JSON.stringify(apunte.miraPx)} detras ${apunte.trasCamaraPct}% bbox ${JSON.stringify(apunte.bbox)}`);
 }
 console.log("### " + JSON.stringify({ viewport: [GW, GH], errs: errs.slice(0, 6), informe }));
 await b.close();
