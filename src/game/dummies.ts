@@ -739,7 +739,7 @@ export class Dummy {
     const L = this.look;
     if (!L) {
       // (la peana va fuera del cuerpo: no se inclina con los impactos ni se desintegra)
-      for (const [geo, y] of [[new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16), 0.04], [new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), 0.3]] as const) { const m = new THREE.Mesh(geo, standMat); m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
+      for (const [geo, y] of [[new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16), 0.04], [new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), 0.3]] as const) { const m = new THREE.Mesh(geo, standMat); m.name = "peana"; /* (16/12, PASO 1: con nombre, para que `tests/peana1612.test.ts` la vea si vuelve a un humanoide) */ m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
       this.part(cap(0.085, 0.62), skin, -0.11, 0.98, 0, "limb");
       this.part(cap(0.085, 0.62), skin, 0.11, 0.98, 0, "limb");
     } else {
