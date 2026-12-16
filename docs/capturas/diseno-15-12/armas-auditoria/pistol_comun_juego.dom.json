@@ -18,7 +18,7 @@
    "cssPadre": "game"
   },
   "frame": 1079,
-  "calls": 1170,
+  "calls": 1189,
   "noDraw": false,
   "noGun": false
  },
@@ -27,21 +27,21 @@
    1920,
    1080
   ],
-  "mediaFrame": 70.4,
-  "brilloArma": 63,
-  "desvioArma": 53.2,
+  "mediaFrame": 68.8,
+  "brilloArma": 56.1,
+  "desvioArma": 49.6,
   "ocupaSujeto": null,
   "bgLuma": 34.6,
   "quemadosEnSujeto": 0,
   "quemadosFueraSujeto": 0,
-  "triangulos": 571452,
+  "triangulos": 600141,
   "exposicion": 1
  },
  "limpio": true,
  "rectArma": {
   "x0": 0.51,
-  "y0": 0.547,
+  "y0": 0.546,
   "x1": 0.644,
-  "y1": 1.164
+  "y1": 1.165
  }
 }
