@@ -64,6 +64,8 @@ export class Pool<T> {
 
   /** Itera una copia de los objetos en uso (permite liberar dentro del bucle). */
   forEach(fn: (v: T) => void): void { for (const v of [...this.used]) fn(v); }
+  /** Itera todos los objetos vivos del pool, tanto los usados como los que esperan en la lista libre. */
+  forEachAll(fn: (v: T) => void): void { for (const v of this.used) fn(v); for (const v of this.free) fn(v); }
   releaseAll(): void { for (const v of [...this.used]) this.release(v); }
 }
 

@@ -176,12 +176,15 @@ export class CombatFx {
     this.quality = q; this.caps = fxCaps(q); this.buildPools();
   }
   private clearPools() {
-    for (const p of this.allPools()) p.forEach((v) => {
-      const item = v as { mesh?: THREE.Mesh; mat?: THREE.Material };
-      if (item.mesh) this.scene.remove(item.mesh);
-      if (item.mat) item.mat.dispose(); // materiales por ranura; las geometrías son compartidas
-    });
-    for (const p of this.allPools()) p.releaseAll();
+    for (const p of this.allPools()) {
+      // También las ranuras ya liberadas (en la lista libre) siguen en la escena: se retiran igualmente.
+      p.forEachAll((v) => {
+        const item = v as { mesh?: THREE.Mesh; mat?: THREE.Material };
+        if (item.mesh) this.scene.remove(item.mesh);
+        if (item.mat) item.mat.dispose(); // materiales por ranura; las geometrías son compartidas
+      });
+      p.releaseAll();
+    }
   }
   private allPools(): Pool<unknown>[] {
     return [this.flashPool, this.casingPool, this.tracerPool, this.beamPool, this.sparkPool, this.emberPool, this.flamePool, this.smokePool, this.chargePool, this.decalPool] as unknown as Pool<unknown>[];
@@ -249,12 +252,13 @@ export class CombatFx {
     if (opts.decal !== false) this.mark(at, normal, opts.crit ? 1.4 : 1);
   }
 
-  /** Marca de impacto pegada a la superficie (pool con tope; se desvanece a los 15 s). */
-  mark(at: THREE.Vector3, normal: THREE.Vector3, scale = 1) {
+  /** Marca de impacto pegada a la superficie (pool con tope; se desvanece a los 15 s). `scorch` = chamuscado más ancho. */
+  mark(at: THREE.Vector3, normal: THREE.Vector3, scale = 1, scorch = false) {
     const it = this.decalPool.acquire(); if (!it) return;
     it.mesh.position.copy(at).addScaledVector(normal, 0.004);
     it.mesh.lookAt(at.clone().add(normal)); it.mesh.rotateZ(Math.random() * 0.5);
     it.mesh.scale.setScalar(0.075 * scale);
+    it.mat.color.setHex(scorch ? 0x9a6a48 : 0xffffff);
     it.mat.opacity = 0.9; it.t = it.max = 15; it.mesh.visible = true;
   }
 

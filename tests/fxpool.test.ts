@@ -43,6 +43,30 @@ describe("pools de efectos: topes y reciclaje", () => {
     const v = p.acquire()!; p.release(v); p.acquire();
     expect(n).toBe(2);
   });
+
+  it("muchos ciclos de adquirir/liberar no crean más de `cap` objetos y releaseAll vacía el pool", () => {
+    let made = 0;
+    const p = new Pool<number>(4, () => made++);
+    for (let i = 0; i < 500; i++) {
+      const got: number[] = [];
+      for (let k = 0; k < 7; k++) { const v = p.acquire(); if (v !== null) got.push(v); }
+      expect(got.length).toBe(4);
+      expect(p.acquire()).toBeNull();
+      for (const v of got) p.release(v);
+    }
+    expect(made).toBe(4); // solo se construyeron las 4 ranuras del tope
+    expect(p.size).toBe(0);
+    expect(p.freeCount).toBe(4);
+    for (let k = 0; k < 4; k++) p.acquire();
+    expect(p.size).toBe(4);
+    p.releaseAll();
+    expect(p.size).toBe(0);
+    expect(p.freeCount).toBe(4);
+    // forEachAll ve también las ranuras libres (limpieza de mallas de CombatFx al cambiar de calidad o disponer)
+    const all: number[] = [];
+    p.forEachAll((v) => all.push(v));
+    expect(all.sort()).toEqual([0, 1, 2, 3]);
+  });
 });
 
 describe("topes por calidad", () => {
