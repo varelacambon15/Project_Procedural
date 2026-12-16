@@ -119,8 +119,72 @@ function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb:
     const m = o as THREE.Mesh;
     if (m.isMesh) { m.castShadow = true; m.userData.zone = humanoid ? humanoidZoneOf(o) : zoneOf(shape as ModelShape, m.name || m.parent?.name || ""); }
   });
+  if (humanoid) humanoidBasePose(root, rig); // (16/12, PASO 2: cerrar la pose A antes de capturar el reposo)
   for (const o of rig.values()) o.userData.rest = { p: o.position.clone(), r: o.rotation.clone() };
   return { root, rig, fromGlb, humanoid };
+}
+
+/** Ángulo deseado del brazo respecto a la vertical (rad): ~5°, el hombro relajado de una persona de pie. */
+const ARM_TARGET = 0.09;
+/** Cuánto como máximo se puede acercar la mano al cuerpo (m): más y los dedos entran en la cartuchera de la cadera. */
+const ARM_MAX_SHIFT = 0.035;
+
+/** Centro de la parte más baja del nodo (la mano): referencia para saber dónde cae la muñeca. */
+function handCenter(node: THREE.Object3D): THREE.Vector3 {
+  node.updateWorldMatrix(true, true);
+  const boxes: THREE.Box3[] = [];
+  node.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    boxes.push(new THREE.Box3().copy(m.geometry.boundingBox as THREE.Box3).applyMatrix4(m.matrixWorld));
+  });
+  if (!boxes.length) return node.getWorldPosition(new THREE.Vector3());
+  const yMin = Math.min(...boxes.map((b) => b.min.y));
+  let alto = 0; for (const b of boxes) alto = Math.max(alto, b.max.y - yMin);
+  const corte = yMin + Math.min(0.12, alto * 0.3); // (los últimos cm del antebrazo: puño y dedos)
+  const p = new THREE.Vector3(); let n = 0;
+  for (const b of boxes) if (b.min.y <= corte) { p.add(new THREE.Vector3((b.min.x + b.max.x) / 2, (Math.max(b.min.y, yMin) + Math.min(b.max.y, corte)) / 2, (b.min.z + b.max.z) / 2)); n++; }
+  if (!n) return node.getWorldPosition(new THREE.Vector3());
+  return p.divideScalar(n);
+}
+
+/**
+ * PASO 2 (16/12): los GLB del pack 18 vienen en pose A. La medida real de los nueve modelos (nodos `mov_*`,
+ * vértices POSITION) es: hombro→codo abierto 10°-19° y codo→muñeca casi vertical, o sea el codo sale 4-10 cm
+ * del cuerpo y hace la "pata" de la A; la muñeca en cambio ya cae a 5-7 cm de la cadera, que es la holgura
+ * que pide el encargo. Se cierra el hombro hasta dejar el brazo en una línea recta a ~5° de la vertical
+ * (`ARM_TARGET`), doblando el antebrazo hacia fuera lo justo para que la mano NO se meta en el cuerpo: si la
+ * recta exigiría acercar la mano más de `ARM_MAX_SHIFT`, el brazo se queda en el ángulo que respeta ese tope.
+ * Además el codo se dobla 10° hacia delante (`ARM_ELBOW_FWD`), que es lo que tiene un brazo relajado.
+ *
+ * Se aplica sobre los nodos `mov_brazo_*` / `mov_antebrazo_*` ANTES de capturar `userData.rest` en `wrap`, y
+ * solo suma rotaciones: `animHumanoid` sigue trabajando aditivo sobre esta base (andar, apuntar, impactos y
+ * ragdoll no cambian). En ejes del modelo: +X = frente, +Z = lado derecho del personaje.
+ */
+const ARM_ELBOW_FWD = 0.18;
+export function humanoidBasePose(root: THREE.Object3D, rig: Map<string, THREE.Object3D>) {
+  root.updateMatrixWorld(true);
+  const inv = (rig.get("mov_torso") ?? root).getWorldQuaternion(new THREE.Quaternion()).invert();
+  for (const s of ["der", "izq"] as const) {
+    const br = rig.get("mov_brazo_" + s), fa = rig.get("mov_antebrazo_" + s);
+    if (!br || !fa) continue;
+    const sh = br.getWorldPosition(new THREE.Vector3()), el = fa.getWorldPosition(new THREE.Vector3()), hd = handCenter(fa);
+    const v1 = el.clone().sub(sh).applyQuaternion(inv), v2 = hd.clone().sub(el).applyQuaternion(inv);
+    const side = Math.sign(v1.z) || Math.sign(br.position.z) || (s === "der" ? 1 : -1);
+    const L1 = Math.hypot(v1.y, v1.z), L2 = Math.hypot(v2.y, v2.z);
+    if (L1 < 0.05 || L2 < 0.05) continue;
+    const a1 = Math.atan2(side * v1.z, -v1.y), a2 = Math.atan2(side * v2.z, -v2.y); // (fuera = +)
+    if (a1 <= ARM_TARGET && a2 <= ARM_TARGET) { fa.rotation.z += ARM_ELBOW_FWD; continue; } // (ya caído)
+    const hOut = L1 * Math.sin(a1) + L2 * Math.sin(a2); // (cuánto cae la mano fuera del hombro)
+    // recta a `ARM_TARGET`, salvo que eso acercara la mano más de `ARM_MAX_SHIFT`: entonces el ángulo máximo que respeta el tope
+    const recta = Math.asin(THREE.MathUtils.clamp((hOut - ARM_MAX_SHIFT) / (L1 + L2), -0.4, 0.9));
+    const obj = Math.max(0, Math.min(ARM_TARGET, recta));
+    const drop = THREE.MathUtils.clamp(a1 - obj, 0, 0.35); // (cierre del hombro, hacia dentro)
+    br.rotation.x += drop * side; // (+X cierra el brazo del lado +Z)
+    fa.rotation.x += (a2 - drop - obj) * side; // (el codo devuelve el antebrazo a la recta: lo que cerró el hombro lo compensa)
+    fa.rotation.z += ARM_ELBOW_FWD; // (codo ligeramente doblado hacia delante, igual en los dos lados)
+  }
 }
 
 const bases = new Map<ModelShape | HumanoidShape, Promise<THREE.Group | null>>();
