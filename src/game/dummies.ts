@@ -1012,7 +1012,8 @@ export class Dummy {
       const provider = Dummy.weaponProvider;
       if (provider) void provider(this.kind.key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist) this.setWeapon(w.group, w.grip); });
     }
-    // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan— y va en la mano)
+    // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan—; va en la raíz del
+    //  modelo, vertical delante del torso, como el de la ruta procedural, no en el antebrazo que lo tumbaba)
     if (this.kind.shield && m.humanoid) {
       const g = new THREE.Group();
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.08), this.escudoAcento());
@@ -1020,8 +1021,8 @@ export class Dummy {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }));
       strip.position.set(0, 0.45, 0.05); strip.userData.noHit = true;
       g.add(plate, strip);
-      g.rotation.y = Math.PI / 2; g.position.set(0.18, -0.5, 0.14);
-      (m.rig.get("mov_antebrazo_izq") ?? m.root).add(g);
+      g.position.set(-0.05, 1.3, 0.42);
+      m.root.add(g);
     }
     const cache = new Map<THREE.Material, THREE.Material>();
     m.root.traverse((o) => {
