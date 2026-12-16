@@ -88,8 +88,8 @@ export class HallBot {
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.3, 1.8, 24, 1, true), this.coneMat); cone.position.y = 1.13; g.add(cone);
     // Cara: el lienzo translúcido (fondo azul oscuro para que se lea contra las paredes claras del hall)
     this.faceMat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * H / W), this.faceMat);
-    this.head = new THREE.Group(); this.head.position.y = 2.65; this.head.add(face); g.add(this.head);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6 * H / W), this.faceMat);
+    this.head = new THREE.Group(); this.head.position.y = 1.9; this.head.add(face); g.add(this.head);
     for (const m of [face, base]) { m.userData.onShot = () => this.shot(); this.hitMeshes.push(m); }
     g.position.copy(o.pos); g.rotation.y = o.rotY; this.mesh = g;
     this.collider = new THREE.Box3(new THREE.Vector3(o.pos.x - 1.05, 0, o.pos.z - 1.05), new THREE.Vector3(o.pos.x + 1.05, 0.25, o.pos.z + 1.05));
@@ -248,7 +248,8 @@ export class HallBot {
     c.fillStyle = "rgba(90,200,255,0.05)"; for (let y = (this.time * 40) % 6; y < H; y += 6) c.fillRect(0, y, W, 2);
     // Respiración, temblor (al recibir un tiro o furioso) y ladeo
     const breathe = Math.sin(this.time * 1.6) * 3, sh = this.shake > 0 || this.mood === "furious" ? (Math.random() - 0.5) * (6 + this.shake * 30) : 0;
-    c.translate(W / 2 + sh, 126 + breathe + sh * 0.5); c.rotate(this.tilt);
+    // (17/12: cara más grande y centrada en la zona visible; el subtítulo ocupa los 74 px de abajo)
+    c.translate(W / 2 + sh, 104 + breathe + sh * 0.5); c.rotate(this.tilt); c.scale(1.5, 1.35);
     const cx = this.gaze.x * 16, cy = -this.gaze.y * 9;
     c.shadowColor = col; c.shadowBlur = 18; c.fillStyle = col; c.strokeStyle = col; c.lineCap = "round"; c.lineJoin = "round";
     // Ojos (o arcos ^ ^ si está contentísimo) con su brillo
