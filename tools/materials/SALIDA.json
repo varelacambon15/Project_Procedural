@@ -186,8 +186,38 @@
                                                         }
                                             },
                                   "total_bytes":  343578
+                              },
+                      "M07":  {
+                                  "id":  "M07_oxido",
+                                  "provider":  "polyhaven",
+                                  "asset":  "rust_coarse_01",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M07/M07_albedo.ktx2",
+                                                               "bytes":  215131,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M07/M07_normal.ktx2",
+                                                               "bytes":  69365,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M07/M07_orm.ktx2",
+                                                            "bytes":  191874,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  476370
                               }
                   },
-    "total_bytes":  2738145,
-    "total_mb":  2.611
+    "total_bytes":  3214515,
+    "total_mb":  3.066
 }
