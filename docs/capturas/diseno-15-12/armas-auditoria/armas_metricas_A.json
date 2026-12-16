@@ -6183,7 +6183,7 @@
  },
  "errores": [],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
- "reanudado": 5,
+ "reanudado": 6,
  "camara": {
   "fovJuego": 75,
   "fovViewmodel": 62,
