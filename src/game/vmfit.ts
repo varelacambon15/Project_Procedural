@@ -32,6 +32,24 @@ export const HIP_W_MIN = 0.4;
 /** Plano cercano de medida (m): lo que queda detrás no se ve y no cuenta. */
 const NEAR = -0.02;
 
+// ---------- Banda de encuadre del viewmodel en reposo (arreglo 16-12) ----------
+// La auditoría midió que el arma en reposo desbordaba la pantalla (hasta 16 veces el alto) y que la culata de las
+// largas caía DETRÁS de la cámara; la causa anclada eran los suelos de `hipScale` (línea 85), demasiado altos para
+// escalar las armas largas. `fitViewModelBox` resuelve, a partir de la caja envolvente REAL de cada arma, la escala
+// (sobre la empuñadura) y el offset de cámara que cumplen la banda pedida: ancho 30–45 %, alto ≤ 60 %, sin geometría
+// tras el plano de seguridad y la mira de cadera cerca del centro.
+/** Ancho de pantalla (fracción) que debe ocupar el arma en reposo: con presencia, sin tapar la mira ni el centro. */
+export const VM_BAND_W_MIN = 0.3;
+export const VM_BAND_W_MAX = 0.45;
+/** Alto máximo de pantalla (fracción) permitido en reposo. */
+export const VM_BAND_H_MAX = 0.6;
+/** La mira de cadera debe caer a ± esta fracción del ancho respecto del centro horizontal. */
+export const VM_SIGHT_TOL = 0.06;
+/** Suelo de escala al encuadrar por caja: las manos y antebrazos se ajustan aparte (paso 2), no atenúan aquí. */
+export const VM_FIT_SCALE_MIN = 0.25;
+/** Distancia mínima (m) que debe quedar entre la parte más cercana del arma y el plano cercano tras encuadrar. */
+export const VM_FIT_CLEAR = 0.06;
+
 /** Punto en coordenadas de la cámara del arma (mira hacia -Z) a fracción de pantalla [x, y] (0 = esquina superior
  *  izquierda); null si está detrás del plano cercano o no es finito. Mismo convenio que `projectedSize`. */
 export function projectPoint(p: VmCorner, fov: number, aspect: number): [number, number] | null {
@@ -95,4 +113,124 @@ export function hipScale(w: number, h: number, min = VM_SCALE_MIN, maxW = HIP_W_
 export function aimScale(hip: number, aimT: number): number {
   const k = Math.min(1, Math.max(0, aimT));
   return 1 - (1 - hip) * (1 - k);
+}
+
+/** Salida de `fitViewModelBox`: la transformación a aplicar sobre el viewmodel y la silueta resultante. */
+export interface VmFitResult {
+  /** Escala uniforme sobre el pivote (empuñadura); 1 = sin cambiar. */ scale: number;
+  /** Offset [x, y, z] en coordenadas de la cámara del arma (z negativa = empuja hacia delante, aleja del plano). */ off: VmCorner;
+  /** Ancho y alto proyectados resultantes (fracción de pantalla, sin recortar). */ w: number; h: number;
+  /** Centro de la mira proyectado (fracción); NaN si no se pasó `sight` o queda detrás. */ sightX: number; sightY: number;
+  /** true si toda la caja queda por delante del plano de seguridad (`clear`). */ clear: boolean;
+  /** true si se cumplen banda de ancho, alto máximo, despeje de cámara y (si procede) la mira centrada. */ ok: boolean;
+}
+
+/** Opciones de `fitViewModelBox`. */
+export interface VmFitOpts {
+  fov: number; aspect: number;
+  /** Punto de anclaje del escalado (empuñadura) en el mismo espacio que `corners`. */ pivot: VmCorner;
+  /** Mira (alza u óptica) en el mismo espacio; si se da, se centra en horizontal dentro de `sightTol`. */ sight?: VmCorner;
+  wMin?: number; wMax?: number; hMax?: number; sightTol?: number;
+  clear?: number; scaleMin?: number; scaleMax?: number;
+  /** Si se da, `[xMin,xMax,yMin,yMax]` de pantalla donde debe quedar la empuñadura (evita sacarla del rincón inferior). */
+  gripRegion?: readonly [number, number, number, number];
+}
+
+type VmMeasure = { w: number; h: number; clear: boolean; sx: number; sy: number; gx: number; gy: number };
+
+/**
+ * Encadre del viewmodel desde la CAJA ENVOLVENTE REAL de cada arma. Busca (rejilla determinista, una vez por arma)
+ * la escala `k` sobre `pivot` y el empuje de profundidad `oz` que dejan la silueta proyectada dentro de la banda
+ * (ancho `wMin`..`wMax`, alto ≤ `hMax`), con toda la caja por delante del plano de seguridad y —si se da `sight`—
+ * la mira cerca del centro horizontal. `corners` siguen el convenio de `projectedSize` (cámara mira a −Z, z negativa
+ * delante; las esquinas no finitas se ignoran). Devuelve también el offset lateral `ox` centrado en la mira.
+ */
+export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): VmFitResult {
+  const { fov, aspect, pivot } = opts;
+  const t = Math.tan((fov * Math.PI) / 360), hw = t * Math.max(1e-4, aspect), hh = t;
+  const wMin = opts.wMin ?? VM_BAND_W_MIN, wMax = opts.wMax ?? VM_BAND_W_MAX, hMax = opts.hMax ?? VM_BAND_H_MAX;
+  const tol = opts.sightTol ?? VM_SIGHT_TOL, clearZ = -(opts.clear ?? VM_FIT_CLEAR);
+  const scaleMin = opts.scaleMin ?? VM_FIT_SCALE_MIN, scaleMax = opts.scaleMax ?? 1;
+  const pts = corners.filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]) && Number.isFinite(c[2]));
+  const fail: VmFitResult = { scale: 1, off: [0, 0, 0], w: 0, h: 0, sightX: NaN, sightY: NaN, clear: false, ok: false };
+  if (!pts.length) return fail;
+
+  const tp = (p: VmCorner, k: number, o: VmCorner): VmCorner => [
+    pivot[0] + k * (p[0] - pivot[0]) + o[0],
+    pivot[1] + k * (p[1] - pivot[1]) + o[1],
+    pivot[2] + k * (p[2] - pivot[2]) + o[2],
+  ];
+  const scr = (p: VmCorner): [number, number] | null =>
+    p[2] >= NEAR ? null : [0.5 + p[0] / (-p[2]) / hw / 2, 0.5 - p[1] / (-p[2]) / hh / 2];
+  const measure = (k: number, o: VmCorner): VmMeasure => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, closest = -Infinity;
+    for (const p of pts) {
+      const q = tp(p, k, o);
+      if (q[2] > closest) closest = q[2];
+      if (q[2] >= NEAR) continue;
+      const nx = q[0] / (-q[2]) / hw, ny = q[1] / (-q[2]) / hh;
+      if (nx < x0) x0 = nx; if (nx > x1) x1 = nx; if (ny < y0) y0 = ny; if (ny > y1) y1 = ny;
+    }
+    const sv = opts.sight ? scr(tp(opts.sight, k, o)) : null;
+    const gv = scr(tp(pivot, k, o));
+    return {
+      w: x1 >= x0 ? (x1 - x0) / 2 : 0, h: y1 >= y0 ? (y1 - y0) / 2 : 0,
+      clear: closest <= clearZ + 1e-9, sx: sv ? sv[0] : NaN, sy: sv ? sv[1] : NaN,
+      gx: gv ? gv[0] : NaN, gy: gv ? gv[1] : NaN,
+    };
+  };
+
+  // Rejilla sobre escala y profundidad: entre las configuraciones que cumplen las durezas (despeje de cámara, banda
+  // de ancho y alto) y mantienen la empuñadura en su región, guarda la de más presencia (mayor ancho); si ninguna
+  // cumple la banda, se queda con la menos mala por coste.
+  const gripOK = (m: VmMeasure): boolean => {
+    if (!opts.gripRegion) return true;
+    const [xn, xx, yn, yx] = opts.gripRegion;
+    return Number.isFinite(m.gx) && Number.isFinite(m.gy) && m.gx >= xn - 1e-6 && m.gx <= xx + 1e-6 && m.gy >= yn - 1e-6 && m.gy <= yx + 1e-6;
+  };
+  let best: { k: number; oz: number; m: VmMeasure; hard: boolean; cost: number } | null = null;
+  const better = (cand: { hard: boolean; m: VmMeasure; cost: number }, cur: { hard: boolean; m: VmMeasure; cost: number }): boolean => {
+    if (cand.hard !== cur.hard) return cand.hard;
+    if (!cand.hard) return cand.cost < cur.cost - 1e-9;
+    return cand.m.w > cur.m.w + 1e-9; // entre duras, más presencia
+  };
+  // Alejar todo el arma (oz negativo) encoge la silueta y saca la culata de junto al plano; acotar solo al mínimo
+  // de despeje dejaba la parte trasera pegada a la cámara y la proyección se disparaba. Se barre hasta lejos.
+  const ozMin = -(Math.abs(pivot[2]) + 1.2);
+  for (let k = scaleMax; k >= scaleMin - 1e-9; k -= 0.02) {
+    for (let oz = 0; oz >= ozMin - 1e-9; oz -= 0.02) {
+      const m = measure(k, [0, 0, oz]);
+      if (!m.clear || !gripOK(m)) continue;
+      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9;
+      const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10;
+      const cand = { k, oz, m, hard, cost };
+      if (!best || better(cand, best)) best = cand;
+    }
+  }
+  if (!best) {
+    // Ni a la escala mínima con el empuje máximo entra: se aleja lo justo para despejar la cámara y se reporta ok=false.
+    let maxZ0 = -Infinity;
+    for (const p of pts) { const z0 = pivot[2] + scaleMin * (p[2] - pivot[2]); if (z0 > maxZ0) maxZ0 = z0; }
+    const m = measure(scaleMin, [0, 0, Math.min(0, clearZ - maxZ0)]);
+    return { scale: scaleMin, off: [0, 0, Math.min(0, clearZ - maxZ0)], w: m.w, h: m.h, sightX: m.sx, sightY: m.sy, clear: m.clear, ok: false };
+  }
+  const k = best.k;
+  let o: VmCorner = [0, 0, best.oz];
+  let m = best.m;
+
+  // Centrado horizontal de la mira con un desplazamiento lateral; no empeora el despeje (solo mueve x). Se limita
+  // para no sacar la empuñadura de su región cuando la banda lo exija.
+  if (opts.sight && Number.isFinite(m.sx)) {
+    for (let it = 0; it < 6 && Math.abs(m.sx - 0.5) > tol; it++) {
+      const z = Math.max(0.02, -(pivot[2] + k * (opts.sight[2] - pivot[2]) + o[2]));
+      const step = (0.5 - m.sx) * 2 * hw * z;
+      const trial: VmCorner = [o[0] + step, o[1], o[2]];
+      const mm = measure(k, trial);
+      if (!mm.clear || !gripOK(mm)) break; // (no compensa: se queda sin centrar más)
+      o = trial; m = mm;
+    }
+  }
+  const ok = m.clear && m.w <= wMax + 1e-6 && m.h <= hMax + 1e-6 && m.w >= wMin - 1e-6
+    && (!opts.sight || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6));
+  return { scale: k, off: o, w: m.w, h: m.h, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, clear: m.clear, ok };
 }

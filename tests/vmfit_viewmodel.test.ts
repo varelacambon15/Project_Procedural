@@ -1,0 +1,79 @@
+// Arreglo del viewmodel en primera persona (16-12), PASO 1: `fitViewModelBox` encuadra cada arma a partir de su caja
+// envolvente REAL para cumplir la banda pedida — ancho 30–45 % de la pantalla, alto ≤ 60 %, sin geometría por detrás
+// del plano de seguridad y la mira de cadera cerca del centro (± 6 % del ancho). Se prueban cuatro cajas sintéticas
+// con las longitudes de la auditoría: pistola 0,34 m, fusil 0,89 m, francotirador 1,31 m y arpón 0,77 m.
+import { describe, expect, it } from "vitest";
+import {
+  VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN, VM_SIGHT_TOL,
+  fitViewModelBox, type VmCorner,
+} from "../src/game/vmfit";
+
+// El FOV del viewmodel es propio (41,9°) y la pantalla de medición, 16:9.
+const FOV = 41.9;
+const ASPECT = 16 / 9;
+
+// Empuñadura del arma en el espacio de la cámara del viewmodel: abajo a la derecha, a 24 cm de la cámara.
+const GRIP: VmCorner = [0.09, -0.1, -0.24];
+// Dirección del cañón: arriba-izquierda-delante. La culata va por el lado contrario (abajo-derecha-ATRÁS), que es
+// justo lo que en las armas largas cruzaba el plano cercano y salía detrás de la cámara.
+const norm = (v: VmCorner): VmCorner => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a: VmCorner, b: VmCorner): VmCorner =>
+  [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const add = (a: VmCorner, b: VmCorner): VmCorner => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a: VmCorner, s: number): VmCorner => [a[0] * s, a[1] * s, a[2] * s];
+
+const DIR = norm([-0.55, 0.5, -0.67]);
+const PERP = norm(cross([0, 1, 0], DIR));
+const VERT = norm(cross(DIR, PERP));
+
+/** Caja envolvente de un arma de longitud `L` en pose de cadera (65 % hacia la boca, 35 % hacia la culata). */
+function gunBox(L: number): { corners: VmCorner[]; sight: VmCorner } {
+  const fwd = 0.65 * L, rear = 0.35 * L, th = 0.05, ht = 0.06;
+  const corners: VmCorner[] = [];
+  for (const s of [-rear, fwd])
+    for (const pv of [-th, th])
+      for (const vv of [-ht, ht])
+        corners.push(add(add(add(GRIP, mul(DIR, s)), mul(PERP, pv)), mul(VERT, vv)));
+  const sight = add(add(GRIP, mul(DIR, 0.5 * L)), mul(VERT, ht)); // alza cerca de la boca, sobre el lomo
+  return { corners, sight };
+}
+
+describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arreglo 16-12, paso 1)", () => {
+  const armas: [string, number][] = [["pistola", 0.34], ["fusil", 0.89], ["francotirador", 1.31], ["arpón", 0.77]];
+
+  for (const [nombre, L] of armas) {
+    it(`${nombre} (${L} m): entra en la banda, sin geometría tras la cámara y con la mira centrada`, () => {
+      const { corners, sight } = gunBox(L);
+      const r = fitViewModelBox(corners, { fov: FOV, aspect: ASPECT, pivot: GRIP, sight });
+
+      // Dureza 1: ninguna parte del arma queda por detrás del plano de seguridad (0,06 m).
+      expect(r.clear).toBe(true);
+      // Dureza 2: ancho dentro de la banda 30–45 % del ancho de pantalla.
+      expect(r.w).toBeGreaterThanOrEqual(VM_BAND_W_MIN - 1e-6);
+      expect(r.w).toBeLessThanOrEqual(VM_BAND_W_MAX + 1e-6);
+      // Dureza 3: alto ≤ 60 %.
+      expect(r.h).toBeLessThanOrEqual(VM_BAND_H_MAX + 1e-6);
+      // Dureza 4: la mira cae cerca del centro horizontal (± 6 % del ancho).
+      expect(Math.abs(r.sightX - 0.5)).toBeLessThanOrEqual(VM_SIGHT_TOL + 1e-6);
+      // Y la solución se declara válida.
+      expect(r.ok).toBe(true);
+    });
+  }
+
+  it("no encoge un arma que ya cabe en la banda (escala 1) y la mantiene centrada", () => {
+    // Caja pequeña y lejos, ya dentro de la banda: no debe tocarle la escala.
+    const far = gunBox(0.16).corners.map((c) => [c[0], c[1], c[2] - 0.4] as VmCorner);
+    const r = fitViewModelBox(far, { fov: FOV, aspect: ASPECT, pivot: [GRIP[0], GRIP[1], GRIP[2] - 0.4], sight: add(GRIP, [0, 0, -0.4]) });
+    expect(r.scale).toBeLessThanOrEqual(1 + 1e-9);
+    expect(r.clear).toBe(true);
+    expect(r.h).toBeLessThanOrEqual(VM_BAND_H_MAX + 1e-6);
+  });
+
+  it("ignora esquinas no finitas (detrás del plano o NaN) sin romper el encuadre", () => {
+    const { corners, sight } = gunBox(0.9);
+    const dirty = [...corners, [NaN, 0, -1], [0, 0, 2], [0, 0, -1]] as VmCorner[];
+    const r = fitViewModelBox(dirty, { fov: FOV, aspect: ASPECT, pivot: GRIP, sight });
+    expect(r.scale).toBeGreaterThan(0);
+    expect(r.clear).toBe(true);
+  });
+});
