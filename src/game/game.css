@@ -197,7 +197,7 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .ptrack.hp i { background: linear-gradient(180deg, color-mix(in srgb, var(--hud-hp) 62%, white), var(--hud-hp) 52%, color-mix(in srgb, var(--hud-hp) 82%, black)); }
 #phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, #59b8ff); }
 #phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1; color: color-mix(in srgb, var(--hud-hp) 42%, #fff); text-shadow: 0 1px 0 rgba(0,0,0,.95), 0 0 5px rgba(3,9,11,.9); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--hud-hp-num); } /* cifra clareada + halo oscuro fino: sobre suelo claro el cian puro se perdía; sin fondo opaco */
-/* Vida sin celdas, dos variantes alternables por clase en el propio #phealth (la del HTML, hp-v1, es
+/* Vida sin celdas, dos variantes alternables por clase en el propio #phealth (la del HTML, hp-v2, es
    la de serie). Ambas conservan la pista 320×16 y el color por estado (--hud-hp). La traza de daño
    solo existe en v2; #dmgflash es un flash de pantalla aparte, no pisa la barra. */
 #phealth.hp-v1 .ptrack.hp { background: transparent; }

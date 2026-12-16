@@ -102,7 +102,7 @@ describe("HUD de combate", () => {
     expect(css).not.toContain("superpulse"); /* el viejo pulso infinito, fuera con la regla que lo usaba */
   });
   it("vida sin celdas: dos variantes por clase, ancla y valor real", () => {
-    expect(html).toContain('class="hud hp-v1" id="phealth"'); /* v1 de serie; ids y .hud conservados */
+    expect(html).toContain('class="hud hp-v2" id="phealth"'); /* v1 de serie; ids y .hud conservados */
     expect(html).toContain('class="hpghost"'); /* la traza de v2 vive en el mismo marcado */
     expect(css).toMatch(/#phealth \.ptrack\.hp \{ height: 16px; \}/); /* ancla 320×16 intacta */
     expect(css).toMatch(/#phealth\.hp-v1 \.ptrack\.hp i \{[^}]*height: 2px/); /* v1: línea fina */
