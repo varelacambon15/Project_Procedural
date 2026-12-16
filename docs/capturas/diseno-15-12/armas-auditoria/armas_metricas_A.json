@@ -21375,11 +21375,2607 @@
     "piezas fuera del encuadre",
     "geometría tras la cámara"
    ]
+  },
+  "shotgun_rara": {
+   "clave": "shotgun_rara",
+   "tipo": "shotgun",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "rara",
+   "semilla": 1,
+   "nombre": "JJ-343Z O Mk II",
+   "from": "k-platform-12ga-01",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.7577,
+     0.217,
+     0.0878
+    ],
+    "tamano": [
+     0.7577,
+     0.217,
+     0.0878
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     -0.0146
+    ],
+    "proporcion": 8.63,
+    "mallas": 15,
+    "triangulos": 3858,
+    "distanciaViewmodel": 0.571,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "k-platform-12ga-01",
+      "pack": "kit",
+      "min": [
+       -0.35063238578289946,
+       -0.03370133967101574,
+       -0.01612434908747668
+      ],
+      "max": [
+       0.17751286787539522,
+       0.07399964339137077,
+       0.01612434908747679
+      ],
+      "mallas": 1,
+      "triangulos": 1146
+     },
+     {
+      "rol": "barrel",
+      "id": "k-barrel-12ga-01",
+      "pack": "kit",
+      "min": [
+       -0.0009883307459809315,
+       0.0335365380555388,
+       -0.01444678287953133
+      ],
+      "max": [
+       0.3788726062321161,
+       0.06481733875572648,
+       0.014446782879531437
+      ],
+      "mallas": 2,
+      "triangulos": 248
+     },
+     {
+      "rol": "stock",
+      "id": "k-stock-rod-01",
+      "pack": "kit",
+      "min": [
+       -0.3788726062321149,
+       -0.08258723216950892,
+       -0.02930979430675501
+      ],
+      "max": [
+       -0.25818833444386785,
+       0.05159176205396654,
+       0.02930979430675512
+      ],
+      "mallas": 1,
+      "triangulos": 532
+     },
+     {
+      "rol": "trigger",
+      "id": "k-trigger-01",
+      "pack": "kit",
+      "min": [
+       -0.1708756415575765,
+       -0.018586639937758553,
+       -0.00315767759457225
+      ],
+      "max": [
+       -0.1428783722624205,
+       0.01612255683280517,
+       0.0031576766632497866
+      ],
+      "mallas": 1,
+      "triangulos": 90
+     },
+     {
+      "rol": "grip",
+      "id": "k-handle-01",
+      "pack": "kit",
+      "min": [
+       -0.2748873317644023,
+       -0.10848146680295478,
+       -0.016383877024054472
+      ],
+      "max": [
+       -0.18167219404429424,
+       0.014319522273540386,
+       0.01638388261199003
+      ],
+      "mallas": 1,
+      "triangulos": 302
+     },
+     {
+      "rol": "magazine",
+      "id": "k-magazine-12ga-6shell",
+      "pack": "kit",
+      "min": [
+       0.007811669335193783,
+       0.0075599828183650075,
+       -0.015261620283126777
+      ],
+      "max": [
+       0.3512961311295606,
+       0.03399388002306214,
+       0.015261614695191439
+      ],
+      "mallas": 1,
+      "triangulos": 160
+     },
+     {
+      "rol": "pump",
+      "id": "k-pumphandle-12ga-02",
+      "pack": "kit",
+      "min": [
+       0.11365608596354448,
+       -0.018688357934355748,
+       -0.01892265304923052
+      ],
+      "max": [
+       0.3014520155742737,
+       0.04590381725132464,
+       0.01892265304923063
+      ],
+      "mallas": 1,
+      "triangulos": 116
+     },
+     {
+      "rol": "scope",
+      "id": "k-att-reflex-west",
+      "pack": "kit",
+      "min": [
+       -0.058766176734866615,
+       0.0652131601564585,
+       -0.024609912186860983
+      ],
+      "max": [
+       0.006622610802946571,
+       0.10848146680295456,
+       0.024609912186861094
+      ],
+      "mallas": 2,
+      "triangulos": 744
+     },
+     {
+      "rol": "barrel",
+      "id": "add-rib",
+      "pack": "proc",
+      "min": [
+       0.0025116713121513534,
+       0.06377693831026554,
+       -0.005417781416326709
+      ],
+      "max": [
+       0.37351165575533907,
+       0.06977693929374218,
+       0.005417781416326816
+      ],
+      "mallas": 1,
+      "triangulos": 276
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.12155975910276373,
+       0.030696824258565902,
+       -0.01722434908151621
+      ],
+      "max": [
+       -0.06455975907296141,
+       0.040096824122965335,
+       0.01722434908151632
+      ],
+      "mallas": 1,
+      "triangulos": 96
+     },
+     {
+      "rol": "accessory",
+      "id": "pa-combo",
+      "pack": "proc",
+      "min": [
+       0.2897664126132688,
+       0.037276938296109466,
+       -0.058495254859256815
+      ],
+      "max": [
+       0.3454164123003444,
+       0.06247693851515655,
+       -0.017545253814871674
+      ],
+      "mallas": 3,
+      "triangulos": 148
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ trigger:k-trigger-01",
+      "dims": [
+       0.028,
+       0.035,
+       0.006
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ scope:k-att-reflex-west",
+      "dims": [
+       0.065,
+       0.009,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ magazine:k-magazine-12ga-6shell",
+      "dims": [
+       0.343,
+       0,
+       0.029
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.188,
+       0.012,
+       0.029
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ accessory:pa-combo",
+      "dims": [
+       0.056,
+       0.025,
+       -0.003
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "magazine:k-magazine-12ga-6shell ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.188,
+       0.026,
+       0.031
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ grip:k-handle-01",
+      "dims": [
+       0.017,
+       0.097,
+       0.033
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 78.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ grip:k-handle-01",
+      "dims": [
+       0.093,
+       0.048,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 75.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ stock:k-stock-rod-01",
+      "dims": [
+       0.092,
+       0.085,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 68.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ magazine:k-magazine-12ga-6shell",
+      "dims": [
+       0.17,
+       0.026,
+       0.031
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 49.4
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       -0.372,
+       0.065,
+       0.038
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": true,
+      "sevPct": 48.1
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ barrel:k-barrel-12ga-01",
+      "dims": [
+       0.179,
+       0.031,
+       0.029
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.064,
+       0.065,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": false,
+      "sevPct": 34.4
+     },
+     {
+      "piezas": "grip:k-handle-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       -0.295,
+       0.033,
+       0.033
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": false,
+      "sevPct": 26.9
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ magazine:k-magazine-12ga-6shell",
+      "dims": [
+       -0.266,
+       0.026,
+       0.031
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 22.7
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.228,
+       -0.029,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:k-platform-12ga-01",
+       "grip:k-handle-01"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.045,
+       0.025,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:k-platform-12ga-01",
+       "magazine:k-magazine-12ga-6shell"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       0.18,
+       0.013,
+       0
+      ],
+      "piezaMasCercana": "magazine:k-magazine-12ga-6shell",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:k-magazine-12ga-6shell",
+       "pump:k-pumphandle-12ga-02"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.076,
+       0
+      ],
+      "piezaMasCercana": "scope:k-att-reflex-west",
+      "distancia": 0,
+      "dentroDe": [
+       "scope:k-att-reflex-west"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.379,
+       0.049,
+       0
+      ],
+      "piezaMasCercana": "barrel:k-barrel-12ga-01",
+      "distancia": 0,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.168,
+       0.095,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0.0207,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.309,
+        -0.126,
+        -0.046
+       ],
+       "max": [
+        -0.105,
+        0.054,
+        0.072
+       ]
+      },
+      "tamano": [
+       0.204,
+       0.18,
+       0.118
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.137,
+        -0.088,
+        -0.094
+       ],
+       "max": [
+        0.307,
+        0.066,
+        0.071
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.165
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.99,
+      0.13,
+      0.04
+     ],
+     "arriba": [
+      0.04,
+      -0.04,
+      -1
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.53,
+     "y0": 0.526,
+     "x1": 0.907,
+     "y1": 1.377
+    },
+    "altoPantallaPct": 85,
+    "anchoPantallaPct": 37.8,
+    "canionPctAncho": 0.137,
+    "miraDesvioPx": [
+     305,
+     76
+    ],
+    "bocaEnPantalla": [
+     0.553,
+     0.563
+    ],
+    "GripEnPantalla": [
+     0.69,
+     0.887
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.0000000000007536,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.112,
+      1.524,
+      3.537
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      0.969
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.34,
+     "zCamCentro": 0.567,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": -0.167,
+     "y0": 0.461,
+     "x1": 1.167,
+     "y1": 7.96
+    },
+    "altoPantallaPct": 749.9,
+    "anchoPantallaPct": 133.4,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     -2
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.554
+    ],
+    "GripEnPantalla": [
+     0.5,
+     1.637
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "receiver:k-platform-12ga-01 (tras la cámara)",
+     "stock:k-stock-rod-01 (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.556,
+      3.288
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      0.969
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.09,
+     "zCamCentro": 0.318,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      0.11458443945430431,
+      0.5114339798731362,
+      0.31668686396116297,
+      0,
+      -0.06335952481008222,
+      -0.3103267237263762,
+      0.5240875637682914,
+      0,
+      0.5981980075111187,
+      -0.13083381868563843,
+      -0.005151217074626016,
+      0,
+      -0.0006517680798692731,
+      -0.027801934825029868,
+      -0.5707764008153935,
+      1
+     ],
+     "rho": 1.3,
+     "k": 0.612,
+     "d": 0.571,
+     "tx": -0.00938111025526963,
+     "ty": -0.02589271219793809,
+     "f": 0.68,
+     "Rmat": [
+      0.1871193786134136,
+      0.835185030108828,
+      0.5171579097620436,
+      0,
+      -0.10346775677540211,
+      -0.506771634851635,
+      0.8558486626838109,
+      0,
+      0.9768729505187441,
+      -0.21365503877024938,
+      -0.0084120718545839,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.1250059293982277,
+      0.3807840549181102,
+      0.2891499945857755
+     ],
+     "alto": 0.68,
+     "ancho": 0.141,
+     "valido": true,
+     "depthMin": 0.3936
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\shotgun_rara_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.4295,
+      "x1": 0.5705,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.141,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 89.2,
+      "brilloArma": 80.2,
+      "desvioArma": 32,
+      "ocupaSujeto": 0.992,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 3888,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 80.2,
+      "brilloOk": true,
+      "desvioArma": 32,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\shotgun_rara_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.53,
+      "y0": 0.526,
+      "x1": 0.907,
+      "y1": 1.377
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 65.9,
+      "brilloArma": 82.9,
+      "desvioArma": 61.8,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 535979,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 65.9,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "solapes sin declarar",
+    "solapes graves"
+   ]
+  },
+  "shotgun_epica": {
+   "clave": "shotgun_epica",
+   "tipo": "shotgun",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "epica",
+   "semilla": 1,
+   "nombre": "KV-2L O Mk III",
+   "from": "k-platform-12ga-01",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.7577,
+     0.2139,
+     0.0878
+    ],
+    "tamano": [
+     0.7577,
+     0.2139,
+     0.0878
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     -0.0146
+    ],
+    "proporcion": 8.63,
+    "mallas": 15,
+    "triangulos": 3442,
+    "distanciaViewmodel": 0.571,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "k-platform-12ga-01",
+      "pack": "kit",
+      "min": [
+       -0.3506323857828996,
+       -0.03217334666252114,
+       -0.016124349087476682
+      ],
+      "max": [
+       0.1775128678753953,
+       0.0755276363998654,
+       0.016124349087476793
+      ],
+      "mallas": 1,
+      "triangulos": 1146
+     },
+     {
+      "rol": "barrel",
+      "id": "k-barrel-12ga-01",
+      "pack": "kit",
+      "min": [
+       -0.00098833074598182,
+       0.03506453106403341,
+       -0.014446782879531389
+      ],
+      "max": [
+       0.3788726062321154,
+       0.06634533176422111,
+       0.014446782879531389
+      ],
+      "mallas": 2,
+      "triangulos": 248
+     },
+     {
+      "rol": "stock",
+      "id": "k-stock-rod-01",
+      "pack": "kit",
+      "min": [
+       -0.378872606232115,
+       -0.08105923916101435,
+       -0.02930979430675502
+      ],
+      "max": [
+       -0.25818833444386796,
+       0.05311975506246116,
+       0.029309794306755132
+      ],
+      "mallas": 1,
+      "triangulos": 532
+     },
+     {
+      "rol": "trigger",
+      "id": "k-trigger-01",
+      "pack": "kit",
+      "min": [
+       -0.1708756415575766,
+       -0.017058646929264176,
+       -0.0031576775945723065
+      ],
+      "max": [
+       -0.14287837226242056,
+       0.017650549841299552,
+       0.003157676663249732
+      ],
+      "mallas": 1,
+      "triangulos": 90
+     },
+     {
+      "rol": "grip",
+      "id": "k-handle-01",
+      "pack": "kit",
+      "min": [
+       -0.2748873317644024,
+       -0.10695347379446044,
+       -0.016383877024054475
+      ],
+      "max": [
+       -0.18167219404429433,
+       0.015847515282034767,
+       0.016383882611990034
+      ],
+      "mallas": 1,
+      "triangulos": 302
+     },
+     {
+      "rol": "magazine",
+      "id": "k-magazine-12ga-6shell",
+      "pack": "kit",
+      "min": [
+       0.007811669335193786,
+       0.009087975826859612,
+       -0.01526162028312678
+      ],
+      "max": [
+       0.35129613112956076,
+       0.03552187303155675,
+       0.015261614695191446
+      ],
+      "mallas": 1,
+      "triangulos": 160
+     },
+     {
+      "rol": "pump",
+      "id": "k-pumphandle-12ga-02",
+      "pack": "kit",
+      "min": [
+       0.11365608596354498,
+       -0.01716036492586137,
+       -0.018922653049230524
+      ],
+      "max": [
+       0.30145201557427426,
+       0.04743181025981904,
+       0.018922653049230635
+      ],
+      "mallas": 1,
+      "triangulos": 116
+     },
+     {
+      "rol": "scope",
+      "id": "k-optic-rear-rail-02",
+      "pack": "kit",
+      "min": [
+       -0.05274302120954035,
+       0.069611625778675,
+       -0.013197535648941942
+      ],
+      "max": [
+       -0.004878358726205791,
+       0.10695347379446023,
+       0.014579621143639148
+      ],
+      "mallas": 2,
+      "triangulos": 304
+     },
+     {
+      "rol": "barrel",
+      "id": "add-rib",
+      "pack": "proc",
+      "min": [
+       0.0025116713121513547,
+       0.06530493131876017,
+       -0.005417781416326707
+      ],
+      "max": [
+       0.37351165575533923,
+       0.0713049323022368,
+       0.005417781416326822
+      ],
+      "mallas": 1,
+      "triangulos": 276
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.12155975910276379,
+       0.032224817267060515,
+       -0.017224349081516214
+      ],
+      "max": [
+       -0.06455975907296144,
+       0.041624817131459955,
+       0.017224349081516325
+      ],
+      "mallas": 1,
+      "triangulos": 120
+     },
+     {
+      "rol": "accessory",
+      "id": "pa-combo",
+      "pack": "proc",
+      "min": [
+       0.2897664126132689,
+       0.03880493130460386,
+       -0.058495254859256884
+      ],
+      "max": [
+       0.3454164123003446,
+       0.06400493152365096,
+       -0.017545253814871736
+      ],
+      "mallas": 3,
+      "triangulos": 148
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ trigger:k-trigger-01",
+      "dims": [
+       0.028,
+       0.035,
+       0.006
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ scope:k-optic-rear-rail-02",
+      "dims": [
+       0.048,
+       0.006,
+       0.028
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ magazine:k-magazine-12ga-6shell",
+      "dims": [
+       0.343,
+       0,
+       0.029
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.188,
+       0.012,
+       0.029
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ accessory:pa-combo",
+      "dims": [
+       0.056,
+       0.025,
+       -0.003
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "magazine:k-magazine-12ga-6shell ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.188,
+       0.026,
+       0.031
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ grip:k-handle-01",
+      "dims": [
+       0.017,
+       0.097,
+       0.033
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 78.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ grip:k-handle-01",
+      "dims": [
+       0.093,
+       0.048,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 75.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ stock:k-stock-rod-01",
+      "dims": [
+       0.092,
+       0.085,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 68.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ magazine:k-magazine-12ga-6shell",
+      "dims": [
+       0.17,
+       0.026,
+       0.031
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 49.4
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       -0.372,
+       0.065,
+       0.038
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": true,
+      "sevPct": 48.1
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ barrel:k-barrel-12ga-01",
+      "dims": [
+       0.179,
+       0.031,
+       0.029
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.064,
+       0.065,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": false,
+      "sevPct": 34.4
+     },
+     {
+      "piezas": "grip:k-handle-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       -0.295,
+       0.033,
+       0.033
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": false,
+      "sevPct": 26.9
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ magazine:k-magazine-12ga-6shell",
+      "dims": [
+       -0.266,
+       0.026,
+       0.031
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 22.7
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.228,
+       -0.027,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:k-platform-12ga-01",
+       "grip:k-handle-01"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.045,
+       0.026,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:k-platform-12ga-01",
+       "magazine:k-magazine-12ga-6shell"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       0.18,
+       0.014,
+       0
+      ],
+      "piezaMasCercana": "magazine:k-magazine-12ga-6shell",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:k-magazine-12ga-6shell",
+       "pump:k-pumphandle-12ga-02"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.075,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:k-platform-12ga-01"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.379,
+       0.051,
+       0
+      ],
+      "piezaMasCercana": "barrel:k-barrel-12ga-01",
+      "distancia": 0,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.168,
+       0.095,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0.0199,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.299,
+        -0.125,
+        -0.047
+       ],
+       "max": [
+        -0.103,
+        0.049,
+        0.076
+       ]
+      },
+      "tamano": [
+       0.195,
+       0.174,
+       0.123
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.137,
+        -0.088,
+        -0.092
+       ],
+       "max": [
+        0.307,
+        0.066,
+        0.073
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.165
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.99,
+      0.13,
+      0.04
+     ],
+     "arriba": [
+      0.06,
+      -0.14,
+      -0.99
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.53,
+     "y0": 0.535,
+     "x1": 0.907,
+     "y1": 1.385
+    },
+    "altoPantallaPct": 85.1,
+    "anchoPantallaPct": 37.8,
+    "canionPctAncho": 0.137,
+    "miraDesvioPx": [
+     305,
+     83
+    ],
+    "bocaEnPantalla": [
+     0.553,
+     0.566
+    ],
+    "GripEnPantalla": [
+     0.69,
+     0.892
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.0000000000000309,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.112,
+      1.52,
+      3.538
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      0.969
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.34,
+     "zCamCentro": 0.568,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": -0.167,
+     "y0": 0.469,
+     "x1": 1.167,
+     "y1": 7.939
+    },
+    "altoPantallaPct": 747,
+    "anchoPantallaPct": 133.4,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     1
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.554
+    ],
+    "GripEnPantalla": [
+     0.5,
+     1.634
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "receiver:k-platform-12ga-01 (tras la cámara)",
+     "stock:k-stock-rod-01 (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.554,
+      3.288
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      0.969
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.09,
+     "zCamCentro": 0.318,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      0.10670605903247143,
+      0.5138582358139251,
+      0.3176372590146514,
+      0,
+      -0.0020432765957890038,
+      -0.32224547380068497,
+      0.5219995953045428,
+      0,
+      0.6041022594303825,
+      -0.09185568008323768,
+      -0.05434051941170701,
+      0,
+      -0.006326641277481086,
+      -0.028683977183799853,
+      -0.5715170927279104,
+      1
+     ],
+     "rho": 1.3,
+     "k": 0.613,
+     "d": 0.571,
+     "tx": -0.01514214260862237,
+     "ty": -0.027343552020003443,
+     "f": 0.68,
+     "Rmat": [
+      0.17394210405842384,
+      0.8376429936188008,
+      0.5177821546529602,
+      0,
+      -0.003330755848988093,
+      -0.5252940296402268,
+      0.8509142662394411,
+      0,
+      0.9847502477792034,
+      -0.1497344237831305,
+      -0.08858076446458957,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.10949115616777105,
+      0.38011572453899967,
+      0.2910706302589077
+     ],
+     "alto": 0.68,
+     "ancho": 0.135,
+     "valido": true,
+     "depthMin": 0.3921
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\shotgun_epica_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.4324,
+      "x1": 0.5676,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.135,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 89.2,
+      "brilloArma": 79.6,
+      "desvioArma": 32.3,
+      "ocupaSujeto": 0.991,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 3472,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 79.6,
+      "brilloOk": true,
+      "desvioArma": 32.3,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\shotgun_epica_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.53,
+      "y0": 0.535,
+      "x1": 0.907,
+      "y1": 1.385
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 66.1,
+      "brilloArma": 85.4,
+      "desvioArma": 61.3,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 348453,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 66.1,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "solapes sin declarar",
+    "solapes graves"
+   ]
+  },
+  "shotgun_legendaria": {
+   "clave": "shotgun_legendaria",
+   "tipo": "shotgun",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "legendaria",
+   "semilla": 1,
+   "nombre": "Hunter-Killer",
+   "from": "k-platform-12ga-01",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.7577,
+     0.2229,
+     0.0878
+    ],
+    "tamano": [
+     0.7577,
+     0.2229,
+     0.0878
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     -0.0146
+    ],
+    "proporcion": 8.63,
+    "mallas": 18,
+    "triangulos": 4168,
+    "distanciaViewmodel": 0.571,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "k-platform-12ga-01",
+      "pack": "kit",
+      "min": [
+       -0.3506323857829003,
+       -0.03667943731844446,
+       -0.016124349087476734
+      ],
+      "max": [
+       0.17751286787539428,
+       0.07102154574394204,
+       0.016124349087476734
+      ],
+      "mallas": 1,
+      "triangulos": 1146
+     },
+     {
+      "rol": "barrel",
+      "id": "k-barrel-12ga-01",
+      "pack": "kit",
+      "min": [
+       -0.0009883307459827078,
+       0.03055844040811029,
+       -0.014446782879531384
+      ],
+      "max": [
+       0.3788726062321143,
+       0.06183924110829797,
+       0.014446782879531384
+      ],
+      "mallas": 2,
+      "triangulos": 248
+     },
+     {
+      "rol": "stock",
+      "id": "k-stock-rod-01",
+      "pack": "kit",
+      "min": [
+       -0.37887260623211527,
+       -0.08556532981693764,
+       -0.029309794306755066
+      ],
+      "max": [
+       -0.2581883344438683,
+       0.048613664406537804,
+       0.029309794306755066
+      ],
+      "mallas": 1,
+      "triangulos": 532
+     },
+     {
+      "rol": "trigger",
+      "id": "k-trigger-01",
+      "pack": "kit",
+      "min": [
+       -0.17087564155757695,
+       -0.02156473758518706,
+       -0.0031576775945723057
+      ],
+      "max": [
+       -0.14287837226242095,
+       0.013144459185376656,
+       0.003157676663249731
+      ],
+      "mallas": 1,
+      "triangulos": 90
+     },
+     {
+      "rol": "grip",
+      "id": "k-handle-01",
+      "pack": "kit",
+      "min": [
+       -0.2748873317644027,
+       -0.11145956445038328,
+       -0.016383877024054527
+      ],
+      "max": [
+       -0.1816721940442947,
+       0.01134142462611187,
+       0.016383882611989975
+      ],
+      "mallas": 1,
+      "triangulos": 302
+     },
+     {
+      "rol": "pump",
+      "id": "k-pumphandle-12ga-02",
+      "pack": "kit",
+      "min": [
+       0.1136560859635445,
+       -0.021666455581784254,
+       -0.018922653049230576
+      ],
+      "max": [
+       0.3014520155742737,
+       0.04292571960389613,
+       0.018922653049230576
+      ],
+      "mallas": 1,
+      "triangulos": 116
+     },
+     {
+      "rol": "scope",
+      "id": "k-att-reddot-west",
+      "pack": "kit",
+      "min": [
+       -0.06485308501571696,
+       0.0623631999224421,
+       -0.027545373886823654
+      ],
+      "max": [
+       -0.009111717154088431,
+       0.11145956445038285,
+       0.015814082697033882
+      ],
+      "mallas": 2,
+      "triangulos": 738
+     },
+     {
+      "rol": "magazine",
+      "id": "era-cell",
+      "pack": "proc",
+      "min": [
+       -0.012188331656160858,
+       -0.06820115999281427,
+       -0.01575000025331974
+      ],
+      "max": [
+       0.03381167215853639,
+       0.011798841944336676,
+       0.01575000025331974
+      ],
+      "mallas": 2,
+      "triangulos": 200
+     },
+     {
+      "rol": "charging",
+      "id": "era-display",
+      "pack": "proc",
+      "min": [
+       -0.12994333120435764,
+       0.027303841030597468,
+       0.017500000074505806
+      ],
+      "max": [
+       -0.09594332924019833,
+       0.03930384090207495,
+       0.024000000208616257
+      ],
+      "mallas": 1,
+      "triangulos": 72
+     },
+     {
+      "rol": "barrel",
+      "id": "add-rib",
+      "pack": "proc",
+      "min": [
+       0.0025116713121504514,
+       0.060798840662836806,
+       -0.005417781416326765
+      ],
+      "max": [
+       0.3735116557553381,
+       0.06679884164631344,
+       0.00541778141632676
+      ],
+      "mallas": 1,
+      "triangulos": 276
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       -0.12155975910276462,
+       0.027718726611137168,
+       -0.017224349081516266
+      ],
+      "max": [
+       -0.0645597590729623,
+       0.0371187264755366,
+       0.017224349081516266
+      ],
+      "mallas": 1,
+      "triangulos": 144
+     },
+     {
+      "rol": "charging",
+      "id": "legend-vein",
+      "pack": "proc",
+      "min": [
+       -0.22359584408253716,
+       0.008643480083346151,
+       -0.01732434891164303
+      ],
+      "max": [
+       0.22667498750239318,
+       0.06273924193382241,
+       0.017324348911643028
+      ],
+      "mallas": 1,
+      "triangulos": 156
+     },
+     {
+      "rol": "accessory",
+      "id": "pa-combo",
+      "pack": "proc",
+      "min": [
+       0.28976641261326835,
+       0.03429884064868073,
+       -0.05849525485925687
+      ],
+      "max": [
+       0.345416412300344,
+       0.05949884086772782,
+       -0.01754525381487173
+      ],
+      "mallas": 3,
+      "triangulos": 148
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ trigger:k-trigger-01",
+      "dims": [
+       0.028,
+       0.035,
+       0.006
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ scope:k-att-reddot-west",
+      "dims": [
+       0.056,
+       0.009,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.009,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.188,
+       0.012,
+       0.029
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ accessory:pa-combo",
+      "dims": [
+       0.056,
+       0.025,
+       -0.003
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ magazine:era-cell",
+      "dims": [
+       -0.246,
+       0.08,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "scope:k-att-reddot-west ↔ charging:legend-vein",
+      "dims": [
+       0.056,
+       0,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "charging:sim-mark ↔ charging:legend-vein",
+      "dims": [
+       0.057,
+       0.009,
+       0.034
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:k-handle-01 ↔ magazine:era-cell",
+      "dims": [
+       -0.169,
+       0.08,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 99.4
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ charging:legend-vein",
+      "dims": [
+       0.401,
+       0.054,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 89.1
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ grip:k-handle-01",
+      "dims": [
+       0.017,
+       0.097,
+       0.033
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 78.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ grip:k-handle-01",
+      "dims": [
+       0.093,
+       0.048,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 75.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ stock:k-stock-rod-01",
+      "dims": [
+       0.092,
+       0.085,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 68.9
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ magazine:era-cell",
+      "dims": [
+       0.046,
+       0.048,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 60.6
+     },
+     {
+      "piezas": "pump:k-pumphandle-12ga-02 ↔ charging:legend-vein",
+      "dims": [
+       0.113,
+       0.034,
+       0.035
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 60.2
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ charging:legend-vein",
+      "dims": [
+       0.228,
+       0.031,
+       0.029
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 59.9
+     },
+     {
+      "piezas": "magazine:era-cell ↔ charging:legend-vein",
+      "dims": [
+       0.046,
+       0.003,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 57.5
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       -0.372,
+       0.065,
+       0.038
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": true,
+      "sevPct": 48.1
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ barrel:k-barrel-12ga-01",
+      "dims": [
+       0.179,
+       0.031,
+       0.029
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 47
+     },
+     {
+      "piezas": "barrel:k-barrel-12ga-01 ↔ magazine:era-cell",
+      "dims": [
+       0.035,
+       -0.019,
+       0.029
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 43.5
+     },
+     {
+      "piezas": "pump:k-pumphandle-12ga-02 ↔ magazine:era-cell",
+      "dims": [
+       -0.08,
+       0.033,
+       0.032
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 41.8
+     },
+     {
+      "piezas": "receiver:k-platform-12ga-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       0.064,
+       0.065,
+       0.032
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": false,
+      "sevPct": 34.4
+     },
+     {
+      "piezas": "grip:k-handle-01 ↔ charging:legend-vein",
+      "dims": [
+       0.042,
+       0.003,
+       0.033
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 34.1
+     },
+     {
+      "piezas": "stock:k-stock-rod-01 ↔ charging:legend-vein",
+      "dims": [
+       -0.035,
+       0.04,
+       0.035
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 29.8
+     },
+     {
+      "piezas": "grip:k-handle-01 ↔ pump:k-pumphandle-12ga-02",
+      "dims": [
+       -0.295,
+       0.033,
+       0.033
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": false,
+      "grave": false,
+      "sevPct": 26.9
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.228,
+       -0.032,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:k-platform-12ga-01",
+       "grip:k-handle-01"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.045,
+       -0.064,
+       0
+      ],
+      "piezaMasCercana": "magazine:era-cell",
+      "distancia": 0.0111,
+      "dentroDe": []
+     },
+     "magwell": {
+      "pos": [
+       0.011,
+       -0.052,
+       0
+      ],
+      "piezaMasCercana": "magazine:era-cell",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:era-cell"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.078,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0.007,
+      "dentroDe": []
+     },
+     "muzzle": {
+      "pos": [
+       0.379,
+       0.046,
+       0
+      ],
+      "piezaMasCercana": "barrel:k-barrel-12ga-01",
+      "distancia": 0,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.168,
+       0.096,
+       0
+      ],
+      "piezaMasCercana": "receiver:k-platform-12ga-01",
+      "distancia": 0.0253,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        -0.293,
+        -0.129,
+        -0.052
+       ],
+       "max": [
+        -0.094,
+        0.043,
+        0.077
+       ]
+      },
+      "tamano": [
+       0.199,
+       0.173,
+       0.129
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     },
+     "izquierda": {
+      "disponible": true,
+      "caja": {
+       "min": [
+        0.086,
+        -0.108,
+        -0.094
+       ],
+       "max": [
+        0.256,
+        0.046,
+        0.071
+       ]
+      },
+      "tamano": [
+       0.17,
+       0.154,
+       0.165
+      ],
+      "solapeCon": [],
+      "dentroDePieza": [],
+      "antebrazoCercaDelCanion": null
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.99,
+      0.12,
+      0.04
+     ],
+     "arriba": [
+      0.02,
+      0.16,
+      -0.99
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.53,
+     "y0": 0.519,
+     "x1": 0.907,
+     "y1": 1.379
+    },
+    "altoPantallaPct": 86.1,
+    "anchoPantallaPct": 37.7,
+    "canionPctAncho": 0.137,
+    "miraDesvioPx": [
+     305,
+     67
+    ],
+    "bocaEnPantalla": [
+     0.553,
+     0.561
+    ],
+    "GripEnPantalla": [
+     0.69,
+     0.888
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.000000000000483,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.112,
+      1.527,
+      3.537
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      0.969
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.34,
+     "zCamCentro": 0.567,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": -0.167,
+     "y0": 0.452,
+     "x1": 1.167,
+     "y1": 8.269
+    },
+    "altoPantallaPct": 781.6,
+    "anchoPantallaPct": 133.4,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     0
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.559
+    ],
+    "GripEnPantalla": [
+     0.5,
+     1.683
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "receiver:k-platform-12ga-01 (tras la cámara)",
+     "stock:k-stock-rod-01 (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.554,
+      3.288
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      0.969
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.09,
+     "zCamCentro": 0.318,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "trescuartos": {
+     "mat": [
+      0.05142275193850256,
+      0.5147828421485695,
+      0.3140740465110584,
+      0,
+      -0.13531761668138115,
+      -0.29732480690807045,
+      0.5094853113604627,
+      0,
+      0.5876504265956592,
+      -0.11351108010162626,
+      0.0898353577129857,
+      0,
+      0.0015768862740681002,
+      -0.025465154923198806,
+      -0.5693456681876442,
+      1
+     ],
+     "rho": 1.45,
+     "k": 0.605,
+     "d": 0.571,
+     "tx": -0.006998537897966132,
+     "ty": -0.023808718347910058,
+     "f": 0.68,
+     "Rmat": [
+      0.08496574348970351,
+      0.8505749939482832,
+      0.5189441223321835,
+      0,
+      -0.22358511505448342,
+      -0.49126937638593415,
+      0.8418218909908729,
+      0,
+      0.9709740051923716,
+      -0.18755420415243562,
+      0.14843484006604046,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.09974010235037267,
+      0.3852503385312872,
+      0.29695947764644615
+     ],
+     "alto": 0.68,
+     "ancho": 0.11,
+     "valido": true,
+     "depthMin": 0.3909
+    }
+   },
+   "capturas": [
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\shotgun_legendaria_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.445,
+      "x1": 0.555,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.11,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 89.5,
+      "brilloArma": 80.7,
+      "desvioArma": 31.9,
+      "ocupaSujeto": 0.994,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 4198,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 80.7,
+      "brilloOk": true,
+      "desvioArma": 31.9,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\shotgun_legendaria_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.53,
+      "y0": 0.519,
+      "x1": 0.907,
+      "y1": 1.379
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 70.4,
+      "brilloArma": 106.8,
+      "desvioArma": 47.7,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 353262,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 70.4,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "solapes sin declarar",
+    "solapes graves"
+   ]
   }
  },
  "errores": [],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
- "reanudado": 21,
+ "reanudado": 24,
  "camara": {
   "fovJuego": 75,
   "fovViewmodel": 62,
