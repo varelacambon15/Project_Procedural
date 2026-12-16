@@ -41,7 +41,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
-import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, hipScale, projectPoint, projectedSize } from "./vmfit";
+import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, fitViewModelBox, hipScale, projectPoint, projectedSize, type VmCorner } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
@@ -183,6 +183,11 @@ export class Gun {
   /** Tarea 13: pose de cadera de esta arma resuelta por objetivos en pantalla (hipframe.ts) y el aspecto con que se
    *  resolvió (se rehace al cambiar el tamaño de la ventana). Sin objetivos en la clase, la cadera de siempre. */
   hipSol: HipSolution | null = null; private hipAspect = 0;
+  /** Arreglo 16-12 (paso 1): encuadre del viewmodel por caja envolvente real (fitViewModelBox en vmfit.ts). Resuelto
+   *  una vez por arma en reposo: `k` escala sobre la empuñadura y `off` es el offset de cámara (z<0 aleja, saca la
+   *  culata de tras el plano). `null` = arma ya encuadrada por objetivos (hipSol) o todavía por resolver. */
+  vmBoxFit: { k: number; off: VmCorner; sightX: number } | null = null; private boxFitDone = false; private boxFitAspect = 0;
+  private vmMatBox = new THREE.Matrix4(); private vmBoxPivot = new THREE.Vector3(); private vmBoxSight = new THREE.Vector3();
   /** Tarea 13: acción animada ahora por una pista de poses clave (vmtracks.ts), su progreso y la pista. */
   keyed: { action: VmAction; t: number; track: Track } | null = null;
   /** Estado del cargador en la pista del fotograma anterior (para soltar el viejo al pasar del brocal a «oculto»). */
@@ -906,7 +911,7 @@ export class Gun {
     });
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
-    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
+    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null; this.vmBoxFit = null; this.boxFitDone = false; this.boxFitAspect = 0;
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
@@ -1733,13 +1738,19 @@ export class Gun {
       rawW = raw.w; rawH = raw.h;
       // Armas pequeñas: se acercan/agrandan en cadera hasta un tamaño aparente similar al resto (ADS no cambia).
       const small = apparentEnlarge(raw.w, raw.h, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, HIP_W_MAX, this.anim.p.hipMaxH ?? HIP_H_MAX);
-      target = this.hipSol ? small : this.fitScale(raw) * small; // (el encuadre por objetivos ya decide el tamaño: sin encoger)
+      // Arreglo 16-12 (paso 1): encuadre por caja envolvente real, resuelto una vez por arma en reposo (la pose de
+      // cadera de siempre, sin `fit`). Devuelve la escala sobre la empuñadura y el offset de cámara (se desvanece al
+      // apuntar vía `this.fit`/`aimScale`, así el ADS queda intacto). Solo si la clase no trae objetivos (hipSol).
+      if (!this.hipSol && (this.boxFitDone === false || Math.abs(this.camera.aspect - this.boxFitAspect) > 0.01) && this.aimT < 0.02 && this.drawIn < 0.02 && this.reloadT <= 0 && this.holsterT <= 0) {
+        this.computeBoxFit();
+      }
+      target = this.hipSol ? small : this.vmBoxFit ? this.vmBoxFit.k : this.fitScale(raw) * small; // (el encuadre por caja ya decide el tamaño: sin encoger aparte)
     }
     this.vmScale = this.snap ? target : this.vmScale + (target - this.vmScale) * Math.min(1, dt * 8);
     // Encargo 54: la clase puede pedir una silueta mayor en cadera (subfusiles, que salían pequeños); `aimScale` la
     // deshace al apuntar, así que ADS no cambia.
     const big = 1 + ((this.anim.p.adsBig ?? 1) - 1) * ease(this.aimT);
-    const s = aimScale(this.vmScale * (this.hipSol ? 1 : this.anim.p.hipScale ?? 1), this.aimT) * big;
+    const s = aimScale(this.vmScale * (this.hipSol || this.vmBoxFit ? 1 : this.anim.p.hipScale ?? 1), this.aimT) * big;
     // (al apuntar, el pivote del escalado pasa de la empuñadura al punto de mira: sobre la línea de vista, así la mira
     //  no se mueve al agrandar el arma)
     const pivot = this.gripOffset.clone().lerp(this.sightOffset, ease(this.aimT));
@@ -1752,6 +1763,41 @@ export class Gun {
     // Medida final (la que se ve): la misma silueta con la escala aplicada, para capturas y pruebas
     const fin = m && this.vmPts.length ? this.measureAt(s) : { w: 0, h: 0 };
     this.vmFit.w = fin.w; this.vmFit.h = fin.h; this.vmFit.rawW = rawW; this.vmFit.rawH = rawH; this.vmFit.scale = s;
+  }
+
+  /**
+   * Arreglo 16-12 (paso 1): encuadre del viewmodel por CAJA ENVOLVENTE REAL. Toma los puntos muestreados de la
+   * silueta en el espacio de la cámara del arma (a escala 1 y sin `fit`, en la pose de cadera base) y resuelve con
+   * `fitViewModelBox` (vmfit.ts) la escala sobre la empuñadura y el offset de cámara que meten el arma en la banda
+   * (ancho 30–45 %, alto ≤ 60 %), sacan toda la geometría de tras del plano cercano y centran la mira en cadera.
+   * Se calcula una vez por arma (se rehace al cambiar el aspecto); `this.fit` lo aplica `anim` a la pose de cadera y
+   * lo desvanece al apuntar, así el ADS queda como estaba. `vmBoxFit.k` es la escala objetivo (también se desvanece).
+   */
+  private computeBoxFit() {
+    const m = this.model; if (!m || !this.vmLocal.length) return;
+    // Si se rehace (cambio de aspecto), la pose actual ya trae el fit anterior: se descuenta para resolver sobre la
+    // pose de cadera base (en reposo puro el factor de desvanecimiento de `aimScale` vale ~1).
+    const fx = this.fit ? this.fit[0] : 0, fy = this.fit ? this.fit[1] : 0, fz = this.fit ? this.fit[2] : 0;
+    this.viewmodel.updateMatrix(); this.sway.updateMatrix(); m.group.updateMatrix();
+    this.vmMat2.multiplyMatrices(this.viewmodel.matrix, this.sway.matrix);
+    this.vmMatBox.compose(this.holder.position, this.holder.quaternion, this.vmUnit).premultiply(this.vmMat2).multiply(m.group.matrix);
+    const pts: VmCorner[] = new Array(this.vmLocal.length);
+    for (let i = 0; i < this.vmLocal.length; i++) {
+      const l = this.vmLocal[i];
+      const v = this.vmVec.set(l[0], l[1], l[2]).applyMatrix4(this.vmMatBox);
+      pts[i] = [v.x - fx, v.y - fy, v.z - fz - VM_BACK];
+    }
+    const pv = this.vmBoxPivot.copy(this.gripOffset).applyQuaternion(this.holder.quaternion).add(this.holder.position).sub(this.vmBoxSight.set(fx, fy, fz)).applyMatrix4(this.vmMat2);
+    const sv = this.vmBoxSight.copy(this.sightOffset).applyQuaternion(this.holder.quaternion).add(this.holder.position).applyMatrix4(this.vmMat2);
+    const r = fitViewModelBox(pts, {
+      fov: VM_FOV, aspect: this.camera.aspect,
+      pivot: [pv.x, pv.y, pv.z - VM_BACK], sight: [sv.x, sv.y, sv.z - VM_BACK],
+      gripRegion: [0.52, 0.96, 0.46, 1.04], // la empuñadura sigue abajo a la derecha
+    });
+    this.vmBoxFit = { k: r.scale, off: r.off, sightX: r.sightX };
+    // Offset en espacio de cámara; `anim` lo suma a la pose de cadera (con factor 1 - apuntado) → ADS intacto.
+    this.fit = [r.off[0], r.off[1], r.off[2], this.fit?.[3] ?? 0];
+    this.boxFitDone = true; this.boxFitAspect = this.camera.aspect;
   }
 
   /** Silueta proyectada (fracción de pantalla, recortada al viewport) con el arma escalada `s` sobre su empuñadura. */
@@ -1830,7 +1876,7 @@ export class Gun {
    * Se calcula una vez por arma, en cadera, y se aplica con `AnimInput.fit` (se desvanece al apuntar: ADS no cambia).
    */
   private planAtypicalFit(pose: Pose) {
-    if (!this.model || !this.vmLocal.length || this.hipSol) return; // (con encuadre por objetivos no hace falta)
+    if (!this.model || !this.vmLocal.length || this.hipSol || this.vmBoxFit) return; // (con encuadre por objetivos o por caja no hace falta)
     if (this.fitAimed) return;
     if (this.aimT > 0.02 || this.drawIn > 0.02 || this.reloadT > 0 || this.holsterT > 0 || this.sprintT >= 0.05 || this.inspectT > 0 || Math.abs(this.anim.kick) > 0.05) return;
     this.fitAimed = true;

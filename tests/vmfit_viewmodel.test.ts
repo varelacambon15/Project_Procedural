@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN, VM_SIGHT_TOL,
-  fitViewModelBox, type VmCorner,
+  fitViewModelBox, projectPoint, type VmCorner,
 } from "../src/game/vmfit";
 
 // El FOV del viewmodel es propio (41,9°) y la pantalla de medición, 16:9.
@@ -67,6 +67,20 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
     expect(r.scale).toBeLessThanOrEqual(1 + 1e-9);
     expect(r.clear).toBe(true);
     expect(r.h).toBeLessThanOrEqual(VM_BAND_H_MAX + 1e-6);
+  });
+
+  it("respeta la región de empuñadura cuando se exige (no la saca del rincón inferior derecho)", () => {
+    // Con gripRegion, tras aplicar la solución, la empuñadura (pivot + off: el pivote no se escala) debe seguir dentro.
+    const { corners, sight } = gunBox(0.95);
+    const region = [0.45, 0.99, 0.4, 1.06] as const;
+    const r = fitViewModelBox(corners, { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripRegion: region });
+    expect(r.clear).toBe(true);
+    const g = projectPoint([GRIP[0] + r.off[0], GRIP[1] + r.off[1], GRIP[2] + r.off[2]], FOV, ASPECT);
+    expect(g).not.toBeNull();
+    expect(g![0]).toBeGreaterThanOrEqual(region[0] - 0.06); // tolerancia de rejilla (0,02 m de paso)
+    expect(g![0]).toBeLessThanOrEqual(region[1] + 0.06);
+    expect(g![1]).toBeGreaterThanOrEqual(region[2] - 0.06);
+    expect(g![1]).toBeLessThanOrEqual(region[3] + 0.06);
   });
 
   it("ignora esquinas no finitas (detrás del plano o NaN) sin romper el encuadre", () => {

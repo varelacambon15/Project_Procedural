@@ -188,6 +188,13 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
     const [xn, xx, yn, yx] = opts.gripRegion;
     return Number.isFinite(m.gx) && Number.isFinite(m.gy) && m.gx >= xn - 1e-6 && m.gx <= xx + 1e-6 && m.gy >= yn - 1e-6 && m.gy <= yx + 1e-6;
   };
+  // Penalización por sacar la empuñadura de la banda de pantalla (blanda: no debe anular el encuadre de una atípica).
+  const gripPen = (m: VmMeasure): number => {
+    if (!opts.gripRegion) return 0;
+    const [xn, xx, yn, yx] = opts.gripRegion;
+    if (!Number.isFinite(m.gx) || !Number.isFinite(m.gy)) return 4;
+    return Math.max(0, xn - m.gx) + Math.max(0, m.gx - xx) + Math.max(0, yn - m.gy) + Math.max(0, m.gy - yx);
+  };
   let best: { k: number; oz: number; m: VmMeasure; hard: boolean; cost: number } | null = null;
   const better = (cand: { hard: boolean; m: VmMeasure; cost: number }, cur: { hard: boolean; m: VmMeasure; cost: number }): boolean => {
     if (cand.hard !== cur.hard) return cand.hard;
@@ -200,9 +207,10 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   for (let k = scaleMax; k >= scaleMin - 1e-9; k -= 0.02) {
     for (let oz = 0; oz >= ozMin - 1e-9; oz -= 0.02) {
       const m = measure(k, [0, 0, oz]);
-      if (!m.clear || !gripOK(m)) continue;
-      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9;
-      const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10;
+      if (!m.clear) continue; // dureza: ninguna parte detrás del plano de seguridad
+      const gp = gripPen(m);
+      const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && gp < 1e-6;
+      const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4;
       const cand = { k, oz, m, hard, cost };
       if (!best || better(cand, best)) best = cand;
     }
