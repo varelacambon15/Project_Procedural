@@ -149,7 +149,7 @@ Objetivo razonable en RX 580: interacción del taller ≤ 8-16 ms de JS (60 fps 
 
 ## 9. Evidencia ejecutada
 
-- Tests base (vitest 2.1.4 en el worktree aislado, base `ee3469e`): ✓ `tests/i18n.test.ts` (1), ✓ `tests/accdupes.test.ts` (4), ✓ `tests/acctune.test.ts` (6), ✓ `tests/workshopflow.test.ts` (5), ✓ `tests/workshop.test.ts` (5), ✓ `tests/accbank.test.ts` (8). `tests/loadouts.test.ts`: no completado dentro del tiempo de la auditoría (máquina remota muy cargada); no se observó fallo en la primera pasada conjunta, pero queda pendiente de verificación.
+- Tests base (vitest 2.1.4 en el worktree aislado, base `ee3469e`): ✓ `tests/i18n.test.ts` (1), ✓ `tests/accdupes.test.ts` (4), ✓ `tests/acctune.test.ts` (6), ✓ `tests/workshopflow.test.ts` (5), ✓ `tests/workshop.test.ts` (5), ✓ `tests/accbank.test.ts` (8). ✓ `tests/loadouts.test.ts` (7; 515 s de ejecución por la carga de la máquina remota). En conjunto: 7 archivos, 36 tests en verde.
 - Demo `scrapDuplicates`: 4 copias (0.5, -0.5, 0.5, 0.5) → `removed=3 credits=24 kept=1 tunes=[0.5]`.
 - Benchmark `canMount`/`side`/clones: script temporal fuera del repo ejecutado con `vite-node`; resultados en la tabla de §6.
 - No se abrió el juego ni Chrome; no se modificaron `src/`, `tests/` ni configuración.
