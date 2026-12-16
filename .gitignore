@@ -12,3 +12,4 @@ tools/voces/modelo/
 
 # Capturas de la auditoria de armas: los PNG son material de trabajo, no se versionan
 docs/capturas/diseno-15-12/armas-auditoria/*.png
+docs/capturas/diseno-15-12/armas-auditoria/hojas/*.png 
