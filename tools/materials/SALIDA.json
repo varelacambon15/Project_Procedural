@@ -1,0 +1,43 @@
+{
+    "generated":  "2026-12-16",
+    "encode":  "toktx v4.4.2 ETC1S (albedo/orm q200 @1024^2, normal q128 @512^2; ver cabecera to-ktx2.ps1)",
+    "objectives":  {
+                       "max_bytes_1024":  300000,
+                       "max_bytes_512":  100000,
+                       "max_total_mb":  80
+                   },
+    "materials":  {
+                      "M01":  {
+                                  "id":  "M01_suelo_hormigon",
+                                  "provider":  "polyhaven",
+                                  "asset":  "hangar_concrete_floor",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M01/M01_albedo.ktx2",
+                                                               "bytes":  194707,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M01/M01_normal.ktx2",
+                                                               "bytes":  84226,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M01/M01_orm.ktx2",
+                                                            "bytes":  173166,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  452099
+                              }
+                  },
+    "total_bytes":  452099,
+    "total_mb":  0.431
+}
