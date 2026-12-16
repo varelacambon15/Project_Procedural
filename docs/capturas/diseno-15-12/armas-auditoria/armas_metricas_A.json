@@ -7168,9 +7168,11 @@
    ]
   }
  },
- "errores": [],
+ "errores": [
+  "launcher: sin semilla válida en el escaneo"
+ ],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
- "reanudado": 6,
+ "reanudado": 7,
  "camara": {
   "fovJuego": 75,
   "fovViewmodel": 62,
