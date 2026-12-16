@@ -18,6 +18,13 @@ describe("HUD de combate", () => {
     expect(css).not.toMatch(/#phealth \.ptrack::after/);
     expect(css).toContain("repeating-linear-gradient");
   });
+  it("escudo de armadura (16-12): #pshield se ve solo si las piezas puestas dan tope y su ancho es real", () => {
+    expect(main).toMatch(/const shel = \$\("pshield"\), shMax = pshield\.cap;/); /* el valor sale del estado real, no de php */
+    expect(main).toMatch(/shel\.hidden = shMax <= 0;/); /* tope 0 (sin armadura): barra ausente */
+    expect(main).toMatch(/shel\.querySelector<HTMLElement>\("i"\)!\.style\.width = `\$\{Math\.max\(0, Math\.min\(1, pshield\.value \/ shMax\)\) \* 100\}%`/); /* ancho = escudo/tope, y el temporal puede llenarla */
+    expect(main).toMatch(/pshield\.configure\(A\.shieldCap, A\.shieldDelay, A\.shieldRate\)/); /* tope y regen de ArmorTotals */
+    expect(main).toMatch(/dmg = pshield\.hurt\(dmg\);/); /* absorbe antes de la reducción de armadura */
+  });
   it("munición con icono del arma y sin la línea wtype", () => {
     expect(html).toContain('id="wicon"');
     expect(html).toContain('id="ammo"');
