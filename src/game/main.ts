@@ -69,7 +69,7 @@ import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { CampaignRun } from "./campaignrun";
-import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
+import { spawnDummies, DamageNumbers, Dummy, KINDS, enemyWeapon, ENEMY_WEAPON_RARITY } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
 import { VM_FOV } from "./anim";
@@ -360,6 +360,30 @@ async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();
   const gen = new WeaponGenerator(manifest);
   const asm = new WeaponAssembler(gen, ASSETS);
+  // 16/12 (PASO 3): los enemigos luchadores empuñan armas del generador del juego (rareza común, sin accesorios:
+  // nada de linternas ni focos nuevos). Cada tipo se ensambla una vez y se clona por enemigo; `Dummy.setWeapon`
+  // ancla el punto de agarre (`handles.grip`) al hueso de la muñeca derecha. Si el ensamblado falla, el soldado
+  // con `gun` conserva la reserva de primitivas y el de `melee` se queda con el puño cerrado del GLB.
+  const enemyGunCache = new Map<string, Promise<{ group: THREE.Group; grip: THREE.Vector3 } | null>>();
+  Dummy.weaponProvider = (kindKey) => {
+    const type = enemyWeapon(kindKey);
+    if (!type) return Promise.resolve(null);
+    let p = enemyGunCache.get(kindKey);
+    if (!p) {
+      p = (async () => {
+        let h = 7; for (const c of `${kindKey}-1612`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        try {
+          const spec = gen.generate(h, type, ENEMY_WEAPON_RARITY);
+          // (regla del encargo: nada de luces nuevas —el generador puede sacar linterna o láser hasta en una común—)
+          spec.tweaks.light = null; spec.tweaks.device = null;
+          const w = await asm.assemble(spec);
+          return { group: w.group, grip: w.handles.grip.clone() };
+        } catch { return null; }
+      })();
+      enemyGunCache.set(kindKey, p);
+    }
+    return p.then((w) => (w ? { group: w.group.clone(true), grip: w.grip } : null));
+  };
   /** Pitido corto sintetizado (máquina de la sala y alerta de flanco del módulo). */
   const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(out()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)

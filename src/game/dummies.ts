@@ -32,21 +32,23 @@ interface Kind {
   /** Colores propios (médico, comandante, fallo). */ paint?: { suit: number; dark: number; vest: number };
   /** Fallo de código: se teletransporta a saltos y es intocable mientras salta. */ glitch?: boolean;
   /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper"; shield?: boolean;
+  /** 16/12 (PASO 3): arma generada que empuña con la mano derecha (luchador cuerpo a cuerpo o a distancia). */
+  melee?: "pistol" | "smg" | "shotgun" | "rifle" | "sniper";
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
 }
 /** Vida de los enemigos normales (14/12, el usuario los notaba esponjas de balas). Los jefes no cambian. */
 export const ENEMY_HEALTH_SCALE = 0.8;
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
-  small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85 },
-  basic: { key: "basic", health: 300, level: 10, cy: 1.08, top: 1.91 },
-  large: { key: "large", health: 1600, level: 14, scale: 1.4, cy: 1.1, top: 1.95 },
-  sturdy: { key: "sturdy", health: 750, level: 12, scale: 1.04, cy: 1.1, top: 1.95 },
-  elite: { key: "elite", health: 1400, level: 15, scale: 1.08, cy: 1.09, top: 1.93 },
-  boss: { key: "boss", health: 7000, level: 20, scale: 1.7, boss: true, cy: 1.32, top: 2.33 },
+  small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85, melee: "pistol" },
+  basic: { key: "basic", health: 300, level: 10, cy: 1.08, top: 1.91, melee: "smg" },
+  large: { key: "large", health: 1600, level: 14, scale: 1.4, cy: 1.1, top: 1.95, melee: "shotgun" },
+  sturdy: { key: "sturdy", health: 750, level: 12, scale: 1.04, cy: 1.1, top: 1.95, melee: "shotgun" },
+  elite: { key: "elite", health: 1400, level: 15, scale: 1.08, cy: 1.09, top: 1.93, melee: "rifle" },
+  boss: { key: "boss", health: 7000, level: 20, scale: 1.7, boss: true, cy: 1.32, top: 2.33, melee: "shotgun" },
   // Oleadas: lanzador de esferas de energía (ataca a distancia) y jefe cada 5 oleadas
-  caster: { key: "caster", health: 420, level: 12, scale: 0.95, cy: 1.08, top: 1.91 },
-  warden: { key: "warden", health: 9000, level: 25, scale: 2.0, boss: true, cy: 1.32, top: 2.33 },
+  caster: { key: "caster", health: 420, level: 12, scale: 0.95, cy: 1.08, top: 1.91, melee: "pistol" },
+  warden: { key: "warden", health: 9000, level: 25, scale: 2.0, boss: true, cy: 1.32, top: 2.33, melee: "shotgun" },
   // Robots de la simulación
   drone: { key: "drone", health: 260, level: 11, shape: "drone", fly: 3.2, cy: 0, top: 0.7 },
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
@@ -69,24 +71,24 @@ export const KINDS: Record<string, Kind> = {
   core: { key: "core", health: 12000, level: 25, shape: "core", boss: true, fly: 2.0, cy: 1.2, top: 2.4 },
   // Jefes propios de las etapas 3, 4, 7 y 9 (encargo jefes, stageboss.ts): su mecánica vive ahí; aquí solo la ficha
   // (vida, silueta y colores) para que tengan barra propia y reciban daño como cualquier muñeco.
-  carrion: { key: "carrion", health: 9000, level: 25, scale: 2.4, boss: true, cy: 1.1, top: 1.95, paint: { suit: 0x4a6a2a, dark: 0x1a2414, vest: 0x6a8a3a } },
-  butcher: { key: "butcher", health: 8500, level: 25, scale: 2.0, boss: true, cy: 1.1, top: 1.95, paint: { suit: 0x3a3a44, dark: 0x14161a, vest: 0x5a5a68 } },
+  carrion: { key: "carrion", health: 9000, level: 25, scale: 2.4, boss: true, cy: 1.1, top: 1.95, melee: "smg", paint: { suit: 0x4a6a2a, dark: 0x1a2414, vest: 0x6a8a3a } },
+  butcher: { key: "butcher", health: 8500, level: 25, scale: 2.0, boss: true, cy: 1.1, top: 1.95, melee: "shotgun", paint: { suit: 0x3a3a44, dark: 0x14161a, vest: 0x5a5a68 } },
   overcharge: { key: "overcharge", health: 10000, level: 25, shape: "core", boss: true, fly: 1.4, cy: 1.2, top: 2.4 },
-  polymorph: { key: "polymorph", health: 9500, level: 25, scale: 1.05, boss: true, cy: 1.05, top: 1.85, paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
+  polymorph: { key: "polymorph", health: 9500, level: 25, scale: 1.05, boss: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
   // Partes de esos jefes: nódulos del carrion y condensadores del overcharge (destruibles), y el clon del polymorph
   nodule: { key: "nodule", health: 900, level: 20, shape: "coremod", fly: 1.0, cy: 0.45, top: 1.0 },
   condenser: { key: "condenser", health: 1000, level: 20, shape: "coremod", cy: 1.2, top: 2.6 },
-  mirror: { key: "mirror", health: 1300, level: 20, scale: 1.0, cy: 1.05, top: 1.85, paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
+  mirror: { key: "mirror", health: 1300, level: 20, scale: 1.0, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
   // (el módulo mide 0,93 m: su centro queda a 0,45 m del origen; así al caer se apoya en el suelo en vez de hundirse)
   coremod: { key: "coremod", health: 700, level: 18, shape: "coremod", fly: 1.8, cy: 0.45, top: 1.0 },
   // Pesados y tiradores
-  guardian: { key: "guardian", health: 1800, level: 14, scale: 1.25, shield: true, cy: 1.1, top: 1.95 },
+  guardian: { key: "guardian", health: 1800, level: 14, scale: 1.25, shield: true, melee: "pistol", cy: 1.1, top: 1.95 },
   gunner: { key: "gunner", health: 360, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
   sniper: { key: "sniper", health: 240, level: 12, scale: 0.97, gun: "sniper", cy: 1.11, top: 1.96 },
   // Apoyo y anomalías
   medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
-  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
-  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
+  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
+  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
 };
 
 const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060" };
@@ -156,6 +158,34 @@ export function randomLook(rnd: () => number = Math.random): DummyLook {
 const MARK_GEO = new THREE.PlaneGeometry(0.035, 0.035);
 const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+
+/** Rareza con la que se arma a los enemigos (16/12, PASO 3): común, sin accesorios → sin linternas ni focos nuevos. */
+export const ENEMY_WEAPON_RARITY = "comun";
+/** Tipos de apoyo que van sin arma (16/12): curandero y el dron reparador. */
+export const UNARMED_KINDS = ["medic", "repairer"];
+/** Arma que empuña un tipo: la que ya tenía asignada (`gun`) o la de cuerpo a cuerpo (`melee`); null si es apoyo. */
+export function enemyWeapon(key: string): "pistol" | "smg" | "shotgun" | "rifle" | "sniper" | null {
+  if (UNARMED_KINDS.includes(key)) return null;
+  const k = KINDS[key as keyof typeof KINDS];
+  return k ? k.gun ?? k.melee ?? null : null;
+}
+/**
+ * 16/12 (PASO 3): envuelve un arma en un grupo cuyo ORIGEN es el punto de agarre del ensamblado. El generador
+ * construye las armas mirando a +X (`handles.grip` queda al final de la culata y la boca de fuego en `box.max.x`),
+ * así que `front` es la dirección del cañón en el marco del arma y el holder gira lo justo para que ese eje caiga
+ * sobre +X del humanoide —que `wrap` ya convierte en +Z del juego, el frente del soldado—. Con el desplazamiento
+ * −R·grip, `handles.grip` queda clavado en el origen del nodo padre (la muñeca): agarre anclado al hueso, no arma
+ * flotando. Pura matemática de transformadas: no añade luces, materiales ni draw calls.
+ */
+export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, front = new THREE.Vector3(1, 0, 0)): THREE.Group {
+  const holder = new THREE.Group();
+  const dir = new THREE.Vector3(front.x, 0, front.z);
+  if (dir.lengthSq() < 1e-9) dir.set(1, 0, 0);
+  holder.rotation.y = Math.atan2(dir.z, dir.x); // R_y(θ)·front = +X
+  holder.position.copy(grip.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), holder.rotation.y).negate());
+  holder.add(group);
+  return holder;
+}
 
 export class Dummy {
   readonly group = new THREE.Group();
@@ -739,7 +769,7 @@ export class Dummy {
     const L = this.look;
     if (!L) {
       // (la peana va fuera del cuerpo: no se inclina con los impactos ni se desintegra)
-      for (const [geo, y] of [[new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16), 0.04], [new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), 0.3]] as const) { const m = new THREE.Mesh(geo, standMat); m.name = "peana"; /* (16/12, PASO 1: con nombre, para que `tests/peana1612.test.ts` la vea si vuelve a un humanoide) */ m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
+      for (const [geo, y] of [[new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16), 0.04], [new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), 0.3]] as const) { const m = new THREE.Mesh(geo, standMat); m.name = "peana"; m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
       this.part(cap(0.085, 0.62), skin, -0.11, 0.98, 0, "limb");
       this.part(cap(0.085, 0.62), skin, 0.11, 0.98, 0, "limb");
     } else {
@@ -826,6 +856,25 @@ export class Dummy {
     if (long) pieces.push([0.05, 0.05, 0.24, 0, 0.09, 0.02]); else pieces.push([0.05, 0.16, 0.07, 0, -0.12, 0.14]);
     for (const [w, h, d, x, y, z] of pieces) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), robotDark); m.position.set(x, y, z); m.castShadow = true; g.add(m); }
     return g;
+  }
+
+  /** Fábrica que conecta `main.ts` (armas generadas): da grupo + punto de agarre por tipo de enemigo. */
+  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3 } | null>) | null = null;
+
+  /**
+   * 16/12 (PASO 3): pone el arma generada en la mano derecha del humanoide. El generador modela las armas mirando
+   * a +X (ver `anchorWeaponByGrip`), que es ya el frente del soldado, y el holder desplaza el grupo para que el
+   * punto de agarre del ensamblado (`handles.grip`) caiga exactamente sobre el origen de la muñeca: agarre anclado
+   * al hueso, no arma flotando. Sustituye a la reserva de primitivas si ya estaba puesta.
+   */
+  setWeapon(group: THREE.Group, grip: THREE.Vector3) {
+    const wrist = this.gunWrist; if (!wrist) return;
+    // (la reserva de primitivas: geometrías al colector. Las del arma generada NO: son clones que comparten
+    //  geometría y material con la del cache del tipo, destruirlas dejaría sin arma a los demás enemigos)
+    for (const old of wrist.children.slice()) old.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
+    wrist.clear();
+    group.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.noHit = true; o.userData.shared = true; } });
+    wrist.add(anchorWeaponByGrip(group, grip));
   }
 
   /**
@@ -922,14 +971,21 @@ export class Dummy {
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
     if (m.fromGlb && (this.kind.shape === "core" || this.kind.shape === "coremod")) m.root.position.y = this.kind.cy ?? 0;
-    // (encargo 72: el arma de los soldados va en la mano del GLB; sus cajas no son cajas de impacto)
-    if (this.kind.gun && m.humanoid) {
-      const g = this.gunProp(this.kind.gun === "sniper");
-      g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
+    // (encargo 72: el arma del soldado va en la mano del GLB; sus cajas no son cajas de impacto. 16/12, PASO 3:
+    //  todos los luchadores —a distancia o cuerpo a cuerpo— empuñan un arma generada; la de primitivas del fusil
+    //  sigue siendo la reserva hasta que `Dummy.weaponProvider` entrega la generada)
+    if ((this.kind.gun || this.kind.melee) && m.humanoid) {
       // (04/12: muñeca entre la mano y el arma; `animHumanoid` la gira para que el cañón no dependa del antebrazo)
-      const wrist = new THREE.Group(); wrist.position.set(0.1, -0.36, 0.04); wrist.add(g); this.gunWrist = wrist;
+      const wrist = new THREE.Group(); wrist.position.set(0.1, -0.36, 0.04); this.gunWrist = wrist;
       (m.rig.get("mov_antebrazo_der") ?? m.root).add(wrist);
+      if (this.kind.gun) {
+        const g = this.gunProp(this.kind.gun === "sniper");
+        g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
+        g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
+        wrist.add(g);
+      }
+      const provider = Dummy.weaponProvider;
+      if (provider) void provider(this.kind.key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist) this.setWeapon(w.group, w.grip); });
     }
     // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan— y va en la mano)
     if (this.kind.shield && m.humanoid) {
