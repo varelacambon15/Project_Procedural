@@ -992,6 +992,17 @@ const FINGER_W = [0.45, 0.35, 0.2], FINGER_TOTAL = 2.6, FINGER_MAX = [1.6, 1.75,
 /** Mano v2 sobre el esqueleto: los dedos reciben los mismos cierres que la v1 (encargo 68 hará el agarre real). */
 /** Recorrido real de cada articulación (rad): más allá, la malla se pliega y el dedo se ve roto. */
 const FLEX_DEDO: [number, number][] = [[-0.25, 1.5], [-0.05, 1.6], [-0.05, 1.15]];
+// (encargo 09, 16-12: dedos legibles) El guante `brazo_v2_*.glb` (.delegaciones/blender/equipo/brazos_v2.py) mide
+//  26,2 / 26,8 / 25,0 / 22,2 mm de dedo sobre nudillos a 22,3 mm de paso: 100 mm de dedos para 67 mm de fila, o sea
+//  4 mm de solape por construction. Al cerrar el puno sobre una empuenadeura la silueta no dejaba leer los dedos y
+//  salia un bloque sin forma (lo marco el jugador). Se aplana cada dedo por su eje de nudillos (-X del hueso de la
+//  falange 1, medido con tools/capture/vmagarre2.mjs: el dedo crece en Y y el vecino cae en X), no por el de
+//  grueso: asi conserva el bulto que rodea el arma y solo se separa en pantalla. Con 0,78 los dedos quedan a
+//  19,6 / 20,1 / 18,3 / 17,3 mm, o sea 2-5 mm de hueco entre tubos (1-4 px a 1024). Los tubos de colision del
+//  agarre usan la escala maxima de eje, que sigue en 1: la malla queda mas fina que su volumen de referencia,
+//  nunca mas gorda, asi que no puede meterse dentro del arma ni alterar el contacto medido. Juicio visual:
+//  tools/capture/vmdedos.mjs (valles de luminancia en la fila de nudillos).
+const FINGER_FLAT = 0.78;
 const lim = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v));
 export class HandV2 {
   /** Pivotes [dedo 0-3][falange 0-2] (índice … meñique). */
@@ -1009,6 +1020,7 @@ export class HandV2 {
     for (const name of ["index", "middle", "ring", "pinky"]) this.fingers.push([1, 2, 3].map((k) => bones[`${name}_${k}`]));
     this.thumb = [1, 2, 3].map((k) => bones[`thumb_${k}`]);
     for (const b of [...this.fingers.flat(), ...this.thumb]) this.rest.set(b, b.quaternion.clone());
+    for (const ch of this.fingers) { const b0 = ch[0]; if (b0.userData.dedoPlano === undefined) b0.userData.dedoPlano = b0.scale.x; b0.scale.x = b0.userData.dedoPlano * FINGER_FLAT; } // (idempotente: aplana la malla, no los radios de `resolveGrip`)
     this.curPhal = this.fingers.map((ch, f) => [...ch.map((_, k) => Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])), 0]);
     this.curThumbPhal = [0, 0, 0, 0];
   }
