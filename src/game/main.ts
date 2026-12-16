@@ -56,8 +56,8 @@ import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
 import { setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
-import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
-import { ArmorFx } from "./armorfx";
+import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
+import { ArmorFx, PlayerShield } from "./armorfx";
 import { ArmorVis } from "./armorvis";
 import { GalleryFx } from "./galleryfx";
 import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorModels } from "./armormodel";
@@ -1068,7 +1068,7 @@ async function boot() {
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
-    inv.armors = d.armors ?? []; inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1);
+    inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
@@ -1178,6 +1178,7 @@ async function boot() {
   let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1, shaftBuff: ProxyBuff | null = null;
   /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
   const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
+  const pshield = new PlayerShield(); // escudo unificado de las piezas puestas (espec 16-12)
   /** Efectos ya vistos en esta partida: su nombre sale en un aviso solo la primera vez (22b). */
   const afxSeen = new Set<string>();
   afx.onFire = (id) => { armorCue(id); if (afxSeen.has(id)) return; afxSeen.add(id); toast(`◆ ${t(`ar.fx.${id}`)}`); };
@@ -1198,6 +1199,7 @@ async function boot() {
     player.speedMult *= Math.max(0.7, 1 + q.speed - A.slow); meter.gain *= 1 + q.superGain; gun.perks.critMult *= 1 + q.critDmg; gun.perks.reload = q.reload;
     armorNade = 1 + q.nadeRecharge;
     afx.set(A); player.airJumpsMax = afx.canAirJump ? 1 : 0;
+    pshield.configure(A.shieldCap, A.shieldDelay, A.shieldRate); // escudo 16-12: tope y regen según piezas puestas
     // Modo Hack: mejoras temporales de la partida
     if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; } // (inyector)
     if (hack.active) { const b = hack.buffs; gun.perks.dmg *= 1 + b.damage; gun.perks.rate *= 1 + b.rate; gun.perks.critMult *= 1 + b.crit; php.setMax(php.max * (1 + b.health)); player.speedMult *= 1 + b.speed; }
@@ -1547,6 +1549,7 @@ async function boot() {
 
   // ---------- Oleadas de prueba y vida del jugador ----------
   const php = new PlayerHealth();
+  php.onShieldReset = () => pshield.refill(); // 16-12: vida nueva, escudo lleno hasta su tope
   /** Rachas de bajas (punto 36): las cuentan todas las armas al morir un enemigo. */
   const streak = new StreakTracker();
   /** Objetivo secundario de la oleada en curso (solo Supervivencia). */
@@ -1634,7 +1637,7 @@ async function boot() {
   }
   /** Efectos de armadura de cada fotograma (22b): velocidad, cadencia, retroceso, recarga, Corazón de Reactor y embestida. */
   function armorFrame(dt: number) {
-    afx.tick(dt); avis.update(dt);
+    afx.tick(dt); avis.update(dt); pshield.tick(dt);
     Dummy.spotDelay = afx.spotDelay(player.crouchK > 0.5 && !player.sliding); Dummy.showAllBars = afx.shaftEye;
     avis.weakSpots(dummies, camera.position, afx.shaftEye && state === "play", gameTime);
     if (afx.hawkeye(gun.aimT > 0.6, dt)) { // (Ojo de halcón: marca a los que tienes delante)
@@ -1670,9 +1673,11 @@ async function boot() {
     if (sfx.decoyPos) return;
     if (sfx.shieldsPlayer(player.pos)) return;
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
+    dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
     { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
       const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random()); dmg = ar.dmg;
+      if (ar.tempShield) pshield.lastStand(ar.tempShield, ARMOR_FX.lastStandTime); // 16-12: los 40 se suman al escudo
       if (ar.reflect && from) armorReflect(from, ar.reflect);
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
@@ -2479,10 +2484,10 @@ async function boot() {
     el.classList.toggle("mid", frac <= 0.5);
     el.classList.toggle("low", frac <= 0.25);
     el.querySelector<HTMLElement>("#phpnum")!.textContent = `${Math.ceil(php.value)}`;
-    // Escudo del jugador (si el traje lo tuviera): barra segmentada encima de la vida
-    const sh = (php as unknown as { shield?: number; shieldMax?: number }).shield ?? 0, shel = $("pshield");
-    shel.hidden = sh <= 0;
-    if (sh > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, sh / ((php as unknown as { shieldMax?: number }).shieldMax ?? 100))) * 100}%`;
+    // Escudo del jugador (16-12): barra azul segmentada encima de la vida; se ve solo si las piezas puestas dan escudo
+    const shel = $("pshield"), shMax = pshield.cap;
+    shel.hidden = shMax <= 0;
+    if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
     ms.hidden = !txt; if (txt) ms.textContent = txt;
@@ -3100,7 +3105,7 @@ async function boot() {
     scene.background = new THREE.Color(0x0b0f14); scene.fog = null;
     return g;
   };
-  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet,
+  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

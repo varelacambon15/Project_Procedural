@@ -131,7 +131,7 @@ export function makeArmor(seed: number, slot?: ArmorSlot, rarity?: ArmorRarity, 
     const id = pool.splice(Math.floor(r() * pool.length), 1)[0];
     perks.push({ id, value: +(PERK_VALUE[id] * q.mult * v.perkMul * (0.9 + r() * 0.2)).toFixed(3) });
   }
-  const a: ArmorSpec = { uid: uid++, slot: sl, variant: va, rarity: ra, seed, reduction: +(BASE[sl] * v.red * q.mult * (0.92 + r() * 0.16)).toFixed(3), perks, slow: v.slow };
+  const a: ArmorSpec = { uid: uid++, slot: sl, variant: va, rarity: ra, seed, reduction: +(BASE[sl] * v.red * q.mult * (0.92 + r() * 0.16)).toFixed(3), perks, slow: v.slow, shieldMax: 0 }; // shieldMax se fija al final, con la variante y el épico ya definitivos
   // Efectos (los sorteos van al final para que las piezas de común a rara salgan igual que antes con la misma semilla).
   if (ra === "epica" || ra === "legendaria") {
     let leg = ra === "legendaria" ? legendaryFor(sl, va) : undefined;
