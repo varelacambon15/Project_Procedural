@@ -277,7 +277,7 @@ window.__aud3 = (function () {
     var mb = samples.reduce(function (a, b) { return a + b; }, 0) / n, sd = 0;
     for (i = 0; i < n; i++) sd += (samples[i] - mb) * (samples[i] - mb);
     sd = Math.sqrt(sd / n);
-    var thr = Math.max(30, 6 + 3 * sd);
+    var thr = Math.max(16, 5 + 2.2 * sd);
     var sum = 0, cnt = 0, minR = 1e9, maxR = -1;
     for (var yy = 0; yy < h; yy++) {
       var inRow = 0;
@@ -290,14 +290,18 @@ window.__aud3 = (function () {
       }
       if (inRow >= 3) { if (yy < minR) minR = yy; if (yy > maxR) maxR = yy; }
     }
-    if (!cnt) return { lum: -1, occ: 0, frac: 0, bg: [br, bg, bb] };
-    return { lum: Math.round(sum / cnt), occ: +((maxR - minR + 1) / h).toFixed(2), frac: +(cnt / (w * h)).toFixed(2), bg: [br, bg, bb] };
+    if (!cnt) return { lum: -1, occ: 0, frac: 0, bg: [br, bg, bb], minR: 0, maxR: 0, span: 0 };
+    return {
+      lum: Math.round(sum / cnt), occ: +((maxR - minR + 1) / h).toFixed(2), frac: +(cnt / (w * h)).toFixed(2),
+      bg: [br, bg, bb], minR: minR, maxR: maxR, span: maxR - minR + 1
+    };
   }
   // Celda sincrona: render + copiar al canvas de la hoja + QA (ajusta luz y repite) + caption.
-  function shoot(clip, azOrAim, x, y, w, h, caption, isAim) {
-    if (!clip) return { ok: false, notes: ["sin clip"] };
+  function shoot(clip0, azOrAim, x, y, w, h, caption, isAim) {
+    if (!clip0) return { ok: false, notes: ["sin clip"] };
     var q = null, m = { ok: true };
-    for (var tries = 0; tries < 6; tries++) {
+    var clip = { x: clip0.x, y: clip0.y, width: clip0.width, height: clip0.height }, tight = 0;
+    for (var tries = 0; tries < 9; tries++) {
       renderNow();
       // copiar la region al canvas 2D (misma synchronous tick: unica forma de leer WebGL aqui)
       var el = g.renderer.domElement, sc = el.width / (el.clientWidth || el.width);
@@ -314,6 +318,19 @@ window.__aud3 = (function () {
       if (q.lum < 0) break;
       if (q.lum < 55 && setFill(fillI + 1.4)) { m.fillUp = +fillI.toFixed(2); continue; }
       if (q.lum > 210 && fillI > 0.1) { setFill(Math.max(0, fillI - 1.0)); continue; }
+      // recorte holgado: aprieta solo en vertical (escala uniforme, no deforma) hasta cubrir >=62 % del alto
+      if (q.occ < 0.62 && tight < 3 && q.frac < 0.9) {
+        var vwv = VW();
+        var spanSrc = q.span / s;
+        var cenSrc = clip.y + (my - dy) / s + (q.minR + q.span / 2) / s;
+        var nh = Math.max(spanSrc / 0.66, spanSrc * 1.12, 40);
+        if (nh >= clip.height - 1) break;
+        var ny = Math.round(cenSrc - nh / 2);
+        if (ny < 0) ny = 0;
+        if (ny + nh > vwv.h) ny = Math.max(0, Math.round(vwv.h - nh));
+        clip = { x: clip.x, y: ny, width: clip.width, height: Math.round(nh) };
+        tight++; m.tight = tight; continue;
+      }
       break;
     }
     m.clip = clip; m.lum = q.lum; m.occ = q.occ; m.frac = q.frac; m.bg = q.bg;
