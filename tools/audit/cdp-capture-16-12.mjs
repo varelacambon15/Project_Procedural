@@ -4,12 +4,15 @@
 // y sale lisa; drawImage sincrono si funciona). QA por pixeles sobre esos mismos pixels: fondo real por
 // esquinas + umbral dinamico (el tonemapping altera el color de scene.background), brillo medio del
 // enemigo 50-200 y ocupacion vertical >= 60 % del recorte; si baja de 50 sube luz ambiental de relleno
-// y re-renderiza (max 4). Etiqueta por celda: E01..E35, nombre, vida real (maxHp medido en spawn) y vista.
+// y re-renderiza (hasta 9 pasos de +1,4; umbrales lum 55-210 y ocupacion 0,62). Etiqueta por celda:
+// E01..E35, nombre, vida real (maxHp medido en spawn) y vista.
 // Camara al pecho (62 % del alto del bbox) a >=3 m, recorte margen 15 %, fondo liso (mallas del mundo
 // ocultas en runtime), sin HUD (CSS + debug.noGun). Orden E = orden de KINDS en src/game/dummies.ts.
-// Secciones: --sec after|afterseq|before|beforeseq [--smoke] [--keep]. No toca src/ salvo checkout
-// temporal ANTES (git checkout ee3469e -- src; restauracion HEAD verificada).
-// Uso remoto: node tools\audit\cdp-capture-16-12.mjs --sec after --keep
+// Secciones: --sec after|afterseq|before|beforeseq [--smoke] [--keep] [--noco] [--url] [--kinds a,b].
+// --noco: no toca src/ (para un servidor que ya apunta al commit deseado). Ojo con el servidor: :5211 es el
+// worktree ANTES en ee3469e; el HEAD de esta rama se sirve con vite en :5213 usando vite.capturas-16-12.config.ts.
+// Sin --noco hace checkout temporal de src/ a ee3469e y restaura HEAD al terminar (verificado con git status).
+// Uso remoto: node tools\audit\cdp-capture-16-12.mjs --sec after --noco --url http://127.0.0.1:5213/
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -401,10 +404,12 @@ window.__aud3 = (function () {
     d.group.position.set(0, 0, 10);
     d.group.rotation.y = Math.PI;
     var ready = await waitModel(d);
+    // velocidad real que el juego le dio al spawning (la usa la secuencia de carrera antes de anular el chase)
+    var cs = d.chase ? d.chase.speed : 0;
     d.chase = null;
     if (d.bar) d.bar.visible = false;
     stepN(24);
-    return { ok: true, glb: !!(d.model && d.model.fromGlb), humanoid: !!(d.model && d.model.humanoid), maxHp: d.maxHp, modelReady: ready };
+    return { ok: true, glb: !!(d.model && d.model.fromGlb), humanoid: !!(d.model && d.model.humanoid), maxHp: d.maxHp, chaseSpeed: +cs.toFixed(2), modelReady: ready };
   }
   var AZ = { front: Math.PI, threequarter: Math.PI - Math.PI / 4, profile: Math.PI - Math.PI / 2 };
   function shootView(view, x, y, w, h, caption) {
@@ -419,28 +424,59 @@ window.__aud3 = (function () {
     if (!s.ok) return { ok: false, notes: s.notes };
     d.group.rotation.y = Math.PI + 0.9;
     g.player.pos.set(0, 0, -40); g.player.vel.set(0, 0, 0);
+    // re-arma la reaccion de alerta (enfriamiento 6 s del juego) para poder fotografiarla: solo runtime, no toca src
+    d.alertT = 0; d.alertCool = 0; d.seenPrev = false;
     stepN(6);
     var fit = fitAndPlace(Math.PI - 0.7);
     if (!fit) return { ok: false, notes: ["bounds vacio"] };
     seq = { mode: "alerta", kind: kind, az: Math.PI - 0.7, dist: fit.dist, aim: fit.aim };
     return { ok: true, glb: s.glb, maxHp: s.maxHp };
   }
+  // datos de la pose que cambian con la reaccion (cadera/pecho/giro del torso GLB/zancada)
+  function poseInfo() {
+    var o = { bodyRotX: 0, bodyY: 0, legRot: null, legName: "", torsoY: null };
+    try {
+      if (d.body) { o.bodyRotX = +d.body.rotation.x.toFixed(3); o.bodyY = +d.body.position.y.toFixed(3); }
+      var rig = d.model && d.model.rig;
+      if (d.spiderLegs && d.spiderLegs.length) { o.legRot = +d.spiderLegs[0].g.rotation.y.toFixed(3); o.legName = "pata_aranita"; }
+      else if (d.legs && d.legs.length) { o.legRot = +d.legs[0].rotation.x.toFixed(3); o.legName = "pierna_proc"; }
+      else if (d.rollBall) { o.legRot = +d.rollBall.rotation.x.toFixed(3); o.legName = "bola"; }
+      else if (rig && rig.get) {
+        var names = ["mov_pata_1", "mov_pierna_izq", "mov_brazo_izq", "mov_alita_1"];
+        for (var ni = 0; ni < names.length; ni++) {
+          var lnode = rig.get(names[ni]);
+          if (lnode) { o.legRot = +(names[ni].indexOf("pata") >= 0 ? lnode.rotation.z : lnode.rotation.y).toFixed(3); o.legName = names[ni]; break; }
+        }
+        var t = rig.get("mov_torso"); if (t) o.torsoY = +t.rotation.y.toFixed(3);
+      }
+    } catch (e) { o.poseErr = String(e.message).slice(0, 60); }
+    return o;
+  }
   function alertaFrame(i, x, y, w, h) {
     if (!seq || seq.mode !== "alerta") return { ok: false, notes: ["sin setupAlerta"] };
+    var trace = null;
     if (i === 3) {
       g.player.pos.set(rc.position.x, 0, rc.position.z);
       g.player.vel.set(0, 0, 0);
       d.chase = { target: function () { return g.player.pos; }, speed: 0, range: 6, interval: 1e9, damage: 0, cd: 1e9, onAttack: function () {} };
-    }
-    stepN(6);
+      d.alertCool = 0; d.seenPrev = false; d.alertT = 0;
+      // traza paso a paso el flanco de vision (diagnostico: confirma que la reaccion arranca de verdad)
+      trace = [];
+      for (var s = 0; s < 6; s++) {
+        stepN(1);
+        trace.push({ s: s + 1, a: +(d.alertT || 0).toFixed(3), prev: !!d.seenPrev, sees: !!d.seesPlayer, cool: +(d.alertCool || 0).toFixed(2), spot: +(d.spotT || 0).toFixed(2), rot: +d.group.rotation.y.toFixed(3) });
+      }
+    } else stepN(6);
     placeCam(new V3(seq.aim[0], seq.aim[1], seq.aim[2]), seq.az, seq.dist);
     renderNow();
     var box = boundsOf(d.group);
-    var m = { ms: i * 100, alertT: +(d.alertT || 0).toFixed(3), sees: !!d.seesPlayer, rotY: +d.group.rotation.y.toFixed(3) };
+    var p = poseInfo();
+    var m = { ms: i * 100, alertT: +(d.alertT || 0).toFixed(3), sees: !!d.seesPlayer, rotY: +d.group.rotation.y.toFixed(3), bodyRotX: p.bodyRotX, bodyY: p.bodyY, torsoY: p.torsoY };
     var sh = box ? shoot(clipFromRect(projectBox(box)), null, x, y, w, h,
-      "f" + i + " - " + (i * 100) + " ms - alertT " + m.alertT + " - ve " + (m.sees ? 1 : 0) + " - rotY " + m.rotY) : { ok: false, notes: ["sin bounds"] };
+      "f" + i + " - " + (i * 100) + " ms - alerta " + m.alertT + " s - ve " + (m.sees ? 1 : 0) + " - rotY " + m.rotY + " - torso " + (p.torsoY === null ? "-" : p.torsoY) + " - pecho " + p.bodyRotX) : { ok: false, notes: ["sin bounds"] };
     m.ok = sh.ok !== false;
     m.lum = sh.lum; m.occ = sh.occ; m.frac = sh.frac; m.clip = sh.clip;
+    if (trace) m.trace = trace;
     if (sh.notes) m.notes = sh.notes;
     return m;
   }
@@ -449,7 +485,7 @@ window.__aud3 = (function () {
     if (!s.ok) return { ok: false, notes: s.notes };
     d.group.position.set(-3.2, 0, 10);
     d.group.rotation.y = Math.PI / 2;
-    var sp = (d.chase && d.chase.speed) || 0;
+    var sp = s.chaseSpeed > 0 ? s.chaseSpeed : 2.6;
     g.player.pos.set(0, 0, -40); g.player.vel.set(0, 0, 0);
     d.speedNow = 0; d.walkT = 0;
     stepN(2);
@@ -470,8 +506,9 @@ window.__aud3 = (function () {
     var aim = new V3((box.min.x + box.max.x) / 2, box.min.y + sz.y * 0.62, (box.min.z + box.max.z) / 2);
     placeCam(aim, seq.az, seq.dist);
     renderNow();
-    var m = { ok: true, ms: i * 100, speedNow: +(d.speedNow || 0).toFixed(2), posX: +d.group.position.x.toFixed(2) };
-    var sh = shoot(clipFromRect(projectBox(box)), null, x, y, w, h, "f" + i + " - " + (i * 100) + " ms - v " + m.speedNow + " m/s - x " + m.posX);
+    var p = poseInfo();
+    var m = { ok: true, ms: i * 100, speedNow: +(d.speedNow || 0).toFixed(2), posX: +d.group.position.x.toFixed(2), walkT: +(d.walkT || 0).toFixed(2), legRot: p.legRot, legName: p.legName };
+    var sh = shoot(clipFromRect(projectBox(box)), null, x, y, w, h, "f" + i + " - " + (i * 100) + " ms - v " + m.speedNow + " m/s - x " + m.posX + " - zancada " + (p.legRot === null ? "-" : p.legRot));
     m.ok = sh.ok !== false;
     m.lum = sh.lum; m.occ = sh.occ; m.clip = sh.clip;
     if (sh.notes) m.notes = sh.notes;
@@ -650,7 +687,9 @@ async function seqSection(kindList, mode) {
       try { fm = await evalJs("__aud3." + mode + "Frame(" + f + "," + x + "," + y + "," + cw + "," + ch + ")"); }
       catch (e) { fm = { ok: false, notes: [String(e.message).slice(0, 160)] }; }
       frames.push(fm);
-      log("  " + mode + " " + kind + " f" + f + " " + JSON.stringify(mode === "alerta" ? { alertT: fm.alertT, sees: fm.sees, rotY: fm.rotY, lum: fm.lum, occ: fm.occ } : { v: fm.speedNow, x: fm.posX, lum: fm.lum, occ: fm.occ }));
+      log("  " + mode + " " + kind + " f" + f + " " + JSON.stringify(mode === "alerta"
+        ? { alertT: fm.alertT, sees: fm.sees, rotY: fm.rotY, torso: fm.torsoY, pecho: fm.bodyRotX, cadera: fm.bodyY, lum: fm.lum, occ: fm.occ }
+        : { v: fm.speedNow, x: fm.posX, walkT: fm.walkT, zancada: fm.legRot, nod: fm.legName, lum: fm.lum, occ: fm.occ }) + (fm.trace ? " TRACE " + JSON.stringify(fm.trace) : ""));
     }
     await evalJs("__aud3.drawBar(" + x0 + "," + yLab + "," + (W - 24) + ",24," + JSON.stringify(eNum + " · " + KIND_LABEL[kind] + " · " + kind + (mode === "carrera" ? " · vel persecucion " + su.chaseSpeed + " m/s" : " · vida real " + Math.round(su.maxHp) + " · el jugador asoma en f3")) + ")");
     rec.seqs.push({ kind, eNum, setup: su, frames });
@@ -704,12 +743,13 @@ async function main() {
       await seqSection(RUN_KINDS, "carrera");
     }
     else if (SEC === "before") {
-      checkoutBefore(); didBefore = true;
+      // --noco: el servidor ya apunta a un worktree en ee3469e (p. ej. C:\Github\PP-antes); no se toca src/
+      if (!A.noco) { checkoutBefore(); didBefore = true; }
       await reloadBoot("antes");
       await modelsSheet("before", ["threequarter"]);
     }
     else if (SEC === "beforeseq") {
-      checkoutBefore(); didBefore = true;
+      if (!A.noco) { checkoutBefore(); didBefore = true; }
       await reloadBoot("antes-seq");
       await seqSection(ALERT_KINDS, "alerta");
       await seqSection(RUN_KINDS, "carrera");

@@ -1,6 +1,7 @@
 // Análisis compacto F-damage.json: luces cálidas detrás del enemigo (id = posicion), oscilacion, y emisivos de dano.
 import fs from "node:fs";
-const d = JSON.parse(fs.readFileSync("capturas/enemigos/F-damage.json", "utf8"));
+// Ruta opcional como primer argumento (por defecto el F-damage.json del lote).
+const d = JSON.parse(fs.readFileSync(process.argv[2] || "capturas/enemigos/F-damage.json", "utf8"));
 const lights = [];
 d.forEach((k) => { if (k.ok) (k.lights || []).forEach((x) => { if (x.warm && x.peak >= 1) lights.push({ kind: k.kind, ...x }); }); });
 const posKey = (x) => x.pos.map((v) => Math.round(v * 2) / 2).join(",");
