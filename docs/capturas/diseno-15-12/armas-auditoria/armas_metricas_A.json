@@ -1870,11 +1870,936 @@
    "banderas": [
     "solapes graves"
    ]
+  },
+  "smg_comun": {
+   "clave": "smg_comun",
+   "tipo": "smg",
+   "arco": null,
+   "era": null,
+   "parecido": null,
+   "rareza": "comun",
+   "semilla": 1,
+   "nombre": "SK-10",
+   "from": "x-p2-vk-45",
+   "accesorios": [],
+   "geometrico": {
+    "cajaMetros": [
+     0.4969,
+     0.1743,
+     0.0428
+    ],
+    "tamano": [
+     0.4969,
+     0.1743,
+     0.0428
+    ],
+    "pivoteOffset": [
+     0,
+     0,
+     0
+    ],
+    "proporcion": 11.61,
+    "mallas": 7,
+    "triangulos": 8538,
+    "distanciaViewmodel": 0.341,
+    "partes": [
+     {
+      "rol": "receiver",
+      "id": "x-p2-vk-45",
+      "pack": "kit39",
+      "min": [
+       -0.09511311352252919,
+       -0.02110088395111287,
+       -0.020303789526224136
+      ],
+      "max": [
+       0.16583986580371904,
+       0.07813341764576709,
+       0.020303789526224136
+      ],
+      "mallas": 1,
+      "triangulos": 5650
+     },
+     {
+      "rol": "stock",
+      "id": "x-p2-vk-45",
+      "pack": "kit39",
+      "min": [
+       -0.2484368532896038,
+       -0.01142923022434747,
+       -0.01397426798939705
+      ],
+      "max": [
+       -0.09511311352252919,
+       0.0870917380058022,
+       0.01397426798939705
+      ],
+      "mallas": 1,
+      "triangulos": 700
+     },
+     {
+      "rol": "front",
+      "id": "x-p2-vk-45",
+      "pack": "kit39",
+      "min": [
+       0.1514916121959691,
+       0.04676405189402377,
+       -0.011919227428734304
+      ],
+      "max": [
+       0.2484368532896047,
+       0.08175030199654376,
+       0.011919227428734304
+      ],
+      "mallas": 1,
+      "triangulos": 1060
+     },
+     {
+      "rol": "grip",
+      "id": "x-p2-sr-1216",
+      "pack": "kit39",
+      "min": [
+       -0.06734979765479351,
+       -0.05750421526495164,
+       -0.012464088387787344
+      ],
+      "max": [
+       -0.001537251103356754,
+       0.044936761747358306,
+       0.012464088387787344
+      ],
+      "mallas": 1,
+      "triangulos": 720
+     },
+     {
+      "rol": "magazine",
+      "id": "x-p2-vk-45",
+      "pack": "kit39",
+      "min": [
+       0.027367234230041955,
+       -0.08709173800580228,
+       -0.011508220806717873
+      ],
+      "max": [
+       0.05695980042219208,
+       0.02223635686404979,
+       0.011508220806717873
+      ],
+      "mallas": 1,
+      "triangulos": 228
+     },
+     {
+      "rol": "charging",
+      "id": "sim-mark",
+      "pack": "proc",
+      "min": [
+       0.0003633759915833146,
+       0.04078227130539691,
+       -0.021403789520263672
+      ],
+      "max": [
+       0.05736337602138565,
+       0.046982268223836776,
+       0.021403789520263672
+      ],
+      "mallas": 1,
+      "triangulos": 48
+     },
+     {
+      "rol": "scope",
+      "id": "x-p2-vk-45",
+      "pack": "kit39",
+      "min": [
+       -0.0786727964878078,
+       0.07731140998966968,
+       -0.009042172692716122
+      ],
+      "max": [
+       -0.06223248317837672,
+       0.08717559872038638,
+       0.009042172692716122
+      ],
+      "mallas": 1,
+      "triangulos": 132
+     }
+    ],
+    "solapes": [
+     {
+      "piezas": "receiver:x-p2-vk-45 ↔ charging:sim-mark",
+      "dims": [
+       0.057,
+       0.006,
+       0.041
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 100
+     },
+     {
+      "piezas": "grip:x-p2-sr-1216 ↔ magazine:x-p2-vk-45",
+      "dims": [
+       -0.029,
+       0.08,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 77.8
+     },
+     {
+      "piezas": "receiver:x-p2-vk-45 ↔ grip:x-p2-sr-1216",
+      "dims": [
+       0.066,
+       0.066,
+       0.025
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 64.5
+     },
+     {
+      "piezas": "receiver:x-p2-vk-45 ↔ stock:x-p2-vk-45",
+      "dims": [
+       0,
+       0.09,
+       0.028
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 58.4
+     },
+     {
+      "piezas": "stock:x-p2-vk-45 ↔ grip:x-p2-sr-1216",
+      "dims": [
+       -0.028,
+       0.056,
+       0.025
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": true,
+      "sevPct": 55
+     },
+     {
+      "piezas": "magazine:x-p2-vk-45 ↔ charging:sim-mark",
+      "dims": [
+       0.03,
+       -0.019,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 51.9
+     },
+     {
+      "piezas": "receiver:x-p2-vk-45 ↔ magazine:x-p2-vk-45",
+      "dims": [
+       0.03,
+       0.043,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 39.6
+     },
+     {
+      "piezas": "stock:x-p2-vk-45 ↔ front:x-p2-vk-45",
+      "dims": [
+       -0.247,
+       0.035,
+       0.024
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 36.1
+     },
+     {
+      "piezas": "receiver:x-p2-vk-45 ↔ front:x-p2-vk-45",
+      "dims": [
+       0.014,
+       0.031,
+       0.024
+      ],
+      "tipo": "cuerpos",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 32.4
+     },
+     {
+      "piezas": "stock:x-p2-vk-45 ↔ magazine:x-p2-vk-45",
+      "dims": [
+       -0.122,
+       0.034,
+       0.023
+      ],
+      "tipo": "montaje",
+      "unionDeclarada": true,
+      "grave": false,
+      "sevPct": 30.8
+     }
+    ],
+    "anclas": {
+     "grip": {
+      "pos": [
+       -0.034,
+       0.009,
+       0
+      ],
+      "piezaMasCercana": "receiver:x-p2-vk-45",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:x-p2-vk-45",
+       "grip:x-p2-sr-1216"
+      ]
+     },
+     "support": {
+      "pos": [
+       0.121,
+       -0.017,
+       0
+      ],
+      "piezaMasCercana": "receiver:x-p2-vk-45",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:x-p2-vk-45"
+      ]
+     },
+     "magwell": {
+      "pos": [
+       0.042,
+       -0.065,
+       0
+      ],
+      "piezaMasCercana": "magazine:x-p2-vk-45",
+      "distancia": 0,
+      "dentroDe": [
+       "magazine:x-p2-vk-45"
+      ]
+     },
+     "charge": {
+      "pos": [
+       0,
+       0.061,
+       0
+      ],
+      "piezaMasCercana": "receiver:x-p2-vk-45",
+      "distancia": 0,
+      "dentroDe": [
+       "receiver:x-p2-vk-45"
+      ]
+     },
+     "muzzle": {
+      "pos": [
+       0.248,
+       0.058,
+       0
+      ],
+      "piezaMasCercana": "front:x-p2-vk-45",
+      "distancia": 0,
+      "dentroDe": []
+     },
+     "alza": {
+      "pos": [
+       -0.079,
+       0.084,
+       0
+      ],
+      "piezaMasCercana": "scope:x-p2-vk-45",
+      "distancia": 0,
+      "dentroDe": []
+     }
+    },
+    "manos": {
+     "derecha": {
+      "disponible": false
+     },
+     "izquierda": {
+      "disponible": false
+     }
+    },
+    "ejes": {
+     "avance": [
+      0.97,
+      0.23,
+      0
+     ],
+     "arriba": [
+      0.23,
+      -0.97,
+      0
+     ]
+    }
+   },
+   "pantallajuego": {
+    "rectBucle": {
+     "x0": 0.587,
+     "y0": 0.603,
+     "x1": 1.319,
+     "y1": 2.067
+    },
+    "altoPantallaPct": 146.5,
+    "anchoPantallaPct": 73.3,
+    "canionPctAncho": 0.108,
+    "miraDesvioPx": [
+     461,
+     249
+    ],
+    "bocaEnPantalla": [
+     0.592,
+     0.627
+    ],
+    "GripEnPantalla": [
+     0.7,
+     0.898
+    ],
+    "hayGeometriaTrasCamara": false,
+    "vmFitEscala": 1.0000000000006253,
+    "fueraDeEncuadre": [],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      -0.113,
+      1.497,
+      3.307
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.02,
+     "lejos": 30,
+     "zCamGrip": 0.303,
+     "zCamCentro": 0.337,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "enApunte": {
+    "rectBucle": {
+     "x0": 0.401,
+     "y0": 0.486,
+     "x1": 0.601,
+     "y1": 1.399
+    },
+    "altoPantallaPct": 91.3,
+    "anchoPantallaPct": 20,
+    "canionPctAncho": 0,
+    "miraDesvioPx": [
+     0,
+     -2
+    ],
+    "bocaEnPantalla": [
+     0.5,
+     0.543
+    ],
+    "GripEnPantalla": [
+     0.5,
+     0.766
+    ],
+    "hayGeometriaTrasCamara": true,
+    "vmFitEscala": 1.0000000000000007,
+    "fueraDeEncuadre": [
+     "stock:x-p2-vk-45 (tras la cámara)"
+    ],
+    "fov": 62,
+    "diag": {
+     "posCamMundo": [
+      0.015,
+      1.65,
+      3
+     ],
+     "posVm": [
+      0,
+      0,
+      0.03
+     ],
+     "posArmaMundo": [
+      0.015,
+      1.566,
+      3.239
+     ],
+     "escalaArma": null,
+     "escalaGrupo": [
+      1,
+      1,
+      1
+     ],
+     "cerca": 0.1101,
+     "lejos": 30,
+     "zCamGrip": 0.234,
+     "zCamCentro": 0.269,
+     "hijoDeCamara": true,
+     "padresArma": [
+      "Group",
+      "Group",
+      "Group",
+      "Group",
+      "Group<cam",
+      "PerspectiveCamera"
+     ]
+    }
+   },
+   "vistasEncuadre": {
+    "lateral-izq": {
+     "mat": [
+      -0.4082776952388632,
+      -0.39792505134642453,
+      0,
+      0,
+      0.39792505134642453,
+      -0.40827769523886315,
+      0,
+      0,
+      0,
+      0,
+      0.5701184288537011,
+      0,
+      -0.000016685139578241763,
+      0.000017119229636020455,
+      -0.34122580685913206,
+      1
+     ],
+     "rho": 1,
+     "k": 0.57,
+     "d": 0.341,
+     "tx": -9.105123301436396e-18,
+     "ty": 1.0243263714115945e-16,
+     "f": 0.68,
+     "Rmat": [
+      -0.7161278684847283,
+      -0.6979691081842517,
+      0,
+      0,
+      0.6979691081842517,
+      -0.7161278684847282,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.23872916299954874,
+      0.2358000971287648,
+      0.021403789520263672
+     ],
+     "alto": 0.68,
+     "ancho": 0.43,
+     "valido": true,
+     "depthMin": 0.329
+    },
+    "lateral-dcho": {
+     "mat": [
+      0.376491089139923,
+      0.4095594494040503,
+      0,
+      0,
+      0.4095594494040502,
+      -0.37649108913992296,
+      0,
+      0,
+      0,
+      0,
+      -0.5563132955430009,
+      0,
+      -0.00001717297404611553,
+      0.00001578640588462669,
+      -0.34122580685913206,
+      1
+     ],
+     "rho": 0.6,
+     "k": 0.556,
+     "d": 0.341,
+     "tx": -1.0015635631580035e-16,
+     "ty": -1.0243263714115946e-16,
+     "f": 0.68,
+     "Rmat": [
+      0.6767609046130045,
+      0.7362028782797497,
+      0,
+      0,
+      0.7362028782797495,
+      -0.6767609046130044,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.23228040701546404,
+      0.2418685866862278,
+      0.021403789520263672
+     ],
+     "alto": 0.68,
+     "ancho": 0.408,
+     "valido": true,
+     "depthMin": 0.3293
+    },
+    "trescuartos": {
+     "mat": [
+      0.2217969245066653,
+      0.4225917547178189,
+      0.3637938823959039,
+      0,
+      0.49320155133679167,
+      -0.3313403170909485,
+      0.08419904853284778,
+      0,
+      0.2601576633181345,
+      0.2678683610644784,
+      -0.4697746130883018,
+      0,
+      -0.02638490329820175,
+      -0.02957126083977661,
+      -0.34122933735532085,
+      1
+     ],
+     "rho": 0.8,
+     "k": 0.6,
+     "d": 0.341,
+     "tx": -0.026364223180937105,
+     "ty": -0.02958515405765731,
+     "f": 0.68,
+     "Rmat": [
+      0.3695980700101525,
+      0.7041986596221532,
+      0.6062190317295668,
+      0,
+      0.8218614478336168,
+      -0.5521390433422639,
+      0.14030765261353526,
+      0,
+      0.4335216571402188,
+      0.44637061350793755,
+      -0.7828232547561078,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.1727125906330852,
+      0.23261282203974068,
+      0.17958805329516384
+     ],
+     "alto": 0.677,
+     "ancho": 0.314,
+     "valido": true,
+     "depthMin": 0.2339
+    },
+    "frontal": {
+     "mat": [
+      -0.0725073585119633,
+      0.35769002915921855,
+      1.5768829690152362,
+      0,
+      0.3132782841963862,
+      -1.5454502950988989,
+      0.3649650311992984,
+      0,
+      1.5863034928982527,
+      0.321559637372936,
+      0,
+      0,
+      0.015064537177726127,
+      -0.005015013105615419,
+      -0.6008969113937962,
+      1
+     ],
+     "rho": 0.2,
+     "k": 1.619,
+     "d": 0.601,
+     "tx": 0.01507767304811429,
+     "ty": -0.005079814388665865,
+     "f": 0.68,
+     "Rmat": [
+      -0.044797252885886374,
+      0.2209917864869094,
+      0.9742462914680262,
+      0,
+      0.19355285875552292,
+      -0.9548262288535891,
+      0.2254865041655437,
+      0,
+      0.9800665778412416,
+      0.19866933079506122,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "ext": [
+      0.048971397896479876,
+      0.14235229254743764,
+      0.261686149255697
+     ],
+     "alto": 0.417,
+     "ancho": 0.107,
+     "valido": false,
+     "depthMin": 0.3414
+    }
+   },
+   "capturas": [
+    {
+     "vista": "lateral-izq",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_lateral-izq.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.2849,
+      "x1": 0.7151,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.43,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.8,
+      "brilloArma": 84.6,
+      "desvioArma": 25.4,
+      "ocupaSujeto": 0.995,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 8554,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 84.6,
+      "brilloOk": true,
+      "desvioArma": 25.4,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "lateral-dcho",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_lateral-dcho.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.2959,
+      "x1": 0.7041,
+      "y0": 0.16,
+      "y1": 0.84
+     },
+     "alto": 0.68,
+     "ancho": 0.408,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 88,
+      "brilloArma": 84.8,
+      "desvioArma": 24.2,
+      "ocupaSujeto": 0.995,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 8554,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 84.8,
+      "brilloOk": true,
+      "desvioArma": 24.2,
+      "sdOk": true,
+      "ocupaLin": 0.68,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "trescuartos",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_trescuartos.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.3423,
+      "x1": 0.6585,
+      "y0": 0.1587,
+      "y1": 0.8399
+     },
+     "alto": 0.681,
+     "ancho": 0.316,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 87.2,
+      "brilloArma": 78.9,
+      "desvioArma": 33,
+      "ocupaSujeto": 0.986,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 8554,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 78.9,
+      "brilloOk": true,
+      "desvioArma": 33,
+      "sdOk": true,
+      "ocupaLin": 0.681,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "frontal",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_frontal.png",
+     "existe": true,
+     "tam": [
+      1600,
+      1000
+     ],
+     "rect": {
+      "x0": 0.3614,
+      "x1": 0.671,
+      "y0": 0,
+      "y1": 0.7711
+     },
+     "alto": 1.049,
+     "ancho": 0.31,
+     "ajustes": [],
+     "pixel": {
+      "lienzo": [
+       1600,
+       1000
+      ],
+      "mediaFrame": 88.9,
+      "brilloArma": 87.3,
+      "desvioArma": 20.1,
+      "ocupaSujeto": 0.97,
+      "bgLuma": 69.5,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 8554,
+      "exposicion": 1
+     },
+     "criterios": {
+      "brilloArma": 87.3,
+      "brilloOk": true,
+      "desvioArma": 20.1,
+      "sdOk": true,
+      "ocupaLin": 0.771,
+      "ocupaOk": true,
+      "intentos": 1,
+      "luz": null
+     }
+    },
+    {
+     "vista": "juego",
+     "fichero": "C:\\Github\\PP-diseno\\docs\\capturas\\diseno-15-12\\armas-auditoria\\smg_comun_juego.png",
+     "existe": true,
+     "tam": [
+      1920,
+      1080
+     ],
+     "rect": {
+      "x0": 0.587,
+      "y0": 0.603,
+      "x1": 1.319,
+      "y1": 2.067
+     },
+     "pixel": {
+      "lienzo": [
+       1920,
+       1080
+      ],
+      "mediaFrame": 66.8,
+      "brilloArma": 81.2,
+      "desvioArma": 60.7,
+      "ocupaSujeto": null,
+      "bgLuma": 34.6,
+      "quemadosEnSujeto": 0,
+      "quemadosFueraSujeto": 0,
+      "triangulos": 357626,
+      "exposicion": 1
+     },
+     "criterios": {
+      "mediaFrame": 66.8,
+      "brilloOk": true,
+      "rectNoNulo": true,
+      "domLimpio": true,
+      "startOpen": false,
+      "pintadas": []
+     }
+    }
+   ],
+   "banderas": [
+    "arma enorme en pantalla",
+    "solapes graves"
+   ]
   }
  },
  "errores": [],
  "aviso": "las métricas son medidas del modelo y del lienzo; ninguna imagen fue mirada",
- "reanudado": 1,
+ "reanudado": 2,
  "camara": {
   "fovJuego": 75,
   "fovViewmodel": 62,
