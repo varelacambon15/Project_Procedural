@@ -16,6 +16,8 @@ import { sanitizePlaced, type PlacedFurniture } from "./furnplace";
 import { ensureUbglState, ubglOf } from "./ubgl";
 
 export const SAVE_VERSION = 4;
+/** Tope de granadas guardadas: 8 de juego + hasta 5 reclasificadas desde equipamiento en partidas viejas (8+5=13); margen 16. */
+const SAVED_GRENADES_MAX = 16;
 export const SLOTS = ["slot1", "slot2", "slot3"] as const;
 export const AUTO = "auto";
 export type SlotId = (typeof SLOTS)[number] | typeof AUTO;
@@ -176,7 +178,7 @@ export function parseSave(text: string | null): LoadResult {
     // Configuraciones con nombre: se validan una a una y las inválidas se descartan (tope de 12); sin el campo, ninguna.
     loadouts: Array.isArray(raw.loadouts) ? (raw.loadouts as unknown[]).map(validateLoadout).filter((l): l is Loadout => !!l).slice(0, LOADOUT_MAX) : undefined,
     settings: isObj(raw.settings) ? raw.settings : {}, lang: typeof raw.lang === "string" ? raw.lang : "en", pixelLevel: num(raw.pixelLevel, 64),
-    grenades: Array.isArray(raw.grenades) ? (raw.grenades as SaveData["grenades"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, 8) : undefined,
+    grenades: Array.isArray(raw.grenades) ? (raw.grenades as SaveData["grenades"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, SAVED_GRENADES_MAX) : undefined,
     grenadeActive: typeof raw.grenadeActive === "number" ? raw.grenadeActive : -1,
     gadgets: Array.isArray(raw.gadgets) ? (raw.gadgets as SaveData["gadgets"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, 8) : undefined,
     gadgetActive: typeof raw.gadgetActive === "number" ? raw.gadgetActive : -1,

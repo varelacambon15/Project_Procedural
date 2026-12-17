@@ -12,7 +12,7 @@ import { LoopGuard } from "./loopguard";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
 import * as THREE from "three";
-import { GADGET_KINDS, GADGET_KIND_LIST, GADGET_RARITY, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
+import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
@@ -2758,9 +2758,7 @@ async function boot() {
         else if (isGadgetGrenade(g.kind)) {
           // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
           if (pouch.charges > 0) {
-            const d = GADGET_KINDS[g.kind];
-            const spec: GadgetSpec = { uid: g.uid, kind: g.kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: d.duration, charges: g.charges, recharge: g.recharge };
-            if (gadgets.use(spec)) { pouch.use(); gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); }
+            if (gadgets.use(gadgetSpecForGrenade(g))) { pouch.use(); gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); }
           }
         }
         else if (pouch.use()) { gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
