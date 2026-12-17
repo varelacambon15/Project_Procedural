@@ -1,30 +1,49 @@
-# Genera la base RB-454 (revólver, ref MAGNUM) en raw/pack2/RB-454:
+# Genera la base RB-454 (revólver, ref MAGNUM/JUDGE-44) en raw/pack2/RB-454:
 #   piezas/{cuerpo,tambor,guardamanos_canon,empunadura,inserto,mira}.glb
 #   RB-454_ensamblada.glb (un nodo por pieza + nodos vacíos por ancla)
 #   manifest.json
 # Uso: blender --background --factory-startup --python tools/rb454_build.py -- <salida_raw_RB-454>
 # Convención (raw/kit39/LEEME_integracion.md): metros, +X boca, +Y arriba, Z grosor; origen de cada pieza
 # en su ancla; un material liso mat_<pieza>; aristas vivas > 32°; < 6.000 tris.
+# Silueta: revólver de armazón curvo (escudo trasero redondeado, cuna/grúa bajo el tambor, lomo y talón),
+# tambor Ø45,6 mm con 6 flautas y recámaras de 12 lados, cañón de 16 lados con banda ventilada y varilla
+# extractora, empuñadura de goma de ~4,0 cm (28,7 % del alto) y 22,2 mm de grosor con rake 15°.
 import bpy, bmesh, math, json, os, sys
 from mathutils import Vector, Matrix
 
 OUT = sys.argv[-1]
 PIECES = ["cuerpo", "tambor", "guardamanos_canon", "empunadura", "inserto", "mira"]
-COLORS = {"cuerpo": [0.28, 0.28, 0.3], "tambor": [0.1, 0.1, 0.11], "guardamanos_canon": [0.16, 0.16, 0.17],
+COLORS = {"cuerpo": [0.26, 0.26, 0.28], "tambor": [0.10, 0.10, 0.11], "guardamanos_canon": [0.15, 0.15, 0.16],
           "empunadura": [0.14, 0.14, 0.15], "inserto": [0.45, 0.06, 0.05], "mira": [0.06, 0.06, 0.07]}
+
+# Ejes de la empuñadura: T = centro de la unión con el armazón; rake 15° hacia atrás.
+GRIP_RAKE = math.radians(15.0)
+GT = Vector((-0.0980, 0.0940, 0.0))
+GD = Vector((-math.sin(GRIP_RAKE), -math.cos(GRIP_RAKE), 0.0))   # hacia abajo siguiendo el eje
+GP = Vector((math.cos(GRIP_RAKE), -math.sin(GRIP_RAKE), 0.0))    # hacia delante (perpendicular)
+GZ = Vector((0.0, 0.0, 1.0))
+
+CYL_X, CYL_Y, CYL_R, CYL_HL = -0.0500, 0.1010, 0.0228, 0.0255
+BAR_Y, MUZZLE_X = 0.1150, 0.1120
+FRONT_X = 0.0040
+
+
+def grip_world(t, c, z=0.0):
+    return GT + GD * t + GP * c + GZ * z
+
+
 ANCHORS = {
-    "boca": [0.16, 0.108, 0.0],
-    "eje_tambor": [-0.045, 0.108, 0.0],
-    "cara_guardamanos": [0.016, 0.108, 0.0],
-    "raíl_superior": [-0.078, 0.1385, 0.0],
-    "cara_empunadura": [-0.09, 0.0767, 0.0],
-    "cara_culata": [-0.108, 0.118, 0.0],
-    "linea_mira": [-0.078, 0.1463, 0.0],
-    "raíl_frontal": [0.145, 0.1377, 0.0],
+    "boca": [MUZZLE_X, BAR_Y, 0.0],
+    "eje_tambor": [CYL_X, CYL_Y, 0.0],
+    "cara_guardamanos": [FRONT_X, BAR_Y, 0.0],
+    "raíl_superior": [-0.0760, 0.1295, 0.0],
+    "cara_empunadura": [round(grip_world(0.047, 0.0).x, 4), round(grip_world(0.047, 0.0).y, 4), 0.0],
+    "cara_culata": [-0.1010, 0.1110, 0.0],
+    "linea_mira": [-0.0760, 0.1385, 0.0],
+    "raíl_frontal": [0.1100, 0.1395, 0.0],
 }
 ORIGIN = {"cuerpo": [0.0, 0.0, 0.0], "tambor": ANCHORS["eje_tambor"], "guardamanos_canon": ANCHORS["cara_guardamanos"],
           "empunadura": ANCHORS["cara_empunadura"], "inserto": ANCHORS["cara_empunadura"], "mira": ANCHORS["raíl_superior"]}
-AXIS = {"X": Vector((1, 0, 0)), "Y": Vector((0, 1, 0)), "Z": Vector((0, 0, 1))}
 
 
 # ---------- primitivas ----------
@@ -52,10 +71,7 @@ def add_cyl(bm, center, radius, depth, axis="Z", segments=16, radius2=None, beve
         bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, "X"), verts=vs)
     bmesh.ops.translate(bm, vec=Vector(center), verts=vs)
     if bevel > 0:
-        rim = []
-        for e in _shell_edges(vs):
-            if any(len(f.verts) == segments for f in e.link_faces):
-                rim.append(e)
+        rim = [e for e in _shell_edges(vs) if any(len(f.verts) == segments for f in e.link_faces)]
         bmesh.ops.bevel(bm, geom=rim, offset=bevel, segments=1, affect="EDGES", clamp_overlap=True, profile=0.5)
     return vs
 
@@ -83,8 +99,41 @@ def add_loft(bm, rings, close_loop=True, cap_start=True, cap_end=True):
     return vr
 
 
+def offset_poly(pts, d):
+    """Encoge (d > 0) o agranda un polígono 2D desplazando cada arista hacia dentro por su normal (inglete)."""
+    n = len(pts)
+    area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+    P = list(pts) if area > 0 else list(reversed(pts))
+    out = []
+    for i in range(n):
+        p0, p1, p2 = P[(i - 1) % n], P[i], P[(i + 1) % n]
+        e1 = (p1[0] - p0[0], p1[1] - p0[1]); e2 = (p2[0] - p1[0], p2[1] - p1[1])
+        n1 = (e1[1], -e1[0]); n2 = (e2[1], -e2[0])
+        l1 = math.hypot(*n1) or 1.0; l2 = math.hypot(*n2) or 1.0
+        n1 = (n1[0] / l1, n1[1] / l1); n2 = (n2[0] / l2, n2[1] / l2)
+        nx, ny = n1[0] + n2[0], n1[1] + n2[1]; ln = math.hypot(nx, ny)
+        if ln < 1e-9:
+            nx, ny = n1
+        else:
+            nx, ny = nx / ln, ny / ln
+        coshalf = max(0.4, nx * n1[0] + ny * n1[1])
+        dd = d / coshalf
+        out.append((p1[0] - nx * dd, p1[1] - ny * dd))
+    return out if area > 0 else list(reversed(out))
+
+
+def add_chamfer_prism(bm, pts, z0, z1, bevel=0.0):
+    """Perfil XY extruido en Z con bisel de `bevel` m en todas las aristas (anillos interiores)."""
+    if bevel > 1e-6 and min(z1 - z0, 0.02) > 2.4 * bevel:
+        inner = offset_poly(pts, bevel)
+        rings = [[(x, y, z0) for x, y in inner], [(x, y, z0 + bevel) for x, y in pts],
+                 [(x, y, z1 - bevel) for x, y in pts], [(x, y, z1) for x, y in inner]]
+    else:
+        rings = [[(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts]]
+    return add_loft(bm, rings)
+
+
 def add_prism(bm, pts, z0, z1, bevel=0.0, segments=1):
-    """Perfil 2D (x,y) extruido en Z, con bisel opcional en todas sus aristas."""
     rings = [[(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts]]
     vr = add_loft(bm, rings)
     if bevel > 0:
@@ -93,20 +142,46 @@ def add_prism(bm, pts, z0, z1, bevel=0.0, segments=1):
     return vr
 
 
-def add_lathe_x(bm, xr, segments=16, cap_start=True, cap_end=True, phase=0.0, radius_fn=None, cy=0.0, cz=0.0):
-    """Perfil de revolución alrededor de X: xr = [(x, radio)] o radio puede ser función(theta)->r."""
+def add_lathe_x(bm, xr, segments=16, cap_start=True, cap_end=True, phase=0.0, cy=0.0, cz=0.0):
     rings = []
     for x, r in xr:
-        ring = []
-        for k in range(segments):
-            th = phase + 2 * math.pi * k / segments
-            rr = radius_fn(k, th) if callable(r) else r
-            ring.append((x, cy + rr * math.cos(th), cz + rr * math.sin(th)))
-        rings.append(ring)
+        rings.append([(x, cy + r * math.cos(phase + 2 * math.pi * k / segments), cz + r * math.sin(phase + 2 * math.pi * k / segments))
+                      for k in range(segments)])
     return add_loft(bm, rings, True, cap_start, cap_end)
 
 
-def add_screw(bm, x, y, z_surf, side, R=0.0034, depth=0.0014, r=0.0018, z_base_in=0.0006, z_out=0.0009):
+def catmull(ctrl, per=2):
+    out = []
+    for i in range(len(ctrl) - 1):
+        p0 = Vector(ctrl[max(0, i - 1)]); p1 = Vector(ctrl[i]); p2 = Vector(ctrl[i + 1]); p3 = Vector(ctrl[min(len(ctrl) - 1, i + 2)])
+        for k in range(per):
+            u = k / float(per)
+            q = 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3)
+            out.append(q)
+    out.append(Vector(ctrl[-1]))
+    return out
+
+
+def add_sweep_xy(bm, ctrl, half_h, half_w, sides=10, per=2):
+    """Tubo barrido por una curva en XY con sección elíptica (semialto en el plano = half_h, semiancho Z = half_w)."""
+    path = catmull(ctrl, per)
+    rings = []
+    for i, q in enumerate(path):
+        a = path[max(0, i - 1)]; b = path[min(len(path) - 1, i + 1)]
+        tg = (b - a)
+        L = tg.length or 1.0
+        tg = tg / L
+        nrm = Vector((-tg.y, tg.x))
+        ring = []
+        for k in range(sides):
+            th = 2 * math.pi * k / sides
+            off = nrm * (half_h * math.cos(th))
+            ring.append((q.x + off.x, q.y + off.y, half_w * math.sin(th)))
+        rings.append(ring)
+    return add_loft(bm, rings)
+
+
+def add_screw(bm, x, y, z_surf, side, R=0.0032, depth=0.0014, r=0.0017, z_base_in=0.0006, z_out=0.0009):
     """Tornillo lateral (eje Z) con hueco hexagonal: cabeza 12 lados + hueco hex."""
     zb = z_surf - side * z_base_in
     zt = z_surf + side * z_out
@@ -114,285 +189,251 @@ def add_screw(bm, x, y, z_surf, side, R=0.0034, depth=0.0014, r=0.0018, z_base_i
     Ot = [bm.verts.new((x + R * math.cos(math.radians(30 * k)), y + R * math.sin(math.radians(30 * k)), zt)) for k in range(12)]
     Ht = [bm.verts.new((x + r * math.cos(math.radians(60 * j)), y + r * math.sin(math.radians(60 * j)), zt)) for j in range(6)]
     Hb = [bm.verts.new((x + r * math.cos(math.radians(60 * j)), y + r * math.sin(math.radians(60 * j)), zt - side * depth)) for j in range(6)]
+
     def F(*vs):
         try:
             bm.faces.new(vs if side > 0 else tuple(reversed(vs)))
         except ValueError:
             pass
-    # pared exterior
     for k in range(12):
         F(O[k], O[(k + 1) % 12], Ot[(k + 1) % 12], Ot[k])
-    # cara superior: anillo 12->hex (2 arcos de 12 por lado de hex)
     for j in range(6):
         a, b, c = Ot[(2 * j) % 12], Ot[(2 * j + 1) % 12], Ot[(2 * j + 2) % 12]
         F(a, b, Ht[j]); F(b, Ht[(j + 1) % 6], Ht[j]); F(b, c, Ht[(j + 1) % 6])
-    # pared del hueco y fondo
     for j in range(6):
         F(Ht[j], Ht[(j + 1) % 6], Hb[(j + 1) % 6], Hb[j])
     F(*Hb)
     F(*list(reversed(O)))
 
 
+# ---------- empuñadura: secciones (t, centro c, semiancho w, semigrosor h) ----------
+# El cuerpo (armazón) baja como lomo metálico hasta t=0.052; la pieza empunadura envuelve de t=0.047 a 0.089
+# (goma ~4,3 cm de alto, 28-30 % del alto del arma) con palma, lomo curvo y talón ensanchado.
+GRIP_BODY = [(-0.004, 0.0008, 0.0188, 0.0100), (0.004, 0.0006, 0.0182, 0.0092), (0.016, 0.0002, 0.0174, 0.0088),
+             (0.030, -0.0002, 0.0178, 0.0087), (0.046, -0.0002, 0.0172, 0.0084), (0.058, 0.0002, 0.0150, 0.0080),
+             (0.066, 0.0008, 0.0134, 0.0068)]
+GRIP_PANEL = [(0.0590, 0.0002, 0.0196, 0.0098), (0.0605, 0.0000, 0.0200, 0.0102),
+              (0.0635, -0.0002, 0.0204, 0.0103), (0.0665, -0.0003, 0.0206, 0.0104),
+              (0.0700, -0.0002, 0.0206, 0.0104), (0.0735, 0.0000, 0.0208, 0.0104),
+              (0.0770, 0.0002, 0.0207, 0.0104), (0.0805, 0.0002, 0.0212, 0.0103),
+              (0.0835, 0.0000, 0.0220, 0.0100), (0.0862, -0.0004, 0.0226, 0.0096),
+              (0.0885, -0.0009, 0.0222, 0.0088), (0.0903, -0.0013, 0.0192, 0.0076),
+              (0.0918, -0.0016, 0.0140, 0.0056)]
+
+
+def grip_ring(t, c, w, h, nth=14, exp=2.6):
+    ring = []
+    for k in range(nth):
+        th = 2 * math.pi * k / nth
+        u, v = math.cos(th), math.sin(th)
+        uu = math.copysign(abs(u) ** (2.0 / exp), u)
+        vv = math.copysign(abs(v) ** (2.0 / exp), v)
+        pt = grip_world(t, c + w * uu, h * vv)
+        ring.append((pt.x, pt.y, pt.z))
+    return ring
+
+
+def panel_at(tq):
+    for a, b in zip(GRIP_PANEL, GRIP_PANEL[1:]):
+        if a[0] <= tq <= b[0]:
+            u = (tq - a[0]) / (b[0] - a[0])
+            return tuple(a[i] + (b[i] - a[i]) * u for i in (1, 2, 3))
+    return GRIP_PANEL[-1][1:]
+
+
 # ---------- piezas ----------
 def build_cuerpo():
-    """Armazón: banda superior, bastidor inferior, poste delantero, escudo trasero curvo, martillo, tornillos, pestillo."""
+    """Armazón curvo: banda superior arqueada, poste delantero redondeado, escudo trasero curvo, cuna/grúa bajo
+    el tambor, lomo metálico de la empuñadura, guardamonte barrido, gatillo, martillo con espuela, tornillos."""
     bm = bmesh.new()
-    # banda superior sobre el tambor y bastidor inferior bajo él
-    add_box(bm, (-0.036, 0.135, 0.0), (0.104, 0.007, 0.0224), bevel=0.0016)
-    add_box(bm, (-0.040, 0.081, 0.0), (0.112, 0.010, 0.0224), bevel=0.0016)
-    # poste delantero (marco alrededor de la recámara del cañón)
-    add_box(bm, (-0.0005, 0.1075, 0.0), (0.033, 0.061, 0.021), bevel=0.002, segments=2)
-    # refuerzo / nervio superior del poste (bisel 1,2 mm)
-    add_box(bm, (-0.002, 0.1365, 0.0), (0.028, 0.004, 0.012), bevel=0.0012)
-    # escudo trasero + curva del armazón tras el tambor (perfil XY con curva muestreada)
-    hump = [(-0.074, 0.080), (-0.074, 0.133), (-0.090, 0.133), (-0.0985, 0.1305), (-0.104, 0.125),
-            (-0.1075, 0.1175), (-0.1075, 0.110), (-0.105, 0.102), (-0.100, 0.095), (-0.094, 0.0885),
-            (-0.089, 0.082), (-0.086, 0.078), (-0.074, 0.078)]
-    add_prism(bm, hump, -0.012, 0.012, bevel=0.0014)
-    # martillo con espuela (perfil XY, 6,5 mm de grosor, bisel 0,8 mm)
-    hammer = [(-0.086, 0.129), (-0.088, 0.135), (-0.094, 0.1385), (-0.103, 0.1405), (-0.112, 0.1425),
-              (-0.1195, 0.1435), (-0.121, 0.1418), (-0.114, 0.1395), (-0.106, 0.137), (-0.100, 0.1335),
-              (-0.097, 0.128), (-0.094, 0.125), (-0.086, 0.125)]
-    add_prism(bm, hammer, -0.0033, 0.0033, bevel=0.0008)
-    # estrías de agarre en la espuela del martillo (4 resaltes finos)
+    # 1) banda superior sobre el tambor (arqueada, 26,4 mm de ancho, bisel 1,6 mm)
+    top = [(-0.092, 0.1248), (-0.0945, 0.1270), (-0.0925, 0.1290), (-0.086, 0.1296), (-0.060, 0.1299),
+           (-0.030, 0.1299), (-0.006, 0.1296), (0.0025, 0.1288), (0.0045, 0.1268), (0.0035, 0.1247),
+           (-0.020, 0.1242), (-0.074, 0.1242), (-0.085, 0.1234)]
+    add_chamfer_prism(bm, top, -0.0132, 0.0132, bevel=0.0016)
+
+    # 2) poste delantero (marco de recámara) con perfiles redondeados, bisel 1,8 mm
+    post = [(-0.0230, 0.0805), (-0.0245, 0.0860), (-0.0245, 0.1030), (-0.0236, 0.1210), (-0.0202, 0.1268),
+            (-0.0140, 0.1290), (0.0015, 0.1289), (0.0040, 0.1265), (0.0045, 0.1150), (0.0042, 0.1000),
+            (0.0032, 0.0880), (0.0012, 0.0815), (-0.0100, 0.0796)]
+    add_chamfer_prism(bm, post, -0.0132, 0.0132, bevel=0.0018)
+
+    # 3) escudo trasero curvado tras el tambor (curva continua tipo MAGNUM/JUDGE)
+    shield = [(-0.0755, 0.0800), (-0.0758, 0.1230), (-0.0800, 0.1266), (-0.0872, 0.1272), (-0.0932, 0.1260),
+              (-0.0988, 0.1220), (-0.1022, 0.1160), (-0.1026, 0.1090), (-0.1006, 0.1020), (-0.0966, 0.0955),
+              (-0.0916, 0.0895), (-0.0860, 0.0845), (-0.0800, 0.0802)]
+    add_chamfer_prism(bm, shield, -0.0132, 0.0132, bevel=0.0018)
+
+    # 4) cuna / grúa bajo el tambor: perfil curvo que abraza la parte baja del tambor (bisel 1,6 mm)
+    cradle = [(-0.0900, 0.0820), (-0.0860, 0.0868), (-0.0600, 0.0772), (-0.0300, 0.0766), (-0.0040, 0.0796),
+              (0.0030, 0.0860), (0.0022, 0.0794), (-0.0100, 0.0720), (-0.0250, 0.0678), (-0.0450, 0.0664),
+              (-0.0650, 0.0690), (-0.0820, 0.0755)]
+    add_chamfer_prism(bm, cradle, -0.0128, 0.0128, bevel=0.0016)
+    # eje/buje de la grúa en el costado del poste (cilindro de 12 lados)
+    add_cyl(bm, (-0.0170, 0.0800, 0.0), 0.0046, 0.0284, "Z", segments=12, bevel=0.0007)
+
+    # 5) lomo metálico de la empuñadura (armazón) hasta t=0.054, sección superelíptica
+    body_rings = [grip_ring(t, c, w, h, nth=10, exp=2.4) for (t, c, w, h) in GRIP_BODY]
+    add_loft(bm, body_rings)
+
+    # 6) guardamonte barrido (curva suave, sección elíptica 5,6 x 8,8 mm)
+    guard_ctrl = [(-0.004, 0.0852), (-0.007, 0.0772), (-0.013, 0.0692), (-0.023, 0.0626), (-0.037, 0.0586),
+                  (-0.052, 0.0574), (-0.067, 0.0594), (-0.078, 0.0644), (-0.084, 0.0712), (-0.086, 0.0786)]
+    add_sweep_xy(bm, guard_ctrl, 0.0028, 0.0044, sides=10, per=2)
+
+    # 7) gatillo curvo
+    trig = [(-0.0358, 0.0760), (-0.0390, 0.0760), (-0.0400, 0.0724), (-0.0430, 0.0684), (-0.0470, 0.0654),
+            (-0.0476, 0.0628), (-0.0450, 0.0622), (-0.0410, 0.0658), (-0.0380, 0.0704), (-0.0364, 0.0734)]
+    add_chamfer_prism(bm, trig, -0.0028, 0.0028, bevel=0.0008)
+
+    # 8) martillo con espuela curvada y estrías (perfil XY, 6,4 mm, bisel 0,8 mm)
+    hammer = [(-0.0860, 0.1240), (-0.0900, 0.1300), (-0.0970, 0.1344), (-0.1060, 0.1368), (-0.1160, 0.1382),
+              (-0.1218, 0.1388), (-0.1242, 0.1368), (-0.1182, 0.1340), (-0.1100, 0.1308), (-0.1040, 0.1262),
+              (-0.1000, 0.1208), (-0.0940, 0.1184), (-0.0870, 0.1190)]
+    add_chamfer_prism(bm, hammer, -0.0032, 0.0032, bevel=0.0008)
     for i in range(4):
         t = i / 3.0
-        cx = -0.106 - 0.010 * t
-        cy = 0.1418 - 0.0010 * t + 0.0
-        add_box(bm, (cx, cy - 0.0006, 0.0), (0.0016, 0.0012, 0.0070))
-    # pestillo de apertura del tambor (lado +Z) con pulsador redondeado
-    add_box(bm, (-0.082, 0.1115, 0.0130), (0.017, 0.0075, 0.0050), bevel=0.0012)
-    add_cyl(bm, (-0.082, 0.1115, 0.0160), 0.0038, 0.0036, "Z", segments=12, bevel=0.0007)
-    # placas laterales embutidas/resaltadas en el escudo (1 mm) y en el poste
+        add_box(bm, (-0.1090 - 0.0100 * t, 0.1370 - 0.0005 * t, 0.0), (0.0015, 0.0011, 0.0068))
+
+    # 9) pestillo de apertura del tambor (lado +Z) con pulsador de 12 lados
+    latch = [(-0.0900, 0.1088), (-0.0850, 0.1122), (-0.0760, 0.1122), (-0.0740, 0.1094), (-0.0756, 0.1064), (-0.0880, 0.1064)]
+    add_chamfer_prism(bm, latch, 0.0128, 0.0158, bevel=0.0008)
+    add_cyl(bm, (-0.0820, 0.1093, 0.0160), 0.0032, 0.0018, "Z", segments=12, bevel=0.0005)
+
+    # 10) placas laterales embutidas en el escudo (bisel 1 mm, resalte 1,4 mm)
     for s in (-1, 1):
-        add_box(bm, (-0.083, 0.105, s * 0.0122), (0.020, 0.022, 0.0030), bevel=0.0010)
-        add_box(bm, (-0.002, 0.099, s * 0.0107), (0.022, 0.016, 0.0020), bevel=0.0009)
-    # tornillos laterales hexagonales (4 por lado)
-    screws = [(-0.086, 0.119, 0.012), (-0.030, 0.081, 0.0112), (-0.052, 0.081, 0.0112), (-0.002, 0.125, 0.0105)]
+        plate = [(-0.0978, 0.0970), (-0.0952, 0.1022), (-0.0956, 0.1104), (-0.0972, 0.1168), (-0.0912, 0.1192),
+                 (-0.0840, 0.1178), (-0.0822, 0.1108), (-0.0830, 0.1030), (-0.0868, 0.0976)]
+        z0, z1 = (0.0128, 0.0142) if s > 0 else (-0.0142, -0.0128)
+        add_chamfer_prism(bm, plate, z0, z1, bevel=0.0007)
+
+    # 11) tornillos laterales hexagonales (3 por lado) y pasadores de 12 lados
+    screws = [(-0.0890, 0.1138, 0.0142), (-0.0876, 0.1004, 0.0142), (-0.0110, 0.1162, 0.0132), (-0.0125, 0.0920, 0.0132)]
     for s in (-1, 1):
         for (x, y, surf) in screws:
-            if s > 0 and x == -0.086 and y == 0.119:
-                continue  # ese punto lo ocupa el pestillo
-            add_screw(bm, x, y, surf * s, s)
-        # pasadores cilíndricos pequeños (12 lados) en el poste y en el bastidor
-        for (x, y, surf, r) in [(-0.008, 0.131, 0.0105, 0.0021), (-0.068, 0.081, 0.0112, 0.0021)]:
-            add_cyl(bm, (x, y, s * (surf + 0.0002)), r, 0.0016, "Z", segments=12)
-    # resalte de la banda superior (nervio central biselado)
-    add_box(bm, (-0.038, 0.1390, 0.0), (0.088, 0.0016, 0.0080), bevel=0.0006)
+            if s > 0 and abs(x + 0.0890) < 1e-4 and abs(y - 0.1138) < 1e-4:
+                continue  # ahí va el pestillo
+            add_screw(bm, x, y, surf * s, s, R=0.0030)
+        for (x, y, surf) in [(-0.0105, 0.1240, 0.0132), (-0.0790, 0.0890, 0.0132)]:
+            add_cyl(bm, (x, y, s * (surf + 0.0002)), 0.0020, 0.0016, "Z", segments=12)
     return bm
 
 
 def build_tambor():
-    """Tambor de 6 recámaras con estrías (flautas) fresadas, 36 segmentos, eje y boca de recámaras."""
+    """Tambor de 6 recámaras, Ø45,6 x 51 mm, 42 segmentos, 6 flautas fresadas y bisel de 2 mm en las caras."""
     bm = bmesh.new()
-    ax, ay = ANCHORS["eje_tambor"][0], ANCHORS["eje_tambor"][1]
-    R, depth = 0.0225, 0.0019
-    N = 36
-    # flautas centradas entre recámaras (k = 3 + 6j); profundidad 1 en el centro, 0.5 a ±1 paso
+    ax, ay = CYL_X, CYL_Y
+    R, depth = CYL_R, 0.0021
+    N = 42
     fdep = [0.0] * N
+    fj = []
     for j in range(6):
-        c = 3 + 6 * j
-        for d, v in ((0, 1.0), (1, 0.55)):
-            fdep[(c + d) % N] = max(fdep[(c + d) % N], v)
-            fdep[(c - d) % N] = max(fdep[(c - d) % N], v)
+        c = 3 + 7 * j
+        for d, v in ((0, 1.0), (1, 0.68), (2, 0.30)):
+            fj.append((c + d, v)); fj.append((c - d, v))
+    for k, v in fj:
+        fdep[k % N] = max(fdep[k % N], v)
+
     def ring(x, scale, flute):
         pts = []
         for k in range(N):
             th = 2 * math.pi * k / N
-            r = R * scale - (depth * fdep[k] if flute else 0.0)
+            r = R * scale - (depth * fdep[k] * flute)
             pts.append((ax + x, ay + r * math.cos(th), r * math.sin(th)))
         return pts
-    rings = [ring(-0.029, 0.86, False), ring(-0.0272, 1.0, False), ring(-0.0225, 1.0, False),
-             ring(-0.0205, 1.0, True), ring(-0.0175, 1.0, True), ring(0.0175, 1.0, True),
-             ring(0.0205, 1.0, True), ring(0.0225, 1.0, False), ring(0.0272, 1.0, False), ring(0.029, 0.86, False)]
+    h = CYL_HL
+    rings = [ring(-h, 0.88, 0.0), ring(-h + 0.0018, 1.0, 0.0), ring(-0.0190, 1.0, 0.55), ring(-0.0162, 1.0, 1.0),
+             ring(0.0162, 1.0, 1.0), ring(0.0190, 1.0, 0.55), ring(h - 0.0018, 1.0, 0.0), ring(h, 0.88, 0.0)]
     add_loft(bm, rings)
-    # boca de las 6 recámaras en la cara delantera (+X)
+    # boca de las 6 recámaras en la cara delantera (12 lados)
     for j in range(6):
         th = math.radians(60 * j)
-        cy, cz = 0.0132 * math.cos(th), 0.0132 * math.sin(th)
-        ring_specs = [(0.0300, 0.0072), (0.0308, 0.0066), (0.0308, 0.0052), (0.0292, 0.0052)]
+        cy, cz = 0.0138 * math.cos(th), 0.0138 * math.sin(th)
+        ring_specs = [(h - 0.0002, 0.0074), (h + 0.0009, 0.0064), (h - 0.0012, 0.0064)]
         rr = [[(ax + x, ay + cy + r * math.cos(2 * math.pi * k / 12), cz + r * math.sin(2 * math.pi * k / 12)) for k in range(12)] for x, r in ring_specs]
         add_loft(bm, rr)
-    # eje central delantero y estrella trasera (trinquete)
-    add_lathe_x(bm, [(ax + 0.029, 0.0048), (ax + 0.0312, 0.0048), (ax + 0.0322, 0.0036)], segments=12, cy=ay)
-    add_lathe_x(bm, [(ax - 0.0330, 0.0085), (ax - 0.0312, 0.0092), (ax - 0.0302, 0.0082), (ax - 0.0290, 0.0082)], segments=12, cy=ay)
+    # eje central delantero (12 lados) y estrella trasera / trinquete (12 lados)
+    add_lathe_x(bm, [(ax + h - 0.0005, 0.0046), (ax + h + 0.0032, 0.0046), (ax + h + 0.0046, 0.0032)], segments=12, cy=ay)
+    add_lathe_x(bm, [(ax - h - 0.0052, 0.0078), (ax - h - 0.0018, 0.0086), (ax - h + 0.0004, 0.0074), (ax - h + 0.0018, 0.0074)], segments=12, cy=ay)
     return bm
 
 
 def build_guardamanos_canon():
-    """Cañón pesado con boca coronada y ánima, banda superior ventilada, punto de mira, contrapeso y varilla extractora.
-    Geometría en coordenadas del ARMA (el horno resta el origen cara_guardamanos)."""
+    """Cañón pesado de 16 lados con corona y ánima, banda superior ventilada (6 tramos), punto de mira,
+    contrapeso/guarda de la varilla extractora y varilla de 12 lados. Geometría en coordenadas del ARMA."""
     bm = bmesh.new()
-    O = Vector(ORIGIN["guardamanos_canon"])
-    gx, gy = O.x, O.y
-    def G(x, y, z=0.0):
-        return (gx + x, gy + y, z)
-    x1 = 0.144
-    prof = [(0.0, 0.0122), (0.112, 0.0122), (0.130, 0.0119), (0.141, 0.0112), (x1, 0.0108), (x1, 0.0056), (0.128, 0.0056)]
-    rings = [[(gx + x, gy + r * math.cos(2 * math.pi * k / 16), r * math.sin(2 * math.pi * k / 16)) for k in range(16)] for x, r in prof]
+    gx, gy = ANCHORS["cara_guardamanos"][0], ANCHORS["cara_guardamanos"][1]
+    bx = MUZZLE_X  # = gx + 0.108
+    # cañón: 16 lados, collar en la recámara, ligeramente cónico hacia la boca, corona y ánima
+    prof = [(gx - 0.0040, 0.0134), (gx + 0.0010, 0.0134), (gx + 0.0050, 0.0117), (gx + 0.0860, 0.0111),
+            (bx - 0.0080, 0.0107), (bx, 0.0102), (bx, 0.0058), (bx - 0.0140, 0.0058)]
+    rings = [[(x, gy + r * math.cos(2 * math.pi * k / 16), r * math.sin(2 * math.pi * k / 16)) for k in range(16)] for x, r in prof]
     add_loft(bm, rings)
-    add_lathe_x(bm, [(gx - 0.0009, 0.0122), (gx - 0.0006, 0.0134), (gx + 0.0045, 0.0134), (gx + 0.0052, 0.0122)], segments=16, cy=gy)
-    add_box(bm, G(0.070, 0.0164), (0.132, 0.0056, 0.0096), bevel=0.0011)
+    # banda superior ventilada: base fina + 6 tramos con huecos (bisel 0,9 mm)
+    add_chamfer_prism(bm, [(gx + 0.0020, 0.1248), (gx + 0.0960, 0.1248), (gx + 0.1000, 0.1252), (gx + 0.1000, 0.1272), (gx + 0.0020, 0.1272)], -0.0034, 0.0034, bevel=0.0010)
     for i in range(6):
-        px = 0.014 + i * 0.0232
-        add_box(bm, G(px, 0.0106), (0.0052, 0.0072, 0.0062))
-    fs = [(0.123, 0.0192), (0.137, 0.0192), (0.137, 0.0282), (0.132, 0.0296), (0.123, 0.0262)]
-    add_prism(bm, [(gx + x, gy + y) for x, y in fs], -0.0032, 0.0032, bevel=0.0007)
-    add_box(bm, G(0.062, -0.0212), (0.112, 0.0222, 0.0170), bevel=0.0022, segments=2)
-    add_box(bm, G(0.060, -0.0328), (0.096, 0.0024, 0.0090), bevel=0.0009)
-    rod = [(0.104, 0.0048), (0.121, 0.0048), (0.1235, 0.0043), (0.125, 0.0026)]
-    rings = [[(gx + x, gy - 0.0265 + r * math.cos(2 * math.pi * k / 12), r * math.sin(2 * math.pi * k / 12)) for k in range(12)] for x, r in rod]
+        x0 = gx + 0.0040 + i * 0.0158
+        x1 = x0 + 0.0118
+        yb, yt = 0.1258, 0.1298 - 0.0002 * i
+        blk = [(x0, yb), (x1, yb), (x1, yt), (x0, yt + 0.0002)]
+        add_chamfer_prism(bm, blk, -0.0046, 0.0046, bevel=0.0010)
+    # punto de mira (rampa) sobre el último tramo de la banda, sin invadir la boca
+    fs = [(gx + 0.0840, 0.1294), (gx + 0.0948, 0.1294), (gx + 0.0948, 0.1392), (gx + 0.0910, 0.1392),
+          (gx + 0.0858, 0.1318), (gx + 0.0842, 0.1308)]
+    add_chamfer_prism(bm, fs, -0.0026, 0.0026, bevel=0.0010)
+    # guarda/contrapeso bajo el cañón (contiene la varilla extractora), bisel 1,5 mm
+    ul = [(gx + 0.0000, 0.1042), (gx + 0.0000, 0.0868), (gx + 0.0042, 0.0846), (gx + 0.0940, 0.0846),
+          (gx + 0.0992, 0.0872), (gx + 0.0992, 0.1030), (gx + 0.0940, 0.1042)]
+    add_chamfer_prism(bm, ul, -0.0084, 0.0084, bevel=0.0015)
+    # varilla extractora de 12 lados (sobresale 4 mm por delante de la guarda, retranqueada de la boca)
+    rod = [(gx + 0.0100, 0.0048), (gx + 0.0880, 0.0048), (gx + 0.0918, 0.0041), (gx + 0.0980, 0.0041), (gx + 0.0995, 0.0028)]
+    rings = [[(x, 0.0952 + r * math.cos(2 * math.pi * k / 12), r * math.sin(2 * math.pi * k / 12)) for k in range(12)] for x, r in rod]
     add_loft(bm, rings)
-    for s in (-1, 1):
-        add_box(bm, G(0.060, -0.0212, s * 0.0086), (0.086, 0.0100, 0.0016), bevel=0.0005)
     return bm
-
-GRIP_RAKE = math.radians(12.8)
-GRIP_RINGS = [  # (t a lo largo del eje, desplazamiento centro, semiancho lomo-frente, semigrosor Z)
-    (-0.0060, -0.0032, 0.0240, 0.00974),
-    (0.0000, -0.0030, 0.0240, 0.00974),
-    (0.0060, -0.0020, 0.0260, 0.00991),
-    (0.0130, 0.0000, 0.0252, 0.00974),
-    (0.0195, 0.0022, 0.0238, 0.00956),
-    (0.0255, 0.0012, 0.0218, 0.00938),
-    (0.0315, 0.0010, 0.0232, 0.00965),
-    (0.0390, 0.0005, 0.0242, 0.00974),
-    (0.0470, -0.0005, 0.0238, 0.00974),
-    (0.0550, -0.0015, 0.0232, 0.00956),
-    (0.0620, -0.0020, 0.0226, 0.00938),
-    (0.0680, -0.0015, 0.0218, 0.00894),
-    (0.0720, -0.0010, 0.0206, 0.00832),
-    (0.0748, -0.0008, 0.0178, 0.00726),
-]
-
-
-def grip_frame(t, c, w):
-    """Punto del plano medio de la empuñadura en coordenadas del arma."""
-    ax, ay = ANCHORS["cara_empunadura"][0], ANCHORS["cara_empunadura"][1]
-    d = Vector((-math.sin(GRIP_RAKE), -math.cos(GRIP_RAKE), 0.0))
-    p = Vector((math.cos(GRIP_RAKE), -math.sin(GRIP_RAKE), 0.0))
-    return Vector((ax, ay, 0.0)) + d * t + p * c
 
 
 def build_empunadura():
-    """Empuñadura de goma inclinada 15° (8,5 cm, 22 mm de grosor) con guardamonte redondeado, gatillo y paneles."""
+    """Panel de goma de la empuñadura (28,7 % del alto, 22,2 mm de grosor con tornillos, rake 15°, lomo curvo y talón)
+    con 4 tornillos de cacha de 12 lados."""
     bm = bmesh.new()
-    ax, ay = ANCHORS["cara_empunadura"][0], ANCHORS["cara_empunadura"][1]
-    d = Vector((-math.sin(GRIP_RAKE), -math.cos(GRIP_RAKE), 0.0))
-    p = Vector((math.cos(GRIP_RAKE), -math.sin(GRIP_RAKE), 0.0))
-    base = Vector((ax, ay, 0.0))
-    N = 14
-    def superellipse(t, c, w, h, exp=2.6, pad=0.0):
-        ring = []
-        for k in range(N):
-            th = 2 * math.pi * k / N
-            u, v = math.cos(th), math.sin(th)
-            uu = math.copysign(abs(u) ** (2.0 / exp), u)
-            vv = math.copysign(abs(v) ** (2.0 / exp), v)
-            pt = base + d * t + p * (c + (w + pad) * uu) + Vector((0, 0, (h + pad * 0.7) * vv))
-            ring.append((pt.x, pt.y, pt.z))
-        return ring
-    # cuerpo de la empuñadura (secciones con palma y dedos)
-    rings = [superellipse(t, c, w, h) for (t, c, w, h) in GRIP_RINGS]
+    rings = [grip_ring(t, c, w, h, nth=14, exp=2.6) for (t, c, w, h) in GRIP_PANEL]
     add_loft(bm, rings)
-    # paneles de goma resaltados a ambos lados (relieve de 1,3 mm, borde biselado)
+    # tornillos de las cachas (2 por lado, 12 lados con hueco hex)
     for s in (-1, 1):
-        for (t0, t1, idx0, idx1) in [(0.014, 0.064, 3, 11)]:
-            sub = [GRIP_RINGS[i] for i in range(len(GRIP_RINGS)) if t0 - 1e-6 <= GRIP_RINGS[i][0] <= t1 + 1e-6]
-            # anillo elíptico desplazado hacia el lateral s, con 12 puntos
-            prings = []
-            for (t, c, w, h) in sub:
-                ring = []
-                for k in range(12):
-                    th = 2 * math.pi * k / 12
-                    u, v = math.cos(th), math.sin(th)
-                    uu = math.copysign(abs(u) ** (2.0 / 2.2), u)
-                    vv = math.copysign(abs(v) ** (2.0 / 2.2), v)
-                    pt = base + d * t + p * (c + (w * 0.66) * uu) + Vector((0, 0, s * (h * 0.98 * vv + 0.0011)))
-                    ring.append((pt.x, pt.y, pt.z))
-                prings.append(ring)
-            # panel extruido en Z: cara exterior + faldón hacia dentro
-            add_loft(bm, prings)
-
-    # tornillos de las cachas (2 por lado, 12 lados)
-    for s in (-1, 1):
-        for (t, c, w, h) in [(GRIP_RINGS[3]), (GRIP_RINGS[9])]:
-            pt = base + d * t + p * c
-            add_cyl(bm, (pt.x, pt.y, s * (h + 0.0002)), 0.0030, 0.0018, "Z", segments=12)
-    # guardamonte: tubo barrido con sección elíptica (8 lados) por una curva suave
-    ctrl = [(ax + 0.026, ay + 0.0045), (ax + 0.021, ay - 0.008), (ax + 0.0165, ay - 0.020), (ax + 0.023, ay - 0.0275),
-            (ax + 0.036, ay - 0.0300), (ax + 0.050, ay - 0.0280), (ax + 0.061, ay - 0.0205), (ax + 0.0665, ay - 0.009),
-            (ax + 0.0675, ay + 0.0030)]
-    path = []
-    for i in range(len(ctrl) - 1):
-        p0 = Vector(ctrl[max(0, i - 1)]); p1 = Vector(ctrl[i]); p2 = Vector(ctrl[i + 1]); p3 = Vector(ctrl[min(len(ctrl) - 1, i + 2)])
-        for k in range(2):
-            u = k / 2.0
-            q = 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3)
-            path.append(q)
-    path.append(Vector(ctrl[-1]))
-    # recortar el primer punto si queda por delante del anclaje
-    rings = []
-    for i, q in enumerate(path):
-        a = path[max(0, i - 1)]; b = path[min(len(path) - 1, i + 1)]
-        tg = (b - a).normalized()
-        nrm = Vector((-tg.y, tg.x))
-        # sección: 12 puntos, semialto en el plano 2,8 mm, semiancho Z 4,4 mm
-        rr = []
-        for k in range(12):
-            th = 2 * math.pi * k / 12
-            off = nrm * (0.0028 * math.cos(th))
-            rr.append((q.x + off.x, q.y + off.y, 0.0044 * math.sin(th)))
-        rings.append(rr)
-    add_loft(bm, rings)
-    # gatillo curvo (perfil XY, 5,6 mm de grosor, bisel 0,6 mm)
-    trig = [(ax + 0.048, ay + 0.0045), (ax + 0.052, ay + 0.0035), (ax + 0.050, ay - 0.0040), (ax + 0.045, ay - 0.0110),
-            (ax + 0.039, ay - 0.0165), (ax + 0.0355, ay - 0.0155), (ax + 0.039, ay - 0.0090), (ax + 0.043, ay - 0.0010),
-            (ax + 0.0445, ay + 0.0045)]
-    add_prism(bm, trig, -0.0028, 0.0028, bevel=0.0006)
+        for tq in (0.0665, 0.0835):
+            c, w, h = panel_at(tq)
+            pt = grip_world(tq, c)
+            add_screw(bm, pt.x, pt.y, s * h, s, R=0.0028, depth=0.0012, r=0.0014, z_base_in=0.0005, z_out=0.0007)
     return bm
 
 
 def build_inserto():
-    """Inserto rojo del lomo de la empuñadura (sigue la curva del lomo, resalte 1,3 mm)."""
+    """Inserto rojo del lomo de la empuñadura (sigue la curva del lomo, resalte 1,2 mm)."""
     bm = bmesh.new()
-    ax, ay = ANCHORS["cara_empunadura"][0], ANCHORS["cara_empunadura"][1]
-    d = Vector((-math.sin(GRIP_RAKE), -math.cos(GRIP_RAKE), 0.0))
-    p = Vector((math.cos(GRIP_RAKE), -math.sin(GRIP_RAKE), 0.0))
-    base = Vector((ax, ay, 0.0))
-    ts = [0.0070, 0.0130, 0.0195, 0.0255, 0.0315, 0.0390, 0.0470, 0.0550, 0.0620, 0.0670]
-    def interp(tq):
-        for a, b in zip(GRIP_RINGS, GRIP_RINGS[1:]):
-            if a[0] <= tq <= b[0]:
-                u = (tq - a[0]) / (b[0] - a[0])
-                return tuple(a[i] + (b[i] - a[i]) * u for i in (1, 2, 3))
-        return GRIP_RINGS[-1][1:]
+    ts = [0.0630, 0.0670, 0.0710, 0.0750, 0.0790, 0.0830, 0.0865]
     rings = []
     for t in ts:
-        c, w, h = interp(t)
-        pb = c - w  # borde del lomo
-        # sección rectangular de 4 puntos: exterior -1,4 mm (más allá del lomo), interior +2,2 mm
-        o1 = base + d * t + p * (pb - 0.0014) + Vector((0, 0, -0.0072))
-        o2 = base + d * t + p * (pb - 0.0014) + Vector((0, 0, 0.0072))
-        i1 = base + d * t + p * (pb + 0.0020) + Vector((0, 0, 0.0072))
-        i2 = base + d * t + p * (pb + 0.0020) + Vector((0, 0, -0.0072))
+        c, w, h = panel_at(t)
+        pb = c - w
+        o1 = grip_world(t, pb - 0.0012, 0.0058)
+        o2 = grip_world(t, pb - 0.0012, -0.0058)
+        i1 = grip_world(t, pb + 0.0026, -0.0058)
+        i2 = grip_world(t, pb + 0.0026, 0.0058)
         rings.append([tuple(o1), tuple(o2), tuple(i1), tuple(i2)])
     add_loft(bm, rings)
     return bm
 
 
 def build_mira():
-    """Alza trasera: base, dos orejetas inclinadas con hueco de puntería y tornillos de deriva."""
+    """Alza trasera: base biselada, dos orejetas con hueco de puntería y tornillos de deriva de 12 lados."""
     bm = bmesh.new()
-    def G(x, y, z=0.0):
-        return (x, y, z)
-    add_box(bm, G(-0.078, 0.1385 + 0.0016), (0.017, 0.0032, 0.0136), bevel=0.0007)
-    ear = [(-0.0865, 0.1406), (-0.0715, 0.1406), (-0.0715, 0.1460), (-0.0745, 0.1470), (-0.083, 0.1470), (-0.0865, 0.1458)]
+    add_chamfer_prism(bm, [(-0.0880, 0.1294), (-0.0700, 0.1294), (-0.0700, 0.1328), (-0.0880, 0.1328)], -0.0068, 0.0068, bevel=0.0009)
+    ear = [(-0.0890, 0.1322), (-0.0690, 0.1322), (-0.0690, 0.1350), (-0.0710, 0.1404), (-0.0820, 0.1410), (-0.0880, 0.1396)]
     for s in (-1, 1):
-        z0, z1 = (0.0026, 0.0068) if s > 0 else (-0.0068, -0.0026)
-        add_prism(bm, ear, z0, z1, bevel=0.0005)
-        # tornillo de deriva (12 lados, eje Z)
-        add_cyl(bm, G(-0.0805, 0.1420, s * 0.0068), 0.0019, 0.0016, "Z", segments=12)
+        z0, z1 = (0.0028, 0.0068) if s > 0 else (-0.0068, -0.0028)
+        add_chamfer_prism(bm, ear, z0, z1, bevel=0.0006)
+        # tornillo de deriva (12 lados)
+        add_cyl(bm, (-0.0790, 0.1366, s * 0.0068), 0.0019, 0.0016, "Z", segments=12)
     return bm
 
 
@@ -437,6 +478,7 @@ def main():
         e.empty_display_size = 0.01
         bpy.context.collection.objects.link(e)
         empties.append(e)
+
     def export(path, sel):
         bpy.ops.object.select_all(action="DESELECT")
         for o in sel:
@@ -453,10 +495,12 @@ def main():
         export(os.path.join(OUT, "piezas", name + ".glb"), [ob])
         ob.location = saved
     r4 = lambda v: round(float(v), 4)
-    def r4a(v): return [r4(x) for x in v]
+
+    def r4a(v):
+        return [r4(x) for x in v]
     manifest = {
         "nombre": "RB-454", "tipo_juego": "revolver", "chasis": "revolver", "era_sugerida": "moderna",
-        "base_real": "Taurus Raging Bull (.44 Magnum de Ghosts)",
+        "base_real": "Taurus Raging Bull / Judge-44 (.44 Magnum de Ghosts)",
         "largo_m": round(max(stats[n]["max"][0] + ORIGIN[n][0] for n in PIECES) - min(stats[n]["min"][0] + ORIGIN[n][0] for n in PIECES), 4),
         "alto_m": round(max(stats[n]["max"][1] + ORIGIN[n][1] for n in PIECES) - min(stats[n]["min"][1] + ORIGIN[n][1] for n in PIECES), 4),
         "orientacion": "+X = boca, +Y = arriba, Z = grosor", "unidades": "metros",
@@ -465,7 +509,7 @@ def main():
         "anclas": {k: r4a(v) for k, v in ANCHORS.items()},
         "triangulos_total": sum(stats[n]["tris"] for n in PIECES),
         "piezas_ausentes": ["culata"], "mira_integrada": "alza",
-        "boca_diametro_m": round((stats["guardamanos_canon"]["max"][1] + ORIGIN["guardamanos_canon"][1]) * 0 + 2 * 0.0108, 4),
+        "boca_diametro_m": 0.0204,
         "accion": "revolver_doble",
     }
     origen_local = {"cuerpo": "origen del arma", "tambor": "eje_tambor", "guardamanos_canon": "cara_guardamanos",
@@ -476,9 +520,9 @@ def main():
                  "bbox_local_min": r4a(st["min"]), "bbox_local_max": r4a(st["max"]),
                  "material": "mat_" + name, "color": COLORS[name]}
         if name == "guardamanos_canon":
-            entry["seccion_union_m"] = {"alto": round(2 * 0.0122, 4), "ancho": round(2 * 0.0122, 4)}
+            entry["seccion_union_m"] = {"alto": 0.0268, "ancho": 0.0268}
         if name == "empunadura":
-            entry["seccion_union_m"] = {"largo": 0.0, "ancho": 0.022}
+            entry["seccion_union_m"] = {"largo": 0.0, "ancho": 0.0232}
         if name == "mira":
             entry["tipo_mira"] = "alza"; entry["aumento"] = 1
             entry["seccion_union_m"] = {"largo": round(st["max"][0] - st["min"][0], 4), "ancho": round(st["max"][2] - st["min"][2], 4)}
@@ -488,6 +532,9 @@ def main():
         f.write("\n")
     print("RB454_BUILD_OK", json.dumps({n: stats[n]["tris"] for n in PIECES}), "total", manifest["triangulos_total"],
           "largo", manifest["largo_m"], "alto", manifest["alto_m"])
+    for n in PIECES:
+        print("  PIECE", n, "min", [round(v + ORIGIN[n][i], 4) for i, v in enumerate(stats[n]["min"])],
+              "max", [round(v + ORIGIN[n][i], 4) for i, v in enumerate(stats[n]["max"])])
 
 
 main()
