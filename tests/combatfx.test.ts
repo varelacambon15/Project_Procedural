@@ -49,10 +49,16 @@ describe("CombatFx: pools acotados, reutilización y limpieza", () => {
     expect(scene.children.length).toBeGreaterThan(0);
     expect(scene.children.length).toBeLessThanOrEqual(maxSlots);
     expect(fx.stats().active).toBeLessThanOrEqual(maxSlots);
-    // Ya saturado: 200 fotogramas más sin vaciar no añaden ni una malla a la escena (se reutilizan las ranuras).
-    const before = scene.children.length;
+    // (las brasas viven entre 0,35 y 0,75 s al azar, así que su máximo concurrente puede subir de 60 en 60: el tope
+    //  de la escena es `maxSlots`; la reutilización sin crecimiento se comprueba con una ráfaga que llena los pools)
     for (let f = 0; f < 200; f++) frame(fx, 0.05);
-    expect(scene.children.length).toBe(before);
+    expect(scene.children.length).toBeLessThanOrEqual(maxSlots);
+    const burst = () => { for (let k = 0; k < 120; k++) { fx.impact(V(0, 0, -1), N, "metal", { count: 7, decal: true }); fx.muzzleFlash(V(0, 0, -0.5)); fx.casing(V(0, 0, -0.5), V(1, 2, 0)); fx.tracer(V(0, 1, -0.5), V(0, 1, -5)); fx.beam(V(0, 1, -0.5), V(0, 1, -5)); fx.charge(V(0, 1, -0.5)); fx.smoke(V(0, 0.1, -2)); fx.blast(V(0, 0.1, -2)); } };
+    burst();
+    const full = scene.children.length;
+    burst(); // ya saturado: no añade ni una malla a la escena (se reutilizan las ranuras)
+    expect(scene.children.length).toBe(full);
+    fx.update(20); // se vacían todas las ranuras para poder reutilizarlas abajo
     fx.dispose();
   });
 
@@ -86,6 +92,52 @@ describe("CombatFx: pools acotados, reutilización y limpieza", () => {
     expect(fx.stats().active).toBe(0);
     for (let k = 0; k < 400; k++) fx.impact(V(0, 0, -1), N, "concrete", { count: 7, decal: true });
     expect(scene.children.length).toBeLessThanOrEqual(totalCaps(fxCaps("low")));
+    fx.update(20);
+    expect(fx.stats().active).toBe(0);
+    fx.dispose();
+    expect(scene.children.length).toBe(0);
+  });
+
+  it("fuego, explosión, carga y haz respetan sus topes y se reciclan sin crear mallas", () => {
+    const scene = new THREE.Scene();
+    const fx = new CombatFx(scene, "medium");
+    for (let k = 0; k < 120; k++) {
+      fx.fire(V(0, 0, -2), V(0, 1, 0), 5);
+      fx.blast(V(1, 0, -2), 0xffb060, 0.8);
+      fx.charge(V(0, 0.5, -0.5), 0x36e0ff, 0.14);
+      fx.beam(V(0, 1, -0.5), V(5, 1, -5), 0x9fe8ff, 0.12);
+      fx.muzzleFlash(V(0, 0, -0.5), "shotgun", 0.06);
+    }
+    const caps = fx.caps;
+    // Nunca más ranuras que el tope de su pool: fuego comparte llama y brasa; el resto tiene pool propio.
+    const maxSlots = caps.flame + caps.ember + caps.charge + caps.beam + caps.muzzle;
+    expect(scene.children.length).toBeLessThanOrEqual(maxSlots);
+    expect(fx.stats().active).toBeLessThanOrEqual(maxSlots);
+    const slots = scene.children.length;
+    for (let k = 0; k < 50; k++) { fx.blast(V(0, 0, -2)); fx.charge(V(0, 1, -0.5)); fx.beam(V(0, 1, -0.5), V(1, 1, -1)); }
+    expect(scene.children.length).toBe(slots); // saturado: reutiliza ranuras
+    fx.update(20);
+    expect(fx.stats().active).toBe(0);
+    fx.dispose();
+    expect(scene.children.length).toBe(0);
+  });
+
+  it("reset retira los efectos en curso sin desmontar las ranuras (haces del equipamiento)", () => {
+    const scene = new THREE.Scene();
+    const fx = new CombatFx(scene, "low");
+    fx.beam(V(0, 1, -0.5), V(0, 1, -5), 0x9fe8ff, 0.12);
+    fx.fire(V(0, 0.1, -2), V(0, 1, 0), 4);
+    fx.muzzleFlash(V(0, 0, -0.5), "electric");
+    const slots = scene.children.length;
+    expect(slots).toBeGreaterThan(0);
+    expect(fx.stats().active).toBeGreaterThan(0);
+    fx.reset();
+    expect(fx.stats().active).toBe(0);
+    expect(scene.children.length).toBe(slots); // mismas ranuras, listas para reutilizar
+    for (const o of scene.children) expect(o.visible).toBe(false);
+    fx.beam(V(0, 1, -0.5), V(2, 1, -2), 0x9fe8ff);
+    expect(fx.stats().active).toBe(1);
+    expect(scene.children.length).toBe(slots);
     fx.update(20);
     expect(fx.stats().active).toBe(0);
     fx.dispose();

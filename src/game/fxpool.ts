@@ -106,3 +106,28 @@ export function impactColor(material: ImpactMaterial, rnd: () => number = Math.r
   const p = IMPACT_COLORS[material];
   return p[Math.min(p.length - 1, Math.floor(rnd() * p.length))];
 }
+
+/** Tipo de fogonazo de boca (mismos materiales que `combatfx.ts`). */
+export type FlashKind = "normal" | "suppressed" | "shotgun" | "fire" | "electric";
+
+/** Elige el fogonazo según el arma: silenciada, escopeta, elemento (eléctrico/fuego) o normal. */
+export function flashKindFor(o: { quiet?: boolean; type?: string | null; element?: string | null }): FlashKind {
+  if (o.quiet) return "suppressed";
+  if (o.type === "shotgun") return "shotgun";
+  if (o.element === "electrico") return "electric";
+  if (o.element === "fuego") return "fire";
+  return "normal";
+}
+
+/** Puerta de fogonazos: como mucho `max` por ventana (1 s por defecto) para no estrobar con armas automáticas. */
+export class FlashLimiter {
+  private times: number[] = [];
+  constructor(private max = 3, private windowMs = 1000) {}
+  /** true y anota el instante si cabe en la ventana; false si ya se alcanzó el tope. */
+  allow(now: number): boolean {
+    while (this.times.length && now - this.times[0] >= this.windowMs) this.times.shift();
+    if (this.times.length >= this.max) return false;
+    this.times.push(now);
+    return true;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pool, fxCaps, FX_CAPS_MEDIUM, TRACER_EVERY, TRACER_NEUTRAL, tracerColor, impactMaterial, impactColor, type FxResource } from "../src/game/fxpool";
+import { Pool, fxCaps, FX_CAPS_MEDIUM, TRACER_EVERY, TRACER_NEUTRAL, tracerColor, impactMaterial, impactColor, flashKindFor, FlashLimiter, type FxResource } from "../src/game/fxpool";
 
 describe("pools de efectos: topes y reciclaje", () => {
   it("nunca superan el tope: acquire devuelve null al llenarse", () => {
@@ -123,5 +123,34 @@ describe("color de las trazadoras", () => {
     expect(tracerColor({ sig: "suncore" })).not.toBe(TRACER_NEUTRAL);
     // un elemento no pisa el color legendario
     expect(tracerColor({ element: "fuego", sig: "verdict", sigColor: "#ffd060" })).toBe("#ffd060");
+  });
+});
+
+describe("fogonazos: tipo y tope por segundo", () => {
+  it("elige el tipo según el arma (silenciada manda; escopeta, elemento o normal)", () => {
+    expect(flashKindFor({})).toBe("normal");
+    expect(flashKindFor({ quiet: true, type: "shotgun", element: "fuego" })).toBe("suppressed");
+    expect(flashKindFor({ type: "shotgun" })).toBe("shotgun");
+    expect(flashKindFor({ element: "electrico" })).toBe("electric");
+    expect(flashKindFor({ element: "fuego" })).toBe("fire");
+    expect(flashKindFor({ element: "explosive" })).toBe("normal");
+  });
+
+  it("la puerta deja pasar como mucho 3 fogonazos en cualquier ventana de 1 s", () => {
+    const gate = new FlashLimiter();
+    expect(gate.allow(0)).toBe(true);
+    expect(gate.allow(100)).toBe(true);
+    expect(gate.allow(200)).toBe(true);
+    expect(gate.allow(300)).toBe(false); // cuarto en el mismo segundo: fuera
+    expect(gate.allow(999)).toBe(false);
+    expect(gate.allow(1000)).toBe(true); // el de t=0 ya salió de la ventana
+    expect(gate.allow(1050)).toBe(false); // siguen 100, 200 y 1000 dentro
+    expect(gate.allow(1101)).toBe(true); // el de t=100 sale
+    expect(gate.allow(1150)).toBe(false);
+    // Barrido de 10 s con disparo rápido: nunca más de 3 en 1 s
+    const fast = new FlashLimiter(); const ok: number[] = [];
+    for (let now = 0; now < 10000; now += 60) if (fast.allow(now)) ok.push(now);
+    expect(ok.length).toBeGreaterThan(0);
+    for (let i = 0; i < ok.length; i++) expect(ok.filter((t) => t >= ok[i] && t < ok[i] + 1000).length).toBeLessThanOrEqual(3);
   });
 });
