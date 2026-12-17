@@ -50,6 +50,12 @@ const PART_OUT = new Set<string>([
 const BASE_OUT = new Set<string>(["x-k-whisper-6" /* (04/12, bloque 7: su cañón, fino y largo, va en el cajón y solo lo tapa su propia corredera; con cualquier otra asomaba como una varilla) */, "x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
 export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${role}`);
 /**
+ * Bases cuya empuñadura va integrada en la culata/cajón (no hay pieza `empuñadura` separable): quedan siempre como
+ * «sin cambio de empuñadura» aunque su manifiesto no traiga `noGrip`.
+ */
+export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
+export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
+/**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
  * El guardamanos es la junta más sensible: una sección demasiado pequeña obligaba a estirar la pieza y el conjunto
  * quedaba como un bloque desproporcionado (w-xm8 sobre w-scarh, auditoría 22a). La culata admite algo más y la empuñadura,
@@ -71,8 +77,8 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   if (joint === "rear" && (recv.noStock || donor.noStock)) return recv.id === donor.id;
   // Culata con empuñadura incorporada solo en cajones sin empuñadura propia, y al revés; la de bullpup (con el cargador
   // dentro) solo entre bullpups
-  if (joint === "rear" && (!!recv.noGrip !== !!donor.noGrip || (recv.type === "bullpup") !== (donor.type === "bullpup"))) return false;
-  if (joint === "grip" && (recv.noGrip || donor.noGrip)) return recv.id === donor.id;
+  if (joint === "rear" && (sinCambioEmpunadura(recv) !== sinCambioEmpunadura(donor) || (recv.type === "bullpup") !== (donor.type === "bullpup"))) return false;
+  if (joint === "grip" && (sinCambioEmpunadura(recv) || sinCambioEmpunadura(donor))) return recv.id === donor.id;
   // (corredera sobre armazón: la sección se adapta a la junta y admite más diferencia que un guardamanos)
   if (hg(recv) && joint === "front") return within(jointScale(recv, donor, joint), 0.7, recv.type === "revolver" ? 1.25 : 1.42);
   return within(jointScale(recv, donor, joint), lo, hi);
@@ -533,7 +539,7 @@ export class WeaponGenerator {
         layout = "modular-long";
         parts.push({ role: "receiver", from: base.id });
         if (!base.noStock) parts.push({ role: "stock", from: chosen.stock.id });
-        if (!base.noGrip) parts.push({ role: "grip", from: chosen.grip.id });
+        if (!sinCambioEmpunadura(base)) parts.push({ role: "grip", from: chosen.grip.id });
         parts.push({ role: "front", from: chosen.front.id });
       } else { parts.push({ role: "body", from: base.id }); tweaks = { ...NO_TWEAKS, body: 0.97 + r() * 0.06 }; }
       if (base.sockets.magazine) {
@@ -1030,7 +1036,7 @@ export class WeaponGenerator {
       ops.push({ id: "grip", run: () => { tw.grip = away(0.9, 1.14, 0.06); tw.gripAngle = (r() < 0.5 ? -1 : 1) * (0.05 + r() * 0.06); } });
       // Sin culata solo en armas cortas (subfusiles y escopetas de menos de ~75 cm): en una larga se ve raro
       const len = base ? base.bounds.max[0] - base.bounds.min[0] : 1;
-      if ((type === "smg" || type === "shotgun") && len < 0.75) if (rare.nostock && !base?.noStock && !base?.noGrip) ops.push({ id: "nostock", run: () => (tw.nostock = true) });
+      if ((type === "smg" || type === "shotgun") && len < 0.75) if (rare.nostock && !base?.noStock && !(base && sinCambioEmpunadura(base))) ops.push({ id: "nostock", run: () => (tw.nostock = true) });
       const J = base?.joints;
       const thick = base ? (base.bounds.max[2] - base.bounds.min[2]) * 0.7 : 0.03;
       if (J) {
@@ -1039,7 +1045,7 @@ export class WeaponGenerator {
         const st = this.byId.get(parts.find((p) => p.role === "stock")?.from ?? "")?.partBounds?.stock;
         // (no en el kit del usuario: sus culatas reales plegadas quedaban como una placa colgando delante)
         if (type === "smg" && st && st.max[1] - st.min[1] < 0.07 && base?.pack !== "kit39") ops.push({ id: "fold", run: () => (tw.fold = true) });
-        if (!base?.noStock && !base?.noGrip) ops.push({ id: "pstock", run: () => (tw.pstock = procStock(r, type, [J.rear.pos[0], J.rear.pos[1]], J.rear.size?.[0] ?? 0.05, thick)) });
+        if (!base?.noStock && !(base && sinCambioEmpunadura(base))) ops.push({ id: "pstock", run: () => (tw.pstock = procStock(r, type, [J.rear.pos[0], J.rear.pos[1]], J.rear.size?.[0] ?? 0.05, thick)) });
         ops.push({ id: "pfront", run: () => (tw.pfront = procFront(r, type, [J.front.pos[0], J.front.pos[1]], J.front.size?.[0] ?? 0.05, thick)) });
       }
     } else if (layout === "body") {
