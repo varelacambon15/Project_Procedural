@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { GADGET_MODEL_ALIAS, GADGET_MODEL_MISSING, GADGET_MODEL_SIZE, deployScale, deployTime, fitScale, gadgetModelUrl, loadGadgetModel, preloadGadgetModel } from "../src/game/gadgetmodel";
-import { GADGET_KINDS_MODEL } from "../src/game/gadgetfx";
-import { GADGET_KINDS, type GadgetKind } from "../src/game/gadgets";
+import { GadgetFx, GADGET_KINDS_MODEL, type GadgetHooks } from "../src/game/gadgetfx";
+import { GADGET_KINDS, makeGadget, type GadgetKind } from "../src/game/gadgets";
 
 // El GLTFLoader carga con `new Request(...)` y `fetch`: en Node se sirven los assets desde el disco y las rutas
 // relativas se resuelven contra un origen local ficticio (mismo patrón que tests/sentry_model.test.ts).
@@ -204,5 +204,69 @@ describe("modelos GLB del equipamiento", () => {
     expect(fitScale(new THREE.Vector3(0.5, 2, 1), 4)).toBeCloseTo(2);
     expect(fitScale(new THREE.Vector3(0, 0, 0), 2)).toBe(1);
     for (const kind of KINDS) { expect(finite(GADGET_MODEL_SIZE[kind])).toBe(true); expect(GADGET_MODEL_SIZE[kind]).toBeGreaterThan(0); }
+  });
+
+  it("los pivotes nuevos se animan mientras el equipo está activo y el objeto se retira al acabar", async () => {
+    // Escena mínima con el GLB ya cargado en caché (sin render): se inspeccionan los nodos `mov_*` tras `update`.
+    const setup = (kind: GadgetKind) => {
+      const scene = new THREE.Scene(), feet = new THREE.Vector3(0, 0, 0);
+      const hooks: GadgetHooks = {
+        enemies: () => [], onHit: () => undefined, colliders: [], shootables: [],
+        view: () => ({ eye: new THREE.Vector3(0, 1.5, 2), dir: new THREE.Vector3(0, 0, -1) }),
+        feet: () => feet, lunge: () => undefined, launch: () => undefined, refill: () => undefined,
+        boost: () => undefined, slowTime: () => undefined, moveDir: () => null, teleport: () => undefined,
+        sound: () => undefined, heal: () => undefined,
+      };
+      return { scene, fx: new GadgetFx(scene, hooks), g: makeGadget(1, kind, "comun") };
+    };
+
+    // Dron: rotores en contragiro sobre su eje Y local (misma convención que los rotores enemigos).
+    const d = setup("drone"); await loadGadgetModel("drone");
+    expect(d.fx.use(d.g)).toBe(true);
+    const drone = d.scene.children[0], rl = drone.getObjectByName("mov_rotor_l"), rr = drone.getObjectByName("mov_rotor_r");
+    expect(rl && rr).toBeTruthy();
+    d.fx.update(0.1);
+    expect(rl!.rotation.y).toBeCloseTo(3.2, 4);
+    expect(rr!.rotation.y).toBeCloseTo(-3.2, 4);
+    d.fx.update(20);
+    expect(d.scene.children).toHaveLength(0);
+
+    // Dampener: el anillo inclinado precesa sobre Y y la raíz sigue su giro de siempre.
+    const a = setup("dampener"); await loadGadgetModel("dampener");
+    expect(a.fx.use(a.g)).toBe(true);
+    const damp = a.scene.children[0], ring = damp.getObjectByName("mov_anillo");
+    expect(ring).toBeTruthy();
+    a.fx.update(0.1);
+    expect(ring!.rotation.y).toBeCloseTo(0.22, 4);
+    expect(damp.rotation.y).toBeCloseTo(0.04, 4);
+    a.fx.update(20);
+    expect(a.scene.children).toHaveLength(0);
+
+    // Healgen: el núcleo gira y late entre 0,93 y 1,07 de escala (sin luces nuevas).
+    const h = setup("healgen"); await loadGadgetModel("healgen");
+    expect(h.fx.use(h.g)).toBe(true);
+    const heal = h.scene.children[0], nuc = heal.getObjectByName("mov_nucleo");
+    expect(nuc).toBeTruthy();
+    h.fx.update(0.1);
+    expect(nuc!.rotation.y).toBeCloseTo(0.18, 4);
+    const s1 = nuc!.scale.x;
+    h.fx.update(0.1);
+    expect(nuc!.rotation.y).toBeCloseTo(0.36, 4);
+    const s2 = nuc!.scale.x;
+    expect(s1).toBeGreaterThan(0.93); expect(s1).toBeLessThan(1.07);
+    expect(s2).toBeGreaterThan(0.93); expect(s2).toBeLessThan(1.07);
+    expect(Math.abs(s2 - s1)).toBeGreaterThan(0.01);
+    h.fx.update(20);
+    expect(h.scene.children).toHaveLength(0);
+
+    // Suppress: el tambor de cañones gira sobre su eje X local (hereda el yaw de mov_torreta).
+    const s = setup("suppress"); await loadGadgetModel("suppress");
+    expect(s.fx.use(s.g)).toBe(true);
+    const sup = s.scene.children[0], can = sup.getObjectByName("mov_canones"), tor = sup.getObjectByName("mov_torreta");
+    expect(can && tor).toBeTruthy();
+    s.fx.update(0.1);
+    expect(can!.rotation.x).toBeCloseTo(0.6, 4);
+    s.fx.update(20);
+    expect(s.scene.children).toHaveLength(0);
   });
 });
