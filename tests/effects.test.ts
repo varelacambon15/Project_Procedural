@@ -289,3 +289,76 @@ describe("tanda 4 de efectos (17/12)", () => {
     }
   });
 });
+
+describe("tanda 5 de efectos (17/12)", () => {
+  const R = (...ids: string[]) => new EffectRunner<string, number>({ effects: ids.map((id) => ({ id, tier: effectDef(id)!.tier, family: effectDef(id)!.family, icon: "", color: "" })) } as unknown as WeaponSpec);
+  const shot = (r: EffectRunner<string, number>, o: Partial<Parameters<EffectRunner<string, number>["shot"]>[0]> = {}) => r.shot({ fullMag: false, ammoFrac: 0.6, aiming: false, nearCount: 0, pellets: 1, ...o });
+  const tick = (r: EffectRunner<string, number>, dt: number, firing = false) => r.tick(dt, { aiming: false, firing, sprinting: false });
+  const k = { target: "a", point: 0, baseDmg: 40, mag: 30 };
+  it("cierre rápido: el primer disparo tras recargar sale un 20 % más rápido y solo ese", () => {
+    const q = R("quickclose");
+    expect(q.rateMult()).toBe(1);
+    expect(q.reloadEnd()).toEqual([]);
+    expect(q.rateMult()).toBeCloseTo(1.2);
+    shot(q);
+    expect(q.rateMult()).toBe(1);
+    expect(R("tactical").rateMult()).toBe(1);
+  });
+  it("gatillo templado: −10 % de retroceso", () => {
+    expect(shot(R("tempered")).recoil).toBeCloseTo(0.9);
+    expect(shot(R("highcal")).recoil).toBeCloseTo(1.15);
+  });
+  it("puntería creciente: la dispersión baja con disparos seguidos, topa y se enfría al soltar", () => {
+    const g = R("growingaim");
+    expect(shot(g, { sinceShot: 5 }).spread).toBe(1);
+    expect(shot(g, { sinceShot: 0.1 }).spread).toBeCloseTo(0.92);
+    expect(shot(g, { sinceShot: 0.1 }).spread).toBeCloseTo(0.84);
+    for (let i = 0; i < 10; i++) shot(g, { sinceShot: 0.1 });
+    expect(shot(g, { sinceShot: 0.1 }).spread).toBeCloseTo(0.6);
+    expect(shot(g, { sinceShot: 1 }).spread).toBe(1); // (pausa larga: se pierde la racha)
+    shot(g, { sinceShot: 0.1 });
+    for (let i = 0; i < 10; i++) shot(g, { sinceShot: 0.1 });
+    tick(g, 1, false); // (soltar el gatillo enfría la racha)
+    expect(shot(g, { sinceShot: 0.1 }).spread).toBeCloseTo(0.92);
+  });
+  it("mano derecha: +12 % solo en el hueco principal y con otra arma equipada", () => {
+    const rh = R("righthand");
+    expect(shot(rh).dmg).toBe(1);
+    rh.equip(false, true);
+    expect(shot(rh).dmg).toBeCloseTo(1.12);
+    const off = R("righthand");
+    off.equip(false, false);
+    expect(shot(off).dmg).toBe(1);
+  });
+  it("carga por cabeza y aéreo: súper al matar; aéreo además da +10 % de daño 2 s", () => {
+    const hc = R("headcharge");
+    expect(hc.kill(k).some((a) => a.type === "super")).toBe(false);
+    expect(hc.kill({ ...k, head: true })).toContainEqual({ type: "super", n: 0.04 });
+    const ae = R("aerial");
+    expect(ae.kill(k).some((a) => a.type === "super")).toBe(false);
+    expect(shot(ae).dmg).toBe(1);
+    expect(ae.kill({ ...k, airborne: true })).toContainEqual({ type: "super", n: 0.04 });
+    expect(shot(ae).dmg).toBeCloseTo(1.1);
+    tick(ae, 2.1);
+    expect(shot(ae).dmg).toBe(1);
+  });
+  it("eco de recarga: tras una baja, la siguiente recarga devuelve 1 bala extra y se consume", () => {
+    const re = R("reloadecho");
+    expect(re.reloadEnd()).toEqual([]);
+    re.kill(k);
+    expect(re.reloadEnd()).toContainEqual({ type: "ammo", n: 1 });
+    expect(re.reloadEnd()).toEqual([]);
+    re.kill(k);
+    re.reloadEnd();
+    expect(re.reloadEnd()).toEqual([]);
+  });
+  it("textos en inglés y español para los siete efectos", () => {
+    for (const id of ["quickclose", "tempered", "growingaim", "righthand", "headcharge", "aerial", "reloadecho"]) {
+      expect(effectDef(id)!.tier).toBe("A");
+      for (const lang of ["en", "es"] as const) {
+        expect(hasKey(lang, `fx.${id}`)).toBe(true);
+        expect(hasKey(lang, `fx.${id}.d`)).toBe(true);
+      }
+    }
+  });
+});
