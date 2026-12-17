@@ -169,6 +169,8 @@ export class Thumbnails {
  */
 /** Firma de una spec (su JSON): si no cambia, el modelo no se reensambla (encargo 30i). */
 export const specSignature = (s: WeaponSpec) => JSON.stringify(s);
+/** ¿El sistema pide reducir el movimiento? (con ello el giro automático del visor arranca apagado) */
+export const prefersReducedMotion = () => typeof globalThis.matchMedia === "function" && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Punto proyectado de una montura del arma, en píxeles relativos al visor. */
 export interface SlotPoint { x: number; y: number }
 /** Última proyección de las monturas de las 4 ranuras de accesorio (solo las que el arma tiene). */
@@ -182,7 +184,7 @@ export class ModelView {
   /** Firma del último modelo ensamblado: repetir la misma spec (ordenar, filtrar, cambiar el foco) no reensambla. */
   private lastSig: string | null = null;
   yaw = -0.2; pitch = 0.18; private spinT = 0; zoom = 1; private dist = 1; private dragging = false; private last = [0, 0];
-  autoSpin = true;
+  autoSpin = !prefersReducedMotion();
   /** Portada: balanceo suave en vez de giro amplio, y en las legendarias brillo naranja de borde y chispas eléctricas. */
   showcase = false;
   private legRim: THREE.DirectionalLight | null = null; private sparks: THREE.Points | null = null; private sparkT = 0; private box = new THREE.Box3();
