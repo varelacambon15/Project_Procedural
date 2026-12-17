@@ -37,6 +37,7 @@ import { MODULES } from "../weapons/modules";
 import { ACCESSORIES } from "../weapons/accessories";
 import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_GAP, START_CREDITS, coreWave, killReward, sellValue, waveReward } from "./defense";
 import { StreakTracker } from "./streaks";
+import { ImpulseTracker } from "./impulse";
 import { WaveObjective } from "./waveobjectives";
 import { DefenseFx, type Pad } from "./defensefx";
 import { rng as seedRng, roomEnemies, type RoomStyle } from "./raidgen";
@@ -442,6 +443,7 @@ async function boot() {
     shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano)
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
+      if (!d.respawn) dmg *= impulse.damageMult;
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec?.type === "bullpup" ? "rifle" : gun.spec?.type ?? null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
       if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
@@ -1509,13 +1511,14 @@ async function boot() {
   const php = new PlayerHealth();
   /** Rachas de bajas (punto 36): las cuentan todas las armas al morir un enemigo. */
   const streak = new StreakTracker();
+  const impulse = new ImpulseTracker();
   /** Objetivo secundario de la oleada en curso (solo Supervivencia). */
   const waveObj = new WaveObjective();
   /** Baja para la racha: paga los umbrales y avisa. Se llama desde el onKill común (armas, granadas y súperes). */
   function streakKill(d: Dummy) {
     if (d.respawn || dailyRun.active) return;
     const mode = dmode.active ? "defense" : raid.active ? "raid" : "survival";
-    const tier = streak.kill(gameTime, mode);
+    const tier = streak.kill(gameTime, mode); impulse.kill(gameTime);
     if (!tier) return;
     earn(tier.credits);
     toast(t("streak.reached", { n: tier.n, c: tier.credits }));
@@ -1606,7 +1609,7 @@ async function boot() {
       for (const d of dummies) if (d.alive && d.group.visible && d.center.distanceTo(player.pos) < ARMOR_FX.pingRange) avis.mark(d, 2.5);
     }
     player.speedMult = speedBase * afx.speedMult();
-    gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = 1 / afx.reloadMult(player.sprinting);
+    gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting);
     if (afx.superFull(meter.charge >= 1)) {
       const at = player.pos.clone().setY(player.pos.y + 1);
       gun.explode(at, 0, "electrico", undefined, 0xff8a3a, true, ARMOR_FX.reactorRadius);
@@ -1637,14 +1640,14 @@ async function boot() {
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
-    if (dmg > 0) { lastFightT = performance.now() / 1000; gun.playerHurt(); } // (efecto «Reflejos»)
+    if (dmg > 0) { lastFightT = performance.now() / 1000; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
       raid.campaign?.diedNow();
-      windUsed = false; streak.reset();
+      windUsed = false; streak.reset(); impulse.reset();
       waves.playerDown(); mobs.playerDown(); // (aviso «kill» por radio, 02/12)
       // Regla general (decisión del usuario, 29/11): morir cuesta créditos en TODOS los modos, ProcNet incluido
       // (allí se suma a la pérdida de datos sin cobrar de DEATH_LOSS, que es botín de la partida, no saldo).
@@ -1908,14 +1911,14 @@ async function boot() {
       // La arena se monta ahora, con la pantalla visible, en vez de aparecer en el primer fotograma jugable.
       if (daily) { dailyRun.active = true; dailyRun.kills = 0; waves.forceMod = daily.mod; dailyLoanStart(daily); }
       php.reset(); arena.set(generateArena(daily ? daily.arena : (Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start();
-      streak.reset(); waveObj.begin(0, gameTime);
+      streak.reset(); impulse.reset(); waveObj.begin(0, gameTime);
       toast(daily ? t("ch.go", { m: t(`wm.${daily.mod}`), w: t(`type.${daily.weapon}`) }) : t("ui.wavesGo"));
       if (survOpt.roulette && !daily) rouletteStart();
     });
   }
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) inv.records.survival = n; // récord: mejor oleada alcanzada
-    waves.stop(); sfx.reset(); php.reset(); streak.reset(); waveObj.begin(0, gameTime); toHall();
+    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall();
     toast(t("sv.end", { n }));
     if (dailyRun.active) {
       dailyRun.active = false; waves.forceMod = null; dailyLoanEnd();
@@ -2211,7 +2214,7 @@ async function boot() {
         const strip = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.02), gl); strip.position.set(0, 0.95, 0.24); waveTerm.add(strip); }
       scene.add(waveTerm);
       php.reset(); waves.stop(); toast(t("df.go", { s: BUILD_TIME }));
-      streak.reset();
+      streak.reset(); impulse.reset();
     });
   }
   function defenseTick(dt: number, f: { interact: boolean; holdUse?: boolean; reload: boolean }) {
@@ -2259,7 +2262,7 @@ async function boot() {
     if (tg.closest("[data-dfsell]") && pad.placed) { dmode.credits += sellValue(pad.placed.b, pad.placed.level); defense.sell(pad); closeBuildMenu(); }
   });
   function defenseEnd() {
-    if (!dmode.active) return; dmode.active = false; mobs.core = null; streak.reset();
+    if (!dmode.active) return; dmode.active = false; mobs.core = null; streak.reset(); impulse.reset();
     if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord: mejores oleadas superadas
     const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr, ""); // (modo explícito: la recompensa de Defensa nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
@@ -2920,7 +2923,7 @@ async function boot() {
       syncGadget(); gpouch.update(dt); gadgets.update(state === "play" ? dt : 0); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
       physicsTick(dt);
-      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime);
+      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
         if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
         campHp = php.value;
