@@ -82,6 +82,13 @@
     { "id": "doublekill", "tier": "A", "family": "multikill", "tags": [], "cost": 7, "events": ["onKill"], "params": { "window": 2, "charge": 6 }, "icon": "✹" },
     { "id": "jumpulse", "tier": "A", "family": "aerial", "tags": [], "cost": 6, "events": ["onShot", "passive"], "params": { "bonus": 10, "seconds": 1 }, "icon": "⤴" },
     { "id": "magbounce", "tier": "B", "family": "proj", "tags": [], "cost": 14, "events": ["onHit"], "params": { "shots": 5 }, "icon": "↩" },
-    { "id": "growingmag", "tier": "B", "family": "mag", "tags": [], "cost": 15, "events": ["onShot", "onReload"], "params": { "perShot": 1, "cap": 100 }, "icon": "▥" }
+    { "id": "growingmag", "tier": "B", "family": "mag", "tags": [], "cost": 15, "events": ["onShot", "onReload"], "params": { "perShot": 1, "cap": 100 }, "icon": "▥" },
+    { "id": "quickclose", "tier": "A", "family": "reload", "tags": [], "cost": 6, "events": ["onReloadEnd", "onShot"], "params": { "faster": 20 }, "icon": "↯" },
+    { "id": "tempered", "tier": "A", "family": "recoil", "tags": [], "cost": 6, "events": ["onShot"], "params": { "recoil": 10 }, "overlap": "steady", "icon": "⌁" },
+    { "id": "growingaim", "tier": "A", "family": "steadyaim", "tags": [], "cost": 7, "events": ["onShot", "passive"], "params": { "perShot": 8, "max": 40, "window": 0.35, "decay": 60 }, "icon": "⌖" },
+    { "id": "righthand", "tier": "A", "family": "hand", "tags": [], "cost": 7, "events": ["onEquip", "onShot"], "params": { "bonus": 12 }, "icon": "⇉" },
+    { "id": "headcharge", "tier": "A", "family": "supercharge", "tags": [], "cost": 7, "events": ["onKill"], "params": { "charge": 4 }, "overlap": "residue", "icon": "✦" },
+    { "id": "aerial", "tier": "A", "family": "airkill", "tags": [], "cost": 7, "events": ["onKill", "onShot"], "params": { "charge": 4, "dmg": 10, "seconds": 2 }, "overlap": "jumpulse", "icon": "⤴" },
+    { "id": "reloadecho", "tier": "A", "family": "ammo", "tags": [], "cost": 6, "events": ["onKill", "onReloadEnd"], "params": { "ammo": 1 }, "icon": "↻" }
   ]
 }

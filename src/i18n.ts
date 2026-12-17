@@ -164,6 +164,14 @@ const en: Dict = {
   "fx.jumpulse": "Jump Pulse", "fx.jumpulse.d": "Shooting in mid-air grants +10% accuracy for 1 s after landing.",
   "fx.magbounce": "Mag Bounce", "fx.magbounce.d": "The last 5 rounds in the magazine ricochet once to a nearby enemy.",
   "fx.growingmag": "Growing Mag", "fx.growingmag.d": "Each consecutive shot adds +1 to magazine capacity, up to +100%. Resets on reload.",
+  // Tanda 5 de efectos (17/12)
+  "fx.quickclose": "Quick Close", "fx.quickclose.d": "The first shot after reloading fires 20% faster.",
+  "fx.tempered": "Tempered Trigger", "fx.tempered.d": "10% less recoil.",
+  "fx.growingaim": "Growing Aim", "fx.growingaim.d": "Sustained fire improves accuracy by 8% per shot, up to 40%; it fades when you stop firing.",
+  "fx.righthand": "Right Hand", "fx.righthand.d": "+12% damage while equipped in the primary slot with another weapon equipped.",
+  "fx.headcharge": "Head Charge", "fx.headcharge.d": "Headshot kills charge 4% of your Super.",
+  "fx.aerial": "Aerial", "fx.aerial.d": "Mid-air kills charge 4% of your Super and grant +10% damage for 2 s.",
+  "fx.reloadecho": "Reload Echo", "fx.reloadecho.d": "After a kill, your next reload restores 1 extra round.",
 };
 
 const es: Dict = {
@@ -323,6 +331,14 @@ const es: Dict = {
   "fx.jumpulse": "Pulso de salto", "fx.jumpulse.d": "Disparar en el aire da +10 % de precisión durante 1 s tras aterrizar.",
   "fx.magbounce": "Rebote de cargador", "fx.magbounce.d": "Los últimos 5 disparos del cargador rebotan una vez a un enemigo cercano.",
   "fx.growingmag": "Cargador creciente", "fx.growingmag.d": "Cada disparo seguido añade +1 al cargador hasta +100 %. Se reinicia al recargar.",
+  // Tanda 5 de efectos (17/12)
+  "fx.quickclose": "Cierre rápido", "fx.quickclose.d": "El primer disparo tras recargar sale un 20 % más rápido.",
+  "fx.tempered": "Gatillo templado", "fx.tempered.d": "−10 % de retroceso.",
+  "fx.growingaim": "Puntería creciente", "fx.growingaim.d": "Mantener el fuego mejora la precisión un 8 % por disparo hasta +40 %; se pierde al soltar.",
+  "fx.righthand": "Mano derecha", "fx.righthand.d": "+12 % de daño si el arma está en el hueco principal y llevas otra equipada.",
+  "fx.headcharge": "Carga por cabeza", "fx.headcharge.d": "Las bajas a la cabeza cargan un 4 % de la súper.",
+  "fx.aerial": "Aéreo", "fx.aerial.d": "Las bajas en el aire cargan un 4 % de la súper y dan +10 % de daño durante 2 s.",
+  "fx.reloadecho": "Eco de recarga", "fx.reloadecho.d": "Tras una baja, la próxima recarga recupera 1 bala extra.",
 };
 
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";
