@@ -760,16 +760,7 @@ export class WeaponGenerator {
         if (role === "front" && tw.pfront) continue;
         const d = this.byId.get(parts.find((p) => p.role === role)?.from ?? "");
         const prof = d?.profiles?.[role]; if (!d?.joints || !prof) continue;
-        const sv = pieceScale(base, d, role, tw);
-        const face = d.joints[role === "stock" ? "stockFace" : role === "front" ? "frontFace" : "gripFace"].pos;
-        const at = base.joints[role === "stock" ? "rear" : role].pos;
-        const stretch = role === "stock" ? midZone(prof.x0, face[0], tw.stock, 0.25, 0.2, true) : role === "front" ? midZone(face[0], prof.x1, tw.front, 0.15, 0.25) : null;
-        // Las piezas propias de la base no se mueven (se escalan desde su junta); las ajenas se alinean por la cara de unión
-        const own = d.id === base.id;
-        const off: [number, number, number] = own ? [face[0] * (1 - sv[0]), at[1] * (1 - sv[1]), 0] : [at[0] - face[0] * sv[0], at[1] - face[1] * sv[1], 0];
-        // Culata plegada: media vuelta sobre la junta (queda hacia delante, al costado)
-        if (role === "stock" && tw.fold) put(role, { profile: prof, stretch, scale: [-sv[0], sv[1], sv[2]], offset: [2 * at[0] - off[0], off[1], 0] });
-        else put(role, { profile: prof, stretch, scale: sv, offset: off });
+        put(role, placeLongPart(base, d, role, tw));
       }
     } else {
       for (const [role, prof0] of Object.entries(base.profiles ?? {})) {
@@ -972,7 +963,16 @@ export class WeaponGenerator {
       const { tw, barrelLength: bl } = this.rollOps(r, type, layout, parts, tw0, barrelLength, swaps.length, amp, gate, era);
       if (layout === "modular-long" && base) {
         const get = (role: string) => this.byId.get(parts.find((p) => p.role === role)?.from ?? base.id)!;
-        if (!longGunOk(base, get("stock"), get("front"), get("grip"), type, tw)) continue;
+        const stock = get("stock"), front = get("front"), grip = get("grip");
+        // Si el escalado de piezas propias separa la junta o la empuñadura, se acerca el factor a 1 sin tocar el RNG
+        for (let k = 0; k < 12; k++) {
+          const placed = contactPieces(base, stock, front, grip, tw);
+          if (!placed) break;
+          if (!jointFacesOk(placed, tw) && tw.stockH !== undefined && tw.stockH !== 1 && !tw.pstock) { tw.stockH = 1 + (tw.stockH - 1) * 0.5; continue; }
+          if (!gripAttachOk(placed) && (tw.grip ?? 1) !== 1) { tw.grip = 1 + ((tw.grip ?? 1) - 1) * 0.5; continue; }
+          break;
+        }
+        if (!longGunOk(base, stock, front, grip, type, tw) || !jointContactOk(base, stock, front, grip, tw)) continue;
       }
       if (tw.pstock || tw.pfront) {
         // Con piezas por código: largo total razonable para el tipo
@@ -981,7 +981,7 @@ export class WeaponGenerator {
         const handgun = type === "pistol" || type === "revolver";
         // (armas cortas con culata o conjunto carabina: más largas a propósito)
         const short = handgun || type === "smg" || type === "bullpup";
-        if (L / ref < 0.75 || L / ref > (handgun && (tw.pstock || tw.pfront) ? 2.1 : short && tw.pfront && !tw.cutFront ? 1.6 : 1.3)) continue;
+        if (L / ref < 0.75 || L / ref > (handgun && (tw.pstock || tw.pfront) ? 1.45 : short && tw.pfront && !tw.cutFront ? 1.6 : 1.3)) continue;
       }
       const ch = changesOf(layout, tw, bl, swaps);
       const sim = similarity(ref, this.silhouette(layout, parts, tw, bl));
@@ -1116,8 +1116,8 @@ export class WeaponGenerator {
       // Pistolas del kit: culata de carabina maciza como cambio estructural. Sin ella, cambiar solo corredera/cargador
       // dejaba la silueta a 0,96-0,97 de la base (auditoría 22a) y la banda rechazaba todas las del kit.
       if (type === "pistol" && plat && era !== "classic") ops.push({ id: "pstock", run: () => {
-        const h = 0.046;
-        tw.pstock = { kind: r() < 0.5 ? "carbine" : "polymer", at: [plat.bounds.min[0] + 0.01, plat.bounds.min[1] + 0.035], h, w: 0.03, len: 0.14 + r() * 0.05, drop: 0.006 + r() * 0.012 };
+        const h = 0.09;
+        tw.pstock = { kind: r() < 0.5 ? "carbine" : "polymer", at: [plat.bounds.min[0] + 0.01, plat.bounds.min[1] + 0.035], h, w: 0.03, len: 0.045 + r() * 0.005, drop: 0.006 + r() * 0.012 };
       } });
       if (type === "pistol" && !parts.some((p) => this.kit.byId.get(p.from)?.slot === "Device")) ops.push({ id: "device", run: () => (tw.device = { id: "", at: [0, 0] }) });
     }
@@ -1620,6 +1620,57 @@ export function pieceScale(recv: AssetEntry, donor: AssetEntry, role: "stock" | 
   const mild = THREE_clamp(k, 0.88, 1.14);
   return role === "grip" ? [k * tw.grip, mild * tw.grip, sz] : [mild, k * hk, sz];
 }
+/** Coloca una pieza de un arma despiezada en su junta (misma transformación que la silueta y el ensamblador). */
+function placeLongPart(recv: AssetEntry, d: AssetEntry, role: "stock" | "front" | "grip", tw: Tweaks): Placed {
+  const prof = d.profiles![role]!;
+  const sv = pieceScale(recv, d, role, tw);
+  const face = d.joints![role === "stock" ? "stockFace" : role === "front" ? "frontFace" : "gripFace"].pos;
+  const at = recv.joints![role === "stock" ? "rear" : role].pos;
+  const stretch = role === "stock" ? midZone(prof.x0, face[0], tw.stock, 0.25, 0.2, true) : role === "front" ? midZone(face[0], prof.x1, tw.front, 0.15, 0.25) : null;
+  const own = d.id === recv.id;
+  const off: [number, number, number] = own ? [face[0] * (1 - sv[0]), at[1] * (1 - sv[1]), 0] : [at[0] - face[0] * sv[0], at[1] - face[1] * sv[1], 0];
+  if (role === "stock" && tw.fold) return { profile: prof, stretch, scale: [-sv[0], sv[1], sv[2]], offset: [2 * at[0] - off[0], off[1], 0] };
+  return { profile: prof, stretch, scale: sv, offset: off };
+}
+type ProfCol = { x: number; lo: number; hi: number };
+function placedCols(p: Placed): ProfCol[] {
+  const cs = spans([p]).map(([x, lo, hi]) => ({ x, lo: Math.min(lo, hi), hi: Math.max(lo, hi) }));
+  cs.sort((a, b) => a.x - b.x);
+  return cs;
+}
+function yAtCols(cols: ProfCol[], x: number): { lo: number; hi: number } | null {
+  if (!cols.length) return null;
+  if (x <= cols[0].x) return { lo: cols[0].lo, hi: cols[0].hi };
+  if (x >= cols[cols.length - 1].x) return { lo: cols[cols.length - 1].lo, hi: cols[cols.length - 1].hi };
+  let lo = 0, hi = cols.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cols[m].x <= x) lo = m; else hi = m; }
+  const a = cols[lo], b = cols[hi];
+  const f = b.x - a.x > 1e-9 ? (x - a.x) / (b.x - a.x) : 0;
+  return { lo: a.lo + (b.lo - a.lo) * f, hi: a.hi + (b.hi - a.hi) * f };
+}
+export function profileGap(A: Placed, B: Placed): number {
+  const ac = placedCols(A), bc = placedCols(B);
+  if (!ac.length || !bc.length) return Infinity;
+  const ax0 = ac[0].x, ax1 = ac[ac.length - 1].x, bx0 = bc[0].x, bx1 = bc[bc.length - 1].x;
+  const ox0 = Math.max(ax0, bx0), ox1 = Math.min(ax1, bx1);
+  const vg = (a: { lo: number; hi: number }, b: { lo: number; hi: number }) => Math.max(0, Math.max(a.lo - b.hi, b.lo - a.hi));
+  if (ox1 - ox0 > 1e-4) {
+    let best = Infinity;
+    for (const c of ac) {
+      if (c.x < ox0 - 1e-6 || c.x > ox1 + 1e-6) continue;
+      const b = yAtCols(bc, c.x); if (!b) continue;
+      const g = vg(c, b); if (g < best) best = g;
+    }
+    if (best < Infinity) return best;
+  } else if (ox1 - ox0 >= -1e-4) {
+    const x = (ox0 + ox1) / 2, ya = yAtCols(ac, x), yb = yAtCols(bc, x);
+    if (ya && yb) return vg(ya, yb);
+  }
+  const aLeft = ax1 < bx0; const xa = aLeft ? ax1 : ax0, xb = aLeft ? bx0 : bx1;
+  const ya = yAtCols(ac, xa), yb = yAtCols(bc, xb);
+  if (!ya || !yb) return Infinity;
+  return Math.max(Math.abs(xb - xa), vg(ya, yb));
+}
 /** Se monta por piezas: con pozo de cargador o, en los packs del usuario, también con depósito tubular. */
 export const mixable = (w: AssetEntry) => !!w.sockets.magazine || w.pack === "kit39";
 const THREE_clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -1646,6 +1697,46 @@ function shapeOk(recv: AssetEntry, donor: AssetEntry, role: "stock" | "front" | 
   }
   // Culata y guardamanos: ni por encima ni por debajo de la original más de un 25-35% de su alto
   return top <= own.max[1] + H * 0.25 && bottom >= own.min[1] - H * (role === "stock" ? 0.35 : 0.3);
+}
+
+export type ContactPiece = { role: string; p: Placed };
+/** Piezas colocadas de un arma larga despiezada para comprobar contacto en las juntas. */
+export function contactPieces(recv: AssetEntry, stock: AssetEntry, front: AssetEntry, grip: AssetEntry, tw: Tweaks): ContactPiece[] | null {
+  const recvProf = recv.profiles?.receiver;
+  if (!recvProf) return null;
+  const placed: ContactPiece[] = [{ role: "receiver", p: { profile: recvProf } }];
+  if (!tw.nostock) {
+    if (tw.pstock) placed.push({ role: "stock", p: { profile: stockProfile(tw.pstock) } });
+    else if (stock.profiles?.stock) placed.push({ role: "stock", p: placeLongPart(recv, stock, "stock", tw) });
+  }
+  if (tw.pfront) placed.push({ role: "front", p: { profile: frontProfile(tw.pfront) } });
+  else if (front.profiles?.front) placed.push({ role: "front", p: placeLongPart(recv, front, "front", tw) });
+  if (grip.profiles?.grip) placed.push({ role: "grip", p: placeLongPart(recv, grip, "grip", tw) });
+  return placed;
+}
+function jointFacesOk(placed: ContactPiece[], tw: Tweaks): boolean {
+  const recvP = placed[0].p;
+  for (const { role, p } of placed) {
+    if (role === "stock" && tw.fold) continue;
+    if ((role === "stock" || role === "front") && profileGap(p, recvP) > 0.003) return false;
+  }
+  return true;
+}
+function gripAttachOk(placed: ContactPiece[]): boolean {
+  const gripEntry = placed.find((x) => x.role === "grip");
+  if (!gripEntry) return true;
+  let best = Infinity;
+  for (const other of placed) {
+    if (other === gripEntry) continue;
+    const g = profileGap(gripEntry.p, other.p);
+    if (g < best) best = g;
+  }
+  return best <= 0.006;
+}
+/** Contacto mínimo de culata/guardamanos con el cajón (junta) y de la empuñadura con cualquier pieza. */
+function jointContactOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry, grip: AssetEntry, tw: Tweaks): boolean {
+  const placed = contactPieces(recv, stock, front, grip, tw);
+  return !placed || (jointFacesOk(placed, tw) && gripAttachOk(placed));
 }
 
 /** Culatas de caja muy altas (de francotirador): solo en francotiradores. */
