@@ -4,6 +4,7 @@ import { WeaponGenerator } from "../src/weapons/generator";
 import { effectDef, legalWith } from "../src/weapons/effects";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget } from "../src/game/forge";
+import { SAVE_VERSION, parseSave } from "../src/game/save";
 
 const manifest = JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest;
 const gen = new WeaponGenerator(manifest);
@@ -48,7 +49,7 @@ describe("forja digital", () => {
 
   it("subir el nivel del arma: coste creciente y tope en el nivel del jugador", () => {
     const w = make(31, "rara"); w.level = 5;
-    const c1 = levelUpCost(w); expect(c1.cr).toBeGreaterThan(0); expect(c1.dt).toBeGreaterThan(0);
+    const c1 = levelUpCost(w); expect(c1).toEqual({ cr: FORGE.levelUpCr + FORGE.levelUpCrPer * 6, dt: Math.round(FORGE.levelUpDt + FORGE.levelUpDtPer * 6) });
     expect(levelUpTarget(w, 8)).toBe(6);
     expect(levelCap(8)).toBe(8);
     expect(levelUp(w, 8)).toBe(true); expect(w.level).toBe(6);
@@ -69,5 +70,36 @@ describe("forja digital", () => {
     expect(canPay({ credits: 100, data: 5 }, { cr: 100, dt: 5 })).toBe(true);
     expect(canPay({ credits: 100, data: 4 }, { cr: 100, dt: 5 })).toBe(false);
     expect(hackDataGain(500)).toBe(100); expect(hackDataGain(0)).toBe(0);
+  });
+
+  it("persistencia: el nivel y la forja del arma y los datos sobreviven a guardar/cargar; sin forja sigue cargando", () => {
+    const w = make(31, "rara"); w.level = 5;
+    expect(levelUp(w, 8)).toBe(true);
+    const i = w.effects.findIndex((_, k) => canReforge(w, k)); if (i >= 0) reforge(w, i);
+    expect(upgradeRarity(w)).toBe(true);
+    gen.refresh(w);
+    const saved = {
+      version: SAVE_VERSION, savedAt: "", name: "Forja", playSeconds: 1, credits: 321, data: 47,
+      weapons: [{ spec: w, ammo: 3, area: "equip", index: 0 }], active: 0, bank: [], shop: { spent: 0, history: [] },
+      settings: {}, lang: "es", pixelLevel: 64, progress: { level: 9, xp: 0, skills: {} },
+    };
+    const r = parseSave(JSON.stringify(saved));
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.data.data).toBe(47);
+    const spec = r.data.weapons[0].spec;
+    expect(spec.level).toBe(6);
+    expect(spec.forge).toEqual(w.forge);
+    expect(spec.effects).toEqual(w.effects);
+    gen.refresh(spec);
+    expect(spec.stats).toEqual(w.stats);
+    // Guardado anterior a la forja (sin data ni forge): carga sin perder el arma y con datos a 0.
+    const oldSpec = make(7, "comun");
+    const old = parseSave(JSON.stringify({ version: SAVE_VERSION, savedAt: "", name: "Antigua", playSeconds: 0, credits: 5,
+      weapons: [{ spec: oldSpec, ammo: 1, area: "equip", index: 0 }], active: 0, bank: [], shop: { spent: 0, history: [] },
+      settings: {}, lang: "es", pixelLevel: 64 }));
+    expect(old.ok).toBe(true); if (!old.ok) return;
+    expect(old.data.data).toBe(0);
+    expect(old.data.weapons[0].spec.level).toBe(oldSpec.level);
+    expect(old.data.weapons[0].spec.forge).toBeUndefined();
   });
 });
