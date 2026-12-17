@@ -153,10 +153,11 @@ export class Thumbnails {
     }
     return this.cache.get(it.uid)!;
   }
-  /** Rellena las imágenes <img data-thumb="uid"> de un contenedor. */
+  /** Rellena las imágenes <img data-thumb="uid"> de un contenedor (índice por uid: una búsqueda por lista, no por imagen). */
   fill(root: HTMLElement, items: Item[]) {
+    const byUid = new Map(items.map((x) => [x.uid, x]));
     root.querySelectorAll<HTMLImageElement>("img[data-thumb]").forEach((img) => {
-      const it = items.find((x) => x.uid === Number(img.dataset.thumb)); if (!it) return;
+      const it = byUid.get(Number(img.dataset.thumb)); if (!it) return;
       this.get(it).then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
     });
   }
@@ -175,6 +176,15 @@ export const prefersReducedMotion = () => typeof globalThis.matchMedia === "func
 export interface SlotPoint { x: number; y: number }
 /** Última proyección de las monturas de las 4 ranuras de accesorio (solo las que el arma tiene). */
 export type SlotPoints = Partial<Record<"optic" | "muzzle" | "device" | "light", SlotPoint>>;
+/** ¿Los puntos proyectados de las ranuras son los mismos? (para no avisar ni tocar el DOM si no cambian). */
+export function sameSlotPoints(a: SlotPoints, b: SlotPoints): boolean {
+  for (const k of ["optic", "muzzle", "device", "light"] as const) {
+    const p = a[k], q = b[k];
+    if (!p !== !q) return false;
+    if (p && q && (p.x !== q.x || p.y !== q.y)) return false;
+  }
+  return true;
+}
 export class ModelView {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -240,6 +250,9 @@ export class ModelView {
     if (this.resetYaw) { this.yaw = -0.2; this.spinT = 0; this.resetYaw = false; }
   }
   update(dt: number) {
+    // Pestaña oculta o visor fuera de pantalla: no se renderiza ni se avanza el giro automático.
+    const doc = (globalThis as { document?: { hidden?: boolean } }).document;
+    if (doc?.hidden) return;
     if (!this.renderer || !this.host || !this.host.offsetParent) return;
     const r = this.host.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
     const c = this.renderer.domElement;
@@ -277,8 +290,7 @@ export class ModelView {
         pts[k] = { x: (p.x * 0.5 + 0.5) * r.width, y: (0.5 - p.y * 0.5) * r.height };
       }
     }
-    this.slots = pts;
-    this.onSlots?.(pts);
+    if (!sameSlotPoints(this.slots, pts)) { this.slots = pts; this.onSlots?.(pts); }
   }
 }
 

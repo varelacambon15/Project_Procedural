@@ -143,6 +143,25 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
   return { ok: true };
 }
 
+/**
+ * Caché de `canMount` para el banco del taller: memoriza el resultado por firma de la spec del arma (la calcula el
+ * llamador una vez por render) y por pieza (`kind|id|tune`). El banco no influye en el encaje; al cambiar la spec
+ * la firma invalida sola la caché, y `clear()` la vacía en mutaciones (montar, deshacer, cargar configuración…).
+ */
+export class FitCache {
+  private sig = "";
+  private fits = new Map<string, Fit>();
+  clear() { this.sig = ""; this.fits.clear(); }
+  canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id"> & { tune?: number }, sig = JSON.stringify(w)): Fit {
+    if (sig !== this.sig) { this.sig = sig; this.fits.clear(); }
+    const key = `${a.kind}|${a.id}|${a.tune ?? 0}`;
+    const hit = this.fits.get(key); if (hit) return hit;
+    const f = canMount(gen, w, a);
+    this.fits.set(key, f);
+    return f;
+  }
+}
+
 function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id">) {
   // Mira y boca: las mismas listas que usa el generador (accesorios propios, del kit y reales del pack de accesorios)
   if (a.kind === "optic") return gen.opticOptions(w).includes(a.id) || fits(gen, w, "scope", { uid: 0, role: "scope", from: a.id });
