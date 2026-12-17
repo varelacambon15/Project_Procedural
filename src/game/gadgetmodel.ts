@@ -14,8 +14,17 @@ export const GADGET_MODEL_SIZE: Record<GadgetKind, number> = {
   drone: 1.0, healgen: 1.2, dampener: 1.1, hook2: 0.7, barrier: 1.9, suppress: 1.15,
 };
 
-/** URL pública del GLB del tipo (los assets se sirven en la raíz). */
-export const gadgetModelUrl = (kind: GadgetKind) => `./equipo3d/${kind}.glb`;
+/** Tipos que reutilizan el GLB de otro por semejanza (el gancho doble es el gancho; el muro es el escudo). */
+export const GADGET_MODEL_ALIAS: Partial<Record<GadgetKind, GadgetKind>> = { hook2: "hook", barrier: "shield" };
+
+/** Tipos nuevos sin GLB todavía: se quedan con la primitiva y no piden un archivo inexistente (sin 404). */
+export const GADGET_MODEL_MISSING: readonly GadgetKind[] = ["drone", "healgen", "dampener", "suppress"];
+
+/** URL pública del GLB del tipo (los assets se sirven en la raíz); null si no hay asset (se usa la primitiva). */
+export const gadgetModelUrl = (kind: GadgetKind): string | null => {
+  if (!(kind in GADGET_KINDS) || GADGET_MODEL_MISSING.includes(kind)) return null;
+  return `./equipo3d/${GADGET_MODEL_ALIAS[kind] ?? kind}.glb`;
+};
 
 /** Escala segura para pasar de un tamaño medido a `target`: nunca 0, NaN ni infinita. */
 export function fitScale(size: Pick<THREE.Vector3, "x" | "y" | "z">, target: number): number {
@@ -32,7 +41,8 @@ const ready = new Map<GadgetKind, THREE.Group>();
 function loadBase(kind: GadgetKind): Promise<THREE.Group | null> {
   let p = bases.get(kind);
   if (!p) {
-    p = new GLTFLoader().loadAsync(gadgetModelUrl(kind)).then((gltf) => {
+    const url = gadgetModelUrl(kind);
+    p = url ? new GLTFLoader().loadAsync(url).then((gltf) => {
       const scene = gltf.scene;
       scene.updateMatrixWorld(true);
       const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
@@ -42,7 +52,7 @@ function loadBase(kind: GadgetKind): Promise<THREE.Group | null> {
       wrap.add(scene);
       ready.set(kind, wrap);
       return wrap;
-    }).catch(() => null);
+    }).catch(() => null) : Promise.resolve(null);
     bases.set(kind, p);
   }
   return p;
@@ -80,7 +90,7 @@ export function gadgetModelNow(kind: GadgetKind): THREE.Group | null {
 
 /** Lanza la carga en segundo plano (primer fotograma, antes de que se use el equipamiento). */
 export function preloadGadgetModel(kind: GadgetKind): void {
-  if (kind in GADGET_KINDS) void loadBase(kind);
+  if (gadgetModelUrl(kind)) void loadBase(kind);
 }
 
 /** Segundos que dura el despliegue de cada tipo (0,3–0,6 s). */
