@@ -1,9 +1,51 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { GADGET_MODEL_ALIAS, GADGET_MODEL_MISSING, GADGET_MODEL_SIZE, deployScale, deployTime, fitScale, gadgetModelUrl, loadGadgetModel, preloadGadgetModel } from "../src/game/gadgetmodel";
 import { GADGET_KINDS_MODEL } from "../src/game/gadgetfx";
 import { GADGET_KINDS, type GadgetKind } from "../src/game/gadgets";
+
+// El GLTFLoader carga con `new Request(...)` y `fetch`: en Node se sirven los assets desde el disco y las rutas
+// relativas se resuelven contra un origen local ficticio (mismo patrón que tests/sentry_model.test.ts).
+const root = resolve(__dirname, ".."), realFetch = globalThis.fetch, RealRequest = globalThis.Request;
+const absolute = (u: string) => (/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : new URL(u, "http://localhost/").href);
+globalThis.Request = class extends RealRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) { super(typeof input === "string" ? absolute(input) : input, init); }
+} as typeof Request;
+globalThis.ProgressEvent ??= class extends Event { lengthComputable = false; loaded = 0; total = 0; constructor(type: string, init?: { lengthComputable?: boolean; loaded?: number; total?: number }) { super(type); Object.assign(this, init); } } as unknown as typeof ProgressEvent;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = absolute(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+  if (!url.startsWith("http://localhost/")) return realFetch(input as RequestInfo, init);
+  const buf = await readFile(resolve(root, "assets", url.replace(/^http:\/\/localhost\//, "")));
+  return new Response(buf, { status: 200, headers: { "content-type": "model/gltf-binary" } });
+}) as typeof fetch;
+
+// Los 4 equipos nuevos de `fcd5216`: presupuesto, pivotes `mov_*` y rango de mallas/materiales.
+const NUEVOS = {
+  drone: { triMax: 1200, movs: ["mov_rotor_l", "mov_rotor_r", "mov_torreta"], mallas: [4, 6], mats: [2, 3] },
+  healgen: { triMax: 3000, movs: ["mov_nucleo"], mallas: [1, 80], mats: [1, 8] },
+  dampener: { triMax: 3000, movs: ["mov_anillo"], mallas: [1, 80], mats: [1, 8] },
+  suppress: { triMax: 3000, movs: ["mov_torreta", "mov_canones"], mallas: [1, 80], mats: [1, 8] },
+} as const;
+type GlbJson = {
+  nodes?: { name?: string; children?: number[] }[];
+  meshes?: { primitives: { indices?: number; attributes: Record<string, number> }[] }[];
+  accessors?: { count: number }[];
+  materials?: { name?: string; pbrMetallicRoughness?: unknown }[];
+  images?: unknown[]; textures?: unknown[]; cameras?: unknown[];
+  extensionsUsed?: string[];
+};
+/** JSON del contenedor GLB (cabecera + chunk JSON), sin pasar por Three. */
+function glbJson(kind: string): GlbJson {
+  const buf = readFileSync(resolve(__dirname, "..", "assets", "equipo3d", `${kind}.glb`));
+  expect(buf.readUInt32LE(0), kind).toBe(0x46546c67); // 'glTF'
+  expect(buf.readUInt32LE(4), kind).toBe(2);
+  expect(buf.readUInt32LE(8), kind).toBe(buf.length);
+  expect(buf.readUInt32LE(16), kind).toBe(0x4e4f534a); // chunk JSON
+  return JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8")) as GlbJson;
+}
 
 const KINDS = Object.keys(GADGET_KINDS) as GadgetKind[];
 const finite = (v: number) => Number.isFinite(v);
@@ -68,24 +110,89 @@ describe("modelos GLB del equipamiento", () => {
     expect(gadgetModelUrl("hook2")).toBe("./equipo3d/hook.glb");
     expect(gadgetModelUrl("barrier")).toBe("./equipo3d/shield.glb");
     expect(GADGET_MODEL_ALIAS).toEqual({ hook2: "hook", barrier: "shield" });
-    // Los 4 nuevos sin GLB quedan fuera de la precarga y no tienen URL.
-    expect([...GADGET_MODEL_MISSING].sort()).toEqual(["dampener", "drone", "healgen", "suppress"]);
+    // Los 4 equipos nuevos ya tienen GLB propio: en precarga, con URL y fuera de la lista de faltantes.
+    expect([...GADGET_MODEL_MISSING]).toEqual([]);
+    for (const kind of Object.keys(NUEVOS) as GadgetKind[]) {
+      expect(gadgetModelUrl(kind), kind).toBe(`./equipo3d/${kind}.glb`);
+      expect(GADGET_KINDS_MODEL, kind).toContain(kind);
+    }
     for (const kind of GADGET_MODEL_MISSING) {
       expect(gadgetModelUrl(kind), kind).toBeNull();
       expect(GADGET_KINDS_MODEL, kind).not.toContain(kind);
     }
   });
 
-  it("los tipos sin GLB ni se precargan ni piden nada por red (respaldo primitiva)", async () => {
+  it("el respaldo primitiva sigue sin pedir nada por red para ids desconocidos", async () => {
     const fetchSpy = vi.fn(() => Promise.reject(new Error("sin red")));
     vi.stubGlobal("fetch", fetchSpy);
     try {
-      for (const kind of GADGET_MODEL_MISSING) {
+      for (const kind of ["no-existe", ""] as GadgetKind[]) {
         preloadGadgetModel(kind);
         await expect(loadGadgetModel(kind)).resolves.toBeNull();
       }
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("los 4 GLB nuevos son contenedores GLB válidos, con sus pivotes mov_*, sin texturas ni luces y bajo presupuesto", () => {
+    for (const kind of Object.keys(NUEVOS) as (keyof typeof NUEVOS)[]) {
+      const spec = NUEVOS[kind], j = glbJson(kind);
+      const names = (j.nodes ?? []).map((n) => n.name ?? "");
+      for (const n of spec.movs) expect(names, `${kind}:${n}`).toContain(n);
+      // El presupuesto de la auditoría del dron: 4–6 mallas, 2–3 materiales y ≤1.200 tris.
+      expect(names.length, kind).toBeGreaterThanOrEqual(spec.mallas[0]);
+      expect(names.length, kind).toBeLessThanOrEqual(spec.mallas[1]);
+      expect((j.materials ?? []).length, kind).toBeGreaterThanOrEqual(spec.mats[0]);
+      expect((j.materials ?? []).length, kind).toBeLessThanOrEqual(spec.mats[1]);
+      for (const m of j.materials ?? []) expect(m.pbrMetallicRoughness, `${kind}:${m.name}`).toBeTruthy();
+      let tris = 0;
+      for (const m of j.meshes ?? []) for (const p of m.primitives) {
+        tris += (p.indices !== undefined ? j.accessors![p.indices].count : j.accessors![p.attributes.POSITION].count) / 3;
+      }
+      expect(Number.isInteger(tris), kind).toBe(true);
+      expect(tris, kind).toBeGreaterThan(0);
+      expect(tris, kind).toBeLessThanOrEqual(spec.triMax);
+      // Sin imágenes, texturas, cámaras ni luces.
+      expect(j.images ?? [], kind).toHaveLength(0);
+      expect(j.textures ?? [], kind).toHaveLength(0);
+      expect(j.cameras ?? [], kind).toHaveLength(0);
+      expect((j.extensionsUsed ?? []).includes("KHR_lights_punctual"), kind).toBe(false);
+    }
+    // `mov_canones` va colgado de `mov_torreta` (apunta con la torreta y se anima como hijo).
+    const sup = glbJson("suppress"), nodes = sup.nodes ?? [];
+    const tor = nodes.findIndex((n) => n.name === "mov_torreta"), can = nodes.findIndex((n) => n.name === "mov_canones");
+    expect(tor).toBeGreaterThanOrEqual(0); expect(can).toBeGreaterThanOrEqual(0);
+    expect(nodes[tor].children ?? []).toContain(can);
+  });
+
+  it("los 4 GLB nuevos cargan con GLTFLoader con su escala, origen y orientación", async () => {
+    for (const kind of Object.keys(NUEVOS) as (keyof typeof NUEVOS)[]) {
+      const g = await loadGadgetModel(kind);
+      expect(g, kind).not.toBeNull();
+      g!.updateMatrixWorld(true);
+      for (const n of NUEVOS[kind].movs) expect(g!.getObjectByName(n), `${kind}:${n}`).toBeTruthy();
+      const box = new THREE.Box3().setFromObject(g!), size = box.getSize(new THREE.Vector3());
+      expect(Math.max(size.x, size.y, size.z), kind).toBeCloseTo(GADGET_MODEL_SIZE[kind], 3);
+      expect(finite(box.min.y) && finite(size.y), kind).toBe(true);
+      if (kind === "drone") {
+        // Vuela: origen en el centro del casco (media altura por encima y por debajo del pivote).
+        expect(Math.abs(box.min.y + box.max.y), kind).toBeLessThan(0.02);
+        expect(size.y, kind).toBeLessThan(Math.min(size.x, size.z)); // silueta de manta, más ancha que alta
+        // Morro/lente y torreta hacia +X (el juego la gira con rotation.y = atan2(-dz, x)).
+        const tor = g!.getObjectByName("mov_torreta")!.getWorldPosition(new THREE.Vector3());
+        expect(tor.x, kind).toBeGreaterThan(0.1);
+        // Los rotores quedan a izquierda/derecha (eje Z), a la misma altura y a lo largo del cuerpo.
+        const l = g!.getObjectByName("mov_rotor_l")!.getWorldPosition(new THREE.Vector3());
+        const r = g!.getObjectByName("mov_rotor_r")!.getWorldPosition(new THREE.Vector3());
+        expect(Math.sign(l.z)).toBe(-Math.sign(r.z));
+        expect(Math.abs(l.x - r.x), kind).toBeLessThan(0.05);
+        expect(Math.abs(l.y - r.y), kind).toBeLessThan(0.02);
+      } else {
+        // En el suelo: la base se apoya en y = 0 (sin hundirse).
+        expect(box.min.y, kind).toBeGreaterThanOrEqual(-0.05);
+        expect(box.min.y, kind).toBeLessThan(0.02);
+      }
+    }
   });
 
   it("fitScale es segura: ni 0, ni NaN, ni infinito", () => {

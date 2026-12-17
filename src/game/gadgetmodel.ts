@@ -17,8 +17,8 @@ export const GADGET_MODEL_SIZE: Record<GadgetKind, number> = {
 /** Tipos que reutilizan el GLB de otro por semejanza (el gancho doble es el gancho; el muro es el escudo). */
 export const GADGET_MODEL_ALIAS: Partial<Record<GadgetKind, GadgetKind>> = { hook2: "hook", barrier: "shield" };
 
-/** Tipos nuevos sin GLB todavía: se quedan con la primitiva y no piden un archivo inexistente (sin 404). */
-export const GADGET_MODEL_MISSING: readonly GadgetKind[] = ["drone", "healgen", "dampener", "suppress"];
+/** Tipos sin GLB todavía: se quedan con la primitiva y no piden un archivo inexistente (sin 404). Todos los tipos tienen ya modelo propio o alias. */
+export const GADGET_MODEL_MISSING: readonly GadgetKind[] = [];
 
 /** URL pública del GLB del tipo (los assets se sirven en la raíz); null si no hay asset (se usa la primitiva). */
 export const gadgetModelUrl = (kind: GadgetKind): string | null => {
