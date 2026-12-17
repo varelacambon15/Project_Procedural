@@ -6,7 +6,7 @@ import { groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
-import { chargeLevel, flankPoint, gaitRate, pounceState, shotWind, turnToward } from "./enemyai";
+import { chargeLevel, flankPoint, gaitRate, meleeReach, pounceState, shotWind, turnToward } from "./enemyai";
 import { blockers, segmentBlocked } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
@@ -1504,10 +1504,14 @@ export class Dummy {
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
-      const c = this.chase, to = c.target().clone().setY(0).sub(this.group.position.clone().setY(0));
-      const d = to.length(); c.cd = Math.max(0, c.cd - dt);
+      const c = this.chase, tgt = c.target(), to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
+      const d = to.length(), dy = tgt.y - this.group.position.y; c.cd = Math.max(0, c.cd - dt);
       toTarget = d;
-      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (d <= c.range + 0.7) { c.onAttack(this.windDmg); this.flash = 0.1; } } }
+      // (cuerpo a cuerpo: el alcance tiene en cuenta la altura — no se golpea a través del suelo de una pasarela;
+      //  a distancia y drones siguen igual. La persecución directa se mantiene: si la escalera cae en su recta, sube)
+      const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
+      const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -1531,7 +1535,7 @@ export class Dummy {
       } else this.hasSqS = false;
       const sqMove = !!sq && sq.length() > 0.5 && !this.squadHold;
       if (this.needsLos || this.squadGoal) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } }
-      const inReach = d <= c.range || (this.squadHold && d <= c.range + 6);
+      const inReach = reach(c.range) || (this.squadHold && reach(c.range + 6));
       if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
       if (sqMove || this.squadHold) { /* (la escuadra manda: ni se acerca ni se aparta) */ }
       else if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
