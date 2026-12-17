@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { RETICLES, RETICLE_IDS, reticleFor } from "../src/game/reticles";
+import { accMods, accessory } from "../src/weapons/accessories";
 
 describe("catálogo de retículas", () => {
   it("cada id del catálogo existe y es un SVG válido", () => {
@@ -28,12 +29,12 @@ describe("reticleFor: ópticas del kit", () => {
   const kit: [string, string][] = [
     ["k-att-reddot-east", "dot"],
     ["k-att-reddot-west", "dot"],
-    ["k-att-reflex-east", "dot"],
-    ["k-att-reflex-west", "dot"],
+    ["k-att-reflex-east", "ring"],
+    ["k-att-reflex-west", "ring"],
     ["k-att-holographic-east", "ring-dot"],
     ["k-att-holographic-west", "ring-dot"],
-    ["k-att-magnified-east", "chevron"],
-    ["k-att-magnified-west", "chevron"],
+    ["k-att-magnified-east", "chevron-bdc"],
+    ["k-att-magnified-west", "chevron-bdc"],
     ["k-att-scope-east", "mildot"],
     ["k-att-scope-west", "mildot"],
   ];
@@ -50,14 +51,36 @@ describe("reticleFor: ópticas del kit", () => {
 });
 
 describe("reticleFor: ópticas procedurales", () => {
-  it("reddot, holo, ACOG y visores sin modelo", () => {
+  it("reddot, reflex, holo, ACOG, magnified y visores sin modelo", () => {
     expect(reticleFor("acc:reddot", "dot")).toBe("dot");
+    expect(reticleFor("acc:reflex", "dot")).toBe("ring");
     expect(reticleFor("acc:holo", "holo")).toBe("ring-dot");
     // La ACOG (y su versión compacta) llevan chevron aunque el juego las apunte con sight "holo"
     expect(reticleFor("acc:acog", "holo")).toBe("chevron");
     expect(reticleFor("acc:acog-c", "holo")).toBe("chevron");
+    expect(reticleFor("acc:magnified", "holo")).toBe("chevron-bdc");
     expect(reticleFor("acc:scope2", "holo")).toBe("cross");
     expect(reticleFor("acc:scope6", "scope")).toBe("cross");
+  });
+});
+
+describe("variedad real de ópticas: aumento, retícula y stats propios por familia", () => {
+  const fams = ["acc:reddot", "acc:reflex", "acc:holo", "acc:acog", "acc:magnified"];
+  it("cada familia tiene un perfil distinto", () => {
+    expect(new Set(fams.map((id) => accessory(id)?.zoom)).size).toBe(fams.length);
+    expect(new Set(fams.map((id) => reticleFor(id, "holo"))).size).toBe(fams.length);
+    expect(new Set(fams.map((id) => JSON.stringify(accMods(id)))).size).toBe(fams.length);
+    expect(accessory("acc:reddot")?.zoom).toBeGreaterThan(accessory("acc:reflex")?.zoom ?? 0);
+    expect(accessory("acc:acog")?.zoom).toBeLessThan(accessory("acc:magnified")?.zoom ?? 0);
+    expect(accMods("acc:reflex")).toMatchObject({ precision: 3, manejo: 2 });
+    expect(accMods("acc:magnified")).toMatchObject({ precision: 10, alcance: 15, manejo: -4 });
+  });
+  it("las piezas del kit y de la biblioteca usan el perfil de su familia", () => {
+    for (const id of ["k-att-reddot-east", "k-att-reddot-west"]) expect(accessory(id)?.id, id).toBe("acc:reddot");
+    for (const id of ["k-att-reflex-east", "k-att-reflex-west"]) expect(accessory(id)?.id, id).toBe("acc:reflex");
+    for (const id of ["k-att-holographic-east", "k-att-holographic-west"]) expect(accessory(id)?.id, id).toBe("acc:holo");
+    for (const id of ["k-att-magnified-east", "k-att-magnified-west", "k-att-magnified-lacog4x"]) expect(accessory(id)?.id, id).toBe("acc:magnified");
+    for (const id of ["k-att-scope-east", "k-att-scope-west"]) expect(accessory(id)?.id, id).toBe("acc:scope6");
   });
 });
 
