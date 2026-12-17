@@ -32,8 +32,8 @@ cubiertos por tests unitarios.
 ## Tests
 
 - `npx tsc --noEmit`: 0 errores.
-- `vitest run` (8 archivos, 53 tests en verde): `workshop`, `workshopflow`, `workshopa11y`, `workshopt2` (nuevo, 9 tests),
-  `accdupes`, `accbank`, `acctune`, `i18n`.
+- `vitest run` (9 archivos, 60 tests en verde): `workshop`, `workshopflow`, `workshopa11y`, `workshopt2` (nuevo, 9 tests),
+  `accdupes`, `accbank`, `acctune`, `i18n` y `loadouts` (7 tests).
 - `tests/workshopt2.test.ts`: `FitCache` (acierto, firma, `clear`, ajustes distintos), `previewStats`/`explain` sin
   escrituras repetidas, `render` por regiones, `tuneInput` en sitio, pausa del visor oculto, `sameSlotPoints` y caché de
   geometría de `drawSlots`.
