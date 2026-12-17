@@ -17,6 +17,7 @@ import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign"
 import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
 import { HALL_STATIONS, stationCollider } from "./hallcollide";
+import { hubAtmosphere, hubZone, type HubZone } from "./hubatmo";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -881,6 +882,14 @@ export function buildRange(scene: THREE.Scene): World {
   const hemi = scene.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
   const lampHome = lamps.map((l) => l.light.position.clone());
   let night = false;
+  // Gradación por zona del hub (17): solo niebla y hemisferio; nunca se crean ni cambian luces.
+  let atmoZone: HubZone | null = null;
+  const applyAtmo = (zone: HubZone | null) => {
+    atmoZone = zone;
+    const a = hubAtmosphere(zone, night);
+    hemi.color.setHex(a.hemi.sky); hemi.groundColor.setHex(a.hemi.ground); hemi.intensity = a.hemi.intensity;
+    if (scene.fog instanceof THREE.Fog) { scene.fog.color.setHex(a.fog.color); scene.fog.near = a.fog.near; scene.fog.far = a.fog.far; }
+  };
   const setNight = (on: boolean) => {
     night = on;
     city.group.visible = on; for (const o of dayOnly) o.visible = !on;
@@ -908,6 +917,7 @@ export function buildRange(scene: THREE.Scene): World {
     });
     const bg = on ? 0x1a1430 : 0xb9c0c7; (scene.background as THREE.Color).set(bg);
     scene.fog = new THREE.Fog(on ? 0x2a1f40 : 0x8b99a6, on ? 35 : 25, on ? 130 : 140); // bruma: separa planos y da profundidad
+    applyAtmo(atmoZone); // la zona activa (hall, campo de tiro o sala de mando) ajusta niebla y hemisferio
   };
   rg.updateMatrixWorld(true); for (const m of rgMeshes) colliders.push(new THREE.Box3().setFromObject(m));
   // Rendimiento: lo estático se fusiona por material (cientos de mallas → unas decenas de llamadas de dibujo). Quedan
@@ -937,6 +947,8 @@ export function buildRange(scene: THREE.Scene): World {
       const __g = (window as unknown as { __game?: { player?: { pos: THREE.Vector3 }; camp?: unknown; inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } } } }).__game;
       const __p = __g?.player?.pos;
       if (__p) followShadow(__p);
+      const __zone = hubZone(__p);
+      if (__zone !== atmoZone) applyAtmo(__zone);
       const __inRoom = !!(__p && __p.x > NX0 - 2 && __p.x < NX0 + NW + 2 && __p.z > NZ0 - 2 && __p.z < NZ1 + 2);
       // El panel solo se redibuja al cambiar la firma: nivel, súperes, campaña, récords, idioma o entrar/salir de la sala
       const __sig = JSON.stringify({ l: __g?.inv?.progress?.level, s: __g?.inv?.supersOwned?.length, c: __g?.camp, rec: __g?.inv?.records, lg: getLang(), r: __inRoom });
