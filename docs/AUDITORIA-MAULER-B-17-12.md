@@ -95,7 +95,7 @@ Todo en el worktree `C:\Github\PP-mauler-b-17-12` (rama `sonnet/mauler-b-17-12`)
 | `node tools/mauler-b/measure.mjs …` (fuente, convertido, manifest) | valores de las tablas de arriba |
 | `node_modules/.bin/tsc --noEmit` | OK (exit 0, sin salida; 54,8 s) |
 | `vitest run tests/canones.test.ts --minWorkers=1 --maxWorkers=2` | 5/5 tests OK (22,9 s) |
-| `vitest run tests/kit.test.ts --minWorkers=1 --maxWorkers=2` | KIT_PENDIENTE |
+| `vitest run tests/kit.test.ts --minWorkers=1 --maxWorkers=2` | 6/6 tests OK (252,4 s) |
 | `vitest run tests/generator.test.ts` | NO COMPLETADO en tiempo: el fichero genera ~10.000 armas (pools `many(…)`) y en este PC, con carga de otros worktrees, iba a ~5 armas/s (>30 min). Se paró el proceso a los ~7,5 min sin fallos (solo había terminado `canones.test.ts`). No se ha modificado el generador ni los tests. |
 | `vite-node tools/mauler-b/check-generator.ts 300` | OK (exit 0): 300 semillas de tipo `bullpup`, 8 armas con base `x-k-mauler-b`, 8 combinaciones laterales distintas, 0 errores, 0 avisos de escala. Ejemplos: semilla 41 (front `x-lib5-gm-kit-1`, grip propia, L 0,740 H 0,243 T 0,058); semilla 48 (front `x-p4-lvoa-c`, grip `x-k-negev-b`, L 0,720 H 0,178 T 0,058); semilla 109 (front `x-p4-lvoa-c`, grip propia, L 0,720 H 0,243 T 0,053) |
 | `git diff` de `assets/weapons/manifest.json` | solo cambia la entrada `x-k-mauler-b` (líneas 115703–116220; CRLF del repo restaurado tras `build-assets`) |
