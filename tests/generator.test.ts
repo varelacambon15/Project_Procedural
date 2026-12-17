@@ -225,3 +225,26 @@ describe("armas largas despiezadas", () => {
     expect(near / pairs).toBeLessThan(0.15);
   });
 });
+
+// (17-12: en la galería de combinaciones dos resultados de la misma base — V017 y V018 — salían idénticos porque
+//  un revólver solo podía cambiar el frente. Decisión: cada combinación de una base cambia ≥2 piezas.)
+describe("combinaciones por base de revólver", () => {
+  it("las 3 primeras combinaciones de cada base cambian al menos 2 piezas", () => {
+    const byBase = new Map<string, WeaponSpec[]>();
+    for (let s = 1; s <= 600; s++) {
+      const w = gen.generate(s, "revolver");
+      if (w.layout !== "modular-long") continue;
+      const list = byBase.get(w.parts[0].from) ?? [];
+      if (list.length < 3) { list.push(w); byBase.set(w.parts[0].from, list); }
+    }
+    // Cobertura: al menos las7 bases de la galería de combinaciones, cada una con sus3 combinaciones
+    expect(byBase.size).toBeGreaterThanOrEqual(7);
+    for (const [base, combos] of byBase) {
+      expect(combos.length, `${base}: solo ${combos.length}/3 combinaciones en 600 semillas`).toBe(3);
+      for (const w of combos) {
+        const foreign = w.parts.slice(1).filter((p) => p.from !== w.parts[0].from);
+        expect(foreign.length, `${base} semilla ${w.seed}: piezas ajenas [${foreign.map((p) => p.role).join(",")}]`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+});

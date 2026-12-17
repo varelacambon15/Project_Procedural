@@ -67,7 +67,9 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   if ((hg(recv) || hg(donor)) && recv.type !== donor.type) return false;
   // (corredera entera o solo cañón: no se mezclan entre sí; las empuñaduras de arma corta van a medida del armazón y del cargador: no se prestan)
   if (hg(recv) && joint === "front" && slideFront(recv) !== slideFront(donor)) return false;
-  if (hg(recv) && joint === "grip") return recv.id === donor.id;
+  // (17-12: las 3 combinaciones de una base cambian ≥2 piezas; el revólver solo prestaba el frente, así que su
+  // empuñadura se presta ahora entre revólveres con las mismas puertas de sección y silueta; la pistola sigue sin prestarla)
+  if (hg(recv) && joint === "grip" && recv.type !== "revolver") return recv.id === donor.id;
   if (joint === "rear" && (recv.noStock || donor.noStock)) return recv.id === donor.id;
   // Culata con empuñadura incorporada solo en cajones sin empuñadura propia, y al revés; la de bullpup (con el cargador
   // dentro) solo entre bullpups
@@ -701,7 +703,10 @@ export class WeaponGenerator {
           const real = list.filter((w) => !w.donor), lib = list.filter((w) => w.donor);
           return pick(r, lib.length && (!real.length || r() < 0.3) ? lib : real);
         };
-        const max = more ? 2 : base.pack === "kit39" ? 2 : 1 + (r() < 0.5 ? 1 : 0), min = more ? 2 : 1;
+        // (17-12: en un revólver solo cambian el frente y la empuñadura; con una sola pieza cambiada las 3
+        // combinaciones de una base salían iguales — fotos V017/V018 —, así que ahí se exigen ≥2 piezas ajenas)
+        const rev2 = type === "revolver";
+        const max = more ? 2 : base.pack === "kit39" || rev2 ? 2 : 1 + (r() < 0.5 ? 1 : 0), min = more ? 2 : rev2 ? 2 : 1;
         for (let tries = 0; tries < 40; tries++) {
           // (en el kit del usuario la variedad viene de sus piezas: se cambian más a menudo)
           const kp = base.pack === "kit39" ? 0.75 : 0.5;
