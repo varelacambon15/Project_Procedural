@@ -782,6 +782,8 @@ export class Gun {
   prewarm: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
   /** La otra arma equipada (la pone main.ts): se monta por adelantado para que el cambio sea inmediato. */
   spare: (() => Item | null) | null = null;
+  /** Efecto «Mano derecha»: el arma en mano va en el hueco principal y hay otra equipada (lo pone main.ts). */
+  primaryHand: (() => boolean) | null = null;
   /** Monta la otra arma en segundo plano (con un respiro, para no competir con la que se está sacando). */
   warmSpare() {
     const sp = this.spare?.(); if (!sp || sp === this.item || this.cache.has(sp.uid)) return;
@@ -814,7 +816,7 @@ export class Gun {
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
-    if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4)); }
+    if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4), this.primaryHand?.() ?? false); }
     this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(item.spec.type, item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
     this.equipT = this.equipDur;
     if (item) this.drawSound(item.spec.type, seq);
@@ -1501,7 +1503,14 @@ export class Gun {
       const frac = 1 - (this.reloadT - dt) / this.reloadDur, steps = this.reloadSnd.pasos;
       while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.reloadDone++; }
     }
-    if (this.reloadT > 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) { it.ammo = s.stats.cargador; if (!this.reloadSnd) this.sfx("cycle"); this.fx?.reloadEnd(); } }
+    if (this.reloadT > 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) {
+      it.ammo = s.stats.cargador; if (!this.reloadSnd) this.sfx("cycle");
+      for (const a of this.fx?.reloadEnd() ?? []) {
+        // Eco de recarga: bala extra por encima del cargador; el resto de acciones, por runFx
+        if (a.type === "ammo") it.ammo = Math.max(it.ammo, Math.min(this.magCap + a.n, it.ammo + a.n));
+        else this.runFx([a], 0);
+      }
+    } }
     if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
@@ -3364,7 +3373,7 @@ export class Gun {
       // Enemigo inestable (cadáver inestable): explota al morir
       const un = this.unstable.get(d); this.unstable.delete(d);
       if (un != null && performance.now() / 1000 < un) this.explode(d.center, s.stats.dano * 1.2, "explosive", d);
-      if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: this.magCap, head: zone === "head" }), 0);
+      if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: this.magCap, head: zone === "head", airborne: !this.grounded }), 0);
     } else if (sound) this.hitSound(zone === "head" ? (d.helmeted ? "metal" : "head") : zone === "shield" || (zone === "body" && d.armored) ? "metal" : "body");
     // (tarea 7: el impacto de la bala en el enemigo: metal en blindaje, escudo y casco; carne en el resto)
     if (sound) { const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored); this.playFx(metal ? "bala_metal" : "bala_carne", 0.28); }

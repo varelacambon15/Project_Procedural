@@ -732,6 +732,7 @@ async function boot() {
     try { return Promise.all([renderer.compileAsync(o, camera, scene), renderer.compileAsync(o, vmCam, scene)]); } finally { renderer.setRenderTarget(prev); }
   };
   gun.prewarm = prewarm; pickups.prewarm = prewarm; gun.spare = () => inv.equip.find((x) => x && x !== inv.current) ?? null;
+  gun.primaryHand = () => inv.active === 0 && !!inv.equip[1]; // (efecto «Mano derecha»: hueco principal con otra arma equipada)
   inv.devUnlock = settings.dev; onSettings(() => (inv.devUnlock = settings.dev));
   inv.onChange(() => { if (gun.item !== inv.current) void gun.equip(inv.current); else gun.warmSpare(); darkBoost = weaponDarkness(inv.current?.spec); applyLook(); renderSlots(); });
 
