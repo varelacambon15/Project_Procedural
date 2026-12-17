@@ -120,6 +120,8 @@ export interface VmFitResult {
   /** Escala uniforme sobre el pivote (empuñadura); 1 = sin cambiar. */ scale: number;
   /** Offset [x, y, z] en coordenadas de la cámara del arma (z negativa = empuja hacia delante, aleja del plano). */ off: VmCorner;
   /** Ancho y alto proyectados resultantes (fracción de pantalla, sin recortar). */ w: number; h: number;
+  /** Extremos horizontales de la silueta (fracción de pantalla, 0 = borde izquierdo); NaN si no hay caja visible. */
+  x0: number; x1: number;
   /** Centro de la mira proyectado (fracción); NaN si no se pasó `sight` o queda detrás. */ sightX: number; sightY: number;
   /** true si toda la caja queda por delante del plano de seguridad (`clear`). */ clear: boolean;
   /** Empuñadura proyectada (fracción de pantalla); NaN si cae detrás del plano. Sirve para elegir pose anclada. */
@@ -151,7 +153,24 @@ export interface VmFitOpts {
   maxGrip?: number;
 }
 
-type VmMeasure = { w: number; h: number; clear: boolean; sx: number; sy: number; gx: number; gy: number; y0: number; y1: number; x0: number };
+type VmMeasure = { w: number; h: number; clear: boolean; sx: number; sy: number; gx: number; gy: number; y0: number; y1: number; x0: number; x1: number };
+
+/**
+ * Violación de encuadre de una solución (fracción de pantalla; 0 = cumple): ancho fuera de banda, alto, centro
+ * (`x0 >= 0,53`), borde derecho (`x1 <= 0,995`), despeje de cámara y —si `checkSight`— mira descentrada. Sirve para
+ * comparar candidatos (suelto vs anclado) por lo que incumplen y no solo por la presencia del que más ancho da.
+ */
+export function fitViolation(
+  f: Pick<VmFitResult, "w" | "h" | "x0" | "x1"> & Partial<Pick<VmFitResult, "clear" | "sightX">>,
+  wMin = VM_BAND_W_MIN, wMax = VM_BAND_W_MAX, hMax = VM_BAND_H_MAX, checkSight = false, sightTol = VM_SIGHT_TOL,
+): number {
+  let v = Math.max(0, wMin - f.w) + Math.max(0, f.w - wMax) + Math.max(0, f.h - hMax);
+  v += Number.isFinite(f.x0) ? Math.max(0, 0.53 - f.x0) : 1;
+  v += Number.isFinite(f.x1) ? Math.max(0, f.x1 - 0.995) : 0;
+  if (f.clear === false) v += 1;
+  if (checkSight && f.sightX !== undefined && Number.isFinite(f.sightX)) v += Math.max(0, Math.abs(f.sightX - 0.5) - sightTol);
+  return v;
+}
 
 /**
  * Encadre del viewmodel desde la CAJA ENVOLVENTE REAL de cada arma. Busca (rejilla determinista, una vez por arma)
@@ -167,7 +186,7 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   const tol = opts.sightTol ?? VM_SIGHT_TOL, clearZ = -(opts.clear ?? VM_FIT_CLEAR);
   const scaleMin = opts.scaleMin ?? VM_FIT_SCALE_MIN, scaleMax = opts.scaleMax ?? 1;
   const pts = corners.filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]) && Number.isFinite(c[2]));
-  const fail: VmFitResult = { scale: 1, off: [0, 0, 0], w: 0, h: 0, sightX: NaN, sightY: NaN, grip: [NaN, NaN], clear: false, ok: false };
+  const fail: VmFitResult = { scale: 1, off: [0, 0, 0], w: 0, h: 0, x0: NaN, x1: NaN, sightX: NaN, sightY: NaN, grip: [NaN, NaN], clear: false, ok: false };
   if (!pts.length) return fail;
 
   const tp = (p: VmCorner, k: number, o: VmCorner): VmCorner => [
@@ -193,8 +212,9 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
       w: inFrame ? (x1 - x0) / 2 : 0, h: inFrame ? (y1 - y0) / 2 : 0,
       clear: closest <= clearZ + 1e-9, sx: sv ? sv[0] : NaN, sy: sv ? sv[1] : NaN,
       gx: gv ? gv[0] : NaN, gy: gv ? gv[1] : NaN,
-      // Extremos verticales en fracción de pantalla (0 = borde superior): permiten ver lo que se salía por abajo.
-      y0: inFrame ? 0.5 - y1 / 2 : NaN, y1: inFrame ? 0.5 - y0 / 2 : NaN, x0: inFrame ? 0.5 + x0 / 2 : NaN,
+      // Extremos en fracción de pantalla (0 = borde superior/izquierdo): permiten ver lo que se salía por abajo o del centro.
+      y0: inFrame ? 0.5 - y1 / 2 : NaN, y1: inFrame ? 0.5 - y0 / 2 : NaN,
+      x0: inFrame ? 0.5 + x0 / 2 : NaN, x1: inFrame ? 0.5 + x1 / 2 : NaN,
     };
   };
 
@@ -259,9 +279,10 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
         const gp = anch ? 0 : gripPen(m);
         // Criterio de encuadre: la silueta mira al centro pero NO lo cruza (borde izquierdo ≥ 0,53: 3 puntos de
         // holgura para el balanceo de inercia, que desplaza 2–3 puntos y con el suelo en 0,512 se medía cruzando).
-        // Dura sin ancla; con ancla manda la región de empuñadura y el empuje posterior.
+        // Dura también con ancla (16-12): si no, la rejilla anclada aceptaba cruzar el centro y luego el empuje no
+        // podía arreglarlo sin sacar la empuñadura de su región, devolviendo `ok:false` que aun así ganaba por ancho.
         const cr = Number.isFinite(m.x0) ? Math.max(0, 0.53 - m.x0) : 0;
-        const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && (!!anch || (gp < 1e-6 && cr < 1e-6));
+        const hard = m.w <= wMax + 1e-9 && m.h <= hMax + 1e-9 && m.w >= wMin - 1e-9 && gp < 1e-6 && cr < 1e-6;
         const cost = Math.max(0, m.w - wMax) * 10 + Math.max(0, wMin - m.w) * 6 + Math.max(0, m.h - hMax) * 10 + gp * 4 + cr * 14;
         const cand = { k, oz, m, hard, cost };
         if (!best || better(cand, best)) best = cand;
@@ -277,7 +298,7 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
     for (const p of pts) { const z0 = pivot[2] + scaleMin * (p[2] - pivot[2]); if (z0 > maxZ0) maxZ0 = z0; }
     const ozF = Math.min(ozMax, clearZ - maxZ0);
     const m = measure(scaleMin, offAt(ozF));
-    return { scale: scaleMin, off: offAt(ozF), w: m.w, h: m.h, sightX: m.sx, sightY: m.sy, grip: [m.gx, m.gy], clear: m.clear, ok: false };
+    return { scale: scaleMin, off: offAt(ozF), w: m.w, h: m.h, x0: m.x0, x1: m.x1, sightX: m.sx, sightY: m.sy, grip: [m.gx, m.gy], clear: m.clear, ok: false };
   }
   let k = best.k;
   let o: VmCorner = offAt(best.oz);
@@ -381,6 +402,7 @@ export function fitViewModelBox(corners: readonly VmCorner[], opts: VmFitOpts): 
   // pedido es del apuntado, que no recibe este offset. Sin ancla se sigue exigiendo centrada como dureza del `ok`.
   const ok = m.clear && m.w <= wMax + 1e-6 && m.h <= hMax + 1e-6 && m.w >= wMin - 1e-6
     && (!opts.sight || !!anch || (Number.isFinite(m.sx) && Math.abs(m.sx - 0.5) <= tol + 1e-6))
-    && (!Number.isFinite(m.x0) || m.x0 >= 0.53 - 1e-6); // y la silueta sin cruzar el centro exacto
-  return { scale: k, off: o, w: m.w, h: m.h, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, grip: [m.gx, m.gy], clear: m.clear, ok };
+    && (!Number.isFinite(m.x0) || m.x0 >= 0.53 - 1e-6) // y la silueta sin cruzar el centro exacto
+    && (!Number.isFinite(m.x1) || m.x1 <= 0.995 + 1e-6); // ni salirse por el borde derecho
+  return { scale: k, off: o, w: m.w, h: m.h, x0: m.x0, x1: m.x1, sightX: opts.sight ? m.sx : NaN, sightY: opts.sight ? m.sy : NaN, grip: [m.gx, m.gy], clear: m.clear, ok };
 }
