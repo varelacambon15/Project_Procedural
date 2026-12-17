@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { dataPanel } from "./simtex";
 import { disposeObject3D } from "./dispose";
+import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
 import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
@@ -45,6 +46,8 @@ export interface RaidHooks {
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
   /** Aspecto de la etapa (tema actual o null al salir): main ajusta exposición y bloom para que no deslumbre. */
   onLook?(theme: string | null): void;
+  /** Calidad Baja activa: desactiva el barrido de materialización de sala (07). */
+  low?(): boolean;
 }
 /** Temas con suelo/emisivos que se quemaban en blanco (notas): se atenúan reflejos y emisivos, y bajan bloom/exposición. */
 const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
@@ -100,6 +103,17 @@ function hazardTex() {
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`; g.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** Retícula holográfica del barrido de materialización de sala (07): rejilla blanca sobre transparente, repetible. */
+function scanTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 64, 64);
+  g.fillStyle = "rgba(255,255,255,0.10)"; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 2;
+  for (const p of [1, 17, 33, 49]) { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 64); g.moveTo(0, p); g.lineTo(64, p); g.stroke(); }
+  g.fillStyle = "rgba(255,255,255,1)";
+  for (const x of [17, 33, 49]) for (const y of [17, 33, 49]) g.fillRect(x - 2, y - 2, 4, 4);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado, como el resto). */
 
 export class Raid {
@@ -109,6 +123,9 @@ export class Raid {
   /** Ambientación del atrezo colocada en buildMap (incursión por tema, defensa, hack, shaft o campaña). */
   propMode: PropAmbience = "incursion";
   private group = new THREE.Group();
+  /** Barrido de materialización de sala (07): plano aditivo, sin luces, visible solo durante el barrido. */
+  private scan: THREE.Mesh | null = null;
+  private scanState: MaterializeState = newMaterializeState();
   private boxes: THREE.Box3[] = [];
   private states: RoomState[] = [];
   /**
@@ -256,6 +273,7 @@ export class Raid {
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
     disposeObject3D(this.group);
     this.scene.remove(this.group); this.group = new THREE.Group();
+    this.scan = null; resetMaterializeState(this.scanState);
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
@@ -1104,6 +1122,12 @@ export class Raid {
         }
       });
     }
+    // Barrido holográfico de materialización de sala (07): plano aditivo que sube del suelo al techo al entrar por
+    // primera vez (0,6 s, sin luces). Se crea tras mergeStatic y con noMerge para que no se fusione ni lo apague el
+    // atenuado de temas; empieza oculto y update() lo enseña solo mientras dura el barrido.
+    this.scan = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: scanTex(), color: pal.accent, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.scan.rotation.x = -Math.PI / 2; this.scan.visible = false; this.scan.userData.noMerge = true; this.scan.renderOrder = 2; this.scan.name = "roomScan";
+    g.add(this.scan);
     this.hooks.onLook?.(map.theme);
     enemyGround.at = this.surfaces.length ? (x, z, y) => this.floorAt(x, z, y) : null;
     this.scene.add(g);
@@ -1233,6 +1257,22 @@ export class Raid {
     this.terrain(dt, player);
     const here = this.roomAt(player);
     if (here) this.current = here;
+    // Barrido de materialización (07): al entrar por primera vez en una sala; en calidad Baja no se activa.
+    {
+      const f = materializeStep(this.scanState, here ? here.room.i : null, dt, this.hooks.low?.() ?? false);
+      const scan = this.scan;
+      if (scan) {
+        const rs = f.active ? this.states.find((s) => s.room.i === f.room) : null;
+        const mat = scan.material as THREE.MeshBasicMaterial;
+        if (rs) {
+          const r = rs.room, H = r.h * (this.kit?.heightScale ?? 1);
+          scan.visible = true;
+          scan.position.set(RAID_ORIGIN.x + r.cx, 0.06 + (H - 0.12) * f.progress, RAID_ORIGIN.z + r.cz);
+          scan.scale.set(Math.max(1, r.w - 0.4), Math.max(1, r.d - 0.4), 1);
+          mat.opacity = f.opacity;
+        } else { scan.visible = false; mat.opacity = 0; }
+      }
+    }
     const st = this.current;
     // Cofres: se abren al acercarse (la tapa gira con muelle y el piloto late mientras está cerrado)
     for (const s of this.states) {
