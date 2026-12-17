@@ -9,7 +9,7 @@ import { clipProfile, frontProfile, stockProfile, type FrontKind, type StockKind
 import { BATCH_MAX_SIMILARITY, SIMILARITY_RANGE, midZone, similarity, spans, zoneLen, type Box2, type Placed, type Stretch } from "./variation";
 import { LONG_ARCHES, LONG_HINTS, LONG_MUTATIONS, LONG_STRUCTURAL, longArchDesign, longArchesFor, longEntry, longKey, longMutationAllowed, longPolys, longSpans, type LEra, type LFamily, type LongDesign } from "./longgen";
 import { CAL_EFFECT, PISTOL_ARCHES, PISTOL_MUTATIONS, STRUCTURAL, archDesign, archesFor, designEntry, designKey, designPolys, designSpans, gripCorners, mutationAllowed, upgradeDesign, type PEra, type PistolDesign } from "./pistolgen";
-import { KIT_MODS, KIT_PLATFORM_TYPE, KIT_ROLE, KitIndex, isKit, kitLengths, realOptics, realSuppressors, kitMagazine, kitMuzzleOptions, kitOpticOptions, kitPlacements, rollKit } from "./kit";
+import { KIT_MODS, KIT_PLATFORM_TYPE, KIT_RETIRED, KIT_ROLE, KitIndex, isKit, kitLengths, realOptics, realSuppressors, kitMagazine, kitMuzzleOptions, kitOpticOptions, kitPlacements, rollKit } from "./kit";
 import { ensureGrip } from "./grip";
 import { recipeStatMods } from "./effects";
 import { isLight, PROC_LIGHTS } from "./lights";
@@ -235,7 +235,7 @@ function stockPart(kit: KitIndex, id: string): string | null {
   const slug = "-lp4" + id.replace(/[^a-z0-9]+/g, "");
   return kit.parts.find((p) => p.id.endsWith(slug))?.id ?? null;
 }
-const serie = (kit: KitIndex, base: AssetEntry | null | undefined, cat: string) => (base?.stockAcc ?? []).filter((a) => a.categoria === cat).map((a) => stockPart(kit, a.id)).filter((x): x is string => !!x);
+const serie = (kit: KitIndex, base: AssetEntry | null | undefined, cat: string) => (base?.stockAcc ?? []).filter((a) => a.categoria === cat).map((a) => stockPart(kit, a.id)).filter((x): x is string => !!x && !KIT_RETIRED.has(x));
 
 function actionHint(body: AssetEntry): { arch: string; strict?: boolean } | undefined {
   const a = body.action; if (!a) return undefined;

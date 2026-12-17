@@ -86,8 +86,13 @@ export class KitIndex {
 
 /** Piezas del kit que no se eligen al generar (siguen siendo la referencia "de serie" de la plataforma). */
 // (el guardamanos liso k-handguard-556-01 ya no: se viste con raíl y ranuras al montarlo, ver assembler.ts)
-const KIT_RETIRED = new Set<string>([
+export const KIT_RETIRED = new Set<string>([
   "k-att-reddot-lp5prmg338", // (02/12: sacada de la MG338 con su raíl inclinado: queda girada ~11° y con dientes de raíl sueltos)
+  // (17/12) Empuñaduras de biblioteca/packs 4 y 5: duplicaban «Bajo el cañón» (12 piezas con el mismo nombre «Empuñadura»
+  // y sin modificadores). Se retiran de la selección y del banco; las partidas guardadas las siguen resolviendo por id.
+  "k-device-foregrip-lagvertical", "k-device-foregrip-lagangulado", "k-device-foregrip-lagtope",
+  "k-device-foregrip-lp4agverticalsmg", "k-device-foregrip-lp4agrvg", "k-device-foregrip-lp4agafga", "k-device-foregrip-lp4agafgb",
+  "k-device-foregrip-lp5agkita", "k-device-foregrip-lp5agkitb", "k-device-foregrip-lp5agkitc", "k-device-foregrip-lp5agkitd", "k-device-foregrip-lp5agkite",
 ]);
 
 /**
