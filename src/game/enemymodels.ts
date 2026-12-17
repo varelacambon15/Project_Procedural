@@ -23,7 +23,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   small: "humanoide_asesino", basic: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
   elite: "soldado_comandante", commander: "soldado_comandante", boss: "humanoide_berserker", warden: "humanoide_berserker",
   carrion: "humanoide_incinerador", butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
-  caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "soldado_base", sniper: "soldado_francotirador",
+  caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
   medic: "soldado_base", glitch: "humanoide_asesino",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
