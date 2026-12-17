@@ -18,6 +18,7 @@ import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
 import { HALL_STATIONS, stationCollider } from "./hallcollide";
 import { hubAtmosphere, hubZone, type HubZone } from "./hubatmo";
+import { RANGE_DIST, RANGE_LANES, rangePropsLayout, receptionLayout, type RangePropKind, type HallPropKind } from "./rangeprops";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -71,7 +72,7 @@ export function buildRange(scene: THREE.Scene): World {
   const rg = new THREE.Group(); rg.position.set(0, 0, RF); rg.rotation.y = Math.PI; scene.add(rg);
   const rangePt = (x: number, z: number) => new THREE.Vector3(-x, 0, RF - z);
   const rgMeshes: THREE.Mesh[] = [];
-  const lanes = [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5];
+  const lanes = [...RANGE_LANES];
 
   // Materiales de panel: losas oscuras con juntas y remaches, pixeladas
   // Instalación de pruebas clara y legible: hormigón claro, paneles gris claro con franja de seguridad, techo con
@@ -312,7 +313,7 @@ export function buildRange(scene: THREE.Scene): World {
 
   // Líneas de distancia en el suelo (finas y claras) con su rótulo de terminal en las paredes
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f4f0, transparent: true, opacity: 0.85 });
-  for (const d of [5, 10, 15, 25, 35, 50, 75]) {
+  for (const d of RANGE_DIST) {
     const ln = new THREE.Mesh(new THREE.PlaneGeometry(W, d % 25 === 0 || d === 10 ? 0.14 : 0.08), lineMat); ln.rotation.x = -Math.PI / 2; ln.position.set(0, 0.012, -d); rg.add(decal(ln));
     const tex = pixelTexture(64, 24, (g) => { g.fillStyle = "#f2f2ee"; g.fillRect(0, 0, 64, 24); g.fillStyle = "#1c1f22"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(`${d}M`, 32, 14); g.fillStyle = "#e07a2a"; g.fillRect(0, 0, 64, 3); });
     for (const x of [-W / 2 + 0.02, W / 2 - 0.02]) {
@@ -338,6 +339,23 @@ export function buildRange(scene: THREE.Scene): World {
   // Cobertura de prueba: bloques de simulación (cajas de paneles)
   for (const [x, z, w, h] of [[-17, -18, 1.4, 1.1], [-15.6, -18.4, 1, 1.6], [17, -36, 1.4, 1.2], [-4.8, -40, 1.6, 1], [4.9, -22, 1.2, 1.3], [-19, -58, 2, 1.4], [18, -62, 1.6, 2], [-8, -68, 2.4, 1.2], [9, -74, 1.4, 1.6], [0, -60, 1, 2.2]]) box(w, h, w, x, h / 2, z, wall);
   { const m = sign(t("sign.range"), "#3a9ad8", 4, 1); m.position.set(0, DOOR_H + 0.9, BACK - 0.02); m.rotation.y = Math.PI; scene.add(m); }
+
+  // ---------- Atrezo del campo de tiro (06): raíles de blancos en el techo, focos emisivos por calle y línea, paneles
+  // acústicos laterales con textura procedural. Solo emisivos y estáticos (sin luces reales): se fusionan en mergeStatic.
+  {
+    const acustTex = pixelTexture(32, 16, (g) => {
+      g.fillStyle = "#2f343a"; g.fillRect(0, 0, 32, 16);
+      for (let y = 0; y < 16; y += 4) for (let x = -8; x < 32; x += 8) {
+        const ox = (y / 4) % 2 ? 4 : 0;
+        g.fillStyle = "#3d444c"; g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + 7, y + 3); g.lineTo(x + ox, y + 3); g.closePath(); g.fill();
+        g.fillStyle = "#1e2227"; g.beginPath(); g.moveTo(x + ox + 7, y); g.lineTo(x + ox + 7, y + 3); g.lineTo(x + ox, y + 3); g.closePath(); g.fill();
+      }
+    }, [26, 1]);
+    const acust = new THREE.MeshStandardMaterial({ map: acustTex, roughness: 0.95, metalness: 0.05 });
+    const spotLens = new THREE.MeshStandardMaterial({ color: 0xffe9c8, emissive: 0xffd49a, emissiveIntensity: 1.35 });
+    const propMats: Record<RangePropKind, THREE.Material> = { rail: steel, hanger: steel, trolley: dark, spotBody: dark, spotLens, acoustic: acust };
+    for (const p of rangePropsLayout()) box(p.w, p.h, p.d, p.x, p.y, p.z, propMats[p.kind], false, false);
+  }
 
   into = scene;
   // ---------- Cuadros de datos y mensajes del sistema (en el campo de tiro) ----------
@@ -513,6 +531,12 @@ export function buildRange(scene: THREE.Scene): World {
     zoneLabel("zone.armory", "#5fe0e8", -14.5, 12.5, Math.PI / 2);
     zoneLabel("zone.ops", "#f2b45a", 14.5, 18.5, -Math.PI / 2);
     zoneLabel("zone.training", "#ff9a4a", 0, 23, Math.PI);
+  }
+
+  // ---------- Recepción del hall (06): mostrador junto a la pared frontal, lejos de puertas y puestos ----------
+  {
+    const hallPropMats: Record<HallPropKind, THREE.Material> = { counter: dark, counterTrim: steel, counterGlow: neonC, counterScreen: neonC };
+    for (const p of receptionLayout()) box(p.w, p.h, p.d, p.x, p.y, p.z, hallPropMats[p.kind], !!p.collide, p.shoot !== false);
   }
 
   // ---------- Zona de entrenamiento y de pruebas (en el campo de tiro, pasillo lateral pasada la línea de tiro) ----------
