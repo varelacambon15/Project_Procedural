@@ -12,7 +12,7 @@ import { LoopGuard } from "./loopguard";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
 import * as THREE from "three";
-import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
+import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
@@ -617,8 +617,6 @@ async function boot() {
     el.innerHTML = `<span>${t(`sp.${inv.superId}`)}</span><span class="bar"><i style="width:${pct}%"></i></span><b>${left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %"}</b>`;
   };
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
-  /** Equipamiento que se lanza con la mano (gesto de lanzar); el resto se despliega o activa en la cadera. */
-  const GADGET_THROW: ReadonlySet<GadgetKind> = new Set<GadgetKind>(["orb", "knife", "mine", "chain", "harpoon", "teleport"]);
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
   const syncGadget = () => { if (gpouch.g !== (inv.gadget as unknown)) { const fresh = gpouch.g == null; gpouch.equip(inv.gadget as never); if (fresh && inv.gadget) gpouch.charges = inv.gadget.charges; } };
   const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (PAD_NAMES[input.padBinds[action]] ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
@@ -2748,7 +2746,7 @@ async function boot() {
         else if (gadgets.use(inv.gadget)) {
           gpouch.use();
           if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
-          else gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate");
+          else gun.gadgetGesture(inv.gadget.kind === "teleport" ? "throw" : "activate");
           raid.campaign?.useGadget();
         } else toast(t("gd.fail"));
       }

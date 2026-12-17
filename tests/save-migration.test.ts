@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { SAVE_VERSION, parseSave } from "../src/game/save";
 import { GADGET_GRENADE_KINDS, GRENADE_CARRY_MAX, GRENADE_KINDS, GRENADE_KIND_LIST, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade } from "../src/game/grenades";
 import { GADGET_KINDS, GADGET_KIND_LIST, gadgetSpecForGrenade, makeGadget } from "../src/game/gadgets";
-import { getLang, setLang, t } from "../src/i18n";
+import { getLang, hasKey, setLang, t } from "../src/i18n";
 import { WeaponGenerator } from "../src/weapons/generator";
 import type { Manifest } from "../src/weapons/types";
 
@@ -172,6 +172,7 @@ describe("reclasificación de equipamiento a granadas", () => {
     try {
       setLang("en"); expect(t("gr.full")).toContain("16");
       setLang("es"); expect(t("gr.full")).toContain("16");
+      for (const k of GADGET_GRENADE_KINDS) { expect(hasKey("en", `gr.d.${k}`)).toBe(false); expect(hasKey("es", `gr.d.${k}`)).toBe(false); }
     } finally { setLang(prev); }
   });
 });
