@@ -1028,7 +1028,7 @@ export class HandV2 {
   get skin(): THREE.Object3D { return this.scene; }
   private poseFinger(ch: THREE.Bone[], ang: number[]) {
     for (let k = 0; k < 3; k++) ch[k].quaternion.copy(this.rest.get(ch[k])!).multiply(qx(lim(ang[k], FLEX_DEDO[k]))); // (positivo sobre X local = hacia la palma)
-    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(lim(ang[3], [-0.35, 0.35]))).multiply(qx(lim(ang[0], FLEX_DEDO[0]))); // (91e: abre o cierra el dedo en el plano de la palma)
+    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(lim(ang[3], [-1.2, 1.2]))).multiply(qx(lim(ang[0], FLEX_DEDO[0]))); // (91e: abre o cierra el dedo en el plano de la palma; 17-12: tope ±1,2 para el índice libre bien abierto)
   }
   /** Pulgar: oposición (Z local; en la izquierda el giro se invierte) y flexión de las falanges (X local). */
   private poseThumb(c: number, turn: number, swing: number, phal?: number[], base?: readonly [number, number, number, number]) {
@@ -1187,7 +1187,8 @@ export class HandV2 {
       const ch = this.fingers[f], poses: ChainPose[] = [];
       const loose = !!o.free?.includes(f);
       // Índice recto: hacia la boca (la empuñadura va inclinada y, siguiendo la mano, apuntaba al suelo)
-      const splay = loose ? THREE.MathUtils.clamp(Math.atan2(-lat.x, fwd.x), -0.38, 0.38) : 0;
+      const raw = Math.atan2(-lat.x, fwd.x); // (17-12: si el índice libre ya se separa >0,4 rad, abre un 45% más para despegar su silueta del medio)
+      const splay = loose ? THREE.MathUtils.clamp(Math.abs(raw) > 0.4 ? raw * 1.45 : raw, -1.1, 1.1) : 0;
       const want = [...(loose ? [0.12, 0.12, 0.1] : o.seed?.phal[f] ?? this.wantOf(curl, f)).slice(0, 3), splay];
       for (let a = loose ? -0.15 : 0; a <= (loose ? 0.6 : 1.6); a += loose ? 0.09 : 0.12) {
         const held = ch.map((b) => b.quaternion.clone());
