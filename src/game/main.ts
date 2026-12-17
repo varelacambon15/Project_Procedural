@@ -703,6 +703,7 @@ async function boot() {
     launch: (vy) => { player.vel.y = vy; player.onGround = false; },
     anchor: (p, d, floor) => { player.rope = { anchor: p, len: d, zip: true, floor }; zipT = 0; zipLast = Infinity; zipStall = 0; },
     hookables: () => [scene],
+    beam: (from, to, color) => gun.beamFx(from, to, color),
     refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
     boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },

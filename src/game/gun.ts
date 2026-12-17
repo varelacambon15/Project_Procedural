@@ -3410,6 +3410,10 @@ export class Gun {
 
   private combatFx: CombatFx | null = null;
   private get combat() { return (this.combatFx ??= new CombatFx(this.scene, settings.quality)); }
+  /** Haz de energía del equipamiento: mismo pool acotado que el resto de efectos del arma. */
+  beamFx(from: THREE.Vector3, to: THREE.Vector3, color = 0x8fd8ff, life = 0.08) {
+    this.combat.beam(from, to, color, life);
+  }
   /** Rehace los pools de efectos si cambió la calidad gráfica (menú de ajustes). */
   refreshFxQuality() { this.combatFx?.setQuality(settings.quality); }
   private tracer(a: THREE.Vector3, b: THREE.Vector3, color: string, life = 0.07) {

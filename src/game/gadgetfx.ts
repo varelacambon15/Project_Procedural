@@ -27,6 +27,8 @@ export interface GadgetHooks {
   /** Cura al jugador (generador de vida). */
   heal?(amount: number): void;
   sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit"): void;
+  /** Haz de energía (opcional): si se entrega, usa el pool acotado de `CombatFx`; si falta, línea propia. */
+  beam?(from: THREE.Vector3, to: THREE.Vector3, color: number): void;
 }
 interface Live { kind: GadgetSpec["kind"]; g: GadgetSpec; root: THREE.Object3D; t: number; cd: number; dep: number; pos: THREE.Vector3; box?: THREE.Box3; vel?: THREE.Vector3 }
 
@@ -105,7 +107,10 @@ export class GadgetFx {
     const p = this.hooks.feet().clone().addScaledVector(f, dist); if (!onGround) p.y = eye.y; return { p, f, eye, dir };
   }
   private nearest(from: THREE.Vector3, r: number) { let best: Dummy | null = null, bd = r; for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(from); if (dd < bd) { bd = dd; best = d; } } return best; }
-  private beam(a: THREE.Vector3, b: THREE.Vector3, c: number) { const g = new THREE.BufferGeometry().setFromPoints([a, b]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 })); this.scene.add(m); this.fx.push({ m, t: 0, life: 0.08 }); }
+  private beam(a: THREE.Vector3, b: THREE.Vector3, c: number) {
+    if (this.hooks.beam) { this.hooks.beam(a, b, c); return; }
+    const g = new THREE.BufferGeometry().setFromPoints([a, b]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 })); this.scene.add(m); this.fx.push({ m, t: 0, life: 0.08 });
+  }
   private burst(at: THREE.Vector3, r: number, c: number) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), add(c, 0.6)); m.position.copy(at); m.scale.setScalar(r * 0.3); m.userData.r = r; this.scene.add(m); this.fx.push({ m, t: 0, life: 0.35 }); }
   private explode(at: THREE.Vector3, r: number, dmg: number, c: number) {
     this.burst(at, r, c); this.hooks.sound("boom");
