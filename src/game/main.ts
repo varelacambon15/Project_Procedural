@@ -14,7 +14,7 @@ import { countResources } from "./dispose";
 import * as THREE from "three";
 import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
-import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
+import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
 import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
@@ -1284,7 +1284,7 @@ async function boot() {
         toast(`${displayName(it.spec)} · ${t("ui.equippedTo")}`); autosave();
       });
     } else if (gnade) {
-      if (inv.grenades.length >= 8) { toast(t("gr.full")); return; }
+      if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
       nadeDrops.splice(nadeDrops.indexOf(gnade), 1);
       flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); });
     } else if (garmor) {
@@ -2533,7 +2533,7 @@ async function boot() {
     return best;
   }
   function pickNade(n: (typeof nadeDrops)[number]) {
-    if (inv.grenades.length >= 8) { toast(t("gr.full")); return; }
+    if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
     gun.gadgetGesture("soft");
     inv.grenades.push(n.g); if (inv.grenadeActive < 0) inv.grenadeActive = inv.grenades.length - 1;
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));

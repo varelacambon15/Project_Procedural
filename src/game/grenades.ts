@@ -7,6 +7,9 @@ export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singula
 export const GADGET_GRENADE_KINDS = ["orb", "knife", "mine", "chain", "harpoon"] as const;
 export type GadgetGrenadeKind = (typeof GADGET_GRENADE_KINDS)[number];
 export const isGadgetGrenade = (k: string): k is GadgetGrenadeKind => (GADGET_GRENADE_KINDS as readonly string[]).includes(k);
+/** Tope de granadas en la mochila: 16 = 8 que ya se podían llevar + hasta 8 equipos de los 5 tipos reclasificados. */
+export const GRENADE_CARRY_MAX = 16;
+export const canCarryGrenade = (count: number): boolean => count < GRENADE_CARRY_MAX;
 export type GrenadeRarity = "comun" | "poco" | "rara" | "epica" | "legendaria";
 export interface GrenadeSpec {
   uid: number; kind: GrenadeKind; rarity: GrenadeRarity; seed: number;

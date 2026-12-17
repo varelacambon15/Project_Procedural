@@ -6,7 +6,7 @@ import { RARITIES, type WeaponGenerator } from "../../weapons/generator";
 import type { WeaponSpec, RarityId } from "../../weapons/types";
 import { t } from "../../i18n";
 import { displayName } from "../../weapons/naming";
-import { GRENADE_RARITY, makeGrenade, type GrenadeKind, type GrenadeRarity } from "../grenades";
+import { GRENADE_RARITY, canCarryGrenade, makeGrenade, type GrenadeKind, type GrenadeRarity } from "../grenades";
 import { grenadeThumb } from "../grenademodel";
 import { armorCard, gadgetCard, grenadeCard } from "./common";
 import { GADGET_RARITY, makeGadget, type GadgetRarity } from "../gadgets";
@@ -274,7 +274,7 @@ export class ShopScreen {
       const i = Number(nadeBtn.dataset.buynade), { sc } = this.showcase(), g = this.nadeAt(i); if (!g) return;
       const price = GRENADE_RARITY[g.rarity].price;
       if (sc.sold[i] || this.inv.credits < price) return;
-      if (this.inv.grenades.length >= 8) { this.hooks.toast(t("gr.full")); return; }
+      if (!canCarryGrenade(this.inv.grenades.length)) { this.hooks.toast(t("gr.full")); return; }
       this.inv.credits -= price; sc.sold[i] = true; this.inv.grenades.push(g);
       if (this.inv.grenadeActive < 0) this.inv.grenadeActive = this.inv.grenades.length - 1;
       this.hooks.toast(t("gr.bought", { n: t(`gr.${g.kind}`) })); this.render(); return;
@@ -315,14 +315,14 @@ export class ShopScreen {
     if (tile) { this.sel = Number(tile.dataset.slot); this.render(); }
   }
   /**
-   * Cápsulas de equipo y de piezas (04/12): se comprueba antes de cobrar que haya sitio (granadas 8, equipamiento 8,
+   * Cápsulas de equipo y de piezas (04/12): se comprueba antes de cobrar que haya sitio (granadas 16, equipamiento 8,
    * armaduras 12) o piezas nuevas; lo que sale va directo al inventario o al banco y se avisa con un aviso.
    */
   private openItemCrate(id: CrateId) {
     const c = CRATES[id], st = this.state();
     if (this.inv.credits < c.price) { this.hooks.toast(t("shop.err.credits")); return; }
     if (id === "gear") {
-      const kind = rollGearKind({ grenade: this.inv.grenades.length < 8, gadget: this.inv.gadgets.length < 8, armor: this.inv.armors.length < 12 }, Math.random);
+      const kind = rollGearKind({ grenade: canCarryGrenade(this.inv.grenades.length), gadget: this.inv.gadgets.length < 8, armor: this.inv.armors.length < 12 }, Math.random);
       if (!kind) { this.hooks.toast(t("shop.err.gearFull")); return; }
       const r = openCrate(st, this.inv.credits, id, Math.random); if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
       const seed = Math.floor(Math.random() * 2 ** 31);
