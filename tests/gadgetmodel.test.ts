@@ -206,6 +206,14 @@ describe("modelos GLB del equipamiento", () => {
     for (const kind of KINDS) { expect(finite(GADGET_MODEL_SIZE[kind])).toBe(true); expect(GADGET_MODEL_SIZE[kind]).toBeGreaterThan(0); }
   });
 
+  it("los 4 equipos nuevos tienen su miniatura 2D en assets/equipo", () => {
+    for (const kind of Object.keys(NUEVOS)) {
+      const png = readFileSync(resolve(__dirname, "..", "assets", "equipo", `${kind}.png`));
+      expect(png.subarray(1, 4).toString("ascii"), kind).toBe("PNG");
+      expect(png.length, kind).toBeGreaterThan(1000);
+    }
+  });
+
   it("los pivotes nuevos se animan mientras el equipo está activo y el objeto se retira al acabar", async () => {
     // Escena mínima con el GLB ya cargado en caché (sin render): se inspeccionan los nodos `mov_*` tras `update`.
     const setup = (kind: GadgetKind) => {
