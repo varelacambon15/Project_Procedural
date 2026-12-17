@@ -228,4 +228,38 @@ it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
     expect(checked).toBeGreaterThan(80);
     expect(blocked, rows.join("\n")).toBe(0);
   }, 1800000);
+
+  it("el alza rústica (iron:hi_rustica) apunta al centro de la pantalla (<2 px)", async () => {
+    const asm = new WeaponAssembler(gen, "./weapons/");
+    const cam = new THREE.PerspectiveCamera(VM_FOV, W / H, 0.02, 30); cam.position.z = VM_BACK; cam.updateMatrixWorld(true);
+    // El alza rústica se monta de serie en armas largas de era rústica (una de cada tantas según la semilla) y también
+    // como óptica explícita: se filtra antes de ensamblar para no montar miles de armas ajenas al test.
+    const rusticIrons = (gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id) && j.eras.includes("rustic"));
+    const mayBeRustica = (w: ReturnType<typeof gen.generate>) => w.optic === "iron:hi_rustica"
+      || (!w.optic && w.era === "rustic" && rusticIrons.length > 0 && rusticIrons[(w.seed >>> 0) % rusticIrons.length]?.id === "hi_rustica");
+    let checked = 0, explicit = 0, implicit = 0, noHole = 0, bad = 0, worst = 0; const rows: string[] = []; const types = new Set<string>();
+    for (let s = 0; s < 1700; s++) {
+      const w = gen.generate(s * 97 + 13);
+      if (!mayBeRustica(w)) continue;
+      let a; try { a = await asm.assemble(w); } catch { continue; }
+      if (a.sightY === null) continue;
+      const part = sightPart(a); if (!part || part.from.id !== "iron:hi_rustica") continue;
+      checked++; types.add(w.type);
+      if (w.optic === "iron:hi_rustica") explicit++; else implicit++;
+      const y = holeY(part.object);
+      if (y === null) { noHole++; continue; } // no debería pasar: la mirilla rústica tiene hueco cerrado
+      aim(a, w, cam);
+      const p = new THREE.Vector3(a.sightX ?? a.opticX ?? a.handles.grip.x, y, 0).applyMatrix4(a.group.matrixWorld).project(cam);
+      const dx = (p.x * 0.5 + 0.5) * W - W / 2, dy = (0.5 - p.y * 0.5) * H - H / 2, e = Math.hypot(dx, dy);
+      worst = Math.max(worst, e);
+      if (e >= 2) { bad++; if (rows.length < 20) rows.push(`${w.name} [${w.type}] seed=${w.seed}: ${e.toFixed(2)} px (dx=${dx.toFixed(2)}, dy=${dy.toFixed(2)})`); }
+    }
+    console.log(`alza rústica: ${checked} armas (${explicit} explícitas, ${implicit} de serie), ${types.size} tipos, ${bad} fuera, peor ${worst.toFixed(2)} px`);
+    for (const r of rows) console.log("  " + r);
+    expect(checked).toBeGreaterThan(15);
+    expect(explicit).toBeGreaterThan(0);
+    expect(noHole).toBe(0);
+    expect(bad, rows.join("\n")).toBe(0);
+    expect(worst).toBeLessThan(2);
+  }, 1800000);
 });
