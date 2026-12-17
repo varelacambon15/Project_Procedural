@@ -64,6 +64,35 @@ export function reloadUbgl(w: WeaponSpec): boolean {
   st.loaded += n; st.reserve -= n; return true;
 }
 
+/** Recarga propia del lanzador en curso (segundos que faltan y duración total, para la animación). */
+export interface UbglReloadState { remaining: number; duration: number }
+
+/** Segundos que tarda la recarga propia del lanzador; no depende de la recarga del arma base. */
+export function ubglReloadDuration(def: UbglDef, perksReload = 0): number {
+  return (def.kind === "shotgun" ? 0.85 : 1.15) * Math.max(0.5, 1 - perksReload);
+}
+
+/** Arranca una recarga propia del lanzador si falta carga y queda reserva; null si no procede. */
+export function startUbglReload(w: WeaponSpec, perksReload = 0): UbglReloadState | null {
+  const u = ubglOf(w), st = ensureUbglState(w);
+  if (!u || !st || st.loaded >= u.def.mag || st.reserve <= 0) return null;
+  const duration = ubglReloadDuration(u.def, perksReload);
+  return { remaining: duration, duration };
+}
+
+/**
+ * Avanza la recarga propia del lanzador. Devuelve el estado nuevo (null al terminar), el progreso 0..1 para la pose y
+ * si acaba de completar; al completar pasa la munición de la reserva al cargador con reloadUbgl. `state` null = cancelada.
+ */
+export function tickUbglReload(w: WeaponSpec, state: UbglReloadState | null, dt: number): { state: UbglReloadState | null; progress: number; completed: boolean } {
+  if (!state) return { state: null, progress: 0, completed: false };
+  const remaining = Math.max(0, state.remaining - Math.max(0, dt));
+  const progress = 1 - remaining / state.duration;
+  if (remaining > 0) return { state: { remaining, duration: state.duration }, progress, completed: false };
+  reloadUbgl(w);
+  return { state: null, progress: 1, completed: true };
+}
+
 /** Repone munición de reserva (caja de munición): un 25 % del máximo, redondeado y al menos 1. Devuelve cuánto entró. */
 export function addUbglAmmo(w: WeaponSpec): number {
   const u = ubglOf(w), st = ensureUbglState(w);

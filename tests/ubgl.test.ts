@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { ACCESSORIES, UBGL_TYPES, ubglDef } from "../src/weapons/accessories";
 import { attach, canMount, detach, deviceHost, mountedAcc, newAcc } from "../src/weapons/accbank";
-import { addUbglAmmo, fireUbgl, regenUbglReserve, reloadUbgl, shotgunPelletDamage, UBGL_PELLETS, UBGL_REGEN_SECONDS, ubglEmpty, ubglOf, ubglState } from "../src/game/ubgl";
+import { addUbglAmmo, fireUbgl, regenUbglReserve, reloadUbgl, shotgunPelletDamage, startUbglReload, tickUbglReload, ubglEmpty, ubglOf, ubglReloadDuration, ubglState, UBGL_PELLETS, UBGL_REGEN_SECONDS } from "../src/game/ubgl";
+import { Gun } from "../src/game/gun";
 import { parseSave, SAVE_VERSION } from "../src/game/save";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
 
@@ -135,5 +136,106 @@ describe("lanzadores bajo el cañón (93)", () => {
     const wrong = structuredClone(w); wrong.ubglAmmo = { kind: "grenade", loaded: 0, reserve: 0 };
     const rw = parseSave(save(wrong)); expect(rw.ok).toBe(true); if (!rw.ok) return;
     expect(rw.data.weapons[0].spec.ubglAmmo).toEqual({ kind: "plasma", loaded: 3, reserve: 9 });
+  });
+
+  it("ciclo de recarga propia: duración por lanzador, progreso, completar y cancelar sin mover munición", () => {
+    const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
+    attach(gen, w, newAcc("light", "acc:ubgl_granada"));
+    const u = ubglOf(w)!;
+    expect(ubglReloadDuration(u.def)).toBeCloseTo(1.15, 5);
+    expect(ubglReloadDuration(u.def, 0.5)).toBeCloseTo(1.15 * 0.5, 5); // el perk tiene tope del 50 %
+    expect(startUbglReload(w)).toBeNull(); // lleno: no procede
+    fireUbgl(w);
+    const r0 = startUbglReload(w)!;
+    expect(r0.duration).toBeCloseTo(1.15, 5);
+    const mid = tickUbglReload(w, r0, 0.5);
+    expect(mid.completed).toBe(false);
+    expect(mid.progress).toBeCloseTo(0.5 / 1.15, 5);
+    expect(mid.state!.remaining).toBeCloseTo(0.65, 5);
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 0, reserve: 6 });
+    // Cancelar (estado null) a mitad: no completa ni al avanzar mucho tiempo
+    const cancelled = tickUbglReload(w, null, 10);
+    expect(cancelled).toEqual({ state: null, progress: 0, completed: false });
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 0, reserve: 6 });
+    // Ciclo completo: al terminar pasa 1 carga de la reserva
+    const done = tickUbglReload(w, r0, 2);
+    expect(done.completed).toBe(true);
+    expect(done.state).toBeNull();
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 1, reserve: 5 });
+    // La escopeta auxiliar tarda menos (0,85 s)
+    attach(gen, w, newAcc("light", "acc:ubgl_escopeta"));
+    fireUbgl(w); fireUbgl(w);
+    expect(ubglReloadDuration(ubglOf(w)!.def)).toBeCloseTo(0.85, 5);
+    expect(startUbglReload(w)).not.toBeNull();
+    w.ubglAmmo = { kind: "shotgun", loaded: 2, reserve: 0 };
+    expect(startUbglReload(w)).toBeNull(); // sin reserva: no procede
+  });
+
+  it("en Gun: recargar el lanzador es independiente del arma base y se cancela al alternar o cambiar de arma", () => {
+    const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
+    attach(gen, w, newAcc("light", "acc:ubgl_granada"));
+    const makeGun = (spec: WeaponSpec, ammo = 17) => {
+      const g = Object.create(Gun.prototype) as Record<string, any>;
+      g.item = { uid: 1, spec, ammo };
+      g.ubglOn = false; g.ubglReload = null; g.ubglRegenT = 0; g.ubglPivots = []; g.ubglShots = [];
+      g.devFx = null; g.deviceOn = false; g.equipT = 0; g.holsterT = 0; g.pending = null; g.model = null; g.fx = null;
+      g.reloadT = 0; g.burstLeft = 0; g.inspectT = 0; g.perks = { reload: 0 };
+      g.anim = { p: { holster: 0.3, reload: { phases: [["out", 0.4], ["in", 0.4], ["rack", 0.2]] } }, reloadOverride: null };
+      g.hooks = { dummies: () => [] };
+      g.sfx = () => {};
+      return g;
+    };
+    const g = makeGun(w);
+    expect(g.toggleDevice()).toBe(true);
+    expect(g.ubglOn).toBe(true);
+    expect(fireUbgl(w)).toBe(true);
+    g.startReload();
+    expect(g.ubglReloading).toBe(true);
+    expect(g.reloadT).toBe(0); // no arranca la recarga del arma base
+    expect(g.item.ammo).toBe(17); // ni toca su munición
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 0, reserve: 6 });
+    g.updateUbgl(0.5);
+    expect(g.ubglReloading).toBe(true);
+    expect(ubglState(w)!.loaded).toBe(0);
+    g.updateUbgl(1.0);
+    expect(g.ubglReloading).toBe(false);
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 1, reserve: 5 });
+    expect(g.item.ammo).toBe(17);
+    expect(g.reloadT).toBe(0);
+    // Cancelación con la acción de módulo (T): apaga el lanzador y no recarga nada
+    expect(fireUbgl(w)).toBe(true);
+    g.startReload();
+    expect(g.ubglReloading).toBe(true);
+    expect(g.toggleDevice()).toBe(false);
+    expect(g.ubglReloading).toBe(false);
+    g.updateUbgl(5);
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 0, reserve: 5 });
+    expect(g.item.ammo).toBe(17);
+    // Cancelación al cambiar de arma: se corta en el acto y no se completa durante el gesto de guardar
+    expect(g.toggleDevice()).toBe(true);
+    g.startReload();
+    expect(g.ubglReloading).toBe(true);
+    // con modelo en mano, equip() entra por el gesto de guardar (no hace falta cargar el modelo en el test)
+    g.model = {};
+    void g.equip({ uid: 2, spec: w, ammo: 30 });
+    expect(g.ubglReloading).toBe(false);
+    expect(g.ubglOn).toBe(false);
+    expect(g.holsterT).toBeGreaterThan(0);
+    g.updateUbgl(5);
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 0, reserve: 5 });
+    g.model = null;
+    // Mientras el arma base recarga, el lanzador no arranca su recarga (sin solaparse)
+    fireUbgl(w);
+    const g2 = makeGun(w, 5);
+    g2.ubglOn = true; g2.reloadT = 0.8; g2.startUbglReload();
+    expect(g2.ubglReloading).toBe(false);
+    expect(g2.reloadT).toBe(0.8);
+    expect(g2.item.ammo).toBe(5);
+    // La recarga del arma base sigue su curso normal y no toca la munición del lanzador
+    g2.ubglOn = false; g2.reloadT = 0;
+    g2.startReload();
+    expect(g2.reloadT).toBeGreaterThan(0);
+    expect(g2.ubglReloading).toBe(false);
+    expect(ubglState(w)).toEqual({ kind: "grenade", loaded: 0, reserve: 5 });
   });
 });
