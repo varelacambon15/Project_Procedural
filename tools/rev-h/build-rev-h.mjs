@@ -360,22 +360,36 @@ const manifest = {
 };
 writeFileSync(OUT_MAN, JSON.stringify(manifest, null, 1) + "\n");
 
-// ---- actualizar la entrada de REV-H en raw/kit39/catalogo.json (largo, tris, secciones y anclas) ----
+// ---- actualizar SOLO la entrada de REV-H en raw/kit39/catalogo.json (sin reformatear el resto) ----
 const CAT = path.join(ROOT, "raw/kit39/catalogo.json");
 if (existsSync(CAT)) {
-  const cat = JSON.parse(readFileSync(CAT, "utf8"));
-  const w = cat.find((x) => x.nombre === "REV-H");
-  if (w) {
-    w.largo_m = largo;
-    w.triangulos_total = total;
-    w.boca_diametro_m = manifest.boca_diametro_m;
-    w.piezas = Object.fromEntries(Object.entries(piezas).map(([k, v]) => [k, {
-      triangulos: v.triangulos,
-      ...(v.seccion_union_m ? { seccion_union_m: v.seccion_union_m } : {}),
-      ...(v.tipo_cargador ? { tipo_cargador: v.tipo_cargador } : {}),
-    }]));
-    w.anclas = manifest.anclas;
-    writeFileSync(CAT, JSON.stringify(cat, null, 1) + "\n");
+  const txt = readFileSync(CAT, "utf8");
+  const key = '"nombre": "REV-H"';
+  const ki = txt.indexOf(key);
+  if (ki >= 0) {
+    const start = txt.lastIndexOf("{", ki);
+    let depth = 0, end = -1, inStr = false, esc = false;
+    for (let p = start; p < txt.length; p++) {
+      const c = txt[p];
+      if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) { end = p + 1; break; }
+    }
+    if (end > start) {
+      const w = JSON.parse(txt.slice(start, end));
+      w.largo_m = largo;
+      w.triangulos_total = total;
+      w.boca_diametro_m = manifest.boca_diametro_m;
+      w.piezas = Object.fromEntries(Object.entries(piezas).map(([k, v]) => [k, {
+        triangulos: v.triangulos,
+        ...(v.seccion_union_m ? { seccion_union_m: v.seccion_union_m } : {}),
+        ...(v.tipo_cargador ? { tipo_cargador: v.tipo_cargador } : {}),
+      }]));
+      w.anclas = manifest.anclas;
+      const body = JSON.stringify(w, null, 1).split("\n").map((l, i) => (i ? " " + l : l)).join("\n");
+      writeFileSync(CAT, txt.slice(0, start) + body + txt.slice(end));
+    }
   }
 }
 console.log(JSON.stringify({ total, largo, alto, ratio: round4(alto / largo), info: Object.fromEntries(Object.entries(info).map(([k, v]) => [k, { tris: v.tris, min: [round4(v.bb.min.x), round4(v.bb.min.y), round4(v.bb.min.z)], max: [round4(v.bb.max.x), round4(v.bb.max.y), round4(v.bb.max.z)] }])) }, null, 1));
