@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { WeaponGenerator } from "../src/weapons/generator";
+import type { Manifest, RarityId } from "../src/weapons/types";
+import { Inventory, makeItem } from "../src/game/inventory";
+import { isBossLegendary } from "../src/game/tension";
+import { deliverCampaignLoot } from "../src/game/campaignloot";
 import {
   ALL_LEVEL_IDS, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGES, STAGE_COUNT, campaignDone, challengeClears, challengeEligible, challengeGoal, challengePool, challengeTypesOf, finishLevel, generateLevel,
   isUnlocked, levelId, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, totalChallenges, totalChallengeTypes, validateLevels, type CampaignLevel,
@@ -292,5 +298,63 @@ describe("campaña Into the ProcNet: progreso, desafíos y recompensas", () => {
     expect(st.levels["e4-l2"].challenges).toEqual({ clears: 1, types: ["accuracy"] });
     const r = parseSave(JSON.stringify({ version: SAVE_VERSION, weapons: [], campaign: st }));
     expect(r.ok && migrateCampaign(r.data.campaign)).toEqual(st);
+  });
+});
+
+describe("campaña Into the ProcNet: entrega del botín del jefe", () => {
+  const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
+  let seed = 100;
+  const mkRoll = (calls: RarityId[]) => (rarity: RarityId) => { calls.push(rarity); return makeItem(gen.generate(seed++, undefined, rarity), 1); };
+
+  it("e10-l10 garantiza legendaria marcada como botín de jefe y la guarda; repetirlo da la épica normal sin marca", () => {
+    const res = finishLevel(newCampaign(), generateLevel(10, 10, 7), win);
+    expect(res.rewards.guaranteed).toBe(true);
+    const inv = new Inventory(), calls: RarityId[] = [];
+    const it = deliverCampaignLoot(res.rewards, inv, mkRoll(calls))!;
+    expect(calls).toEqual(["legendaria"]);
+    expect(it.spec.rarity.id).toBe("legendaria");
+    expect(isBossLegendary(it)).toBe(true);
+    expect(inv.all).toContain(it);
+    const again = finishLevel(res.state, generateLevel(10, 10, 8), win);
+    expect(again.rewards.guaranteed).toBe(false);
+    const inv2 = new Inventory(), calls2: RarityId[] = [];
+    const it2 = deliverCampaignLoot(again.rewards, inv2, mkRoll(calls2))!;
+    expect(calls2).toEqual(["epica"]);
+    expect(it2.spec.rarity.id).toBe("epica");
+    expect(isBossLegendary(it2)).toBe(false);
+    expect(inv2.all).toContain(it2);
+  });
+
+  it("otros niveles y jefes no garantizan legendaria ni la marcan", () => {
+    for (const [e, n] of [[1, 1], [5, 10], [9, 10]] as const) {
+      const res = finishLevel(newCampaign(), generateLevel(e, n, 7), win);
+      expect(res.rewards.guaranteed).toBe(false);
+      const inv = new Inventory(), calls: RarityId[] = [];
+      const it = deliverCampaignLoot(res.rewards, inv, mkRoll(calls))!;
+      expect(calls, `${e}-${n}`).toEqual([res.rewards.rarity]);
+      expect(it.spec.rarity.id, `${e}-${n}`).toBe(res.rewards.rarity);
+      expect(isBossLegendary(it), `${e}-${n}`).toBe(false);
+      expect(inv.all).toContain(it);
+    }
+  });
+
+  it("sin botín no entrega nada; con inventario y almacén llenos la legendaria no se pierde y el guardado la conserva", () => {
+    let called = 0;
+    expect(deliverCampaignLoot({ rarity: null, guaranteed: false }, new Inventory(), () => { called++; throw new Error("no debe tirar"); })).toBeNull();
+    expect(called).toBe(0);
+
+    const inv = new Inventory(), filler = gen.generate(7, undefined, "comun");
+    for (const area of [inv.equip, inv.pack, inv.storage]) for (let i = 0; i < area.length; i++) area[i] = makeItem(filler, 1);
+    const res = finishLevel(newCampaign(), generateLevel(10, 10, 7), win);
+    const it = deliverCampaignLoot(res.rewards, inv, mkRoll([]))!;
+    expect(isBossLegendary(it)).toBe(true);
+    expect(inv.storage[inv.storage.length - 1]).toBe(it); // desborda el almacén por encima del tope en vez de perderse
+    const saved = { version: SAVE_VERSION, savedAt: "", name: "Botín", playSeconds: 1, credits: 0,
+      weapons: [{ spec: it.spec, ammo: it.ammo, area: "storage", index: 0 }], active: 0, bank: [], shop: { spent: 0, history: [] },
+      settings: {}, lang: "es", pixelLevel: 64 };
+    const r = parseSave(JSON.stringify(saved));
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.data.weapons[0].spec.rarity.id).toBe("legendaria");
+    expect(isBossLegendary({ ...it, spec: r.data.weapons[0].spec })).toBe(true);
   });
 });

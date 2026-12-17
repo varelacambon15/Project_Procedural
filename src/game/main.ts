@@ -69,6 +69,7 @@ import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { CampaignRun } from "./campaignrun";
+import { deliverCampaignLoot, stowLoot } from "./campaignloot";
 import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
@@ -84,7 +85,7 @@ import type { PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
 import { armorCue, lootChime, uiSound } from "./audio";
-import { deathCreditLoss, isTensionMode, markBossLegendary, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
+import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
@@ -1960,20 +1961,15 @@ async function boot() {
       return true;
     });
   }
-  /** Coloca un arma ganada: ranuras y mochila primero, luego el almacén; si está TODO lleno entra en el almacén por
-   *  encima del tope (se guarda y se restaura al cargar): la legendaria del jefe nunca se pierde por falta de hueco (encargo 82b). */
-  function stow(it: Item) {
-    if (inv.add(it)) return;
-    const i = inv.storage.indexOf(null);
-    if (i >= 0) inv.storage[i] = it; else inv.storage.push(it);
-    inv.changed();
-  }
+  /** Coloca un arma ganada (ver `stowLoot`): ranuras y mochila primero, luego el almacén, sin perderla si todo está lleno. */
+  function stow(it: Item) { stowLoot(inv, it); }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   function campaignWin() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
-    if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    const it = deliverCampaignLoot(R, inv, (rarity) => makeItem(rollWeapon(rarity)));
+    if (it) { loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
     if (R.rarity && cr.level.kind === "vault") { const extra = makeItem(rollWeapon(R.rarity)); stow(extra); setTimeout(() => toast(t("cp.vaultLoot", { n: extra.spec.name })), 900); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
