@@ -1,8 +1,8 @@
 // Campaña «Into the ProcNet» (encargo 74, fase 1 de .delegaciones/PLAN_PROCNET.md): modelo de datos puro (sin three ni
-// DOM). La campaña son 10 ETAPAS (tabla `src/data/campaign.json`: escenario, jefe y recompensas de cada una) × 5 niveles
+// DOM). La campaña son 10 ETAPAS (tabla `src/data/campaign.json`: escenario, jefe y recompensas de cada una) × 10 niveles
 // GENERADOS por semilla (`generateLevel`): en cada intento se sortea la cadena de objetivos. Aquí: validación de niveles,
 // generador determinista, plan de un nivel a partir de su semilla (en qué sala va cada objetivo, dónde está el cofre),
-// estado guardado (desbloqueo lineal, estrellas por posición, mejores tiempos), cierre de un nivel con sus recompensas y
+// estado guardado (desbloqueo lineal, desafíos por nivel, mejores tiempos), cierre de un nivel con sus recompensas y
 // migración suave de partidas antiguas (h1–h5 → e1-l1..e1-l5).
 // La campaña SUSTITUYE al modo hack por sectores (hackgen.ts); defensa, arena e incursión no cambian.
 import data from "../data/campaign.json";
@@ -495,7 +495,7 @@ export interface LevelChallenges { clears: number; types: ChallengeType[] }
 export interface LevelRecord { done: boolean; bestTime: number | null; runs: number; challenges: LevelChallenges }
 export interface CampaignState {
   levels: Record<string, LevelRecord>;
-  /** De la versión anterior (legendaria del jefe final ya entregada): se conserva al migrar. La garantía actual es «primera vez que se supera el jefe de la última etapa». */
+  /** LEGADO de la versión anterior (legendaria del jefe final ya entregada): el juego ya no lo escribe ni lo lee; se conserva al migrar para no romper guardados antiguos. La garantía actual es «primera vez que se supera el jefe de la última etapa». @deprecated */
   finalReward: boolean;
   /** Registros recogibles encontrados (`e1`..`e10`), sin repetidos. */
   records: string[];
@@ -577,13 +577,13 @@ export function finishLevel(s: CampaignState, level: CampaignLevel, r: RunResult
   } };
 }
 
-/** Ids de la versión anterior (5 niveles fijos): pasan a ser los 5 niveles de la etapa 1. */
+/** Ids de la versión antigua de la campaña (5 niveles fijos): se migran a los 5 primeros niveles de la etapa 1. */
 const LEGACY_IDS: readonly string[] = ["h1", "h2", "h3", "h4", "h5"];
 const isChallengeType = (v: unknown): v is ChallengeType => typeof v === "string" && (CHALLENGE_TYPES as readonly string[]).includes(v);
 
 /**
  * Migración suave: acepta cualquier cosa del guardado y devuelve un estado válido (lo que no se entiende se descarta).
- * Una partida anterior (h1..h5) pasa a e1-l1..e1-l5 con su progreso y `finalReward` se conserva; nunca se pierde un
+ * Una partida anterior (h1..h5) pasa a e1-l1..e1-l5 con su progreso y `finalReward` se conserva como campo legado; nunca se pierde un
  * nivel hecho. Si el mismo nivel aparece con el id viejo y con el nuevo, gana el nuevo. Las estrellas antiguas se
  * descartan (decisión del usuario): el recuento de desafíos empieza de cero, sin romper el guardado.
  */
