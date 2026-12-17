@@ -110,7 +110,7 @@ const MEASURE = (sz) => {
     }
     const dx = p.x - x, dy = p.y - y, dz = p.z - z; return dx * dx + dy * dy + dz * dz;
   };
-  const meshDist = (w) => { let best = Infinity; for (const t of tris) { const dx = w.x - t[9], dy = w.y - t[10], dz = w.z - t[11], rr = Math.sqrt(best) + t[12]; if (dx * dx + dy * dy + dz * dz > rr * rr) continue; best = Math.min(best, pointTri2(w, t)); } return Math.sqrt(best); };
+  const meshDist = (w) => { let best = Infinity; for (const t of tris) { const dx = w.x - t[9], dy = w.y - t[10], dz = w.z - t[11], rr = Math.sqrt(best) + t[12]; if (dx * dx + dy * dy + dz * dz > rr * rr) continue; const d = pointTri2(w, t); if (Number.isFinite(d) && d < best) best = d; } return Math.sqrt(best); };
   const tipDist = (w) => Math.max(0, meshDist(w) - 0.008); // radio aproximado de la yema: 0,8 cm
   // Manos (v2: huesos; v1: grupos procedurales)
   const hands = { r: gun.arms.rightHand, l: gun.arms.leftHand };
@@ -143,7 +143,8 @@ const MEASURE = (sz) => {
     return type === "smg" ? 0.1 : type === "bullpup" ? 0.8 : type === "sniper" ? 0.7 : type === "lmg" ? 0.5 : type === "shotgun" ? 0.6 : type === "rifle" ? 0.62 : 0.6;
   };
   const segAt = (seg, t) => {
-    const u = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0)); const s = seg.samples;
+    const u = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+    const s = seg.fine && seg.fine.length >= 2 ? seg.fine : seg.samples;
     let i = 0; while (i + 1 < s.length - 1 && s[i + 1].t < u) i++;
     const a = s[i], b = s[Math.min(i + 1, s.length - 1)], f = a === b ? 0 : Math.min(1, Math.max(0, (u - a.t) / (b.t - a.t || 1)));
     const l = (x, y) => x + (y - x) * f;
@@ -154,10 +155,11 @@ const MEASURE = (sz) => {
   const k = Math.min(1, Math.max(0, gun.aimT ?? 0));
   const twoHanded = !hold ? true : hold.stance !== "hip";
   const fin = (p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
-  const sNow = (k > 0.5 ? hold?.ads : hold?.hip) ?? "front";
-  // (89) El juego desliza el ancla 2 cm atrás en los soportes del segmento (la masa de dedos va hacia delante):
-  // el objetivo de la palma incluye ese deslizamiento para medir la intención real.
-  const slide = sNow === "front" || sNow === "frame" ? 0.02 : 0;
+  // (91) Igual que gun.ts: la empuñadura vertical fuera de alcance y la escopeta de dos cañones resuelven como `front`.
+  const vFar = fin(h.anchors.vgrip) && !!h.supportSegment && h.anchors.vgrip.x - h.grip.x > 0.38;
+  const doubleBarrel = spec?.archetype === "double";
+  const norm = (s) => s === "vgrip" && (doubleBarrel || vFar) ? "front" : s;
+  const sNow = (k > 0.5 ? norm(hold?.ads) : norm(hold?.hip)) ?? "front";
   // Mano derecha
   const palmR = palmOf(hands.r, B.R);
   const palmRw = toW(palmR);
@@ -184,9 +186,14 @@ const MEASURE = (sz) => {
   let target = null, tSrc = sNow;
   const t = supParam(type, sNow, hold?.at);
   if (t !== null && h.supportSegment && (!handgun || twoHanded)) {
-    target = segAt(h.supportSegment, t);
-    // (como en gun.ts: el deslizamiento solo si el punto deslizado tiene malla debajo)
-    if (slide) { const shifted = segAt(h.supportSegment, t); shifted.x -= slide; if (meshDist(shifted) <= 0.015) target.x -= slide; }
+    // Misma cuenta que gun.ts (`supportTargetAt`): recorte de 4 cm por detrás y 7,5 por delante en el segmento, tope de
+    // alcance desde la empuñadura (28 cm; 36 en ametralladora; 45 en agarre libre) e interpolación con la tabla `fine`.
+    // (bb98b7d quitó el deslizamiento de 2 cm de gun.ts; el medidor lo seguía aplicando y marcaba fallos falsos de palmaL.)
+    const sg = h.supportSegment, x0 = sg.start[0], x1 = sg.end[0], len = x1 - x0 || 1;
+    const lo = Math.min(x0 + 0.04, (x0 + x1) / 2);
+    const hi = Math.max(lo, Math.min(x1 - 0.075, h.grip.x + (sNow === "custom" ? 0.45 : type === "lmg" ? 0.36 : 0.28)));
+    const x = Math.min(hi, Math.max(lo, x0 + len * t));
+    target = segAt(sg, (x - x0) / len);
     tSrc = `segmento(${sNow} t=${(+t).toFixed(2)})`;
   }
   else if (handgun && sNow === "grip" && twoHanded) { const st = m.sightY ?? h.charge.y; target = new V3(palmRw.x - 0.018, Math.min(palmRw.y - 0.032, st - 0.066), palmRw.z - 0.028); tSrc = "envuelve"; }
