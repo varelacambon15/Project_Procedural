@@ -142,6 +142,7 @@ const ROD_MED = 300; // mm² (las culatas legítimas más justas quedan en ≥ 5
 type Hit = { seed: number; w: WeaponSpec; combo: string; stockFrom: string; stockId: string | null };
 const hits: Hit[] = [];
 const stockSeen = new Map<string, number>(); // fuente de culata -> nº de semillas
+const comboCount = new Map<string, number>(); // combo -> nº de semillas
 let scanned = 0;
 for (let s = 0; s < 12000 && stockSeen.size < 8; s++) {
   let w: WeaponSpec;
@@ -152,9 +153,11 @@ for (let s = 0; s < 12000 && stockSeen.size < 8; s++) {
   const stockFrom = stockPick ? stockPick.from : w.tweaks.pstock ? `codigo:pstock` : BASE;
   stockSeen.set(stockFrom, (stockSeen.get(stockFrom) ?? 0) + 1);
   const combo = w.parts.slice(1).map((p) => `${p.role}=${p.from}`).join(" ");
+  comboCount.set(combo, (comboCount.get(combo) ?? 0) + 1);
   if (!hits.some((h) => h.combo === combo)) hits.push({ seed: s, w, combo, stockFrom, stockId: stockPick?.from ?? null });
 }
 console.log(`LEV-12: ${hits.length} combinaciones distintas con base ${BASE} en ${scanned} semillas; fuentes de culata: ${[...stockSeen].map(([k, v]) => `${k} (${v})`).join(", ") || "ninguna"}`);
+console.log(`  combos por semilla: ${[...comboCount].sort((a, b) => b[1] - a[1]).map(([k, v]) => `[${k || "(solo base)"}] ${v}`).join("; ")}`);
 
 // ---------- monta una representante por fuente de culata y mide la culata ----------
 let rods = 0;
