@@ -12,7 +12,7 @@
  "normales": "aristas vivas por encima de 32°",
  "piezas": {
   "cuerpo": {
-   "triangulos": 1920,
+   "triangulos": 1922,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -27,7 +27,7 @@
    "bbox_local_max": [
     0.047,
     0.188,
-    0.029
+    0.0258
    ],
    "material": "mat_cuerpo",
    "color": [
@@ -232,7 +232,7 @@
    0.0
   ]
  },
- "triangulos_total": 5448,
+ "triangulos_total": 5450,
  "piezas_ausentes": [],
  "mira_integrada": "alza",
  "boca_diametro_m": 0.0256,

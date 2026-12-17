@@ -90705,7 +90705,7 @@
      "max": [
       0.0489,
       0.0915,
-      0.0302
+      0.0268
      ]
     },
     "stock": {
@@ -91108,7 +91108,7 @@
      ]
     }
    },
-   "triangles": 5448,
+   "triangles": 5450,
    "pack": "kit39",
    "action": "semiautomatica",
    "anchors": {

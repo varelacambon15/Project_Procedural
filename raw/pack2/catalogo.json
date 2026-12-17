@@ -584,7 +584,7 @@
   "era_sugerida": "sci-fi",
   "base_real": "SRM Arms Model 1216 (M1216 de Black Ops 2)",
   "largo_m": 0.862,
-  "triangulos_total": 5448,
+  "triangulos_total": 5450,
   "boca_diametro_m": 0.0256,
   "mira_integrada": "alza",
   "piezas_ausentes": [],
@@ -594,7 +594,7 @@
   },
   "piezas": {
    "cuerpo": {
-    "triangulos": 1920
+    "triangulos": 1922
    },
    "culata": {
     "triangulos": 460,
