@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { EFFECT_DEFS, EffectRunner, SUNCORE, effectDef, effectsCost, legalWith } from "../src/weapons/effects";
+import { hasKey } from "../src/i18n";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
@@ -219,4 +220,72 @@ describe("tanda 3 de efectos (04/12)", () => {
     expect(R("partingshot").reloadMult(0)).toBeCloseTo(0.6);
   });
 
+});
+
+describe("tanda 4 de efectos (17/12)", () => {
+  const R = (...ids: string[]) => new EffectRunner<string, number>({ effects: ids.map((id) => ({ id, tier: effectDef(id)!.tier, family: effectDef(id)!.family, icon: "", color: "" })) } as unknown as WeaponSpec);
+  const Rmag = (mag: number, ...ids: string[]) => new EffectRunner<string, number>({ effects: ids.map((id) => ({ id, tier: effectDef(id)!.tier, family: effectDef(id)!.family, icon: "", color: "" })), stats: { cargador: mag } } as unknown as WeaponSpec);
+  const shot = (r: EffectRunner<string, number>, o: Partial<Parameters<EffectRunner<string, number>["shot"]>[0]> = {}) => r.shot({ fullMag: false, ammoFrac: 0.6, aiming: false, nearCount: 0, pellets: 1, ...o });
+  const tick = (r: EffectRunner<string, number>, dt: number, grounded = true) => r.tick(dt, { aiming: false, firing: false, sprinting: false, grounded });
+  const hit = (r: EffectRunner<string, number>, target = "a") => r.afterHit({ target, point: 0, dmg: 40, crit: false, baseDmg: 40, now: 0 });
+  const k = { target: "a", point: 0, baseDmg: 40, mag: 30 };
+  it("cazador de élites: +15 % solo contra blindados o con escudo", () => {
+    const e = R("elitehunter");
+    expect(e.hitMult({ full: false, big: false, armored: true })).toBeCloseTo(1.15);
+    expect(e.hitMult({ full: false, big: false, armored: false })).toBe(1);
+    expect(e.hitMult({ full: false, big: false })).toBe(1);
+    expect(effectDef("elitehunter")!.tier).toBe("A");
+  });
+  it("doblete: dos bajas en menos de 2 s cargan la súper una vez", () => {
+    const d = R("doublekill");
+    expect(d.kill(k).some((a) => a.type === "super")).toBe(false);
+    expect(d.kill(k)).toContainEqual({ type: "super", n: 0.06 });
+    expect(d.kill(k).some((a) => a.type === "super")).toBe(false);
+    tick(d, 2.1);
+    expect(d.kill(k).some((a) => a.type === "super")).toBe(false);
+    expect(d.kill(k)).toContainEqual({ type: "super", n: 0.06 });
+  });
+  it("pulso de salto: disparar en el aire da +10 % de precisión 1 s tras aterrizar", () => {
+    const j = R("jumpulse");
+    expect(shot(j).spread).toBe(1);
+    shot(j, { airborne: true });
+    tick(j, 0.1, false);
+    expect(shot(j).spread).toBe(1); // (aún en el aire)
+    tick(j, 0.1, true);
+    expect(shot(j).spread).toBeCloseTo(0.9);
+    tick(j, 1.05, true);
+    expect(shot(j).spread).toBe(1);
+    const n = R("jumpulse");
+    tick(n, 0.1, false); tick(n, 0.1, true);
+    expect(shot(n).spread).toBe(1); // (sin disparar en el aire no hay bonus)
+  });
+  it("rebote de cargador: solo los últimos 5 disparos rebotan una vez", () => {
+    const m = R("magbounce");
+    shot(m, { ammoLeft: 6 }); expect(hit(m).some((a) => a.type === "bounce")).toBe(false);
+    shot(m, { ammoLeft: 5 }); expect(hit(m)).toContainEqual({ type: "bounce", from: "a", at: 0, dmg: 20 });
+    shot(m, { ammoLeft: 1 }); expect(hit(m).some((a) => a.type === "bounce")).toBe(true);
+    shot(m, { ammoLeft: 0 }); expect(hit(m).some((a) => a.type === "bounce")).toBe(false);
+    expect(effectDef("magbounce")!.tier).toBe("B");
+  });
+  it("cargador creciente: +1 por disparo hasta +100 % y se reinicia al recargar", () => {
+    const g = Rmag(10, "growingmag");
+    expect(g.magSize(10)).toBe(10);
+    expect(g.afterShot({ shotCount: 1, firstHit: null, echo: false, baseDmg: 30, hitAny: false })).toContainEqual({ type: "ammo", n: 1 });
+    expect(g.magSize(10)).toBe(11);
+    expect(g.afterShot({ shotCount: 2, firstHit: null, echo: true, baseDmg: 30, hitAny: false })).toEqual([]);
+    expect(g.magSize(10)).toBe(11); // (el eco no cuenta)
+    for (let i = 2; i <= 20; i++) g.afterShot({ shotCount: i, firstHit: null, echo: false, baseDmg: 30, hitAny: false });
+    expect(g.magSize(10)).toBe(20); // (tope +100 %)
+    g.reloadEnd(); expect(g.magSize(10)).toBe(10);
+    expect(Rmag(10, "growingmag").magSize(10)).toBe(10);
+  });
+  it("textos en inglés y español para los cinco efectos", () => {
+    for (const id of ["elitehunter", "doublekill", "jumpulse", "magbounce", "growingmag"]) {
+      expect(effectDef(id)).toBeTruthy();
+      for (const lang of ["en", "es"] as const) {
+        expect(hasKey(lang, `fx.${id}`)).toBe(true);
+        expect(hasKey(lang, `fx.${id}.d`)).toBe(true);
+      }
+    }
+  });
 });

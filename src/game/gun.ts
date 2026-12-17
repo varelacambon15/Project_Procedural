@@ -50,7 +50,7 @@ const DECAL_GEO = new THREE.PlaneGeometry(0.045, 0.045);
 const GLYPH_GEO = (() => { const g = new THREE.PlaneGeometry(0.16, 0.006); const v = new THREE.PlaneGeometry(0.006, 0.16); const p1 = g.attributes.position.array as Float32Array, p2 = v.attributes.position.array as Float32Array; const out = new THREE.BufferGeometry(); const pos = new Float32Array(p1.length + p2.length); pos.set(p1); pos.set(p2, p1.length); out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const i1 = Array.from(g.index!.array), i2 = Array.from(v.index!.array).map((x) => x + 4); out.setIndex([...i1, ...i2]); return out; })();
 const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
-const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", target: d, now: performance.now() / 1000 });
+const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", armored: !!(d.armored || d.kind.shield), target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
 /**
  * ¿Deja pasar la bala? (04/12, «mis disparos daban en una pared invisible»): el adorno fino sin colisión (noBlock) y lo
@@ -426,6 +426,7 @@ export class Gun {
   /** Último daño hecho por cada arma (para el efecto "relevo") y enemigos inestables (explotan al morir). */
   private lastDealt = new Map<number, number>();
   private crouched = false;
+  private grounded = true;
   /** El jugador recibe daño (efecto «Reflejos»). */
   playerHurt() { this.fx?.hurt(); }
   private unstable = new Map<Dummy, number>();
@@ -741,6 +742,8 @@ export class Gun {
   }
 
   get spec() { return this.item?.spec ?? null; }
+  /** Cargador efectivo: el cargador creciente suma +1 por disparo seguido (hasta +100 %); se reinicia al recargar. */
+  get magCap() { const s = this.spec; if (!s) return 0; const base = s.stats.cargador; return this.fx ? this.fx.magSize(base) : base; }
   get reloading() { return this.reloadT > 0; }
   /** Recargando el lanzador bajo el cañón (93). */
   get ubglReloading() { return this.ubglReloadT > 0; }
@@ -1068,11 +1071,11 @@ export class Gun {
   startReload() {
     // 93: con el lanzador activo, la recarga es la suya (mano de apoyo al lanzador, sin tocar el cargador del arma)
     if (this.ubglOn) { this.startUbglReload(); return; }
-    const s = this.spec; if (!s || !this.item || this.reloadT > 0 || this.item.ammo >= s.stats.cargador || this.equipT > 0) return;
+    const s = this.spec; if (!s || !this.item || this.reloadT > 0 || this.item.ammo >= this.magCap || this.equipT > 0) return;
     // (tarea 13: tiempos por clase en gunfeel.ts; la de vacío dura algo más: hay que soltar la corredera o el cerrojo)
     let time = reloadTime(s.type, s.stats.manejo, this.item.ammo === 0);
     this.hooks.onReloadStart?.(this.item.ammo === 0);
-    const missing = Math.max(1, s.stats.cargador - this.item.ammo);
+    const missing = Math.max(1, this.magCap - this.item.ammo);
     // Escopetas: con cargador (cuelga bajo el cajón), cambio de cargador; con tubo, cartucho a cartucho los que falten
     // (antes siempre 4) y solo se bombea si estaba vacía
     this.anim.reloadOverride = null;
@@ -1092,7 +1095,7 @@ export class Gun {
       if (this.boxMagShotgun()) {
         this.anim.reloadOverride = { style: "mag", phases: [["tilt", 0.14], ["grab", 0.12], ["out", 0.14], ["pouch", 0.16], ["in", 0.2], ["rack", 0.14], ["settle", 0.1]], mag: [-0.01, -0.2, 0], rackPart: "pump" };
       } else {
-        const n = Math.max(1, s.stats.cargador - this.item.ammo), empty = this.item.ammo === 0;
+        const n = Math.max(1, this.magCap - this.item.ammo), empty = this.item.ammo === 0;
         const ph: [string, number][] = [["tilt", 0.5], ...Array.from({ length: n }, () => ["shell", 1] as [string, number]), ...(empty ? [["rack", 0.7] as [string, number]] : []), ["settle", empty ? 0.4 : 0.8]]; // (4d: sin bombeo, la vuelta desde el arma rolada —55°— era de golpe; más fase de asentar, mismo tiempo total)
         const tot = ph.reduce((a, x) => a + x[1], 0);
         this.anim.reloadOverride = { style: "shells", phases: ph.map(([id, w]) => [id, w / tot] as [string, number]) };
@@ -1100,7 +1103,7 @@ export class Gun {
       }
     }
     if (this.fx && this.item.ammo >= 0) this.runFx(this.fx.reloadStart(this.item.ammo, s.stats.dano), 0); // (arma de usar y tirar)
-    time *= (this.fx?.reloadMult(this.item.ammo / s.stats.cargador) ?? 1) * Math.max(0.5, 1 - this.perks.reload); // (armadura: recarga más rápida)
+    time *= (this.fx?.reloadMult(this.item.ammo / this.magCap) ?? 1) * Math.max(0.5, 1 - this.perks.reload); // (armadura: recarga más rápida)
     this.reloadT = this.reloadDur = time; this.burstLeft = 0; this.inspectT = 0;
     this.tacReload = this.item.ammo > 0;
     // Variante de recarga fija del arma (por su semilla); cada paso suena en su fracción del tiempo de recarga
@@ -1489,7 +1492,8 @@ export class Gun {
     // (4d: el gesto de sacar empieza cuando el arma ya está en la mano; antes, la primera vez, aparecía a medio subir)
     this.cooldown -= dt; if (this.model || !this.item) this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
-    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting }); this.crouched = !!c.crouched;
+    this.grounded = c.grounded !== false;
+    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting, grounded: this.grounded }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
     this.hitmarker = Math.max(0, this.hitmarker - dt); this.critmarker = Math.max(0, this.critmarker - dt); this.killmarker = Math.max(0, this.killmarker - dt);
@@ -3161,8 +3165,9 @@ export class Gun {
     // Retícula: se abre con cada disparo y se acumula en ráfaga (solo visual: la dispersión real no cambia)
     this.crossKick = Math.min(1.8, this.crossKick + 0.35 + (100 - s.stats.precision) / 160 + (s.type === "shotgun" || s.type === "sniper" || s.type === "revolver" ? 0.4 : 0));
     const fx = this.fx!;
-    const fullMag = it.ammo === s.stats.cargador;
-    const ammoFrac = it.ammo / s.stats.cargador;
+    const ammoBefore = it.ammo, cap = this.magCap;
+    const fullMag = ammoBefore >= cap;
+    const ammoFrac = Math.min(1, ammoBefore / Math.max(1, cap));
     if (!echo) {
       // Balas por disparo (racimo gasta varias; en furia, ninguna) y calor (armas que se sobrecalientan)
       if (!this.buff.freeAmmo && !(this.perks.ammoSave > 0 && Math.random() < this.perks.ammoSave)) it.ammo -= Math.min(it.ammo, fx.ammoPerShot());
@@ -3200,7 +3205,7 @@ export class Gun {
     // Lo que cambian los efectos en este disparo (multiplicadores, perdigones, perforación, elemento…); sprayT = segundos sin disparar (gatillo de pelo)
     const origin0 = this.camera.getWorldPosition(new THREE.Vector3());
     const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin0) < 8).length;
-    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[s.type] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched });
+    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[s.type] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore });
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
     const calKick = s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1;
@@ -3316,9 +3321,9 @@ export class Gun {
         case "mark": this.reveal(a.target.center, 0.05, a.seconds); break;
         case "floatGun": this.floatGun(a.shot, a.blast, a.seconds, a.every, a.range); break;
         case "later": { const item = it; setTimeout(() => { if (this.item === item) this.runFx([a.action], moving); }, a.delay * 1000); break; }
-        case "ammo": it.ammo = Math.max(it.ammo, Math.min(s.stats.cargador, it.ammo + a.n)); break;
-        case "refill": it.ammo = Math.max(it.ammo, s.stats.cargador); break;
-        case "overfill": it.ammo = Math.min(Math.floor(s.stats.cargador * a.cap), it.ammo + a.n); break;
+        case "ammo": it.ammo = Math.max(it.ammo, Math.min(this.magCap, it.ammo + a.n)); break;
+        case "refill": it.ammo = Math.max(it.ammo, this.magCap); break;
+        case "overfill": it.ammo = Math.min(Math.floor(this.magCap * a.cap), it.ammo + a.n); break;
         case "heal": this.hooks.heal?.(a.n); break;
         case "push": if (a.target.alive) a.target.push(a.target.center.clone().sub(this.camera.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), a.k); break;
         case "throwGun": this.throwGun(a.dmg, a.mode); break;
@@ -3359,7 +3364,7 @@ export class Gun {
       // Enemigo inestable (cadáver inestable): explota al morir
       const un = this.unstable.get(d); this.unstable.delete(d);
       if (un != null && performance.now() / 1000 < un) this.explode(d.center, s.stats.dano * 1.2, "explosive", d);
-      if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: s.stats.cargador, head: zone === "head" }), 0);
+      if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: this.magCap, head: zone === "head" }), 0);
     } else if (sound) this.hitSound(zone === "head" ? (d.helmeted ? "metal" : "head") : zone === "shield" || (zone === "body" && d.armored) ? "metal" : "body");
     // (tarea 7: el impacto de la bala en el enemigo: metal en blindaje, escudo y casco; carne en el resto)
     if (sound) { const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored); this.playFx(metal ? "bala_metal" : "bala_carne", 0.28); }

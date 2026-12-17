@@ -135,6 +135,8 @@ export class EffectRunner<T, V> {
   // Tanda 3: reflejos (tras recibir daño), ruptura (pilas por objetivo), mina de bala y marca de presa
   private reflexT = 0; private rupture = new Map<T, { n: number; until: number }>(); private mineN = 0;
   private quarry: T | null = null; private quarryUntil = 0; private quarryT = 0;
+  // Tanda 4 (17/12): pulso de salto, doblete, rebote de cargador y cargador creciente
+  private jumpT = 0; private airShot = false; private wasAir = false; private doubleT = 0; private ammoLeft = 99; private grow = 0;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -211,17 +213,20 @@ export class EffectRunner<T, V> {
   }
 
   /** Paso de tiempo: temporizadores y efectos que dependen de apuntar, disparar o esprintar. */
-  tick(dt: number, c: { aiming: boolean; firing: boolean; sprinting: boolean }) {
+  tick(dt: number, c: { aiming: boolean; firing: boolean; sprinting: boolean; grounded?: boolean }) {
     const dec = (x: number) => Math.max(0, x - dt);
     this.killT = dec(this.killT); this.killclipT = dec(this.killclipT); this.frenzyT = dec(this.frenzyT);
     this.rampageT = dec(this.rampageT); if (this.rampageT <= 0) this.rampage = 0;
     this.tallyT = dec(this.tallyT); if (this.tallyT <= 0) this.tally = 0;
-    this.reflexT = dec(this.reflexT); this.quarryT = dec(this.quarryT);
+    this.reflexT = dec(this.reflexT); this.quarryT = dec(this.quarryT); this.doubleT = dec(this.doubleT); this.jumpT = dec(this.jumpT);
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
     for (const [k, b] of this.buffs) { b.t -= dt; if (b.t <= 0) this.buffs.delete(k); }
     for (const [k, t] of this.cds) this.cds.set(k, Math.max(0, t - dt));
     if (this.furyT > 0) { this.furyT = dec(this.furyT); if (this.furyT <= 0) this.furyAfter = true; }
     this.ctx.aiming = c.aiming;
+    // Pulso de salto: si se disparó en el aire, al aterrizar da precisión durante un segundo
+    if (c.grounded === false) this.wasAir = true;
+    else if (c.grounded === true && this.wasAir) { this.wasAir = false; if (this.airShot) { this.jumpT = P("jumpulse", "seconds", 1); this.airShot = false; } }
     // Pulso firme: apuntar sin disparar acumula
     this.breath = c.aiming && !c.firing ? this.breath + dt : 0;
     // Sprint y fuego: tras esprintar un rato, bonus breve al dejar de esprintar
@@ -254,8 +259,10 @@ export class EffectRunner<T, V> {
   get quarryBonus() { return this.quarryT; }
 
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */
-  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean }): ShotMods {
+  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean; airborne?: boolean; ammoLeft?: number }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
+    this.ammoLeft = c.ammoLeft ?? 99; if (c.airborne && this.has("jumpulse")) this.airShot = true;
+    const jumpBonus = this.jumpT > 0 ? Math.max(0, 1 - P("jumpulse", "bonus", 10) / 100) : 1;
     const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, recoilV: 1, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
     // Módulos internos de la ranura Módulo (selectores y piezas de control).
     const sm = moduleShotMults(this.spec.tweaks?.light?.id, c.sinceShot);
@@ -290,6 +297,7 @@ export class EffectRunner<T, V> {
       const rk = this.tradeoff("recoil"); if (rk) m.recoil *= 1 + rk / 100;
       for (const { r } of this.recipes) if (r.action === "pellets") m.pellets = Math.min(24, m.pellets * r.value);
     }
+    m.spread *= jumpBonus;
     return m;
   }
   /** Dispersión al apuntar (concentración). */
@@ -312,10 +320,11 @@ export class EffectRunner<T, V> {
    * Multiplicador del impacto sobre un objetivo concreto (primer golpe, cazatanques, ejecutor, disruptor, rastreador).
    * `low` = vida por debajo del umbral del ejecutor (fracción de la vida que le queda), `mech` = robot (no humanoide).
    */
-  hitMult(t: { full: boolean; big: boolean; crit?: boolean; frac?: number; mech?: boolean; target?: T; now?: number }): number {
+  hitMult(t: { full: boolean; big: boolean; crit?: boolean; frac?: number; mech?: boolean; armored?: boolean; target?: T; now?: number }): number {
     let m = 1;
     if (this.has("executioner") && t.frac != null && t.frac < P("executioner", "below", 0.3)) m *= 1 + P("executioner", "bonus", 30) / 100;
     if (this.has("disruptor") && t.mech) m *= 1 + P("disruptor", "bonus", 25) / 100;
+    if (this.has("elitehunter") && t.armored) m *= 1 + P("elitehunter", "bonus", 15) / 100;
     if (this.has("heavyhit")) m *= 1 + P("heavyhit", "bonus", 8) / 100;
     if (t.target != null && t.now != null && (this.tracked.get(t.target) ?? 0) > t.now) m *= 1 + P("tracker", "bonus", 15) / 100;
     if (t.target != null && t.now != null) { const r = this.rupture.get(t.target); if (r && r.until > t.now) m *= 1 + (r.n * P("rupture", "perStack", 6)) / 100; }
@@ -336,6 +345,7 @@ export class EffectRunner<T, V> {
     if (el === "electrico") out.push({ type: "chain", from: h.target, dmg: h.dmg * 0.4, n: 2 });
     if (this.volt) { out.push({ type: "chain", from: h.target, dmg: h.baseDmg * 0.8, n: P("voltshot", "targets", 3) }); this.volt = false; }
     if (this.has("rebote")) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
+    if (this.has("magbounce") && this.ammoLeft > 0 && this.ammoLeft <= P("magbounce", "shots", 5)) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
     if (this.has("tremors")) {
       const list = (this.tremor.get(h.target) ?? []).filter((x) => h.now - x < P("tremors", "window", 1)); list.push(h.now);
       if (list.length >= P("tremors", "hits", 3)) { out.push({ type: "shockwave", at: h.point, radius: P("tremors", "radius", 3), dmg: P("tremors", "damage", 60) + h.baseDmg * 0.5 }); list.length = 0; }
@@ -373,6 +383,10 @@ export class EffectRunner<T, V> {
     const out: FxAction<T, V>[] = [];
     this.killN++;
     this.killT = 3;
+    if (this.has("doublekill")) {
+      if (this.doubleT > 0) { out.push({ type: "super", n: P("doublekill", "charge", 6) / 100 }); this.doubleT = 0; }
+      else this.doubleT = P("doublekill", "window", 2);
+    }
     if (this.has("scavenger")) out.push({ type: "ammo", n: 1 });
     if (this.has("frenzy")) this.frenzyT = P("frenzy", "seconds", 5);
     if (this.has("rampage")) { this.rampage = Math.min(P("rampage", "max", 3), this.rampage + 1); this.rampageT = P("rampage", "seconds", 4); }
@@ -415,7 +429,17 @@ export class EffectRunner<T, V> {
     if (!c.echo && this.has("eco") && c.shotCount % 5 === 0) out.push({ type: "echo", delay: 0.5 });
     if (!c.echo && this.sig === "echochamber" && c.shotCount % 4 === 0) out.push({ type: "echo", delay: 0.25 }, { type: "echo", delay: 0.5 });
     if (!c.echo && !c.hitAny && this.has("refund") && Math.random() * 100 < P("refund", "chance", 15)) out.push({ type: "ammo", n: 1 });
+    // Cargador creciente: cada disparo seguido suma +1 al cargador (hasta +100 %); se reinicia al recargar
+    if (!c.echo && this.has("growingmag")) {
+      const base = this.spec.stats?.cargador ?? 0;
+      if (this.grow < Math.floor(base * P("growingmag", "cap", 100) / 100)) { this.grow++; out.push({ type: "ammo", n: P("growingmag", "perShot", 1) }); }
+    }
     return out;
+  }
+  /** Tamaño efectivo del cargador (cargador creciente: +1 por disparo hasta +100 %; se reinicia al recargar). */
+  magSize(base: number): number {
+    if (!this.has("growingmag")) return base;
+    return base + Math.min(this.grow, Math.floor(base * P("growingmag", "cap", 100) / 100));
   }
 
   /** Multiplicador del tiempo de recarga (`ammoFrac` = lo que queda en el cargador al empezar). */
@@ -445,6 +469,7 @@ export class EffectRunner<T, V> {
   }
   /** Fin de la recarga. */
   reloadEnd() {
+    this.grow = 0;
     if (this.reloadAfterKill && this.has("killclip")) this.killclipT = P("killclip", "seconds", 4);
     if (this.reloadAfterKill && this.has("voltshot")) { this.volt = true; this.voltT = P("voltshot", "seconds", 5); }
     if (this.sig === "alternator") this.altFire = !this.altFire;
