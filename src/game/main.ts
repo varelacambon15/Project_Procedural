@@ -733,6 +733,7 @@ async function boot() {
   };
   gun.prewarm = prewarm; pickups.prewarm = prewarm; gun.spare = () => inv.equip.find((x) => x && x !== inv.current) ?? null;
   inv.devUnlock = settings.dev; onSettings(() => (inv.devUnlock = settings.dev));
+  onSettings(() => gun.refreshFxQuality());
   inv.onChange(() => { if (gun.item !== inv.current) void gun.equip(inv.current); else gun.warmSpare(); darkBoost = weaponDarkness(inv.current?.spec); applyLook(); renderSlots(); });
 
   // Arma de muestra para la pantalla de título (antes de empezar): una legendaria girando sobre la rejilla

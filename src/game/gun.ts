@@ -27,7 +27,7 @@ import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
-import { impactMaterial, tracerColor as pickTracerColor } from "./fxpool";
+import { FlashLimiter, flashKindFor, impactMaterial, tracerColor as pickTracerColor } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -432,6 +432,8 @@ export class Gun {
   sight: "iron" | "irons" | "dot" | "holo" | "scope" = "iron";
   private flashLight = new THREE.PointLight(0xffc27a, 0, 6, 2);
   private flash: THREE.Mesh;
+  /** Tope de fogonazos del pool: como mucho 3 por segundo (sin estrobos con armas automáticas). */
+  private flashGate = new FlashLimiter();
   private tracers: { line: THREE.Line; t: number; max: number }[] = [];
   private bursts: { mesh: THREE.Mesh; t: number; own?: boolean }[] = [];
   private ray = new THREE.Raycaster();
@@ -1224,8 +1226,10 @@ export class Gun {
     } else {
       this.spawnUbglShot(u.def.kind, muzzle, dir);
       const red = settings.reduceFlash;
+      if (u.def.kind === "plasma" && !red) this.combat.charge(muzzle, 0x36e0ff, 0.12);
       (this.flash.material as THREE.MeshBasicMaterial).opacity = red ? 0.22 : 0.55; this.flashLight.intensity = red ? 0.6 : 1.5;
     }
+    if (!settings.reduceFlash && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, u.def.kind === "shotgun" ? "shotgun" : "normal", 0.05);
     if (ubglEmpty(s)) this.ubglOn = false; // sin carga ni reserva: vuelve sola al arma
   }
 
@@ -1248,6 +1252,7 @@ export class Gun {
     const core = new THREE.Mesh(ORB_CORE_GEO, new THREE.MeshBasicMaterial({ color: 0xffe2c4, toneMapped: false }));
     const halo = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xff4fc8, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     core.add(halo); core.position.copy(muzzle); this.scene.add(core);
+    if (!settings.reduceFlash) this.combat.charge(muzzle, 0xffe2c4, 0.14);
     core.userData.eye = eye.clone(); core.userData.dir = dir.clone(); core.userData.dist = 0; // (línea de la mirada)
     this.orbShots.push({ core, halo, vel: dir.clone().multiplyScalar(SUNCORE.speed), t: SUNCORE.life, dmg, critMult, fx });
     this.sfx("boom");
@@ -3206,6 +3211,11 @@ export class Gun {
     const spreadDeg = this.spread(moving) * mods.spread;
     const origin = this.camera.getWorldPosition(new THREE.Vector3());
     const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
+    // Fogonazo del pool (además de la esfera propia): nada con «Reducir destellos» y como mucho 3 por segundo
+    if (!echo && !red && this.flashGate.allow(performance.now())) {
+      const kind = flashKindFor({ quiet, type: s.type, element });
+      this.combat.muzzleFlash(muzzle, kind, kind === "shotgun" ? 0.06 : 0.04);
+    }
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
     const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[s.type] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
@@ -3340,6 +3350,7 @@ export class Gun {
       const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored);
       const color = element === "fuego" ? 0xffa060 : element === "electrico" ? 0xbfe8ff : crit ? 0xffe08a : undefined;
       this.combat.impact(point, this.camera.position.clone().sub(point).normalize(), impactMaterial({ metal, zone }), { count: crit ? 6 : 3, decal: false, color });
+      if (element === "fuego") this.combat.fire(point, this.camera.position.clone().sub(point).normalize(), crit ? 5 : 3);
     }
     if (crit) this.critmarker = 0.15; else this.hitmarker = 0.12;
     if (alive && !d.alive) {
@@ -3372,6 +3383,8 @@ export class Gun {
   explode(at: THREE.Vector3, dmg: number, element: Element, except?: Dummy, color = 0xffb060, fxOnly = false, radius = 2.2) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false }));
     m.position.copy(at); this.scene.add(m); this.bursts.push({ mesh: m, t: 0.35, own: true });
+    // Bola aditiva del pool (sin luz); con «Reducir destellos» se queda en un 60 % del tamaño
+    this.combat.blast(at, color, Math.min(1.4, Math.max(0.35, radius * 0.4)) * (settings.reduceFlash ? 0.6 : 1));
     // Onda de choque: anillo que se abre a ras de suelo
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); this.scene.add(ring); this.bursts.push({ mesh: ring, t: 0.35, own: true });
@@ -3397,6 +3410,8 @@ export class Gun {
 
   private combatFx: CombatFx | null = null;
   private get combat() { return (this.combatFx ??= new CombatFx(this.scene, settings.quality)); }
+  /** Rehace los pools de efectos si cambió la calidad gráfica (menú de ajustes). */
+  refreshFxQuality() { this.combatFx?.setQuality(settings.quality); }
   private tracer(a: THREE.Vector3, b: THREE.Vector3, color: string, life = 0.07) {
     this.combat.tracer(a, b, color, Math.max(0.05, life));
   }
@@ -3439,6 +3454,7 @@ export class Gun {
       if (!metal) this.combat.smoke(hit.point.clone().addScaledVector(n, 0.05));
     } else {
       this.combat.mark(hit.point, n, 1.8, true);
+      this.combat.fire(hit.point, n, 3);
     }
   }
 }
