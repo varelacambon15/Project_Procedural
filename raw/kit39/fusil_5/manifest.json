@@ -13,7 +13,7 @@
  "bisel": "1.6 mm, aristas > 30°",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 1195,
+   "triangulos": 348,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.108,
@@ -21,14 +21,14 @@
     -0.0
    ],
    "bbox_local_min": [
-    0.0,
-    -0.1169,
-    -0.0538
+    -0.001,
+    -0.1035,
+    -0.0295
    ],
    "bbox_local_max": [
     0.342,
-    0.1039,
-    0.0538
+    0.104,
+    0.0295
    ],
    "material": "mat_guardamanos_canon",
    "color": [
@@ -38,11 +38,11 @@
    ],
    "seccion_union_m": {
     "alto": 0.2078,
-    "ancho": 0.1076
+    "ancho": 0.055
    }
   },
   "cuerpo": {
-   "triangulos": 2131,
+   "triangulos": 320,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -51,13 +51,13 @@
    ],
    "bbox_local_min": [
     -0.315,
-    0.1849,
-    -0.0559
+    0.185,
+    -0.034
    ],
    "bbox_local_max": [
     0.108,
-    0.4124,
-    0.0559
+    0.4125,
+    0.043
    ],
    "material": "mat_cuerpo",
    "color": [
@@ -67,7 +67,7 @@
    ]
   },
   "culata": {
-   "triangulos": 911,
+   "triangulos": 136,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.315,
@@ -75,14 +75,14 @@
     0.0
    ],
    "bbox_local_min": [
-    -0.135,
-    -0.21,
-    -0.0588
+    -0.138,
+    -0.2104,
+    -0.032
    ],
    "bbox_local_max": [
-    0.0,
-    0.0657,
-    0.0588
+    0,
+    0.0656,
+    0.032
    ],
    "material": "mat_culata",
    "color": [
@@ -91,12 +91,12 @@
     0.24
    ],
    "seccion_union_m": {
-    "alto": 0.2758,
-    "ancho": 0.11
+    "alto": 0.193,
+    "ancho": 0.06
    }
   },
   "empunadura": {
-   "triangulos": 597,
+   "triangulos": 168,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
     -0.2205,
@@ -105,13 +105,13 @@
    ],
    "bbox_local_min": [
     -0.0945,
-    -0.1443,
-    -0.0558
+    -0.1466,
+    -0.031
    ],
    "bbox_local_max": [
     0.0945,
-    0.0,
-    0.0542
+    0.0004,
+    0.031
    ],
    "material": "mat_empunadura",
    "color": [
@@ -121,11 +121,11 @@
    ],
    "seccion_union_m": {
     "largo": 0.189,
-    "ancho": 0.0938
+    "ancho": 0.058
    }
   },
   "cargador": {
-   "triangulos": 640,
+   "triangulos": 168,
    "origen_local": "pozo_cargador",
    "posicion_en_arma": [
     0.0148,
@@ -133,14 +133,14 @@
     -0.0002
    ],
    "bbox_local_min": [
-    -0.0826,
-    -0.2408,
-    -0.0559
+    -0.0748,
+    -0.2403,
+    -0.0268
    ],
    "bbox_local_max": [
     0.1302,
-    -0.0002,
-    0.0559
+    -0.0003,
+    0.0272
    ],
    "material": "mat_cargador",
    "color": [
@@ -150,11 +150,11 @@
    ],
    "seccion_union_m": {
     "largo": 0.0022,
-    "ancho": 0.0884
+    "ancho": 0.048
    }
   },
   "mira": {
-   "triangulos": 460,
+   "triangulos": 276,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
     -0.269,
@@ -162,14 +162,14 @@
     -0.0008
    ],
    "bbox_local_min": [
-    -0.1037,
-    -0.014,
-    -0.0344
+    -0.105,
+    -0.0141,
+    -0.0332
    ],
    "bbox_local_max": [
-    0.1037,
+    0.104,
     0.0899,
-    0.0344
+    0.0348
    ],
    "material": "mat_mira",
    "color": [
@@ -232,9 +232,9 @@
    -0.0008
   ]
  },
- "triangulos_total": 5934,
+ "triangulos_total": 1416,
  "mira_integrada": "alza",
- "boca_diametro_m": 0.0391,
+ "boca_diametro_m": 0.024,
  "era_sugerida": null,
  "piezas_ausentes": []
 }
