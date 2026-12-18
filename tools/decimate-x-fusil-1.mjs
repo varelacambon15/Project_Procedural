@@ -11,6 +11,9 @@
 // (se verifica y aborta si cambia). Se conservan nodos (con extras), materiales y COLOR_0; normales planas
 // recomputadas. El nodo scope (1 tri, resto vaciado a propósito por tools/sinmiras86.mjs) no se toca.
 // Idempotente: los centroides se redondean a float32 antes de escribir, así reejecutar no cambia la salida.
+// Reusado como paso hibrido tras tools/rebuild-fusil-1.mjs + build-assets (el GLB regenerado aun
+// superaba 6000 tris reales por la subdivision AO: 6118; esta pasada lo deja por debajo conservando
+// el bbox por pieza que ya trae el regenerado).
 // Escribe: assets/weapons/kit39/x-fusil-1.glb y solo `triangles` de x-fusil-1 en assets/weapons/manifest.json.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -21,7 +24,7 @@ const GLB = path.join(ROOT, "assets/weapons/kit39/x-fusil-1.glb");
 const MANIFEST = path.join(ROOT, "assets/weapons/manifest.json");
 const ID = "x-fusil-1";
 // Celda de clustering (m) por pieza. Objetivo: total < 6000 en manifest y GLB real, con margen.
-const CELLS = { front: 0.016, receiver: 0.015, stock: 0.017, grip: 0.017, magazine: 0.017 };
+const CELLS = { front: 0.010, receiver: 0.010, stock: 0.011, grip: 0.011, magazine: 0.011 };
 const EPS = 1e-6;
 
 // ---------------- E/S GLB ----------------
