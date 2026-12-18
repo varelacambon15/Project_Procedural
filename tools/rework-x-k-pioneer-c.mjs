@@ -27,7 +27,7 @@
 // el punto delantero en front (y>0,085, x~0,34, hasta 0,1319): se conservan con celda fina.
 // x-k-pioneer-c no aparece en tools/sinmiras86.mjs (grep vacio; opera sobre raw/sin_miras de kit39,
 // ausente aqui), asi que no hay vaciado 1-tri que respetar ni reaplicar.
-// Guardia anti-reproceso: si el front ya mide <=6,6 cm de ancho y el total <6000 tris, aborta.
+// Guardia anti-reproceso: si el total ya es <6000 tris, aborta (el original trae 17345).
 // Escribe solo assets/weapons/kit39/x-k-pioneer-c.glb y, de su entrada: triangles, bounds, partBounds, profiles.
 // Sockets intactos: el cañon (x>0,36, diametro 2,2 cm) no se adelgaza, asi que muzzle diameter 0,0241 queda por contrato.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -183,8 +183,8 @@ function profileOf(trisList, N = 24) {
   const r = (v) => (Number.isFinite(v) ? +v.toFixed(4) : null);
   return { x0: +x0.toFixed(4), x1: +x1.toFixed(4), top: top.map(r), bot: bot.map(r) };
 }
-// peso de la correccion del front: 1 en el guardamanos (x<=0,24), 0 en cañon/mira (x>=0,30)
-const rampFront = (x) => x <= 0.24 ? 1 : x >= 0.30 ? 0 : (0.30 - x) / 0.06;
+// peso de la correccion del front: 1 en el guardamanos (x<=0,26), 0 en cañon/mira (x>=0,30)
+const rampFront = (x) => x <= 0.26 ? 1 : x >= 0.30 ? 0 : (0.30 - x) / 0.04;
 function thinFront(tris) {
   for (const t of tris) for (const p of t.p) {
     const w = rampFront(p[0]);
@@ -209,14 +209,14 @@ function clampReceiver(tris) {
 }
 // celda segun zona: miras fundidas, bipode y cañon con celda fina; resto, celda de la pieza
 function cellFor(mi, p) {
-  if (mi === 0 && p[1] > 0.108) return 0.0035; // alza/asa trasera fundida sobre el rail
+  if (mi === 0 && p[1] > 0.108) return 0.005; // alza/asa trasera fundida sobre el rail
   if (mi === 2) {
-    if (p[0] > 0.26 && p[1] > 0.085) return 0.0035; // punto delantero fundido
-    if (p[0] > 0.30) return 0.006; // cañon: ~12 lados
-    if (p[1] < 0.0) return 0.006; // patas del bipode
-    return 0.011;
+    if (p[0] > 0.26 && p[1] > 0.085) return 0.005; // punto delantero fundido
+    if (p[0] > 0.30) return 0.0075; // cañon: ~10 lados
+    if (p[1] < 0.0) return 0.0075; // patas del bipode
+    return 0.019;
   }
-  return { 0: 0.010, 1: 0.0095, 3: 0.0065, 4: 0.011 }[mi] ?? 0.010;
+  return { 0: 0.018, 1: 0.018, 3: 0.011, 4: 0.014 }[mi] ?? 0.018;
 }
 function clusterPiece(trisIn, mi, target) {
   const vmap = new Map(), verts = [], faces = [];
@@ -280,9 +280,7 @@ if (process.argv.includes("--medir")) {
   const byMesh = readMeshTris(json, bin);
   const origTotal = totalOf(byMesh);
   const origBBox = new Map([...byMesh.entries()].map(([mi, tris]) => [mi, bboxR4(bboxOfTris(tris))]));
-  const fb = origBBox.get(2);
-  const frontZW = fb.max[2] - fb.min[2];
-  if (frontZW <= 0.066 && origTotal < 6000) throw new Error("GLB ya reprocesado (front y tris); aborta para no reprocesar dos veces");
+  if (origTotal < 6000) throw new Error("GLB ya reprocesado (total <6000 tris); aborta para no reprocesar dos veces");
   const detail = [];
   for (const [mi, tris] of [...byMesh.entries()].sort((a, b) => a[0] - b[0])) {
     const before = tris.length;
@@ -297,8 +295,10 @@ if (process.argv.includes("--medir")) {
       if (Math.abs(after.min[a] - tgt.min[a]) > 1e-4 || Math.abs(after.max[a] - tgt.max[a]) > 1e-4) throw new Error(`bbox eje${a} distinto del objetivo en mesh${mi}: ${JSON.stringify(tgt)} -> ${JSON.stringify(after)}`);
     }
     detail.push(`mesh${mi}(${ROLE_BY_MESH[mi]}) ${before}->${byMesh.get(mi).length}`);
+    console.log(`mesh${mi}(${ROLE_BY_MESH[mi]}) ${before}->${byMesh.get(mi).length} bbox=${JSON.stringify(after)} target=${JSON.stringify(tgt)}`);
   }
   const total = totalOf(byMesh);
+  console.log("detalle:", detail.join(", "), "total:", total);
   if (total >= 6000) throw new Error(`total ${total} >= 6000: subir celdas antes de escribir`);
   const man = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const w = man.weapons.find((x) => x.id === ID);
