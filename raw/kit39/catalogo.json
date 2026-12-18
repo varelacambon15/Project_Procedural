@@ -1770,7 +1770,7 @@
   "chasis": "pistola",
   "era_sugerida": null,
   "largo_m": 0.2221,
-  "triangulos_total": 1952,
+  "triangulos_total": 1653,
   "boca_diametro_m": 0.019,
   "mira_integrada": "alza",
   "piezas_ausentes": [
@@ -1782,17 +1782,17 @@
   },
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 420,
+    "triangulos": 360,
     "seccion_union_m": {
      "alto": 0.0322,
      "ancho": 0.0393
     }
    },
    "cuerpo": {
-    "triangulos": 800
+    "triangulos": 787
    },
    "empunadura": {
-    "triangulos": 644,
+    "triangulos": 418,
     "seccion_union_m": {
      "largo": 0.1015,
      "ancho": 0.0374
