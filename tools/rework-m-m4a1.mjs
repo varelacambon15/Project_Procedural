@@ -33,7 +33,7 @@ const MANIFEST = path.join(ROOT, "assets/weapons/manifest.json");
 const ID = "m-m4a1";
 const TARGET_HG = 0.062; // guardamanos: 6,2 cm en Y y Z
 const CLAMPS = { 7: [0.032, 0.35], 6: [0.03, 0.3] }; // mesh -> [umbral |z|, factor del exceso]
-const CELLS = { 0: 0.01, 1: 0.006, 2: 0.009, 3: 0.008, 4: 0.008, 6: 0.01, 7: 0.0085 };
+const CELLS = { 0: 0.02, 1: 0.008, 2: 0.011, 3: 0.01, 4: 0.01, 6: 0.012, 7: 0.013 };
 const SKIP = new Set([5, 8]); // miras reales finas: ni adelgazar ni decimar
 const EPS = 1e-6;
 
@@ -282,6 +282,7 @@ if (process.argv.includes("--medir")) {
     detail.push(`mesh${mi} ${before}->${byMesh.get(mi).length}`);
   }
   const total = totalOf(byMesh);
+  console.log(`m-m4a1 rework (detalle): ${detail.join(", ")}; total ${origTotal} -> ${total} tris`);
   if (total >= 6000) throw new Error(`total ${total} >= 6000: subir celdas CELLS antes de escribir`);
   for (const mi of SKIP) if (byMesh.get(mi).length !== origBBox.size && byMesh.get(mi).length !== [...readMeshTris(json, bin).get(mi)].length) throw new Error(`mira mesh${mi} alterada`);
   const manText = readFileSync(MANIFEST, "utf8");
