@@ -43,7 +43,7 @@ const MANIFEST = path.join(ROOT, "assets/weapons/manifest.json");
 const ID = "x-k-krone-21";
 const ZC = 0;
 const MAG_F = 0.52; // magazine (caja): 21,3 -> 11,1 cm; cuello intacto por rampa en y
-const CELLS = { "receiver#0": 0.0115, "stock#0": 0.010, "front#0": 0.0125, "grip#0": 0.010, "magazine#0": 0.0115 };
+const CELLS = { "receiver#0": 0.0135, "stock#0": 0.010, "front#0": 0.015, "grip#0": 0.010, "magazine#0": 0.014 };
 const EPS = 1e-6;
 const NODES = ["receiver", "stock", "front", "grip", "magazine"];
 
@@ -281,7 +281,7 @@ if (process.argv[1] && process.argv[1].endsWith("rework-x-k-krone-21.mjs")) {
     }
     const total = totalOf(byKey);
     if (total >= 6000) throw new Error(`total ${total} >= 6000: subir celdas CELLS antes de escribir`);
-    // Manifest: solo triangles/bounds/partBounds de x-k-volkov-k. El fichero es CRLF + JSON(ÔÇª,1): se conserva el formato.
+    // Manifest: solo triangles/bounds/partBounds de x-k-volkov-k. El fichero es CRLF + JSON(Ã”Ã‡Âª,1): se conserva el formato.
     const manText = readFileSync(MANIFEST, "utf8");
     const man = JSON.parse(manText);
     const w = man.weapons.find((x) => x.id === ID);
