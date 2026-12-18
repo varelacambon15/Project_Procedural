@@ -28,7 +28,7 @@ const DIR = "raw/kit39/subfusil_9";
 const EJE = 0.1613; // Y del eje del canon (ancla boca)
 const EJE_Z = 0; // Z del eje del canon (ancla boca)
 const RAIL_INF = "ra\u00edl_inferior", RAIL_FRONT = "ra\u00edl_frontal", RAIL_SUP = "ra\u00edl_superior";
-const OBJETIVOS = { guardamanos_canon: 550, cuerpo: 480, culata: 220, empunadura: 200, cargador: 110, mira: 260 };
+const OBJETIVOS = { guardamanos_canon: 400, cuerpo: 380, culata: 180, empunadura: 150, cargador: 110, mira: 450 };
 
 // ---------- GLB minimo (sin dependencias) ----------
 function parseGLB(buf) {
@@ -444,7 +444,7 @@ for (const name of PIEZAS) {
       if (Math.abs(Math.abs(dy) - 0.012) < 0.0015 || Math.abs(Math.abs(dz) - 0.012) < 0.0015) prot.add(i);
     }
   });
-  const dec = decimate(g, pc.tris, OBJETIVOS[name] ?? pc.tris.length, prot);
+  const dec = decimate(g, pc.tris, OBJETIVOS[name] ?? pc.tris.length, prot, name === "mira" ? 60 : 40); // mira: guarda mas ancha, el tunel va protegido por planos
   let verts = dec.verts, tris = dec.tris;
   const extra = [];
   let info = `chamfer=${mv}v decimacion ${tris0}->${tris.length} (prot ${prot.size})`;

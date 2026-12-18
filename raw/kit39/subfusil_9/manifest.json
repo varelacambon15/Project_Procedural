@@ -13,7 +13,7 @@
  "bisel": "0.9 mm, aristas > 30°",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 550,
+   "triangulos": 402,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.0261,
@@ -23,12 +23,12 @@
    "bbox_local_min": [
     0,
     -0.0597,
-    -0.0297
+    -0.0276
    ],
    "bbox_local_max": [
     0.235,
     0.0597,
-    0.0297
+    0.0276
    ],
    "material": "mat_guardamanos_canon",
    "color": [
@@ -42,7 +42,7 @@
    }
   },
   "cuerpo": {
-   "triangulos": 569,
+   "triangulos": 470,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -67,7 +67,7 @@
    ]
   },
   "culata": {
-   "triangulos": 252,
+   "triangulos": 212,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.1984,
@@ -96,7 +96,7 @@
    }
   },
   "empunadura": {
-   "triangulos": 200,
+   "triangulos": 150,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
     -0.1358,
@@ -105,7 +105,7 @@
    ],
    "bbox_local_min": [
     -0.0627,
-    -0.1091,
+    -0.1072,
     -0.0264
    ],
    "bbox_local_max": [
@@ -154,7 +154,7 @@
    }
   },
   "mira": {
-   "triangulos": 742,
+   "triangulos": 736,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
     -0.0347,
@@ -164,7 +164,7 @@
    "bbox_local_min": [
     -0.0354,
     -0.0047,
-    -0.0194
+    -0.0203
    ],
    "bbox_local_max": [
     0.0354,
@@ -238,7 +238,7 @@
    0.0
   ]
  },
- "triangulos_total": 2423,
+ "triangulos_total": 2080,
  "mira_integrada": null,
  "boca_diametro_m": 0.0225,
  "era_sugerida": null,
