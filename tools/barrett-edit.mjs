@@ -184,7 +184,9 @@ function clusterPiece(name, trisIn, cell) {
       if (members.some((vi) => Math.abs(verts[vi].p[a] - mx[a]) < EPS)) c[a] = mx[a];
     }
     for (const [a, val] of extra) if (members.some((vi) => Math.abs(verts[vi].p[a] - val) < EPS)) c[a] = val;
-    for (const vi of members) rep[vi] = { p: c, c: col };
+    // Redondear a float32 (como se escribe en el GLB) para que la salida sea punto fijo al reejecutar.
+    const pf = c.map((v) => Math.fround(v)), cf = col.map((v) => Math.fround(v));
+    for (const vi of members) rep[vi] = { p: pf, c: cf };
   }
   const out = [];
   for (const f of faces) {
