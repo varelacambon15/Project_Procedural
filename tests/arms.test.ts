@@ -10,6 +10,8 @@ import {
   ARM_CLEAR_Z,
   ADS_SUPPORT_DROP,
   GRIP_MAX_ANG,
+  ABD_MAX,
+  splayLibre,
   Hand,
   PALM_HALF,
   WRIST_DEV,
@@ -485,5 +487,29 @@ describe("apoyo 88b: la mano final rodea el guardamanos y no sale del segmento",
     const localQ = inv.multiply(actualQ), fingers = new THREE.Vector3(0, 0, -1).applyQuaternion(localQ), back = new THREE.Vector3(0, 1, 0).applyQuaternion(localQ);
     expect(fingers.z, `${c.name}: dedos al lado derecho`).toBeGreaterThan(0.85);
     expect(-back.y, `${c.name}: palma hacia arriba`).toBeGreaterThan(0.85);
+  });
+});
+
+describe("índice libre: sobregiro acotado (17-12)", () => {
+  it("hasta 0,4 rad no amplifica el ángulo natural del agarre", () => {
+    for (const raw of [0, 0.15, -0.25, 0.4, -0.4]) expect(splayLibre(raw)).toBeCloseTo(raw, 12);
+  });
+  it("es continua en 0,4 rad (sin el salto de la fórmula anterior)", () => {
+    const eps = 1e-4;
+    expect(Math.abs(splayLibre(0.4 + eps) - splayLibre(0.4 - eps))).toBeLessThan(3 * eps);
+    expect(Math.abs(splayLibre(-0.4 - eps) - splayLibre(-0.4 + eps))).toBeLessThan(3 * eps);
+  });
+  it("francotirador: sobregiro acotado (≤ 10,3° con el ángulo natural −0,755 rad) y tope ±1,1", () => {
+    const raw = -0.7547; // ángulo natural del índice libre en el agarre del francotirador (43,2°)
+    const q = splayLibre(raw), extra = Math.abs(q - raw);
+    expect(extra).toBeGreaterThan(0.15); // separa la silueta del medio (hueco > 0)
+    expect(extra).toBeLessThanOrEqual(0.45 * (Math.abs(raw) - 0.4) + 1e-9);
+    expect(extra * 180 / Math.PI).toBeLessThan(10.4); // (antes con 1,45·raw: 19,5°)
+    for (const r of [-0.78, -0.72, 0.7, 0.78]) expect(Math.abs(splayLibre(r) - r)).toBeLessThanOrEqual(0.45 * (Math.abs(r) - 0.4) + 1e-9);
+    for (let r = -1.4; r <= 1.4; r += 0.01) {
+      expect(Math.abs(splayLibre(r))).toBeLessThanOrEqual(1.1 + 1e-12);
+      expect(Math.abs(splayLibre(r + 1e-3) - splayLibre(r))).toBeLessThanOrEqual(0.0015 + 1e-9);
+    }
+    expect(ABD_MAX).toBeGreaterThanOrEqual(1.1);
   });
 });
