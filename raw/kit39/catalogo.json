@@ -1283,7 +1283,7 @@
   "chasis": "convencional",
   "era_sugerida": null,
   "largo_m": 1.166,
-  "triangulos_total": 5794,
+  "triangulos_total": 2434,
   "boca_diametro_m": 0.0279,
   "mira_integrada": "alza",
   "piezas_ausentes": [
@@ -1292,34 +1292,34 @@
   "mira": null,
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 2247,
+    "triangulos": 830,
     "seccion_union_m": {
-     "alto": 0.1848,
-     "ancho": 0.1134
+     "alto": 0.0776,
+     "ancho": 0.0694
     }
    },
    "cuerpo": {
-    "triangulos": 2110
+    "triangulos": 824
    },
    "culata": {
-    "triangulos": 682,
+    "triangulos": 345,
     "seccion_union_m": {
      "alto": 0.1219,
-     "ancho": 0.0544
+     "ancho": 0.068
     }
    },
    "empunadura": {
-    "triangulos": 467,
+    "triangulos": 239,
     "seccion_union_m": {
      "largo": 0.1857,
-     "ancho": 0.1038
+     "ancho": 0.074
     }
    },
    "cargador": {
-    "triangulos": 288,
+    "triangulos": 196,
     "seccion_union_m": {
-     "largo": 0.1094,
-     "ancho": 0.0519
+     "largo": 0.113,
+     "ancho": 0.0564
     }
    }
   },
@@ -1361,8 +1361,8 @@
    ],
    "raíl_inferior": [
     0.3,
-    0.1422,
-    0.0
+    0.2077,
+    0
    ]
   }
  },
