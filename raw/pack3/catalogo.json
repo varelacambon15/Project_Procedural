@@ -101,44 +101,44 @@
   "era_sugerida": "moderna",
   "base_real": "Colt M4A1 (M4A4 de CS)",
   "largo_m": 0.84,
-  "triangulos_total": 5887,
-  "boca_diametro_m": 0.0212,
+  "triangulos_total": 2082,
+  "boca_diametro_m": 0.0211,
   "mira_integrada": "alza",
   "piezas_ausentes": [],
   "piezas": {
    "cuerpo": {
-    "triangulos": 1934
+    "triangulos": 900
    },
    "guardamanos_canon": {
-    "triangulos": 2783,
+    "triangulos": 685,
     "seccion_union_m": {
      "alto": 0.0708,
      "ancho": 0.0453
     }
    },
    "culata": {
-    "triangulos": 189,
+    "triangulos": 128,
     "seccion_union_m": {
      "alto": 0.0366,
      "ancho": 0.0366
     }
    },
    "empunadura": {
-    "triangulos": 109,
+    "triangulos": 79,
     "seccion_union_m": {
      "largo": 0.0378,
      "ancho": 0.0275
     }
    },
    "cargador": {
-    "triangulos": 336,
+    "triangulos": 130,
     "seccion_union_m": {
      "largo": 0.0399,
      "ancho": 0.0148
     }
    },
    "mira": {
-    "triangulos": 536,
+    "triangulos": 160,
     "seccion_union_m": {
      "largo": 0.0074,
      "ancho": 0.0251
