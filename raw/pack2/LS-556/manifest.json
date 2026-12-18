@@ -12,7 +12,7 @@
  "normales": "aristas vivas por encima de 32°",
  "piezas": {
   "cuerpo": {
-   "triangulos": 2088,
+   "triangulos": 800,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -37,7 +37,7 @@
    ]
   },
   "empunadura": {
-   "triangulos": 336,
+   "triangulos": 260,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
     -0.3145,
@@ -66,7 +66,7 @@
    }
   },
   "cargador": {
-   "triangulos": 208,
+   "triangulos": 336,
    "origen_local": "pozo_cargador",
    "posicion_en_arma": [
     -0.1485,
@@ -95,7 +95,7 @@
    }
   },
   "guardamanos_canon": {
-   "triangulos": 2136,
+   "triangulos": 932,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     -0.0245,
@@ -124,7 +124,7 @@
    }
   },
   "culata": {
-   "triangulos": 304,
+   "triangulos": 216,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.3345,
@@ -153,7 +153,7 @@
    }
   },
   "mira": {
-   "triangulos": 128,
+   "triangulos": 88,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
     -0.1945,
@@ -231,7 +231,7 @@
    -0.001
   ]
  },
- "triangulos_total": 5200,
+ "triangulos_total": 2632,
  "piezas_ausentes": [],
  "mira_integrada": "alza",
  "boca_diametro_m": null,
