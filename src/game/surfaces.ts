@@ -12,7 +12,7 @@ export interface SurfaceHint {
   /** Color base 0xRRGGBB. */ color?: number;
 }
 
-const SURFACES: readonly Surface[] = ["carne", "hormigon", "metal", "madera", "cristal", "plastico", "baldosa", "arena", "rejilla"];
+export const SURFACES: readonly Surface[] = ["carne", "hormigon", "metal", "madera", "cristal", "plastico", "baldosa", "arena", "rejilla"];
 export const isSurface = (s: unknown): s is Surface => typeof s === "string" && (SURFACES as readonly string[]).includes(s);
 
 /** Tono (0..360) y saturación (0..1) de un color 0xRRGGBB. */
