@@ -2980,7 +2980,7 @@
   "chasis": "convencional",
   "era_sugerida": null,
   "largo_m": 0.6264,
-  "triangulos_total": 2570,
+  "triangulos_total": 2224,
   "boca_diametro_m": 0.0295,
   "mira_integrada": null,
   "piezas_ausentes": [],
@@ -3002,24 +3002,24 @@
     }
    },
    "cuerpo": {
-    "triangulos": 710
+    "triangulos": 570
    },
    "culata": {
-    "triangulos": 431,
+    "triangulos": 334,
     "seccion_union_m": {
      "alto": 0.0713,
      "ancho": 0.059
     }
    },
    "empunadura": {
-    "triangulos": 239,
+    "triangulos": 190,
     "seccion_union_m": {
      "largo": 0.0719,
      "ancho": 0.0311
     }
    },
    "cargador": {
-    "triangulos": 212,
+    "triangulos": 162,
     "seccion_union_m": {
      "largo": 0.0541,
      "ancho": 0.0263
@@ -3033,7 +3033,7 @@
     }
    },
    "agarre": {
-    "triangulos": 120,
+    "triangulos": 110,
     "seccion_union_m": {
      "largo": 0.0363,
      "ancho": 0.0244

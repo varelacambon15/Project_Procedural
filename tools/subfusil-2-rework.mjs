@@ -20,7 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REF = process.argv[2] || "ee3469e";
 const DIR = "raw/kit39/subfusil_2";
 const EJE = 0.213; // Y del eje del canon (ancla boca) // Y del eje del cañón (ancla boca)
-const OBJETIVOS = { guardamanos_canon: 380, cuerpo: 620, culata: 340, empunadura: 240, cargador: 200, mira: 230, agarre: 120 };
+const OBJETIVOS = { guardamanos_canon: 300, cuerpo: 480, culata: 260, empunadura: 190, cargador: 150, mira: 200, agarre: 110 };
 
 // ---------- GLB mínimo (sin dependencias) ----------
 function parseGLB(buf) {
