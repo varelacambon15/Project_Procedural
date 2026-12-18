@@ -212,7 +212,7 @@ if (DRY) { console.log("--dry: sin escribir cambios."); process.exit(0); }
   const entryEnd = raw.indexOf("\r\n  {\r\n   \"id\":", idIdx + marker.length);
   if (entryStart < 2 || entryEnd < 0) throw new Error("l??mites de entrada no encontrados");
   const round4 = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === "number" ? +v.toFixed(4) : v)));
-  const entryText = JSON.stringify(round4(entry), null, 1).split("\n").map((l) => "  " + l).join("\r\n");
+  const entryText = JSON.stringify(round4(entry), null, 1).split("\n").map((l) => "  " + l).join("\r\n") + ","; // coma separadora del array
   const newRaw = raw.slice(0, entryStart) + entryText + raw.slice(entryEnd);
   const check = JSON.parse(newRaw).weapons.find((w) => w.id === "x-k-shryke-b");
   if (!check || check.triangles !== totalAfter) throw new Error("verificaci??n del manifest fall??");
