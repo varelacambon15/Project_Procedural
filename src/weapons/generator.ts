@@ -581,7 +581,12 @@ export class WeaponGenerator {
     const cal = tweaks.pistol?.cyl?.cal;
     const hint = MODEL_HINTS[body.id] ?? actionHint(body) ?? (layout === "proc-long" ? LONG_HINTS[tweaks.long?.arch ?? ""] : layout === "modular-pistol" ? (cal ? { arch: CAL_EFFECT[cal].arch, strict: true } : PP_HINTS[parts[0].from.split("-")[1]]) : undefined);
     const regular = info.archetypes.filter((a) => a.w > 0);
-    const arch = hint?.arch && (r() < 0.7 || hint.strict) ? info.archetypes.find((a) => a.id === hint.arch) ?? regular[0] : weighted(r, regular, (a) => a.w);
+    let arch = hint?.arch && (r() < 0.7 || hint.strict) ? info.archetypes.find((a) => a.id === hint.arch) ?? regular[0] : weighted(r, regular, (a) => a.w);
+    // (proc-long: el bombeo necesita corredera; si el diseño no la tiene, la variante pump no es válida)
+    if (layout === "proc-long" && arch.mode === "pump" && tweaks.long?.fore.kind !== "pump") {
+      const alt = regular.filter((a) => a.mode !== "pump");
+      if (alt.length) arch = weighted(r, alt, (a) => a.w);
+    }
     // Rareza (antes que el modo: los modos raros son exclusivos de moradas y legendarias)
     // La tirada se hace siempre (misma secuencia aleatoria); el botín y la tienda pueden fijar la rareza.
     const rolled = rollRarity(r);
