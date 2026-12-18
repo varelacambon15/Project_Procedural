@@ -3184,8 +3184,8 @@
   "tipo_juego": "smg",
   "chasis": "convencional",
   "era_sugerida": null,
-  "largo_m": 0.6081,
-  "triangulos_total": 2855,
+  "largo_m": 0.6123,
+  "triangulos_total": 1501,
   "boca_diametro_m": 0.0233,
   "mira_integrada": "alza",
   "piezas_ausentes": [
@@ -3194,34 +3194,34 @@
   "mira": null,
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 946,
+    "triangulos": 420,
     "seccion_union_m": {
-     "alto": 0.0596,
-     "ancho": 0.0596
+     "alto": 0.0493,
+     "ancho": 0.0495
     }
    },
    "cuerpo": {
-    "triangulos": 1023
+    "triangulos": 549
    },
    "culata": {
-    "triangulos": 370,
+    "triangulos": 240,
     "seccion_union_m": {
      "alto": 0.0619,
-     "ancho": 0.0619
+     "ancho": 0.0601
     }
    },
    "empunadura": {
-    "triangulos": 280,
+    "triangulos": 150,
     "seccion_union_m": {
      "largo": 0.0854,
-     "ancho": 0.056
+     "ancho": 0.0532
     }
    },
    "cargador": {
-    "triangulos": 236,
+    "triangulos": 142,
     "seccion_union_m": {
-     "largo": 0.0495,
-     "ancho": 0.0333
+     "largo": 0.047,
+     "ancho": 0.03
     }
    }
   },
@@ -3263,8 +3263,8 @@
    ],
    "raíl_inferior": [
     0.1,
-    0.115,
-    0.0
+    0.116,
+    0
    ]
   }
  },
