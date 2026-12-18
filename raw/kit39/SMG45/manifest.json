@@ -14,7 +14,7 @@
  "bisel": "el del modelo original",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 1713,
+   "triangulos": 640,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.1173,
@@ -22,14 +22,14 @@
     0.0087
    ],
    "bbox_local_min": [
-    0.0,
+    0,
     -0.0581,
-    -0.0459
+    -0.0422
    ],
    "bbox_local_max": [
     0.2276,
     0.04,
-    0.0284
+    0.0247
    ],
    "material": "mat_guardamanos_canon",
    "color": [
@@ -43,12 +43,12 @@
    }
   },
   "cuerpo": {
-   "triangulos": 2038,
+   "triangulos": 620,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
-    0.0,
-    0.0,
-    0.0
+    0,
+    0,
+    0
    ],
    "bbox_local_min": [
     -0.1365,
@@ -68,7 +68,7 @@
    ]
   },
   "empunadura": {
-   "triangulos": 118,
+   "triangulos": 80,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
     -0.0514,
@@ -82,7 +82,7 @@
    ],
    "bbox_local_max": [
     0.0238,
-    0.0,
+    0,
     0.0134
    ],
    "material": "mat_empunadura",
@@ -97,7 +97,7 @@
    }
   },
   "cargador": {
-   "triangulos": 228,
+   "triangulos": 124,
    "origen_local": "pozo_cargador",
    "posicion_en_arma": [
     0.074,
@@ -111,7 +111,7 @@
    ],
    "bbox_local_max": [
     0.0612,
-    0.0,
+    0,
     0.0138
    ],
    "material": "mat_cargador",
@@ -126,7 +126,7 @@
    }
   },
   "mira": {
-   "triangulos": 322,
+   "triangulos": 268,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
     0.0795,
@@ -157,7 +157,7 @@
    "aumento": 1
   },
   "culata": {
-   "triangulos": 409,
+   "triangulos": 160,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.1123,
@@ -170,7 +170,7 @@
     -0.0242
    ],
    "bbox_local_max": [
-    0.0,
+    0,
     0.0316,
     0.0242
    ],
@@ -220,12 +220,12 @@
   "linea_mira": [
    -0.0748,
    0.2583,
-   0.0
+   0
   ],
   "raíl_inferior": [
    0.1802,
    0.1634,
-   0.0
+   0
   ],
   "raíl_frontal": [
    0.2513,
@@ -233,7 +233,7 @@
    0.0087
   ]
  },
- "triangulos_total": 4828,
+ "triangulos_total": 1892,
  "mira_integrada": "alza",
  "boca_diametro_m": 0.0237,
  "era_sugerida": "moderna",
