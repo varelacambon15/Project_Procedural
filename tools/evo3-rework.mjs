@@ -28,7 +28,7 @@ const REF = process.argv[2] || "ee3469e";
 const DIR = "raw/pack4/EVO3";
 const EJE_Y = 0.2083, EJE_Z = 0.0076; // eje del canon (ancla boca)
 const RAIL_INF = "ra\u00edl_inferior", RAIL_FRONT = "ra\u00edl_frontal", RAIL_SUP = "ra\u00edl_superior";
-const OBJETIVOS = { guardamanos_canon: 420, cuerpo: 420, empunadura: 120, cargador: 140, culata: 180, mira: 110 };
+const OBJETIVOS = { guardamanos_canon: 420, cuerpo: 420, empunadura: 85, cargador: 105, culata: 125, mira: 110 };
 const ANGULOS = { guardamanos_canon: 85, cuerpo: 72, culata: 45, empunadura: 50, cargador: 40, mira: 65 };
 
 // ---------- GLB minimo (sin dependencias) ----------
@@ -421,6 +421,9 @@ for (const name of PIEZAS) {
     if (name === "cuerpo" && v[1] >= 0.286) prot.add(i); // cresta del lomo bajo rail_superior (techo 0,288)
     if (name === "cuerpo" && (v[2] >= 0.0272 || v[2] <= -0.0202)) prot.add(i); // extremos de grosor del cuerpo
     if (name === "cuerpo" && Math.hypot(v[0] - ANCHOR0.pozo_cargador[0], v[1] - ANCHOR0.pozo_cargador[1]) <= 0.009) prot.add(i); // boca del pozo
+    if (name === "cuerpo" && v[1] >= 0.185 && v[1] <= 0.205 && v[0] >= -0.11 && v[0] <= 0.01) prot.add(i); // cara inferior sobre la empunadura (union grip)
+    if (name === "empunadura" && ly > -0.008) prot.add(i); // techo de la empunadura contra el cuerpo (8 mm bajo el plano de union)
+    if (name === "empunadura" && lx >= 0.004) prot.add(i); // punta frontal del guardamonte
     if ((name === "empunadura" || name === "cargador") && Math.abs(ly) < 0.0015) prot.add(i); // plano de union
     if (name === "cargador" && ly <= -0.19) prot.add(i); // suela plana
     if (name === "empunadura" && ly <= -0.135) prot.add(i); // punta inferior (guardamonte)
@@ -450,7 +453,9 @@ for (const name of PIEZAS) {
     // - cuerpo: el fondo profundo entre empu├▒adura y cargador (ymin<0,16 por banda de 1 cm en X)
     //   no debe subir al decimarse; el lomo ya va protegido por y>=0,267.
     // - empunadura: la punta inferior (ly<=-0,145) no debe acortarse.
-    if (name === "cuerpo") {
+    if (name === "cuerpo" || name === "guardamanos_canon") {
+      // Silueta por franjas de 1 cm en X: el vertice extremo en Y y en Z de cada franja
+      // no colapsa (fondo del cuerpo sobre la empunadura, fondo y lados del guardamanos).
       const bins = new Map();
       g.forEach((v, i) => {
         const b = Math.floor(v[0] / 0.01);
@@ -458,9 +463,18 @@ for (const name of PIEZAS) {
         bins.get(b).push(i);
       });
       for (const idxs of bins.values()) {
-        let mn = Infinity;
-        idxs.forEach((i) => { mn = Math.min(mn, g[i][1]); });
-        if (mn < 0.16) idxs.forEach((i) => { if (g[i][1] <= mn + 0.0005) prot.add(i); });
+        let mnY = Infinity, mxY = -Infinity, mnZ = Infinity, mxZ = -Infinity, iMnY, iMxY, iMnZ, iMxZ;
+        for (const i of idxs) {
+          if (g[i][1] < mnY) { mnY = g[i][1]; iMnY = i; }
+          if (g[i][1] > mxY) { mxY = g[i][1]; iMxY = i; }
+          if (g[i][2] < mnZ) { mnZ = g[i][2]; iMnZ = i; }
+          if (g[i][2] > mxZ) { mxZ = g[i][2]; iMxZ = i; }
+        }
+        prot.add(iMnY); prot.add(iMxY); prot.add(iMnZ); prot.add(iMxZ);
+        if (name === "cuerpo") { // segundo minimo en Y: que el fondo sobre la empuñadura no se pierda si un vertice protegido queda sin uso
+          const byY = [...idxs].sort((p, q) => g[p][1] - g[q][1]);
+          prot.add(byY[0]); if (byY[1] !== undefined) prot.add(byY[1]);
+        }
       }
     }
     if (name === "empunadura") g.forEach((v, i) => { if (v[1] - pos[1] <= -0.135) prot.add(i); });
