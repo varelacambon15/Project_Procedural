@@ -67,7 +67,8 @@ import { Raid, RAID_ORIGIN } from "./raid";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
-import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
+import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
+import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
 import { Player } from "./player";
@@ -1943,7 +1944,7 @@ async function boot() {
     const at = levelPos(id);
     return withLoading(t("load.dest.campaign", { e: at?.e ?? 0, n: at?.n ?? 0 }), () => {
       if (!at || !isUnlocked(camp, id)) return false;
-      const L = generateLevel(at.e, at.n, seed); // (los objetivos, las salas y el modificador se sortean en cada intento)
+      const L = campaignLevel(at.e, at.n, seed); /* (etapas 1-2: niveles a mano, procnetlevels.ts) */ // (los objetivos, las salas y el modificador se sortean en cada intento)
       session.event("inicio", { modo: "campana", nivel: id });
       beginRun("campaign"); if (run) run.level = id;
       const cr = new CampaignRun(L, planLevel(L, seed));
