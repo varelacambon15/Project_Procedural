@@ -2305,7 +2305,7 @@
   "chasis": "convencional",
   "era_sugerida": null,
   "largo_m": 0.9615,
-  "triangulos_total": 2217,
+  "triangulos_total": 2555,
   "boca_diametro_m": 0.0218,
   "mira_integrada": "alza",
   "piezas_ausentes": [
@@ -2314,14 +2314,14 @@
   "mira": null,
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 544,
+    "triangulos": 604,
     "seccion_union_m": {
      "alto": 0.1079,
      "ancho": 0.0993
     }
    },
    "cuerpo": {
-    "triangulos": 369
+    "triangulos": 647
    },
    "culata": {
     "triangulos": 958,
