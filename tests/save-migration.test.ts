@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { SAVE_VERSION, parseSave } from "../src/game/save";
-import { GADGET_GRENADE_KINDS, GRENADE_KINDS, GRENADE_KIND_LIST, GrenadePouch, isGadgetGrenade, makeGrenade } from "../src/game/grenades";
+import { GADGET_GRENADE_KINDS, GRENADE_CARRY_MAX, GRENADE_KINDS, GRENADE_KIND_LIST, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade } from "../src/game/grenades";
 import { GADGET_KINDS, GADGET_KIND_LIST, gadgetSpecForGrenade, makeGadget } from "../src/game/gadgets";
+import { getLang, hasKey, setLang, t } from "../src/i18n";
 import { WeaponGenerator } from "../src/weapons/generator";
 import type { Manifest } from "../src/weapons/types";
 
@@ -45,9 +46,10 @@ describe("reclasificación de equipamiento a granadas", () => {
     const keptKinds = ["turret", "shield", "hook"];
     const existing = ["frag", "incendiary", "shock", "cluster", "singularity", "sticky", "time", "dirfrag"]
       .map((kind, i) => ({ uid: 101 + i, kind, rarity: "comun", seed: 30 + i, damage: 50 + i, radius: 5, charges: 2, recharge: 10, fuse: 1.5 }));
+    const gadgets = [...keptKinds.map((k, i) => ({ ...movedGadget(11 + i, k, 70 + i), rarity: "comun" })), ...oldKinds.map((k, i) => movedGadget(1 + i, k, 50 + i))];
     const old = baseOld({
       grenades: existing, grenadeActive: -1,
-      gadgets: [...keptKinds.map((k, i) => ({ ...movedGadget(11 + i, k, 70 + i), rarity: "comun" })), ...oldKinds.map((k, i) => movedGadget(1 + i, k, 50 + i))],
+      gadgets,
       gadgetActive: 5, // la mina (índice 5 = 3 equipos que se quedan + orb, knife, mine), que se va a granadas
     });
     const r = parseSave(JSON.stringify(old));
@@ -61,7 +63,7 @@ describe("reclasificación de equipamiento a granadas", () => {
     const moved = r.data.grenades!.slice(8);
     expect(moved.map((g) => g.kind)).toEqual(oldKinds);
     for (let i = 0; i < oldKinds.length; i++) {
-      const k = oldKinds[i], g = moved[i], src = old.gadgets[3 + i];
+      const k = oldKinds[i], g = moved[i], src = gadgets[3 + i];
       expect(g.rarity).toBe("rara"); expect(g.seed).toBe(src.seed); expect(g.damage).toBe(src.power);
       expect(g.radius).toBe(src.radius); expect(g.charges).toBe(src.charges); expect(g.recharge).toBe(src.recharge);
       expect(g.fuse).toBe(GRENADE_KINDS[k as keyof typeof GRENADE_KINDS].fuse);
@@ -153,6 +155,25 @@ describe("reclasificación de equipamiento a granadas", () => {
       expect(GRENADE_KIND_LIST).toContain(k);
       expect(GADGET_KIND_LIST).not.toContain(k);
     }
+  });
+
+  it("el tope de granadas (compra, recogida y guardado) es 16: la mochila migrada 8+8 no queda bloqueada", () => {
+    // Antes de la reclasificación cabían 8 granadas y 8 equipos; los 5 tipos movidos podían ocupar los 8 huecos de equipo.
+    expect(GRENADE_CARRY_MAX).toBe(16);
+    for (let n = 0; n < 16; n++) expect(canCarryGrenade(n), `con ${n}`).toBe(true);
+    expect(canCarryGrenade(16)).toBe(false);
+    const nades = Array.from({ length: 17 }, (_, i) => ({ uid: 200 + i, kind: "frag", rarity: "comun", seed: i, damage: 50, radius: 4, charges: 2, recharge: 10, fuse: 1.5 }));
+    const r = parseSave(JSON.stringify(baseOld({ grenades: nades, grenadeActive: -1 })));
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.data.grenades).toHaveLength(GRENADE_CARRY_MAX);
+    expect(r.data.grenades!.map((g) => g.uid)).toEqual(nades.slice(0, GRENADE_CARRY_MAX).map((g) => g.uid));
+    // El aviso de tope (ES/EN) y la limpieza de textos reclasificados
+    const prev = getLang();
+    try {
+      setLang("en"); expect(t("gr.full")).toContain("16");
+      setLang("es"); expect(t("gr.full")).toContain("16");
+      for (const k of GADGET_GRENADE_KINDS) { expect(hasKey("en", `gr.d.${k}`)).toBe(false); expect(hasKey("es", `gr.d.${k}`)).toBe(false); }
+    } finally { setLang(prev); }
   });
 });
 

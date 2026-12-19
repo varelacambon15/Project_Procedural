@@ -15,7 +15,7 @@ import { countResources } from "./dispose";
 import * as THREE from "three";
 import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
-import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
+import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
@@ -690,8 +690,6 @@ async function boot() {
     document.body.classList.toggle("deadeye", state === "play" && sfx.activeId === "deadeye"); document.body.classList.toggle("aegis", state === "play" && sfx.activeId === "aegis");
   };
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
-  /** Equipamiento que se lanza con la mano (gesto de lanzar); el resto se despliega o activa en la cadera. */
-  const GADGET_THROW: ReadonlySet<GadgetKind> = new Set<GadgetKind>(["orb", "knife", "mine", "chain", "harpoon", "teleport"]);
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
   const syncGadget = () => { if (gpouch.g !== (inv.gadget as unknown)) { const fresh = gpouch.g == null; gpouch.equip(inv.gadget as never); if (fresh && inv.gadget) gpouch.charges = inv.gadget.charges; } };
   const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (PAD_NAMES[input.padBinds[action]] ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
@@ -1386,7 +1384,7 @@ async function boot() {
         toast(`${displayName(it.spec)} · ${t("ui.equippedTo")}`); autosave();
       });
     } else if (gnade) {
-      if (inv.grenades.length >= 8) { toast(t("gr.full")); return; }
+      if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
       nadeDrops.splice(nadeDrops.indexOf(gnade), 1);
       flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); });
     } else if (garmor) {
@@ -2707,7 +2705,7 @@ async function boot() {
     return best;
   }
   function pickNade(n: (typeof nadeDrops)[number]) {
-    if (inv.grenades.length >= 8) { toast(t("gr.full")); return; }
+    if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
     gun.gadgetGesture("soft");
     inv.grenades.push(n.g); if (inv.grenadeActive < 0) inv.grenadeActive = inv.grenades.length - 1;
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
@@ -2982,7 +2980,7 @@ async function boot() {
         else if (gadgets.use(inv.gadget)) {
           gpouch.use();
           if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
-          else gun.gadgetGesture(GADGET_THROW.has(inv.gadget.kind) ? "throw" : "activate");
+          else gun.gadgetGesture(inv.gadget.kind === "teleport" ? "throw" : "activate");
           raid.campaign?.useGadget();
         } else toast(t("gd.fail"));
       }
