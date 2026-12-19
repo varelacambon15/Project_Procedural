@@ -11,3 +11,13 @@ describe("supportThumbBias", () => {
     expect(b(0, 0.06, 0)).toBeCloseTo(22, 5);
   });
 });
+
+import { WRAP_FINGERS } from "../src/game/gun";
+describe("agarre en C de las armas cortas", () => {
+  it("los dedos de apoyo van hacia abajo y a la derecha (bajo el guardamonte), no paralelos al cañón", () => {
+    const f = WRAP_FINGERS.clone().normalize();
+    expect(f.y).toBeLessThan(-0.5);
+    expect(f.z).toBeGreaterThan(0.3);
+    expect(f.x).toBeLessThan(0.7);
+  });
+});

@@ -3038,9 +3038,11 @@ export class Gun {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
       const hp = V(...handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y));
       // (91) Referencias: dedos adelante-arriba cubriendo los de la derecha, palma contra la cacha izquierda y pulgares paralelos.
-      const KN = (globalThis as unknown as { __wrap?: number[] }).__wrap;
-      hp.add(KN ? V(KN[6], KN[7], KN[8]) : V(-0.012, -0.004, -0.014));
-      const orient = gq.clone().multiply(KN ? handBasis(V(KN[0], KN[1], KN[2]), V(KN[3], KN[4], KN[5])) : handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
+      // (fp-dedos) Dedos hacia abajo-delante y a la derecha, por debajo del guardamonte y sobre los de la de disparo, como
+      //  en el agarre en C de las referencias. Con los dedos casi paralelos al cañón (0,9; −0,12; 0,42) no podían cerrarse
+      //  sin meterse en la otra mano y quedaban como una garra (falange media ~0,4-0,56 rad).
+      hp.add(V(-0.012, -0.012, -0.014));
+      const orient = gq.clone().multiply(handBasis(WRAP_FINGERS, WRAP_BACK));
       // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
       // (notas2 13:36) El pulgar de la mano de apoyo asomaba como un cuerno por detrás de la empuñadura: menos giro
       // lateral y algo más cerrado, tumbado sobre los dedos de la mano de disparo como en las referencias.
@@ -3570,6 +3572,8 @@ const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
 /** (fp-dedos) Distancia mínima del pulgar de apoyo bajo el lomo del guardamanos (m). */
 const SUPPORT_THUMB_BELOW_TOP = 0.01;
+/** (fp-dedos) Agarre en C de las armas cortas (espacio del arma): dirección de los dedos y del dorso de la mano de apoyo. */
+export const WRAP_FINGERS = new THREE.Vector3(0.55, -0.65, 0.5), WRAP_BACK = new THREE.Vector3(-0.75, 0.1, -0.6);
 /** Perfil de apoyo efectivo: la empuñadura vertical inalcanzable (o de la doble cañón) pasa al guardamanos y, en armas
  *  cortas, el cargador delantero pasa a las dos manos juntas (fp-cortas, P6). */
 export function normSupport(s: Support | undefined, handgun: boolean, vgripToFront: boolean): Support | undefined {
