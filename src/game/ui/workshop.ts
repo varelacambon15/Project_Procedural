@@ -1,20 +1,20 @@
 // Taller de armas: vista 3D grande (giro y zoom), zonas de accesorio del arma, banco de accesorios desmontados con
 // compatibilidad clara, montaje al momento con deshacer, ajuste fino, agarre, retícula y acabado.
 // En modo inspección (banco de inspección de la sala) solo se ve el arma y su ficha comparada con la equipada.
-import { ACC_KINDS, accZones, attach, canDetach, canMount, detach, maxTune, mountedAcc, mountedTune, scrapDuplicates, setMountedTune, setTuneValue, type AccItem, type AccKind } from "../../weapons/accbank";
+import { ACC_KINDS, FitCache, accZones, attach, canDetach, canMount, detach, ensureBandRef, maxTune, mountedAcc, mountedTune, scrapDuplicates, setMountedTune, setTuneValue, type AccItem, type AccKind } from "../../weapons/accbank";
 import { TUNE_MODS, TUNE_STEP, tuneRow, type TuneRow } from "../../weapons/acctune";
 import { addLoadout, applyPlan, cleanLoadoutName, makeLoadout, planApply, LOADOUT_MAX, type ApplyPlan } from "../../weapons/loadouts";
 import { accMods, accessory } from "../../weapons/accessories";
 import { KIT_MODS } from "../../weapons/kit";
 import { moduleDef } from "../../weapons/modules";
 import { computeStats, type WeaponGenerator } from "../../weapons/generator";
-import { accName, holdName, paintName } from "../../weapons/labels";
+import { accName, damageText, holdName, paintName } from "../../weapons/labels";
 import { gripChoices } from "../../weapons/grip";
 import { paints, repaint } from "../../weapons/workshop";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
-import { $, esc, keyHint, softConfirm, statsHTML, tileHTML, weaponCard, type ModelView, type SlotPoints, type Thumbnails } from "./common";
+import { $, esc, keyHint, softConfirm, specSignature, statsHTML, tileHTML, weaponCard, type ModelView, type SlotPoint, type SlotPoints, type Thumbnails } from "./common";
 import { RETICLE_COLORS, isReticleColor, isReticleId, reticleFor, reticleSvg, type ReticleColor } from "../reticles";
 import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reticlecustom";
 import { fillAccIcons, hasAccIcon } from "../accicon";
@@ -56,6 +56,8 @@ export function focusDescriptor(el: HTMLElement | null): string | null {
 }
 
 export interface WorkshopHooks { close(): void; changed(it: Item): void; rename(it: Item): void; toast(m: string): void; askName?(title: string, value: string, hint?: string): Promise<string | null> }
+/** Regiones reconstruibles del taller; sin argumentos, render() las reconstruye todas. */
+type RenderPart = "head" | "list" | "card" | "side" | "foot";
 
 export class WorkshopScreen {
   private el = $("workbench");
@@ -78,6 +80,13 @@ export class WorkshopScreen {
   /** Configuraciones con nombre (tanda 5): lista abierta y plan de la que se va a aplicar (se muestra antes). */
   private loadoutsOpen = false;
   private loPreview: ApplyPlan | null = null;
+  /** Caché de encaje del banco por (firma de spec, pieza): evita repetir canMount en cada render. */
+  private fitCache = new FitCache();
+  /** Última pieza previsualizada en la ficha (uid) y último aviso explicado, para no rehacer DOM si no cambian. */
+  private pvUid: number | null = null;
+  private explainKey: string | null = null;
+  /** Geometría cacheada de los botones de ranura (offset*): se recalcula al cambiar el layout o el texto. */
+  private slotGeo: Partial<Record<AccKind, SlotPoint>> = {};
 
   constructor(private inv: Inventory, private gen: WeaponGenerator, private view: ModelView, private thumbs: Thumbnails, private hooks: WorkshopHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
@@ -103,11 +112,14 @@ export class WorkshopScreen {
     });
     this.el.addEventListener("mouseover", (e) => { const target = e.target as HTMLElement; this.explain(target); this.previewStats(target); });
     this.el.addEventListener("mouseleave", () => this.previewStats(null));
+    // La geometría de los botones de ranura solo cambia con el tamaño de la ventana
+    if (typeof addEventListener === "function") addEventListener("resize", () => { this.slotGeo = {}; });
   }
 
   open() {
     this.isOpen = true; this.el.hidden = false; this.holdBase = null;
     this.tuneBase = null; this.tuneDirty = false; this.loadoutsOpen = false; this.loPreview = null;
+    this.fitCache.clear(); this.pvUid = null; this.explainKey = null; this.slotGeo = {};
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.view.onSlots = (p) => this.drawSlots(p);
@@ -116,47 +128,66 @@ export class WorkshopScreen {
   close() {
     this.holdBase = null; this.tuneBase = null; this.tuneDirty = false;
     this.loadoutsOpen = false; this.loPreview = null;
+    this.fitCache.clear(); this.pvUid = null; this.explainKey = null;
     this.isOpen = false; this.el.hidden = true; this.view.onSlots = null; this.hooks.close();
   }
   /** Ⓑ / Esc: con un plan de configuración a la vista lo descarta; si no, cierra. */
   back() {
-    if (this.loPreview) { this.loPreview = null; this.render(); return; }
+    if (this.loPreview) { this.loPreview = null; this.render("side"); return; }
     this.close();
   }
 
   private get shown(): WeaponSpec | null { return this.sel?.spec ?? null; }
 
-  render() {
+  /** Sin argumentos reconstruye todo; con regiones solo las indicadas (lista / ficha+vista / banco / cabecera / pie). */
+  render(...parts: RenderPart[]) {
     if (!this.isOpen) return;
+    const all = parts.length === 0, has = (p: RenderPart) => all || parts.includes(p);
     const it = this.sel, s = it?.spec;
     if (s) this.clampTune(s);
     // El foco se pierde al reemplazar el innerHTML de las regiones: se recuerda el control enfocado y se recupera al final
     const active = document.activeElement as HTMLElement | null;
     const keep = active && this.el.contains(active) ? focusDescriptor(active) : null;
-    this.el.classList.toggle("inspect", this.inspect);
-    $("ws-title").textContent = t(this.inspect ? "ui.inspect" : "ui.workbench");
-    $("ws-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
-    $("ws-list").innerHTML = this.inv.carried.map((x) => tileHTML(x, { sel: x === it, small: true, slot: this.inv.find(x.uid)?.area === "equip" ? this.inv.find(x.uid)!.index : null })).join("");
-    this.thumbs.fill($("ws-list"), this.inv.carried);
+    if (has("head")) {
+      this.el.classList.toggle("inspect", this.inspect);
+      $("ws-title").textContent = t(this.inspect ? "ui.inspect" : "ui.workbench");
+      $("ws-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
+    }
+    if (has("list")) {
+      // Un solo inv.find por arma (antes se llamaba dos veces)
+      const slots = new Map<number, number | null>();
+      for (const x of this.inv.carried) { const p = this.inv.find(x.uid); slots.set(x.uid, p?.area === "equip" ? p.index : null); }
+      $("ws-list").innerHTML = this.inv.carried.map((x) => tileHTML(x, { sel: x === it, small: true, slot: slots.get(x.uid) ?? null })).join("");
+      this.thumbs.fill($("ws-list"), this.inv.carried);
+    }
     // Vista y ficha
     const eq = this.inv.current;
-    $("ws-tags").innerHTML = `<span>${t("ui.dragZoom")}</span>`;
-    $("ws-card").innerHTML = !s ? "" : this.inspect
-      ? weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })
-      : weaponCard(s, null, "", { wide: true });
-    void this.view.show(this.shown);
+    if (has("card")) {
+      $("ws-tags").innerHTML = `<span>${t("ui.dragZoom")}</span>`;
+      $("ws-card").innerHTML = !s ? "" : this.inspect
+        ? weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })
+        : weaponCard(s, null, "", { wide: true });
+      this.pvUid = null;
+      void this.view.show(this.shown);
+    }
     // Lado derecho: zonas, banco, acciones
-    $("ws-side").innerHTML = !s ? "" : this.inspect
-      ? `<div class="inspect-summary" style="--c:${s.rarity.color}">${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"))}</div>
-        <h2>${t("ui.accessories")}</h2>
-        <div class="inspect-accs">${ACC_KINDS.map((k) => { const id = mountedAcc(s, k); return `<div class="accrow ${id ? "" : "empty"}"><span>${t(`zone.${k}`)}</span>${id ? `<span class="an">${accName(id)} <span class="mods">${mods(id)}</span></span>` : `<span class="ak">${t("ui.emptyZone")}</span>`}</div>`; }).join("")}</div>
-        <div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>`
-      : this.side(s);
-    fillAccIcons($("ws-side"));
-    this.slotButtons(s);
-    this.drawSlots(this.view.slots);
-    $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) :
-      keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("Esc", "Ⓑ", t("ui.back"));
+    if (has("side")) {
+      $("ws-side").innerHTML = !s ? "" : this.inspect
+        ? `<div class="inspect-summary" style="--c:${s.rarity.color}">${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"))}</div>
+          <h2>${t("ui.accessories")}</h2>
+          <div class="inspect-accs">${ACC_KINDS.map((k) => { const id = mountedAcc(s, k); return `<div class="accrow ${id ? "" : "empty"}"><span>${t(`zone.${k}`)}</span>${id ? `<span class="an">${accName(id)} <span class="mods">${mods(id)}</span></span>` : `<span class="ak">${t("ui.emptyZone")}</span>`}</div>`; }).join("")}</div>
+          <div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>`
+        : this.side(s);
+      fillAccIcons($("ws-side"));
+      this.slotButtons(s);
+      this.drawSlots(this.view.slots);
+      this.explainKey = null;
+      if (!has("card")) this.restoreCardStats();
+    }
+    if (has("foot")) {
+      $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) :
+        keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("Esc", "Ⓑ", t("ui.back"));
+    }
     if (keep) this.refocus(keep);
   }
 
@@ -191,8 +222,11 @@ export class WorkshopScreen {
     const count = new Map<string, number>(); for (const a of list) { const k = keyOf(a); count.set(k, (count.get(k) ?? 0) + 1); }
     const seen = new Set<string>();
     const stacks = list.filter((a) => { const k = keyOf(a); if (seen.has(k)) return false; seen.add(k); return true; });
-    // Las piezas que encajan primero (dentro de cada grupo se mantiene el orden elegido)
-    const bank = stacks.map((a) => ({ a, f: canMount(this.gen, s, a) })).sort((x, y) => Number(y.f.ok) - Number(x.f.ok)).map(({ a, f }) => {
+    // Las piezas que encajan primero (dentro de cada grupo se mantiene el orden elegido). El encaje se cachea por
+    // firma de la spec y pieza: la firma se calcula una vez por render, no una por pieza.
+    ensureBandRef(this.gen, s);
+    const fitSig = specSignature(s);
+    const bank = stacks.map((a) => ({ a, f: this.fitCache.canMount(this.gen, s, a, fitSig) })).sort((x, y) => Number(y.f.ok) - Number(x.f.ok)).map(({ a, f }) => {
       const why = f.ok ? "" : t(f.reason!) + (f.reason === "acc.wrongType" && accessory(a.id)?.for?.length ? ` — ${t("acc.onlyFor")}: ${accessory(a.id)!.for!.map((x) => t(`type.${x}`)).join(", ")}` : "");
       return `<button type="button" class="bankitem ${f.ok ? "fit" : "nofit"}" data-acc="${a.uid}" data-why="${why}" style="--c:var(--t-dim)">
         <span class="ico">${hasAccIcon(a.id) ? `<img data-accicon="${a.id}" alt="">` : `<span class="dot"></span>`}</span><span class="an">${accName(a.id)}${a.tune ? ` <span class="tn">${tuneText(a.tune)}</span>` : ""}${(count.get(keyOf(a)) ?? 1) > 1 ? ` <b class="cnt">×${count.get(keyOf(a))}</b>` : ""}</span><span class="ak">${t(`zone.${a.kind}`)}</span>
@@ -223,6 +257,7 @@ export class WorkshopScreen {
 
   /** Botones de ranura alrededor del visor (30j): fijos en las esquinas; sin montura en el arma, atenuados y sin línea. */
   private slotButtons(s?: WeaponSpec | null) {
+    this.slotGeo = {}; // (el texto o los botones visibles pueden cambiar de tamaño)
     const zones = s && !this.inspect ? accZones(this.gen, s) : [];
     $("ws-slotlayer").hidden = !zones.length;
     for (const k of ACC_KINDS) {
@@ -237,39 +272,56 @@ export class WorkshopScreen {
       (b.querySelector(".zst") as HTMLElement).textContent = !has ? "" : id ? accName(id) : t("ui.emptyZone");
     }
   }
-  /** Conectores botón→montura sobre el visor: cada frame solo se actualizan los atributos x/y (nada de DOM nuevo). */
+  /** Conectores botón→montura sobre el visor: cada frame solo se actualizan los atributos x/y (nada de DOM nuevo).
+   *  La geometría de cada botón (offsetLeft/Width/Top/Height) se mide una vez y se cachea; solo se invalida al
+   *  cambiar el texto/visibilidad de los botones, al redimensionar o al abrir el taller (evita layout forzado). */
   private drawSlots(pts: SlotPoints) {
     for (const k of ACC_KINDS) {
       const line = this.slotLines[k], p = pts[k];
-      if (!p || !this.slotZones[k]) { line.style.display = "none"; continue; }
+      if (!p || !this.slotZones[k]) { if (line.style.display !== "none") line.style.display = "none"; continue; }
       const b = this.slotBtns[k];
-      line.style.display = "";
-      line.setAttribute("x1", `${b.offsetLeft + b.offsetWidth / 2}`);
-      line.setAttribute("y1", `${b.offsetTop + b.offsetHeight / 2}`);
+      if (line.style.display !== "") line.style.display = "";
+      let geo = this.slotGeo[k];
+      if (!geo) { geo = { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2 }; this.slotGeo[k] = geo; }
+      line.setAttribute("x1", `${geo.x}`);
+      line.setAttribute("y1", `${geo.y}`);
       line.setAttribute("x2", p.x.toFixed(1));
       line.setAttribute("y2", p.y.toFixed(1));
     }
   }
 
-  /** Vista previa de estadísticas al pasar por encima de un accesorio del banco: barras y diferencia respecto al arma actual. */
-  private previewStats(el: HTMLElement | null) {
+  /** Restaura la ficha de estadísticas sin vista previa (si había una pieza previsualizada). */
+  private restoreCardStats() {
+    if (this.pvUid == null) return;
     const card = this.el.querySelector<HTMLElement>("#ws-card .card .stats");
-    if (!card || !this.sel) return;
+    if (card && this.sel) { card.innerHTML = statsHTML(this.sel.spec, null); card.classList.remove("preview"); delete card.dataset.pv; }
+    this.pvUid = null;
+  }
+  /** Vista previa de estadísticas al pasar por encima de un accesorio del banco: barras y diferencia respecto al arma actual.
+   *  Si la pieza ya previsualizada no cambia (mouseover que burbujea desde los hijos), sale sin recalcular ni tocar DOM. */
+  private previewStats(el: HTMLElement | null) {
+    if (!this.sel) return;
     const b = el?.closest<HTMLElement>(".bankitem.fit");
-    if (!b || b.dataset.acc == null) {
-      if (card.dataset.pv === "1") { card.innerHTML = statsHTML(this.sel.spec, null); card.classList.remove("preview"); delete card.dataset.pv; }
-      return;
-    }
-    const a = this.inv.bank.find((x) => x.uid === Number(b.dataset.acc)); if (!a) return;
+    const uid = b?.dataset.acc != null ? Number(b.dataset.acc) : null;
+    if (uid === this.pvUid) return;
+    const card = this.el.querySelector<HTMLElement>("#ws-card .card .stats");
+    if (!card) return;
+    if (uid === null) { this.restoreCardStats(); return; }
+    const a = this.inv.bank.find((x) => x.uid === uid); if (!a) return;
     try {
       const spec = structuredClone(this.sel.spec); attach(this.gen, spec, a); spec.stats = computeStats(spec);
       card.innerHTML = statsHTML(spec, this.sel.spec); card.classList.add("preview"); card.dataset.pv = "1";
+      this.pvUid = uid;
     } catch { /* (si no encaja, se queda la ficha actual) */ }
   }
-  /** Muestra en la línea de ayuda por qué un accesorio no encaja (al pasar por encima o con el foco). */
+  /** Muestra en la línea de ayuda por qué un accesorio no encaja (al pasar por encima o con el foco).
+   *  Si el texto ya mostrado es el mismo, no reescribe el DOM. */
   private explain(el: HTMLElement) {
-    const b = el.closest<HTMLElement>(".bankitem, [data-detach]"); const why = document.getElementById("ws-why"); if (!why) return;
-    if (!b) return;
+    const b = el.closest<HTMLElement>(".bankitem, [data-detach]"); if (!b) return;
+    const key = b.dataset.why ? `d:${b.dataset.why}` : b.classList.contains("bankitem") ? "f" : b.title ? `d:${b.title}` : "h";
+    if (key === this.explainKey) return;
+    const why = document.getElementById("ws-why"); if (!why) return;
+    this.explainKey = key;
     if (b.dataset.why) why.innerHTML = `<span class="down">✕ ${b.dataset.why}</span>`;
     else if (b.classList.contains("bankitem")) why.innerHTML = `<span class="up">✓ ${t("ui.fitsHint")}</span>`;
     else if (b.title) why.innerHTML = `<span class="down">✕ ${b.title}</span>`;
@@ -284,7 +336,8 @@ export class WorkshopScreen {
     if (!r.ok) { this.hooks.toast(t(r.error)); return; }
     this.pushUndo(it.uid, it.spec, r.pending.label);
     it.spec = r.pending.spec; this.inv.bank = r.pending.bank; it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
-    this.thumbs.forget(it.uid); this.hooks.changed(it); this.hooks.toast(t("ui.applied", { n: r.pending.label })); this.render();
+    this.fitCache.clear();
+    this.thumbs.forget(it.uid); this.hooks.changed(it); this.hooks.toast(t("ui.applied", { n: r.pending.label })); this.render("list", "card", "side");
   }
   /** Guarda en la pila de deshacer el estado previo (spec y banco) antes de aplicar un cambio. */
   private pushUndo(uid: number, spec: WeaponSpec, label: string) {
@@ -297,7 +350,8 @@ export class WorkshopScreen {
     if (!r.removed) { this.hooks.toast(t("ui.dupesNone")); return; }
     this.inv.bank = r.bank; this.inv.credits += r.credits; this.undo.clear();
     if (this.sel) this.hooks.changed(this.sel);
-    this.hooks.toast(t("ui.dupesDone", { n: r.removed, c: r.credits })); this.render();
+    this.fitCache.clear();
+    this.hooks.toast(t("ui.dupesDone", { n: r.removed, c: r.credits })); this.render("head", "side");
   }
   /** Deshacer global LIFO: deshace siempre la última operación (del arma que sea) con su spec y su banco previos. */
   private doUndo() {
@@ -310,7 +364,8 @@ export class WorkshopScreen {
       this.thumbs.forget(it.uid); this.hooks.changed(it);
       if (it !== this.sel) { this.sel = it; this.view.resetYaw = true; }
     }
-    this.hooks.toast(t("ui.undone", { n: u.label })); this.render();
+    this.fitCache.clear();
+    this.hooks.toast(t("ui.undone", { n: u.label })); this.render("list", "card", "side");
   }
   /** Cambios directos (retícula, color o agarre): se aplican al instante, pero entran en el deshacer y avisan. */
   private applyDirect(label: string, mutate: (spec: WeaponSpec) => void) {
@@ -319,7 +374,7 @@ export class WorkshopScreen {
     const prev = structuredClone(it.spec), spec = structuredClone(it.spec);
     mutate(spec);
     this.pushUndo(it.uid, prev, label);
-    it.spec = spec; this.thumbs.forget(it.uid); this.hooks.changed(it);
+    it.spec = spec; this.fitCache.clear(); this.thumbs.forget(it.uid); this.hooks.changed(it);
     return it;
   }
   /**
@@ -373,7 +428,15 @@ export class WorkshopScreen {
       const fx = box.querySelector<HTMLElement>(".tunefx"); if (fx) fx.innerHTML = tuneFxHTML(row, cur);
       const zero = box.querySelector<HTMLButtonElement>('[data-act="tune0"]'); if (zero) zero.disabled = !cur;
     }
-    $("ws-card").innerHTML = weaponCard(it.spec, null, "", { wide: true });
+    // Ficha en sitio: con el ajuste solo cambian las barras de estadísticas y el daño; no se reemplaza #ws-card
+    const card = this.el.querySelector<HTMLElement>("#ws-card .card");
+    if (card) {
+      const stats = card.querySelector<HTMLElement>(".stats");
+      if (stats) { stats.innerHTML = statsHTML(it.spec, null); stats.classList.remove("preview"); delete stats.dataset.pv; }
+      const dmg = card.querySelector<HTMLElement>(".big strong");
+      if (dmg) dmg.innerHTML = damageText(it.spec);
+    }
+    this.pvUid = null;
   }
   /** Fin de la edición del ajuste (soltar el deslizador o perder el foco): avisa para guardar, sin reensamblar. */
   private tuneDone() {
@@ -390,7 +453,8 @@ export class WorkshopScreen {
     this.loPreview = null;
     setMountedTune(this.gen, it.spec, k, 0);
     this.pushUndo(it.uid, prev, t("ui.tuneLabel", { n: accName(id) }));
-    this.hooks.changed(it); this.render();
+    this.fitCache.clear();
+    this.hooks.changed(it); this.render("list", "card", "side");
     this.el.querySelector<HTMLInputElement>("[data-tune]")?.focus({ preventScroll: true });
   }
   /** Al soltar el deslizador de agarre libre: una entrada de deshacer por edición y el aviso (changed + render). */
@@ -399,7 +463,8 @@ export class WorkshopScreen {
     if (!it || !base || !it.spec.hold) return;
     if ((base.hold?.at ?? 0.5) === it.spec.hold.at) return;
     this.pushUndo(it.uid, base, t("ui.holdAtLabel"));
-    this.hooks.changed(it); this.render();
+    this.fitCache.clear();
+    this.hooks.changed(it); this.render("list", "card", "side");
     this.el.querySelector<HTMLInputElement>("[data-holdat]")?.focus({ preventScroll: true });
   }
 
@@ -460,30 +525,30 @@ export class WorkshopScreen {
     }
     if (!addLoadout(this.inv.loadouts, makeLoadout(name, it.spec))) { this.hooks.toast(t("ui.loadoutFull")); return; }
     this.hooks.changed(it); this.hooks.toast(t("ui.loadoutSaved", { n: name }));
-    if (this.isOpen) this.render();
+    if (this.isOpen) this.render("side");
   }
   /** Sobrescribe la configuración con la build actual (conserva el nombre). */
   private overwriteLoadout(i: number) {
     const it = this.sel, l = this.inv.loadouts[i]; if (!it || !l) return;
     this.inv.loadouts[i] = makeLoadout(l.name, it.spec);
-    this.loPreview = null; this.hooks.changed(it); this.hooks.toast(t("ui.loadoutOver", { n: l.name })); this.render();
+    this.loPreview = null; this.hooks.changed(it); this.hooks.toast(t("ui.loadoutOver", { n: l.name })); this.render("side");
   }
   private delLoadout(i: number) {
     const l = this.inv.loadouts[i]; if (!l) return;
     this.inv.loadouts.splice(i, 1);
     this.loPreview = null; if (this.sel) this.hooks.changed(this.sel);
-    this.hooks.toast(t("ui.loadoutDel", { n: l.name })); this.render();
+    this.hooks.toast(t("ui.loadoutDel", { n: l.name })); this.render("side");
   }
   /** Aplica el plan ya mostrado: atómico; entra en el deshacer (Z / LB) y se revierte entero. */
   private applyLoadout() {
     const p = this.loPreview, it = this.sel; if (!p || !it) return;
     const r = applyPlan(p, it.spec, this.inv.bank, this.gen);
-    if (!r.ok) { this.loPreview = null; this.hooks.toast(t(r.error ?? "loadout.noApply")); this.render(); return; }
-    if (!r.changed) { this.loPreview = null; this.render(); return; }
+    if (!r.ok) { this.loPreview = null; this.hooks.toast(t(r.error ?? "loadout.noApply")); this.render("side"); return; }
+    if (!r.changed) { this.loPreview = null; this.render("side"); return; }
     this.pushUndo(it.uid, it.spec, t("ui.loadoutLabel", { n: p.loadout.name }));
     it.spec = r.spec; this.inv.bank = r.bank; it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
-    this.loPreview = null; this.thumbs.forget(it.uid); this.hooks.changed(it);
-    this.hooks.toast(t("ui.loadoutApplied", { n: p.loadout.name })); this.render();
+    this.loPreview = null; this.fitCache.clear(); this.thumbs.forget(it.uid); this.hooks.changed(it);
+    this.hooks.toast(t("ui.loadoutApplied", { n: p.loadout.name })); this.render("list", "card", "side");
   }
 
   /** Tarea 5: selector de retícula (forma desbloqueada y color) con vista previa; se aplica al instante y se guarda. */
@@ -509,7 +574,7 @@ export class WorkshopScreen {
     const target = e.target as HTMLElement;
     if (target.closest("[data-close]")) return this.back();
     const tile = target.closest<HTMLElement>(".tile[data-uid]");
-    if (tile) { this.sel = this.inv.byUid(Number(tile.dataset.uid)); this.view.resetYaw = true; return this.render(); }
+    if (tile) { this.sel = this.inv.byUid(Number(tile.dataset.uid)); this.view.resetYaw = true; return this.render("list", "card", "side"); }
     const s = this.sel?.spec; if (!s) return;
     // Configuraciones con nombre: aplicar (muestra el plan), sobrescribir o borrar (confirmación suave)
     const lb = target.closest<HTMLElement>("[data-lo-apply],[data-lo-over],[data-lo-del]");
@@ -517,7 +582,7 @@ export class WorkshopScreen {
       const idx = Number(lb.dataset.loApply ?? lb.dataset.loOver ?? lb.dataset.loDel);
       const l = this.inv.loadouts[idx]; if (!l) return;
       if (lb.dataset.loApply !== undefined) {
-        this.loPreview = planApply(l, s, this.inv.bank, this.gen); this.render();
+        this.loPreview = planApply(l, s, this.inv.bank, this.gen); this.render("side");
         this.el.querySelector<HTMLElement>('[data-act="loConfirm"]')?.focus({ preventScroll: true });
         return;
       }
@@ -539,23 +604,23 @@ export class WorkshopScreen {
     }
     // Clic en una ranura (óptica, boca, accesorio, luz): se enseña solo lo que va ahí; elegir una pieza la equipa
     const zn = target.closest<HTMLElement>("[data-zone]");
-    if (zn && !target.closest("[data-detach]")) { this.bankKind = zn.dataset.zone as AccKind; this.render(); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
+    if (zn && !target.closest("[data-detach]")) { this.bankKind = zn.dataset.zone as AccKind; this.render("side"); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
     // Botones de ranura alrededor del visor (30j): el mismo filtro que las filas de zona
     const sb = target.closest<HTMLElement>("[data-slot]");
-    if (sb) { this.bankKind = sb.dataset.slot as AccKind; this.render(); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
-    const bk = target.closest<HTMLElement>("[data-bk]"); if (bk) { this.bankKind = bk.dataset.bk as AccKind | "all"; this.render(); this.el.querySelector<HTMLElement>(`[data-bk="${this.bankKind}"]`)?.focus({ preventScroll: true }); return; }
+    if (sb) { this.bankKind = sb.dataset.slot as AccKind; this.render("side"); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
+    const bk = target.closest<HTMLElement>("[data-bk]"); if (bk) { this.bankKind = bk.dataset.bk as AccKind | "all"; this.render("side"); this.el.querySelector<HTMLElement>(`[data-bk="${this.bankKind}"]`)?.focus({ preventScroll: true }); return; }
     const sw = target.closest<HTMLElement>("[data-paint]");
     if (sw) return this.stage(t("ui.paintLabel", { p: paintName(paints()[Number(sw.dataset.paint)]) }), (spec) => repaint(this.gen, spec, paints()[Number(sw.dataset.paint)]));
     const rb = target.closest<HTMLElement>("[data-reticle]");
     if (rb && this.sel && isReticleId(rb.dataset.reticle) && this.inv.reticles.unlocked.includes(rb.dataset.reticle)) {
       if (this.sel.spec.reticle !== rb.dataset.reticle) this.applyDirect(t("ui.reticleLabel", { n: t(`rt.n.${rb.dataset.reticle}`) }), (sp) => { sp.reticle = rb.dataset.reticle; });
-      this.render();
+      this.render("list", "card", "side");
       this.el.querySelector<HTMLElement>(`[data-reticle="${rb.dataset.reticle}"]`)?.focus({ preventScroll: true }); return;
     }
     const rc = target.closest<HTMLElement>("[data-rcolor]");
     if (rc && this.sel && isReticleColor(rc.dataset.rcolor)) {
       if (this.sel.spec.reticleColor !== rc.dataset.rcolor) this.applyDirect(t("ui.rcolorLabel", { n: t(`rt.c.${rc.dataset.rcolor}`) }), (sp) => { sp.reticleColor = rc.dataset.rcolor; });
-      this.render();
+      this.render("list", "card", "side");
       this.el.querySelector<HTMLElement>(`[data-rcolor="${rc.dataset.rcolor}"]`)?.focus({ preventScroll: true }); return;
     }
     const hb = target.closest<HTMLElement>("[data-hold]");
@@ -563,7 +628,7 @@ export class WorkshopScreen {
       const g = gripChoices(this.sel.spec).find((x) => x.variant === hb.dataset.hold);
       if (g && this.sel.spec.hold?.variant !== g.variant) {
         this.applyDirect(t("ui.holdLabel", { n: t(`hold.${g.variant}`) }), (sp) => { sp.hold = { ...g, chosen: true, at: g.variant === "custom" ? sp.hold?.at ?? 0.5 : undefined }; });
-        this.render();
+        this.render("list", "card", "side");
       }
       this.el.querySelector<HTMLElement>(`[data-hold="${g?.variant}"]`)?.focus({ preventScroll: true });
       return;
@@ -576,11 +641,11 @@ export class WorkshopScreen {
     if (a === "undo") this.doUndo();
     else if (a === "dupes") this.dupes();
     else if (a === "tune0") this.resetTune();
-    else if (a === "bsort") { this.bankSort = this.bankSort === "zone" ? "name" : "zone"; this.render(); }
-    else if (a === "loadouts") { this.loadoutsOpen = !this.loadoutsOpen; this.loPreview = null; this.render(); }
+    else if (a === "bsort") { this.bankSort = this.bankSort === "zone" ? "name" : "zone"; this.render("side"); }
+    else if (a === "loadouts") { this.loadoutsOpen = !this.loadoutsOpen; this.loPreview = null; this.render("side"); }
     else if (a === "loSave") void this.saveLoadout();
     else if (a === "loConfirm") this.applyLoadout();
-    else if (a === "loCancel") { this.loPreview = null; this.render(); }
+    else if (a === "loCancel") { this.loPreview = null; this.render("side"); }
     else if (a === "rename" && this.sel) this.hooks.rename(this.sel);
   }
   key(code: string) {
