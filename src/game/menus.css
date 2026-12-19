@@ -389,8 +389,6 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .capsule i { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .capsule span { position: absolute; bottom: -34px; font-family: var(--display); font-size: 20px; color: var(--t-dim); white-space: nowrap; }
 .capsule.open { animation: none; border-style: dashed; opacity: 0.6; }
-.capsule img { position: absolute; inset: 14px 8px; width: calc(100% - 16px); height: calc(100% - 28px); object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 0 6px rgba(255,255,255,.25)); }
-.capsule img.ready { opacity: .92; }
 @keyframes shake { 50% { transform: translateX(1px) rotate(0.6deg); } }
 /* «Reducir destellos» (12/12): sin animaciones infinitas de parpadeo ni temblor */
 body.reduce-flash .screen h1::after,
@@ -398,7 +396,7 @@ body.reduce-flash .capsule,
 body.reduce-flash #savedot::before { animation: none; }
 .reveal .skip { font-size: 11px; color: var(--t-dim); margin: 40px 0 0; text-align: center; }
 .reveal .result { display: grid; gap: 10px; }
-/* Icono del arma en la cápsula abierta: aparece cuando la miniatura está lista. */
+/* Icono del arma en la cápsula abierta (una sola vez, en la ficha): aparece cuando la miniatura está lista. */
 .revealimg { display: grid; place-items: center; height: 120px; }
 .revealimg img { max-width: 100%; max-height: 120px; object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
 .revealimg img.ready { opacity: 1; }

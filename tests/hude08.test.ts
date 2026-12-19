@@ -11,6 +11,8 @@ const css = readFileSync(join(ROOT, "src/game/game.css"), "utf8");
 const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
 const moduleHud = readFileSync(join(ROOT, "src/game/ui/modulehud.ts"), "utf8");
 const start = readFileSync(join(ROOT, "src/game/ui/start.ts"), "utf8");
+const shop = readFileSync(join(ROOT, "src/game/ui/shop.ts"), "utf8");
+const menusCss = readFileSync(join(ROOT, "src/game/menus.css"), "utf8");
 
 describe("E08 · heartbeat", () => {
   it("el sensor de latidos no tiene icono en el HUD de la izquierda (solo en la pantalla del arma)", () => {
@@ -53,5 +55,16 @@ describe("E08 · barra de vida", () => {
     expect(css).toMatch(/#phealth \.ptrack\.shield::after/);
     expect(css).toMatch(/#phealth #phpnum \{[^}]*color-mix[^}]*text-shadow[^}]*\}/);
     expect(css).not.toMatch(/#phealth #phpnum \{[^}]*background/);
+  });
+});
+
+describe("E08 · icono del arma una sola vez en la cápsula de tienda", () => {
+  it("la cápsula abierta no repite la foto: el icono solo va en la ficha (.revealimg)", () => {
+    // Antes había dos <img> con la misma miniatura: data-capsule-thumb (cápsula) y data-reveal-thumb (ficha).
+    expect(shop).not.toContain("data-capsule-thumb");
+    expect(shop.match(/data-reveal-thumb/g)).toHaveLength(2); // markup + selector que rellena la foto
+    expect(shop).toMatch(/<div class="capsule open"><i><\/i><\/div><div class="result"><div class="revealimg"><img data-reveal-thumb alt=""><\/div>/);
+    expect(menusCss).not.toMatch(/\.capsule img\b/);
+    expect(menusCss).toMatch(/\.revealimg img\b/);
   });
 });
