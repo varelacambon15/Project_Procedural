@@ -203,6 +203,8 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .pbars { display: grid; gap: 5px; width: clamp(200px, 26vw, 320px); }
 #phealth .ptrack { position: relative; overflow: hidden; background: rgba(127,230,236,.06); }
 #phealth .ptrack.hp { height: 16px; }
+/* E08: marco fino de cristal en la vida, a juego con el resto del HUD y el escudo; el borde sigue al estado (--hud-hp) */
+#phealth .ptrack.hp { box-shadow: inset 0 0 0 var(--hud-hair) color-mix(in srgb, var(--hud-hp) 26%, transparent), inset 0 1px 2px rgba(0,0,0,.45); }
 #phealth .ptrack.shield { height: 7px; }
 /* Celdas: líneas verticales finas cada 10 %. Solo en el escudo: la vida se rediseñó sin celdas
    (variantes hp-v1/hp-v2 más abajo). */
@@ -218,6 +220,7 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth.hp-v1 .ptrack.hp i { position: absolute; top: 50%; height: 2px; transform: translateY(-50%); background: var(--hud-hp); border-radius: 1px; }
 #phealth.hp-v1 .ptrack.hp i::after { content: ""; position: absolute; right: 0; top: -4px; width: 2px; height: 10px; background: var(--hud-hp); } /* marcador en el extremo de la línea */
 #phealth.hp-v2 .ptrack.hp i { z-index: 1; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); } /* extremo en punta biselada */
+#phealth.hp-v2 .ptrack.hp i { box-shadow: inset 0 1px 0 rgba(255,255,255,.32); } /* E08: filo de luz arriba, como el cristal del escudo */
 #phealth .hpghost { position: absolute; left: 0; top: 0; height: 100%; width: 100%; background: var(--hud-hp); }
 #phealth.hp-v2 .hpghost { opacity: .3; transition: width .55s cubic-bezier(.25,.7,.3,1) .15s; } /* traza de vida perdida: llega tarde al hueco (una pasada, no parpadea) */
 #phealth.hp-v1 .hpghost { display: none; }

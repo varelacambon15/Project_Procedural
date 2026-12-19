@@ -43,3 +43,15 @@ describe("E08 · mapa de sala y vuelta al radar", () => {
     expect(hasKey("es", "set.minimap")).toBe(true);
   });
 });
+
+describe("E08 · barra de vida", () => {
+  it("conserva las anclas y añade un marco fino coherente con el escudo sin tocar la parte del escudo", () => {
+    expect(css).toMatch(/#phealth \.ptrack\.hp \{ height: 16px; \}/);
+    expect(css).toMatch(/#phealth \.ptrack\.hp \{[^}]*box-shadow:[^}]*var\(--hud-hp\)/);
+    expect(css).toMatch(/#phealth\.hp-v2 \.ptrack\.hp i \{[^}]*box-shadow: inset 0 1px 0/);
+    expect(css).toMatch(/#phealth \.ptrack\.shield \{ height: 7px; \}/);
+    expect(css).toMatch(/#phealth \.ptrack\.shield::after/);
+    expect(css).toMatch(/#phealth #phpnum \{[^}]*color-mix[^}]*text-shadow[^}]*\}/);
+    expect(css).not.toMatch(/#phealth #phpnum \{[^}]*background/);
+  });
+});
