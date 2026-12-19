@@ -39,6 +39,8 @@ export const HALL_BLOCKERS: FurnRect[] = [
   { x: 21.85, z: 22.0, w: 2.9, d: 2.4, rot: 0 }, { x: 20.25, z: 13.2, w: 4.6, d: 2.1, rot: 0 },
   // Pared frontal: tablón de anuncios, máquinas de pared y reloj
   { x: 0, z: 1.3, w: 3.2, d: 2.6, rot: 0 }, { x: -9.5, z: 1.25, w: 5.4, d: 2.5, rot: 0 }, { x: 8, z: 1.5, w: 1.4, d: 3.0, rot: 0 },
+  // Mostrador de recepción (world.ts / rangeprops.ts): pared frontal derecha, con holgura delante
+  { x: 17, z: 2.6, w: 4.8, d: 2.6, rot: 0 },
   // Pared del fondo: TV y puerta del campo de tiro (paso central)
   { x: 10, z: 26.7, w: 3.0, d: 2.6, rot: 0 }, { x: 0, z: 25.5, w: 5.0, d: 5.0, rot: 0 },
   // Entreplanta en L y pie de la escalera

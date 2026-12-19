@@ -1704,6 +1704,7 @@ async function boot() {
   const RAID_DIFF = [{ rarity: "rara", cr: 1, xp: 0.3 }, { rarity: "epica", cr: 1.6, xp: 0.45 }, { rarity: "legendaria", cr: 2.4, xp: 0.6 }] as const;
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
+    low: () => settings.quality === "low",
     announce: (k, p) => { if (shaft.active && k.startsWith("rd.goal.") && shaftEv.ev && SHAFT_EMPTY.includes(shaftEv.ev.id)) return; toast(t(k, p)); }, // (SHAFT//: las salas sin combate no se «sellan»)
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
