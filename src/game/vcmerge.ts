@@ -10,24 +10,29 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
  * `onBeforeCompile` suelto) para que `clone()` —trozos desmembrados que se funden— conserve el parche del shader.
  */
 export class VertexPbrMaterial extends THREE.MeshStandardMaterial {
+  /** Factor del emisivo horneado en los vertices (19/12: tiras del visor fundidas; 0 al carbonizarse). */
+  readonly emK = { value: 1 };
   constructor() { super({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 1 }); this.name = "mat_fusion"; }
+  copy(src: VertexPbrMaterial) { super.copy(src); if (src.emK) this.emK.value = src.emK.value; return this; }
   onBeforeCompile(sh: THREE.WebGLProgramParametersWithUniforms) {
+    sh.uniforms.emK = this.emK;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 rm;\nvarying vec2 vRm;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRm = rm;");
+      .replace("#include <common>", "#include <common>\nattribute vec2 rm;\nvarying vec2 vRm;\nattribute vec3 em;\nvarying vec3 vEm;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRm = rm;\nvEm = em;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vRm;")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vRm;\nvarying vec3 vEm;\nuniform float emK;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEm * emK;")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vRm.x;") // (sin mapas: el include solo leía el uniforme)
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vRm.y;");
   }
-  customProgramCacheKey() { return "vpbr"; }
+  customProgramCacheKey() { return "vpbr2"; }
 }
 
 /**
  * Fusiona `meshes` (hermanas: mismo padre) en una malla hija de ese padre, con el color, la rugosidad y la metalicidad
  * de cada material horneados en sus vértices. Devuelve null si no se puede (atributos incompatibles).
  */
-export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material): THREE.Mesh | null {
+export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material, bakeEm: (m: THREE.MeshStandardMaterial) => boolean = () => false): THREE.Mesh | null {
   if (meshes.length < 2) return null;
   const parent = meshes[0].parent; if (!parent) return null;
   const geos: THREE.BufferGeometry[] = [];
@@ -37,10 +42,12 @@ export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material): THR
     for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     m.updateMatrix(); g.applyMatrix4(m.matrix); // (al espacio del padre)
-    const n = g.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3);
     const c = src.color ?? new THREE.Color(1, 1, 1);
-    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; rm[i * 2] = src.roughness ?? 1; rm[i * 2 + 1] = src.metalness ?? 0; }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("rm", new THREE.BufferAttribute(rm, 2));
+    // (emisivo ya multiplicado por su intensidad: es lo que suma el material estandar en totalEmissiveRadiance)
+    const e = src.emissive && bakeEm(src) ? src.emissive.clone().multiplyScalar(src.emissiveIntensity ?? 1) : new THREE.Color(0, 0, 0);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; rm[i * 2] = src.roughness ?? 1; rm[i * 2 + 1] = src.metalness ?? 0; em[i * 3] = e.r; em[i * 3 + 1] = e.g; em[i * 3 + 2] = e.b; }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("rm", new THREE.BufferAttribute(rm, 2)); g.setAttribute("em", new THREE.BufferAttribute(em, 3));
     geos.push(g);
   }
   const merged = mergeGeometries(geos, false);

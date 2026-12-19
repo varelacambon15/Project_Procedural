@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { t } from "../i18n";
 import { GALLERY, GalleryRound, type GKind, type GSpawn } from "./gallery";
 import type { Interactable } from "./world";
+import { mergeStatic } from "./merge";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export interface GalleryHooks {
   /** Puntos de un impacto (para el sonido y el número flotante). */ points(p: number, head: boolean, at: THREE.Vector3): void;
@@ -30,15 +32,22 @@ export class GalleryFx {
     const plateGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.03, 20).rotateX(Math.PI / 2);
     const headGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.03, 14).rotateX(Math.PI / 2);
     const ringGeo = new THREE.TorusGeometry(0.17, 0.025, 6, 20);
+    const faceGeo = mergeGeometries([plateGeo.clone().translate(0, 0.86, -0.03), headGeo.clone().translate(0, 1.21, -0.03)])!;
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const bases = new THREE.Group(); bases.name = "galeria_bases"; scene.add(bases);
     for (let i = 0; i < GALLERY.slots; i++) {
       const x = -14 + (28 / (GALLERY.slots - 1)) * i, d = 5.5 + (i % 3) * 1.5;
       const root = new THREE.Group(); root.position.copy(rangePt(x, -d)); scene.add(root);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 0.34), dark); base.position.y = 0.07; base.castShadow = base.receiveShadow = true; root.add(base);
+      // (rendimiento) las bases no se mueven: van a un grupo comun que se funde en una sola malla al final
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 0.34), dark); base.position.copy(root.position).y += 0.07; base.castShadow = base.receiveShadow = true; bases.add(base);
       const pivot = new THREE.Group(); pivot.position.y = 0.14; root.add(pivot);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.05), steel); post.position.y = 0.43; pivot.add(post);
       const mat = new THREE.MeshStandardMaterial({ color: KIND_COLOR.plate, emissive: KIND_COLOR.plate, emissiveIntensity: 0.12, roughness: 0.7, metalness: 0.1 });
-      const plate = new THREE.Mesh(plateGeo, mat); plate.position.set(0, 0.86, -0.03); plate.castShadow = true; pivot.add(plate);
-      const head = new THREE.Mesh(headGeo, mat); head.position.set(0, 1.21, -0.03); pivot.add(head);
+      const plate = new THREE.Mesh(plateGeo, hitMat); plate.position.set(0, 0.86, -0.03); pivot.add(plate);
+      const head = new THREE.Mesh(headGeo, hitMat); head.position.set(0, 1.21, -0.03); pivot.add(head);
+      // (19/12, rendimiento: la placa y la cabeza comparten material -mismo color siempre-; se ven como una sola malla y
+      //  las dos de arriba siguen siendo los blancos con su superficie: material invisible, el rayo si las toca)
+      const face = new THREE.Mesh(faceGeo, mat); face.castShadow = true; pivot.add(face);
       const ring = new THREE.Mesh(ringGeo, ringMat); ring.position.set(0, 0.86, -0.05); ring.visible = false; pivot.add(ring);
       pivot.rotation.x = Math.PI / 2;               // abatido hacia el fondo
       const s: Slot = { root, pivot, plate, head, ring, mat, spawn: null, up: 0, target: 0 };
@@ -46,6 +55,7 @@ export class GalleryFx {
       shootables.push(plate, head);
       this.slots.push(s);
     }
+    mergeStatic(bases); // 12 bases -> 1 llamada de dibujo
     // Puesto de la galería: atril detrás de la línea de tiro, a la derecha de la entrada al campo
     const at = rangePt(9.5, 2.0), con = new THREE.Group(); con.position.copy(at); con.rotation.y = Math.PI; scene.add(con);
     const ped = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.05, 0.55), dark); ped.position.y = 0.52; ped.castShadow = true; con.add(ped);

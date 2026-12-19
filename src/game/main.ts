@@ -2996,6 +2996,9 @@ async function boot() {
       try {
         const spec = gen.generate(7001 + i * 37, types[i % types.length]);
         const built = await asm.assemble(spec);
+        // (rendimiento) bajo el suelo y fuera de la vista, pero la camara de sombras si lo alcanzaba: hasta ~280 llamadas
+        // de dibujo extra en cada pasada de sombras mientras dura el precalentado. Compilar no necesita proyectar sombra.
+        built.group.traverse((o) => { o.castShadow = false; });
         warm.add(built.group);
         const clipped = built.group.clone(); clipped.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = ([] as THREE.Material[]).concat(m.material).map((x) => { const c = x.clone(); c.clippingPlanes = [clip]; return c; })[0]; }); warm.add(clipped);
         thumbs.warm(built.group);
