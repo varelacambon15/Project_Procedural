@@ -2282,6 +2282,13 @@ export class Gun {
   /** Mano izquierda de la pista: mezcla las dos poses clave del tramo (anclas del arma o de la cámara). */
   private keyedLeft(ks: NonNullable<Gun["keyed"]>, rest: HandPose | null, m: AssembledWeapon, toCam: (p: THREE.Vector3) => THREE.Vector3, hq: THREE.Quaternion, sup: THREE.Vector3): HandPose | null {
     const sl = sampleLeft(ks.track.left, ks.t); if (!sl) return rest;
+    // (19-12, nota de prueba «la mano agarra el arma desde arriba al inspeccionar»): en un tramo que solo pide la mano
+    //  en reposo, la mano sigue en su apoyo del arma y debe ir ANCLADA. La pose rehecha aquí perdía `support`/`anchored`,
+    //  el IK la trataba como suelta (reachBack + retirada) y al rolar el arma se despegaba ~16 cm hacia arriba.
+    const plain = (L: LeftKey) => L.at === "rest" && !L.off && !L.offW && !L.dir && !L.hand;
+    // (también el reposo desplazado SOBRE el arma —bombeo: la mano tira del guardamanos 8,5 cm atrás—: sigue en el arma)
+    const onGun = (L: LeftKey) => L.at === "rest" && !L.off && !L.dir && !L.hand;
+    if (rest && plain(sl.a) && plain(sl.b)) return { ...rest, anchored: true };
     // (sin mano de apoyo en reposo —pistola a una mano—, su «reposo» es fuera de cuadro, abajo a la izquierda)
     const restP: HandPose = rest ?? { pos: V(-0.24, -0.5, -0.18), orient: hq.clone().multiply(GRIPS.grab.q), curl: SHAPES.relax };
     const h = m.handles;
@@ -2319,6 +2326,9 @@ export class Gun {
       pos: A.pos.lerp(B.pos, k), orient: A.orient.slerp(B.orient, k),
       curl: { fingers: A.curl.fingers.map((f, i) => f + (B.curl.fingers[i] - f) * k) as Curl["fingers"], thumb: A.curl.thumb + (B.curl.thumb - A.curl.thumb) * k },
       straight: rest?.straight ?? 0.4,
+      // (19-12) Volviendo al reposo (fin de recarga/inspección): anclada, o el IK de mano suelta la subía y la retrasaba
+      //  sobre el cajón (~9 cm por encima) justo antes de llegar; el brazo funde suelta→anclada con `anchorBlend`.
+      ...(rest && onGun(sl.b) ? { anchored: true } : {}),
     };
     // Cargador en la mano: va con ella (un poco por encima de la palma, hacia los dedos)
     if (this.keyMagHand && this.mag) {
@@ -2842,6 +2852,7 @@ export class Gun {
       } else {
         const mag = this.mag ? this.mag.object.position.clone().sub(this.mag.base) : new THREE.Vector3();
         const atMag = h.magwell.clone().add(mag);
+        const pumpRack = this.anim.reloadOverride?.rackPart === "pump";
         if (ph.id === "grab") left = sup.clone().lerp(atMag, ease(ph.t));
         else if (ph.id === "out") left = atMag;
         else if (ph.id === "pouch") {
@@ -2855,9 +2866,12 @@ export class Gun {
           }
         }
         else if (ph.id === "in") left = atMag;
+        // (19-12, nota «la mano arriba después de recargar»: escopeta de cargador) se arma el guardamanos de bombeo, que está
+        //  DEBAJO del cañón: la mano lo lleva atrás y adelante desde su apoyo, no va a la palanca de arriba del cajón.
+        else if (ph.id === "rack" && !this.tacReload && pumpRack) left = sup.clone().add(new THREE.Vector3(-0.06 * tri(ph.t, 0, 1), 0, 0));
         else if (ph.id === "rack" && !this.tacReload) left = h.charge.clone().add(new THREE.Vector3(-0.05 * tri(ph.t, 0, 1), 0.01, 0.03));
         else if (ph.id === "rack") left = atMag.clone().lerp(sup, ease(ph.t)); // táctica: la mano vuelve directa al guardamanos
-        else if (ph.id === "settle") left = this.tacReload ? sup.clone() : h.charge.clone().lerp(sup, ease(ph.t));
+        else if (ph.id === "settle") left = this.tacReload || pumpRack ? sup.clone() : h.charge.clone().lerp(sup, ease(ph.t));
       }
     } else if (this.cycleT > 0 && this.spec?.fireMode === "pump") {
       // (notas2 00:46) solo si la escopeta tiene una corredera REAL: sin pieza de bombeo (guardamanos de madera,
@@ -2963,7 +2977,11 @@ export class Gun {
     //  bomba— cuando está en su anclaje; en los recorridos de recarga manda la pista y el estilo de `GRIPS`)
     // (la de apoyo no cae sobre el anclaje del modelo: va algo atrás, a un brazo cómodo; en reposo se mide la sección
     //  en su punto real —una vez por sitio—, durante recargas e inspección se deja el estilo de `GRIPS` de siempre)
-    const leftRest = !ph && this.cycleT <= 0 && !this.keyed?.track.left && !pathOrient && this.drawIn <= 0 && this.inspectIn === null;
+    // (19-12) Tramo de pista que solo pide la mano en reposo (inspección de armas largas): es el MISMO agarre de reposo,
+    //  con su orientación y su holgura medida; antes se rehacía como mano suelta y los dedos quedaban por encima del arma.
+    const kl = this.keyed?.track.left ? sampleLeft(this.keyed.track.left, this.keyed.t) : null;
+    const keyedRest = !!kl && [kl.a, kl.b].every((L) => L.at === "rest" && !L.off && !L.offW && !L.dir && !L.hand);
+    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest) && !pathOrient && this.drawIn <= 0 && (this.inspectIn === null || keyedRest);
     const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
