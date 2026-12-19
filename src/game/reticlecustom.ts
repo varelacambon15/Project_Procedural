@@ -15,9 +15,11 @@ export const RETICLE_UNLOCKS: ReticleUnlock[] = (data.unlocks as { id: string; f
  *  `reticleFor`: primero el id de la óptica y, si no se conoce, el tipo de mira. */
 export function opticFamily(optic: string | null, sight: string): OpticFamily | null {
   if (optic) {
-    if (optic.startsWith("k-att-reddot") || optic.startsWith("k-att-reflex") || optic === "acc:reddot") return "punto";
+    if (optic.startsWith("k-att-reddot") || optic === "acc:reddot") return "punto";
+    if (optic.startsWith("k-att-reflex") || optic === "acc:reflex") return "punto";
     if (optic.startsWith("k-att-holographic") || optic === "acc:holo") return "holo";
-    if (optic.startsWith("k-att-magnified") || optic === "acc:acog" || optic === "acc:acog-c") return "aumentos";
+    if (optic === "acc:acog" || optic === "acc:acog-c") return "aumentos";
+    if (optic.startsWith("k-att-magnified") || optic === "acc:magnified") return "aumentos";
     if (optic.startsWith("k-att-scope") || optic === "acc:scope2" || optic === "acc:scope6") return "visor";
   }
   return sight === "dot" ? "punto" : sight === "holo" ? "holo" : sight === "scope" ? "visor" : null;

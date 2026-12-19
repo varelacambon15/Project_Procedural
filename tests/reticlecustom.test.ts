@@ -40,8 +40,10 @@ describe("desbloqueo por hitos", () => {
 
   it("familia de cada óptica", () => {
     expect(opticFamily("k-att-reflex-east", "holo")).toBe("punto");
+    expect(opticFamily("acc:reflex", "holo")).toBe("punto");
     expect(opticFamily("acc:holo", "dot")).toBe("holo");
     expect(opticFamily("k-att-magnified-west", "holo")).toBe("aumentos");
+    expect(opticFamily("acc:magnified", "holo")).toBe("aumentos");
     expect(opticFamily("acc:acog", "holo")).toBe("aumentos");
     expect(opticFamily("acc:acog-c", "holo")).toBe("aumentos");
     expect(opticFamily("acc:scope6", "scope")).toBe("visor");

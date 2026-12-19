@@ -47,9 +47,13 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:ubgl_escopeta", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_escopeta.glb", legendary: true, ubgl: { kind: "shotgun", mag: 2, reserve: 8 } },
   { id: "acc:ubgl_plasma", kind: "light", mods: {}, for: UBGL_TYPES, glb: "ubgl_plasma.glb", legendary: true, ubgl: { kind: "plasma", mag: 3, reserve: 9 } },
   { id: "acc:reddot", kind: "optic", mods: { precision: 4 }, zoom: 1.25 },
+  // Mira réflex: ventana abierta y encare rápido; algo menos de aumento y precisión que el punto rojo, más manejo
+  { id: "acc:reflex", kind: "optic", mods: { precision: 3, manejo: 2 }, zoom: 1.15 },
   { id: "acc:holo", kind: "optic", mods: { precision: 5, alcance: 3 }, zoom: 1.35, for: ["rifle", "bullpup", "lmg", "smg", "shotgun", "sniper"] },
   { id: "acc:acog", kind: "optic", mods: { precision: 8, alcance: 12, manejo: -3 }, zoom: 3, for: ["rifle", "bullpup", "lmg", "smg", "sniper"] },
-  // Ópticas compactas para revólver (un cañón corto no admite la ACOG ni la mira de 6 aumentos de un fusil): menos zoom y algo de peso
+  // Mira de aumentos intermedia (×4): entre la ACOG (×3) y el visor (×5), con chevron BDC
+  { id: "acc:magnified", kind: "optic", mods: { precision: 10, alcance: 15, manejo: -4 }, zoom: 4, for: ["rifle", "bullpup", "lmg", "smg"] },
+  // Ópticas compactas para revólver (un cañón corto no admite la ACOG ni el visor de 5 aumentos de un fusil): menos zoom y algo de peso
   { id: "acc:acog-c", kind: "optic", mods: { precision: 5, alcance: 8, manejo: -4 }, zoom: 2.5, for: ["revolver"] },
   { id: "acc:scope2", kind: "optic", mods: { precision: 6, alcance: 12, manejo: -5 }, zoom: 2, for: ["revolver"] },
   { id: "acc:scope6", kind: "optic", mods: { precision: 12, alcance: 20, manejo: -6 }, zoom: 5, for: ["rifle", "bullpup", "sniper"] },
@@ -63,12 +67,12 @@ export const KIT_ALIAS: Record<string, string> = {
   "k-muzzledevice-9-01": "acc:suppressor-l", "k-muzzledevice-9-02": "acc:suppressor-s", "k-muzzledevice-9-03": "acc:compensator",
   "k-muzzledevice-12ga-01": "acc:suppressor-l", "k-muzzledevice-12ga-02": "acc:brake", "k-muzzledevice-12ga-03": "acc:compensator",
   "k-optic-rear-rail-01": "acc:holo", "k-optic-rear-rail-02": "acc:reddot",
-  "k-att-reddot-east": "acc:reddot", "k-att-reddot-west": "acc:reddot", "k-att-reflex-east": "acc:reddot", "k-att-reflex-west": "acc:reddot",
-  "k-att-holographic-east": "acc:holo", "k-att-holographic-west": "acc:holo", "k-att-magnified-east": "acc:acog", "k-att-magnified-west": "acc:acog",
+  "k-att-reddot-east": "acc:reddot", "k-att-reddot-west": "acc:reddot", "k-att-reflex-east": "acc:reflex", "k-att-reflex-west": "acc:reflex",
+  "k-att-holographic-east": "acc:holo", "k-att-holographic-west": "acc:holo", "k-att-magnified-east": "acc:magnified", "k-att-magnified-west": "acc:magnified",
   "k-att-scope-east": "acc:scope6", "k-att-scope-west": "acc:scope6", "k-att-suppressor-east": "acc:suppressor-l", "k-att-suppressor-west": "acc:suppressor-s",
 };
 /** Miras de la biblioteca del usuario (k-att-<tipo>-l…): estadísticas del equivalente por tipo. */
-const libAlias = (id: string) => (/^k-att-[a-z]+-l/.test(id) ? ({ reddot: "acc:reddot", holographic: "acc:holo", magnified: "acc:acog", scope: "acc:scope6", suppressor: "acc:suppressor-l", brake: "acc:brake", compensator: "acc:compensator", flashhider: "acc:flashhider" } as Record<string, string>)[id.split("-")[2]] : undefined);
+const libAlias = (id: string) => (/^k-att-[a-z]+-l/.test(id) ? ({ reddot: "acc:reddot", reflex: "acc:reflex", holographic: "acc:holo", magnified: "acc:magnified", scope: "acc:scope6", suppressor: "acc:suppressor-l", brake: "acc:brake", compensator: "acc:compensator", flashhider: "acc:flashhider" } as Record<string, string>)[id.split("-")[2]] : undefined);
 export const accessory = (id: string | null) => (id ? ACCESSORIES.find((a) => a.id === (id.startsWith("iron:") ? "acc:iron" : KIT_ALIAS[id] ?? libAlias(id) ?? id)) ?? null : null);
 /**
  * Variedad real de ópticas (bloque 4b): las miras de la biblioteca (35, de ×1 a ×12) compartían los 5 perfiles de su
@@ -78,7 +82,7 @@ export const accessory = (id: string | null) => (id ? ACCESSORIES.find((a) => a.
  */
 const OPTIC_SHAPE = new Map<string, { zoom?: number; len: number }>();
 /** Largo típico (m) de cada familia: lo que pesa «lo normal». */
-const OPTIC_LEN: Record<string, number> = { "acc:reddot": 0.06, "acc:holo": 0.08, "acc:acog": 0.12, "acc:scope6": 0.3 };
+const OPTIC_LEN: Record<string, number> = { "acc:reddot": 0.06, "acc:reflex": 0.06, "acc:holo": 0.08, "acc:acog": 0.12, "acc:magnified": 0.12, "acc:scope6": 0.3 };
 /** Se llama al crear el generador con las piezas del kit (miras con su aumento y su caja). */
 export function registerOptics(kit: { id: string; zoom?: number; bounds: { min: number[]; max: number[] } }[]) {
   for (const k of kit) {
@@ -93,7 +97,7 @@ export function accMods(id: string): Partial<Stats> | null {
   const sh = def.kind === "optic" ? OPTIC_SHAPE.get(id) : undefined;
   if (!sh) return def.mods;
   const m = { ...def.mods }, len0 = OPTIC_LEN[def.id] ?? sh.len;
-  if (sh.zoom && def.zoom && (def.id === "acc:acog" || def.id === "acc:scope6")) { // (punto rojo y holográfica: sin aumento real)
+  if (sh.zoom && def.zoom && (def.id === "acc:acog" || def.id === "acc:magnified" || def.id === "acc:scope6")) { // (punto rojo, réflex y holográfica: sin aumento real)
     const dz = Math.log2(Math.max(1, sh.zoom) / Math.max(1, def.zoom));
     m.precision = (m.precision ?? 0) + Math.round(2.5 * dz);
     m.alcance = (m.alcance ?? 0) + Math.round(5 * dz);
@@ -236,6 +240,14 @@ export function buildOptic(id: string, rail: number, L: number): { group: THREE.
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.013, 20), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(0.016, 0.04, 0); g.add(lens);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0012, 6, 4), redDot()); dot.position.set(0.01, 0.04, 0); g.add(dot);
     h = 0.04;
+  } else if (id === "acc:reflex") {
+    // Mira réflex: ventana abierta y baja, sin tubo; cristal en un marco fino
+    base(0.045);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.028), poly); body.position.set(0.004, 0.014, 0); g.add(body);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0025, 8, 20), steel); frame.rotation.y = Math.PI / 2; frame.position.set(-0.008, 0.044, 0); g.add(frame);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.017, 20), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(-0.008, 0.044, 0); g.add(lens);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.005, 16), redDot()); ring.rotation.y = Math.PI / 2; ring.position.set(-0.006, 0.044, 0); g.add(ring);
+    h = 0.044;
   } else if (id === "acc:holo") {
     // Holográfica tipo caja: cuerpo macizo delante (batería), capucha con paredes gruesas detrás y cristal tintado
     base(0.08);

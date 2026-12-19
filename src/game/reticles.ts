@@ -20,18 +20,18 @@ const RED = "#ff3b2a";
 const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
 
 export const RETICLES: Record<ReticleId, string> = {
-  // Punto redondo (red dot, reflex y punto rojo procedural).
+  // Punto redondo (punto rojo).
   dot: svg(`<circle cx="50" cy="50" r="7" fill="${RED}"/>`),
-  // Aro fino sin punto.
+  // Aro fino sin punto (mira réflex).
   ring: svg(`<circle cx="50" cy="50" r="44" fill="none" stroke="${RED}" stroke-width="4"/>`),
   // Aro + punto central (holográfica).
   "ring-dot": svg(
     `<circle cx="50" cy="50" r="44" fill="none" stroke="${RED}" stroke-width="4"/>` +
     `<circle cx="50" cy="50" r="6" fill="${RED}"/>`,
   ),
-  // Chevron de ACOG / mira de aumentos.
+  // Chevron de ACOG / mira de combate procedural.
   chevron: svg(`<path d="M50 28 L72 72 L59 72 L50 53 L41 72 L28 72 Z" fill="${RED}"/>`),
-  // Chevron con marcas de caída (BDC).
+  // Chevron con marcas de caída (BDC) (mira de aumentos).
   "chevron-bdc": svg(
     `<path d="M50 22 L68 58 L57 58 L50 43 L43 58 L32 58 Z" fill="${RED}"/>` +
     `<path d="M42 66 H58 M44 76 H56 M46 86 H54" stroke="${RED}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
@@ -138,9 +138,11 @@ export function reticleShown(optic: string | null, sight: string, chosen: Reticl
 /** Id de retícula para una óptica montada (`optic`, puede ser null) y un tipo de mira (`sight`). */
 export function reticleFor(optic: string | null, sight: string): ReticleId | "" {
   if (optic) {
-    if (optic.startsWith("k-att-reddot") || optic.startsWith("k-att-reflex") || optic === "acc:reddot") return "dot";
+    if (optic.startsWith("k-att-reddot") || optic === "acc:reddot") return "dot";
+    if (optic.startsWith("k-att-reflex") || optic === "acc:reflex") return "ring";
     if (optic.startsWith("k-att-holographic") || optic === "acc:holo") return "ring-dot";
-    if (optic.startsWith("k-att-magnified") || optic === "acc:acog" || optic === "acc:acog-c") return "chevron";
+    if (optic === "acc:acog" || optic === "acc:acog-c") return "chevron";
+    if (optic.startsWith("k-att-magnified") || optic === "acc:magnified") return "chevron-bdc";
     if (optic.startsWith("k-att-scope")) return "mildot";
     if (optic === "acc:scope2" || optic === "acc:scope6") return "cross";
   }
