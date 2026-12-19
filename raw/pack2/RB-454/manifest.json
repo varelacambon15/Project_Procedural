@@ -3,16 +3,16 @@
  "tipo_juego": "revolver",
  "chasis": "revolver",
  "era_sugerida": "moderna",
- "base_real": "Taurus Raging Bull (.44 Magnum de Ghosts)",
- "largo_m": 0.3194,
- "alto_m": 0.178,
+ "base_real": "Taurus Raging Bull / Judge-44 (.44 Magnum de Ghosts)",
+ "largo_m": 0.2558,
+ "alto_m": 0.1389,
  "orientacion": "+X = boca, +Y = arriba, Z = grosor",
  "unidades": "metros",
  "origen_arma": "centro en X y Z, base en Y = 0",
  "normales": "aristas vivas por encima de 32°",
  "piezas": {
   "cuerpo": {
-   "triangulos": 1703,
+   "triangulos": 2072,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -20,39 +20,39 @@
     0.0
    ],
    "bbox_local_min": [
-    -0.1418,
-    0.076,
-    -0.0191
+    -0.1273,
+    0.0266,
+    -0.0151
    ],
    "bbox_local_max": [
-    -0.0078,
-    0.1676,
-    0.016
+    0.0045,
+    0.1388,
+    0.0169
    ],
    "material": "mat_cuerpo",
    "color": [
-    0.28,
-    0.28,
-    0.3
+    0.26,
+    0.26,
+    0.28
    ]
   },
   "tambor": {
-   "triangulos": 608,
+   "triangulos": 1236,
    "origen_local": "eje_tambor",
    "posicion_en_arma": [
-    -0.0583,
-    0.132,
+    -0.05,
+    0.101,
     0.0
    ],
    "bbox_local_min": [
-    -0.033,
-    -0.0205,
-    -0.0236
+    -0.0307,
+    -0.0228,
+    -0.0227
    ],
    "bbox_local_max": [
-    0.036,
-    0.0205,
-    0.0236
+    0.0301,
+    0.0228,
+    0.0227
    ],
    "material": "mat_tambor",
    "color": [
@@ -62,51 +62,51 @@
    ]
   },
   "guardamanos_canon": {
-   "triangulos": 1280,
+   "triangulos": 668,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
-    -0.0088,
-    0.142,
+    0.004,
+    0.115,
     0.0
    ],
    "bbox_local_min": [
-    0.0,
-    -0.032,
-    -0.0106
+    -0.004,
+    -0.0304,
+    -0.0134
    ],
    "bbox_local_max": [
-    0.1685,
-    0.036,
-    0.0106
+    0.108,
+    0.0242,
+    0.0134
    ],
    "material": "mat_guardamanos_canon",
    "color": [
-    0.16,
-    0.16,
-    0.17
+    0.15,
+    0.15,
+    0.16
    ],
    "seccion_union_m": {
-    "alto": 0.0426,
-    "ancho": 0.0212
+    "alto": 0.0268,
+    "ancho": 0.0268
    }
   },
   "empunadura": {
-   "triangulos": 580,
+   "triangulos": 632,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
-    -0.0988,
-    0.114,
+    -0.1102,
+    0.0486,
     0.0
    ],
    "bbox_local_min": [
-    -0.06,
-    -0.114,
-    -0.0175
+    -0.033,
+    -0.0465,
+    -0.0111
    ],
    "bbox_local_max": [
-    0.0117,
-    0.0118,
-    0.0175
+    0.0161,
+    -0.0066,
+    0.0111
    ],
    "material": "mat_empunadura",
    "color": [
@@ -116,26 +116,26 @@
    ],
    "seccion_union_m": {
     "largo": 0.0,
-    "ancho": 0.0325
+    "ancho": 0.0232
    }
   },
   "inserto": {
-   "triangulos": 132,
+   "triangulos": 52,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
-    -0.0988,
-    0.114,
+    -0.1102,
+    0.0486,
     0.0
    ],
    "bbox_local_min": [
-    -0.0609,
-    -0.0879,
-    -0.0105
+    -0.0336,
+    -0.0329,
+    -0.0058
    ],
    "bbox_local_max": [
-    -0.0442,
-    -0.012,
-    0.0105
+    -0.0214,
+    -0.0098,
+    0.0058
    ],
    "material": "mat_inserto",
    "color": [
@@ -145,22 +145,22 @@
    ]
   },
   "mira": {
-   "triangulos": 56,
+   "triangulos": 204,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
-    -0.1038,
-    0.161,
+    -0.076,
+    0.1295,
     0.0
    ],
    "bbox_local_min": [
-    -0.006,
-    0.0002,
-    -0.0065
+    -0.013,
+    -0.0001,
+    -0.0076
    ],
    "bbox_local_max": [
-    0.006,
-    0.0074,
-    0.0065
+    0.007,
+    0.0115,
+    0.0076
    ],
    "material": "mat_mira",
    "color": [
@@ -171,58 +171,58 @@
    "tipo_mira": "alza",
    "aumento": 1,
    "seccion_union_m": {
-    "largo": 0.012,
-    "ancho": 0.013
+    "largo": 0.02,
+    "ancho": 0.0152
    }
   }
  },
  "anclas": {
   "boca": [
-   0.1597,
-   0.142,
+   0.112,
+   0.115,
    0.0
   ],
   "eje_tambor": [
-   -0.0583,
-   0.132,
+   -0.05,
+   0.101,
    0.0
   ],
   "cara_guardamanos": [
-   -0.0088,
-   0.142,
+   0.004,
+   0.115,
    0.0
   ],
   "raíl_superior": [
-   -0.1038,
-   0.161,
+   -0.076,
+   0.1295,
    0.0
   ],
   "cara_empunadura": [
-   -0.0988,
-   0.114,
+   -0.1102,
+   0.0486,
    0.0
   ],
   "cara_culata": [
-   -0.1318,
-   0.126,
+   -0.101,
+   0.111,
    0.0
   ],
   "linea_mira": [
-   -0.1038,
-   0.167,
+   -0.076,
+   0.1385,
    0.0
   ],
   "raíl_frontal": [
-   0.1432,
-   0.178,
+   0.11,
+   0.1395,
    0.0
   ]
  },
- "triangulos_total": 4359,
+ "triangulos_total": 4864,
  "piezas_ausentes": [
   "culata"
  ],
  "mira_integrada": "alza",
- "boca_diametro_m": 0.0415,
+ "boca_diametro_m": 0.0204,
  "accion": "revolver_doble"
 }
