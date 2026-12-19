@@ -162,3 +162,17 @@ export function blastDamage(d: number, r: number, dmg: number): number {
   const k = d / r;
   return k <= 1 / 3 ? dmg : dmg * (1 - 0.7 * (k - 1 / 3) / (2 / 3));
 }
+
+/**
+ * Tolerancia vertical del alcance cuerpo a cuerpo (m): deja golpear en el mismo piso, en escalones de 0,4 y a un
+ * salto normal (~0,85 m), pero no desde otra planta ni a través de una pasarela (su hueco es > 1,8 m).
+ */
+export const MELEE_MAX_DY = 1.2;
+
+/**
+ * Alcance cuerpo a cuerpo en 3D: `dist` es la distancia horizontal (XZ) y `dy` la diferencia de altura entre
+ * atacante y objetivo (yObjetivo − yAtacante). Si |dy| supera `maxDy`, el golpe no llega aunque coincidan en XZ.
+ */
+export function meleeReach(dist: number, dy: number, range: number, maxDy = MELEE_MAX_DY): boolean {
+  return Math.abs(dy) <= maxDy && dist <= range;
+}

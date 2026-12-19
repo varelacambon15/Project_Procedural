@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { blastDamage, chargeLevel, flankPoint, gaitRate, pickHealTarget, pounceState, separation, shotWind, strideAmp, strideK, strikePattern, turnToward } from "../src/game/enemyai";
+import { MELEE_MAX_DY, blastDamage, chargeLevel, flankPoint, gaitRate, meleeReach, pickHealTarget, pounceState, separation, shotWind, strideAmp, strideK, strikePattern, turnToward } from "../src/game/enemyai";
 import { MODEL_SHAPES, zoneOf } from "../src/game/enemymodels";
+import { RAID_THEMES, generateRaid, topOf } from "../src/game/raidgen";
 
 describe("enemigos nuevos: lógica pura (tarea 2)", () => {
   it("sabueso: de lejos rodea por su flanco; cerca va directo", () => {
@@ -121,5 +122,33 @@ describe("D5: ciclo de zancada que crece con la velocidad (auditoría 15-12)", (
   });
   it("gaitRate sigue siendo coherente con la amplitud nueva (el pie recorre lo que avanza el cuerpo)", () => {
     for (const s of [2, 4, 5.5]) { const amp = strideAmp(s, 0.42, 0.66); expect(s * (Math.PI / gaitRate(s, amp, 0.6))).toBeCloseTo(2 * 0.6 * Math.sin(amp), 5); }
+  });
+});
+
+describe("alcance cuerpo a cuerpo con altura (04: pasarelas)", () => {
+  it("misma altura: golpea dentro del alcance (y en escalón o salto normal), no fuera", () => {
+    expect(meleeReach(1.2, 0, 1.6)).toBe(true);
+    expect(meleeReach(1.6, 0, 1.6)).toBe(true);
+    expect(meleeReach(1.61, 0, 1.6)).toBe(false);
+    expect(meleeReach(0.8, 0.4, 1.6)).toBe(true); // escalón de 0,4
+    expect(meleeReach(0.8, 0.85, 2.1)).toBe(true); // salto normal
+  });
+  it("distinta planta o pasarela: no golpea aunque coincidan en XZ", () => {
+    // (pasarela real de raidgen: el hueco bajo la plataforma es > 1,8 m; debajo se pasa de pie)
+    let deck = 0;
+    for (const t of RAID_THEMES) {
+      for (let s = 0; s < 12 && !deck; s++) {
+        const m = generateRaid(2000 + s * 37, { rooms: 6, difficulty: 2, theme: t.id, noRoomsets: true });
+        const r = m.rooms.find((x) => x.shape === "pasarela");
+        const pl = r?.covers.find((c) => c.kind === "platform");
+        if (pl) deck = topOf(pl);
+      }
+      if (deck) break;
+    }
+    expect(deck).toBeGreaterThan(1.8);
+    expect(deck).toBeGreaterThan(MELEE_MAX_DY);
+    expect(meleeReach(0.2, deck, 1.6)).toBe(false); // enemigo abajo, jugador en la pasarela
+    expect(meleeReach(0.2, -deck, 2.1)).toBe(false); // enemigo en la pasarela, jugador abajo (sabueso)
+    expect(meleeReach(0.2, deck, 1.6, deck + 0.01)).toBe(true); // umbral configurable
   });
 });
