@@ -6,8 +6,8 @@ import { handBasis } from "./arms";
 
 // Punto de partida: la postura que el usuario dio por buena de base (ajuste por puntos a su referencia).
 const BASE = {
-  R: { pos: [0.161, -0.095, -0.267], rv: [-0.989, 1.265, -0.511], swing: 1.094, turn: 0.8, th: [1.05, 0.016, 0.152], open: 0.006, palm: 0, rest: [0.19, -0.104, -0.36] },
-  L: { pos: [-0.169, -0.097, -0.312], rv: [-1.095, -1.337, 0.628], swing: -0.17, turn: 0.858, th: [1.05, 0.125, 0.8], open: 0.028, palm: 0, rest: [-0.19, -0.11, -0.36] },
+  R: { pos: [0.161, -0.095, -0.267], open: 0.006, palm: 0, rest: [0.19, -0.104, -0.36] },
+  L: { pos: [-0.169, -0.097, -0.312], open: 0.028, palm: 0, rest: [-0.19, -0.11, -0.36] },
 } as const;
 
 /** [clave, texto, paso, ¿se invierte en la mano izquierda?] */
@@ -29,11 +29,29 @@ const PARAMS = [
 ] as const;
 type Key = (typeof PARAMS)[number][0];
 type Deltas = { R: Partial<Record<Key, number>>; L: Partial<Record<Key, number>> };
-const STORE = "pp-punos-ajuste-2";
-/** Guardia elegida por el usuario en el juego (14/12) más lo que pidió encima: dedos y pulgar apretados y puño grueso. */
-const BAKE: Record<string, number> = { pitch: 0.65, yaw: -0.42, roll: -1.33, y: 0.024, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
-/** Pulgar cruzado sobre los dedos con la base cerrada (14/12, medido sobre los huesos). */
-const THUMB_BASE = { R: [0.2058, -0.1306, 0.2834, 0.9275], L: [0.2058, 0.1306, -0.2834, 0.9275] } as const;
+// (19/12) Clave nueva: la guardia cambió de base y los ajustes guardados sobre la anterior la volverían a torcer.
+const STORE = "pp-punos-ajuste-3";
+/** Ajustes fijados de la guardia: posición, dedos apretados y puño grueso. (19/12: sin giros; la orientación es `GUARD`.) */
+const BAKE: Record<string, number> = { y: 0.024, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
+/**
+ * Guardia en reposo de la mano DERECHA en el espacio de la cámara (la izquierda, en espejo en X). 19/12, nota del
+ * usuario «los puños se ven deformes y mal»: la guardia anterior (rotaciones acumuladas del ajuste en vivo) dejaba los
+ * nudillos mirando hacia arriba/la cámara (eje de la mano z = −0,24), la muñeca doblada 21-23° y el antebrazo vertical.
+ * Ahora, como en los FPS de puños: nudillos al frente y algo arriba, palma hacia dentro y abajo, y el antebrazo en la
+ * MISMA línea (muñeca recta) entrando en diagonal desde la esquina inferior de su lado.
+ * `knuckles` = eje de la mano (muñeca → nudillos); `back` = dorso.
+ */
+export const FIST_GUARD = { knuckles: [-0.3, 0.55, -0.78], back: [0.15, 0.8, 0.55] } as const;
+/** Golpe directo (mano derecha; la izquierda en espejo): nudillos al blanco, palma abajo, muñeca recta. */
+export const FIST_HIT = { knuckles: [-0.45, 0.33, -0.83], back: [0.35, 0.93, 0.1] } as const;
+/**
+ * Pulgar (19/12, buscado sobre los huesos del guante `brazo_v2_*.glb`): la base cerrada sobre la palma y las dos
+ * falanges plegadas, con la punta entre el índice y el corazón, por fuera de sus falanges medias y por detrás de la
+ * línea de nudillos. El anterior (14/12) atravesaba el índice (11 mm dentro) y asomaba la punta por delante del puño.
+ */
+const THUMB_BASE = { R: [0.1716, -0.7472, -0.4334, 0.4737], L: [0.1716, 0.7472, 0.4334, 0.4737] } as const;
+/** Oposición (× lado) y flexión de las dos falanges del pulgar del puño. */
+export const FIST_THUMB = [-0.408, 0.936, 0.825] as const;
 const HANDS = ["las dos", "derecha", "izquierda"] as const;
 
 let d: Deltas = { R: {}, L: {} };
@@ -96,23 +114,24 @@ export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false):
   const x = (k: string) => (BAKE[k] ?? 0) + ((t as Record<string, number>)[k] ?? 0);
   const get = (k: Key) => x(k) * (side < 0 && PARAMS.find((p) => p[0] === k)![3] ? -1 : 1);
   const offset = new THREE.Vector3(b.pos[0] - b.rest[0] + get("x"), b.pos[1] - b.rest[1] + get("y"), b.pos[2] - b.rest[2] + get("z"));
-  const rv = new THREE.Vector3(b.rv[0], b.rv[1], b.rv[2]), a = rv.length();
-  const rest = handBasis(new THREE.Vector3(-side * 0.38, 0.75, -0.54), new THREE.Vector3(side * 0.55, 0.45, 0.7));
-  const guard = new THREE.Quaternion().setFromEuler(new THREE.Euler(get("pitch"), get("yaw"), 0))
-    .multiply(new THREE.Quaternion().setFromAxisAngle(rv.divideScalar(a), a)).multiply(rest);
-  // palma: giro sobre el eje de los dedos
+  const v = (a: readonly number[]) => new THREE.Vector3(side * a[0], a[1], a[2]).normalize();
+  const knuckles = v(FIST_GUARD.knuckles);
+  // (los giros del ajuste en vivo, si los hay, encima de la guardia: inclinar/girar en la cámara y la palma sobre su eje)
+  const guard = new THREE.Quaternion().setFromEuler(new THREE.Euler(get("pitch"), get("yaw"), 0)).multiply(handBasis(knuckles, v(FIST_GUARD.back)));
   guard.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, -1).applyQuaternion(guard), b.palm + get("roll")));
-  let pos = p.pos.clone().add(offset), orient = guard, fore: THREE.Vector3 | undefined;
+  // Antebrazo en la línea de la mano (muñeca recta): el eje de los nudillos de la guardia ya ajustada
+  let pos = p.pos.clone().add(offset), orient = guard, fore = new THREE.Vector3(0, 0, -1).applyQuaternion(guard);
   if (ext > 0) {
     // Golpe directo (referencias del usuario): el puño viaja recto hacia el centro, el antebrazo se estira desde su
     // esquina, nudillos al frente y la muñeca gira lo justo para dejar el dorso arriba.
     const from = new THREE.Vector3(b.rest[0], b.rest[1], b.rest[2]).add(offset);
     const to = new THREE.Vector3(side * 0.04, heavy ? -0.075 : -0.085, heavy ? -0.6 : -0.56);
     pos = from.clone().lerp(to, ext); pos.z += 0.07 * Math.max(0, Math.sin(Math.min(1, ext / 0.45) * Math.PI)) * (ext < 0.45 ? 1 : 0);
-    const eje = new THREE.Vector3(side * -0.45, 0.33, -0.83).normalize(); /* brazo y puno en la misma diagonal (muneca recta) */ const hit = handBasis(eje, new THREE.Vector3(side * 0.35, 0.93, 0.1));
-    orient = guard.clone().slerp(hit, ext); fore = eje;
+    const eje = v(FIST_HIT.knuckles); /* brazo y puño en la misma diagonal (muñeca recta) */ const hit = handBasis(eje, v(FIST_HIT.back));
+    orient = guard.clone().slerp(hit, ext); fore = new THREE.Vector3(0, 0, -1).applyQuaternion(orient);
   }
   const phal = p.curl.phal?.map((f) => (f ? [(f[0] ?? 0) + x("knu"), (f[1] ?? 0) + x("mid"), (f[2] ?? 0) + x("tip")] : f)) as typeof p.curl.phal;
-  const curl = { ...p.curl, phal, thumbBase: THUMB_BASE[s], thumbPhal: [get("th0") * side, 0.17 + x("th1"), 0.3 + get("th2"), 0] as [number, number, number, number] };
-  return { ...p, pos, orient, foreDir: fore, foreMix: Math.min(1, ext * 1.3), curl, thumbSwing: get("swing"), thumbTurn: get("turn"), open: b.open, handScale: x("scale") };
+  const thumbPhal = [(FIST_THUMB[0] + get("th0")) * side, FIST_THUMB[1] + x("th1"), FIST_THUMB[2] + get("th2"), 0] as [number, number, number, number];
+  const curl = { ...p.curl, phal, thumbBase: THUMB_BASE[s], thumbPhal };
+  return { ...p, pos, orient, foreDir: fore, foreMix: 1, curl, thumbSwing: get("swing"), thumbTurn: get("turn"), open: b.open, handScale: x("scale") };
 }
