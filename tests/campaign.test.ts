@@ -235,7 +235,7 @@ describe("campaña Into the ProcNet: progreso, desafíos y recompensas", () => {
       if (id.endsWith("-l10")) { expect(r.rewards.rarity).toBe("epica"); expect(r.state.finalReward).toBe(false); }
       s = r.state;
     }
-    expect(campaignDone(s)).toBe(false); expect(isUnlocked(s, "e10-l10")).toBe(false); // (etapas 3–10: «coming soon», ver stageComingSoon)
+    expect(campaignDone(s)).toBe(false); expect(isUnlocked(s, "e10-l10")).toBe(false); // (etapas 4–10: «coming soon», ver stageComingSoon)
     const f = finishLevel(s, generateLevel(10, 10, 7), win);
     expect(f.rewards.guaranteed).toBe(true); expect(f.rewards.rarity).toBe("legendaria"); expect(f.rewards.unlocked).toBeNull();
     expect(campaignDone(f.state)).toBe(true);
