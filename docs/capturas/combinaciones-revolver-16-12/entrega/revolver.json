@@ -1,0 +1,2920 @@
+{
+ "generado": "2026-12-16T21:38:43.535Z",
+ "categoria": "revolver",
+ "vistas": [
+  "lateral-izq"
+ ],
+ "vistaFija": "lateral-izq",
+ "tam": [
+  1280,
+  800
+ ],
+ "fill": 0.68,
+ "criterioQA": "brillo>40, ocupa>0.12, negros<0.90, blancos<0.60, mediaFrame>20, pixelesArma>500",
+ "totalBases": 7,
+ "totalCombinaciones": 42,
+ "combos": [
+  {
+   "numero": "V001",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-k-judge-44",
+    "label": "JUDGE-44"
+   },
+   "nombre": "HX85 Sidewinder",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "rustic",
+   "seed": 30,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "grip",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "parkerized",
+   "nivel": 8,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 83.3,
+    "ocupa": 0.982,
+    "ok": true,
+    "desvio": 27.4,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.9,
+    "bgLuma": 69.5,
+    "pixelesArma": 61689,
+    "triangulos": 4806,
+    "rect": {
+     "x0": 0.3202,
+     "x1": 0.6798,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.36,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V002",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-k-judge-44",
+    "label": "JUDGE-44"
+   },
+   "nombre": "CF-978 Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 36,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "grip",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 11,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 84.9,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 25.9,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88,
+    "bgLuma": 69.5,
+    "pixelesArma": 70977,
+    "triangulos": 4620,
+    "rect": {
+     "x0": 0.2954,
+     "x1": 0.7046,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.409,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V003",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-k-judge-44",
+    "label": "JUDGE-44"
+   },
+   "nombre": "ZZ60 Tombstone",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "classic",
+   "seed": 104,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "grip",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 84.4,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 26.3,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.8,
+    "bgLuma": 69.5,
+    "pixelesArma": 71211,
+    "triangulos": 4572,
+    "rect": {
+     "x0": 0.2946,
+     "x1": 0.7054,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.411,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V004",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-k-judge-44",
+    "label": "JUDGE-44"
+   },
+   "nombre": "Rattler 357 Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 116,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "grip",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:comp-vent",
+   "acabado": "woodbrass",
+   "nivel": 13,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 86.2,
+    "ocupa": 0.993,
+    "ok": true,
+    "desvio": 24.4,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 65927,
+    "triangulos": 6044,
+    "rect": {
+     "x0": 0.3097,
+     "x1": 0.6903,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.381,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V005",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-k-judge-44",
+    "label": "JUDGE-44"
+   },
+   "nombre": "SE6211B3 Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "classic",
+   "seed": 125,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "grip",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:flashhider-c",
+   "acabado": "black",
+   "nivel": 15,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 85.3,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 25.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.2,
+    "bgLuma": 69.5,
+    "pixelesArma": 68176,
+    "triangulos": 5680,
+    "rect": {
+     "x0": 0.3033,
+     "x1": 0.6967,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.393,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V006",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-k-judge-44",
+    "label": "JUDGE-44"
+   },
+   "nombre": "Last Will",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "rustic",
+   "seed": 162,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "grip",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": "k-att-reddot-lprtubo30",
+   "boca": null,
+   "acabado": "rust",
+   "nivel": 11,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 84.7,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 24,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.8,
+    "bgLuma": 69.5,
+    "pixelesArma": 74510,
+    "triangulos": 6595,
+    "rect": {
+     "x0": 0.2853,
+     "x1": 0.7147,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.429,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V007",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p2-rb-454",
+    "label": "RB-454"
+   },
+   "nombre": "Rattler",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "modern",
+   "seed": 41,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "front",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p2-rb-454"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "sand",
+   "nivel": 12,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "qa": {
+    "brillo": 89.1,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 28.3,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.9,
+    "bgLuma": 69.5,
+    "pixelesArma": 88578,
+    "triangulos": 7414,
+    "rect": {
+     "x0": 0.2447,
+     "x1": 0.7553,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.511,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V008",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p2-rb-454",
+    "label": "RB-454"
+   },
+   "nombre": "PCNS-3N Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "rustic",
+   "seed": 48,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "front",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p2-rb-454"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "rust",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail",
+    "tape"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "qa": {
+    "brillo": 80.9,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 30,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 86,
+    "bgLuma": 69.5,
+    "pixelesArma": 88186,
+    "triangulos": 7354,
+    "rect": {
+     "x0": 0.2454,
+     "x1": 0.7546,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.509,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V009",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p2-rb-454",
+    "label": "RB-454"
+   },
+   "nombre": "LF247",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "modern",
+   "seed": 67,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p2-rb-454"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "olive",
+   "nivel": 14,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 82.8,
+    "ocupa": 0.992,
+    "ok": true,
+    "desvio": 31.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 86.9,
+    "bgLuma": 69.5,
+    "pixelesArma": 82560,
+    "triangulos": 6122,
+    "rect": {
+     "x0": 0.261,
+     "x1": 0.739,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.478,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V010",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p2-rb-454",
+    "label": "RB-454"
+   },
+   "nombre": "W24 Rattler Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "modern",
+   "seed": 91,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p2-rb-454"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 13,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "qa": {
+    "brillo": 80.6,
+    "ocupa": 0.984,
+    "ok": true,
+    "desvio": 31.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 85.9,
+    "bgLuma": 69.5,
+    "pixelesArma": 86458,
+    "triangulos": 6387,
+    "rect": {
+     "x0": 0.2484,
+     "x1": 0.7516,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.503,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V011",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p2-rb-454",
+    "label": "RB-454"
+   },
+   "nombre": "Outlaw 890 Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "modern",
+   "seed": 102,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p2-rb-454"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:brake-short",
+   "acabado": "black",
+   "nivel": 16,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 81.9,
+    "ocupa": 0.986,
+    "ok": true,
+    "desvio": 30.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 86.1,
+    "bgLuma": 69.5,
+    "pixelesArma": 91711,
+    "triangulos": 7158,
+    "rect": {
+     "x0": 0.2335,
+     "x1": 0.7665,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.533,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V012",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p2-rb-454",
+    "label": "RB-454"
+   },
+   "nombre": "Hailstorm",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "modern",
+   "seed": 143,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p2-rb-454"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p2-rb-454"
+    }
+   ],
+   "mira": "iron:hi_tres_puntos",
+   "boca": null,
+   "acabado": "black",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 79.9,
+    "ocupa": 0.987,
+    "ok": true,
+    "desvio": 32.7,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 85.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 86743,
+    "triangulos": 8489,
+    "rect": {
+     "x0": 0.2482,
+     "x1": 0.7518,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.504,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V013",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p3-rev-45lc",
+    "label": "REV-45LC"
+   },
+   "nombre": "VK7",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "classic",
+   "seed": 17,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "parkerized",
+   "nivel": 9,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 83.6,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 26.9,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.8,
+    "bgLuma": 69.5,
+    "pixelesArma": 67749,
+    "triangulos": 5851,
+    "rect": {
+     "x0": 0.3054,
+     "x1": 0.6946,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.389,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V014",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p3-rev-45lc",
+    "label": "REV-45LC"
+   },
+   "nombre": "Mesquite Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 43,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "olive",
+   "nivel": 11,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 80.9,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 29.6,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 85.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 95222,
+    "triangulos": 5825,
+    "rect": {
+     "x0": 0.2256,
+     "x1": 0.7744,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.549,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V015",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p3-rev-45lc",
+    "label": "REV-45LC"
+   },
+   "nombre": "J-254A",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "rustic",
+   "seed": 44,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "rust",
+   "nivel": 8,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail",
+    "tape"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 83.3,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 26.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.2,
+    "bgLuma": 69.5,
+    "pixelesArma": 55145,
+    "triangulos": 6009,
+    "rect": {
+     "x0": 0.3412,
+     "x1": 0.6588,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.318,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V016",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p3-rev-45lc",
+    "label": "REV-45LC"
+   },
+   "nombre": "Tombstone 16 Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 57,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "woodbrass",
+   "nivel": 12,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 80.6,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 31.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 85.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 95184,
+    "triangulos": 5825,
+    "rect": {
+     "x0": 0.2256,
+     "x1": 0.7744,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.549,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V017",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p3-rev-45lc",
+    "label": "REV-45LC"
+   },
+   "nombre": "V-54 O Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "classic",
+   "seed": 62,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "mira": "iron:hi_revolver",
+   "boca": "acc:flashhider-c",
+   "acabado": "olive",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 81.3,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 29.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 85.4,
+    "bgLuma": 69.5,
+    "pixelesArma": 104350,
+    "triangulos": 7177,
+    "rect": {
+     "x0": 0.1992,
+     "x1": 0.8008,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.602,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V018",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p3-rev-45lc",
+    "label": "REV-45LC"
+   },
+   "nombre": "The Echo",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "classic",
+   "seed": 70,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "mira": "iron:hi_revolver",
+   "boca": null,
+   "acabado": "black",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 83.5,
+    "ocupa": 0.997,
+    "ok": true,
+    "desvio": 27.3,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 74283,
+    "triangulos": 6359,
+    "rect": {
+     "x0": 0.2864,
+     "x1": 0.7136,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.427,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V019",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p4-nagant",
+    "label": "NAGANT"
+   },
+   "nombre": "AAL-377H",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "rustic",
+   "seed": 2,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "rust",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail",
+    "tape"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    }
+   ],
+   "qa": {
+    "brillo": 82.8,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 27.1,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 63309,
+    "triangulos": 7743,
+    "rect": {
+     "x0": 0.3176,
+     "x1": 0.6824,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.365,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V020",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p4-nagant",
+    "label": "NAGANT"
+   },
+   "nombre": "P-6711G Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 4,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:brake-short",
+   "acabado": "black",
+   "nivel": 9,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    }
+   ],
+   "qa": {
+    "brillo": 84,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 26.8,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 71655,
+    "triangulos": 8761,
+    "rect": {
+     "x0": 0.2935,
+     "x1": 0.7065,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.413,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V021",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p4-nagant",
+    "label": "NAGANT"
+   },
+   "nombre": "PMAL806",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "rustic",
+   "seed": 20,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "rust",
+   "nivel": 12,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail",
+    "tape"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    }
+   ],
+   "qa": {
+    "brillo": 82.8,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 27.1,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 63308,
+    "triangulos": 7743,
+    "rect": {
+     "x0": 0.3176,
+     "x1": 0.6824,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.365,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V022",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p4-nagant",
+    "label": "NAGANT"
+   },
+   "nombre": "J67 Mesquite Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 64,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:weight",
+   "acabado": "black",
+   "nivel": 11,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    }
+   ],
+   "qa": {
+    "brillo": 83.7,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 27.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.6,
+    "bgLuma": 69.5,
+    "pixelesArma": 71944,
+    "triangulos": 8717,
+    "rect": {
+     "x0": 0.2928,
+     "x1": 0.7072,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.414,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V023",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p4-nagant",
+    "label": "NAGANT"
+   },
+   "nombre": "RX-38 Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "classic",
+   "seed": 69,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:comp-vent",
+   "acabado": "olive",
+   "nivel": 15,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    }
+   ],
+   "qa": {
+    "brillo": 86.2,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 23,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.4,
+    "bgLuma": 69.5,
+    "pixelesArma": 67602,
+    "triangulos": 8965,
+    "rect": {
+     "x0": 0.3053,
+     "x1": 0.6947,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.389,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V024",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p4-nagant",
+    "label": "NAGANT"
+   },
+   "nombre": "Throwaway",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "classic",
+   "seed": 81,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p4-nagant"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p4-nagant"
+    }
+   ],
+   "mira": "iron:hi_revolver",
+   "boca": "acc:comp-vent",
+   "acabado": "woodbrass",
+   "nivel": 13,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-judge-44"
+    }
+   ],
+   "qa": {
+    "brillo": 85.1,
+    "ocupa": 0.993,
+    "ok": true,
+    "desvio": 25.6,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.1,
+    "bgLuma": 69.5,
+    "pixelesArma": 68338,
+    "triangulos": 9401,
+    "rect": {
+     "x0": 0.3027,
+     "x1": 0.6973,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.395,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V025",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p5-magnum",
+    "label": "MAGNUM"
+   },
+   "nombre": "Gravedigger 357",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "rustic",
+   "seed": 80,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p5-magnum"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "olive",
+   "nivel": 8,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 81.1,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 28.8,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.8,
+    "bgLuma": 69.5,
+    "pixelesArma": 54077,
+    "triangulos": 5116,
+    "rect": {
+     "x0": 0.3439,
+     "x1": 0.6561,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.312,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V026",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p5-magnum",
+    "label": "MAGNUM"
+   },
+   "nombre": "RC-357 Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "modern",
+   "seed": 88,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p5-magnum"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:flashhider-c",
+   "acabado": "sand",
+   "nivel": 11,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 86.8,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 24.3,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 89.1,
+    "bgLuma": 69.5,
+    "pixelesArma": 48512,
+    "triangulos": 6188,
+    "rect": {
+     "x0": 0.3605,
+     "x1": 0.6395,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.279,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V027",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p5-magnum",
+    "label": "MAGNUM"
+   },
+   "nombre": "Tombstone 37",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "modern",
+   "seed": 113,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p5-magnum"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "twotone",
+   "nivel": 9,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 78.9,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 32.1,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 84.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 102338,
+    "triangulos": 4954,
+    "rect": {
+     "x0": 0.2053,
+     "x1": 0.7947,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.589,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V028",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p5-magnum",
+    "label": "MAGNUM"
+   },
+   "nombre": "RC-357 Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "modern",
+   "seed": 141,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p5-magnum"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:compensator",
+   "acabado": "black",
+   "nivel": 16,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 80.3,
+    "ocupa": 0.992,
+    "ok": true,
+    "desvio": 30.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88,
+    "bgLuma": 69.5,
+    "pixelesArma": 45775,
+    "triangulos": 5244,
+    "rect": {
+     "x0": 0.3683,
+     "x1": 0.6317,
+     "y0": 0.16,
+     "y1": 0.8401
+    },
+    "alto": 0.68,
+    "ancho": 0.263,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V029",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p5-magnum",
+    "label": "MAGNUM"
+   },
+   "nombre": "JR-900S O Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "modern",
+   "seed": 142,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p5-magnum"
+    }
+   ],
+   "mira": "iron:hi_tres_puntos",
+   "boca": "acc:weight",
+   "acabado": "sand",
+   "nivel": 9,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 91.1,
+    "ocupa": 0.991,
+    "ok": true,
+    "desvio": 23.8,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 89.8,
+    "bgLuma": 69.5,
+    "pixelesArma": 57165,
+    "triangulos": 8807,
+    "rect": {
+     "x0": 0.3349,
+     "x1": 0.6651,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.33,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V030",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p5-magnum",
+    "label": "MAGNUM"
+   },
+   "nombre": "Hoarder",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "modern",
+   "seed": 195,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p5-magnum"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p5-magnum"
+    }
+   ],
+   "mira": "k-att-reflex-east",
+   "boca": null,
+   "acabado": "olive",
+   "nivel": 15,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 82.7,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 27.6,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.4,
+    "bgLuma": 69.5,
+    "pixelesArma": 70618,
+    "triangulos": 7491,
+    "rect": {
+     "x0": 0.2962,
+     "x1": 0.7038,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.408,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V031",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p6-mp412rex",
+    "label": "MP412REX"
+   },
+   "nombre": "Sundown",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "modern",
+   "seed": 5,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "olive",
+   "nivel": 12,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 82.8,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 31.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 70039,
+    "triangulos": 5812,
+    "rect": {
+     "x0": 0.298,
+     "x1": 0.702,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.404,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V032",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p6-mp412rex",
+    "label": "MP412REX"
+   },
+   "nombre": "Tombstone Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "modern",
+   "seed": 31,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 8,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 80.7,
+    "ocupa": 0.988,
+    "ok": true,
+    "desvio": 32.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 86.8,
+    "bgLuma": 69.5,
+    "pixelesArma": 69609,
+    "triangulos": 5708,
+    "rect": {
+     "x0": 0.2984,
+     "x1": 0.7016,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.403,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V033",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p6-mp412rex",
+    "label": "MP412REX"
+   },
+   "nombre": "M-5K",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "modern",
+   "seed": 111,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 13,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 80.4,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 31.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 86.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 71369,
+    "triangulos": 5668,
+    "rect": {
+     "x0": 0.2944,
+     "x1": 0.7056,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.411,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V034",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p6-mp412rex",
+    "label": "MP412REX"
+   },
+   "nombre": "L77-TJG Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "modern",
+   "seed": 119,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "twotone",
+   "nivel": 8,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 85,
+    "ocupa": 0.993,
+    "ok": true,
+    "desvio": 27.5,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88.1,
+    "bgLuma": 69.5,
+    "pixelesArma": 66952,
+    "triangulos": 3721,
+    "rect": {
+     "x0": 0.3066,
+     "x1": 0.6934,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.387,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V035",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p6-mp412rex",
+    "label": "MP412REX"
+   },
+   "nombre": "CWNV44 O Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "rustic",
+   "seed": 299,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "mira": "acc:reddot",
+   "boca": "acc:comp-vent",
+   "acabado": "rust",
+   "nivel": 14,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail",
+    "tape"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 84.8,
+    "ocupa": 0.997,
+    "ok": true,
+    "desvio": 23.2,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 88,
+    "bgLuma": 69.5,
+    "pixelesArma": 71302,
+    "triangulos": 7288,
+    "rect": {
+     "x0": 0.2947,
+     "x1": 0.7053,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.411,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V036",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-p6-mp412rex",
+    "label": "MP412REX"
+   },
+   "nombre": "Two Minds",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "modern",
+   "seed": 303,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "grip",
+     "from": "x-p6-mp412rex"
+    },
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-p6-mp412rex"
+    }
+   ],
+   "mira": null,
+   "boca": "acc:flashhider-c",
+   "acabado": "black",
+   "nivel": 16,
+   "cambios": [
+    "swap:front",
+    "front-len",
+    "rail"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-rev-h"
+    }
+   ],
+   "qa": {
+    "brillo": 80.6,
+    "ocupa": 0.991,
+    "ok": true,
+    "desvio": 31.3,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 85.7,
+    "bgLuma": 69.5,
+    "pixelesArma": 92488,
+    "triangulos": 4913,
+    "rect": {
+     "x0": 0.2324,
+     "x1": 0.7676,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.535,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V037",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-rev-h",
+    "label": "REV-H"
+   },
+   "nombre": "TM-72G",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "classic",
+   "seed": 3,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "grip",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-rev-h"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "woodbrass",
+   "nivel": 11,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 83.3,
+    "ocupa": 0.994,
+    "ok": true,
+    "desvio": 26.6,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.6,
+    "bgLuma": 69.5,
+    "pixelesArma": 69782,
+    "triangulos": 2794,
+    "rect": {
+     "x0": 0.2988,
+     "x1": 0.7012,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.402,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V038",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-rev-h",
+    "label": "REV-H"
+   },
+   "nombre": "RV-44 O Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 120,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "grip",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-rev-h"
+    }
+   ],
+   "mira": "iron:hi_revolver",
+   "boca": null,
+   "acabado": "parkerized",
+   "nivel": 14,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 83.6,
+    "ocupa": 0.993,
+    "ok": true,
+    "desvio": 26,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.4,
+    "bgLuma": 69.5,
+    "pixelesArma": 76741,
+    "triangulos": 3090,
+    "rect": {
+     "x0": 0.2783,
+     "x1": 0.7217,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.443,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V039",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-rev-h",
+    "label": "REV-H"
+   },
+   "nombre": "B-4874N",
+   "rareza": "comun",
+   "rarezaPedida": "comun",
+   "era": "classic",
+   "seed": 193,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "grip",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-rev-h"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 9,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 82.9,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 27,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 69888,
+    "triangulos": 2794,
+    "rect": {
+     "x0": 0.2988,
+     "x1": 0.7012,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.402,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V040",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-rev-h",
+    "label": "REV-H"
+   },
+   "nombre": "Bushwhack 44 Mk II",
+   "rareza": "rara",
+   "rarezaPedida": "rara",
+   "era": "classic",
+   "seed": 228,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "grip",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-rev-h"
+    }
+   ],
+   "mira": null,
+   "boca": null,
+   "acabado": "black",
+   "nivel": 10,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 82.9,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 27,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.5,
+    "bgLuma": 69.5,
+    "pixelesArma": 69890,
+    "triangulos": 2842,
+    "rect": {
+     "x0": 0.2988,
+     "x1": 0.7012,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.402,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V041",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-rev-h",
+    "label": "REV-H"
+   },
+   "nombre": "Sundown O Mk III",
+   "rareza": "epica",
+   "rarezaPedida": "epica",
+   "era": "classic",
+   "seed": 294,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "grip",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-rev-h"
+    }
+   ],
+   "mira": "iron:hi_revolver",
+   "boca": "acc:flashhider-c",
+   "acabado": "olive",
+   "nivel": 8,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-k-desperado"
+    }
+   ],
+   "qa": {
+    "brillo": 85,
+    "ocupa": 0.996,
+    "ok": true,
+    "desvio": 23.7,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87.9,
+    "bgLuma": 69.5,
+    "pixelesArma": 75830,
+    "triangulos": 4150,
+    "rect": {
+     "x0": 0.282,
+     "x1": 0.718,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.436,
+    "vista": "lateral-izq"
+   }
+  },
+  {
+   "numero": "V042",
+   "categoria": "revolver",
+   "base": {
+    "id": "x-rev-h",
+    "label": "REV-H"
+   },
+   "nombre": "Resonance",
+   "rareza": "legendaria",
+   "rarezaPedida": "legendaria",
+   "era": "classic",
+   "seed": 300,
+   "layout": "modular-long",
+   "vista": "lateral-izq",
+   "partes": [
+    {
+     "rol": "receiver",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "grip",
+     "from": "x-rev-h"
+    },
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    },
+    {
+     "rol": "magazine",
+     "from": "x-rev-h"
+    }
+   ],
+   "mira": "iron:hi_revolver",
+   "boca": null,
+   "acabado": "black",
+   "nivel": 9,
+   "cambios": [
+    "swap:front",
+    "front-len"
+   ],
+   "piezasCambiadas": [
+    {
+     "rol": "front",
+     "from": "x-p3-rev-45lc"
+    }
+   ],
+   "qa": {
+    "brillo": 82.2,
+    "ocupa": 0.995,
+    "ok": true,
+    "desvio": 28.3,
+    "quemados": 0,
+    "negros": 0,
+    "blancos": 0,
+    "mediaFrame": 87,
+    "bgLuma": 69.5,
+    "pixelesArma": 76080,
+    "triangulos": 5191,
+    "rect": {
+     "x0": 0.2807,
+     "x1": 0.7193,
+     "y0": 0.16,
+     "y1": 0.84
+    },
+    "alto": 0.68,
+    "ancho": 0.439,
+    "vista": "lateral-izq"
+   }
+  }
+ ]
+}
