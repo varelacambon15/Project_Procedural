@@ -1,6 +1,6 @@
 // Registro de sesión: capturas automáticas y por eventos, notas, errores, tope de capturas y resumen final. Lógica pura (E/S inyectada).
 import { describe, expect, it } from "vitest";
-import { AUTO_EVERY, MAX_CAPTURES, SessionRecorder, sessionName } from "../src/game/session";
+import { AUTO_EVERY, MAX_CAPTURES, SessionRecorder, browserSessionIo, sessionBundle, sessionName } from "../src/game/session";
 
 const make = () => {
   const files = new Map<string, string>();
@@ -81,5 +81,30 @@ describe("registro de sesión", () => {
     rec.start(); rec.mark(); rec.afterRender(); rec.stop();
     await new Promise((r) => setTimeout(r, 0));
     expect(rec.active).toBe(false);
+  });
+
+  it("el paquete de F10 lleva versión, notas y los archivos aunque el servidor de desarrollo los acepte", async () => {
+    const files = new Map<string, string>();
+    const sent: string[] = [];
+    const io = browserSessionIo(files, async (rel) => { sent.push(rel); }); // servidor OK (204)
+    await io.write("2026-11-22_10-00-00/cap-001-00m00-marca.jpg", "QUJD");
+    expect(sent).toEqual(["2026-11-22_10-00-00/cap-001-00m00-marca.jpg"]);
+    const bundle = sessionBundle(files, ["el arma se ve rara"]);
+    expect(bundle.version).toBe(1);
+    expect(bundle.notas).toEqual(["el arma se ve rara"]);
+    expect(bundle.files["2026-11-22_10-00-00/cap-001-00m00-marca.jpg"]).toBe("QUJD");
+  });
+
+  it("si el servidor de desarrollo falla, los archivos quedan igualmente en el paquete de F10", async () => {
+    const files = new Map<string, string>();
+    const io = browserSessionIo(files, async () => { throw new Error("write 404"); });
+    await io.write("2026-11-22_10-00-00/eventos.jsonl", "eyJlIjoiaW5pY2lvIn0=");
+    await io.write("2026-11-22_10-00-00/resumen.md", "IyBTZXNpw7Nu");
+    const bundle = sessionBundle(files, []);
+    expect(Object.keys(bundle.files).sort()).toEqual([
+      "2026-11-22_10-00-00/eventos.jsonl",
+      "2026-11-22_10-00-00/resumen.md",
+    ]);
+    expect(JSON.parse(JSON.stringify(bundle)).version).toBe(1);
   });
 });
