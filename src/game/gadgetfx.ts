@@ -46,7 +46,7 @@ export function hookRay(eye: THREE.Vector3, dir: THREE.Vector3, range: number, o
   }
   return null;
 }
-const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb", "drone", "healgen", "dampener", "hook2", "barrier", "suppress"];
+export const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb", "hook2", "barrier"];
 
 export class GadgetFx {
   private live: Live[] = [];

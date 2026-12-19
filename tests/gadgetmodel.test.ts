@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { GADGET_MODEL_SIZE, deployScale, deployTime, fitScale, loadGadgetModel } from "../src/game/gadgetmodel";
+import { GADGET_MODEL_ALIAS, GADGET_MODEL_MISSING, GADGET_MODEL_SIZE, deployScale, deployTime, fitScale, gadgetModelUrl, loadGadgetModel, preloadGadgetModel } from "../src/game/gadgetmodel";
+import { GADGET_KINDS_MODEL } from "../src/game/gadgetfx";
 import { GADGET_KINDS, type GadgetKind } from "../src/game/gadgets";
 
 const KINDS = Object.keys(GADGET_KINDS) as GadgetKind[];
@@ -49,6 +51,41 @@ describe("modelos GLB del equipamiento", () => {
   it("un id inexistente no rompe la carga: devuelve null", async () => {
     await expect(loadGadgetModel("no-existe" as GadgetKind)).resolves.toBeNull();
     await expect(loadGadgetModel("" as GadgetKind)).resolves.toBeNull();
+  });
+
+  it("cada tipo con modelo apunta a un GLB existente en assets/equipo3d (sin 404)", () => {
+    const assetExists = (url: string) => existsSync(new URL(`../assets/equipo3d/${url.replace("./equipo3d/", "")}`, import.meta.url));
+    for (const kind of GADGET_KINDS_MODEL) {
+      const url = gadgetModelUrl(kind);
+      expect(url, kind).not.toBeNull();
+      expect(assetExists(url!), `${kind} -> ${url}`).toBe(true);
+    }
+    for (const kind of KINDS) {
+      const url = gadgetModelUrl(kind);
+      if (url) expect(assetExists(url), kind).toBe(true);
+    }
+    // Alias semánticos: gancho doble reutiliza hook.glb y el muro reutiliza shield.glb.
+    expect(gadgetModelUrl("hook2")).toBe("./equipo3d/hook.glb");
+    expect(gadgetModelUrl("barrier")).toBe("./equipo3d/shield.glb");
+    expect(GADGET_MODEL_ALIAS).toEqual({ hook2: "hook", barrier: "shield" });
+    // Los 4 nuevos sin GLB quedan fuera de la precarga y no tienen URL.
+    expect([...GADGET_MODEL_MISSING].sort()).toEqual(["dampener", "drone", "healgen", "suppress"]);
+    for (const kind of GADGET_MODEL_MISSING) {
+      expect(gadgetModelUrl(kind), kind).toBeNull();
+      expect(GADGET_KINDS_MODEL, kind).not.toContain(kind);
+    }
+  });
+
+  it("los tipos sin GLB ni se precargan ni piden nada por red (respaldo primitiva)", async () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error("sin red")));
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      for (const kind of GADGET_MODEL_MISSING) {
+        preloadGadgetModel(kind);
+        await expect(loadGadgetModel(kind)).resolves.toBeNull();
+      }
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("fitScale es segura: ni 0, ni NaN, ni infinito", () => {
