@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
 import type { GadgetKind, GadgetSpec } from "./gadgets";
-import { GADGET_KINDS } from "./gadgets";
+import { GADGET_KINDS, GRAVITY_WELL } from "./gadgets";
 import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./gadgetmodel";
 
 export interface GadgetHooks {
@@ -334,9 +334,9 @@ export class GadgetFx {
           for (const d of this.hooks.enemies()) {
             if (!d.alive || d.group.position.distanceTo(L.pos) > g.radius) continue;
             if (L.kind === "slowfield") d.slow(0.3, g.power);
-            else { const to = L.pos.clone().sub(d.group.position).setY(0); if (to.length() > 0.6) d.group.position.addScaledVector(to.normalize(), dt * 4); d.slow(0.3, 0.2); }
+            // Pozo de gravedad: solo control (arrastra al centro y los deja a media velocidad); no hace daño
+            else { const to = L.pos.clone().sub(d.group.position).setY(0); if (to.length() > 0.6) d.group.position.addScaledVector(to.normalize(), dt * GRAVITY_WELL.pull); d.slow(0.3, GRAVITY_WELL.slow); }
           }
-          if (L.kind === "gravity" && done) this.explode(L.pos.clone().setY(1), g.radius * 0.6, g.power * 3, GADGET_KINDS.gravity.color);
           L.root.rotation.y += dt * (L.kind === "gravity" ? 3 : 0.5);
           break;
         }
