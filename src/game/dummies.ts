@@ -886,7 +886,7 @@ export class Dummy {
     // Guardián: placas de armadura y un escudo frontal grande (las balas rebotan; hay que rodearlo o darle en las piernas)
     if (kind.shield) {
       for (const [w, h, d, x, y, z] of [[0.52, 0.5, 0.36, 0, 1.68, 0], [0.24, 0.12, 0.3, -0.3, 1.88, 0], [0.24, 0.12, 0.3, 0.3, 1.88, 0]] as const) this.part(new THREE.BoxGeometry(w, h, d), robotMetal, x, y, z, "body");
-      const sh = this.part(new THREE.BoxGeometry(0.9, 1.3, 0.08), robotPlate, -0.05, 1.3, 0.42, "shield");
+      const sh = this.part(new THREE.BoxGeometry(0.9, 1.3, 0.08), this.escudoAcento(), -0.05, 1.3, 0.42, "shield");
       this.part(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }), -0.05, 1.75, 0.47, null);
       sh.rotation.x = -0.06;
     }
@@ -965,6 +965,19 @@ export class Dummy {
     if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
   }
 
+  /**
+   * 16/12: material de la placa del escudo del guardián. Usa la ranura `mat_acento` del pack para heredar el tinte
+   * del tipo y el acabado procedural de metal (antes iba con `robotPlate` liso y salía como una losa gris/blanca).
+   * Lleva los valores iniciales y el `map` cacheado por si la placa no pasa por la clonación con `late`.
+   */
+  private escudoAcento() {
+    const T = HUMANOID_TINT[this.kind.key];
+    return new THREE.MeshStandardMaterial({
+      name: "mat_acento", color: T?.accent ?? 0xb4bcc6,
+      roughness: 0.46, metalness: 0.55, map: texturaAcabado("metal"),
+    });
+  }
+
   /** Colores del humanoide de GLB por tipo (encargo 72): traje, acento y visor; oscuro y chaleco, del `look`. */
   private tintMaterial(c: THREE.Material) {
     const sm = c as THREE.MeshStandardMaterial, T = HUMANOID_TINT[this.kind.key];
@@ -1041,16 +1054,17 @@ export class Dummy {
       const provider = Dummy.weaponProvider;
       if (provider) void provider(this.kind.key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist) this.setWeapon(w.group, w.grip); });
     }
-    // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan— y va en la mano)
+    // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan—; va en la raíz del
+    //  modelo, vertical delante del torso, como el de la ruta procedural, no en el antebrazo que lo tumbaba)
     if (this.kind.shield && m.humanoid) {
       const g = new THREE.Group();
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.08), robotPlate);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.08), this.escudoAcento());
       plate.userData.zone = "shield"; plate.castShadow = true;
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }));
       strip.position.set(0, 0.45, 0.05); strip.userData.noHit = true;
       g.add(plate, strip);
-      g.rotation.y = Math.PI / 2; g.position.set(0.18, -0.5, 0.14);
-      (m.rig.get("mov_antebrazo_izq") ?? m.root).add(g);
+      g.position.set(-0.05, 1.3, 0.42);
+      m.root.add(g);
     }
     const cache = new Map<THREE.Material, THREE.Material>();
     m.root.traverse((o) => {
