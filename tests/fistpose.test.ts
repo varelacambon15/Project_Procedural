@@ -1,7 +1,7 @@
 // Pose de los puños (19/12, nota del usuario «arregla los puños, que se ven deformes y mal»): medida sobre el esqueleto
 // real del guante (`brazo_v2_*.glb`, sin WebGL) con `Gun` sin arma. En reposo y durante todo el golpe: muñeca recta,
-// nudillos al frente, palma hacia dentro/abajo, pulgar cruzado por fuera de índice y corazón y antebrazo entrando por
-// la esquina inferior de su lado.
+// guardia de boxeo (palmas hacia dentro, nudillos arriba), golpe con nudillos al frente, pulgar cruzado por fuera de
+// índice y corazón sin tocarlos y antebrazo entrando por la esquina inferior de su lado.
 import "./fakedom";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -62,20 +62,21 @@ function measure(b: Bones, side: 1 | -1) {
 function expectFist(m: ReturnType<typeof measure>, what: string) {
   const tag = `${what} (${m.side > 0 ? "derecha" : "izquierda"})`;
   expect(m.wristDeg, `${tag}: muñeca recta`).toBeLessThan(15);
-  expect(m.knuckles.z, `${tag}: nudillos al frente`).toBeLessThan(-0.7);
-  expect(m.palm.y, `${tag}: palma hacia abajo`).toBeLessThan(-0.3);
-  expect(m.palm.x * m.side, `${tag}: palma hacia dentro`).toBeLessThan(0.1);
-  expect(m.palm.z, `${tag}: la palma no mira a la cámara`).toBeLessThan(0.2);
-  // Pulgar cruzado por fuera (lado palma) de las falanges medias de índice y corazón, entre ambos dedos, por detrás de
-  // los nudillos y sin atravesar ningún dedo
-  const { thumbTip: tip, index: ix, middle: mx } = m;
+  expect(m.palm.x * m.side, `${tag}: palma hacia dentro`).toBeLessThan(-0.3);
+  // Pulgar doblado y cruzado por fuera (lado palma) de las falanges medias de índice y corazón: la articulación sobre
+  // el índice y la punta sobre el corazón, por detrás de los nudillos y sin tocar ningún dedo
+  const { thumbTip: tip, thumbIp: ip, index: ix, middle: mx } = m;
   const lo = Math.min(ix[1].x, mx[1].x) - 0.006, hi = Math.max(ix[1].x, mx[1].x) + 0.006;
   expect(tip.x, `${tag}: punta del pulgar entre índice y corazón`).toBeGreaterThan(lo);
   expect(tip.x, `${tag}: punta del pulgar entre índice y corazón`).toBeLessThan(hi);
-  expect(tip.z - Math.max(ix[2].z, mx[2].z), `${tag}: pulgar por fuera de los dedos`).toBeGreaterThan(0.012);
-  expect(tip.y, `${tag}: punta del pulgar detrás de los nudillos`).toBeLessThan(Math.min(ix[1].y, mx[1].y) - 0.01);
-  expect(tip.y, `${tag}: punta del pulgar a la altura de las falanges medias`).toBeGreaterThan(Math.min(ix[2].y, mx[2].y) - 0.015);
-  expect(m.gap, `${tag}: el pulgar no atraviesa los dedos`).toBeGreaterThan(0.013);
+  expect(Math.abs(ip.x - ix[1].x), `${tag}: el pulgar pasa por encima del índice`).toBeLessThan(0.008);
+  expect(Math.abs(tip.x - mx[1].x), `${tag}: y cruza hacia el corazón`).toBeLessThan(Math.abs(ip.x - mx[1].x) - 0.01);
+  for (const p of [tip, ip]) {
+    expect(p.z - Math.max(ix[2].z, mx[2].z), `${tag}: pulgar por fuera de los dedos`).toBeGreaterThan(0.012);
+    expect(p.y, `${tag}: pulgar detrás de los nudillos`).toBeLessThan(Math.min(ix[1].y, mx[1].y) - 0.01);
+    expect(p.y, `${tag}: pulgar a la altura de las falanges medias`).toBeGreaterThan(Math.min(ix[2].y, mx[2].y) - 0.015);
+  }
+  expect(m.gap, `${tag}: el pulgar no atraviesa los dedos`).toBeGreaterThan(0.015);
 }
 
 describe("puños: pose medida sobre el esqueleto del guante", () => {
@@ -84,6 +85,10 @@ describe("puños: pose medida sobre el esqueleto del guante", () => {
     for (const side of [1, -1] as const) {
       const m = measure(side > 0 ? st.arms.right.b : st.arms.left.b, side);
       expectFist(m, "reposo");
+      expect(m.palm.x * m.side, "reposo: palmas mirándose").toBeLessThan(-0.6);
+      expect(m.palm.z, "reposo: palma en diagonal hacia la cámara (se ven dedos y pulgar)").toBeGreaterThan(0.1);
+      expect(m.knuckles.y, "reposo: nudillos arriba").toBeGreaterThan(0.5);
+      expect(m.knuckles.z, "reposo: y algo al frente").toBeLessThan(-0.3);
       expect(m.wrist.x * side, "la muñeca, en la mitad de su lado").toBeGreaterThan(0.2);
       expect(m.elbow.y, "el codo, fuera por debajo de la pantalla").toBeLessThan(-1);
       expect(m.elbow.x * side, "el codo, de su lado").toBeGreaterThan(0);
@@ -100,9 +105,9 @@ describe("puños: pose medida sobre el esqueleto del guante", () => {
         const side = st.punchSide as 1 | -1, b = side > 0 ? st.arms.right.b : st.arms.left.b;
         const m = measure(b, side);
         expect(m.wristDeg).toBeLessThan(15);
-        expect(m.knuckles.z).toBeLessThan(-0.7);
+        expect(m.knuckles.z).toBeLessThan(-0.5); // (de la guardia, nudillos arriba-al frente, al golpe)
         const k = st.punchT / st.punchDur;
-        if (!peak && k > 0.26 && k < 0.4) { peak = true; sides.add(side); expectFist(m, "golpe"); expect(m.palm.y, "golpe: palma abajo").toBeLessThan(-0.8); }
+        if (!peak && k > 0.26 && k < 0.4) { peak = true; sides.add(side); expectFist(m, "golpe"); expect(m.knuckles.z, "golpe: nudillos al blanco").toBeLessThan(-0.7); expect(m.palm.y, "golpe: palma hacia abajo").toBeLessThan(-0.3); }
         gun.update(DT, ctrl());
       }
       expect(peak).toBe(true);

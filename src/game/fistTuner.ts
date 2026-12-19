@@ -34,24 +34,26 @@ const STORE = "pp-punos-ajuste-3";
 /** Ajustes fijados de la guardia: posición, dedos apretados y puño grueso. (19/12: sin giros; la orientación es `GUARD`.) */
 const BAKE: Record<string, number> = { y: 0.024, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
 /**
- * Guardia en reposo de la mano DERECHA en el espacio de la cámara (la izquierda, en espejo en X). 19/12, nota del
- * usuario «los puños se ven deformes y mal»: la guardia anterior (rotaciones acumuladas del ajuste en vivo) dejaba los
- * nudillos mirando hacia arriba/la cámara (eje de la mano z = −0,24), la muñeca doblada 21-23° y el antebrazo vertical.
- * Ahora, como en los FPS de puños: nudillos al frente y algo arriba, palma hacia dentro y abajo, y el antebrazo en la
- * MISMA línea (muñeca recta) entrando en diagonal desde la esquina inferior de su lado.
- * `knuckles` = eje de la mano (muñeca → nudillos); `back` = dorso.
+ * Guardia en reposo de la mano DERECHA en el espacio de la cámara (la izquierda, en espejo en X). `knuckles` = eje de la
+ * mano (muñeca → nudillos); `back` = dorso. 19/12-b, referencias del usuario (puente/capturas/punos/referencias): guardia
+ * de boxeo con los puños algo altos, nudillos arriba/al frente, PALMAS HACIA DENTRO en diagonal hacia la cámara (se ven
+ * las falanges medias en fila y el pulgar cruzado delante) y el antebrazo en la misma línea que la mano (muñeca recta)
+ * entrando desde la esquina inferior hacia el centro. (La 19/12-a, con el dorso plano arriba, se veía peor.)
  */
-export const FIST_GUARD = { knuckles: [-0.3, 0.55, -0.78], back: [0.15, 0.8, 0.55] } as const;
-/** Golpe directo (mano derecha; la izquierda en espejo): nudillos al blanco, palma abajo, muñeca recta. */
-export const FIST_HIT = { knuckles: [-0.45, 0.33, -0.83], back: [0.35, 0.93, 0.1] } as const;
+export const FIST_GUARD = { knuckles: [-0.32, 0.78, -0.54], back: [0.8, 0, -0.6] } as const;
+/** Golpe directo (mano derecha; la izquierda en espejo): nudillos al blanco, palma hacia dentro y abajo, muñeca recta. */
+export const FIST_HIT = { knuckles: [-0.45, 0.33, -0.83], back: [0.7, 0.7, 0.1] } as const;
 /**
- * Pulgar (19/12, buscado sobre los huesos del guante `brazo_v2_*.glb`): la base cerrada sobre la palma y las dos
- * falanges plegadas, con la punta entre el índice y el corazón, por fuera de sus falanges medias y por detrás de la
- * línea de nudillos. El anterior (14/12) atravesaba el índice (11 mm dentro) y asomaba la punta por delante del puño.
+ * Pulgar (19/12-b, buscado sobre los huesos del guante `brazo_v2_*.glb`): doblado y CRUZADO por fuera de las falanges
+ * medias del índice y del corazón, sin tocarlas (≥ 16 mm entre ejes) ni pasar de la línea de nudillos. El pulgar del
+ * guante no llega desde su base de reposo (se quedaba al lado del índice o lo atravesaba), así que su base se saca
+ * 16 mm hacia fuera y 16 mm hacia la palma (`THUMB_SHIFT`, marco del hueso `hand`) y sus falanges se pliegan 60°/60°.
  */
-const THUMB_BASE = { R: [0.1716, -0.7472, -0.4334, 0.4737], L: [0.1716, 0.7472, 0.4334, 0.4737] } as const;
+const THUMB_BASE = { R: [0.0375, -0.6804, 0.1735, 0.711], L: [0.0375, 0.6804, -0.1735, 0.711] } as const;
 /** Oposición (× lado) y flexión de las dos falanges del pulgar del puño. */
-export const FIST_THUMB = [-0.408, 0.936, 0.825] as const;
+export const FIST_THUMB = [-0.857, 1.05, 1.055] as const;
+/** Desplazamiento de la base del pulgar (m; x hacia fuera, se refleja en la izquierda). */
+export const THUMB_SHIFT = [0.016, -0.0064, 0.016] as const;
 const HANDS = ["las dos", "derecha", "izquierda"] as const;
 
 let d: Deltas = { R: {}, L: {} };
@@ -132,6 +134,6 @@ export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false):
   }
   const phal = p.curl.phal?.map((f) => (f ? [(f[0] ?? 0) + x("knu"), (f[1] ?? 0) + x("mid"), (f[2] ?? 0) + x("tip")] : f)) as typeof p.curl.phal;
   const thumbPhal = [(FIST_THUMB[0] + get("th0")) * side, FIST_THUMB[1] + x("th1"), FIST_THUMB[2] + get("th2"), 0] as [number, number, number, number];
-  const curl = { ...p.curl, phal, thumbBase: THUMB_BASE[s], thumbPhal };
+  const curl = { ...p.curl, phal, thumbBase: THUMB_BASE[s], thumbShift: THUMB_SHIFT, thumbPhal };
   return { ...p, pos, orient, foreDir: fore, foreMix: 1, curl, thumbSwing: get("swing"), thumbTurn: get("turn"), open: b.open, handScale: x("scale") };
 }

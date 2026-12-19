@@ -44,6 +44,9 @@ export interface Curl {
   thumbPhal?: number[];
   /** Giro completo de la base del pulgar sobre su reposo (x, y, z, w); con el, thumbPhal[0] solo suma oposicion. */
   thumbBase?: readonly [number, number, number, number];
+  /** Desplazamiento de la base del pulgar sobre su reposo (m, marco del hueso `hand`; solo v2, puños): la saca hacia
+   *  fuera y hacia la palma para que el pulgar llegue a cruzar por delante de índice y corazón. */
+  thumbShift?: readonly [number, number, number];
 }
 export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Codo abierto hacia fuera, 0..1 (recarga de pistola: el antebrazo no tapa el brocal). */ open?: number; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean; /** Pendiente mínima del antebrazo derecho anclado (codo bajo la muñeca); sin él, `ELBOW_DROP`. Pistolas y revólveres la llevan baja: el brazo se eleva y la muñeca no se tuerce de lado (notas 04/12). */ elbowDrop?: number; /** Dirección pedida del antebrazo (codo→muñeca, cámara) y su peso 0..1: el golpe de puños lo estira en diagonal desde su esquina. */ foreDir?: THREE.Vector3; foreMix?: number }
 export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3; /** Factor de apuntado 0..1 (1 = ADS cerrado): los brazos v2 bajan y abren el hombro y sacan el codo hacia abajo. */ ads?: number }
@@ -1020,12 +1023,14 @@ export class HandV2 {
   /** Ángulos por falange suavizados (agarre por geometría, encargo 68). */
   private curPhal: number[][] = [];
   private curThumbPhal: number[] = [];
+  private readonly thumbRestP = new THREE.Vector3();
   private readonly a = new THREE.Vector3();
   private readonly b = new THREE.Vector3();
   constructor(private readonly scene: THREE.Object3D, bones: Record<string, THREE.Bone>, readonly side: 1 | -1) {
     for (const name of ["index", "middle", "ring", "pinky"]) this.fingers.push([1, 2, 3].map((k) => bones[`${name}_${k}`]));
     this.thumb = [1, 2, 3].map((k) => bones[`thumb_${k}`]);
     for (const b of [...this.fingers.flat(), ...this.thumb]) this.rest.set(b, b.quaternion.clone());
+    this.thumbRestP.copy(this.thumb[0].position);
     for (const ch of this.fingers) { const b0 = ch[0]; if (b0.userData.dedoPlano === undefined) b0.userData.dedoPlano = b0.scale.x; b0.scale.x = b0.userData.dedoPlano * FINGER_FLAT; } // (idempotente: aplana la malla, no los radios de `resolveGrip`)
     this.curPhal = this.fingers.map((ch, f) => [...ch.map((_, k) => Math.min(this.cur.fingers[f] * FINGER_TOTAL * FINGER_W[k], FINGER_MAX[k])), 0]);
     this.curThumbPhal = [0, 0, 0, 0];
@@ -1041,8 +1046,9 @@ export class HandV2 {
     const opp = phal ? phal[0] : (c * 1.15 + turn * 0.8) * this.side;
     this.thumb[0].quaternion.copy(this.rest.get(this.thumb[0])!); if (base) this.thumb[0].quaternion.multiply(new THREE.Quaternion(...base)); this.thumb[0].quaternion.multiply(qz(lim(opp, [-1.1, 1.1])));
     if (phal?.[3]) this.thumb[0].quaternion.multiply(qx(phal[3])); // (91e: separación de la palma, para rodear por fuera)
-    this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx(lim((phal?.[1] ?? c * 0.85) + swing * 0.45, [-0.25, 0.95])));
-    this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(lim(phal?.[2] ?? c * 0.5, [-0.2, 1.05])));
+    // (puños, con `base`: el pulgar se pliega del todo sobre los dedos; 60° y 80° como un pulgar real)
+    this.thumb[1].quaternion.copy(this.rest.get(this.thumb[1])!).multiply(qx(lim((phal?.[1] ?? c * 0.85) + swing * 0.45, [-0.25, base ? 1.05 : 0.95])));
+    this.thumb[2].quaternion.copy(this.rest.get(this.thumb[2])!).multiply(qx(lim(phal?.[2] ?? c * 0.5, [-0.2, base ? 1.4 : 1.05])));
   }
   /** Cierre suavizado hacia la pose (igual que v1). */
   setCurl(p: HandPose, k: number) {
@@ -1060,6 +1066,8 @@ export class HandV2 {
       const tgt = p.curl.thumbPhal?.[j] ?? (j === 3 ? 0 : undefined);
       if (tgt !== undefined) this.curThumbPhal[j] += (tgt - this.curThumbPhal[j]) * k;
     }
+    const sh = p.curl.thumbShift;
+    this.thumb[0].position.copy(this.thumbRestP); if (sh) this.thumb[0].position.add(this.a.set(sh[0] * this.side, sh[1], sh[2]));
     this.poseThumb(this.cur.thumb, p.thumbTurn ?? 0, p.thumbSwing ?? 0, p.curl.thumbPhal ? this.curThumbPhal : undefined, p.curl.thumbBase);
   }
   /** Sondas de las falanges media y distal de un dedo (aproximadas con las cabezas de los huesos: sin geometría). */
