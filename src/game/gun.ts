@@ -15,7 +15,7 @@ import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint"
 const FIT_ENABLED = false;
 import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
-import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, reloadUbgl, shotgunPelletDamage, ubglEmpty, ubglOf, ubglState } from "./ubgl";
+import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
@@ -133,7 +133,7 @@ export class Gun {
   /** Activo: dispara el lanzador en vez del arma. Se alterna con la acción de módulo (T) y vuelve solo al agotarse. */
   ubglOn = false;
   /** Recarga propia del lanzador (no toca la del arma). */
-  private ubglReloadT = 0; private ubglReloadDur = 1;
+  private ubglReload: UbglReloadState | null = null;
   /** Acumulador (s) de la regeneración lenta de la reserva del lanzador. */
   private ubglRegenT = 0;
   /** Pivotes del lanzador para animar su recarga (`mov_tubo`, `mov_corredera`, `mov_nucleo`). */
@@ -476,7 +476,7 @@ export class Gun {
         const st = ubglState(this.item!.spec);
         if (st && st.loaded <= 0 && st.reserve <= 0) return false;
       }
-      this.ubglOn = !this.ubglOn; this.ubglReloadT = 0;
+      this.ubglOn = !this.ubglOn; this.cancelUbglReload();
       this.deviceOn = false; this.applyDevice();
       return this.ubglOn;
     }
@@ -750,7 +750,7 @@ export class Gun {
   get spec() { return this.item?.spec ?? null; }
   get reloading() { return this.reloadT > 0; }
   /** Recargando el lanzador bajo el cañón (93). */
-  get ubglReloading() { return this.ubglReloadT > 0; }
+  get ubglReloading() { return !!this.ubglReload; }
   /** (02/12) Plano cercano de la cámara del arma: al apuntar con miras de hierro sube a 12 cm y deja de dibujarse el
    *  alza, que queda a ~9,5 cm de la cámara y tapaba el blanco (anillos y alzas gruesas: en 1 de cada 5 armas, más del 60 %
    *  del centro). El punto de mira, más lejos, sigue visible; como el desenfoque del alza en un tirador real. */
@@ -800,6 +800,8 @@ export class Gun {
 
   /** Cambia de arma: primero guarda la actual (gesto inverso a sacarla) y luego saca la nueva. */
   async equip(item: Item | null, rebuild = false) {
+    // 93: cambiar de arma cancela ya la recarga del lanzador (no debe completarse durante el gesto de guardar ni en la nueva)
+    this.ubglOn = false; this.cancelUbglReload(); this.ubglRegenT = 0;
     if (this.model && item !== this.item && !rebuild) {
       this.pending = { item, rebuild };
       if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1);
@@ -885,7 +887,7 @@ export class Gun {
     this.moving = {};
     for (const role of ["slide", "pump", "charging"] as MovingPart[]) { const part = m.parts.find((p) => p.role === role); if (part) this.moving[role] = part; }
     // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
-    this.ubglOn = false; this.ubglReloadT = 0; this.ubglRegenT = 0; this.ubglPivots = [];
+    this.ubglOn = false; this.ubglReload = null; this.ubglRegenT = 0; this.ubglPivots = [];
     for (const p of this.ubglShots) this.scene.remove(p.mesh);
     this.ubglShots = [];
     for (const n of ["mov_tubo", "mov_corredera", "mov_nucleo"]) {
@@ -1174,13 +1176,15 @@ export class Gun {
     if (!this.reloadSnd) this.sfx("reload");
   }
 
+  /** Cancela la recarga propia del lanzador sin mover munición y devuelve sus pivotes a reposo. */
+  private cancelUbglReload() { this.ubglReload = null; this.poseUbgl(0); }
+
   /** Recarga del lanzador (93): mano de apoyo al lanzador, pose simple de ida y vuelta. */
   private startUbglReload() {
-    const s = this.spec; if (!s || this.ubglReloadT > 0 || this.equipT > 0) return;
-    const u = ubglOf(s), st = ubglState(s);
-    if (!u || !st || st.loaded >= u.def.mag || st.reserve <= 0) return;
-    this.ubglReloadDur = (u.def.kind === "shotgun" ? 0.85 : 1.15) * Math.max(0.5, 1 - this.perks.reload);
-    this.ubglReloadT = this.ubglReloadDur;
+    const s = this.spec; if (!s || this.ubglReload || this.equipT > 0 || this.reloadT > 0) return;
+    const r = ubglReloadStart(s, this.perks.reload);
+    if (!r) return;
+    this.ubglReload = r;
     this.burstLeft = 0; this.sfx("reload");
   }
 
@@ -1441,11 +1445,12 @@ export class Gun {
   /** Recarga y proyectiles del lanzador (93); también devuelve el arma si el lanzador se queda seco. */
   private updateUbgl(dt: number) {
     const s = this.spec;
-    if (this.ubglReloadT > 0) {
-      this.ubglReloadT = Math.max(0, this.ubglReloadT - dt);
-      const f = 1 - this.ubglReloadT / this.ubglReloadDur;
-      this.poseUbgl(tri(f, 0, 1));
-      if (this.ubglReloadT <= 0 && s) reloadUbgl(s);
+    if (this.ubglReload) {
+      if (s) {
+        const r = tickUbglReload(s, this.ubglReload, dt);
+        this.ubglReload = r.state;
+        this.poseUbgl(r.state ? tri(r.progress, 0, 1) : 0);
+      } else { this.ubglReload = null; this.poseUbgl(0); }
     } else this.poseUbgl(0);
     // Regeneración lenta de la reserva del lanzador mientras el arma esté en la mano
     if (s && ubglOf(s)) { const r = regenUbglReserve(s, dt, this.ubglRegenT); this.ubglRegenT = r.acc; }
@@ -1514,7 +1519,7 @@ export class Gun {
     // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope)
     for (const pl of this.pulls) { pl.t -= dt; for (const d of this.hooks.dummies()) { if (!d.alive) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, 6 * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
-    const busy = this.equipT > 0 || this.reloadT > 0 || this.ubglReloadT > 0 || c.sprinting || this.pending !== null || this.overheatT > 0;
+    const busy = this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
     const canAim = !!s && !c.sprinting && this.reloadT <= 0;
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
     const adsSpeed = adsRate(adsTime(s?.type ?? "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
@@ -2930,8 +2935,8 @@ export class Gun {
       if (this.moving.pump) left = sup.clone().add(pumpOff);
     }
     // 93: recarga del lanzador bajo el cañón: la mano de apoyo baja al lanzador y vuelve (pose simple, sin recorridos)
-    if (this.ubglReloadT > 0) {
-      const f = 1 - this.ubglReloadT / this.ubglReloadDur;
+    if (this.ubglReload) {
+      const f = 1 - this.ubglReload.remaining / this.ubglReload.duration;
       const rest = fin(h.support) ? h.support.clone() : h.grip.clone();
       const at = rest.clone().add(new THREE.Vector3(0.02, -0.075, 0));
       left = sup.clone().lerp(at, tri(f, 0, 1));
