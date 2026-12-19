@@ -298,15 +298,33 @@ export class GadgetFx {
               if (L.kind === "suppress") d.slow(0.6, 0.45);
             }
           }
+          // Pivotes propios del GLB: rotores del dron (contragiro) y tambor de cañones del suppress.
+          if (L.kind === "drone") {
+            const rl = L.root.getObjectByName("mov_rotor_l"), rr = L.root.getObjectByName("mov_rotor_r");
+            if (rl) rl.rotation.y += dt * 32;
+            if (rr) rr.rotation.y -= dt * 32;
+          } else if (L.kind === "suppress") {
+            const can = L.root.getObjectByName("mov_canones");
+            if (can) can.rotation.x += dt * 6;
+          }
           break;
         }
         case "healgen": {
           // Generador de vida: cura al jugador mientras esté dentro del radio
           if (feet.distanceTo(L.pos) < g.radius && L.t < g.duration) this.hooks.heal?.(g.power * dt * 100);
           L.root.rotation.y += dt * 0.6;
+          // Núcleo emisivo: gira y late leve; el pivote es una esfera, el latido lo hace perceptible.
+          const nuc = L.root.getObjectByName("mov_nucleo");
+          if (nuc) { nuc.rotation.y += dt * 1.8; nuc.scale.setScalar(1 + 0.07 * Math.sin(L.t * 6)); }
           break;
         }
-        case "dampener": L.root.rotation.y += dt * 0.4; break;
+        case "dampener": {
+          L.root.rotation.y += dt * 0.4;
+          // Anillo giroscópico inclinado: precesa sobre su eje Y local.
+          const ring = L.root.getObjectByName("mov_anillo");
+          if (ring) ring.rotation.y += dt * 2.2;
+          break;
+        }
         case "mine": {
           const d = this.nearest(L.pos.clone().setY(1), 2.2);
           if (d && L.t > 0.6) { this.explode(L.pos.clone().setY(0.6), g.radius, g.power, GADGET_KINDS.mine.color); done = true; }
