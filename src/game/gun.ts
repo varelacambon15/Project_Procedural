@@ -46,6 +46,7 @@ import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
 
+const LAMP_CONE_OPACITY = 0.42; // haz de la linterna más visible (antes 0.14)
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", armored: !!(d.armored || d.kind.shield), target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
@@ -509,17 +510,17 @@ export class Gun {
     // Variedad por arma (semilla): color del láser y tono/apertura de la linterna
     let sd = ((this.item?.spec.seed ?? 1) * 2654435761) >>> 0; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
     const LASER = [0xff2a2a, 0x2aff4a, 0x2a8cff, 0xb44aff, 0xff9a1a, 0x1affe4], laserCol = LASER[Math.floor(rnd() * LASER.length)];
-    const LAMP = [0xfff0c8, 0xe8f2ff, 0xfff6e6, 0xd8ecff], lampCol = LAMP[Math.floor(rnd() * LAMP.length)], spread = 0.4 + rnd() * 0.35;
+    const LAMP = [0xfff0c8, 0xe8f2ff, 0xfff6e6, 0xd8ecff], lampCol = LAMP[Math.floor(rnd() * LAMP.length)], spread = 0.65 + rnd() * 0.5;
     const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 14), new THREE.MeshBasicMaterial({ color: 0x1a1a1a, toneMapped: false }));
     lens.rotation.y = Math.PI / 2; root.add(lens);
     let cone: THREE.Mesh | null = null, beam: THREE.Mesh | null = null, dot: THREE.Mesh | null = null;
     if (kind !== "laser") {
-      // Haz de la linterna: cono abierto, aditivo y muy tenue, que se desvanece hacia la punta
-      const L = 3.2, g = new THREE.ConeGeometry(spread, L, 20, 1, true); g.translate(0, -L / 2, 0); g.rotateZ(Math.PI / 2);
+      // Haz de la linterna: cono abierto, aditivo, que se desvanece hacia la punta
+      const L = 5.2, g = new THREE.ConeGeometry(spread, L, 20, 1, true); g.translate(0, -L / 2, 0); g.rotateZ(Math.PI / 2);
       const cols: number[] = []; const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) { const k = 1 - Math.min(1, pos.getX(i) / L); cols.push(k, k, k); }
       g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-      cone = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: lampCol, vertexColors: true, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      cone = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: lampCol, vertexColors: true, transparent: true, opacity: LAMP_CONE_OPACITY, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       cone.position.x = 0.002; root.add(cone);
     }
     if (kind !== "light") {
@@ -671,7 +672,8 @@ export class Gun {
       if (settings.reduceFlash) d0.cone.visible = false;
       else {
         d0.cone.visible = true;
-        (d0.cone.material as THREE.MeshBasicMaterial).opacity = 0.07 + 0.07 * (0.5 + 0.5 * Math.sin(this.strobeT * Math.PI * 6));
+        const half = LAMP_CONE_OPACITY * 0.5;
+        (d0.cone.material as THREE.MeshBasicMaterial).opacity = half + half * (0.5 + 0.5 * Math.sin(this.strobeT * Math.PI * 6));
       }
     }
     const d = this.devFx; if (!d || !d.beam || !this.deviceOn) return;
