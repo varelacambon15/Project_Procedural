@@ -70,4 +70,4 @@ ver la fila de arriba; los tests `*1612` entraron sin conflicto.
   - Los dos ajustes de test van en el commit `integra(fix)`.
 - Tras la segunda pasada y el fix: tsc 0; 9/9 ficheros y 64 tests (hud, grip_support, enemigo_proto,
   hall_props_blender, kit, compat, montaje_largas, revhsindonantes y save-migration).
-- No re-ejecutada entera tras la segunda pasada: queda pendiente la suite completa.
+- **Suite completa sobre la punta final** (182 ficheros sin `generator.test.ts`, 1.873 s): **181 OK, 1 saltado, 0 fallos.**
