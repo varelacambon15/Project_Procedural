@@ -83,3 +83,18 @@ Reconstrucción paramétrica de la base `REV-H` en `raw/kit39/REV-H/REV-H_ensamb
   - `tests/pack6.test.ts`: 12/12 OK; `tests/pistols.test.ts`: 8/8 OK; `tests/canones.test.ts`: 5/5 OK.
   - `tests/generator.test.ts`: no se completó en tiempo razonable por la carga del equipo compartido; sin fallo observado
     en la parte ejecutada.
+
+
+## Lote de avisos (19/12): combos sin donantes
+
+- Datos de la base: la entrada `x-rev-h` del manifest de juego trae las 5 piezas
+  (`receiver`, `front`, `grip`, `magazine`, `scope`) con `source: x-rev-h`, sin donantes;
+  el catálogo raw (`raw/kit39/catalogo.json`) trae la entrada `REV-H` con sus 5 piezas propias.
+- Las 3 combinaciones laterales de arriba sí usaban donante en el `front`
+  (semilla 310: `x-p6-mp412rex`; 1286: `x-p4-nagant`; 5739: `x-k-judge-44`; el resto de piezas ya era `x-rev-h`).
+  Se corrige ese dato a la base en `tools/rev-h/rev-h-variantes.ts`, que audita la base y ensambla
+  las 3 combos corregidas (todas las piezas `from: x-rev-h`):
+  - semilla 310: `receiver/front/grip/magazine = x-rev-h` → montada, largo 0,2771 m.
+  - semilla 1286: `receiver/front/grip/magazine = x-rev-h` → montada, largo 0,2437 m.
+  - semilla 5739: `receiver/front/grip/magazine = x-rev-h` → montada, largo 0,3131 m.
+- Comprobación permanente: `tests/revhsindonantes.test.ts` (datos de base/catálogo y base de las 3 combos).
