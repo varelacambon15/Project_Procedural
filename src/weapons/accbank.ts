@@ -250,11 +250,13 @@ export function accessoriesOf(w: WeaponSpec): AccItem[] {
 /** Créditos fijos por accesorio al desguazar duplicados (pocos, pero algo): 8 por pieza, sin rareza (83c). */
 export const ACC_SCRAP = 8;
 
-/** Desguaza los duplicados del banco: de cada pieza se conserva una (la más antigua) y el resto se paga a 8 créditos. */
+/** Desguaza los duplicados del banco: de cada pieza (mismo id y mismo ajuste) se conserva una (la más antigua) y el
+ *  resto se paga a 8 créditos. Dos copias con distinto ajuste son piezas distintas y no se pierden. */
 export function scrapDuplicates(bank: AccItem[]): { bank: AccItem[]; removed: number; credits: number } {
+  const key = (a: AccItem) => `${a.id}|${a.tune ?? 0}`;
   const seen = new Set<string>(); const keep: AccItem[] = []; let credits = 0, removed = 0;
   for (const a of [...bank].sort((x, y) => x.uid - y.uid)) {
-    if (seen.has(a.id)) { credits += ACC_SCRAP; removed++; } else { seen.add(a.id); keep.push(a); }
+    if (seen.has(key(a))) { credits += ACC_SCRAP; removed++; } else { seen.add(key(a)); keep.push(a); }
   }
   // (se respeta el orden original del banco)
   const kept = new Set(keep.map((a) => a.uid));
