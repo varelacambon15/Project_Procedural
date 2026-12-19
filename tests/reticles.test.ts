@@ -1,5 +1,7 @@
 // Catálogo de retículas: cada forma es un SVG válido y reticleFor() resuelve ópticas, procedimentales y el respaldo por mira.
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { RETICLES, RETICLE_IDS, reticleFor } from "../src/game/reticles";
 
 describe("catálogo de retículas", () => {
@@ -48,9 +50,12 @@ describe("reticleFor: ópticas del kit", () => {
 });
 
 describe("reticleFor: ópticas procedurales", () => {
-  it("reddot, holo y visores sin modelo", () => {
+  it("reddot, holo, ACOG y visores sin modelo", () => {
     expect(reticleFor("acc:reddot", "dot")).toBe("dot");
     expect(reticleFor("acc:holo", "holo")).toBe("ring-dot");
+    // La ACOG (y su versión compacta) llevan chevron aunque el juego las apunte con sight "holo"
+    expect(reticleFor("acc:acog", "holo")).toBe("chevron");
+    expect(reticleFor("acc:acog-c", "holo")).toBe("chevron");
     expect(reticleFor("acc:scope2", "holo")).toBe("cross");
     expect(reticleFor("acc:scope6", "scope")).toBe("cross");
   });
@@ -73,5 +78,32 @@ describe("reticleFor: respaldo por tipo de mira", () => {
     expect(reticleFor(null, "irons")).toBe("");
     expect(reticleFor(null, "iron")).toBe("");
     expect(reticleFor("k-ironsight-rear-rail-01", "irons")).toBe("");
+  });
+});
+
+describe("ópticas del kit: la retícula solo la dibuja el juego", () => {
+  const root = resolve(__dirname, "..");
+  const man = JSON.parse(readFileSync(resolve(root, "assets/weapons/manifest.json"), "utf8")) as { kit: { id: string; file: string }[] };
+  const ids = ["k-att-reddot-east", "k-att-reddot-west", "k-att-reflex-east", "k-att-reflex-west", "k-att-holographic-east", "k-att-holographic-west", "k-att-magnified-east", "k-att-magnified-west", "k-att-scope-east", "k-att-scope-west"];
+  const DECO = /^M_PCL_Flat_(Red\.Brick|Blue\.Cerulean)$/;
+
+  it("los 10 GLB no traen pieza plana de color (evita la doble retícula al apuntar)", () => {
+    for (const id of ids) {
+      const entry = man.kit.find((k) => k.id === id);
+      expect(entry, id).toBeTruthy();
+      const buf = readFileSync(resolve(root, "assets/weapons", entry!.file));
+      expect(buf.readUInt32LE(0), id).toBe(0x46546c67);
+      const gltf = JSON.parse(buf.toString("utf8", 20, 20 + buf.readUInt32LE(12)).replace(/\0+$/, ""));
+      const names: string[] = (gltf.materials ?? []).map((m: { name?: string }) => m.name ?? "");
+      expect(names.some((n) => DECO.test(n)), `${id}: material de retícula dibujada`).toBe(false);
+      const used = new Set<string>();
+      for (const n of gltf.nodes ?? []) {
+        if (n.mesh == null) continue;
+        for (const p of gltf.meshes[n.mesh].primitives ?? []) used.add(names[p.material]);
+      }
+      expect([...used].some((n) => /^Lens$/i.test(n)), `${id}: conserva la lente`).toBe(true);
+      expect(used.size, `${id}: conserva cuerpo y lente`).toBeGreaterThanOrEqual(2);
+      expect(reticleFor(id, "holo"), id).not.toBe("");
+    }
   });
 });

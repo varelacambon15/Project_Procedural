@@ -140,7 +140,7 @@ export function reticleFor(optic: string | null, sight: string): ReticleId | "" 
   if (optic) {
     if (optic.startsWith("k-att-reddot") || optic.startsWith("k-att-reflex") || optic === "acc:reddot") return "dot";
     if (optic.startsWith("k-att-holographic") || optic === "acc:holo") return "ring-dot";
-    if (optic.startsWith("k-att-magnified")) return "chevron";
+    if (optic.startsWith("k-att-magnified") || optic === "acc:acog" || optic === "acc:acog-c") return "chevron";
     if (optic.startsWith("k-att-scope")) return "mildot";
     if (optic === "acc:scope2" || optic === "acc:scope6") return "cross";
   }
