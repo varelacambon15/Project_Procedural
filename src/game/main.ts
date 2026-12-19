@@ -27,6 +27,7 @@ import { GRAPPLE, arriveRope, reelIn, releaseVelocity } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
@@ -1522,6 +1523,7 @@ async function boot() {
 
   // ---------- Oleadas de prueba y vida del jugador ----------
   const php = new PlayerHealth();
+  const hitfx = new HitFx(); // (daño recibido 15/12: cuñas, viñeta y empujón; capa #hitfx aparte de la barra)
   /** Rachas de bajas (punto 36): las cuentan todas las armas al morir un enemigo. */
   const streak = new StreakTracker();
   /** Objetivo secundario de la oleada en curso (solo Supervivencia). */
@@ -1656,9 +1658,11 @@ async function boot() {
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
+    if (dmg > 0) hitfx.hurt(dmg, php.max, from ? relativeBearing(player.pos.x, player.pos.z, player.yaw, from.x, from.z) : null); // (arco dirección + golpe + empujón)
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
       raid.campaign?.diedNow();
+      hitfx.clear(); // (la muerte ya tiene su propio duelo: nada de viñetas dobles)
       windUsed = false; streak.reset();
       waves.playerDown(); mobs.playerDown(); // (aviso «kill» por radio, 02/12)
       // Regla general (decisión del usuario, 29/11): morir cuesta créditos en TODOS los modos, ProcNet incluido
@@ -2444,8 +2448,9 @@ async function boot() {
   function healthHud() {
     // Vida del jugador: barras segmentadas abajo a la izquierda; el estado del modo va aparte, arriba
     const el = $("phealth"), show = state === "play";
-    el.hidden = !show; if (!show) return;
+    el.hidden = !show; if (!show) { hitfx.vitals(1); return; }
     const frac = Math.max(0, Math.min(1, php.value / php.max));
+    hitfx.vitals(deathFx.active ? 1 : frac); // (al morir manda deathFx: fuera viñeta)
     el.querySelector<HTMLElement>(".ptrack.hp i")!.style.width = `${frac * 100}%`;
     el.classList.toggle("low", frac <= 0.25);
     el.querySelector<HTMLElement>("#phpnum")!.textContent = `${Math.ceil(php.value)}`;
@@ -2959,6 +2964,7 @@ async function boot() {
     if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
     shakeSeen = shake;
     if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (settings.screenShake ? 1 : 0.5); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
+    { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
     // Máquina: tapa y luz al entregar
     if (machineT >= 0) {
