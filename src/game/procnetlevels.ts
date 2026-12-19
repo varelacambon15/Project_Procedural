@@ -1,9 +1,9 @@
-// Into the ProcNet — niveles HECHOS A MANO de las etapas 1 y 2 (20 niveles). Datos y lógica PUROS (sin three ni DOM).
+// Into the ProcNet — niveles HECHOS A MANO de las etapas 1–3 (30 niveles). Datos y lógica PUROS (sin three ni DOM).
 // Cada nivel describe su mapa como un grafo de salas (llegada, combate, objetivo, cofre, secreta, salida o jefe) unidas
 // por puertas, algunas cerradas con llave (la llave está en una sala) o abiertas al cumplir un objetivo. Lleva sus
 // enemigos y botín por sala, sus cofres y la cadena de objetivos en orden. `solveHandLevel` lo «juega» (llaves,
 // puertas y objetivos) para comprobar que se puede completar; `toCampaignLevel` lo convierte al `CampaignLevel` que ya
-// usa el juego (validateLevels, planLevel, desafíos, finishLevel). Las etapas 3–10 quedan en «coming soon» (campaign.ts).
+// usa el juego (validateLevels, planLevel, desafíos, finishLevel). Las etapas 4–10 quedan en «coming soon» (campaign.ts).
 import {
   STAGES, LEVELS_PER_STAGE, levelId, levelKindAt, generateLevel,
   type CampaignLevel, type LevelEvent, type LevelKind, type Objective,
@@ -240,12 +240,114 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     events: [] },
 ];
 
+// ======================= ETAPA 3 — biolab (jefe: carrion) =======================
+const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
+  { n: 1, name: { es: "Muestra cero", en: "Sample Zero" }, idea: "Entrada al laboratorio: limpiar el pasillo de muestras y mantener el terminal de análisis.",
+    mod: null,
+    rooms: [R("in", "llegada", "pillars", "box"), R("c1", "combate", "crates", "L", mix(["basic", 4], ["drone", 3], ["small", 5])),
+      R("cf", "cofre", "depot", "box", [], { loot: [{ kind: "municion" }, { kind: "botiquin" }] }),
+      R("c2", "combate", "ring", "T", mix(["small", 5], ["basic", 4], ["spider", 2])),
+      R("c3", "objetivo", "pillars", "U", mix(["basic", 5], ["turret", 2], ["drone", 2])), R("out", "salida", "crates", "box")],
+    doors: [D("in", "c1"), D("c1", "cf"), D("c1", "c2"), D("c2", "c3"), D("c3", "out", { afterObjective: 1 })],
+    chests: [{ room: "cf", rarity: "poco" }],
+    objectives: [{ type: "clear", room: "c1" }, { type: "hack", hold: 12, room: "c3" }, { type: "extract", room: "out" }],
+    events: [] },
+  { n: 2, name: { es: "Cultivo cruzado", en: "Cross Contamination" }, idea: "Cultivos infectados: la llave azul abre la sala del tirador; después vaciar el cultivo antes de salir.",
+    mod: null,
+    rooms: [R("in", "llegada", "pillars", "box"), R("c1", "combate", "crates", "L", mix(["small", 5], ["basic", 4], ["drone", 2])),
+      R("c2", "combate", "depot", "T", mix(["basic", 4], ["gunner", 1], ["spider", 2]), { key: "azul" }),
+      R("c3", "objetivo", "ring", "oct", mix(["sniper", 2], ["basic", 4], ["drone", 2])),
+      R("sec", "secreta", "pit", "box", [], { loot: [{ kind: "registro" }, { kind: "creditos", amount: 80 }] }), R("out", "salida", "crates", "box")],
+    doors: [D("in", "c1"), D("c1", "c2"), D("c1", "c3", { key: "azul" }), D("c1", "sec"), D("c3", "out", { afterObjective: 1 })],
+    chests: [{ room: "sec", rarity: "poco" }],
+    objectives: [{ type: "eliminate", target: "sniper", room: "c3" }, { type: "clear", room: "c2" }, { type: "extract", room: "out" }],
+    events: [{ kind: "secret", room: "c3" }] },
+  { n: 3, name: { es: "Invernadero", en: "Greenhouse" }, idea: "Invernadero en cruz: recoger muestras en el ala oeste y sostener dos zonas de cultivo al fondo.",
+    mod: null,
+    rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "pillars", "cross", mix(["basic", 4], ["drone", 3], ["swarmling", 4])),
+      R("c2", "combate", "ring", "L", mix(["small", 5], ["basic", 4], ["hound", 2])),
+      R("c3", "objetivo", "pit", "foso", mix(["basic", 4], ["turret", 2], ["spider", 2])),
+      R("c4", "combate", "depot", "nave", mix(["basic", 4], ["gunner", 1], ["bomber", 2])), R("out", "salida", "crates", "box")],
+    doors: [D("in", "c1"), D("c1", "c2"), D("c2", "c3"), D("c1", "c4"), D("c4", "c3"), D("c3", "out", { afterObjective: 1 })],
+    chests: [{ room: "c4", rarity: "poco" }],
+    objectives: [{ type: "collect", count: 5, room: "c1" }, { type: "zone", count: 2, hold: 10, room: "c3" }, { type: "extract", room: "out" }],
+    events: [{ kind: "ambush", room: "c2" }] },
+  { n: 4, name: { es: "Fuga de esporas", en: "Spore Leak" }, idea: "Fuga tóxica (sin regeneración): aguantar la nube en el hub y luego vaciar el ala sellada.",
+    mod: "noregen",
+    rooms: [R("in", "llegada", "pillars", "box"), R("hub", "objetivo", "ring", "ring", mix(["swarmling", 8], ["small", 6], ["basic", 4])),
+      R("b1", "combate", "crates", "L", mix(["small", 5], ["drone", 3], ["hound", 2])),
+      R("b2", "objetivo", "pit", "oct", mix(["basic", 5], ["spider", 3], ["turret", 1])),
+      R("b3", "cofre", "depot", "box", [], { loot: [{ kind: "arma", rarity: "rara" }] }), R("out", "salida", "crates", "box")],
+    doors: [D("in", "hub"), D("hub", "b1"), D("hub", "b2"), D("hub", "b3", { afterObjective: 0 }), D("b2", "out", { afterObjective: 1 })],
+    chests: [{ room: "b3", rarity: "rara" }],
+    objectives: [{ type: "survive", waves: 3, room: "hub" }, { type: "clear", room: "b2" }, { type: "extract", room: "out" }],
+    events: [{ kind: "reinforcements", room: "hub" }] },
+  { n: 5, name: { es: "Autoclave", en: "Autoclave" }, idea: "Esterilización: volar dos reactores del autoclave y vaciar la sala de control; el mercader está de paso.",
+    mod: null,
+    rooms: [R("in", "llegada", "depot", "box"), R("c1", "combate", "crates", "T", mix(["small", 5], ["drone", 3], ["roller", 2])),
+      R("c2", "combate", "pillars", "box", mix(["basic", 4], ["gunner", 2], ["spider", 2])),
+      R("c3", "objetivo", "ring", "ring", mix(["sturdy", 1], ["turret", 2], ["basic", 4])),
+      R("c4", "objetivo", "pit", "foso", mix(["basic", 5], ["hound", 3], ["gunner", 1])), R("out", "salida", "crates", "box")],
+    doors: [D("in", "c1"), D("c1", "c2"), D("c1", "c3"), D("c2", "c4"), D("c3", "c4"), D("c4", "out", { afterObjective: 1 })],
+    chests: [{ room: "c2", rarity: "poco" }],
+    objectives: [{ type: "destroy", count: 2, hp: 450, room: "c3" }, { type: "clear", room: "c4" }, { type: "extract", room: "out" }],
+    events: [{ kind: "merchant", room: "c2" }] },
+  { n: 6, name: { es: "Cadena de frío", en: "Cold Chain" }, idea: "Cadena de frío (rápido): recuperar el cultivo del fondo tras la llave gris; la cámara fría tiene botín.",
+    mod: "fast",
+    rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "pillars", "L", mix(["small", 6], ["hound", 3], ["drone", 3])),
+      R("st", "cofre", "depot", "box", [], { loot: [{ kind: "arma", rarity: "rara" }, { kind: "municion" }] }),
+      R("c2", "combate", "ring", "T", mix(["basic", 5], ["turret", 2], ["caster", 2]), { key: "gris" }),
+      R("c3", "objetivo", "pit", "foso", mix(["sturdy", 2], ["gunner", 2], ["spider", 3])), R("out", "salida", "crates", "box")],
+    doors: [D("in", "c1"), D("c1", "c2"), D("c2", "st"), D("c2", "c3", { key: "gris" }), D("c3", "out", { afterObjective: 0 })],
+    chests: [{ room: "st", rarity: "rara" }],
+    objectives: [{ type: "retrieve", room: "c3" }, { type: "extract", room: "out" }],
+    events: [] },
+  { n: 7, name: { es: "Torre de crecimiento", en: "Growth Tower" }, idea: "Torre de cultivo (resistente): la llave blanca abre el armario del piso bajo; energía en orden y rescate arriba.",
+    mod: "tough",
+    rooms: [R("in", "llegada", "crates", "box"), R("p1", "combate", "pillars", "balcony", mix(["small", 6], ["drone", 3], ["spider", 3]), { key: "blanca" }),
+      R("p2", "objetivo", "ring", "pasarela", mix(["basic", 5], ["gunner", 2], ["bomber", 2])),
+      R("p3", "objetivo", "pit", "oct", mix(["basic", 5], ["sniper", 2], ["sturdy", 1])),
+      R("cf", "cofre", "depot", "box", [], { loot: [{ kind: "modulo", rarity: "rara" }] }), R("out", "salida", "crates", "box")],
+    doors: [D("in", "p1"), D("p1", "p2"), D("p1", "cf", { key: "blanca" }), D("p2", "p3", { afterObjective: 0 }), D("p3", "out", { afterObjective: 1 })],
+    chests: [{ room: "cf", rarity: "rara" }],
+    objectives: [{ type: "power", count: 4, order: [3, 1, 4, 2], room: "p2" }, { type: "rescue", hold: 25, room: "p3" }, { type: "extract", room: "out" }],
+    events: [{ kind: "stash", room: "p1" }] },
+  { n: 8, name: { es: "Cuarentena", en: "Quarantine" }, idea: "Zona de cuarentena (enjambre): escoltar la muestra por el hub; la llave cobre abre el ala de limpieza.",
+    mod: "swarm",
+    rooms: [R("in", "llegada", "crates", "box"), R("hub", "objetivo", "ring", "cross", mix(["swarmling", 8], ["small", 6], ["basic", 4])),
+      R("a1", "combate", "crates", "box", mix(["small", 6], ["drone", 3], ["gunner", 2]), { key: "cobre" }),
+      R("a2", "objetivo", "pit", "L", mix(["basic", 5], ["hound", 3], ["turret", 2])),
+      R("a3", "combate", "depot", "T", mix(["basic", 5], ["spider", 3], ["caster", 1])), R("out", "salida", "pillars", "box")],
+    doors: [D("in", "hub"), D("hub", "a1"), D("hub", "a2", { key: "cobre" }), D("hub", "a3"), D("a2", "out", { afterObjective: 1 })],
+    chests: [{ room: "a1", rarity: "rara" }],
+    objectives: [{ type: "escort", count: 80, hp: 450, room: "hub" }, { type: "clear", room: "a2" }, { type: "extract", room: "out" }],
+    events: [{ kind: "ambush", room: "hub" }] },
+  { n: 9, name: { es: "Pabellón de pruebas", en: "Trial Wing" }, idea: "Pabellón de pruebas (letal): perseguir al sujeto de prueba y tres disparos de precisión; la llave violeta abre la sala secreta.",
+    mod: "lethal",
+    rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "pillars", "nave", mix(["gunner", 2], ["small", 6], ["drone", 3])),
+      R("c2", "combate", "crates", "L", mix(["basic", 5], ["hound", 4], ["caster", 1]), { key: "violeta" }),
+      R("c3", "objetivo", "ring", "U", mix(["sniper", 2], ["basic", 5], ["turret", 2])),
+      R("sec", "secreta", "depot", "box", [], { loot: [{ kind: "registro" }, { kind: "arma", rarity: "rara" }] }), R("out", "salida", "crates", "box")],
+    doors: [D("in", "c1"), D("c1", "c2"), D("c2", "c3"), D("c2", "sec", { key: "violeta" }), D("c3", "out", { afterObjective: 1 })],
+    chests: [{ room: "sec", rarity: "rara" }],
+    objectives: [{ type: "chase", hold: 40, room: "c1" }, { type: "precision", count: 3, hold: 6, room: "c3" }, { type: "extract", room: "out" }],
+    events: [{ kind: "blackout", room: "c2" }] },
+  { n: 10, name: { es: "La masa", en: "The Mass" }, idea: "Jefe: volar tres nódulos de la masa y enfrentarse al carrion en su cámara.",
+    mod: null,
+    rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "pillars", "L", mix(["basic", 5], ["spider", 3], ["bomber", 2])),
+      R("c2", "objetivo", "crates", "T", mix(["sturdy", 2], ["repairer", 2], ["gunner", 2])), R("boss", "jefe", "pit", "ring", ["carrion"])],
+    doors: [D("in", "c1"), D("c1", "c2"), D("c2", "boss", { afterObjective: 0 })],
+    chests: [{ room: "c1", rarity: "rara" }],
+    objectives: [{ type: "destroy", count: 3, hp: 900, room: "c2" }, { type: "boss", boss: "carrion", room: "boss" }],
+    events: [] },
+];
+
 const build = (e: number, list: typeof E1): HandLevel[] => list.map((l) => ({
   ...l, id: levelId(e, l.n), e, kind: levelKindAt(e, l.n), difficulty: STAGES[e - 1].difficulty,
 }));
 
-/** Los 20 niveles a mano (etapas 1 y 2), en orden. */
-export const HAND_LEVELS: readonly HandLevel[] = [...build(1, E1), ...build(2, E2)];
+/** Los 30 niveles a mano (etapas 1–3), en orden. */
+export const HAND_LEVELS: readonly HandLevel[] = [...build(1, E1), ...build(2, E2), ...build(3, E3)];
 /** Nivel a mano de (etapa, nivel), o null si esa posición se sigue generando por semilla. */
 export const handLevel = (e: number, n: number): HandLevel | null => HAND_LEVELS.find((l) => l.e === e && l.n === n) ?? null;
 
@@ -277,7 +379,7 @@ export function toCampaignLevel(h: HandLevel): CampaignLevel {
 }
 
 /**
- * Nivel de campaña para jugar: el hecho a mano si existe (etapas 1–2), si no el generado por semilla. Punto único
+ * Nivel de campaña para jugar: el hecho a mano si existe (etapas 1–3), si no el generado por semilla. Punto único
  * para quien monta la partida.
  */
 export const campaignLevel = (e: number, n: number, seed: number): CampaignLevel => {

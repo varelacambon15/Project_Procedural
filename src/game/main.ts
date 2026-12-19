@@ -2063,7 +2063,7 @@ async function boot() {
     const at = levelPos(id);
     return withLoading(t("load.dest.campaign", { e: at?.e ?? 0, n: at?.n ?? 0 }), () => {
       if (!at || !isUnlocked(camp, id)) return false;
-      const L = campaignLevel(at.e, at.n, seed); /* (etapas 1-2: niveles a mano, procnetlevels.ts) */ // (los objetivos, las salas y el modificador se sortean en cada intento)
+      const L = campaignLevel(at.e, at.n, seed); /* (etapas 1-3: niveles a mano, procnetlevels.ts) */ // (los objetivos, las salas y el modificador se sortean en cada intento)
       session.event("inicio", { modo: "campana", nivel: id });
       beginRun("campaign"); if (run) run.level = id;
       const cr = new CampaignRun(L, planLevel(L, seed));

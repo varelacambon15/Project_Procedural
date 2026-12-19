@@ -134,10 +134,10 @@ export const STAGES: readonly CampaignStage[] = data.stages as CampaignStage[];
 export const STAGE_COUNT = STAGES.length;
 export const LEVELS_PER_STAGE = 10;
 /**
- * Etapas abiertas (18/12: la 1 y la 2, con niveles hechos a mano en procnetlevels.ts). Las demás salen como «coming
+ * Etapas abiertas (19/12: la 1, la 2 y la 3, con niveles hechos a mano en procnetlevels.ts). Las demás salen como «coming
  * soon»: bloqueadas aunque se venza al jefe anterior. Punto único: el selector solo tiene que leer `stageComingSoon`.
  */
-export const OPEN_STAGES = 2;
+export const OPEN_STAGES = 3;
 export const stageComingSoon = (e: number) => e > OPEN_STAGES;
 
 // ---------- Tipos de nivel: reparto fijo por etapa (sin semilla, para poder avisarlo en el selector) ----------
