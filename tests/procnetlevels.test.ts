@@ -4,7 +4,7 @@ import { LEVELS_PER_STAGE, STAGES, OPEN_STAGES, finishLevel, isUnlocked, levelId
 import { HAND_LEVELS, campaignLevel, combatRooms, handLevel, layoutSignature, solveHandLevel, toCampaignLevel, type HandLevel } from "../src/game/procnetlevels";
 
 // Enemigos que existen en KINDS (dummies.ts; se copia la lista para no cargar three en la prueba).
-const KIND_IDS = new Set("small,basic,large,sturdy,elite,boss,caster,warden,drone,spider,roller,turret,hound,repairer,sentinel,gunroller,bomber,swarmling,pylon,mech,core,carrion,butcher,overcharge,polymorph,nodule,condenser,mirror,coremod,guardian,gunner,sniper,medic,commander,glitch".split(","));
+const KIND_IDS = new Set("small,basic,large,sturdy,elite,boss,caster,warden,drone,spider,roller,turret,hound,repairer,sentinel,gunroller,bomber,swarmling,pylon,mech,core,carrion,butcher,overcharge,polymorph,nodule,condenser,mirror,coremod,guardian,gunner,sniper,medic,commander,glitch,cyberrifle,cyberpistol,cybershotgun".split(","));
 const win = { completed: true, seconds: 100, damageTaken: 0, chest: true };
 
 describe("ProcNet a mano: etapas 1–3", () => {
@@ -65,7 +65,7 @@ describe("ProcNet a mano: etapas 1–3", () => {
   });
   it("progresión: la amenaza por sala de combate crece de etapa a etapa y de la primera mitad a la segunda", () => {
     // Amenaza ponderada (un élite no es un pequeño): contar enemigos a secas castiga el duelo de un solo élite.
-    const W: Record<string, number> = { small: 0.5, swarmling: 0.5, drone: 0.8, hound: 1.2, spider: 1.2, turret: 1.5, glitch: 1.5, bomber: 1.5, medic: 1.5, repairer: 1.5, gunner: 2, sniper: 2, caster: 2, sturdy: 3, commander: 4, elite: 6 };
+    const W: Record<string, number> = { small: 0.5, swarmling: 0.5, drone: 0.8, hound: 1.2, spider: 1.2, turret: 1.5, glitch: 1.5, bomber: 1.5, medic: 1.5, repairer: 1.5, gunner: 2, cyberrifle: 2, cyberpistol: 1.5, cybershotgun: 2.5, sniper: 2, caster: 2, sturdy: 3, commander: 4, elite: 6 };
     const perRoom = (ls: readonly HandLevel[]) => { const rs = ls.flatMap((l) => combatRooms(l).map((id) => l.rooms.find((r) => r.id === id)!)).filter((r) => r.role !== "jefe"); return rs.reduce((a, r) => a + r.enemies.reduce((t, k) => t + (W[k] ?? 1), 0), 0) / rs.length; };
     const e1 = HAND_LEVELS.filter((l) => l.e === 1), e2 = HAND_LEVELS.filter((l) => l.e === 2), e3 = HAND_LEVELS.filter((l) => l.e === 3);
     expect(perRoom(e2)).toBeGreaterThan(perRoom(e1));

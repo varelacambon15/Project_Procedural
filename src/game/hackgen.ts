@@ -35,7 +35,7 @@ export function hackEnemies(node: HackNode): string[] {
   if (node.kind === "loot") return [];
   if (node.kind === "guardian") return ["warden", ...Array.from({ length: 2 + Math.floor(d / 4) }, () => (r() < 0.5 ? "elite" : "guardian"))];
   if (node.kind === "elite") return ["elite", ...(d > 5 ? ["elite"] : []), ...Array.from({ length: 2 + Math.floor(d / 3) }, () => (r() < 0.5 ? "gunner" : "sturdy"))];
-  const n = 4 + Math.floor(d * 1.2) + Math.floor(r() * 3), kinds = ["small", "basic", "basic", "drone", "spider", "roller", "gunner", "sniper", "caster", "sturdy", "glitch", "guardian"];
+  const n = 4 + Math.floor(d * 1.2) + Math.floor(r() * 3), kinds = ["small", "basic", "basic", "drone", "spider", "roller", "gunner", "cyberrifle", "sniper", "caster", "sturdy", "glitch", "guardian", "cyberpistol", "cybershotgun"];
   return Array.from({ length: n }, () => kinds[Math.floor(r() * Math.min(kinds.length, 6 + d))]);
 }
 

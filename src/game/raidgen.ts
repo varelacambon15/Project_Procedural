@@ -85,7 +85,7 @@ export function roomEnemies(r: () => number, step: number, total: number, diffic
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
     const x = r(), late = step / Math.max(1, total);
-    out.push(x < 0.2 ? "small" : x < 0.38 ? "basic" : x < 0.48 ? "drone" : x < 0.56 ? "spider" : x < 0.63 ? "roller" : x < 0.68 ? "turret" : x < 0.73 ? "gunner" : x < 0.76 ? "sniper" : x < 0.79 ? "medic" : x < 0.82 ? "glitch" : x < 0.84 ? "caster" : x < 0.89 ? "sturdy" : x < 0.93 ? "guardian" : x < 0.96 + late * 0.02 ? "large" : "elite");
+    out.push(x < 0.18 ? "small" : x < 0.34 ? "basic" : x < 0.43 ? "drone" : x < 0.51 ? "spider" : x < 0.58 ? "roller" : x < 0.63 ? "turret" : x < 0.68 ? "gunner" : x < 0.7 ? "cyberrifle" : x < 0.72 ? "cyberpistol" : x < 0.73 ? "cybershotgun" : x < 0.76 ? "sniper" : x < 0.79 ? "medic" : x < 0.82 ? "glitch" : x < 0.84 ? "caster" : x < 0.89 ? "sturdy" : x < 0.93 ? "guardian" : x < 0.96 + late * 0.02 ? "large" : "elite");
   }
   return out;
 }

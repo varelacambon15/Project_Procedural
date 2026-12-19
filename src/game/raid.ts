@@ -92,7 +92,7 @@ const PALETTES = [
   { floor: "#45383a", wall: "#57474a", trim: 0xff3a3a, accent: 0xffa040 },  // alerta roja
 ];
 /** Enemigos que se apuestan en alto cuando la sala tiene balcones o azoteas. */
-const PERCHERS: readonly string[] = ["sniper", "gunner", "turret", "caster", "basic", "commander"];
+const PERCHERS: readonly string[] = ["sniper", "gunner", "cyberrifle", "turret", "caster", "basic", "commander"];
 /** Objetivos nuevos (encargo «objetivos variados»): sellan la sala como hack/destroy. */
 const NEW_OBJECTIVES: readonly Objective["type"][] = ["escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 /** Lo que no se tapa con atrezo ni columnas: pasarelas, escaleras, recortes, balcones, edificios, impulsores y fosos. */
