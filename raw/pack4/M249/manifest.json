@@ -13,7 +13,7 @@
  "normales": "aristas vivas por encima de 32°",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 1921,
+   "triangulos": 1954,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.03,
@@ -21,7 +21,7 @@
     -0.0067
    ],
    "bbox_local_min": [
-    0.0,
+    0,
     -0.0706,
     -0.0521
    ],
@@ -38,12 +38,12 @@
    ]
   },
   "cuerpo": {
-   "triangulos": 3062,
+   "triangulos": 3314,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
-    0.0,
-    0.0,
-    0.0
+    0,
+    0,
+    0
    ],
    "bbox_local_min": [
     -0.2657,
@@ -77,7 +77,7 @@
    ],
    "bbox_local_max": [
     0.0885,
-    0.0,
+    0,
     0.0289
    ],
    "material": "mat_empunadura",
@@ -88,7 +88,7 @@
    ]
   },
   "culata": {
-   "triangulos": 235,
+   "triangulos": 200,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.2636,
@@ -101,7 +101,7 @@
     -0.0357
    ],
    "bbox_local_max": [
-    0.0,
+    0,
     0.042,
     0.0357
    ],
@@ -127,7 +127,7 @@
    ],
    "bbox_local_max": [
     0.0459,
-    0.0,
+    0,
     0.1142
    ],
    "material": "mat_cargador",
@@ -185,7 +185,7 @@
    -0.0261
   ]
  },
- "triangulos_total": 5683,
+ "triangulos_total": 5933,
  "piezas_ausentes": [
   "mira"
  ],
