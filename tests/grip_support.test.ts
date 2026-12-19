@@ -66,7 +66,9 @@ describe("mano de apoyo en armas largas", () => {
         expect(p, `${type} ${w.name}: sin ancla de apoyo`).toBeTruthy();
         expect([p!.x, p!.y, p!.z].every(Number.isFinite), `${type} ${w.name}: ancla no finita`).toBe(true);
         // (1) Pegada a la pieza que le toca (caja de la pieza: guardamanos, cajon o empunadura envuelta).
-        if (sup === "vgrip") {
+        // Integración 19-12: si el ensamblador decide envolver el gatillo (`wrap`), el ancla es la de wrap (arriba se
+        // elige igual, con prioridad sobre el perfil vgrip) y se comprueba con la regla de wrap, no con la de vgrip.
+        if (sup === "vgrip" && piece !== "wrap") {
           // Empunadura vertical: sobre el dispositivo o, si estaba fuera de alcance, en el guardamanos.
           const devB = union(["device"]);
           const d = Math.min(devB ? distBox(p!, devB) : Infinity, frontB ? distBox(p!, frontB) : Infinity, recvB ? distBox(p!, recvB) : Infinity);

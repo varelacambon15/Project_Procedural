@@ -61,7 +61,8 @@ describe("HUD de combate", () => {
     expect(css).toMatch(/#ammo\.low \{ color: var\(--hud-crit\);/); /* munición baja: ámbar el contador entero a la vez */
     expect(css).not.toMatch(/#ammo[^{]*\{[^}]*animation/); /* sin parpadeo */
     expect(css).toMatch(/#ammo small \{[^}]*color: var\(--dim\)/); /* la reserva conserva su color diferenciado */
-    expect(main).toMatch(/lowAmmo[^;]*cargador \* 0\.25/); /* umbral intacto: decide el estado, no la posición */
+    // Integración 19-12: el HUD usa la capacidad real del cargador (`gun.magCap` = `stats.cargador` con los modificadores de cargador); el umbral sigue en el 25 %.
+    expect(main).toMatch(/lowAmmo[^;]*(cargador|magCap) \* 0\.25/); /* umbral intacto: decide el estado, no la posición */
     expect(main).toMatch(/classList\.toggle\("low", lowAmmo\)/); /* estado low conservado */
     expect(css).toMatch(/#phealth #phpnum \{[^}]*color-mix[^}]*text-shadow[^}]*\}/); /* cifra de vida: clareada + halo (sin cambios) */
     expect(css).not.toMatch(/#phealth #phpnum \{[^}]*background/); /* sin fondo opaco */
