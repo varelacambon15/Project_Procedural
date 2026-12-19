@@ -69,6 +69,7 @@ import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "
 import { Raid, RAID_ORIGIN } from "./raid";
 import { radarBlips, wrapPi, type RadarContact } from "./radarblips";
 import { objMarkAt } from "./objmark";
+import { hubArrival, hubLootSpot, hubSpot, type HubArrival } from "./hubflow";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
@@ -1955,22 +1956,25 @@ async function boot() {
     sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
+  /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
+  let hubBack: HubArrival = "modes";
   function returnHub(won: boolean) {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
+    hubBack = hubArrival(run?.mode);
     raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
-    const pc = world.interactables.find((i) => i.id === "raid")!.position;
-    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
-    loot.forEach((p, i) => { p.root.position.set(pc.x - 4.5, 1.1, pc.z - 2 + i * 0.9); p.vel.set(0, 0, 0); p.resting = false; });
+    const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.vel.set(0, 0, 0); p.resting = false; });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
-  /** Al hall, junto al ordenador de modos (sin tocar la incursión). */
-  function toHall() {
-    const pc = world.interactables.find((i) => i.id === "raid")!.position;
-    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
+  /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
+  function toHall(kind: HubArrival = "modes") {
+    const at = hubSpot(kind, world.interactables.find((i) => i.id === "raid")!.position);
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
   }
   // ---------- Supervivencia: oleadas sin fin en la arena cerrada (se entra desde el ordenador de modos) ----------
   function rouletteRarity(): RarityId { let r = Math.random() * 100; for (const [id, w] of ROULETTE_RARITY) { if ((r -= w) < 0) return id; } return "comun"; }
