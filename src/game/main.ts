@@ -104,6 +104,7 @@ import { preloadEnemyModels } from "./enemymodels";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
+import { grenadeIcon } from "./grenadeicons";
 import { mountHallKit } from "./hallkit";
 import { applyPbrSurfaces, estimatePbrVramMb, matsOld } from "./pbrmaterials";
 import { gore } from "./gore";
@@ -488,7 +489,7 @@ async function boot() {
     // (02/12: Raycaster no hereda la visibilidad del padre; los blancos ocultos quedan fuera también de los impactos)
     dummies: () => dummies.filter((d) => d.group.visible),
     lunge: (dir, dist) => player.lunge(dir, dist),
-    shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano)
+    shotDmg: () => afx.shotDmg(), inCombat: () => performance.now() / 1000 - lastFightT < 1.5, onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano; lanzador: regenera fuera de combate)
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
       if (!d.respawn) dmg *= impulse.damageMult;
@@ -732,7 +733,7 @@ async function boot() {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
     el.style.color = GRENADE_RARITY[g.rarity].color;
     el.title = t(`gr.${g.kind}`);
-    el.innerHTML = `${eqIcon(grenadeGlyph(g.kind))}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = `${grenadeIcon(g.kind)}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces).
