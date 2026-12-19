@@ -1,0 +1,36 @@
+{
+ "nombre": "mauler-b",
+ "etiqueta": "MAULER-B",
+ "tipo_juego": "bullpup",
+ "chasis": "bullpup",
+ "accion": "automatica",
+ "era_sugerida": "moderna",
+ "largo_m": 0.5601,
+ "piezas": {
+  "cargador": {
+   "seccion_union_m": {
+    "alto": 0.0858,
+    "ancho": 0.05
+   }
+  },
+  "culata": {
+   "seccion_union_m": {
+    "alto": 0.0938,
+    "ancho": 0.032
+   }
+  },
+  "empunadura": {
+   "seccion_union_m": {
+    "alto": 0.1021,
+    "ancho": 0.0316
+   }
+  },
+  "guardamanos_canon": {
+   "seccion_union_m": {
+    "alto": 0.043,
+    "ancho": 0.035
+   }
+  },
+  "cuerpo": {}
+ }
+}
