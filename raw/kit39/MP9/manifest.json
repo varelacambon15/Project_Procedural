@@ -14,7 +14,7 @@
  "bisel": "el del modelo original",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 1017,
+   "triangulos": 531,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.0624,
@@ -22,7 +22,7 @@
     -0.0009
    ],
    "bbox_local_min": [
-    0.0,
+    0,
     -0.0255,
     -0.016
    ],
@@ -43,12 +43,12 @@
    }
   },
   "cuerpo": {
-   "triangulos": 3229,
+   "triangulos": 700,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
-    0.0,
-    0.0,
-    0.0
+    0,
+    0,
+    0
    ],
    "bbox_local_min": [
     -0.0984,
@@ -58,7 +58,7 @@
    "bbox_local_max": [
     0.0624,
     0.1873,
-    0.0155
+    0.0151
    ],
    "material": "mat_cuerpo",
    "color": [
@@ -68,7 +68,7 @@
    ]
   },
   "empunadura": {
-   "triangulos": 435,
+   "triangulos": 239,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
     -0.009,
@@ -78,11 +78,11 @@
    "bbox_local_min": [
     -0.0333,
     -0.0623,
-    -0.0099
+    -0.0089
    ],
    "bbox_local_max": [
     0.0402,
-    0.0,
+    0,
     0.0093
    ],
    "material": "mat_empunadura",
@@ -111,7 +111,7 @@
    ],
    "bbox_local_max": [
     0.0161,
-    0.0,
+    0,
     0.0073
    ],
    "material": "mat_cargador",
@@ -126,7 +126,7 @@
    }
   },
   "mira": {
-   "triangulos": 305,
+   "triangulos": 119,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
     -0.0167,
@@ -156,14 +156,14 @@
    "tipo_mira": "punto_rojo",
    "aumento": 1,
    "centro_lente_local": [
-    0.0,
+    0,
     0.0221,
-    0.0
+    0
    ],
    "apertura_m": 0.014
   },
   "culata": {
-   "triangulos": 540,
+   "triangulos": 150,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.0885,
@@ -176,7 +176,7 @@
     -0.0165
    ],
    "bbox_local_max": [
-    0.0,
+    0,
     0.0127,
     0.0127
    ],
@@ -192,7 +192,7 @@
    }
   },
   "agarre": {
-   "triangulos": 160,
+   "triangulos": 106,
    "origen_local": "raíl_inferior",
    "posicion_en_arma": [
     0.0833,
@@ -206,7 +206,7 @@
    ],
    "bbox_local_max": [
     0.0115,
-    0.0,
+    0,
     0.0104
    ],
    "material": "mat_agarre",
@@ -268,7 +268,7 @@
    -0.0003
   ]
  },
- "triangulos_total": 5850,
+ "triangulos_total": 2009,
  "mira_integrada": null,
  "boca_diametro_m": 0.012,
  "era_sugerida": "moderna",
