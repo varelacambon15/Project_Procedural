@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
 import type { GadgetKind, GadgetSpec } from "./gadgets";
-import { GADGET_KINDS, GRAVITY_WELL } from "./gadgets";
+import { GADGET_KINDS, GRAVITY_WELL, TURRET_INTERVAL } from "./gadgets";
 import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./gadgetmodel";
 import { BEAM_RADIUS } from "./combatfx";
 
@@ -341,7 +341,7 @@ export class GadgetFx {
             if (head) head.rotation.y = (head.name === "mov_torreta" ? aim : Math.atan2(d.center.x - from.x, d.center.z - from.z)) - L.root.rotation.y;
             else L.root.rotation.y = aim;
             if (L.cd <= 0) {
-              L.cd = 0.22; this.beam(from, d.center, GADGET_KINDS[L.kind].color);
+              L.cd = TURRET_INTERVAL; this.beam(from, d.center, GADGET_KINDS[L.kind].color);
               this.hooks.onHit(d, d.center, g.power, null); this.hooks.sound("shot");
               // Torreta de supresión: además frena al objetivo un instante
               if (L.kind === "suppress") d.slow(0.6, 0.45);

@@ -40,7 +40,7 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   dampener: { power: 0.5, duration: 6, radius: 2.5, charges: 1, recharge: 20, color: 0x88b8ff }, // amortiguador: reduce el daño recibido un rato
   hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
   barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
-  suppress: { power: 18, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: dispara y frena al objetivo
+  suppress: { power: 10, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
 // y su duración al lanzarlos desde GADGET_KIND_LIST no intervienen: el equipamiento generable son los otros 15.
@@ -68,12 +68,22 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
   const d = GADGET_KINDS[k], q = GADGET_RARITY[ra], v = () => 0.94 + r() * 0.12;
   return {
     uid: uid++, kind: k, rarity: ra, seed,
-    power: k === "dome" || k === "slowfield" || k === "gravity" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" ? d.power : Math.round(d.power * q.mult * v()),
+    // (suppress conserva el daño de apoyo fijo en todas las rarezas: la rareza le mejora duración, radio, cargas y recarga)
+    power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" ? d.power : Math.round(d.power * q.mult * v()),
     duration: +(d.duration * q.dur * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
     charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
 export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
+
+/**
+ * Equipamiento de una partida guardada con los datos vigentes. La torreta de supresión pasó el 19/12 a un daño de
+ * apoyo fijo (10 por disparo; antes 18 o más según rareza): las partidas guardadas antes conservaban ese daño y al
+ * cargar pasan al valor actual. El resto de equipos no se toca.
+ */
+export function refreshGadget(g: GadgetSpec): GadgetSpec {
+  return g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
+}
 
 /** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
 export function gadgetSpecForGrenade(g: GrenadeSpec): GadgetSpec {

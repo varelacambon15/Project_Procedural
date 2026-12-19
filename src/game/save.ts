@@ -11,7 +11,7 @@ import type { RarityId, WeaponSpec } from "../weapons/types";
 import type { Purchase, ShopState } from "./shop";
 import type { SaveStorage } from "./storage";
 import { GRENADE_CARRY_MAX, GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
-import type { GadgetSpec } from "./gadgets";
+import { refreshGadget, type GadgetSpec } from "./gadgets";
 import { sanitizePlaced, type PlacedFurniture } from "./furnplace";
 import { ensureUbglState, ubglOf } from "./ubgl";
 import { MAX_SUPER_TOKENS, tokensAtLevel } from "./progress";
@@ -195,7 +195,7 @@ export function parseSave(text: string | null): LoadResult {
     settings: isObj(raw.settings) ? raw.settings : {}, lang: typeof raw.lang === "string" ? raw.lang : "en", pixelLevel: num(raw.pixelLevel, 64),
     grenades: Array.isArray(raw.grenades) ? (raw.grenades as SaveData["grenades"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, GRENADE_CARRY_MAX) : undefined,
     grenadeActive: typeof raw.grenadeActive === "number" ? raw.grenadeActive : -1,
-    gadgets: Array.isArray(raw.gadgets) ? (raw.gadgets as SaveData["gadgets"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, 8) : undefined,
+    gadgets: Array.isArray(raw.gadgets) ? (raw.gadgets as SaveData["gadgets"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").map(refreshGadget).slice(0, 8) : undefined, // (torreta de supresión guardada: daño de apoyo vigente)
     gadgetActive: typeof raw.gadgetActive === "number" ? raw.gadgetActive : -1,
     furniture: Array.isArray(raw.furniture) ? (raw.furniture as unknown[]).filter((x): x is string => typeof x === "string") : undefined,
     placed: Array.isArray(raw.placed) ? sanitizePlaced(raw.placed) : undefined,

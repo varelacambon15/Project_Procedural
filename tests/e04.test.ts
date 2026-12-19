@@ -1,14 +1,17 @@
 // Encargo E04: pozo de gravedad sin daño, charco de fuego de la incendiaria, cable grueso del arpón y daño de apoyo
 // de la torreta de supresión. Lógica pura de gadgets/granadas y, para lo visual, las clases de efectos sobre una
 // escena vacía (sin render), como gadgetmodel.test.ts y sonidos_conexion.test.ts.
+import "./fakedom";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { GADGET_KINDS, GADGET_RARITIES, GRAVITY_WELL, gadgetEffect, makeGadget, turretKillTime, type GadgetSpec } from "../src/game/gadgets";
+import { GADGET_KINDS, GADGET_RARITIES, GRAVITY_WELL, gadgetEffect, makeGadget, refreshGadget, turretKillTime, type GadgetSpec } from "../src/game/gadgets";
 import { GadgetFx, HARPOON_FX, ARC_RADIUS, arcPoints, type GadgetHooks } from "../src/game/gadgetfx";
 import { BEAM_RADIUS } from "../src/game/combatfx";
 import { fireZone, makeGrenade } from "../src/game/grenades";
-import type { Dummy } from "../src/game/dummies";
-import "./fakedom";
+import { KINDS, type Dummy } from "../src/game/dummies";
+import { PELLETS, WeaponGenerator } from "../src/weapons/generator";
+import type { Manifest } from "../src/weapons/types";
 
 // GranadaFx arranca con la carga de sus sonidos y su modelo: aquí solo importan el charco y las llamadas de daño
 // (mismo patrón de mocks que sonidos_conexion.test.ts, sin leer el manifiesto de sonidos).
@@ -27,6 +30,7 @@ vi.mock("../src/game/grenademodel", () => ({
   loadTimeGrenadeModel: vi.fn(async () => null),
 }));
 import { GrenadeFx } from "../src/game/grenadefx";
+import { SAVE_VERSION, parseSave } from "../src/game/save";
 
 /** Enemigo falso: solo lo que gadgetfx toca (posición, centro, escala y las llamadas que recibe). */
 function foe(x: number, z: number, y = 0) {
@@ -164,5 +168,51 @@ describe("E04 · arpón eléctrico: cable grueso, destello y arco en el impacto"
     expect(tagged(rig.scene, "arc")).toHaveLength(0);
     expect(rig.scene.children.some((o) => o.userData.r)).toBe(false);
     expect(rig.onHit).not.toHaveBeenCalled();
+  });
+});
+
+describe("E04 · torreta de supresión: daño de apoyo", () => {
+  const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
+  /** Segundos que tarda un arma en dejar fuera a un blanco de `hp` PV (sin recarga ni críticos): disparos menos uno, a su cadencia. */
+  const ttk = (w: ReturnType<WeaponGenerator["generate"]>, hp: number) => (Math.ceil(hp / (w.stats.dano * (PELLETS[w.type] ?? 1))) - 1) * 60 / w.stats.cadencia;
+
+  it("hace 10 por disparo en cualquier rareza y matar al enemigo estándar le cuesta ≥3× más que a un arma común de su nivel", () => {
+    const hp = KINDS.basic.health, turret = turretKillTime(hp, GADGET_KINDS.suppress.power);
+    expect(GADGET_KINDS.suppress.power).toBe(10);
+    for (const r of GADGET_RARITIES) expect(makeGadget(5, "suppress", r).power).toBe(10);
+    expect(turret).toBeCloseTo(6.38, 2); // 30 disparos
+    expect(turretKillTime(hp, 18)).toBeCloseTo(3.52, 2); // (antes: 18 por disparo)
+    // Peor caso medido el 19/12 sobre 2.600 armas comunes de niveles 9–11: 1,87 s (revólver)
+    expect(turret).toBeGreaterThanOrEqual(3 * 1.87);
+    // Y contra armas comunes generadas ahora (muestra pequeña: el generador es lento)
+    let worst = 0, n = 0;
+    for (let s = 1; s <= 150; s++) {
+      const w = gen.generate(s, undefined, "comun");
+      if (w.rarity.id !== "comun" || Math.abs(w.level - KINDS.basic.level) > 1) continue;
+      n++; worst = Math.max(worst, ttk(w, hp));
+    }
+    expect(n).toBeGreaterThan(8);
+    expect(turret).toBeGreaterThanOrEqual(3 * worst);
+  });
+
+  it("en juego: cada disparo quita 10, frena al objetivo y ya no deja fuera al enemigo estándar en el tiempo que tardaba", () => {
+    const target = foe(0, -5);
+    const rig = gadgetRig([target.as]);
+    expect(rig.fx.use(makeGadget(3, "suppress", "legendaria"))).toBe(true);
+    for (let i = 0; i < 216; i++) rig.fx.update(1 / 60); // 3,6 s (con el daño antiguo caía en 2,2–3,7 s)
+    const hits = rig.onHit.mock.calls.filter((c) => c[0] === target.as);
+    expect(hits.length).toBeGreaterThan(0);
+    for (const c of hits) expect(c[2]).toBe(10);
+    expect(hits.length * 10).toBeLessThan(KINDS.basic.health);
+    expect(target.d.slow).toHaveBeenCalledWith(0.6, 0.45);
+  });
+
+  it("al cargar una partida guardada antes del cambio, la torreta de supresión pasa al daño actual y el resto del equipo no cambia", () => {
+    const old = { ...makeGadget(1, "suppress", "legendaria"), power: 31 }, turret = makeGadget(2, "turret", "legendaria");
+    expect(refreshGadget(old)).toEqual({ ...old, power: 10 });
+    expect(refreshGadget(turret)).toBe(turret); // (el mismo objeto: no se toca)
+    const r = parseSave(JSON.stringify({ version: SAVE_VERSION, savedAt: "", name: "", playSeconds: 0, credits: 0, weapons: [], active: 0, bank: [], shop: { spent: 0, history: [] }, settings: {}, lang: "es", pixelLevel: 64, gadgets: [old, turret] }));
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.data.gadgets?.map((g) => g.power)).toEqual([10, turret.power]);
   });
 });
