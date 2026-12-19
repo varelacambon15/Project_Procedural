@@ -126429,10 +126429,10 @@
     "muzzle": {
      "pos": [
       0.3915,
-      0.0655,
-      -0.0064
+      0.0675,
+      -0.0062
      ],
-     "diameter": 0.0118,
+     "diameter": 0.0146,
      "type": "barrel_thread"
     },
     "magazine": {
