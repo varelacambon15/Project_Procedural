@@ -410,7 +410,7 @@
       "rest": [0, 0, 0]
     },
     "sniper": {
-      "frame": {"bulk": 0.24, "depthMax": 0.51, "grip": [0.655, 0.89], "muzzle": [0.52, 0.565], "depth": 0.36},
+      "frame": {"bulk": 0.24, "depthMax": 0.51, "grip": [0.74, 0.95], "muzzle": [0.58, 0.52], "depth": 0.36, "roll": 0.15},
       "hip": [0.15, -0.13, 0.08], "hipYaw": 0.185, "hipPitch": 0.045,
       "hipScale": 0.82, "adsHip": [0.14, -0.14],
       "kick": {
