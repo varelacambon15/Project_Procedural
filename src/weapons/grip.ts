@@ -30,10 +30,10 @@ export function supportParameter(type: WeaponType | string | undefined, support:
   switch (type) {
     case "smg": return 0.1;
     case "bullpup": return 0.8;
-    case "sniper": return 0.7;
-    case "lmg": return 0.5;
-    case "shotgun": return 0.6; // las de bombeo usan el centro real de su corredera (`pump`)
-    case "rifle": return 0.62;
+    case "sniper": return 0.5;
+    case "lmg": return 0.38;
+    case "shotgun": return 0.45; // las de bombeo usan el centro real de su corredera (`pump`)
+    case "rifle": return 0.45;
     default: return 0.6;
   }
 }
@@ -55,12 +55,12 @@ export function sampleSupportSegment(segment: SupportSegment, t: number): { at: 
 }
 
 /** Punto de apoyo sobre el segmento tal como lo coloca `gun.ts`: la mano entera cabe en el guardamanos (4 cm por
- *  detrás; 7,5 por delante) y no pasa de un brazo cómodo desde la empuñadura (28 cm; 36 en ametralladora; 45 en
+ *  detrás; 7,5 por delante) y no pasa de un brazo cómodo desde la empuñadura (24 cm; 30 en ametralladora; 45 en
  *  agarre libre). El medidor `gripcheck` y el anclaje `front` del ensamblador usan esta misma cuenta. */
 export function supportTargetAt(segment: SupportSegment, gripX: number, type: WeaponType | string | undefined, t: number, custom = false): SupportVec {
   const x0 = segment.start[0], x1 = segment.end[0], len = x1 - x0 || 1;
   const lo = Math.min(x0 + 0.04, (x0 + x1) / 2);
-  const hi = Math.max(lo, Math.min(x1 - 0.075, gripX + (custom ? 0.45 : type === "lmg" ? 0.36 : 0.28)));
+  const hi = Math.max(lo, Math.min(x1 - 0.075, gripX + (custom ? 0.45 : type === "lmg" ? 0.3 : 0.24)));
   const x = Math.min(hi, Math.max(lo, x0 + len * t));
   return sampleSupportSegment(segment, (x - x0) / len).at;
 }
