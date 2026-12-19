@@ -1,0 +1,17 @@
+{
+  "name": "pp-materiales-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Herramientas offline de materiales PBR (pack ORM, estilizacion, KTX2). Instalar deps aqui: npm install",
+  "scripts": {
+    "pack-orm": "node pack-orm.mjs",
+    "stylize": "node stylize.mjs",
+    "to-ktx2": "powershell -ExecutionPolicy Bypass -File to-ktx2.ps1",
+    "test": "vitest run materials.test.mjs"
+  },
+  "dependencies": {
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0"
+  }
+}

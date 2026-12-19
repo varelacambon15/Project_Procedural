@@ -11,6 +11,7 @@ import { buildNightCity } from "./nightcity";
 import { mergeList, mergeStatic } from "./merge";
 import { roughnessTexture } from "../weapons/textures";
 import { dress } from "./surfmaps";
+import { tagPbr } from "./pbrmaterials";
 import { loadSalaModel, preloadSalaModels } from "./salamodels";
 import { SUPER_IDS } from "./supers";
 import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign";
@@ -90,6 +91,11 @@ export function buildRange(scene: THREE.Scene): World {
   wall.userData.envBoost = 0.35;
   dress(wall, "painted", 24, 2);
   dress(floor, "tile", W / 2, (BACK - FRONT) / 2);
+  // Materiales PBR KTX2 (main.ts los aplica si no va ?mats=old): se replica la repetición que ya usa cada mapa
+  // anterior para que el tamaño aparente del patrón no cambie (suelo: el mapa rico [W/6.4, (BACK-FRONT)/6.4];
+  // pared: el [24, 2] de wallTex). El color/emisivo actuales se conservan (ver pbrmaterials.ts).
+  tagPbr(floor, "suelo", [W / 6.4, (BACK - FRONT) / 6.4]);
+  tagPbr(wall, "pared", [24, 2]);
   // Estética de simulación (Coded Arms): rejilla luminosa fina en el suelo con nodos en los cruces y pistas de
   // circuito en las paredes. Solo brillo (emisivo): no añade luces. De noche se apaga (la ciudad tiene sus neones).
   const floorGrid = pixelTexture(64, 64, (g) => {
@@ -161,6 +167,7 @@ export function buildRange(scene: THREE.Scene): World {
   box(W + 2, H, 1, 0, H / 2, -0.5, wall);
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 0.95 });
   dress(ceilMat, "ceiling", (W + 2) / 2, (BACK + 2) / 2);
+  tagPbr(ceilMat, "techo", [(W + 2) / 2, (BACK + 2) / 2]); // misma repetición que el mapa procedural de techo
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), ceilMat); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
   const dayOnly: THREE.Object3D[] = [];
   // (13/12, nota del usuario «mira la cantidad de luces arriba») dos filas de luminarias; las cerchas son del kit
@@ -249,7 +256,9 @@ export function buildRange(scene: THREE.Scene): World {
     // ---------- Suelo: pasarela de rejilla metálica desde la entrada hasta la puerta del campo de tiro ----------
     {
       const grate = pixelTexture(64, 64, (g) => { g.fillStyle = "#4a5058"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#2a2e34"; for (let i = 0; i < 64; i += 8) { g.fillRect(i, 0, 3, 64); g.fillRect(0, i, 64, 3); } g.fillStyle = "#6a727c"; for (let i = 0; i < 64; i += 8) g.fillRect(i + 3, 0, 1, 64); }, [4, 28]);
-      const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, BACK - 4), new THREE.MeshStandardMaterial({ map: grate, roughness: 0.5, metalness: 0.6 })); walk.userData.surface = "rejilla";
+      const grateMat = new THREE.MeshStandardMaterial({ map: grate, roughness: 0.5, metalness: 0.6 });
+      tagPbr(grateMat, "rejilla", [4, 28]); // la repetición actual de la textura de rejilla dibujada
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, BACK - 4), grateMat); walk.userData.surface = "rejilla";
       walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.026, 4 + (BACK - 4) / 2); walk.receiveShadow = true; scene.add(walk);
       for (const sx of [-1.85, 1.85]) box(0.1, 0.02, BACK - 4, sx, 0.027, 4 + (BACK - 4) / 2, strip, false, false);
     }

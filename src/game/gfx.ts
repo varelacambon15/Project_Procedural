@@ -42,12 +42,17 @@ export const shadowFrame = (p: GfxPlan, frameNo: number) => p.shadows && p.shado
 
 /** Ajustes por material de lo que cuelga de `root`: filtrado anisótropo y pasadas de los transparentes de doble cara. */
 export function tuneMaterials(root: THREE.Object3D, a: number, twoSidedAlpha: boolean) {
+  const aniso = Math.min(8, a); // tope 8: más anisotropy apenas se nota y cuesta VRAM/ancho de banda (RX 580 4 GB)
   root.traverse((o) => {
     const mesh = o as THREE.Mesh; if (!mesh.isMesh && !(o as THREE.Points).isPoints) return;
     for (const m of ([] as THREE.Material[]).concat(mesh.material)) {
       if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = !twoSidedAlpha;
-      const map = (m as THREE.MeshStandardMaterial).map;
-      if (map && map.anisotropy !== a && map.minFilter !== THREE.NearestFilter) { map.anisotropy = a; map.needsUpdate = true; }
+      // Todos los slots con textura (mapa, normal, rugosidad, metalicidad, AO, emisivo), no solo `map`: si solo
+      // se afina el albedo, el normal/ORM PBR quedan con el anisotropy de carga y el rasante se emborrona.
+      const sm = m as THREE.MeshStandardMaterial;
+      for (const tex of [sm.map, sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap]) {
+        if (tex && tex.anisotropy !== aniso && tex.minFilter !== THREE.NearestFilter) { tex.anisotropy = aniso; tex.needsUpdate = true; }
+      }
     }
   });
 }

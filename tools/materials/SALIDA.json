@@ -1,0 +1,373 @@
+{
+    "generated":  "2026-12-16",
+    "encode":  "toktx v4.4.2 ETC1S (albedo/orm q200 @1024^2, normal q128 @512^2; ver cabecera to-ktx2.ps1)",
+    "objectives":  {
+                       "max_bytes_1024":  300000,
+                       "max_bytes_512":  100000,
+                       "max_total_mb":  80
+                   },
+    "materials":  {
+                      "M01":  {
+                                  "id":  "M01_suelo_hormigon",
+                                  "provider":  "polyhaven",
+                                  "asset":  "hangar_concrete_floor",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M01/M01_albedo.ktx2",
+                                                               "bytes":  194707,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M01/M01_normal.ktx2",
+                                                               "bytes":  84226,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M01/M01_orm.ktx2",
+                                                            "bytes":  173166,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  452099
+                              },
+                      "M02":  {
+                                  "id":  "M02_pared_hormigon",
+                                  "provider":  "polyhaven",
+                                  "asset":  "concrete_wall_008",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M02/M02_albedo.ktx2",
+                                                               "bytes":  187654,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M02/M02_normal.ktx2",
+                                                               "bytes":  34857,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M02/M02_orm.ktx2",
+                                                            "bytes":  121120,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  343631
+                              },
+                      "M03":  {
+                                  "id":  "M03_techo_panel_metal",
+                                  "provider":  "polyhaven",
+                                  "asset":  "metal_plate",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M03/M03_albedo.ktx2",
+                                                               "bytes":  215126,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M03/M03_normal.ktx2",
+                                                               "bytes":  87129,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M03/M03_orm.ktx2",
+                                                            "bytes":  264092,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  566347
+                              },
+                      "M04":  {
+                                  "id":  "M04_metal_pintado",
+                                  "provider":  "ambientcg",
+                                  "asset":  "PaintedMetal014",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M04/M04_albedo.ktx2",
+                                                               "bytes":  239508,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M04/M04_normal.ktx2",
+                                                               "bytes":  89874,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M04/M04_orm.ktx2",
+                                                            "bytes":  231300,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  560682
+                              },
+                      "M05":  {
+                                  "id":  "M05_chapa_corrugada",
+                                  "provider":  "ambientcg",
+                                  "asset":  "CorrugatedSteel005",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M05/M05_albedo.ktx2",
+                                                               "bytes":  193597,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M05/M05_normal.ktx2",
+                                                               "bytes":  47842,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M05/M05_orm.ktx2",
+                                                            "bytes":  230369,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  471808
+                              },
+                      "M06":  {
+                                  "id":  "M06_hormigon_liso",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Concrete034",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M06/M06_albedo.ktx2",
+                                                               "bytes":  157846,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M06/M06_normal.ktx2",
+                                                               "bytes":  86213,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M06/M06_orm.ktx2",
+                                                            "bytes":  99519,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  343578
+                              },
+                      "M07":  {
+                                  "id":  "M07_oxido",
+                                  "provider":  "polyhaven",
+                                  "asset":  "rust_coarse_01",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M07/M07_albedo.ktx2",
+                                                               "bytes":  215131,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M07/M07_normal.ktx2",
+                                                               "bytes":  69365,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M07/M07_orm.ktx2",
+                                                            "bytes":  191874,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  476370
+                              },
+                      "M08":  {
+                                  "id":  "M08_rejilla",
+                                  "provider":  "polyhaven",
+                                  "asset":  "metal_grate_rusty",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M08/M08_albedo.ktx2",
+                                                               "bytes":  225455,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M08/M08_normal.ktx2",
+                                                               "bytes":  87851,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M08/M08_orm.ktx2",
+                                                            "bytes":  217897,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  531203
+                              },
+                      "M09":  {
+                                  "id":  "M09_goma",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Rubber001",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M09/M09_albedo.ktx2",
+                                                               "bytes":  212079,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M09/M09_normal.ktx2",
+                                                               "bytes":  81105,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M09/M09_orm.ktx2",
+                                                            "bytes":  170976,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  464160
+                              },
+                      "M10":  {
+                                  "id":  "M10_madera",
+                                  "provider":  "polyhaven",
+                                  "asset":  "weathered_planks",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M10/M10_albedo.ktx2",
+                                                               "bytes":  194026,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M10/M10_normal.ktx2",
+                                                               "bytes":  68111,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M10/M10_orm.ktx2",
+                                                            "bytes":  127929,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  390066
+                              },
+                      "M11":  {
+                                  "id":  "M11_prop_metal_cepillado",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Metal009",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M11/M11_albedo.ktx2",
+                                                               "bytes":  160872,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M11/M11_normal.ktx2",
+                                                               "bytes":  24017,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M11/M11_orm.ktx2",
+                                                            "bytes":  149608,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  334497
+                              },
+                      "M12":  {
+                                  "id":  "M12_prop_plastico",
+                                  "provider":  "ambientcg",
+                                  "asset":  "Plastic001",
+                                  "status":  "ok",
+                                  "files":  {
+                                                "albedo":  {
+                                                               "path":  "public/materials/M12/M12_albedo.ktx2",
+                                                               "bytes":  172748,
+                                                               "width":  1024,
+                                                               "height":  1024,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "normal":  {
+                                                               "path":  "public/materials/M12/M12_normal.ktx2",
+                                                               "bytes":  71825,
+                                                               "width":  512,
+                                                               "height":  512,
+                                                               "format":  "ETC1S"
+                                                           },
+                                                "orm":  {
+                                                            "path":  "public/materials/M12/M12_orm.ktx2",
+                                                            "bytes":  176241,
+                                                            "width":  1024,
+                                                            "height":  1024,
+                                                            "format":  "ETC1S"
+                                                        }
+                                            },
+                                  "total_bytes":  420814
+                              }
+                  },
+    "total_bytes":  5355255,
+    "total_mb":  5.107
+}
