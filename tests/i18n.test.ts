@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
-import { hasKey } from "../src/i18n";
+import { hasKey, setLang, t } from "../src/i18n";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const files: string[] = [];
 const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith(".ts")) files.push(p); } };
@@ -28,5 +28,14 @@ for (const [k, v] of Object.entries(fam)) for (const x of v) keys.add(`${k}.${x}
 describe("idiomas", () => {
   it("todas las claves de texto que usa el juego existen en inglés y en español (sin textos fijos)", () => {
     for (const lang of ["en", "es"] as const) expect([...keys].filter((k) => !hasKey(lang, k)).sort()).toEqual([]);
+  });
+  it("el consejo de carga de la campaña habla de desafíos, no de estrellas obsoletas", () => {
+    for (const lang of ["en", "es"] as const) {
+      setLang(lang);
+      const tip = t("load.tip.7");
+      expect(tip, lang).not.toMatch(/star|estrella/i);
+      expect(tip, lang).toMatch(lang === "en" ? /challenge/i : /desafío/i);
+    }
+    setLang("en");
   });
 });

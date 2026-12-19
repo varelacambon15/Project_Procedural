@@ -71,6 +71,7 @@ import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, generateLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { CampaignRun } from "./campaignrun";
+import { deliverCampaignLoot, stowLoot } from "./campaignloot";
 import { spawnDummies, DamageNumbers, Dummy, KINDS } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
@@ -86,7 +87,7 @@ import type { PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
 import { armorCue, lootChime, uiSound } from "./audio";
-import { deathCreditLoss, isTensionMode, markBossLegendary, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
+import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
@@ -1948,7 +1949,7 @@ async function boot() {
     if (summaryPending || state === "raidmenu") return;
     withLoading(t("load.dest.hall"), () => resume());
   }
-  // ---------- Campaña «Into the ProcNet» (encargo 74): 5 etapas × 5 niveles generados, estrellas y jefe por etapa ----------
+  // ---------- Campaña «Into the ProcNet» (encargo 74): 10 etapas × 10 niveles generados, desafíos y jefe por etapa ----------
   /** Empieza un nivel de la campaña (si está desbloqueado). Devuelve si ha empezado. La semilla es nueva en cada intento. */
   function startCampaign(id: string, seed = (Math.random() * 2 ** 31) | 0) {
     const at = levelPos(id);
@@ -1971,20 +1972,15 @@ async function boot() {
       return true;
     });
   }
-  /** Coloca un arma ganada: ranuras y mochila primero, luego el almacén; si está TODO lleno entra en el almacén por
-   *  encima del tope (se guarda y se restaura al cargar): la legendaria del jefe nunca se pierde por falta de hueco (encargo 82b). */
-  function stow(it: Item) {
-    if (inv.add(it)) return;
-    const i = inv.storage.indexOf(null);
-    if (i >= 0) inv.storage[i] = it; else inv.storage.push(it);
-    inv.changed();
-  }
-  /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), estrellas y desbloqueo. */
+  /** Coloca un arma ganada (ver `stowLoot`): ranuras y mochila primero, luego el almacén, sin perderla si todo está lleno. */
+  function stow(it: Item) { stowLoot(inv, it); }
+  /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   function campaignWin() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
-    if (R.rarity) { const it = makeItem(rollWeapon(R.guaranteed ? "legendaria" : R.rarity)); if (R.guaranteed) markBossLegendary(it); stow(it); loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    const it = deliverCampaignLoot(R, inv, (rarity) => makeItem(rollWeapon(rarity)));
+    if (it) { loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
     if (R.rarity && cr.level.kind === "vault") { const extra = makeItem(rollWeapon(R.rarity)); stow(extra); setTimeout(() => toast(t("cp.vaultLoot", { n: extra.spec.name })), 900); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
@@ -2392,7 +2388,7 @@ async function boot() {
       <div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
       : mode === "shaft" ? `<p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn" data-shaft="1" data-go="1" data-nav>${t("sh.start")}</button></div>`
       : (() => {
-        // (la campaña sustituye al hack por sectores en el ordenador: selector de las 5 etapas y, dentro, sus 5 niveles)
+        // (la campaña sustituye al hack por sectores en el ordenador: selector de las 10 etapas y, dentro, sus 10 niveles)
         // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
         const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
         const sel = cpStage >= 1 && cpStage <= STAGE_COUNT ? cpStage : levelPos(focusId)?.e ?? 1, st = STAGES[sel - 1];
