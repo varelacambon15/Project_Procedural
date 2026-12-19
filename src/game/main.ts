@@ -68,6 +68,7 @@ void loadArmorModels();
 import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { radarBlips, wrapPi, type RadarContact } from "./radarblips";
+import { objMarkAt } from "./objmark";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
@@ -2595,22 +2596,21 @@ async function boot() {
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
   }
-  // Marcador discreto del objetivo de campana: rombo con distancia; se queda en el borde si el objetivo queda fuera de camara.
+  // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
+  // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
-    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
-    const off = v.z > 1 || sx < 44 || sx > W - 44 || sy < 44 || sy > H - 96;
-    if (off) { sx = Math.max(44, Math.min(W - 44, sx)); sy = Math.max(44, Math.min(H - 96, sy)); }
+    const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
-    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
-    objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
-    objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
+    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
+    objMark.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
+    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
   }
 
   // Minirradar (dirección B): disco fino arriba a la derecha, regla de brújula y puntos de enemigos.
