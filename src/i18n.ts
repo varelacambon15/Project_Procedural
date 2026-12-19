@@ -158,6 +158,12 @@ const en: Dict = {
   "tension.modeNote": "TENSION ZONE: dying costs credits and anything you are not wearing.",
   "tension.lostCredits": "Credits lost", "tension.lostItems": "Items lost",
   "tension.deathNotice": "You fell: −{c} CR",
+  // Tanda 4 de efectos (17/12)
+  "fx.elitehunter": "Elite Hunter", "fx.elitehunter.d": "+15% damage against armored or shielded enemies.",
+  "fx.doublekill": "Double Kill", "fx.doublekill.d": "Two kills within 2 s grant a large Super charge boost (+6%).",
+  "fx.jumpulse": "Jump Pulse", "fx.jumpulse.d": "Shooting in mid-air grants +10% accuracy for 1 s after landing.",
+  "fx.magbounce": "Mag Bounce", "fx.magbounce.d": "The last 5 rounds in the magazine ricochet once to a nearby enemy.",
+  "fx.growingmag": "Growing Mag", "fx.growingmag.d": "Each consecutive shot adds +1 to magazine capacity, up to +100%. Resets on reload.",
 };
 
 const es: Dict = {
@@ -311,6 +317,12 @@ const es: Dict = {
   "tension.modeNote": "ZONA DE TENSIÓN: morir cuesta créditos y lo que no lleves equipado.",
   "tension.lostCredits": "Créditos perdidos", "tension.lostItems": "Objetos perdidos",
   "tension.deathNotice": "Has caído: −{c} CR",
+  // Tanda 4 de efectos (17/12)
+  "fx.elitehunter": "Cazador de élites", "fx.elitehunter.d": "+15 % de daño contra enemigos con armadura o escudo.",
+  "fx.doublekill": "Doblete", "fx.doublekill.d": "Dos bajas en menos de 2 s dan un gran impulso a la carga de súper (+6 %).",
+  "fx.jumpulse": "Pulso de salto", "fx.jumpulse.d": "Disparar en el aire da +10 % de precisión durante 1 s tras aterrizar.",
+  "fx.magbounce": "Rebote de cargador", "fx.magbounce.d": "Los últimos 5 disparos del cargador rebotan una vez a un enemigo cercano.",
+  "fx.growingmag": "Cargador creciente", "fx.growingmag.d": "Cada disparo seguido añade +1 al cargador hasta +100 %. Se reinicia al recargar.",
 };
 
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";

@@ -1351,8 +1351,8 @@ async function boot() {
     const hg = gun.heatGauge, heatEl = $("heat");
     heatEl.hidden = !hg;
     if (hg) { heatEl.classList.toggle("over", hg.over); heatEl.style.setProperty("--h", (hg.over ? 1 : hg.heat).toFixed(3)); heatEl.dataset.label = t(hg.over ? "ui.overheat" : "ui.heat"); }
-    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${s.stats.cargador}</small>`) : "";
-    ammo.classList.toggle("low", !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(s.stats.cargador * 0.25));
+    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${gun.magCap}</small>`) : "";
+    ammo.classList.toggle("low", !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(gun.magCap * 0.25));
     // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
     const ubgl = s ? ubglOf(s) : null, ust = ubgl && s ? ubglState(s) : null, uel = $("ubglammo");
     if (ubgl && ust) {
@@ -1448,9 +1448,10 @@ async function boot() {
         const uv = projectPoint([l.x, l.y, l.z], VM_FOV, camera.aspect);
         pos = uv ? { x: uv[0] * innerWidth, y: uv[1] * innerHeight } : null;
       }
-      const level = ammoLevel(it.ammo, it.spec.stats.cargador);
-      modHud.drawAmmo(pos, it.ammo, it.spec.stats.cargador, level);
-      gun.drawInfoAmmo(it.ammo, it.spec.stats.cargador, level); // (la pantalla proyectada del arma)
+      const mag = gun.magCap;
+      const level = ammoLevel(it.ammo, mag);
+      modHud.drawAmmo(pos, it.ammo, mag, level);
+      gun.drawInfoAmmo(it.ammo, mag, level); // (la pantalla proyectada del arma)
     } else if (mod === "mod-flankalert") {
       modHud.drawFlank(flank.update(dt));
     }

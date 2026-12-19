@@ -77,6 +77,11 @@
     { "id": "bulletmine", "tier": "B", "family": "mine", "tags": [], "cost": 15, "events": ["onHit"], "params": { "every": 8, "delay": 1.5, "mult": 2, "flat": 40, "radius": 3 }, "icon": "✸" },
     { "id": "rupture", "tier": "B", "family": "mark", "tags": [], "cost": 14, "events": ["onHit"], "params": { "perStack": 6, "stacks": 3, "seconds": 4 }, "icon": "⟡" },
     { "id": "quarry", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onHit", "onKill"], "params": { "bonus": 30, "seconds": 8, "mark": 30 }, "name": "Quarry", "icon": "★" },
-    { "id": "partingshot", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onReload"], "params": { "seconds": 5, "every": 0.2, "shot": 60, "range": 30, "blast": 3 }, "name": "Parting Shot", "icon": "★" }
+    { "id": "partingshot", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onReload"], "params": { "seconds": 5, "every": 0.2, "shot": 60, "range": 30, "blast": 3 }, "name": "Parting Shot", "icon": "★" },
+    { "id": "elitehunter", "tier": "A", "family": "antielite", "tags": [], "cost": 7, "events": ["onHit"], "params": { "bonus": 15 }, "icon": "❖" },
+    { "id": "doublekill", "tier": "A", "family": "multikill", "tags": [], "cost": 7, "events": ["onKill"], "params": { "window": 2, "charge": 6 }, "icon": "✹" },
+    { "id": "jumpulse", "tier": "A", "family": "aerial", "tags": [], "cost": 6, "events": ["onShot", "passive"], "params": { "bonus": 10, "seconds": 1 }, "icon": "⤴" },
+    { "id": "magbounce", "tier": "B", "family": "proj", "tags": [], "cost": 14, "events": ["onHit"], "params": { "shots": 5 }, "icon": "↩" },
+    { "id": "growingmag", "tier": "B", "family": "mag", "tags": [], "cost": 15, "events": ["onShot", "onReload"], "params": { "perShot": 1, "cap": 100 }, "icon": "▥" }
   ]
 }
