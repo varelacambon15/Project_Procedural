@@ -1,11 +1,11 @@
 {
  "nombre": "REV-H",
- "tipo_pack": "hard-surface desde Hunyuan",
+ "tipo_pack": "hard-surface reh echo (low-poly paramétrico)",
  "tipo_juego": "revolver",
  "chasis": "revolver",
  "escala_aplicada": null,
- "largo_m": 0.308,
- "alto_m": 0.1698,
+ "largo_m": 0.2718,
+ "alto_m": 0.1139,
  "orientacion": "+X = boca, +Y = arriba, Z = grosor (derecha +Z)",
  "unidades": "metros",
  "origen_arma": "centro en X y Z, base en Y = 0",
@@ -13,22 +13,22 @@
  "bisel": "1-2 mm (modelado)",
  "piezas": {
   "empunadura": {
-   "triangulos": 164,
+   "triangulos": 420,
    "origen_local": "cara_empunadura",
    "posicion_en_arma": [
-    -0.07,
-    0.118,
-    0.0
+    -0.085,
+    0.089,
+    0
    ],
    "bbox_local_min": [
-    -0.08,
-    -0.118,
-    -0.014
+    -0.0518,
+    -0.089,
+    -0.0171
    ],
    "bbox_local_max": [
-    0.012,
-    0.0,
-    0.014
+    0.016,
+    0,
+    0.0171
    ],
    "material": "mat_empunadura",
    "color": [
@@ -37,27 +37,27 @@
     0.15
    ],
    "seccion_union_m": {
-    "largo": 0.0466,
+    "largo": 0.04,
     "ancho": 0.028
    }
   },
   "cuerpo": {
-   "triangulos": 692,
+   "triangulos": 1288,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
-    0.0,
-    0.0,
-    0.0
+    0,
+    0,
+    0
    ],
    "bbox_local_min": [
-    -0.082,
-    0.051,
-    -0.0125
+    -0.104,
+    0.0373,
+    -0.0127
    ],
    "bbox_local_max": [
-    0.036,
-    0.1698,
-    0.0125
+    -0.0204,
+    0.1097,
+    0.0127
    ],
    "material": "mat_cuerpo",
    "color": [
@@ -67,22 +67,22 @@
    ]
   },
   "tambor": {
-   "triangulos": 96,
+   "triangulos": 1008,
    "origen_local": "eje_tambor",
    "posicion_en_arma": [
-    -0.0095,
-    0.128,
-    0.0
+    -0.0435,
+    0.086,
+    0
    ],
    "bbox_local_min": [
-    -0.0375,
-    -0.0255,
-    -0.0255
+    -0.0236,
+    -0.0161,
+    -0.0161
    ],
    "bbox_local_max": [
-    0.0375,
-    0.0255,
-    0.0255
+    0.0229,
+    0.0161,
+    0.0161
    ],
    "material": "mat_tambor",
    "color": [
@@ -94,22 +94,22 @@
    "tipo_cargador": "tambor_revolver"
   },
   "guardamanos_canon": {
-   "triangulos": 224,
+   "triangulos": 536,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
-    0.036,
-    0.13,
-    0.0
+    -0.0216,
+    0.086,
+    0
    ],
    "bbox_local_min": [
-    -0.0,
-    -0.03,
-    -0.0105
+    0,
+    -0.0194,
+    -0.0095
    ],
    "bbox_local_max": [
-    0.122,
-    0.037,
-    0.0105
+    0.1566,
+    0.0267,
+    0.0095
    ],
    "material": "mat_guardamanos_canon",
    "color": [
@@ -118,27 +118,27 @@
     0.17
    ],
    "seccion_union_m": {
-    "alto": 0.0595,
-    "ancho": 0.021
+    "alto": 0.036,
+    "ancho": 0.022
    }
   },
   "mira": {
-   "triangulos": 44,
+   "triangulos": 132,
    "origen_local": "raíl_superior",
    "posicion_en_arma": [
-    -0.035,
-    0.1646,
-    0.0
+    -0.05,
+    0.1085,
+    0
    ],
    "bbox_local_min": [
-    -0.005,
-    -0.0056,
-    -0.0045
+    -0.0085,
+    -0.0005,
+    -0.0086
    ],
    "bbox_local_max": [
-    0.005,
-    0.0024,
-    0.0045
+    0.0085,
+    0.0054,
+    0.0086
    ],
    "material": "mat_mira",
    "color": [
@@ -147,8 +147,8 @@
     0.07
    ],
    "seccion_union_m": {
-    "largo": 0.01,
-    "ancho": 0.009
+    "largo": 0.016,
+    "ancho": 0.015
    },
    "tipo_mira": "alza",
    "aumento": 1
@@ -156,49 +156,49 @@
  },
  "anclas": {
   "boca": [
-   0.158,
-   0.143,
-   0.0
+   0.135,
+   0.086,
+   0
   ],
   "eje_tambor": [
-   -0.0095,
-   0.128,
-   0.0
+   -0.0435,
+   0.086,
+   0
   ],
   "raíl_superior": [
-   -0.035,
-   0.1646,
-   0.0
+   -0.05,
+   0.1085,
+   0
   ],
   "cara_culata": [
-   -0.058,
-   0.11,
-   0.0
+   -0.088,
+   0.086,
+   0
   ],
   "cara_guardamanos": [
-   0.036,
-   0.13,
-   0.0
+   -0.0216,
+   0.086,
+   0
   ],
   "cara_empunadura": [
-   -0.07,
-   0.118,
-   0.0
+   -0.085,
+   0.089,
+   0
   ],
   "linea_mira": [
-   -0.0395,
-   0.167,
-   0.0
+   -0.05,
+   0.112,
+   0
   ],
   "raíl_frontal": [
-   0.146,
-   0.167,
-   0.0
+   0.122,
+   0.0992,
+   0
   ]
  },
- "triangulos_total": 1220,
+ "triangulos_total": 3384,
  "mira_integrada": "alza",
- "boca_diametro_m": 0.0217,
+ "boca_diametro_m": 0.0168,
  "era_sugerida": "clásica",
  "piezas_ausentes": [
   "culata"
