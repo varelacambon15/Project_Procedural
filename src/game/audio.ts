@@ -360,6 +360,20 @@ export function playSample(buf: AudioBuffer | null, gain: number, rate = 1, when
 }
 
 /** Opciones de `playSampleAt`: recorte y fundidos (en segundos) para usar un trozo de un mp3 largo. */
+/**
+ * Sonido renderizado por código (recetas puras de synthsurf.ts): se convierte en AudioBuffer una vez por `key` y suena
+ * con `playSample`, igual que una muestra del pack. Sin nodos nuevos por sonido: la síntesis ya viene hecha en números.
+ */
+const rendered = new Map<string, AudioBuffer>();
+export function playRendered(key: string, render: () => Float32Array, gain: number, rate = 1, sampleRate = 48000): SampleHandle | null {
+  let buf = rendered.get(key);
+  if (!buf) {
+    const data = render(), a = audio();
+    buf = a.createBuffer(1, Math.max(1, data.length), sampleRate); buf.getChannelData(0).set(data);
+    rendered.set(key, buf);
+  }
+  return playSample(buf, gain, rate);
+}
 export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number }
 
 /**
