@@ -366,7 +366,9 @@ export class GrenadeFx {
     const mesh = new THREE.Mesh(blastGeo, mat); mesh.position.copy(at).setY(Math.max(0.6, at.y)); this.scene.add(mesh);
     this.smokes.push({ at: at.clone(), t: 0, dur: 5, r: g.radius, mesh, mat });
     this.flash(at, g.radius * 0.5, GRENADE_KINDS.smoke.color, 0.3);
-    const l = soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)]; if (f) playSample(sample(f), 0.35, 0.8);
+    // (tarea 7: la humera tiene sus propias muestras; si faltan, cae a la explosión de siempre)
+    const humo = soundManifest?.efectos.humo, l = humo?.length ? humo : soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)];
+    if (f) playSample(sample(f), humo?.length ? 0.45 : 0.35, humo?.length ? 0.95 : 0.8);
   }
 
   /** Señuelo sonoro: anillo de ondas que atrae a los enemigos cercanos durante unos segundos. */

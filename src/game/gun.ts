@@ -1118,11 +1118,23 @@ export class Gun {
     // Revólver: cada paso del pack suena en su fase de la animación del tambor (abrir, vaciar, cargar, cerrar); con las
     // fracciones fijas del pack se oía el tambor cerrarse mientras la mano aún cargaba
     if (s.type === "revolver" && this.reloadSnd) {
-      const phs = this.anim.p.reload.phases, at = (id: string, f: number) => { let acc = 0; for (const [p, w] of phs) { if (p === id) return acc + w * f; acc += w; } return null; };
-      const PH: Record<string, [string, number]> = { abrir_tambor: ["open", 0.5], vaciar: ["eject", 0.4], cargar: ["load", 0.75], girar: ["close", 0.1], cerrar_tambor: ["close", 0.7] };
+      // (portilla de acción simple: sus fases son tilt/gate/round×N/close/settle; antes se mapeaban contra las del
+      //  tambor basculante y el cierre sonaba mientras aún se cargaba la última bala)
+      const gate = this.anim.reloadOverride?.style === "gate";
+      const phs = this.anim.reloadOverride?.phases ?? this.anim.p.reload.phases;
+      const at = (id: string, f: number, nth = 0) => { let acc = 0, seen = 0; for (const [p, w] of phs) { if (p === id) { if (seen === nth) return acc + w * f; seen++; } acc += w; } return null; };
+      const rounds = phs.filter(([p]) => p === "round").length;
+      const PH: Record<string, [string, number]> = gate
+        ? { abrir_tambor: ["gate", 0.2], vaciar: ["gate", 0.9], cargar: ["round", 0.85], girar: ["round", 0.95], cerrar_tambor: ["close", 0.7] }
+        : { abrir_tambor: ["open", 0.5], vaciar: ["eject", 0.4], cargar: ["load", 0.75], girar: ["close", 0.1], cerrar_tambor: ["close", 0.7] };
       const loads = this.reloadSnd.pasos.filter((p) => p.evento === "cargar").length; let k = 0;
       this.reloadSnd = { ...this.reloadSnd, pasos: this.reloadSnd.pasos.map((p) => {
         const m = PH[p.evento]; if (!m) return p;
+        if (gate && (p.evento === "cargar" || p.evento === "girar")) {
+          const idx = p.evento === "girar" ? Math.max(0, rounds - 1)
+            : loads > 1 ? Math.min(rounds - 1, Math.floor((k++) * rounds / loads)) : Math.min(rounds - 1, Math.max(0, Math.floor(rounds * 0.6)));
+          return { ...p, en: at("round", m[1], idx) ?? p.en };
+        }
         const f = p.evento === "cargar" && loads > 1 ? 0.5 + 0.4 * (k++ / (loads - 1)) : m[1];
         return { ...p, en: at(m[0], f) ?? p.en };
       }).sort((a, b) => a.en - b.en) };
@@ -1153,11 +1165,13 @@ export class Gun {
         this.reloadSnd = { id: "basculante", pasos };
       }
     }
-    // Cambio de cargador (pistolas, subfusiles, fusiles, francotiradores, ametralladoras): cada paso del pack suena en su
-    // fase de la animación (antes en fracciones fijas: el cargador «entraba» con la mano aún en el bolsillo); en la
-    // recarga táctica no se monta el arma, así que tampoco suena el montaje (salvo el cerrojo de un arma de cerrojo)
-    if (this.reloadSnd && !this.anim.reloadOverride && s.type !== "revolver" && s.type !== "shotgun") {
-      const phs = this.anim.p.reload.phases;
+    // Cambio de cargador (pistolas, subfusiles, fusiles, francotiradores, ametralladoras y escopetas con cargador): cada
+    // paso del pack suena en su fase de la animación (antes en fracciones fijas: el cargador «entraba» con la mano aún
+    // en el bolsillo); en la recarga táctica no se monta el arma, así que tampoco suena el montaje (salvo el cerrojo de
+    // un arma de cerrojo).
+    const magStyle = !this.anim.reloadOverride || this.anim.reloadOverride.style === "mag";
+    if (this.reloadSnd && magStyle && s.type !== "revolver" && (s.type !== "shotgun" || this.anim.reloadOverride?.style === "mag")) {
+      const phs = this.anim.reloadOverride?.phases ?? this.anim.p.reload.phases;
       if (phs.some(([id]) => id === "in") && phs.some(([id]) => id === "out")) {
         const PH: Record<string, [string, number[]]> = { cargador_fuera: ["out", [0.55]], cargador_dentro: ["in", [0.85, 0.5]], armar: ["rack", [0.45, 0.2, 0.8]], abrir_tapa: ["grab", [0.4]], cerrar_tapa: ["rack", [0.15]] };
         const at = (id: string, f: number) => { let acc = 0; for (const [p, w] of phs) { if (p === id) return acc + w * f; acc += w; } return null; };
@@ -2036,6 +2050,7 @@ export class Gun {
       this.punchSide = this.punchStep === 1 ? -1 : 1;
       this.punchDur = this.punchHeavy ? 0.5 : 0.34; this.punchT = 1e-4; this.punchDone = false;
       this.fistCd = this.punchHeavy ? 0.6 : 0.36;
+      this.playFx("punos_preparar", this.punchHeavy ? 0.34 : 0.24, this.punchHeavy ? 0.94 : 1.03); // (tarea 7: carga del golpe al empezar)
       this.hooks.onShot?.(true);
       // Imán: si hay un blanco delante a menos de 4 m, embestida corta hacia él
       const eye = this.camera.getWorldPosition(new THREE.Vector3());

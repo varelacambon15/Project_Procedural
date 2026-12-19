@@ -197,7 +197,7 @@ onMusicToggle((on) => music.setRadio(!on));
 /** Aviso de botín por rareza; la legendaria suena además con su momento musical. */
 function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legendary"); }
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
-void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion",
+void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
   ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? [])); });
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
