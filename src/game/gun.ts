@@ -41,7 +41,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
-import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, aimScale, apparentEnlarge, fitViewModelBox, hipScale, projectPoint, projectedSize, type VmCorner, type VmFitResult } from "./vmfit";
+import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, aimScale, apparentEnlarge, fitViewModelBox, fitViolation, hipScale, projectPoint, projectedSize, type VmCorner, type VmFitResult } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
@@ -1853,18 +1853,22 @@ export class Gun {
     // falte se gana con pose, no con escala.
     // Ancla por familia (arreglo 16-12): las de mano (pistola, revólver) se empuñan con el brazo casi estirado y
     // toda la silueta queda A LA IZQUIERDA de la mano; con el ancla en 0,72 y el suelo de cruce del centro en 0,53
-    // el revólver no podía pasar de 27 % de ancho (medido). Se va la mano al 0,78 y la caja gana 6 puntos de curso
-    // hacia la derecha, que es exactamente el hueco que le faltaba. Las largas mantienen 0,72 (ahí el ancho lo da el
-    // cañón echado hacia el centro).
-    const anchor: [number, number] = this.spec?.type === "pistol" || this.spec?.type === "revolver" ? [0.78, 0.9] : [0.72, 0.9];
+    // el revólver no podía pasar de 27 % de ancho (medido). Se va la mano al 0,80 (0,78 no dejaba a la pistola
+    // llegar al 30 % con el borde de centro ya duro en la rejilla) y la caja gana curso hacia la derecha. Las largas
+    // mantienen 0,72 (ahí el ancho lo da el cañón echado hacia el centro).
+    const anchor: [number, number] = this.spec?.type === "pistol" || this.spec?.type === "revolver" ? [0.8, 0.9] : [0.72, 0.9];
     let r = fitViewModelBox(pts, { ...base, scaleMax: 3.8 });
     const ra = fitViewModelBox(pts, { ...base, scaleMax: 3.8, gripAnchor: anchor });
-    // Se prefiere la anclada si conserva presencia (≤1,5 puntos menos de ancho) o si baja claramente el alto: la
-    // diagonal empuñadura-esquina → cañón-al-centro aplasta la silueta vertical (franco 62 % → ~45). Y también si
-    // la suelta dejaba la empuñadura pegada al borde (x > 0,86 o y > 0,96): ahí la mano, de ~0,19 m, se salía del
-    // cuadro por la derecha (pistola) — con la anclada la empuñadura va justita a 0,72/0,90 y la mano entra entera.
+    // Se comparan por VIOLACIÓN de encuadre (ancho/alto fuera de banda, cruzar el centro, salirse por la derecha) y
+    // no por presencia a secas: así una anclada fuera de banda o cruzando el centro no gana a una suelta válida.
+    // A igualdad de violación se prefiere la anclada si conserva presencia (≤1,5 puntos menos de ancho) o si baja
+    // claramente el alto: la diagonal empuñadura-esquina → cañón-al-centro aplasta la silueta vertical (franco
+    // 62 % → ~45). Y también si la suelta dejaba la empuñadura pegada al borde (x > 0,86 o y > 0,96): ahí la mano,
+    // de ~0,19 m, se salía del cuadro por la derecha (pistola) — con la anclada va justita a 0,72/0,90 y entra entera.
     const gripOff = (f: VmFitResult) => !(f.grip[0] >= 0.56 && f.grip[0] <= 0.86 && f.grip[1] <= 0.96);
-    if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06 || (gripOff(r) && !gripOff(ra))) r = ra;
+    // La suelta además debe llevar la mira centrada (`checkSight`); la anclada no (su empuñadura manda).
+    const vr = fitViolation(r, base.wMin, base.wMax, base.hMax, true), vra = fitViolation(ra, base.wMin, base.wMax, base.hMax, false);
+    if (vra < vr - 1e-9 || (Math.abs(vra - vr) <= 1e-9 && (ra.w > r.w - 0.015 || ra.h < r.h - 0.06 || (gripOff(r) && !gripOff(ra))))) r = ra;
     this.vmBoxFit = { k: r.scale, off: r.off, sightX: r.sightX, w: r.w, h: r.h, ok: r.ok, grip: r.grip };
     // Offset en espacio de cámara; `anim` lo suma a la pose de cadera (con factor 1 - apuntado) → ADS intacto.
     this.fit = [r.off[0], r.off[1], r.off[2], this.fit?.[3] ?? 0];
