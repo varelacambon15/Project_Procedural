@@ -309,7 +309,7 @@
       "rest": [0, 0, 0]
     },
     "rifle": {
-      "frame": {"bulk": 0.24, "depthMax": 0.49, "grip": [0.655, 0.89], "muzzle": [0.52, 0.565], "depth": 0.34},
+      "frame": {"bulk": 0.24, "depthMax": 0.49, "grip": [0.74, 0.95], "muzzle": [0.58, 0.52], "depth": 0.34, "roll": 0.15},
       "cycle": {
         "part": "charging",
         "travel": 0.01,
