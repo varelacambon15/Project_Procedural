@@ -2176,7 +2176,7 @@ export class Gun {
       this.hitmarker = 0.15;
       // (tarea 7: patada del pack; con arma, el culatazo de siempre)
       if (kick) this.playFx("patada", 0.7); else { const l = soundManifest?.efectos.melee_culatazo; if (l?.length) playSample(sample(l[0]), 0.7, 1); }
-      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound("body");
+      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
       this.recoil += 0.03; return;
     }
   }
@@ -2207,7 +2207,7 @@ export class Gun {
       this.playFx(step === 1 ? "punos_gancho_izq" : step === 2 ? "punos_gancho_der" : "punos_uppercut", heavy ? 0.72 : 0.5, step === 2 ? 1.04 : heavy ? 0.95 : 1);
       this.playFx("punos_golpe_carne", heavy ? 0.55 : 0.4);
       this.punchThump(step);
-      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(zone === "head" ? "head" : "body");
+      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
       // sacudida de impacto; el remate da un golpe de cámara corto y seco
       this.recoil += heavy ? 0.055 : 0.014; this.recoilYaw += (Math.random() - 0.5) * (heavy ? 0.028 : 0.01);
       return;

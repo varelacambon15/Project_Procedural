@@ -42,6 +42,17 @@ interface Kind {
 export const ENEMY_HEALTH_SCALE = 0.8;
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
+/**
+ * Feedback de impacto en los enemigos (E09, el usuario: «necesito algo más de feedback visual… algún retroceso,
+ * algo sutil»). La inclinación del torso (rad/s que recibe el muelle por impacto, según la zona) y el retroceso (m/s)
+ * suben un 30 % y un 50 % respecto a lo de antes (2,4 / 1,8 / 1,2 y 0,8): un tirón que se nota, sin que el cuerpo
+ * salga volando. Los fijos (torreta) no retroceden.
+ */
+export const IMPACT = { flinch: { head: 3.1, body: 2.3, limb: 1.5 }, knockRef: 60, knock: 1.2, knockBig: 2.4 } as const;
+/** Retroceso de un impacto (m/s; se frena con `exp(-9 t)`, así que recorre v/9 metros: 7 cm un tiro de 30, 13 cm uno de 60). */
+export function impactKnock(dmg: number, big: boolean, mass: number, fixed = false): number {
+  return fixed ? 0 : Math.min(1, dmg / IMPACT.knockRef) * (big ? IMPACT.knockBig : IMPACT.knock) / mass;
+}
   small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85, melee: "pistol" },
   basic: { key: "basic", health: 300, level: 10, cy: 1.08, top: 1.91, melee: "smg" },
   large: { key: "large", health: 1600, level: 14, scale: 1.4, cy: 1.1, top: 1.95, melee: "shotgun" },
@@ -258,6 +269,8 @@ export class Dummy {
   get helmeted() { return /^(boss|warden)$/.test(this.kind.key) || !!this.look?.extras.includes("helmet"); }
 
   /**
+  /** Sonido de un golpe cuerpo a cuerpo en este enemigo: tañido en blindaje, escudo y casco; golpe en carne en el resto. */
+  impactSound(zone: Zone): "head" | "body" | "metal" { return zone === "shield" ? "metal" : zone === "head" ? (this.helmeted ? "metal" : "head") : zone === "body" && this.armored ? "metal" : "body"; }
    * Reacción a un impacto: el cuerpo se dobla hacia donde le das (cabeza atrás, torso encogido, pierna que flexiona),
    * escalado con la fuerza; partículas según el enemigo y una marca en el punto. `dir` = dirección del disparo.
    */
@@ -265,7 +278,7 @@ export class Dummy {
     const sc = this.kind.scale ?? 1, mass = this.kind.boss ? 4 : sc * sc, s = Math.min(1, Math.max(0.15, dmg / 140)) / mass;
     // Dirección del disparo en el espacio del muñeco: inclina hacia atrás (x) y de lado (z)
     const local = dir.clone().applyQuaternion(this.group.quaternion.clone().invert());
-    const k = (zone === "head" ? 2.4 : zone === "limb" ? 1.2 : 1.8) * s;
+    const k = (zone === "head" ? IMPACT.flinch.head : zone === "limb" ? IMPACT.flinch.limb : IMPACT.flinch.body) * s;
     this.flinchV.x += -local.z * k * 5; this.flinchV.y += local.x * k * 4;
     if (zone === "head") this.headKickV += 3.2 * s;
     // El cuerpo cuenta qué le ha pasado (Halo / Doom 2016: retroceso, giro y recuperación; sin destellos):
@@ -284,7 +297,7 @@ export class Dummy {
     if (this.alive && !this.kind.boss) {
       const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
       if (big) { this.staggerT = Math.max(this.staggerT, 0.32 / Math.sqrt(mass)); if (this.windT > 0) { this.windT = 0; } if (this.chase) this.chase.cd = Math.max(this.chase.cd, 0.45); }
-      const kv = Math.min(1, dmg / 60) * (big ? 2.4 : 0.8) / mass; this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
+      const kv = impactKnock(dmg, big, mass); this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
     }
     if (zone === "limb" && point.y - this.group.position.y < 1.25 * sc) { this.limpT = 0.45; this.limpSide = this.group.worldToLocal(point.clone()).x < 0 ? -1 : 1; }
     this.hitGlow = crit ? 0.5 : 0.25; this.glowColor.set(crit ? 0xfff0a0 : 0xffffff);
