@@ -47,7 +47,7 @@ describe("agarres (05-E)", () => {
     }
   });
 
-  it("calibres de revólver: más daño = menos cadencia; el ajuste del calibre no cambia el poder base (±5 %)", () => {
+  it("calibres de revólver: más daño = menos cadencia; el ajuste del calibre apenas cambia el poder base (±5 %; mágnum y super, +8 % o más por E05)", () => {
     const by: Record<string, { dano: number; cad: number; pow: number; n: number }> = {};
     for (let s = 0; s < 3000; s++) {
       const w = gen.generate(s, "revolver", "comun"); const cal = w.tweaks.pistol?.cyl?.cal; if (!cal) continue;
@@ -59,13 +59,15 @@ describe("agarres (05-E)", () => {
     expect(avg("heavy", "dano")).toBeLessThan(avg("magnum", "dano"));
     expect(avg("light", "cad")).toBeGreaterThan(avg("medium", "cad"));
     expect(avg("magnum", "cad")).toBeLessThan(avg("medium", "cad"));
-    // Lo que añade el calibre por sí solo (sobre su variante, que es balance base) casi no cambia el poder: ±5 %
+    // Lo que añade el calibre por sí solo (sobre su variante, que es balance base) casi no cambia el poder: ±5 %.
+    // E05: mágnum y super (tambor reducido) son la excepción pedida: +30 % de daño por disparo → el poder sube acotado
     for (let s = 0; s < 600; s++) {
       const w = gen.generate(s * 3 + 1, "revolver", "comun"); const cyl = w.tweaks.pistol?.cyl; if (!cyl || cyl.cal === "medium") continue;
       const p1 = powerScore(computeStats(w), "revolver");
       const plain = JSON.parse(JSON.stringify(w)) as WeaponSpec; plain.tweaks.pistol!.cyl!.cal = "medium";
       const p0 = powerScore(computeStats(plain), "revolver");
-      expect(Math.abs(p1 / p0 - 1), cyl.cal).toBeLessThan(0.05);
+      if (cyl.cal === "magnum" || cyl.cal === "super") expect(p1 / p0 - 1, cyl.cal).toBeGreaterThan(0.08);
+      else expect(Math.abs(p1 / p0 - 1), cyl.cal).toBeLessThan(0.05);
     }
   });
 

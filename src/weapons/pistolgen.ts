@@ -33,6 +33,7 @@ export type RevolverCal = "micro" | "light" | "medium" | "heavy" | "magnum" | "s
  * Efecto de cada calibre de revólver (05-E) además de su variante de estadísticas (ligero → rápida, medio → estándar,
  * pesado y mágnum → pesada): un ajuste fino que deja el poder base casi igual (más daño = menos cadencia, más
  * retroceso y peor manejo, que alarga la recarga). `recoil` multiplica el retroceso al disparar. Nombre del calibre.
+ * (E05: mágnum y super, de tambor reducido, además pegan más por disparo: ver SMALL_CYLINDER en generator.ts)
  */
 export const CAL_EFFECT: Record<RevolverCal, { arch: string; mods: { dano?: number; cadencia?: number; cargador?: number; manejo?: number }; recoil: number; label: string }> = {
   // Micro: bala pequeña y ligera; dispara rápido, cabe una más y apenas patea
