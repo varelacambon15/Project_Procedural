@@ -2,7 +2,7 @@
 // el arma pregunta "¿qué cambia este disparo / impacto / baja?" y recibe multiplicadores y ACCIONES (explotar,
 // encadenar, prender…), que ejecuta la capa de juego. Así no hay lógica de efectos suelta en gun.ts.
 import data from "../data/effects.json";
-import type { Effect, WeaponSpec } from "./types";
+import type { Effect, RarityId, WeaponSpec } from "./types";
 import { RECIPE_DEFS, TRADEOFF_MAX, type Recipe, type RStat } from "./recipes";
 import { moduleAdsMult, moduleBurstRate, moduleEquipMult, moduleReloadMult, moduleShotMults } from "./modules";
 
@@ -11,6 +11,8 @@ export type El = "fuego" | "electrico" | "explosive";
 export interface EffectDef {
   id: string; tier: Tier; family: string; tags: string[]; cost: number; events: string[];
   params?: Record<string, number>; element?: El; icon: string; color: string; name?: string; range?: [number, number]; overlap?: string; only?: string[];
+  /** Rareza mínima del arma que puede llevarlo (además del nivel: B y L ya son de moradas y legendarias). */
+  minRarity?: RarityId;
   /** Efecto escrito como receta (05-C): lo interpreta el ejecutor genérico. */
   recipe?: Recipe; names?: { es: string; en: string };
 }
@@ -26,6 +28,7 @@ export const EFFECTS_A = EFFECT_DEFS.filter((e) => e.tier === "A");
 export const EFFECTS_B = EFFECT_DEFS.filter((e) => e.tier === "B");
 export const EFFECTS_L = EFFECT_DEFS.filter((e) => e.tier === "L");
 const P = (id: string, k: string, d = 0) => effectDef(id)?.params?.[k] ?? d;
+const RARITY_ORDER: RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 
 /**
  * Núcleo Solar (legendaria pedida el 03/12): dispara esferas de energía lentas que estallan al impactar, no gasta balas
@@ -35,14 +38,26 @@ const P = (id: string, k: string, d = 0) => effectDef(id)?.params?.[k] ?? d;
 export const SUNCORE = { speed: 34, life: 2.5, direct: 2.4, splash: 1.0, radius: 2.6, heat: 0.15, overheat: 3.0, minGap: 0.3 } as const;
 
 /**
- * Reglas de combinación: familias distintas; como mucho un efecto de racha ("streak") y uno que multiplica daño
- * ("multiply"); como mucho un elemento; efectos limitados a ciertos tipos ("only").
+ * Perdigonada (E05): revólveres morados o legendarios que disparan como una escopeta. Número de perdigones, daño total
+ * por disparo y cono en cadera (grados) van en effects.json. Al apuntar, el arma estrecha el cono como cualquier otra.
  */
-export function legalWith(current: Pick<Effect, "id">[], cand: EffectDef, type: string): boolean {
+export const PERDIGONADA_ID = "perdigonada";
+/**
+ * Dispersión en cadera (grados) de un arma de un solo proyectil, la misma fórmula que gun.ts `spread()` con aimT = 0.
+ * shortcut: repite la fórmula de gun.ts porque el disparo no le pasa la dispersión real; si cambia allí, cambiar aquí.
+ */
+export const hipSpread = (precision: number) => (100 - precision) * 0.055 + 0.08;
+
+/**
+ * Reglas de combinación: familias distintas; como mucho un efecto de racha ("streak") y uno que multiplica daño
+ * ("multiply"); como mucho un elemento; efectos limitados a ciertos tipos ("only") y a una rareza mínima (`rarity`).
+ */
+export function legalWith(current: Pick<Effect, "id">[], cand: EffectDef, type: string, rarity?: string): boolean {
   const defs = current.map((e) => effectDef(e.id)).filter(Boolean) as EffectDef[];
   if (defs.some((d) => d.family === cand.family)) return false;
   for (const tag of ["streak", "multiply", "element"]) if (cand.tags.includes(tag) && defs.some((d) => d.tags.includes(tag))) return false;
   if (cand.only && !cand.only.includes(type)) return false;
+  if (cand.minRarity && rarity && RARITY_ORDER.indexOf(rarity as RarityId) < RARITY_ORDER.indexOf(cand.minRarity)) return false;
   // Contrapartidas: como mucho dos por arma, y la penalización de diseño del elemento (eléctrico, explosivo) cuenta
   if (tradeoffCount([...defs, cand]) > 2) return false;
   return true;
@@ -274,6 +289,11 @@ export class EffectRunner<T, V> {
     const sm = moduleShotMults(this.spec.tweaks?.light?.id, c.sinceShot);
     m.dmg *= sm.dmg; m.recoil *= sm.recoil; m.recoilV = sm.recoilV; m.spread *= sm.spread;
     if (this.has("doble")) { m.pellets *= 2; m.recoil *= 1.4; }
+    // Perdigonada: el disparo sale como el de una escopeta (n perdigones en cono, daño total ×total repartido entre todos)
+    if (this.has("perdigonada")) {
+      const n = P("perdigonada", "pellets", 6);
+      m.pellets = n; m.dmg *= P("perdigonada", "total", 1.1) / n; m.spread *= P("perdigonada", "cone", 6) / hipSpread(this.spec.stats.precision);
+    }
     if (c.fullMag && this.has("opening")) m.dmg *= 1 + this.val("opening") / 100;
     if (this.killclipT > 0) m.dmg *= 1 + P("killclip", "bonus", 35) / 100;
     if (this.rampage > 0) m.dmg *= 1 + (P("rampage", "perKill", 10) / 100) * this.rampage;

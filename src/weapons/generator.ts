@@ -648,7 +648,7 @@ export class WeaponGenerator {
     const take = (def: EffectDef) => effects.push({ id: def.id, tier: def.tier, family: def.family, element: def.element, icon: def.icon, color: def.color, value: def.range ? def.range[0] + Math.floor(r() * (def.range[1] - def.range[0] + 1)) : undefined });
     for (const tier of rarity.tiers) {
       // Reglas de combinación: familias distintas, un solo efecto de racha, uno de multiplicar daño y un elemento
-      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type));
+      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type, rarity.id));
       if (pool.length) take(pick(r, pool));
     }
 

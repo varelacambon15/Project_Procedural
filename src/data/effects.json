@@ -38,6 +38,7 @@
     { "id": "giantslayer", "tier": "B", "family": "dmg", "tags": ["multiply"], "cost": 13, "events": ["onHit"], "params": { "bonus": 25 }, "icon": "⛰" },
     { "id": "tremors", "tier": "B", "family": "proj", "tags": [], "cost": 14, "events": ["onHit"], "params": { "hits": 3, "window": 1, "radius": 3, "damage": 60 }, "icon": "≈" },
     { "id": "choke", "tier": "B", "family": "accuracy", "tags": [], "cost": 12, "events": ["onADS", "onShot"], "params": { "spread": 50, "bonus": 10 }, "only": ["shotgun"], "icon": "⊂" },
+    { "id": "perdigonada", "tier": "B", "family": "proj", "tags": [], "cost": 14, "events": ["onShot"], "params": { "pellets": 6, "total": 1.1, "cone": 6 }, "only": ["revolver"], "minRarity": "epica", "overlap": "doble", "icon": "∷" },
 
     { "id": "lastrounds", "tier": "L", "family": "sig", "tags": ["multiply"], "cost": 24, "events": ["onShot"], "name": "Last Will", "icon": "★" },
     { "id": "widowmark", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onHit"], "name": "Black Widow", "icon": "★" },
