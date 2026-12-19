@@ -137,6 +137,8 @@ export class EffectRunner<T, V> {
   private quarry: T | null = null; private quarryUntil = 0; private quarryT = 0;
   // Tanda 4 (17/12): pulso de salto, doblete, rebote de cargador y cargador creciente
   private jumpT = 0; private airShot = false; private wasAir = false; private doubleT = 0; private ammoLeft = 99; private grow = 0;
+  // Tanda 5 (17/12): cierre rápido, gatillo templado, puntería creciente, mano derecha, carga por cabeza, aéreo y eco de recarga
+  private quickClose = false; private aimStreak = 0; private aerialT = 0; private echoReload = false; private mainHand = false;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -219,6 +221,8 @@ export class EffectRunner<T, V> {
     this.rampageT = dec(this.rampageT); if (this.rampageT <= 0) this.rampage = 0;
     this.tallyT = dec(this.tallyT); if (this.tallyT <= 0) this.tally = 0;
     this.reflexT = dec(this.reflexT); this.quarryT = dec(this.quarryT); this.doubleT = dec(this.doubleT); this.jumpT = dec(this.jumpT);
+    this.aerialT = dec(this.aerialT);
+    if (!c.firing) this.aimStreak = Math.max(0, this.aimStreak - P("growingaim", "decay", 60) * dt); // puntería creciente: se enfría al soltar
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
     for (const [k, b] of this.buffs) { b.t -= dt; if (b.t <= 0) this.buffs.delete(k); }
     for (const [k, t] of this.cds) this.cds.set(k, Math.max(0, t - dt));
@@ -238,8 +242,9 @@ export class EffectRunner<T, V> {
   }
 
   /** Al sacar el arma: relevo (bonus si la otra arma acaba de hacer daño); la racha se pierde al guardarla. */
-  equip(otherDealtRecently: boolean) {
+  equip(otherDealtRecently: boolean, mainHand = false) {
     if (this.has("relay") && otherDealtRecently) this.relayT = P("relay", "seconds", 4);
+    this.mainHand = mainHand;
     this.tally = 0;
   }
 
@@ -248,6 +253,7 @@ export class EffectRunner<T, V> {
     let m = 1;
     if (this.frenzyT > 0) m *= 1 + P("frenzy", "rate", 50) / 100;
     if (this.reflexT > 0) m *= 1 + P("reflexes", "rate", 15) / 100;
+    if (this.quickClose) m *= 1 + P("quickclose", "faster", 20) / 100;
     if (this.sig === "spinup") m *= 1 + this.spin / 100;
     const rb = this.statBonus("rate"); if (rb) m *= 1 + rb / 100;
     return m;
@@ -285,6 +291,13 @@ export class EffectRunner<T, V> {
     if (this.quarryT > 0) m.dmg *= 1 + P("quarry", "bonus", 30) / 100;
     if (this.has("bulwark") && c.crouched) { m.dmg *= 1 + P("bulwark", "bonus", 10) / 100; m.recoil *= 1 - P("bulwark", "recoil", 20) / 100; }
     if (this.has("highcal")) { m.dmg *= 1 + P("highcal", "bonus", 12) / 100; m.recoil *= 1 + P("highcal", "recoil", 15) / 100; }
+    if (this.has("tempered")) m.recoil *= Math.max(0.15, 1 - P("tempered", "recoil", 10) / 100);
+    if (this.has("growingaim")) {
+      this.aimStreak = (c.sinceShot ?? 9) < P("growingaim", "window", 0.35) ? Math.min(P("growingaim", "max", 40), this.aimStreak + P("growingaim", "perShot", 8)) : 0;
+      m.spread *= Math.max(0.15, 1 - this.aimStreak / 100);
+    }
+    if (this.has("righthand") && this.mainHand) m.dmg *= 1 + P("righthand", "bonus", 12) / 100;
+    if (this.aerialT > 0) m.dmg *= 1 + P("aerial", "dmg", 10) / 100;
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
     m.pierce = Math.max(overPierce, this.has("piercing") ? 3 : this.has("pierce") ? 2 : 1);
@@ -298,6 +311,7 @@ export class EffectRunner<T, V> {
       for (const { r } of this.recipes) if (r.action === "pellets") m.pellets = Math.min(24, m.pellets * r.value);
     }
     m.spread *= jumpBonus;
+    this.quickClose = false; // (cierre rápido: solo el primer disparo tras recargar)
     return m;
   }
   /** Dispersión al apuntar (concentración). */
@@ -379,7 +393,7 @@ export class EffectRunner<T, V> {
   }
 
   /** Acciones al matar. */
-  kill(k: { target: T; point: V; baseDmg: number; mag: number; head?: boolean }): FxAction<T, V>[] {
+  kill(k: { target: T; point: V; baseDmg: number; mag: number; head?: boolean; airborne?: boolean }): FxAction<T, V>[] {
     const out: FxAction<T, V>[] = [];
     this.killN++;
     this.killT = 3;
@@ -399,6 +413,9 @@ export class EffectRunner<T, V> {
     if (this.has("recovery")) out.push({ type: "heal", n: P("recovery", "heal", 6) });
     if (this.sig === "hoarder") out.push({ type: "overfill", n: 1, cap: 1 + P("hoarder", "cap", 50) / 100 });
     if (this.has("residue")) out.push({ type: "super", n: P("residue", k.head ? "head" : "kill", 1.5) / 100 });
+    if (this.has("headcharge") && k.head) out.push({ type: "super", n: P("headcharge", "charge", 4) / 100 });
+    if (this.has("aerial") && k.airborne) { out.push({ type: "super", n: P("aerial", "charge", 4) / 100 }); this.aerialT = P("aerial", "seconds", 2); }
+    if (this.has("reloadecho")) this.echoReload = true;
     if (this.has("coldhead") && k.head) out.push({ type: "ammo", n: Math.ceil(k.mag * P("coldhead", "refill", 50) / 100) });
     if (this.sig === "quarry" && this.quarry === k.target) { this.quarry = null; this.quarryT = P("quarry", "seconds", 8); out.push({ type: "refill" }); }
     this.tracked.delete(k.target); this.rupture.delete(k.target);
@@ -467,13 +484,17 @@ export class EffectRunner<T, V> {
     if (this.sig === "partingshot") return [{ type: "floatGun", shot: baseDmg * P("partingshot", "shot", 60) / 100, blast: baseDmg * P("partingshot", "blast", 3), seconds: P("partingshot", "seconds", 5), every: P("partingshot", "every", 0.2), range: P("partingshot", "range", 30) }];
     return [];
   }
-  /** Fin de la recarga. */
-  reloadEnd() {
+  /** Fin de la recarga. Devuelve las acciones que pide (eco de recarga). */
+  reloadEnd(): FxAction<T, V>[] {
+    const out: FxAction<T, V>[] = [];
     this.grow = 0;
+    this.quickClose = this.has("quickclose");
+    if (this.has("reloadecho") && this.echoReload) { out.push({ type: "ammo", n: P("reloadecho", "ammo", 1) }); this.echoReload = false; }
     if (this.reloadAfterKill && this.has("killclip")) this.killclipT = P("killclip", "seconds", 4);
     if (this.reloadAfterKill && this.has("voltshot")) { this.volt = true; this.voltT = P("voltshot", "seconds", 5); }
     if (this.sig === "alternator") this.altFire = !this.altFire;
     for (const { id, r } of this.recipes) if (r.cond === "afterreload" || (r.trigger === "onReloadEnd" && r.action === "buff")) this.startBuff(id, r);
+    return out;
   }
   /** Sacar el arma más rápido (quickdraw). */
   equipFast() { return this.has("quickdraw"); }
