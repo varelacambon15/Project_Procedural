@@ -1,0 +1,47 @@
+{
+ "dom": {
+  "state": "play",
+  "startOpen": false,
+  "bodyClass": "reduce-flash",
+  "pintadas": [],
+  "bodyHijosPintados": [],
+  "canvas": {
+   "attr": [
+    1920,
+    1080
+   ],
+   "css": [
+    1920,
+    1080
+   ],
+   "dpr": 1,
+   "cssPadre": "game"
+  },
+  "frame": 1259,
+  "calls": 1231,
+  "noDraw": false,
+  "noGun": false
+ },
+ "pixel": {
+  "lienzo": [
+   1920,
+   1080
+  ],
+  "mediaFrame": 66,
+  "brilloArma": 83,
+  "desvioArma": 61.1,
+  "ocupaSujeto": null,
+  "bgLuma": 36.7,
+  "quemadosEnSujeto": 0,
+  "quemadosFueraSujeto": 0,
+  "triangulos": 627167,
+  "exposicion": 1
+ },
+ "limpio": true,
+ "rectArma": {
+  "x0": 0.593,
+  "y0": 0.547,
+  "x1": 5.469,
+  "y1": 10.407
+ }
+}
