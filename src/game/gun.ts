@@ -905,7 +905,7 @@ export class Gun {
     }
     // Escopeta de dos cañones: los cañones (y su guardamanos, banda y boca) giran sobre la bisagra del cajón
     this.breakParts = [];
-    if (item.spec.archetype === "double") {
+    if (item.spec.archetype === "double" && !m.parts.some((p) => p.role === "magazine")) {
       const rp = m.parts.find((p) => p.role === "receiver" || p.role === "body");
       const fixed = ["receiver", "body", "stock", "grip", "trigger", "magazine", "charging", "pump"];
       if (rp) {
@@ -1075,6 +1075,9 @@ export class Gun {
   }
 
   /** ¿La escopeta equipada lleva cargador (cuelga bajo el cajón) en vez de tubo bajo el cañón? */
+  /** Basculante de dos cañones de verdad: arquetipo «double» y sin cargador (19-12: guardados de antes podían traer
+   *  «double» en escopetas con cargador o tambor, y recargaban abriendo unos cañones que no tienen). */
+  private get breakAction(): boolean { return this.spec?.archetype === "double" && !this.model?.parts.some((p) => p.role === "magazine"); }
   private boxMagShotgun(): boolean {
     const mg = this.model?.parts.find((p) => p.role === "magazine"); if (!mg) return false;
     // (caja en ejes del arma: +X = boca; el arma en mano va girada)
@@ -1102,7 +1105,7 @@ export class Gun {
     // Escopetas: con cargador (cuelga bajo el cajón), cambio de cargador; con tubo, cartucho a cartucho los que falten
     // (antes siempre 4) y solo se bombea si estaba vacía
     this.anim.reloadOverride = null; this.reloadAmmo = 0;
-    if (s.type === "shotgun" && this.model && s.archetype === "double") {
+    if (s.type === "shotgun" && this.model && this.breakAction) {
       // Basculante: abrir (los cañones caen sobre la bisagra), expulsar las vainas, meter uno o dos cartuchos y cerrar
       const plan = breakReloadPlan(s.stats.cargador, this.item.ammo, s.stats.manejo, this.reloadT > 0 || this.equipT > 0);
       if (!plan) return;
@@ -1554,7 +1557,7 @@ export class Gun {
       }
     } }
     // Basculante: si queda un cartucho vivo, disparar interrumpe la recarga (se cierra y se dispara ese cartucho)
-    if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && s.archetype === "double"
+    if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && this.breakAction
       && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !c.sprinting && this.pending === null && this.overheatT <= 0)
       this.cancelReload();
     if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
@@ -2197,7 +2200,7 @@ export class Gun {
   }
   /** Casquillo expulsado por la ventana del cajón, con física simple. */
   private ejectCasing() {
-    const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || s.archetype === "double") return; // (la basculante expulsa al abrirla)
+    const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || this.breakAction) return; // (la basculante expulsa al abrirla)
     // Casquillo al caer al suelo (efectos del pack)
     { const l = soundManifest?.efectos.casquillo; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.25, 0.95 + Math.random() * 0.1, audio().currentTime + 0.35 + Math.random() * 0.15); }
     const big = s.type === "sniper" || s.type === "shotgun";
@@ -2711,7 +2714,7 @@ export class Gun {
     // (ED-410) La escopeta de dos cañones (familia coach) puede traer el perfil «vgrip» solo por el interruptor de extras,
     // sin una empuñadura vertical real que agarrar (su anclaje caía sobre el lomo de los cañones): la mano de apoyo va
     // BAJO el guardamanos de madera, como en la referencia, así que ese perfil se resuelve como «front» en esta familia.
-    const doubleBarrel = this.spec?.archetype === "double";
+    const doubleBarrel = this.breakAction;
     const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && (doubleBarrel || vFar) ? "front" : s;
     const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
     const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
