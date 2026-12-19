@@ -85,10 +85,10 @@ import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } fr
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
 import { Inventory, makeItem, type Item } from "./inventory";
 import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces";
-import type { PhysicsLayer } from "./physworld";
+import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast } from "./audio";
+import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound } from "./audio";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
@@ -619,7 +619,8 @@ async function boot() {
     vortex: { f0: 300, f1: 60, wave: "sawtooth", len: 1.2, noise: 0.3, lp: 1200, vol: 0.12, chord: [0.75] },
     sentry: { f0: 500, f1: 900, wave: "square", len: 0.3, noise: 0.1, lp: 2500, vol: 0.06, chord: [1.5] },
     zerog: { f0: 200, f1: 800, wave: "sine", len: 1.4, noise: 0.1, lp: 3000, vol: 0.14, chord: [1.5, 2] },
-    timestop: { f0: 55, f1: 900, wave: "sine", len: 0.9, noise: 0.15, lp: 3000, vol: 0.22, chord: [1.5, 2] },
+    // (E09: ya no hay barrido ascendente: un golpecito grave que se hunde; el reloj que se para lo pone `timeSnd`)
+    timestop: { f0: 70, f1: 28, wave: "sine", len: 0.6, noise: 0.05, lp: 700, vol: 0.18 },
     leech: { f0: 140, f1: 90, wave: "sawtooth", len: 0.9, noise: 0.2, lp: 900, vol: 0.12, chord: [1.06] },
     decoy: { f0: 700, f1: 1100, wave: "triangle", len: 0.6, noise: 0.05, lp: 4000, vol: 0.08, chord: [1.33] },
     spirit: { f0: 70, f1: 30, wave: "sawtooth", len: 2.2, noise: 0.6, lp: 1400, vol: 0.32, chord: [1.5, 2] },
@@ -633,21 +634,8 @@ async function boot() {
   let wasInZone = false;
   let wasInHall = false; // (para avisar al asistente al entrar al hall con pocos créditos)
   let wasStopped = false, tsInvT = 0, tsTick = 0;
-  /** Parada del tiempo: zumbido grave que sube y se corta en seco, tictac de reloj y reanudación con un barrido que cae. */
-  function timeSnd(k: "stop" | "tick" | "resume") {
-    try {
-      const a = audio(), t0 = a.currentTime, g = a.createGain(); g.connect(out());
-      const osc = (type: OscillatorType, f0: number, f1: number, len: number, vol: number, at = 0) => {
-        const o = a.createOscillator(), gg = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t0 + at); o.frequency.exponentialRampToValueAtTime(f1, t0 + at + len);
-        gg.gain.setValueAtTime(0.0001, t0 + at); gg.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.02); gg.gain.exponentialRampToValueAtTime(0.0005, t0 + at + len);
-        o.connect(gg); gg.connect(g); o.start(t0 + at); o.stop(t0 + at + len + 0.05);
-      };
-      g.gain.value = 1;
-      if (k === "stop") { osc("sawtooth", 60, 1400, 0.55, 0.12); osc("sine", 40, 1800, 0.6, 0.2); osc("triangle", 880, 110, 1.6, 0.18, 0.58); osc("sine", 55, 50, 2.2, 0.3, 0.58); osc("square", 1760, 1700, 0.05, 0.1, 0.58); }
-      else if (k === "tick") { osc("square", 2400, 1800, 0.035, 0.1); osc("sine", 900, 700, 0.06, 0.08); }
-      else { osc("sine", 1600, 60, 0.9, 0.2); osc("sawtooth", 900, 40, 0.7, 0.07); osc("sine", 50, 45, 0.6, 0.25, 0.05); }
-    } catch { /* sin audio */ }
-  }
+  /** Parada del tiempo (E09): reloj que se frena y se para, tictac mientras dura y reanudación con estruendo (`audio.ts`). */
+  function timeSnd(k: "stop" | "tick" | "resume") { timeStopSound(k); }
   function superSig(id: SuperId) {
     try {
       const a = audio(), t0 = a.currentTime, s = SIG[id], g = a.createGain(), f = a.createBiquadFilter();
@@ -3150,7 +3138,7 @@ async function boot() {
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
       syncGadget(); gpouch.update(dt); gadgets.update(state === "play" ? dt : 0); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
-      physicsTick(dt);
+      physicsTick(bodyDt(dt, ts)); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
         if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
