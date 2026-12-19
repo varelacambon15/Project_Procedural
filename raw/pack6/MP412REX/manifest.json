@@ -32,9 +32,9 @@
       ],
       "material": "mat_cuerpo",
       "color": [
-        0.579,
-        0.579,
-        0.579
+        0.29,
+        0.302,
+        0.322
       ]
     },
     "guardamanos_canon": {
@@ -57,9 +57,9 @@
       ],
       "material": "mat_guardamanos_canon",
       "color": [
-        0.67,
-        0.67,
-        0.67
+        0.722,
+        0.737,
+        0.753
       ]
     },
     "tambor": {
@@ -82,9 +82,9 @@
       ],
       "material": "mat_tambor",
       "color": [
-        0.765,
-        0.765,
-        0.765
+        0.776,
+        0.788,
+        0.8
       ]
     },
     "empunadura": {
@@ -107,9 +107,9 @@
       ],
       "material": "mat_empunadura",
       "color": [
-        0.007,
-        0.007,
-        0.007
+        0.09,
+        0.094,
+        0.102
       ]
     }
   },
