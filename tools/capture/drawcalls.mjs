@@ -15,6 +15,7 @@ const TAG = arg('--tag', 'run');
 const QUALITY = arg('--quality', 'medium');
 const MATS_OLD = process.argv.includes('--mats-old');
 const PORT = Number(arg('--port', '5251'));
+const SHOTS = process.argv.includes('--shots');
 const OUTDIR = path.join(root, 'docs', 'capturas', 'drawcalls');
 fs.mkdirSync(OUTDIR, { recursive: true });
 const req = createRequire(path.join(root, 'package.json'));
@@ -114,12 +115,14 @@ try {
     spawn: { feet: [0, 0, 6], yaw: Math.PI, pitch: 0 },
     cerca: { feet: [0, 0, 2], yaw: Math.PI, pitch: 0 },
     rasante: { feet: [0, 0, 9], yaw: Math.PI, pitch: -0.35 },
+    ...(SHOTS ? { muneco: { feet: [2.5, 0, 55.6], yaw: Math.PI, pitch: -0.05 }, galeria: { feet: [14, 0, 37.4], yaw: Math.PI, pitch: -0.35 } } : {}),
   };
   const out = { tag: TAG, matsOld: MATS_OLD, quality: QUALITY, pbr, shots: {} };
   for (const [n, p] of Object.entries(poses)) {
     // 3 frames por pose (las sombras pueden ir en frames alternos: shadowFrame en gfx.ts)
     out.shots[n] = [];
     for (let f = 0; f < 9; f++) out.shots[n].push(await page.evaluate(PROBE, p));
+    if (SHOTS) await page.screenshot({ path: path.join(OUTDIR, `${TAG}_${n}.png`) });
   }
   fs.writeFileSync(path.join(OUTDIR, `${TAG}.json`), JSON.stringify(out, null, 1));
   const med = (v) => { const a = [...v].sort((x, y) => x - y); return a[a.length >> 1]; };
