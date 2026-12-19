@@ -31,6 +31,8 @@ export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hou
 interface Kind {
   key: string; health: number; level: number; scale?: number; boss?: boolean;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
+  /** Fijo al suelo (torreta): no retrocede ni se deja arrastrar; se queda donde se despliega. */
+  fixed?: boolean;
   /** Colores propios (médico, comandante, fallo). */ paint?: { suit: number; dark: number; vest: number };
   /** Fallo de código: se teletransporta a saltos y es intocable mientras salta. */ glitch?: boolean;
   /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper"; shield?: boolean;
@@ -66,7 +68,7 @@ export function impactKnock(dmg: number, big: boolean, mass: number, fixed = fal
   drone: { key: "drone", health: 260, level: 11, shape: "drone", fly: 3.2, cy: 0, top: 0.7 },
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
   roller: { key: "roller", health: 120, level: 9, shape: "roller", cy: 0.4, top: 1.0 },
-  turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9 },
+  turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
   // Robots nuevos con modelo de Blender (tarea 2, PLAN_ENEMIGOS.md): sabueso en jauría, dron que repara y centinela con escudo
   hound: { key: "hound", health: 340, level: 12, shape: "hound", cy: 0.75, top: 1.05 },
   repairer: { key: "repairer", health: 240, level: 12, shape: "repairer", fly: 2.4, cy: 0, top: 0.55 },
@@ -294,7 +296,7 @@ export class Dummy {
       this.bossPause = Math.max(this.bossPause, 0.09 + 0.13 * f);
       if (this.chase) this.chase.cd = Math.max(this.chase.cd, this.bossPause);
     }
-    if (this.alive && !this.kind.boss) {
+    if (this.alive && !this.kind.boss && !this.kind.fixed) {
       const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
       if (big) { this.staggerT = Math.max(this.staggerT, 0.32 / Math.sqrt(mass)); if (this.windT > 0) { this.windT = 0; } if (this.chase) this.chase.cd = Math.max(this.chase.cd, 0.45); }
       const kv = impactKnock(dmg, big, mass); this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
@@ -671,10 +673,10 @@ export class Dummy {
   /** Lo levanta en el aire `sec` segundos a `h` m (luego cae de golpe). */
   lift(sec: number, h: number) { this.liftT = Math.max(this.liftT, sec); this.liftH = h * (0.85 + Math.random() * 0.3); }
   /** Arrastra al enemigo por el suelo hacia un punto (vórtice), sin pasarse. */
-  drag(to: THREE.Vector3, dist: number) { const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
+  drag(to: THREE.Vector3, dist: number) { if (this.kind.fixed) return; const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
   push(dir: THREE.Vector3, amount: number) {
     // Si el mismo golpe lo acaba de matar, sale volando: lo recoge el ragdoll (m/s; los grandes pesan más)
-    if (!this.alive) {
+    if (!this.alive || this.kind.fixed) {
       if (this.deadT === 0) { const v = Math.min(9, amount * 4.5) / Math.max(1, this.kind.scale ?? 1) * (this.kind.boss ? 0.5 : 1); this.launch = dir.clone().multiplyScalar(v).setY(v * 0.6); }
       return;
     }
@@ -1625,7 +1627,10 @@ export class Dummy {
     else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
     else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
     this.staggerT = Math.max(0, this.staggerT - dt);
-    if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
+    // (E09, torreta: clavada a su base; sin esto el retroceso de cada disparo la empujaba fuera de la sala, y al salir
+    //  del borde de su cobertura caía o se metía en las paredes. Lo que la mueva otro efecto vuelve aquí mismo)
+    if (this.kind.fixed) { this.knock.set(0, 0, 0); if (this.alive) this.group.position.set(this.home.x, this.group.position.y, this.home.z); }
+    else if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
     const px0 = this.group.position.x, pz0 = this.group.position.z;
     const held = this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
