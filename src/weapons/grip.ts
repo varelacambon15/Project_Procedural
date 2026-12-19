@@ -54,6 +54,17 @@ export function sampleSupportSegment(segment: SupportSegment, t: number): { at: 
   return { at: [section.center[0], section.bottom, section.center[2]], section };
 }
 
+/** Punto de apoyo sobre el segmento tal como lo coloca `gun.ts`: la mano entera cabe en el guardamanos (4 cm por
+ *  detrás; 7,5 por delante) y no pasa de un brazo cómodo desde la empuñadura (28 cm; 36 en ametralladora; 45 en
+ *  agarre libre). El medidor `gripcheck` y el anclaje `front` del ensamblador usan esta misma cuenta. */
+export function supportTargetAt(segment: SupportSegment, gripX: number, type: WeaponType | string | undefined, t: number, custom = false): SupportVec {
+  const x0 = segment.start[0], x1 = segment.end[0], len = x1 - x0 || 1;
+  const lo = Math.min(x0 + 0.04, (x0 + x1) / 2);
+  const hi = Math.max(lo, Math.min(x1 - 0.075, gripX + (custom ? 0.45 : type === "lmg" ? 0.36 : 0.28)));
+  const x = Math.min(hi, Math.max(lo, x0 + len * t));
+  return sampleSupportSegment(segment, (x - x0) / len).at;
+}
+
 /** Agarre a dos manos de armas cortas: la izquierda envuelve a la derecha, nunca por encima de la corredera. */
 export const HANDGUN_SUPPORT_OFFSET: SupportVec = [0.016, -0.02, -0.05];
 export function handgunSupportAnchor(right: SupportVec, slideTop: number): SupportVec {

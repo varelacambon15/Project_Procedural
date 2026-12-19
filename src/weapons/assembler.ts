@@ -15,7 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, type Support, type SupportSegment, type SupportSection } from "./grip";
+import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
@@ -1311,7 +1311,7 @@ export class WeaponAssembler {
     let frontAnchor: THREE.Vector3 | null = null;
     if (!handgun && !stockPistol) {
       if (supportWrap) frontAnchor = grip.clone().add(new THREE.Vector3(0.012, -0.018, 0));
-      else if (supportSegment) frontAnchor = supportPointAtT(supportSegment, grip.x, spec.type, supportParameter(spec.type, "front") ?? 0.5);
+      else if (supportSegment) frontAnchor = new THREE.Vector3(...supportTargetAt(supportSegment, grip.x, spec.type, supportParameter(spec.type, "front") ?? 0.5));
     }
     // Anclajes de la mano de apoyo por soporte (perfil de agarre): cada uno sobre su pieza
     const anchors: Record<Support, THREE.Vector3 | null> = {
@@ -1462,14 +1462,6 @@ function colBottom(parts: AssembledPart[], x: number): number | null {
  * Se mide una sola vez al ensamblar; las cinco rodajas conservan centro, ancho y alto para que las manos no dependan
  * de nombres de piezas ni de ajustes por modelo. Los anclajes antiguos se conservan para recargas y otros sistemas.
  */
-function supportPointAtT(sg: SupportSegment, gripX: number, type: string, t: number): THREE.Vector3 {
-  const x0 = sg.start[0], x1 = sg.end[0], len = x1 - x0 || 1;
-  const lo = Math.min(x0 + 0.04, (x0 + x1) / 2);
-  const hi = Math.max(lo, Math.min(x1 - 0.075, gripX + (type === "lmg" ? 0.36 : 0.28)));
-  const x = THREE.MathUtils.clamp(x0 + len * t, lo, hi);
-  return new THREE.Vector3(...sampleSupportSegment(sg, (x - x0) / len).at);
-}
-
 function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox: THREE.Box3 | null, muzzle: THREE.Vector3, spec: WeaponSpec): { seg: SupportSegment | null; wrap: boolean; piece: "front" | "pump" | "receiver" | "wrap" | "handgun" } {
   const handgun = spec.type === "pistol" || spec.type === "revolver";
   const boxOfPart = (p: AssembledPart): THREE.Box3 | null => {

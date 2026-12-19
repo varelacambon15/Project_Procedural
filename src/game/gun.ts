@@ -3,7 +3,7 @@
 import { tuneFist } from "./fistTuner";
 import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
-import { handgunSupportAnchor, sampleSupportSegment, supportParameter, type Support, type SupportVec } from "../weapons/grip";
+import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import type { PartRole, WeaponType } from "../weapons/types";
@@ -2796,9 +2796,7 @@ export class Gun {
       const t = supportParameter(this.spec?.type, s, hold?.at);
       if (t !== null && h.supportSegment && (!handgun || twoHanded)) {
         // (91) La mano entera cabe en el guardamanos (4 cm por detrás; 7,5 por delante, que el índice sale en diagonal) y nunca a más de 28 cm de la empuñadura
-        const sg = h.supportSegment, x0 = sg.start[0], x1 = sg.end[0], len = x1 - x0 || 1;
-        const lo = Math.min(x0 + 0.04, (x0 + x1) / 2), hi = Math.max(lo, Math.min(x1 - 0.075, h.grip.x + (s === "custom" ? 0.45 : this.spec?.type === "lmg" ? 0.36 : 0.28)));
-        return V(...sampleSupportSegment(sg, (THREE.MathUtils.clamp(x0 + len * t, lo, hi) - x0) / len).at);
+        return V(...supportTargetAt(h.supportSegment, h.grip.x, this.spec?.type, t, s === "custom"));
       }
       if (s === "custom") { // respaldo sin segmento: agarre libre entre la empuñadura y la boca
         const f = Math.min(1, Math.max(0, hold?.at ?? 0.5)), x0 = h.grip.x + 0.07, x1 = Math.min(m.muzzle.x - 0.04, h.grip.x + 0.42);
