@@ -53,3 +53,46 @@ export const PUNCH: Readonly<Record<string, number>> = { sniper: 1.5, revolver: 
 /** (notas 04/12: «las armas necesitan más retroceso, para hacer valer los accesorios y habilidades que lo controlan»)
  *  Escala general del retroceso de cámara (los accesorios y el manejo siguen multiplicando sobre esto). */
 export const RECOIL_SCALE = 1.35;
+
+/**
+ * (notas 19/12: «al apuntar se levanta la mira de hierro pero el arma sigue en el mismo sitio»; «no hay apenas retroceso
+ * real») Retroceso de CÁMARA al apuntar, estilo Call of Duty: la vista sube de verdad (desplaza el disparo) y el arma la
+ * acompaña con su mira alineada. Antes, en ADS la cámara recibía el 65 % del de cadera (≈ 0,3–0,5° por disparo en pistola/fusil/
+ * subfusil, ~2° en escopeta/francotirador, devuelto en ~0,1–0,2 s) y el arma cabeceaba 1,5–35°: todo el retroceso era visual.
+ * - `pitch`: subida por disparo (rad) con control 1 (manejo 40, sin accesorios); se multiplica por el control del arma.
+ * - `carry`: parte de cada subida que NO vuelve sola (queda en la mirada del jugador: hay que compensar bajando).
+ * - `recover`: factor de la velocidad de vuelta del resto al apuntar (< 1: la ráfaga trepa antes de volver).
+ */
+export interface AdsCamKick { pitch: number; carry: number; recover: number }
+const DEG = Math.PI / 180;
+export const ADS_CAM_KICK: Readonly<Record<string, AdsCamKick>> = {
+  pistol: { pitch: 1.8 * DEG, carry: 0.3, recover: 0.75 },
+  revolver: { pitch: 2.6 * DEG, carry: 0.25, recover: 0.75 },
+  smg: { pitch: 0.8 * DEG, carry: 0.35, recover: 0.6 },
+  rifle: { pitch: 1.0 * DEG, carry: 0.35, recover: 0.6 },
+  bullpup: { pitch: 0.95 * DEG, carry: 0.35, recover: 0.6 },
+  lmg: { pitch: 0.85 * DEG, carry: 0.4, recover: 0.55 },
+  shotgun: { pitch: 2.8 * DEG, carry: 0.2, recover: 0.8 },
+  sniper: { pitch: 3.0 * DEG, carry: 0.2, recover: 0.8 },
+  launcher: { pitch: 2.4 * DEG, carry: 0.2, recover: 0.8 },
+  harpoon: { pitch: 2.0 * DEG, carry: 0.2, recover: 0.8 },
+  flamethrower: { pitch: 0.05 * DEG, carry: 0, recover: 1 },
+};
+export function adsCamKick(type: string): AdsCamKick { return ADS_CAM_KICK[type] ?? ADS_CAM_KICK.rifle; }
+
+/**
+ * Subida de cámara de un disparo. `hip` = la de cadera de siempre (rad, ya con todos sus multiplicadores); `ctrl` =
+ * control del arma (manejo, accesorios, calibre, armadura, contundencia de clase, patrón). Con `aim` 0 devuelve
+ * exactamente la de cadera (no cambia); al apuntar mezcla hacia la de ADS. `carry` va a la mirada del jugador.
+ */
+export function camKickShot(type: string, aim: number, hip: number, ctrl: number): { spring: number; carry: number } {
+  const a = Math.min(1, Math.max(0, aim)), k = adsCamKick(type);
+  const total = hip * (1 - a) + k.pitch * ctrl * a;
+  const carry = total * k.carry * a;
+  return { spring: total - carry, carry };
+}
+/** Factor de la velocidad de vuelta del retroceso de cámara según el apuntado (1 en cadera). */
+export function camRecoverFactor(type: string, aim: number): number {
+  const a = Math.min(1, Math.max(0, aim));
+  return 1 + (adsCamKick(type).recover - 1) * a;
+}

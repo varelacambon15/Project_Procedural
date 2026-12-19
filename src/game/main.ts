@@ -3105,6 +3105,7 @@ async function boot() {
       }
       if (!dialog.isOpen && nav.current === null && document.activeElement?.closest("#dialog") === null) nav.setRoot($(state === "pause" || state === "title" ? "start" : state === "workbench" ? "workbench" : state));
     }
+    { const carry = gun.takeRecoilCarry(); if (carry) player.pitch = Math.min(1.45, Math.max(-1.45, player.pitch + carry)); } // (ADS: parte del retroceso queda en la mirada)
     player.applyCamera(camera, gun.recoil);
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }

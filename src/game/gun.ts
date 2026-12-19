@@ -40,7 +40,7 @@ const sequencePathAt: typeof sequencePathAtRaw = (c, ...r) => (realOff(c) ? null
 import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
-import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
+import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, hipScale, projectPoint, projectedSize } from "./vmfit";
 
@@ -159,6 +159,9 @@ export class Gun {
   private triggerHeld = false;
   private equipT = 0; private equipDur = 0.45;
   recoil = 0; recoilYaw = 0;
+  /** Subida de cámara al apuntar que no vuelve sola (la consume la mirada del jugador: `takeRecoilCarry`). */
+  recoilCarry = 0;
+  takeRecoilCarry(): number { const c = this.recoilCarry; this.recoilCarry = 0; return c; }
   /** Capa de animación procedural (lógica pura, parámetros por clase en data/anim.json). */
   readonly anim = new ViewAnimator();
   /** Encargo 46: vértices muestreados del modelo (sin el FX de linterna/láser) para medir su silueta en pantalla. */
@@ -1617,7 +1620,7 @@ export class Gun {
 
     // Recuperación del retroceso
     const handling = s?.stats.manejo ?? 50;
-    this.recoil += (0 - this.recoil) * Math.min(1, dt * (5 + handling / 12) * recoilRecover(s?.type ?? ""));
+    this.recoil += (0 - this.recoil) * Math.min(1, dt * (5 + handling / 12) * recoilRecover(s?.type ?? "") * camRecoverFactor(s?.type ?? "", this.aimT));
     this.recoilYaw += (0 - this.recoilYaw) * Math.min(1, dt * 8 * recoilRecover(s?.type ?? ""));
 
     // ---------- Animación (capa procedural: src/game/anim.ts) ----------
@@ -3283,7 +3286,10 @@ export class Gun {
     // Patrón de retroceso propio del arma: subida dominante + deriva lateral determinista (con un poco de ruido)
     const pat = recoilPattern(s.statSeed), i = Math.min(this.sprayIndex++, pat.length - 1);
     const lateral = accessory(s.muzzle)?.id === "acc:compensator" || accessory(s.muzzle)?.id === "acc:brake" ? 0.55 : 1;
-    this.recoil += rp.vertical * kickPower * mods.recoilV * pat[i][0];
+    // (notas 19/12) Al apuntar, la cámara sube de verdad por clase (`camKickShot`); en cadera, el mismo valor de siempre
+    const ctrl = (1.4 - s.stats.manejo / 100) * mods.recoil * calKick * recoilPunch(s.type, s.stats.dano) * this.perks.armorRecoil * mods.recoilV * pat[i][0];
+    const ck = camKickShot(s.type, this.aimT, rp.vertical * kickPower * mods.recoilV * pat[i][0], ctrl);
+    this.recoil += ck.spring; this.recoilCarry += ck.carry;
     this.recoilYaw += rp.horizontal * kickPower * (pat[i][1] * lateral + (Math.random() - 0.5) * 0.3);
     const shakeN = recoilShake(s.type, s.stats.dano, calKick) * mods.recoil * (quiet ? 0.4 : 1);
     if (shakeN > 0) this.hooks.shake?.(shakeN);
