@@ -41,6 +41,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
+import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, aimScale, apparentEnlarge, fitViewModelBox, fitViolation, hipScale, projectPoint, projectedSize, type VmCorner, type VmFitResult } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
@@ -413,7 +414,9 @@ export class Gun {
   private burstLeft = 0; private burstTimer = 0;
   private cycleT = 0; private cycleDur = 0.45;
   /** Escopeta basculante: piezas que giran con los cañones y punto de la bisagra (coordenadas del arma). */
-  private breakParts: { p: AssembledPart; rz: number }[] = []; private hinge = new THREE.Vector3(); private breakEjected = false;
+  private breakParts: { p: AssembledPart; rz: number }[] = []; private hinge = new THREE.Vector3(); private breakEjected = false; private breakEjectN = 2;
+  /** Cartuchos que acredita la recarga en curso (0 = llenar el cargador, como el resto de armas). */
+  private reloadAmmo = 0;
   /** Revólver de acción simple: amartillar tras cada disparo (gesto del pulgar). */ private cockT = 0;
   /** Acción real del modelo del arma (campo accion de los packs), para el sonido del ciclo. Lo fija main.ts. */
   actionOf: ((spec: NonNullable<Gun["spec"]>) => string | undefined) | null = null;
@@ -815,6 +818,7 @@ export class Gun {
       this.pending = { item, rebuild };
       if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1);
       this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
+      this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
       return;
     }
     this.pending = null; this.holsterT = 0;
@@ -828,6 +832,7 @@ export class Gun {
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
     this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
+    this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4), this.primaryHand?.() ?? false); }
@@ -1084,6 +1089,13 @@ export class Gun {
     return sz.y > sz.x * 0.8;
   }
 
+  /** Cancela la recarga en curso sin acreditar munición (basculante al disparar o al cambiar de arma). */
+  private cancelReload() {
+    this.reloadT = 0; this.reloadSnd = null; this.reloadDone = 0; this.reloadAmmo = 0;
+    this.shellTrack = null; this.anim.reloadOverride = null; this.reloadPhase = null;
+    this.breakEjected = false; this.breakEjectN = 0; this.breakAng = 0;
+  }
+
   startReload() {
     // 93: con el lanzador activo, la recarga es la suya (mano de apoyo al lanzador, sin tocar el cargador del arma)
     if (this.ubglOn) { this.startUbglReload(); return; }
@@ -1094,13 +1106,13 @@ export class Gun {
     const missing = Math.max(1, this.magCap - this.item.ammo);
     // Escopetas: con cargador (cuelga bajo el cajón), cambio de cargador; con tubo, cartucho a cartucho los que falten
     // (antes siempre 4) y solo se bombea si estaba vacía
-    this.anim.reloadOverride = null;
+    this.anim.reloadOverride = null; this.reloadAmmo = 0;
     if (s.type === "shotgun" && this.model && s.archetype === "double") {
       // Basculante: abrir (los cañones caen sobre la bisagra), expulsar las vainas, meter uno o dos cartuchos y cerrar
-      const n = Math.min(2, missing), ph: [string, number][] = [["tilt", 0.5], ["open", 0.55], ["eject", 0.45], ...Array.from({ length: n }, () => ["load", 1] as [string, number]), ["close", 0.5], ["settle", 0.45]];
-      const tot = ph.reduce((a, x) => a + x[1], 0);
-      this.anim.reloadOverride = { style: "break", phases: ph.map(([id, w]) => [id, w / tot] as [string, number]), tilt: [-0.12, 0.18, -0.3], drop: [0.02, 0.02, 0] };
-      time = (0.95 + 0.4 * n) * (1.35 - s.stats.manejo / 200); this.breakEjected = false;
+      const plan = breakReloadPlan(s.stats.cargador, this.item.ammo, s.stats.manejo, this.reloadT > 0 || this.equipT > 0);
+      if (!plan) return;
+      this.anim.reloadOverride = { style: "break", phases: plan.phases, tilt: [-0.12, 0.18, -0.3], drop: [0.02, 0.02, 0] };
+      time = plan.duration; this.breakEjected = false; this.breakEjectN = plan.ejected; this.reloadAmmo = plan.rounds;
     } else if (s.type === "revolver" && this.actionOf?.(s) === "revolver_simple") {
       // Acción simple: se abre la portilla y se carga bala a bala, girando el tambor una recámara cada vez
       const ph: [string, number][] = [["tilt", 0.5], ["gate", 0.35], ...Array.from({ length: missing }, () => ["round", 1] as [string, number]), ["close", 0.35], ["settle", 0.45]];
@@ -1539,13 +1551,17 @@ export class Gun {
       while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.reloadDone++; }
     }
     if (this.reloadT > 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) {
-      it.ammo = s.stats.cargador; if (!this.reloadSnd) this.sfx("cycle");
+        it.ammo = this.reloadAmmo > 0 ? breakReloadAmmo(s.stats.cargador, it.ammo, this.reloadAmmo) : s.stats.cargador; this.reloadAmmo = 0; if (!this.reloadSnd) this.sfx("cycle");
       for (const a of this.fx?.reloadEnd() ?? []) {
         // Eco de recarga: bala extra por encima del cargador; el resto de acciones, por runFx
         if (a.type === "ammo") it.ammo = Math.max(it.ammo, Math.min(this.magCap + a.n, it.ammo + a.n));
         else this.runFx([a], 0);
       }
     } }
+    // Basculante: si queda un cartucho vivo, disparar interrumpe la recarga (se cierra y se dispara ese cartucho)
+    if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && s.archetype === "double"
+      && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !c.sprinting && this.pending === null && this.overheatT <= 0)
+      this.cancelReload();
     if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
@@ -1654,7 +1670,7 @@ export class Gun {
         p.object.position.set(this.hinge.x + d.x * c - d.y * sn, this.hinge.y + d.x * sn + d.y * c, p.base.z);
         p.object.rotation.z = rz + a;
       }
-      if (st === "break" && ph?.id === "eject" && !this.breakEjected) { this.breakEjected = true; this.ejectShells(2); }
+      if (st === "break" && ph?.id === "eject" && !this.breakEjected) { this.breakEjected = true; this.ejectShells(this.breakEjectN); }
     }
     // Acción simple: el tambor gira una recámara (60°) por cada bala que entra
     if (this.mag && this.anim.reloadOverride?.style === "gate" && pose.phase) {
