@@ -4,7 +4,8 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { GADGET_KINDS, GADGET_RARITIES, GRAVITY_WELL, gadgetEffect, makeGadget, turretKillTime, type GadgetSpec } from "../src/game/gadgets";
-import { GadgetFx, type GadgetHooks } from "../src/game/gadgetfx";
+import { GadgetFx, HARPOON_FX, ARC_RADIUS, arcPoints, type GadgetHooks } from "../src/game/gadgetfx";
+import { BEAM_RADIUS } from "../src/game/combatfx";
 import { fireZone, makeGrenade } from "../src/game/grenades";
 import type { Dummy } from "../src/game/dummies";
 import "./fakedom";
@@ -120,5 +121,48 @@ describe("E04 · incendiaria: charco de fuego", () => {
     expect(rig.scene.children).toHaveLength(1); // (queda solo el destello del estallido, que se apaga solo a los 0,45 s)
     rig.fx.update(1);
     expect(rig.scene.children).toHaveLength(0);
+  });
+});
+
+describe("E04 · arpón eléctrico: cable grueso, destello y arco en el impacto", () => {
+  /** Azar con semilla: las mismas desviaciones en cada ejecución. */
+  const seeded = (seed: number) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
+  const tagged = (scene: THREE.Scene, fx: string) => scene.children.filter((o) => o.userData.fx === fx);
+
+  it("un arco eléctrico va de un punto a otro y solo zigzaguea por el medio", () => {
+    const a = new THREE.Vector3(0, 1, -5), b = new THREE.Vector3(0, 1, -3);
+    const p = arcPoints(a, b, 0.3, seeded(7));
+    expect(p).toHaveLength(7);
+    expect(p[0].equals(a)).toBe(true); expect(p[6].equals(b)).toBe(true);
+    for (const q of p.slice(1, 6)) { expect(q.z).toBeGreaterThan(-5); expect(q.z).toBeLessThan(-3); expect(Math.hypot(q.x, q.y - 1)).toBeLessThanOrEqual(0.3); }
+    expect(Math.max(...p.slice(1, 6).map((q) => Math.hypot(q.x, q.y - 1)))).toBeGreaterThan(0.1);
+    // Casi vertical tampoco se rompe, y entre dos puntos iguales no hay tramos
+    for (const q of arcPoints(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.02, 4, 0), 0.3, seeded(9))) expect(Number.isFinite(q.x + q.y + q.z)).toBe(true);
+    expect(arcPoints(a, a, 0.3)).toHaveLength(2);
+  });
+
+  it("al ensartar: cable 3 veces más grueso que un haz, destello y arcos en el impacto; todo se retira solo", () => {
+    const target = foe(0, -5);
+    const rig = gadgetRig([target.as]);
+    expect(rig.fx.use(makeGadget(1, "harpoon", "comun"))).toBe(true);
+    expect(rig.onHit).toHaveBeenCalledTimes(1);
+    const cable = tagged(rig.scene, "cable");
+    expect(cable).toHaveLength(1);
+    expect(HARPOON_FX.width).toBe(3);
+    expect((cable[0] as THREE.Mesh).scale.x).toBeCloseTo(BEAM_RADIUS * 3, 9);
+    expect(tagged(rig.scene, "arc")).toHaveLength(HARPOON_FX.arcs * 6);
+    for (const o of tagged(rig.scene, "arc")) expect((o as THREE.Mesh).scale.x).toBe(ARC_RADIUS);
+    expect(rig.scene.children.some((o) => o.userData.r === HARPOON_FX.flash)).toBe(true);
+    rig.fx.update(1);
+    expect(rig.scene.children).toHaveLength(0);
+  });
+
+  it("si no ensarta a nadie el cable grueso sale igual, pero sin destello ni arcos", () => {
+    const rig = gadgetRig([]);
+    expect(rig.fx.use(makeGadget(1, "harpoon", "comun"))).toBe(true);
+    expect(tagged(rig.scene, "cable")).toHaveLength(1);
+    expect(tagged(rig.scene, "arc")).toHaveLength(0);
+    expect(rig.scene.children.some((o) => o.userData.r)).toBe(false);
+    expect(rig.onHit).not.toHaveBeenCalled();
   });
 });
