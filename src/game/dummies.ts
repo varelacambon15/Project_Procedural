@@ -14,7 +14,7 @@ import { gore, sideOf } from "./gore";
 import { settings } from "./settings";
 import { layoutBossBars } from "./bossbar";
 /** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
-const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento"]);
+const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento", "mat_visor"]);
 let dummyNum = 0;
 
 export type Element = "fuego" | "electrico" | "explosive" | null;
@@ -431,13 +431,14 @@ export class Dummy {
         mm.color.setScalar(0.055);
         mm.roughness = 1;
         if (mm.emissive) { mm.emissive.setHex(0x2a0d04); mm.emissiveIntensity = 0.5; }
+        if (mm instanceof VertexPbrMaterial) mm.emK.value = 0; // (visor fundido: sin brillo al carbonizarse)
       }
     });
   }
   /** Deshace el carbonizado (blancos de práctica que reaparecen). */
   private unchar() {
     for (const s of this.charSaved) {
-      s.m.color.setHex(s.color); s.m.roughness = s.rough;
+      s.m.color.setHex(s.color); s.m.roughness = s.rough; if (s.m instanceof VertexPbrMaterial) s.m.emK.value = 1;
       if (s.m.emissive) { s.m.emissive.setHex(s.emissive); s.m.emissiveIntensity = s.ei; }
     }
     this.charSaved = []; this.charred = false; this.emberT = 0;
@@ -847,7 +848,7 @@ export class Dummy {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.children.length || m.userData.noHit || !m.parent) return;
       // (tiras del visor: piezas finas que brillan; su sombra no se aprecia y costaba 8 llamadas por soldado)
-      if (md.humanoid && (m.material as THREE.Material).name === "mat_visor") { m.castShadow = false; return; }
+      if (md.humanoid && (m.material as THREE.Material).name === "mat_visor") m.castShadow = false; // (19/12: y se funde con su segmento, emisivo por vertice)
       if (!ok(m)) return;
       const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
     });
@@ -856,7 +857,7 @@ export class Dummy {
       if (ms.length < 2) continue;
       if (!mat) { mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] }); gore.warm(mat); }
       const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
-      const f = mergeByVertexPbr(ms, mat); if (!f) continue;
+      const f = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor"); if (!f) continue;
       const gone = new Set<THREE.Object3D>(ms);
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
@@ -1694,6 +1695,7 @@ export class Dummy {
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
+    this.scan.visible = sm.opacity > 0; // (19/12: a opacidad 0 seguia costando una llamada por muneco)
     const b = this.bar;
     const hp = this.layers[this.layers.length - 1];
     const hpW = Math.max(0, (hp.value / hp.max) * 100);

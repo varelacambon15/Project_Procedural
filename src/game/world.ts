@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, getLang } from "../i18n";
 import { buildNightCity } from "./nightcity";
-import { mergeStatic } from "./merge";
+import { mergeList, mergeStatic } from "./merge";
 import { roughnessTexture } from "../weapons/textures";
 import { dress } from "./surfmaps";
 import { loadSalaModel, preloadSalaModels } from "./salamodels";
@@ -791,6 +791,9 @@ export function buildRange(scene: THREE.Scene): World {
     gl.scene.rotation.y = -Math.PI / 2;
     gl.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; shootables.push(m); } });
     forge.add(gl.scene);
+    // Una malla por material (rendimiento: ~45 llamadas -> ~8); el anillo y el plato (`mov_*`) giran y quedan aparte
+    const live = new Set<THREE.Object3D>(); gl.scene.traverse((o) => { if (o.name.startsWith("mov_")) live.add(o); });
+    mergeStatic(gl.scene, live);
   }, () => { /* sin modelo: queda la colisión */ });
   hang(t("sign.forge"), "#5fd7ff", SPOT.forge, 2.6).position.x = -22.05; // por delante de la forja, que sobresale de la pared
   // Vigas del techo del hangar (kit 80c, instanciadas y sin raycast): cajas invisibles con su medida para que las balas
@@ -949,6 +952,9 @@ export function buildRange(scene: THREE.Scene): World {
   // Rendimiento: lo estático se fusiona por material (cientos de mallas → unas decenas de llamadas de dibujo). Quedan
   // fuera lo que cambia de visibilidad (noche/día, lámparas) y lo animado (la bandeja del terminal); la ciudad se
   // fusiona dentro de su propio grupo, que se enciende y apaga entero
+  // Las piezas solo-de-dia (luminarias, vigas, rotulos) se encienden y apagan juntas: se funden por material dentro de
+  // su padre (11 filas x 5 paneles + viga: ~66 llamadas de dibujo -> 2) y setNight alterna las fusionadas
+  dayOnly.splice(0, dayOnly.length, ...mergeList(dayOnly));
   const camObj = scene.children.find((o) => (o as THREE.Camera).isCamera);
   mergeStatic(scene, new Set<THREE.Object3D>([motes, city.group, lidPivot, mesaPrim, ...modeObjs.values(), ...dayOnly, ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
   mergeStatic(city.group);
