@@ -1081,9 +1081,9 @@
   "tipo_juego": "rifle",
   "chasis": "convencional",
   "era_sugerida": null,
-  "largo_m": 0.8715,
-  "triangulos_total": 5535,
-  "boca_diametro_m": 0.0311,
+  "largo_m": 0.8758,
+  "triangulos_total": 2632,
+  "boca_diametro_m": 0.0305,
   "mira_integrada": null,
   "piezas_ausentes": [],
   "mira": {
@@ -1097,41 +1097,41 @@
   },
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 1313,
+    "triangulos": 690,
     "seccion_union_m": {
-     "alto": 0.123,
-     "ancho": 0.1338
+     "alto": 0.0469,
+     "ancho": 0.0597
     }
    },
    "cuerpo": {
-    "triangulos": 1574
+    "triangulos": 777
    },
    "culata": {
-    "triangulos": 713,
+    "triangulos": 415,
     "seccion_union_m": {
-     "alto": 0.051,
-     "ancho": 0.051
+     "alto": 0.0507,
+     "ancho": 0.0232
     }
    },
    "empunadura": {
-    "triangulos": 937,
+    "triangulos": 320,
     "seccion_union_m": {
      "largo": 0.1737,
-     "ancho": 0.1248
+     "ancho": 0.0537
     }
    },
    "cargador": {
-    "triangulos": 603,
+    "triangulos": 231,
     "seccion_union_m": {
-     "largo": 0.1263,
-     "ancho": 0.0925
+     "largo": 0.1252,
+     "ancho": 0.0336
     }
    },
    "mira": {
-    "triangulos": 395,
+    "triangulos": 199,
     "seccion_union_m": {
      "largo": 0.0392,
-     "ancho": 0.0
+     "ancho": 0
     }
    }
   },
@@ -1173,8 +1173,8 @@
    ],
    "raíl_inferior": [
     0.22,
-    0.1914,
-    0.0
+    0.2547,
+    0
    ]
   }
  },
