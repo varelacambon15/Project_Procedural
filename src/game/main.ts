@@ -67,6 +67,7 @@ import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorMod
 void loadArmorModels();
 import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
+import { radarBlips, wrapPi, type RadarContact } from "./radarblips";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
@@ -2619,8 +2620,10 @@ async function boot() {
   const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
   const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
-  const RADAR_RANGE = 45; // metros mostrados en el disco
-  const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
+  // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
+  // están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
+  const rContacts: RadarContact[] = [];
+  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss }); };
   let radarT = 1;
   function radarHud(dt: number) {
     radarT += dt;
@@ -2629,22 +2632,19 @@ async function boot() {
     if (radarT < 1 / 30) return; radarT = 0;
     const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
     for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
-    const px = player.pos.x, pz = player.pos.z, r2 = RADAR_RANGE * RADAR_RANGE; let n = 0;
-    const put = (d: Dummy) => {
-      if (n >= 24) return;
-      const p = d.group.position, dx = p.x - px, dz = p.z - pz;
-      if (dx * dx + dz * dz > r2) return;
-      const ang = wrapPi(Math.atan2(dx, -dz) - face), rho = Math.min(1, Math.hypot(dx, dz) / RADAR_RANGE) * 44;
+    rContacts.length = 0;
+    for (const d of mobs.list) if (d.alive && d.group.visible) rCollect(d);
+    for (const d of waves.list) if (d.alive && d.group.visible) rCollect(d);
+    for (const d of dummies) if (d.alive && d.group.visible) rCollect(d);
+    const blips = radarBlips(player.pos, face, rContacts);
+    for (let n = 0; n < blips.length; n++) {
+      const b = blips[n];
       let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
-      el.hidden = false; el.className = d.kind.boss ? "boss" : "";
-      el.style.left = `${50 + Math.sin(ang) * rho}%`; el.style.top = `${50 - Math.cos(ang) * rho}%`;
-      el.style.opacity = (0.55 + 0.45 * (1 - rho / 44)).toFixed(2);
-      n++;
-    };
-    for (const d of mobs.list) if (d.alive && d.group.visible) put(d);
-    for (const d of waves.list) if (d.alive && d.group.visible) put(d);
-    for (const d of dummies) if (d.alive && d.group.visible) put(d);
-    for (let i = n; i < rPool.length; i++) rPool[i].hidden = true;
+      el.hidden = false; el.className = b.boss ? "boss" : "foe";
+      el.style.left = `${b.left}%`; el.style.top = `${b.top}%`;
+      el.style.opacity = b.alpha.toFixed(2);
+    }
+    for (let i = blips.length; i < rPool.length; i++) rPool[i].hidden = true;
   }
 
   // ---------- Botín de enemigos ----------
