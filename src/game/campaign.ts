@@ -133,6 +133,12 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
 export const STAGES: readonly CampaignStage[] = data.stages as CampaignStage[];
 export const STAGE_COUNT = STAGES.length;
 export const LEVELS_PER_STAGE = 10;
+/**
+ * Etapas abiertas (18/12: la 1 y la 2, con niveles hechos a mano en procnetlevels.ts). Las demás salen como «coming
+ * soon»: bloqueadas aunque se venza al jefe anterior. Punto único: el selector solo tiene que leer `stageComingSoon`.
+ */
+export const OPEN_STAGES = 2;
+export const stageComingSoon = (e: number) => e > OPEN_STAGES;
 
 // ---------- Tipos de nivel: reparto fijo por etapa (sin semilla, para poder avisarlo en el selector) ----------
 /**
@@ -514,9 +520,9 @@ export const hasRecord = (s: CampaignState, id: string) => (s.records ?? []).inc
 export const emptyChallenges = (): LevelChallenges => ({ clears: 0, types: [] });
 const rec = (s: CampaignState, id: string): LevelRecord => s.levels[id] ?? { done: false, bestTime: null, runs: 0, challenges: emptyChallenges() };
 
-/** e1-l1 está abierto; cada nivel se abre al completar el anterior (el 1 de una etapa, al vencer al jefe de la anterior). */
+/** e1-l1 está abierto (y nada de una etapa «coming soon»); cada nivel se abre al completar el anterior (el 1 de una etapa, al vencer al jefe de la anterior). */
 export function isUnlocked(s: CampaignState, id: string): boolean {
-  const p = levelPos(id); if (!p) return false;
+  const p = levelPos(id); if (!p || stageComingSoon(p.e)) return false;
   const prev = p.n > 1 ? { e: p.e, n: p.n - 1 } : p.e > 1 ? { e: p.e - 1, n: LEVELS_PER_STAGE } : null;
   return !prev || rec(s, levelId(prev.e, prev.n)).done;
 }
@@ -573,7 +579,7 @@ export function finishLevel(s: CampaignState, level: CampaignLevel, r: RunResult
   return { state, rewards: {
     credits, rarity: guaranteed ? STAGES[pos.e - 1].bossReward.rarity : level.reward.rarity, guaranteed,
     challenge: won ? { type: won.type, goal: won.goal, reward: won.reward, first } : null,
-    firstClear, unlocked: next ? levelId(next.e, next.n) : null,
+    firstClear, unlocked: next && !stageComingSoon(next.e) ? levelId(next.e, next.n) : null,
   } };
 }
 
