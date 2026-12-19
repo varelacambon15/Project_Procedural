@@ -214,6 +214,15 @@ describe("armas largas despiezadas", () => {
     expect(w.lineage!.ops).toEqual(w.tweaks);
   });
 
+  it("SR410 queda como «sin cambio de empuñadura» aunque el manifiesto no traiga noGrip", async () => {
+    const { SIN_CAMBIO_EMPUNADURA, sinCambioEmpunadura } = await import("../src/weapons/generator");
+    expect(SIN_CAMBIO_EMPUNADURA.has("x-p5-sr410")).toBe(true);
+    expect(sinCambioEmpunadura({ id: "x-p5-sr410", noGrip: false })).toBe(true);
+    const ws = many(600, "shotgun").filter((w) => w.parts[0].from === "x-p5-sr410");
+    expect(ws.length).toBeGreaterThan(0);
+    for (const w of ws) expect(w.parts.some((p) => p.role === "grip")).toBe(false);
+  });
+
   it("en un lote, armas de la misma base no son casi iguales", () => {
     const ws = many(300, "rifle");
     let pairs = 0, near = 0;

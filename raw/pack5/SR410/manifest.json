@@ -6,7 +6,7 @@
  "era_sugerida": "moderna",
  "base_real": "Escopeta de tambor SR410 (revólver con culata y guardamanos de madera)",
  "cargador_tipo": "tambor_integrado",
- "piezas_ausentes_nota": "empuñadura integrada en la culata",
+ "piezas_ausentes_nota": "empuñadura integrada en la culata (sin pieza propia; sin cambio de empuñadura)",
  "largo_m": 0.9,
  "alto_m": 0.2095,
  "orientacion": "+X = boca, +Y = arriba, Z = grosor",
@@ -15,7 +15,7 @@
  "normales": "aristas vivas por encima de 32°",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 1568,
+   "triangulos": 1676,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.07,
@@ -23,8 +23,8 @@
     0.0001
    ],
    "bbox_local_min": [
-    0.0,
-    -0.069,
+    0,
+    -0.0784,
     -0.0358
    ],
    "bbox_local_max": [
@@ -40,7 +40,7 @@
    ]
   },
   "cuerpo": {
-   "triangulos": 2253,
+   "triangulos": 2339,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -49,11 +49,11 @@
    ],
    "bbox_local_min": [
     -0.19,
-    0.0331,
+    0.028,
     -0.0358
    ],
    "bbox_local_max": [
-    0.4065,
+    0.07,
     0.2095,
     0.0358
    ],
@@ -90,7 +90,7 @@
    ]
   },
   "culata": {
-   "triangulos": 441,
+   "triangulos": 545,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.19,
@@ -100,12 +100,12 @@
    "bbox_local_min": [
     -0.26,
     -0.0932,
-    -0.0137
+    -0.0225
    ],
    "bbox_local_max": [
-    0.0,
-    0.0832,
-    0.0128
+    0,
+    0.0852,
+    0.0215
    ],
    "material": "mat_culata",
    "color": [
@@ -148,7 +148,7 @@
   ],
   "raíl_inferior": [
    0.379,
-   0.0746,
+   0.0635,
    0.0001
   ],
   "raíl_frontal": [
@@ -157,7 +157,7 @@
    0.0
   ]
  },
- "triangulos_total": 5681,
+ "triangulos_total": 5979,
  "piezas_ausentes": [
   "empunadura",
   "mira"
