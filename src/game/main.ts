@@ -2842,7 +2842,7 @@ async function boot() {
       const lines = [`PRUEBA TERMINADA · calidad ${settings.quality} · ${info.ancho}×${info.alto} · pixelRatio ${info.pixelRatio} · GPU: ${String(info.gpu).slice(0, 70)}`, ...v.lines, v.best ? `MAYOR MEJORA: ${v.best}` : "Ningún ajuste mejora ≥ 5 %: el cuello no es ninguno de los probados."];
       showBench(`${lines.join("\n")}\n(se cierra solo en 2 min o con F7)`, 120000);
       const rep = { version: 1, fecha: new Date().toISOString(), equipo: info, resultados: results, veredicto: { baseFps: v.baseFps, mayorMejora: v.best, lineas: v.lines } };
-      const io = (globalThis as unknown as { ppSession?: SessionIO }).ppSession ?? browserSessionIo;
+      const io = (globalThis as unknown as { ppSession?: SessionIO }).ppSession ?? sessionIo; // (integra: browserSessionIo es ya una fabrica, sesion-f10)
       void io.write(`bench/bench-${sessionName(new Date())}.json`, textToBase64(JSON.stringify(rep, null, 2))).catch(() => undefined);
       session.event("bench", { equipo: info, veredicto: v.lines, mayorMejora: v.best });
       console.info(lines.join("\n"));
