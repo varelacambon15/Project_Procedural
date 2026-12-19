@@ -243,6 +243,11 @@ body.reduce-flash #phealth.gain .ptrack.hp::before { animation: none; }
 #radarhud .rblips { position: absolute; inset: 0; }
 #radarhud .rblips div { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: var(--hud-accent); box-shadow: 0 0 3px rgba(127,230,236,.55); }
 #radarhud .rblips div.boss { width: 5px; height: 5px; margin: -2.5px; background: var(--hud-warn); box-shadow: 0 0 3px rgba(242,165,65,.6); }
+/* Mapa 2D de la sala (E08, ajuste `minimap`): lienzo cuadrado en vez del disco; el radar vuelve al apagar el ajuste */
+#radarhud.map { width: clamp(116px, 9.4vw, 152px); }
+#radarhud.map .rtape, #radarhud.map .rdisc { display: none; }
+#radarhud .rmap { display: block; width: 100%; aspect-ratio: 1; border: var(--hud-hair) solid var(--hud-line); background: linear-gradient(180deg, rgba(10,20,24,.5), rgba(8,16,20,.32)); }
+#radarhud .rmap[hidden] { display: none; }
 body.touch #radarhud { display: none; }
 body.in-menu #radarhud { visibility: hidden; }
 /* Estado de modo (oleada, incursión, HACK…): una sola línea arriba en el centro, sin recuadro */

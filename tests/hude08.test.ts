@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import { infoModHudLayer } from "../src/game/ui/modulehud";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const html = readFileSync(join(ROOT, "index.html"), "utf8");
 const css = readFileSync(join(ROOT, "src/game/game.css"), "utf8");
 const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
 const moduleHud = readFileSync(join(ROOT, "src/game/ui/modulehud.ts"), "utf8");
+const start = readFileSync(join(ROOT, "src/game/ui/start.ts"), "utf8");
 
 describe("E08 · heartbeat", () => {
   it("el sensor de latidos no tiene icono en el HUD de la izquierda (solo en la pantalla del arma)", () => {
@@ -22,5 +24,22 @@ describe("E08 · heartbeat", () => {
     expect(main).not.toMatch(/modHud\.drawHeart/);
     expect(main).toMatch(/gun\.drawInfoHeart\(blips, ph\)/);
     expect(css).not.toMatch(/#modulehud \.mod-heart/);
+  });
+});
+
+describe("E08 · mapa de sala y vuelta al radar", () => {
+  it("conserva el radar y añade el lienzo del mapa en #radarhud", () => {
+    expect(html).toMatch(/id="radarhud"[^>]*>.*class="rtape".*class="rdisc".*class="rmap"/);
+    expect(main).toContain("radarHud(");
+    expect(main).toContain("floorPlanNow(");
+    expect(css).toMatch(/#radarhud\.map \.rdisc/);
+    expect(css).toMatch(/#radarhud \.rmap/);
+  });
+  it("el ajuste minimap existe, tiene interruptor en Ajustes y textos en los dos idiomas", async () => {
+    expect(start).toMatch(/toggle\("minimap"\)/);
+    expect(main).toMatch(/settings\.minimap/);
+    const { hasKey } = await import("../src/i18n");
+    expect(hasKey("en", "set.minimap")).toBe(true);
+    expect(hasKey("es", "set.minimap")).toBe(true);
   });
 });
