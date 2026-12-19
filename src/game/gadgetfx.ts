@@ -11,7 +11,7 @@ import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./g
 
 export interface GadgetHooks {
   enemies(): Dummy[];
-  onHit(d: Dummy, point: THREE.Vector3, dmg: number, element: "fuego" | "electrico" | "explosive" | null): void;
+  onHit(d: Dummy, point: THREE.Vector3, dmg: number, element: "fuego" | "electrico" | "explosive" | "cortante" | null): void;
   colliders: THREE.Box3[]; shootables: THREE.Object3D[];
   /** Ojo del jugador y hacia dónde mira. */ view(): { eye: THREE.Vector3; dir: THREE.Vector3 };
   /** Pies del jugador. */ feet(): THREE.Vector3;
@@ -168,7 +168,7 @@ export class GadgetFx {
         const end = best ? best.center.clone() : eye.clone().addScaledVector(dir, 12);
         this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
         if (!best) return true;
-        if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, null); this.hooks.sound("knifeHit"); return true; }
+        if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
         this.hooks.onHit(best, best.center, g.power, "electrico");
         for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.beam(best.center, d.center, c); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
         best.slow(g.duration, 0.1); return true;

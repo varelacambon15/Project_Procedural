@@ -87,9 +87,10 @@ import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces
 import type { PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { armorCue, lootChime, uiSound } from "./audio";
+import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast } from "./audio";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
+import { categorize, decideDeathKind } from "./dismember";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
 import { WorkshopScreen } from "./ui/workshop";
@@ -459,19 +460,24 @@ async function boot() {
       const wasAlive = d.alive, dealt = d.damage(dmg, element, crit, point);
       // Respuesta física al impacto (retroceso por zona, partículas, marca, destello) y pausa mínima al matar o hacer crítico
       d.react(zone, point, point.clone().sub(camera.position).normalize(), dmg, crit, settings.impactFx);
-      if (wasAlive && !d.alive) hitstop = Math.max(hitstop, d.kind.boss ? 0.12 : 0.05); else if (crit) hitstop = Math.max(hitstop, 0.025);
-      // Parón al recibir: el enemigo frena un instante (más en la cabeza y con críticos); los jefes, casi nada
+      const cat = categorize({ element, melee, dmg, maxHp: d.maxHp });
+      // Sonido de impacto por zona en los disparos normales (cabeza seca y aguda, torso sordo). No frena el tiempo.
+      if (dealt > 0 && (cat === "bullet" || cat === "heavyBullet")) impactHit(zone === "shield" ? "body" : zone as "head" | "body" | "limb", cat === "heavyBullet");
+      // El hit-stop queda reservado al cuerpo a cuerpo: disparos y cuchillo no paran el tiempo.
+      if (melee) {
+        if (wasAlive && !d.alive) hitstop = Math.max(hitstop, d.kind.boss ? 0.12 : 0.05); else if (crit) hitstop = Math.max(hitstop, 0.025);
+      }
+      // Parón al recibir (todas las categorías, balas incluidas): el enemigo frena un instante; eso no es hit-stop.
       if (d.alive && dealt > 0) { const k = d.kind.boss ? 0.15 : 1; d.slow((0.12 + (crit ? 0.1 : 0) + (zone === "head" ? 0.08 : 0)) * k, zone === "head" || crit ? 0.15 : 0.45); }
-      // Cortes de la muerte (LISTA 5): un tiro en la cabeza siempre la separa y la hace rodar; los impactos muy
-      // fuertes en extremidades siguen arrancando la pieza (francotirador, revólver, escopeta a quemarropa).
-      if (!d.alive && settings.impactFx && (zone === "head" || zone === "limb")) {
-        // (el fuego y la electricidad mandan: su muerte ya trae su propio corte, sin sumar la decapitación)
-        if (zone === "head" && element !== "fuego" && element !== "electrico") { d.deathCut("head", point, dmg >= 200 ? 1.3 : 1); punchKill(d, 1); }
-        else if (element !== "fuego" && element !== "electrico" && (dmg >= 120 || (gun.spec?.type === "shotgun" && dmg * 8 >= 150 && point.distanceTo(camera.position) < 7))) {
-          const close = gun.spec?.type === "shotgun" && point.distanceTo(camera.position) < 3.5;
-          if (close) d.blowApart(point, 2, 1.5); else d.dismember(zone, point, dmg >= 200 ? 1.4 : 1.15);
-          punchKill(d, close ? 1.2 : 1);
-        }
+      // Cortes de la muerte (15/12): un disparo muy fuerte a la cabeza la hace ESTALLAR (nunca la corta limpia); los
+      // miembros solo se separan con filo o explosión. Los disparos normales no despedazan: el cuerpo cae (ragdoll).
+      if (!d.alive && wasAlive && settings.impactFx) {
+        const kind = decideDeathKind(cat, zone, dmg, d.maxHp);
+        if (kind === "headExplode") { d.deathCut("headExplode", point, dmg >= 240 ? 1.5 : 1.2); punchKill(d, 1, false, false); headExplodeSfx(); }
+        else if (kind === "decapitate") { d.deathCut("head", point, 1.15); punchKill(d, 1.1, false, false); slashCutSfx(); }
+        else if (kind === "limbSever") { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
+        else if (kind === "blowApart") { d.blowApart(point, dmg >= d.maxHp ? 3 : 2, 1.4); punchKill(d, 1.2, false, false); goreBlast(d.mech); }
+        // "char" y "stiff" los lanza ya die() al morir; "fall" (disparo normal y cuerpo a cuerpo) no despideza: solo cae.
       }
       const now = performance.now() / 1000;
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
@@ -1584,8 +1590,9 @@ async function boot() {
   waves.playerLevel = () => inv.progress.level;
   /** Kamikaze que llega al jugador: explota (también daña a los suyos) y desaparece sin dar recompensa. */
   /** Golpe que desmiembra o corta: parón, sacudida y crujido grave (metal y escombros en los robots). */
-  function punchKill(d: Dummy, k = 1) {
-    hitstop = Math.max(hitstop, 0.11 + 0.05 * k); if (settings.screenShake) shake = Math.min(0.9, shake + 0.22 * k);
+  function punchKill(d: Dummy, k = 1, freeze = true, useSample = true) {
+    if (freeze) hitstop = Math.max(hitstop, 0.11 + 0.05 * k); if (settings.screenShake) shake = Math.min(0.9, shake + 0.22 * k);
+    if (!useSample) return; // (el llamador pone ya su sonido procedural: no doblar)
     const g = soundManifest?.efectos.explosion_grave; if (g?.length) playSample(sample(g[0]), 0.35 * k, d.mech ? 1.9 : 1.6);
     const l = d.mech ? soundManifest?.efectos.escombros : soundManifest?.efectos.bala_carne; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5 * k, 0.8);
   }
