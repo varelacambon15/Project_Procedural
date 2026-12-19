@@ -13,7 +13,7 @@ import { LoopGuard } from "./loopguard";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
 import * as THREE from "three";
-import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetKind, type GadgetRarity, type GadgetSpec } from "./gadgets";
+import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";

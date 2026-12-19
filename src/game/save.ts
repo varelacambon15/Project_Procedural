@@ -18,8 +18,6 @@ import { MAX_SUPER_TOKENS, tokensAtLevel } from "./progress";
 import { SUPER_IDS } from "./supers";
 
 export const SAVE_VERSION = 5;
-/** Tope de granadas guardadas: 8 de juego + hasta 5 reclasificadas desde equipamiento en partidas viejas (8+5=13); margen 16. */
-const SAVED_GRENADES_MAX = 16;
 export const SLOTS = ["slot1", "slot2", "slot3"] as const;
 export const AUTO = "auto";
 export type SlotId = (typeof SLOTS)[number] | typeof AUTO;
