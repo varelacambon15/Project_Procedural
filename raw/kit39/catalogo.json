@@ -2684,8 +2684,8 @@
   "chasis": "convencional",
   "era_sugerida": null,
   "largo_m": 1.18,
-  "triangulos_total": 5575,
-  "boca_diametro_m": 0.0386,
+  "triangulos_total": 4675,
+  "boca_diametro_m": 0.035,
   "mira_integrada": null,
   "piezas_ausentes": [],
   "mira": {
@@ -2694,45 +2694,45 @@
    "centro_lente_local": [
     -0.2031,
     0.0515,
-    0.0
+    0
    ]
   },
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 588,
+    "triangulos": 476,
     "seccion_union_m": {
-     "alto": 0.0718,
-     "ancho": 0.0991
+     "alto": 0.056,
+     "ancho": 0.06
     }
    },
    "cuerpo": {
-    "triangulos": 836
+    "triangulos": 472
    },
    "culata": {
-    "triangulos": 308,
+    "triangulos": 288,
     "seccion_union_m": {
-     "alto": 0.1273,
-     "ancho": 0.0991
+     "alto": 0.056,
+     "ancho": 0.06
     }
    },
    "empunadura": {
-    "triangulos": 456,
+    "triangulos": 140,
     "seccion_union_m": {
-     "largo": 0.2006,
-     "ancho": 0.0991
+     "largo": 0.098,
+     "ancho": 0.038
     }
    },
    "cargador": {
-    "triangulos": 236,
+    "triangulos": 148,
     "seccion_union_m": {
-     "largo": 0.0018,
-     "ancho": 0.0412
+     "largo": 0.084,
+     "ancho": 0.042
     }
    },
    "mira": {
     "triangulos": 3151,
     "seccion_union_m": {
-     "largo": 0.0,
+     "largo": 0,
      "ancho": 0.0518
     }
    }
@@ -2740,38 +2740,43 @@
   "anclas": {
    "boca": [
     0.59,
-    0.2206,
-    -0.0
+    0.182,
+    0
    ],
    "pozo_cargador": [
-    -0.0546,
-    0.1927,
-    -0.0
+    -0.155,
+    0.15,
+    0
    ],
    "raíl_superior": [
-    -0.2733,
-    0.2573,
-    -0.0
+    -0.21,
+    0.218,
+    0
    ],
    "cara_culata": [
-    -0.4484,
-    0.1937,
-    0.0
+    -0.35,
+    0.178,
+    0
    ],
    "cara_guardamanos": [
-    0.1534,
-    0.2214,
-    -0.0
+    0,
+    0.178,
+    0
    ],
    "cara_empunadura": [
-    -0.3363,
-    0.1728,
-    0.0
+    -0.255,
+    0.15,
+    0
    ],
    "centro_lente": [
-    -0.4764,
-    0.3088,
-    0.0
+    -0.4131,
+    0.2695,
+    0
+   ],
+   "raíl_frontal": [
+    0.254,
+    0.218,
+    0
    ]
   }
  },
