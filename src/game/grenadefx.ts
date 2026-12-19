@@ -3,7 +3,7 @@
 // el destello es una esfera emisiva aditiva que crece y se apaga.
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
-import { GRENADE_KINDS, chainCount, cryoSlow, falloff, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
+import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
 import { segmentBlocked } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
 import { audio, loadSamples, out, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
@@ -25,6 +25,11 @@ interface Field {
 interface SmokeField { at: THREE.Vector3; t: number; dur: number; r: number; mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }
 /** Señuelo sonoro: atrae (tira) a los enemigos cercanos hacia el foco durante unos segundos. */
 interface SirenField { at: THREE.Vector3; t: number; dur: number; r: number; ring: THREE.Mesh }
+/** Charco de fuego de la incendiaria: disco emisivo sobre el suelo con brasas que suben; quema a los enemigos de dentro mientras dura. */
+interface FireField {
+  at: THREE.Vector3; t: number; tick: number; left: number; dur: number; r: number; dps: number; tickSec: number;
+  disc: THREE.Mesh; rim: THREE.Mesh; embers: THREE.Points; ey: Float32Array; ev: Float32Array;
+}
 /** Marca de tinta sobre un enemigo (esfera emisiva pegada al cuerpo) con su tiempo de vida. */
 interface InkMark { obj: THREE.Object3D; t: number }
 
@@ -38,6 +43,8 @@ export interface GrenadeHooks {
 }
 
 const geo = new THREE.SphereGeometry(0.07, 10, 8), blastGeo = new THREE.SphereGeometry(1, 16, 12);
+// Charco de fuego (radio 1, se escala al de cada granada): disco tenue y borde más brillante, plano horizontal.
+const fireDiscGeo = new THREE.CircleGeometry(1, 40), fireRimGeo = new THREE.RingGeometry(0.88, 1, 48);
 const shockGeo = new THREE.SphereGeometry(1, 28, 18), domeGeo = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
 /**
  * Sonidos de la granada de tiempo, copiados del aporte `Armas Kermet/TimeGrenade` (mp3 del pack, 2009):
@@ -140,6 +147,7 @@ export class GrenadeFx {
   private flying: Flying[] = []; private blasts: Blast[] = []; private pulls: Pull[] = [];
   private shocks: Shock[] = []; private fields: Field[] = []; private deadHold = new Map<Dummy, number>();
   private smokes: SmokeField[] = []; private sirens: SirenField[] = []; private inks: InkMark[] = [];
+  private fires: FireField[] = [];
   /** Rayos breves (choque en cadena) que se retiran solos a los pocos fotogramas. */
   private rays: { line: THREE.Line; t: number }[] = [];
   /** Cúpulas de estasis activas (aún sin soltar): para congelar ragdolls y restos dentro. */
@@ -285,6 +293,35 @@ export class GrenadeFx {
       }
       if (s.t > s.dur) { this.scene.remove(s.ring); (s.ring.material as THREE.Material).dispose(); this.sirens.splice(this.sirens.indexOf(s), 1); }
     }
+    // Charco de fuego: lame y, cada tick, quema a los enemigos que tiene encima (les renueva el estado de quemado)
+    for (const f of [...this.fires]) {
+      f.t += dt;
+      const fade = f.t < f.dur ? Math.min(1, f.t * 8) : Math.max(0, 1 - (f.t - f.dur) / 0.6);
+      const flick = 0.78 + 0.22 * Math.sin(f.t * 21) * Math.sin(f.t * 7.3);
+      (f.disc.material as THREE.MeshBasicMaterial).opacity = 0.5 * flick * fade;
+      (f.rim.material as THREE.MeshBasicMaterial).opacity = 0.9 * fade;
+      f.disc.scale.setScalar(f.r * (0.97 + 0.03 * Math.sin(f.t * 11)));
+      // Brasas: suben y vuelven a empezar desde el suelo
+      const p = f.embers.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < f.ey.length; i++) {
+        f.ey[i] += f.ev[i] * dt;
+        if (f.ey[i] > 1) f.ey[i] = 0;
+        p.setY(i, f.ey[i]);
+      }
+      p.needsUpdate = true;
+      f.embers.rotation.y += dt * 0.3;
+      (f.embers.material as THREE.PointsMaterial).opacity = 0.8 * fade;
+      f.tick += dt;
+      if (f.tick >= f.tickSec && f.left > 0) {
+        f.tick -= f.tickSec; f.left--;
+        for (const d of this.hooks.dummies()) {
+          if (!d.alive || d.center.y - f.at.y > 2) continue; // (los que vuelan alto no pisan el fuego)
+          if (Math.hypot(d.center.x - f.at.x, d.center.z - f.at.z) > f.r + 0.3 * (d.kind.scale ?? 1)) continue;
+          this.hooks.onHit(d, d.center, f.dps * f.tickSec, "fuego");
+        }
+      }
+      if (f.t > f.dur + 0.6) this.removeFire(f);
+    }
     // Tinta: la marca pegada al enemigo parpadea y se retira al caducar
     for (const m of [...this.inks]) {
       m.t -= dt;
@@ -307,13 +344,21 @@ export class GrenadeFx {
     this.shocks.push({ mesh, mat, t: 0, dur, r0, r1, a0, a1 });
   }
 
-  /** Retira los efectos de área breves (humo, señuelos, tinta y rayos) al cambiar de zona o de partida. */
+  /** Retira los efectos de área breves (humo, señuelos, fuego, tinta y rayos) al cambiar de zona o de partida. */
   clear() {
     for (const s of this.smokes) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); }
     for (const s of this.sirens) { this.scene.remove(s.ring); (s.ring.material as THREE.Material).dispose(); }
+    for (const f of this.fires) this.removeFire(f);
     for (const m of this.inks) m.obj.removeFromParent();
     for (const r of this.rays) { this.scene.remove(r.line); r.line.geometry.dispose(); (r.line.material as THREE.Material).dispose(); }
-    this.smokes = []; this.sirens = []; this.inks = []; this.rays = [];
+    this.smokes = []; this.sirens = []; this.fires = []; this.inks = []; this.rays = [];
+  }
+
+  /** Retira un charco de fuego (al apagarse o al limpiar la zona). */
+  private removeFire(f: FireField) {
+    for (const o of [f.disc, f.rim, f.embers]) { this.scene.remove(o); (o.material as THREE.Material).dispose(); }
+    f.embers.geometry.dispose();
+    this.fires.splice(this.fires.indexOf(f), 1);
   }
 
   private detonate(g: GrenadeSpec, at: THREE.Vector3, mini = false) {
@@ -323,6 +368,8 @@ export class GrenadeFx {
     if (g.kind === "singularity" && !mini) { this.pulls.push({ at, t: 1, g }); this.flash(at, g.radius * 0.6, 0x9a6aff, 1); return; }
     this.explode(g, at, mini ? 0.45 : 1);
     if (mini) return;
+    // Incendiaria: además del estallido deja un charco de fuego que sigue quemando unos segundos
+    this.fireBlast(g, at);
     // Congelación: además de estallar, ralentiza a todos los de la zona
     const chill = cryoSlow(g.kind);
     if (chill) for (const d of this.hooks.dummies()) if (d.alive && d.center.distanceTo(at) < g.radius) d.slow(chill.slow, chill.factor);
@@ -369,6 +416,29 @@ export class GrenadeFx {
     // (tarea 7: la humera tiene sus propias muestras; si faltan, cae a la explosión de siempre)
     const humo = soundManifest?.efectos.humo, l = humo?.length ? humo : soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)];
     if (f) playSample(sample(f), humo?.length ? 0.45 : 0.35, humo?.length ? 0.95 : 0.8);
+  }
+
+  /** Charco de fuego: disco emisivo anaranjado y brasas que suben; cada `tick` quema a los enemigos que tiene encima. */
+  private fireBlast(g: GrenadeSpec, at: THREE.Vector3) {
+    const z = fireZone(g); if (!z) return;
+    const y = Math.max(0.07, at.y);
+    const layer = (geo: THREE.BufferGeometry, color: number, opacity: number, lift: number) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(at.x, y + lift, at.z); m.scale.setScalar(z.radius); this.scene.add(m); return m;
+    };
+    const disc = layer(fireDiscGeo, 0xff6a1e, 0.5, 0), rim = layer(fireRimGeo, 0xffc25a, 0.9, 0.01);
+    // Brasas: puntos suaves (la misma textura de las motas de la granada de tiempo) repartidos por el disco
+    const N = 24, base = new Float32Array(N * 3), ey = new Float32Array(N), ev = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * 0.9;
+      base[i * 3] = Math.cos(a) * rr; base[i * 3 + 2] = Math.sin(a) * rr;
+      ey[i] = Math.random(); ev[i] = 0.35 + Math.random() * 0.45;
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute("position", new THREE.BufferAttribute(base, 3));
+    const embers = new THREE.Points(geom, new THREE.PointsMaterial({ color: 0xffb050, size: 0.22, map: softDot(), transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true }));
+    embers.position.set(at.x, y + 0.1, at.z); embers.scale.setScalar(z.radius); this.scene.add(embers);
+    this.fires.push({ at: at.clone(), t: 0, tick: 0, left: Math.round(z.seconds / z.tick), dur: z.seconds, r: z.radius, dps: z.dps, tickSec: z.tick, disc, rim, embers, ey, ev });
   }
 
   /** Señuelo sonoro: anillo de ondas que atrae a los enemigos cercanos durante unos segundos. */

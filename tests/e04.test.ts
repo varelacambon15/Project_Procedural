@@ -3,9 +3,29 @@
 // escena vacía (sin render), como gadgetmodel.test.ts y sonidos_conexion.test.ts.
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { GADGET_KINDS, GADGET_RARITIES, GRAVITY_WELL, gadgetEffect, makeGadget, type GadgetSpec } from "../src/game/gadgets";
+import { GADGET_KINDS, GADGET_RARITIES, GRAVITY_WELL, gadgetEffect, makeGadget, turretKillTime, type GadgetSpec } from "../src/game/gadgets";
 import { GadgetFx, type GadgetHooks } from "../src/game/gadgetfx";
+import { fireZone, makeGrenade } from "../src/game/grenades";
 import type { Dummy } from "../src/game/dummies";
+import "./fakedom";
+
+// GranadaFx arranca con la carga de sus sonidos y su modelo: aquí solo importan el charco y las llamadas de daño
+// (mismo patrón de mocks que sonidos_conexion.test.ts, sin leer el manifiesto de sonidos).
+vi.mock("../src/game/audio", () => ({
+  soundManifest: { efectos: { explosion: ["explosion"], explosion_grave: ["grave"] } },
+  loadSamples: vi.fn(async () => []),
+  sample: vi.fn((f: string | null | undefined) => (f ? { file: f } : null)),
+  playSample: vi.fn(() => ({ g: {}, src: {} })),
+  playSampleAt: vi.fn(() => null),
+  audio: vi.fn(() => ({ currentTime: 0 })),
+  out: vi.fn(() => ({})),
+}));
+vi.mock("../src/game/grenademodel", () => ({
+  grenadeObject: vi.fn(),
+  loadGrenadeModel: vi.fn(async () => null),
+  loadTimeGrenadeModel: vi.fn(async () => null),
+}));
+import { GrenadeFx } from "../src/game/grenadefx";
 
 /** Enemigo falso: solo lo que gadgetfx toca (posición, centro, escala y las llamadas que recibe). */
 function foe(x: number, z: number, y = 0) {
@@ -52,6 +72,53 @@ describe("E04 · pozo de gravedad: control sin daño", () => {
     expect(far.d.slow).not.toHaveBeenCalled();
     rig.fx.update(10);
     expect(rig.onHit).not.toHaveBeenCalled();
+    expect(rig.scene.children).toHaveLength(0);
+  });
+});
+
+/** GranadaFx sobre una escena vacía; `detonate` es privado, se llama tal cual lo hace la mecha. */
+function grenadeRig(foes: Dummy[]) {
+  const scene = new THREE.Scene(), onHit = vi.fn();
+  const fx = new GrenadeFx(scene, {
+    dummies: () => foes, onHit, listener: () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion() }),
+  }) as unknown as { detonate(g: unknown, at: THREE.Vector3): void; update(dt: number): void; clear(): void };
+  return { scene, onHit, fx };
+}
+
+describe("E04 · incendiaria: charco de fuego", () => {
+  it("deja una zona de 2,5 m y 4 s con daño moderado, que sube con la rareza; las demás granadas no dejan nada", () => {
+    const comun = makeGrenade(1, "incendiary", "comun"), legendaria = makeGrenade(1, "incendiary", "legendaria");
+    const z = fireZone(comun)!;
+    expect(z.radius).toBe(2.5); expect(z.seconds).toBe(4); expect(z.tick).toBe(0.5);
+    expect(z.dps).toBeGreaterThan(20); expect(z.dps).toBeLessThan(30);
+    expect(fireZone(legendaria)!.dps).toBeGreaterThan(z.dps);
+    expect(fireZone(makeGrenade(1, "frag", "comun"))).toBeNull();
+  });
+
+  it("mientras dura quema con el estado fuego a los que pisan el charco (no a los de fuera ni a los que vuelan) y se retira al apagarse", () => {
+    const inside = foe(1, 0), edge = foe(0, 2.7), outside = foe(0, 4), flying = foe(0, 0, 3.5);
+    const rig = grenadeRig([inside.as, edge.as, outside.as, flying.as]);
+    const g = makeGrenade(1, "incendiary", "comun"), z = fireZone(g)!;
+    rig.fx.detonate(g, new THREE.Vector3(0, 0.07, 0));
+    // (el estallido alcanzó a los cuatro: disco, borde y brasas del charco se suman al destello)
+    expect(rig.onHit).toHaveBeenCalledTimes(4);
+    expect(rig.scene.children.length).toBeGreaterThanOrEqual(4);
+    rig.onHit.mockClear();
+    for (let i = 0; i < 8; i++) rig.fx.update(0.5); // 8 tick de 0,5 s = los 4 s de vida del charco
+    for (const d of [inside.as, edge.as]) {
+      const burns = rig.onHit.mock.calls.filter((c) => c[0] === d);
+      expect(burns).toHaveLength(8);
+      for (const c of burns) { expect(c[3]).toBe("fuego"); expect(c[2]).toBeCloseTo(z.dps * 0.5, 6); }
+    }
+    expect(rig.onHit.mock.calls.filter((c) => c[0] === outside.as || c[0] === flying.as)).toHaveLength(0);
+    rig.fx.update(0.7);
+    expect(rig.scene.children).toHaveLength(0);
+    // Al cambiar de zona se retira aunque siga encendido
+    rig.fx.detonate(g, new THREE.Vector3(0, 0.07, 0));
+    expect(rig.scene.children.length).toBeGreaterThanOrEqual(3);
+    rig.fx.clear();
+    expect(rig.scene.children).toHaveLength(1); // (queda solo el destello del estallido, que se apaga solo a los 0,45 s)
+    rig.fx.update(1);
     expect(rig.scene.children).toHaveLength(0);
   });
 });
