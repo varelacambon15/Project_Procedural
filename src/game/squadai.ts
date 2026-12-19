@@ -24,7 +24,7 @@ export const ELITE_DOWN_ALERT_RADIUS = 14;
 /** Margen de lectura antes de un ataque: pose + sonido llegan al menos medio segundo antes. */
 export const TELEGRAPH_SECONDS = 0.5;
 /** Tipos que presionan si les toca (los especialistas nunca consumen plaza de presión salvo el escudo). */
-const ASSAULT = /^(small|basic|large|sturdy|elite)$/;
+const ASSAULT = /^(small|basic|large|sturdy|elite|cybershotgun)$/;
 const ELITE = /^(elite|commander|boss|warden)$/;
 
 export interface TacticOrder { tactic: Tactic; pressing: boolean; side?: 1 | -1; target?: P2 }
@@ -35,7 +35,7 @@ export function baseTactic(kind: string): Tactic {
   if (kind === "sniper") return "snipe";
   if (kind === "medic") return "heal";
   if (kind === "guardian") return "shield";
-  if (kind === "gunner" || kind === "caster") return "support";
+  if (kind === "gunner" || kind === "caster" || kind === "cyberrifle") return "support";
   if (ASSAULT.test(kind)) return "press";
   return "cover";
 }

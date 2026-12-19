@@ -219,6 +219,7 @@ function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legenda
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
 void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
+  ...(["rifle", "pistol", "shotgun"] as const).flatMap((w) => (m.tipos[w]?.disparo ?? []).slice(0, 3)), // (disparos de los soldados cibernéticos)
   ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? [])); });
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
 const grabShot = async (): Promise<string | null> => {
@@ -1661,6 +1662,11 @@ async function boot() {
     lastDmgFlash = now;
     const el = $("dmgflash"); el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
+  /** Disparo de un soldado cibernético (E06): muestra del arma, atenuada por la distancia y más baja que la del jugador. */
+  function enemyShot(weapon: "rifle" | "pistol" | "shotgun", at: THREE.Vector3) {
+    const l = soundManifest?.tipos[weapon]?.disparo; if (!l?.length) return;
+    playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.95 + Math.random() * 0.1 });
+  }
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
@@ -1676,7 +1682,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1790,7 +1796,7 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });
   mobs.playerLevel = () => inv.progress.level;
