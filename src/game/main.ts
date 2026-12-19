@@ -1532,8 +1532,7 @@ async function boot() {
       camera.getWorldDirection(_modF);
       const targets = dummies.map((d) => ({ id: d.id, x: d.group.position.x, z: d.group.position.z, alive: d.alive }));
       const blips = heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), ph = heart.phase(now);
-      modHud.drawHeart(blips, ph);
-      gun.drawInfoHeart(blips, ph); // (la misma foto, también en la pantallita lateral del arma)
+      gun.drawInfoHeart(blips, ph); // (solo en la pantallita lateral del arma: sin icono duplicado en el HUD de la izquierda)
     } else if (mod === "mod-targetmark") {
       const aimed = aimedEnemy();
       const st = tmark.update(dt, aimed);

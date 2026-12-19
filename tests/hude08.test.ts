@@ -1,0 +1,26 @@
+// E08 · pulido del HUD: latido solo en el arma, mapa de sala y barra de vida.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+import { infoModHudLayer } from "../src/game/ui/modulehud";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const css = readFileSync(join(ROOT, "src/game/game.css"), "utf8");
+const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
+const moduleHud = readFileSync(join(ROOT, "src/game/ui/modulehud.ts"), "utf8");
+
+describe("E08 · heartbeat", () => {
+  it("el sensor de latidos no tiene icono en el HUD de la izquierda (solo en la pantalla del arma)", () => {
+    expect(infoModHudLayer("mod-heartbeat")).toBeNull();
+    expect(infoModHudLayer("mod-targetmark")).toBe("mark");
+    expect(infoModHudLayer("mod-ammogauge")).toBe("ammo");
+    expect(infoModHudLayer("mod-flankalert")).toBe("flank");
+    expect(infoModHudLayer(null)).toBeNull();
+    expect(moduleHud).not.toContain("drawHeart");
+    expect(moduleHud).not.toContain("mod-heart");
+    expect(main).not.toMatch(/modHud\.drawHeart/);
+    expect(main).toMatch(/gun\.drawInfoHeart\(blips, ph\)/);
+    expect(css).not.toMatch(/#modulehud \.mod-heart/);
+  });
+});
