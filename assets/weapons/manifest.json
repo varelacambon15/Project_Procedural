@@ -15541,10 +15541,10 @@
     "muzzle": {
      "pos": [
       0.5,
-      0.065,
-      0.0001
+      0.0836,
+      0
      ],
-     "diameter": 0.1101,
+     "diameter": 0.0333,
      "type": "barrel_thread"
     },
     "top": {
