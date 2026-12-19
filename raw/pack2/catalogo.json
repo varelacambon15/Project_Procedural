@@ -485,7 +485,7 @@
   "era_sugerida": "sci-fi",
   "base_real": "AAI LSAT (Ghosts)",
   "largo_m": 1.185,
-  "triangulos_total": 5200,
+  "triangulos_total": 2632,
   "boca_diametro_m": null,
   "mira_integrada": "alza",
   "piezas_ausentes": [],
@@ -495,38 +495,38 @@
   },
   "piezas": {
    "cuerpo": {
-    "triangulos": 2088
+    "triangulos": 800
    },
    "empunadura": {
-    "triangulos": 336,
+    "triangulos": 260,
     "seccion_union_m": {
      "largo": 0.0352,
      "ancho": 0.029
     }
    },
    "cargador": {
-    "triangulos": 208,
+    "triangulos": 336,
     "seccion_union_m": {
      "largo": 0.1283,
      "ancho": 0.0592
     }
    },
    "guardamanos_canon": {
-    "triangulos": 2136,
+    "triangulos": 932,
     "seccion_union_m": {
      "alto": 0.0574,
      "ancho": 0.052
     }
    },
    "culata": {
-    "triangulos": 304,
+    "triangulos": 216,
     "seccion_union_m": {
      "alto": 0.0496,
      "ancho": 0.0404
     }
    },
    "mira": {
-    "triangulos": 128,
+    "triangulos": 88,
     "seccion_union_m": {
      "largo": 0.02,
      "ancho": 0.022
