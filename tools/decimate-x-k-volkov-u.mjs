@@ -28,7 +28,7 @@ const TARGET = 6000;
 
 // Celda por pieza y zonas protegidas (celda/3): [nombreNodo, celda, (x,y,z)=>bool]
 const ZONES = {
-  receiver: [0.0075, (x, y, z) => y > 0.080 || x < -0.100 || x > 0.050 || (y < 0.035 && x > -0.110 && x < -0.050) || z > 0.015],
+  receiver: [0.0075, (x, y, z) => y > 0.080 || x < -0.100 || x > 0.050 || y < 0.040 || z > 0.015],
   stock: [0.0075, (x) => x > -0.135],
   front: [0.0075, (x, y, z) => x > 0.190 || x < 0.090 || y > 0.090],
   grip: [0.007, (x, y) => y > 0.0],
