@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { WeaponGenerator, computeStats, powerScore } from "../src/weapons/generator";
+import { WeaponGenerator, computeStats, powerScore, smallCylinder } from "../src/weapons/generator";
 import { WeaponAssembler } from "../src/weapons/assembler";
 import { gripOptions, gripValid } from "../src/weapons/grip";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
@@ -47,7 +47,7 @@ describe("agarres (05-E)", () => {
     }
   });
 
-  it("calibres de revólver: más daño = menos cadencia; el ajuste del calibre apenas cambia el poder base (±5 %; mágnum y super, +8 % o más por E05)", () => {
+  it("calibres de revólver: más daño = menos cadencia; el ajuste del calibre apenas cambia el poder base (±5 %, salvo los de tambor reducido de E05)", () => {
     const by: Record<string, { dano: number; cad: number; pow: number; n: number }> = {};
     for (let s = 0; s < 3000; s++) {
       const w = gen.generate(s, "revolver", "comun"); const cal = w.tweaks.pistol?.cyl?.cal; if (!cal) continue;
@@ -60,15 +60,21 @@ describe("agarres (05-E)", () => {
     expect(avg("light", "cad")).toBeGreaterThan(avg("medium", "cad"));
     expect(avg("magnum", "cad")).toBeLessThan(avg("medium", "cad"));
     // Lo que añade el calibre por sí solo (sobre su variante, que es balance base) casi no cambia el poder: ±5 %.
-    // E05: mágnum y super (tambor reducido) son la excepción pedida: +30 % de daño por disparo → el poder sube acotado
+    // E05: los de tambor reducido (≤5 balas y cadencia baja) quedan fuera: su daño sube ×1,3.
+    let fuera = 0;
     for (let s = 0; s < 600; s++) {
       const w = gen.generate(s * 3 + 1, "revolver", "comun"); const cyl = w.tweaks.pistol?.cyl; if (!cyl || cyl.cal === "medium") continue;
-      const p1 = powerScore(computeStats(w), "revolver");
+      const st = computeStats(w);
+      const p1 = powerScore(st, "revolver");
       const plain = JSON.parse(JSON.stringify(w)) as WeaponSpec; plain.tweaks.pistol!.cyl!.cal = "medium";
-      const p0 = powerScore(computeStats(plain), "revolver");
-      if (cyl.cal === "magnum" || cyl.cal === "super") expect(p1 / p0 - 1, cyl.cal).toBeGreaterThan(0.08);
-      else expect(Math.abs(p1 / p0 - 1), cyl.cal).toBeLessThan(0.05);
+      const p0s = computeStats(plain);
+      const p0 = powerScore(p0s, "revolver");
+      // E05: si el arma (o su versión con calibre medio) entra en la regla de tambor reducido, el daño sube ×1,3 y este
+      // reparto ya no vale; lo comprueba tests/balance-e05.test.ts
+      if (smallCylinder("revolver", st) || smallCylinder("revolver", p0s)) { fuera++; continue; }
+      expect(Math.abs(p1 / p0 - 1), cyl.cal).toBeLessThan(0.05);
     }
+    expect(fuera).toBeGreaterThan(0);
   });
 
   it("manos ancladas: el soporte de cada agarre cae sobre el arma (pistolas y revólveres generados)", async () => {
