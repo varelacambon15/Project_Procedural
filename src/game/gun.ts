@@ -27,7 +27,7 @@ import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
-import { tracerColor as pickTracerColor } from "./fxpool";
+import { impactMaterial, tracerColor as pickTracerColor } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -46,9 +46,6 @@ import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
 
-const DECAL_GEO = new THREE.PlaneGeometry(0.045, 0.045);
-const GLYPH_GEO = (() => { const g = new THREE.PlaneGeometry(0.16, 0.006); const v = new THREE.PlaneGeometry(0.006, 0.16); const p1 = g.attributes.position.array as Float32Array, p2 = v.attributes.position.array as Float32Array; const out = new THREE.BufferGeometry(); const pos = new Float32Array(p1.length + p2.length); pos.set(p1); pos.set(p2, p1.length); out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const i1 = Array.from(g.index!.array), i2 = Array.from(v.index!.array).map((x) => x + 4); out.setIndex([...i1, ...i2]); return out; })();
-const SPARK_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.012);
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
@@ -67,7 +64,6 @@ export function ghostHit(o: THREE.Object3D): boolean {
 const solidFirst = (hits: THREE.Intersection[]) => hits.find((h) => h.object.userData.dummy || !ghostHit(h.object));
 const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo Solar)
 const MINE_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1.3, 0.55, 1.3); // (mina de bala: rombo achatado)
-const SCORCH_GEO = new THREE.CircleGeometry(0.12, 7);
 
 export interface ShotHooks {
   onHit(d: Dummy, zone: Zone, point: THREE.Vector3, dmg: number, element: Element, crit: boolean, melee?: boolean): number;
@@ -450,8 +446,6 @@ export class Gun {
   private flashLight = new THREE.PointLight(0xffc27a, 0, 6, 2);
   private flash: THREE.Mesh;
   private tracers: { line: THREE.Line; t: number; max: number }[] = [];
-  private decals: { mesh: THREE.Object3D; t: number; glyph: THREE.Mesh }[] = [];
-  private sparks: { mesh: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
   private bursts: { mesh: THREE.Mesh; t: number; own?: boolean }[] = [];
   private ray = new THREE.Raycaster();
   private audio: AudioContext | null = null;
@@ -1690,18 +1684,6 @@ export class Gun {
       const tr = this.tracers[i]; tr.t -= dt; (tr.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, tr.t / tr.max);
       if (tr.t <= 0) { this.scene.remove(tr.line); tr.line.geometry.dispose(); this.tracers.splice(i, 1); }
     }
-    // Marcas de impacto: la rejilla destella un instante; el agujero se desvanece pasados ~15 s
-    for (let i = this.decals.length - 1; i >= 0; i--) {
-      const d = this.decals[i]; d.t += dt;
-      (d.glyph.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - d.t * 1.2);
-      if (d.t > 15) { const o = Math.max(0, 1 - (d.t - 15) / 3); d.mesh.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && x !== d.glyph) m.opacity = 0.85 * o; }); }
-      if (d.t > 18) { this.scene.remove(d.mesh); d.mesh.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.Material | undefined; m?.dispose(); }); this.decals.splice(i, 1); }
-    }
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const p = this.sparks[i]; p.t -= dt; p.v.y -= 9 * dt; p.mesh.position.addScaledVector(p.v, dt);
-      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, p.t * 4);
-      if (p.t <= 0) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); this.sparks.splice(i, 1); }
-    }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i]; b.t -= dt; b.mesh.scale.setScalar(1 + (0.35 - b.t) * 9); (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.35);
       if (b.t <= 0) {
@@ -2125,7 +2107,11 @@ export class Gun {
       const mm = this.item ? this.fx?.meleeMult() ?? 1 : 1; dmg *= mm; push *= Math.sqrt(mm); // (culatazo rápido)
       this.hooks.onHit(d, zone, hit.point, dmg, null, false, true);
       d.push(dir.clone().setY(0).normalize(), push);
-      this.spark(hit.point, dir.clone().negate(), 10, 0xcff6f8); this.hitmarker = 0.15;
+      if (settings.impactFx) {
+        const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored);
+        this.combat.impact(hit.point, dir.clone().negate(), impactMaterial({ metal, zone }), { count: 10, decal: false });
+      }
+      this.hitmarker = 0.15;
       // (tarea 7: patada del pack; con arma, el culatazo de siempre)
       if (kick) this.playFx("patada", 0.7); else { const l = soundManifest?.efectos.melee_culatazo; if (l?.length) playSample(sample(l[0]), 0.7, 1); }
       if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound("body");
@@ -3480,7 +3466,11 @@ export class Gun {
     const alive = d.alive;
     if (this.item) this.lastDealt.set(this.item.uid, performance.now() / 1000);
     this.hooks.onHit(d, zone, point, dmg, element, crit);
-    this.spark(point, this.camera.position.clone().sub(point).normalize(), crit ? 6 : 3, element === "fuego" ? 0xffa060 : element === "electrico" ? 0xbfe8ff : crit ? 0xffe08a : 0xcff6f8);
+    if (settings.impactFx) {
+      const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored);
+      const color = element === "fuego" ? 0xffa060 : element === "electrico" ? 0xbfe8ff : crit ? 0xffe08a : undefined;
+      this.combat.impact(point, this.camera.position.clone().sub(point).normalize(), impactMaterial({ metal, zone }), { count: crit ? 6 : 3, decal: false, color });
+    }
     if (crit) this.critmarker = 0.15; else this.hitmarker = 0.12;
     if (alive && !d.alive) {
       this.killmarker = 0.35; this.hitSound("kill");
@@ -3563,7 +3553,7 @@ export class Gun {
       steel.dispose(); cableGeo.dispose(); (cable.material as THREE.Material).dispose();
     }, 6000);
   }
-  /** Impacto en la sala: agujero cuadrado oscuro (se desvanece), marca de rejilla que destella y chispas de datos. */
+  /** Impacto en la sala: chispas/polvo del pool y marca pegada a la superficie (tope y desvanecido del pool). */
   private lastImpactT = 0;
   private decal(hit: THREE.Intersection, scorch = false) {
     // (tarea 7: sonido del impacto según el material; los perdigones de un mismo disparo suenan una vez)
@@ -3575,27 +3565,11 @@ export class Gun {
       const mt = (hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined, one = Array.isArray(mt) ? mt[0] : mt;
       const surf = String(surfaceOf({ tag: hit.object.userData.surface, metalness: one?.metalness, roughness: one?.roughness, transparent: one?.transparent, opacity: one?.opacity, color: one?.color?.getHex() }));
       const metal = /metal|rejilla|cristal/.test(surf), color = /cristal/.test(surf) ? 0xbfe8ff : /madera/.test(surf) ? 0xb08050 : undefined;
-      this.combat.impact(hit.point, n, metal ? "metal" : "concrete", { count: metal ? 9 : 7, color, decal: false });
+      this.combat.impact(hit.point, n, metal ? "metal" : "concrete", { count: metal ? 9 : 7, color, decal: true });
       if (!metal) this.combat.smoke(hit.point.clone().addScaledVector(n, 0.05));
+    } else {
+      this.combat.mark(hit.point, n, 1.8, true);
     }
-    const g = new THREE.Group();
-    const hole = new THREE.Mesh(scorch ? SCORCH_GEO : DECAL_GEO, new THREE.MeshBasicMaterial({ color: scorch ? 0x24140b : 0x0b0c0d, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-    const glyph = new THREE.Mesh(GLYPH_GEO, new THREE.MeshBasicMaterial({ color: 0x8fe6ec, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 }));
-    g.add(hole, glyph);
-    g.position.copy(hit.point).addScaledVector(n, 0.003); g.lookAt(hit.point.clone().add(n)); g.rotateZ(Math.random() * 0.3);
-    this.scene.add(g); this.decals.push({ mesh: g, t: 0, glyph });
-    if (this.decals.length > 120) { const old = this.decals.shift()!; this.scene.remove(old.mesh); old.mesh.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.Material | undefined; m?.dispose(); }); }
-  }
-  /** Chispas de datos: cuadraditos claros que saltan del impacto y caen. */
-  spark(at: THREE.Vector3, n: THREE.Vector3, count: number, color = 0xcff6f8) {
-    if (!settings.impactFx) return;
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(SPARK_GEO, new THREE.MeshBasicMaterial({ color, transparent: true }));
-      m.position.copy(at);
-      const v = n.clone().multiplyScalar(1.2 + Math.random() * 1.5).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 1.2, (Math.random() - 0.5) * 1.6));
-      this.scene.add(m); this.sparks.push({ mesh: m, v, t: 0.3 + Math.random() * 0.2 });
-    }
-    while (this.sparks.length > 80) { const o = this.sparks.shift()!; this.scene.remove(o.mesh); (o.mesh.material as THREE.Material).dispose(); }
   }
 }
 
