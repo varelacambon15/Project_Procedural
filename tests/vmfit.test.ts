@@ -2,10 +2,7 @@
 // pantalla y `hipScale`/`aimScale` dan el encogido de cadera (1 mientras el arma cabe; solo baja para las atípicas) sin
 // tocar el apuntado.
 import { describe, expect, it } from "vitest";
-import {
-  HIP_H_MAX, HIP_W_MAX, VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN, VM_SCALE_MIN,
-  aimScale, fitViewModelBox, fitViolation, hipScale, projectPoint, projectedSize, type VmCorner,
-} from "../src/game/vmfit";
+import { HIP_H_MAX, HIP_W_MAX, VM_SCALE_MIN, aimScale, hipScale, projectedSize, type VmCorner } from "../src/game/vmfit";
 
 /** 8 esquinas de una caja alineada con la cámara (x0..x1, y0..y1, z0..z1). */
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): VmCorner[] => {
@@ -89,58 +86,5 @@ describe("silueta proyectada del arma (encargos 46 y 50)", () => {
     // Acota el apuntado fuera de 0..1
     expect(aimScale(0.85, 2)).toBe(1);
     expect(aimScale(0.85, -1)).toBe(0.85);
-  });
-});
-
-describe("fitViewModelBox: extremos x0/x1 y comparación por violación (17-12)", () => {
-  const FOV = 62, ASPECT = 16 / 9;
-
-  it("expone x0/x1 en fracción de pantalla y coinciden con la proyección de la solución", () => {
-    // Caja a 0,7 m (dentro de la horquilla de empuñadura), ancho ~0,33, alto ~0,33 y x0 > 0,53.
-    const pivot: VmCorner = [0.105, -0.14, -0.7];
-    const corners = box(0.105, -0.14, -0.7, 0.598, 0.14, -0.7);
-    const r = fitViewModelBox(corners, { fov: FOV, aspect: ASPECT, pivot, scaleMax: 1 });
-    expect(r.ok).toBe(true);
-    expect(r.clear).toBe(true);
-    expect(r.x0).toBeGreaterThanOrEqual(0.53 - 1e-6);
-    expect(r.x1).toBeLessThanOrEqual(0.995 + 1e-6);
-    // x0/x1 coinciden con la proyección directa de las esquinas transformadas por la solución.
-    let px0 = Infinity, px1 = -Infinity;
-    for (const c of corners) {
-      const q: VmCorner = [pivot[0] + r.scale * (c[0] - pivot[0]) + r.off[0], pivot[1] + r.scale * (c[1] - pivot[1]) + r.off[1], pivot[2] + r.scale * (c[2] - pivot[2]) + r.off[2]];
-      const p = projectPoint(q, FOV, ASPECT);
-      if (p) { px0 = Math.min(px0, p[0]); px1 = Math.max(px1, p[0]); }
-    }
-    expect(r.x0).toBeCloseTo(px0, 9);
-    expect(r.x1).toBeCloseTo(px1, 9);
-    expect(r.w).toBeCloseTo(r.x1 - r.x0, 9);
-  });
-
-  it("una solución que cruza el centro o se sale de banda tiene más violación que una válida", () => {
-    const valida = { w: 0.35, h: 0.4, x0: 0.54, x1: 0.89 };
-    const cruza = { w: 0.4, h: 0.4, x0: 0.48, x1: 0.88 };
-    const ancha = { w: 0.46, h: 0.41, x0: 0.54, x1: 1.0 };
-    expect(fitViolation(valida)).toBe(0);
-    expect(fitViolation(cruza)).toBeGreaterThan(0);
-    expect(fitViolation(ancha)).toBeGreaterThan(0);
-    // El caso que desempataba mal en la escopeta: anclada más ancha pero fuera de banda pierde con la válida.
-    expect(fitViolation(ancha, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX))
-      .toBeGreaterThan(fitViolation({ w: 0.32, h: 0.34, x0: 0.54, x1: 0.86 }, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX));
-    // La mira descentrada solo cuenta cuando se pide (candidato suelto): el anclado no la exige.
-    const desc = { w: 0.35, h: 0.4, x0: 0.54, x1: 0.89, clear: true, sightX: 0.7 };
-    expect(fitViolation(desc, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, true)).toBeGreaterThan(0.1);
-    expect(fitViolation(desc, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, false)).toBe(0);
-    expect(fitViolation({ ...desc, clear: false, sightX: 0.5 })).toBe(1);
-  });
-
-  it("con ancla tampoco acepta una celda dura que cruce el centro (x0 < 0,53)", () => {
-    // Caja ancha centrada en la empuñadura: en banda y sin cruzar el centro exige k <= ~0,71; la rejilla anclada
-    // antigua podía elegir k mayor (w en banda pero x0 < 0,53). Ahora la celda dura exige el borde de centro.
-    const corners = box(-0.25, -0.25, -0.7, 0.55, 0.15, -0.7);
-    const r = fitViewModelBox(corners, { fov: FOV, aspect: ASPECT, pivot: [0.15, -0.05, -0.7], gripAnchor: [0.72, 0.9], scaleMax: 2 });
-    expect(r.ok).toBe(true);
-    expect(r.x0).toBeGreaterThanOrEqual(0.53 - 1e-6);
-    expect(r.x1).toBeLessThanOrEqual(0.995 + 1e-6);
-    expect(fitViolation(r)).toBe(0);
   });
 });

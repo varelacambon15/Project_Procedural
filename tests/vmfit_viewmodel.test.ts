@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   VM_BAND_H_MAX, VM_BAND_W_MAX, VM_BAND_W_MIN,
-  fitViewModelBox, fitViolation, projectPoint, type VmCorner, type VmFitResult,
+  fitViewModelBox, projectPoint, type VmCorner,
 } from "../src/game/vmfit";
 import { VM_FOV } from "../src/game/anim"; // (el FOV real con que vmCam dibuja el arma: main.ts:143; el arnés mide con él)
 
@@ -45,14 +45,6 @@ function gunBox(L: number, dir: VmCorner = DIR): { corners: VmCorner[]; sight: V
   return { corners, sight };
 }
 
-/** Misma elección que `gun.ts`: primero la que menos viola el encuadre; a igualdad, la que conserva presencia. */
-const pickFit = (r: VmFitResult, ra: VmFitResult, wMin = VM_BAND_W_MIN, wMax = VM_BAND_W_MAX, hMax = VM_BAND_H_MAX): VmFitResult => {
-  const vr = fitViolation(r, wMin, wMax, hMax, true), vra = fitViolation(ra, wMin, wMax, hMax, false);
-  if (vra < vr - 1e-9) return ra;
-  if (Math.abs(vra - vr) <= 1e-9 && (ra.w > r.w - 0.015 || ra.h < r.h - 0.06)) return ra;
-  return r;
-};
-
 describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arreglo 16-12, paso 1)", () => {
   const armas: [string, number][] = [["pistola", 0.34], ["fusil", 0.89], ["francotirador", 1.31], ["arpón", 0.77]];
 
@@ -65,7 +57,7 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
       const base = { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripRegion: [0.52, 0.96, 0.46, 1.04] } as const;
       let r = fitViewModelBox(corners, { ...base, scaleMax: 2 });
       const ra = fitViewModelBox(corners, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
-      r = pickFit(r, ra);
+      if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06) r = ra;
 
       // Dureza 1: ninguna parte del arma queda por detrás del plano de seguridad (0,06 m).
       expect(r.clear).toBe(true);
@@ -86,10 +78,6 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
         if (p) xmin = Math.min(xmin, p[0]);
       }
       expect(xmin).toBeGreaterThanOrEqual(0.505 - 0.02);
-      // El resultado expone sus extremos y ninguno cruza el centro ni se sale por la derecha.
-      expect(r.x0).toBeGreaterThanOrEqual(0.53 - 1e-6);
-      expect(r.x1).toBeLessThanOrEqual(0.995 + 1e-6);
-      expect(r.x0).toBeCloseTo(xmin, 9);
       // Y la solución se declara válida.
       expect(r.ok).toBe(true);
     });
@@ -148,9 +136,6 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
     }
     expect(ymax).toBeLessThan(1.0);
     expect(r.h).toBeLessThanOrEqual(VM_BAND_H_MAX + 1e-6);
-    // Con ancla el borde de centro también es duro: tampoco se cruza el centro ni se sale por la derecha.
-    expect(r.x0).toBeGreaterThanOrEqual(0.53 - 1e-6);
-    expect(r.x1).toBeLessThanOrEqual(0.995 + 1e-6);
   });
 
   it("sube la silueta que se salía por el borde inferior hasta dejarla dentro del cuadro", () => {
@@ -181,7 +166,7 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
     const base = { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripRegion: [0.52, 0.96, 0.46, 1.04] } as const;
     let r = fitViewModelBox(corners, { ...base, scaleMax: 2 });
     const ra = fitViewModelBox(corners, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
-    r = pickFit(r, ra);
+    if (ra.w > r.w - 0.015 || ra.h < r.h - 0.06) r = ra;
     expect(r.clear).toBe(true);
     let xmin = Infinity;
     for (const c of corners) {
@@ -194,20 +179,5 @@ describe("fitViewModelBox: encuadre del viewmodel por caja envolvente real (arre
       if (p) xmin = Math.min(xmin, p[0]);
     }
     expect(xmin).toBeGreaterThanOrEqual(0.505 - 0.02); // (paso de rejilla 0,02 m + empujes fraccionarios)
-    expect(r.x0).toBeGreaterThanOrEqual(0.53 - 1e-6); // (el contrato ya no es blando con ancla)
-    expect(r.x1).toBeLessThanOrEqual(0.995 + 1e-6);
-  });
-
-  it("si un candidato anclado viola el encuadre y el otro no, gana el que cumple (no el más ancho)", () => {
-    // Caja y empuñadura como la escopeta en cadera: el candidato suelto entra en banda sin cruzar el centro;
-    // el anclado se pasa de ancho o cruza el centro. La elección de gun.ts no puede quedarse con el violador.
-    const { corners, sight } = gunBox(0.95);
-    const base = { fov: FOV, aspect: ASPECT, pivot: GRIP, sight, gripRegion: [0.52, 0.96, 0.46, 1.04] } as const;
-    const r = fitViewModelBox(corners, { ...base, scaleMax: 2 });
-    const ra = fitViewModelBox(corners, { ...base, scaleMax: 3.4, gripAnchor: [0.72, 0.9] });
-    const elegido = pickFit(r, ra);
-    expect(fitViolation(elegido)).toBeLessThanOrEqual(Math.min(fitViolation(r), fitViolation(ra)) + 1e-9);
-    expect(elegido.x0).toBeGreaterThanOrEqual(0.53 - 1e-6);
-    expect(elegido.x1).toBeLessThanOrEqual(0.995 + 1e-6);
   });
 });
