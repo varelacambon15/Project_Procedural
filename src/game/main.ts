@@ -709,6 +709,7 @@ async function boot() {
     launch: (vy) => { player.vel.y = vy; player.onGround = false; },
     anchor: (p, d, floor, range) => { grapple = attachGrapple(grapple, p, d, floor, range); player.rope = grapple.rope; },
     hookables: () => [scene],
+    beam: (from, to, color) => gun.beamFx(from, to, color),
     refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
     boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },
@@ -739,6 +740,7 @@ async function boot() {
   };
   gun.prewarm = prewarm; pickups.prewarm = prewarm; gun.spare = () => inv.equip.find((x) => x && x !== inv.current) ?? null;
   inv.devUnlock = settings.dev; onSettings(() => (inv.devUnlock = settings.dev));
+  onSettings(() => gun.refreshFxQuality());
   inv.onChange(() => { if (gun.item !== inv.current) void gun.equip(inv.current); else gun.warmSpare(); darkBoost = weaponDarkness(inv.current?.spec); applyLook(); renderSlots(); });
 
   // Arma de muestra para la pantalla de título (antes de empezar): una legendaria girando sobre la rejilla

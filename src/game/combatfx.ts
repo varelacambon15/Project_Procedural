@@ -3,9 +3,9 @@
 // geometrías y materiales compartidos, una sola malla por efecto cuando es posible.
 import * as THREE from "three";
 import { settings, type Quality } from "./settings";
-import { Pool, fxCaps, impactColor, type FxCaps, type ImpactMaterial } from "./fxpool";
+import { Pool, fxCaps, impactColor, type FxCaps, type FlashKind, type ImpactMaterial } from "./fxpool";
 
-export type FlashKind = "normal" | "suppressed" | "shotgun" | "fire" | "electric";
+export type { FlashKind } from "./fxpool";
 export type CasingKind = "small" | "big" | "shell";
 
 // ---------- Texturas (se crean una sola vez, ya en el navegador) ----------
@@ -340,6 +340,18 @@ export class CombatFx {
   stats() {
     const pools = this.allPools();
     return { quality: this.quality, slots: pools.reduce((s, p) => s + p.capacity, 0), active: pools.reduce((s, p) => s + p.size, 0) };
+  }
+
+  /** Retira los efectos en curso (cambio de zona o partida) sin desmontar las ranuras del pool. */
+  reset() {
+    for (const p of this.allPools()) {
+      p.forEachAll((v) => {
+        const item = v as { t?: number; mesh?: THREE.Mesh };
+        if (item.t !== undefined) item.t = 0;
+        if (item.mesh) item.mesh.visible = false;
+      });
+      p.releaseAll();
+    }
   }
 
   dispose() { this.clearPools(); }
