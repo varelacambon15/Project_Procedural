@@ -344,7 +344,7 @@
       "rest": [0, 0, 0]
     },
     "shotgun": {
-      "frame": {"aim": [0.015, 0.05], "bulk": 0.24, "depthMax": 0.49, "grip": [0.69, 0.89], "muzzle": [0.555, 0.565], "depth": 0.34},
+      "frame": {"aim": [0.13, 0.06], "bulk": 0.24, "depthMax": 0.49, "grip": [0.74, 0.95], "muzzle": [0.555, 0.565], "depth": 0.34, "roll": 0.15},
       "kick": {
         "k": 220,
         "zeta": 0.56,
