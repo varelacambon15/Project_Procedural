@@ -230,7 +230,7 @@ export class ViewAnimator {
     const hipY = p.gripAnchor && i.gripY !== undefined ? p.hip[1] - i.gripY : p.hip[1];
     const h0: V3 = i.hip ? i.hip.pos : [p.hip[0], hipY, hipZ];
     const pos: V3 = [lerp(h0[0], tgt[0], e), lerp(h0[1], tgt[1], e), lerp(h0[2], tgt[2], e)];
-    if (i.fit) { const f = 1 - e; pos[0] += i.fit[0] * f; pos[1] += i.fit[1] * f; pos[2] += i.fit[2] * f; } // (arreglo 16-12, paso 1: el offset del encuadre por caja se suma también a la pose de objetivos (hipSol): el solver lo calculó contra esa pose base y se desvanece al apuntar; con FIT_ENABLED=false el único emisor de `fit` es `computeBoxFit`)
+    if (i.fit && !i.hip) { const f = 1 - e; pos[0] += i.fit[0] * f; pos[1] += i.fit[1] * f; pos[2] += i.fit[2] * f; }
     const rest = p.rest ?? [0, 0, 0];
     // Convergencia de cadera de la clase (encargo 51): la boca gira hacia el centro y el arma cabecea un poco, con el
     // perfil y la cara superior a la vista. Se suma al giro en reposo y se desvanece al apuntar (ADS no cambia).
