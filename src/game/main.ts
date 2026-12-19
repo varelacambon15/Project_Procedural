@@ -18,7 +18,7 @@ import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
-import { MODULE_CHANCE, SUPER_GLYPH, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
+import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
@@ -69,7 +69,7 @@ import { Raid, RAID_ORIGIN } from "./raid";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt } from "./clonehunt";
-import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
+import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
@@ -548,7 +548,6 @@ async function boot() {
         const sc = d.kind.scale ?? 1, src: LootSource = d.kind.boss || sc >= 1.3 ? "big" : sc < 0.85 ? "small" : "normal";
         earn(Math.round((d.kind.boss ? SHOP.income.boss : SHOP.income[src as "small" | "normal" | "big"]) * curPerks.fortune));
         gainXp(killXp(d.kind.key, d.kind.level));
-        if (Math.random() < (d.kind.boss ? MODULE_CHANCE.boss : src === "big" ? MODULE_CHANCE.big : MODULE_CHANCE.kill)) grantModule();
         dropLoot(src, d.group.position);
       }
     },
@@ -824,7 +823,7 @@ async function boot() {
     renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render();
   }
   let lastWornHead = inv.worn.head;
-  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { const h = inv.worn.head; if (h != null && h !== lastWornHead) gun.helmetEquip(); lastWornHead = h; applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), dropGadget: (g) => dropGadget(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5))) });
+  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { const h = inv.worn.head; if (h != null && h !== lastWornHead) gun.helmetEquip(); lastWornHead = h; applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), dropGadget: (g) => dropGadget(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5))), useSuperToken: () => useSuperToken(), spiritState: () => spiritProgressNow() });
   const bench = new WorkshopScreen(inv, gen, view, thumbs, { close: () => { resume(); autosave(); }, changed: onWeaponChanged, rename: (it) => void renameItem(it), toast, askName: (title, value, hint) => dialog.ask(title, value, value, hint) });
   const shop = new ShopScreen(inv, () => shopState, {
     close: () => { resume(); autosave(); }, toast, chime: (l) => lootChime(l), sold: (it) => { gun.forget(it.uid); onWeaponChanged(null); },
@@ -852,7 +851,6 @@ async function boot() {
       if (a === "lvl1" || a === "lvl10") { const p = inv.progress, n = a === "lvl1" ? 1 : 10; let need = 0; for (let l = p.level; l < Math.min(MAX_LEVEL, p.level + n); l++) need += xpToNext(l); gainXp(Math.max(0, need - p.xp)); toast(t("pg.levelUp", { l: inv.progress.level, p: n })); }
       else if (a === "cr") earn(10000);
       else if (a === "modules") { inv.supersOwned = [...SUPER_IDS]; toast(t("set.dev.modulesDone")); }
-      else if (a === "raid") { inv.raidsDone = 0; toast(t("set.dev.raidDone")); }
       else if (a === "acc") {
         // Para probar: una pieza de cada accesorio que el generador puede ofrecer (ópticas, bocas, bajo el cañón y módulos)
         const found = new Map<string, AccKind>();
@@ -1127,10 +1125,10 @@ async function boot() {
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
     if (d.superId === "chrono") d.superId = "timestop";
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
-    // Súperes: las partidas de antes de los módulos conservan el que tenían elegido
+    // Súperes: las partidas de antes de los módulos conservan el que tenían elegido; las fichas retroactivas no quitan nada
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
     inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
-    inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level)); applyPerks();
+    inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
   }
@@ -1260,28 +1258,47 @@ async function boot() {
     if (shaftBuff === "regen") php.regenMult *= SHAFT_EV.proxyRegen; else if (shaftBuff === "speed") player.speedMult *= 1 + SHAFT_EV.proxySpeed;
     speedBase = player.speedMult; xpShown = "";
   }
-  /** Módulo de súper: desbloquea uno que no tengas (si ya los tienes todos, se cambia por créditos). */
-  function grantModule() {
-    const id = rollModule(inv.supersOwned, Math.random());
-    if (!id) { earn(400); toast(t("sp.moduleDup", { c: 400 })); return; }
-    inv.supersOwned.push(id); if (!inv.supersOwned.includes(inv.superId)) inv.superId = id;
-    lootChime(4); toast(t("sp.moduleGot", { n: t(`sp.${id}`) })); autosave(); hallBot.event("newSuper");
+  /** Progreso de las tres condiciones secretas de Spirit Nova (campaña Hack completa y récords de oleada). */
+  function spiritProgressNow(): SpiritProgress {
+    return { campaign: campaignDone(camp), defense: inv.records.defense, survival: inv.records.survival };
+  }
+  /** Desbloquea Spirit Nova sola al cumplir las tres condiciones (si ya estaba, no hace nada). */
+  function checkSpiritUnlock(announce = true): boolean {
+    if (inv.supersOwned.includes("spirit") || !spiritUnlocked(spiritProgressNow())) return false;
+    const had = inv.supersOwned.includes(inv.superId);
+    inv.supersOwned.push("spirit"); if (!had) inv.superId = "spirit";
+    if (announce) { lootChime(4); toast(t("sp.spiritUnlocked")); autosave(); hallBot.event("newSuper"); }
+    return true;
+  }
+  /** Ficha de súper: desbloquea una al azar de las bloqueadas del sorteo (sin repetir; Spirit Nova queda fuera). */
+  function useSuperToken() {
+    const p = inv.progress;
+    if ((p.superTokens ?? 0) <= 0) { toast(t("sp.tokenNone")); return; }
+    const id = rollSuperToken(inv.supersOwned, Math.random());
+    p.superTokens = Math.max(0, (p.superTokens ?? 0) - 1);
+    if (!id) { earn(400); toast(t("sp.tokenDup", { c: 400 })); autosave(); inv.changed(); return; }
+    const had = inv.supersOwned.includes(inv.superId);
+    inv.supersOwned.push(id); if (!had) inv.superId = id;
+    lootChime(4); toast(t("sp.tokenGot", { n: t(`sp.${id}`) })); autosave(); hallBot.event("newSuper"); inv.changed();
   }
   function gainXp(n: number) {
+    const tokensBefore = inv.progress.superTokens ?? 0;
     const up = addXp(inv.progress, n * curPerks.fortune); xpShowT = 4; // (la barra se ve unos segundos al ganar experiencia)
     if (up) {
       applyPerks(); php.value = php.max; lootChime(3);
       toast(t("pg.levelUp", { l: inv.progress.level, p: up })); hallBot.event("levelUp"); music.sting("levelUp");
+      const newTokens = (inv.progress.superTokens ?? 0) - tokensBefore;
+      if (newTokens > 0) setTimeout(() => toast(t("sp.tokenEarned", { n: newTokens })), 900);
       if (invScreen.isOpen) invScreen.render();
     }
   }
   function xpHud(dt = 0) {
     const el = $("xphud"); el.hidden = state !== "play"; if (el.hidden) return;
     xpShowT = Math.max(0, xpShowT - dt); el.classList.toggle("showbar", xpShowT > 0);
-    const p = inv.progress, need = xpToNext(p.level), key = `${p.level}:${p.xp}:${getLang()}`;
+    const p = inv.progress, need = xpToNext(p.level), key = `${p.level}:${p.xp}:${p.superTokens ?? 0}:${getLang()}`;
     if (key === xpShown) return; xpShown = key;
-    const max = p.level >= MAX_LEVEL;
-    el.innerHTML = `<b>${t("pg.lv")} ${p.level}</b><span class="bar"><i style="width:${max ? 100 : Math.round((p.xp / need) * 100)}%"></i></span><small>${max ? t("pg.max") : `${p.xp} / ${need} XP`}</small>`;
+    const max = p.level >= MAX_LEVEL, tokens = p.superTokens ?? 0;
+    el.innerHTML = `<b>${t("pg.lv")} ${p.level}</b><span class="bar"><i style="width:${max ? 100 : Math.round((p.xp / need) * 100)}%"></i></span><small>${max ? t("pg.max") : `${p.xp} / ${need} XP`}${tokens ? ` · ${t("sp.tokensShort", { n: tokens })}` : ""}</small>`;
   }
   let machineT = -1;
   const recentDrops: WeaponSpec[] = [];
@@ -1646,7 +1663,7 @@ async function boot() {
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) inv.records.survival = i + 1; chain("wave", i + 1); // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
+    onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) { inv.records.survival = i + 1; checkSpiritUnlock(); } chain("wave", i + 1); // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
       php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); if (!dailyRun.active) waveObjStart(i + 1); }, // (reto diario sin cambios: decision del usuario pendiente)
     onWaveEnd: (i, last, reward) => {
       waveObjEnd();
@@ -1826,7 +1843,6 @@ async function boot() {
       post.bloomLook(settings.bloom, (settings.night ? 0.55 : 0.3) * 0.35);
     },
     onChest: (at) => {
-      if (Math.random() < MODULE_CHANCE.raidChest) grantModule();
       for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true);
       { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); }
       toast(t("rd.chest"));
@@ -1842,7 +1858,6 @@ async function boot() {
       gainXp(xpToNext(inv.progress.level) * D.xp * k);
       music.sting("victory"); toast(t("rd.won", { n: it.spec.name, c: cr })); chain("raid", 1); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
       inv.raidsDone++;
-      if (inv.raidsDone === 1 || Math.random() < MODULE_CHANCE.raidBoss + MODULE_CHANCE.raidBossPerDifficulty * raidOpt.difficulty) setTimeout(grantModule, 1800); // (la primera incursión, seguro)
       raidReturnT = 6;
     },
   });
@@ -2018,7 +2033,7 @@ async function boot() {
     });
   }
   function leaveSurvival() {
-    const n = waves.index + 1; if (n > inv.records.survival) inv.records.survival = n; // récord: mejor oleada alcanzada
+    const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     waves.stop(); sfx.reset(); php.reset(); streak.reset(); waveObj.begin(0, gameTime); toHall();
     toast(t("sv.end", { n }));
     if (dailyRun.active) {
@@ -2080,6 +2095,7 @@ async function boot() {
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
     if (R.challenge) setTimeout(() => toast(t("cp.chWon", { c: challengeText(R.challenge!), r: R.challenge!.reward })), 1800);
     if (R.unlocked) { const nx = levelPos(R.unlocked); setTimeout(() => toast(t("cp.unlocked", { n: nx?.n ?? 0, name: t(`cp.st.e${nx?.e ?? 1}`) })), 2400); }
+    if (campaignDone(camp)) setTimeout(() => checkSpiritUnlock(), 3200); // (tras los avisos de la campaña, por si cae la tercera condición)
     if (run) { run.result = "won"; run.challenge = R.challenge ? challengeText(R.challenge) : undefined; }
     chain("raid", 1);
     raidReturnT = 6;
@@ -2334,7 +2350,7 @@ async function boot() {
       dmode.t -= dt;
       // E lejos de las plataformas: lanzar ya la oleada (con premio por cada segundo adelantado)
       if (f.interact && waveTerm && player.pos.distanceTo(waveTerm.position) < 2 && dmode.t < (dmode.wave ? BUILD_BETWEEN : BUILD_TIME) - 1.5) { const bonus = Math.round(dmode.t * EARLY_BONUS); if (bonus > 0) { dmode.credits += bonus; toast(t("df.early", { c: bonus })); } dmode.t = 0; }
-      if (dmode.t <= 0) { dmode.wave++; if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord al empezar cada oleada: también si sales o cargas sin defenseEnd (encargo 82b)
+      if (dmode.t <= 0) { dmode.wave++; if (dmode.wave > inv.records.defense) { inv.records.defense = dmode.wave; checkSpiritUnlock(); } // récord al empezar cada oleada: también si sales o cargas sin defenseEnd (encargo 82b)
         dmode.phase = "wave"; dmode.queue = coreWave(dmode.wave, dmode.rnd); dmode.spawnT = 0.5; mobs.index = Math.floor(dmode.wave * 0.8); defense.waveStart(); toast(t("df.wave", { n: dmode.wave })); }
     } else {
       if (dmode.queue.length) { dmode.spawnT -= dt; if (dmode.spawnT <= 0) { dmode.spawnT = SPAWN_GAP; for (let k = 0; k < 2 && dmode.queue.length; k++) { const room = raid.map!.rooms[1], side = Math.floor(Math.random() * 3), u = (Math.random() - 0.5) * Math.min(room.w * 0.8, 46);
@@ -2373,7 +2389,7 @@ async function boot() {
   });
   function defenseEnd() {
     if (!dmode.active) return; dmode.active = false; mobs.core = null; streak.reset();
-    if (dmode.wave > inv.records.defense) inv.records.defense = dmode.wave; // récord: mejores oleadas superadas
+    if (dmode.wave > inv.records.defense) { inv.records.defense = dmode.wave; checkSpiritUnlock(); } // récord: mejores oleadas superadas
     const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr, ""); // (modo explícito: la recompensa de Defensa nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
     toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); coreMark.style.display = "none"; if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
@@ -2952,7 +2968,7 @@ async function boot() {
       if (f.inventory && !gun.helmetBusy && !gun.superPose) { gun.helmetTap(); setTimeout(() => { if (state === "play") openScreen("inventory"); }, Gun.HELMET_PRESS * 1000); }
       syncNade();
       if (settings.dev) meter.charge = 1;
-      if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noModule"));
+      if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noSuper"));
       else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) sfx.cast(inv.superId); else toast(t("sp.notReady")); }
       grappleUpdate(dt, f);
       if (f.gadget) {

@@ -1,8 +1,8 @@
 // Inventario: rejilla por rareza con filtros y orden, ficha del arma elegida comparada con la equipada y acciones
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
 import { type GrenadeSpec } from "../grenades";
-import { SUPERS, SUPER_GLYPH, SUPER_IDS, type SuperId } from "../supers";
-import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL } from "../progress";
+import { SUPERS, SUPER_GLYPH, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
+import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "../progress";
 import { fillNadeThumbs } from "./shop";
 import { fillGadgetThumbs } from "../gadgetthumb";
 import type { GadgetSpec } from "../gadgets";
@@ -32,6 +32,8 @@ export interface InventoryHooks {
   /** Ha cambiado el árbol de habilidades (aplicar sus efectos). */ perks?(): void;
   /** Armaduras: se ha puesto o quitado una pieza; soltar una al suelo. */ armorChanged?(): void; dropArmor?(a: ArmorSpec): void;
   /** Soltar una pieza de equipamiento al suelo. */ dropGadget?(g: GadgetSpec): void;
+  /** Gastar una ficha de súper (desbloquea una al azar de las bloqueadas del sorteo). */ useSuperToken?(): void;
+  /** Progreso de las tres condiciones secretas de Spirit Nova (campaña Hack y récords). */ spiritState?(): SpiritProgress;
 }
 
 export class InventoryScreen {
@@ -208,15 +210,30 @@ export class InventoryScreen {
     return gadgetCard(g, cur && cur !== g ? t("ui.vsEquipped") : t("ui.equippedNow"), cur && cur !== g ? cur : null) +
       `<div class="actions">${this.inv.gadget === g ? "" : `<button type="button" class="btn" data-gdeq="${g.uid}" data-nav>${t("gr.equip")}</button>`}</div><p class="note">${t("gd.how")}</p>`;
   }
+  private spiritNow(): SpiritProgress {
+    return this.hooks.spiritState?.() ?? { campaign: false, defense: this.inv.records.defense, survival: this.inv.records.survival };
+  }
   private renderSkills() {
     const eq = this.inv.superId, sel = this.spView ?? eq, have = this.inv.hasSuper(sel), n = SUPER_IDS.filter((id) => this.inv.hasSuper(id)).length;
+    const tokens = Math.max(0, this.inv.progress.superTokens ?? 0);
+    const spirit = this.spiritNow(), spiritOpen = spiritProgressVisible(spirit);
+    const secret = sel === "spirit" && !have;
+    const tiles = SUPER_IDS.map((id) => {
+      const own = this.inv.hasSuper(id), hidden = id === "spirit" && !own;
+      return `<button type="button" class="tile skill ${id === sel ? "sel" : ""} ${own ? "" : "locked"}" data-super="${id}" data-nav><span class="glyph">${own ? InventoryScreen.GLYPH[id] : hidden ? "❔" : "🔒"}</span><span class="lbl">${own && id === eq && this.inv.hasSuper(eq) ? "✓ " + t("sp.equipped") : own ? t("sp.super") : t("sp.locked")}</span><span class="nm">${own || !hidden ? t(`sp.${id}`) : "???"}</span></button>`;
+    }).join("");
+    const spiritLines = spiritOpen ? `<p class="note">${t("sp.spiritCond.campaign", { s: spirit.campaign ? "✓" : "—" })}</p><p class="note">${t("sp.spiritCond.defense", { n: spirit.defense, req: SPIRIT_REQ.defense, s: spirit.defense >= SPIRIT_REQ.defense ? " ✓" : "" })}</p><p class="note">${t("sp.spiritCond.survival", { n: spirit.survival, req: SPIRIT_REQ.survival, s: spirit.survival >= SPIRIT_REQ.survival ? " ✓" : "" })}</p>` : "";
+    const detail = secret
+      ? `<p class="note">${t("sp.spiritHint")}</p>${spiritLines}`
+      : `<p class="note">${t(`sp.d.${sel}`, InventoryScreen.spArgs(sel))}</p>${have ? "" : `<p class="note warn">${t("sp.needToken")}</p>`}`;
     $("inv-body").innerHTML = `
       <section class="panel list"><h2>${t("sp.title")}</h2>
-        <p class="note">${t("sp.owned", { n, of: SUPER_IDS.length })}</p>
-        <div class="tiles skills">${SUPER_IDS.map((id) => { const own = this.inv.hasSuper(id); return `<button type="button" class="tile skill ${id === sel ? "sel" : ""} ${own ? "" : "locked"}" data-super="${id}" data-nav><span class="glyph">${own ? InventoryScreen.GLYPH[id] : "🔒"}</span><span class="lbl">${own && id === eq && this.inv.hasSuper(eq) ? "✓ " + t("sp.equipped") : own ? t("sp.super") : t("sp.locked")}</span><span class="nm">${t(`sp.${id}`)}</span></button>`; }).join("")}</div>
+        <p class="note">${t("sp.owned", { n, of: SUPER_IDS.length })} · ${t("sp.tokens", { n: tokens, max: MAX_SUPER_TOKENS })}</p>
+        ${tokens > 0 ? `<div class="actions"><button type="button" class="btn" data-usetoken="1" data-nav>${t("sp.tokenUse")}</button></div>` : ""}
+        <div class="tiles skills">${tiles}</div>
         <p class="note">${t("sp.how")}</p></section>
-      <section class="panel detail"><div class="card"><div class="skillbig">${InventoryScreen.GLYPH[sel]}</div><span class="lbl">${t("sp.super")}</span><div class="nm">${t(`sp.${sel}`)}</div>
-        <p class="note">${t(`sp.d.${sel}`, InventoryScreen.spArgs(sel))}</p>${have ? "" : `<p class="note warn">${t("sp.needModule")}</p>`}</div></section>`;
+      <section class="panel detail"><div class="card"><div class="skillbig">${secret ? "❔" : InventoryScreen.GLYPH[sel]}</div><span class="lbl">${t("sp.super")}</span><div class="nm">${secret ? "???" : t(`sp.${sel}`)}</div>
+        ${detail}</div></section>`;
     $("inv-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = keyHint("Enter", "Ⓐ", t("sp.equip")) + keyHint("Esc", "Ⓑ", t("ui.back"));
   }
@@ -380,6 +397,8 @@ export class InventoryScreen {
     const sk = target.closest<HTMLElement>("[data-skill]");
     if (sk) { if (raise(this.inv.progress, sk.dataset.skill!)) this.hooks.perks?.(); this.render(); return this.el.querySelector<HTMLElement>(`[data-skill="${sk.dataset.skill}"]`)?.focus({ preventScroll: true }); }
     if (target.closest("[data-respec]")) { const c = respecCost(this.inv.progress); if (c && this.inv.credits >= c) { this.inv.credits -= c; respec(this.inv.progress); this.hooks.perks?.(); this.hooks.toast(t("pg.respecDone")); } return this.render(); }
+    const ut = target.closest<HTMLElement>("[data-usetoken]");
+    if (ut) { this.hooks.useSuperToken?.(); this.render(); return; }
     const sp = target.closest<HTMLElement>("[data-super]");
     if (sp) { const id = sp.dataset.super as SuperId; this.spView = id; if (this.inv.hasSuper(id)) { this.inv.superId = id; this.spView = null; } this.render(); return this.el.querySelector<HTMLElement>(`[data-super="${this.inv.superId}"]`)?.focus({ preventScroll: true }); }
     const at = target.closest<HTMLElement>(".tile[data-armor]");
