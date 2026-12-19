@@ -2,6 +2,8 @@
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
 import { disposeObject3D } from "./dispose";
 import { mergeStatic } from "./merge";
@@ -92,6 +94,18 @@ const PERCHERS: readonly string[] = ["sniper", "gunner", "turret", "caster", "ba
 const NEW_OBJECTIVES: readonly Objective["type"][] = ["escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 /** Lo que no se tapa con atrezo ni columnas: pasarelas, escaleras, recortes, balcones, edificios, impulsores y fosos. */
 const bulky = (c: RaidBox) => isSurface(c) || c.kind === "notch" || c.kind === "pad" || c.kind === "hazard";
+
+/**
+ * Radio del chaflán de una caja estática (15/12, encargo «más detalle»): solo piezas tochas y de tamaño de
+ * prop —los tres lados ≥ 0,55 m y el mayor ≤ 6,5 m—, que son las coberturas, cajas y marcos que el jugador ve
+ * y toca. Muros, losas, lamas, tubos y molduras (con un lado fino) y las piezas kilométricas quedan como caja
+ * plana: son demasiadas para el presupuesto de triángulos y el bisel no se vería. Cada chaflán cuesta +96
+ * triángulos (de 12 a 108, 1 solo segmento) y no añade draw calls (sigue indexado → mergeStatic lo fusiona).
+ */
+const propBevel = (w: number, h: number, d: number) => {
+  const mn = Math.min(w, h, d), mx = Math.max(w, h, d);
+  return mn >= 0.55 && mx <= 6.5 ? Math.min(0.06, mn * 0.1) : 0;
+};
 /** Suelo de energía del foso: franjas diagonales y vetas (pixelado). */
 function hazardTex() {
   const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!;
@@ -733,7 +747,10 @@ export class Raid {
     const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
     const O = RAID_ORIGIN, g = this.group;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
-      const geo = new THREE.BoxGeometry(w, h, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
+      // (15/12: las piezas tochas con colisión salen chaflanadas, 1 segmento y radio ≤ 6 cm. Se indexa con
+      //  mergeVertices para que siga fusionando con las cajas planas del mismo material: 0 draw calls extra)
+      const bv = collide ? propBevel(w, h, d) : 0;
+      const geo = bv > 0 ? mergeVertices(new RoundedBoxGeometry(w, h, d, 1, bv)) : new THREE.BoxGeometry(w, h, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
       if (surf) projectUV(geo, surf.tile);
       const m = new THREE.Mesh(geo, mat); m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m);
       if (collide) { const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b); }

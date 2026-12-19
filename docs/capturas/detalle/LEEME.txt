@@ -1,0 +1,193 @@
+DETALLE DEL NIVEL FPS - CHAFLAN EN CAJAS ESTATICAS (15/12)
+===========================================================
+
+Encargo: mas detalle visual en las piezas protagonista (props, marcos, cajas, coberturas)
+sin romper la fusion estatica ni el presupuesto, y auditar el filtrado de texturas.
+
+CAMBIO
+------
+src/game/raid.ts (unico fichero de juego tocado):
+  - propBevel(w,h,d): radio del chaflan, 0 si la pieza no es candidata.
+      Candidata = la caja lleva colision (collide) y min(w,h,d) >= 0,55 m y max(w,h,d) <= 6,5 m.
+      Radio = min(0,06, min*0,1)  ->  pieza mediana 6 cm, pieza pequena 10 % de su lado minimo.
+  - box(): si propBevel > 0 construye RoundedBoxGeometry(w,h,d, 1 segmento, radio) en lugar de
+    BoxGeometry, y lo pasa por mergeVertices para que siga indexado.
+  - No se toca ninguna geometria de colision: las cajas de Box3 salen del propio mesh y
+    RoundedBox mantiene el AABB exterior exacto, asi que navegacion y balas son identicas.
+  - Muros, losas, lamas, tubos y molduras (con un lado fino) siguen siendo caja plana: son
+    demasiadas para el presupuesto y el bisel no se veria.
+  - Los kits de los 10 temas usan el mismo box() compartido, asi que heredan el chaflan sin
+    tocar theme* / kit.ts / dummies.ts / arms.ts.
+
+MEDICION (arnes tools/capture/detalle.mjs, mismo seed 777001, 6 salas, dificultad 0,
+calidad media, 1920x1080, Chromium SwiftShader, sin mobs; misma camara en antes y despues)
+---------------------------------------------------------------------------------------------
+                        ANTES        DESPUES     DELTA
+cajas chaflanadas       0            92          +92
+triangulos incursion    70.096       78.928      +8.832   (+12,6 %)
+triangulos del fotograma 66.466      75.298      +8.832   (+13,3 %)
+draw calls fotograma    471          471         0        (presupuesto: 0 extra)
+meshes de la incursion  604          604         0
+chaflanados sin fusion  -            0           (mergeVertices hace su trabajo)
+
+Presupuesto +15 % de triangulos estaticos = techo 80.610 -> cabrian hasta ~109 cajas.
+Proyeccion de umbrales (campo boxes.cand de los JSON): mn0,55/mx4,5 = 56 (+5.376);
+mn0,55/mx6,5 = 92 (+8.832, elegido); mn0,5/mx6,5 = 112 (+10.752, fuera de presupuesto);
+mn0,55/mx8 = 123 (+11.808, fuera). Se ha subido el maximo de 4,5 a 6,5 m para cubrir los
+marcos y piezas altas del pasarelas/elevator y aun asi cabe.
+
+FILTRADO DE TEXTURAS: AUDITADO, SIN CAMBIOS
+-------------------------------------------
+gfx.ts tuneMaterials ya aplica mipmaps + anisotropia a todo material con .map cuyo minFilter
+no es NearestFilter, con tope min(anisotropia de calidad, maxAnisotropy de la GPU). Medido en
+runtime sobre la incursion: 167 materiales con mapa, 0 sin mipmaps, 0 sin anisotropia;
+efectivo aniso = 4 (calidad media), cap de la GPU = 16. Reparto:
+  103 LinearMipmapLinearFilter mip:true aniso:4
+   64 NearestMipmapNearestFilter mip:true aniso:4  (los pixelados, que conservan Nearest)
+No se han subido resoluciones ni anadido mapas de normal/roughness/AO.
+
+VERIFICADO
+----------
+  npx tsc --noEmit            -> limpio (tsc_final.log, 0 bytes)
+  npx vitest run (15 ficheros de mundo/render/materiales: raid, raidvertical, raidvariedad,
+  worldsolapes, corridordecor, propsatrezo, kit, themes, hallkit, gfx, surfaces, envmap,
+  post, dispose, canones) -> 72 pruebas pasan (tests.log)
+  boxes.beveled.n = 92 y diag.rbox = true en el JSON del estado "despues" (chaflan activo)
+  frame.calls = 471 igual en ambos estados
+
+NO VISTO EN JUEGO
+-----------------
+Solo hay fotogramas de Chromium con SwiftShader (render de software) a camara fija. No se ha
+jugado en el PC de pruebas con GPU real, ni comprobado framerate, ni el chaflan en movimiento
+(oclusivo/parallax de los proyectores de UV a ras de pared), ni las salas tematicas con luces
+dinamicas. Falta OK del director con GPU delante.
+
+RIESGOS
+-------
+  - projectUV proyecta por posicion+normal: en el chaflan hay 3 familias de normales nuevas
+    (los biseles), que reciben la UV de la cara contigua. A 6 cm de radio el error es
+    inapreciable, pero en una pieza muy texturizada de cerca puede leerse como una costura.
+  - mergeVertices fusiona vertices por posicion: si en el futuro una RoundedBox entrara en el
+    batch con material/flags distintos, el agrupador de merge.ts la separaria y sumaria
+    draw calls. Hoy no pasa (beveled.noMerge = 0, meshes 604 = antes).
+  - Los umbrales 0,55 / 6,5 son calibrados con este generador y este seed. Otro reparto de
+    salas cambia el numero de cajas chaflanadas (y por tanto los triangulos); volver a medir.
+
+COMO REPRODUCIR
+---------------
+  cd C:\Github\PP-detalle
+  npx vite --port 5311            (el arnés levanta y mata su propio vite)
+  node tools\capture\detalle.mjs --tag antes2      (codigo pristino, git checkout -- src\game\raid.ts)
+  node tools\capture\detalle.mjs --tag despues     (codigo con chaflan)
+Salida: docs/capturas/detalle/<tag>.json + <tag>_spawn.png (camara del spawn) +
+        <tag>_cerca.png (apuntando al canto de la pieza chaflanada mas cercana, 6,1 m).
+
+FICHEROS
+--------
+  antes2_spawn.png / antes2_cerca.png   estado sin chaflan (mismo encuadre)
+  despues_spawn.png / despues_cerca.png  estado con 92 cajas chaflanadas
+  antes2.json / despues.json            cifras completas (boxes, live, frame, raidTally, targets)
+  antes2.log / despues.log              RESULT en texto
+  tests.log / tsc_final.log             evidencia de verificacion
+  raid.diff                             diff de src/game/raid.ts
+
+REV B (15/12) - CORRECCION DE LAS CAPTURAS RECHAZADAS
+=====================================================
+El director rechazo antes2_*.png y despues_*.png (rev A, commit 7307958): salian con el menu
+de inicio montado encima, sin camara comun entre antes y despues y en dos de ellos con el arma
+en primer plano. Esos ficheros se conservan como historico rechazado; las capturas validas son
+las b2_*.
+
+CAUSA (medida por DOM, no a ojo; ver b2_probe_old.json y b2_probe_old.png)
+--------------------------------------------------------------------------
+  - newGame() (main.ts:1001) solo llama withLoading(...newGameNow): NO cierra el menu. Quien lo
+    cierra es resume() (main.ts:989-997): start.close(); state = "play"; nav.setRoot(null).
+    El arnes de la rev A llamaba g.newGame() y fotografiaba con #start vivo.
+  - Prueba en el flujo viejo, tras newGame() + raid.start() + 40 g.step():
+      state = "title"   start.isOpen = true
+      #start    display:grid visibility:visible opacity:1 z:20 rect 0,0 1920x1080  -> PINTADO
+      #loading  display:grid visibility:visible opacity:1 z:60 rect 0,0 1920x1080  -> PINTADO
+      capas pintadas: ["start","loading","dmgflash"]   renderer.info: 937 calls, frame 953
+    Es decir: el fotograma de fondo ya estaba renderizado (937 draw calls), pero la foto salia
+    tapada por dos capas a pantalla completa.
+  - Segundo overlay aparte del menu: #loading (loading.ts:96-133) sigue pintado hasta que
+    loading.complete() termina su tiempo minimo, y con calidad media se solapa con la foto.
+  - El arma en dos planos no era un bug del juego: existe g.debug.noGun (main.ts:2652) y la rev A
+    no lo usaba.
+
+QUE HACE AHORA EL ARNES (tools/capture/detalle.mjs, rev B)
+----------------------------------------------------------
+  1. setSetting("quality") + newGame() y ESPERA a que #loading deje de estar pintado.
+  2. Monta la incursion, cosecha las cajas y cierra el menu como hace resume()
+     (start.close(); state = "play") sin pedir puntero, debug.noGun = true y el patron de
+     ocultacion DOM ya usado en tools/capture/salas.mjs (aqui sin dejar #bars fuera, que seguia
+     pintando: primera prueba rechazada, ver b2_despues_spawn.refused.json).
+  3. Bucle de espera hasta que se cumplen a la vez: state == "play", start.isOpen == false,
+     ningun nodo DOM pintado sobre el canvas, Raid.boxes > 0 y renderer.info.frame > 3
+     (tardo 1199 ms / 647 ms). Si a los 60 s sigue tapando, no guarda nada y aborta volcando
+     el DOM en <tag>.abort.json.
+  4. Antes de CADA PNG escribe <tag>_<plano>.dom.json con: nodo #start y #loading (display,
+     visibility, opacity, z, rect), lista de capas pintadas, rect y tamano de atributo del
+     canvas, dpr, camara (pos/yaw/pitch/roll/fov/aspect), jugador, numero de Raid.boxes y si la
+     camara cae dentro de alguna, triangulos y draw calls de renderer.info y del grupo de la
+     incursion, y el objeto debug. Si el plano sale sucio, guarda <tag>_<plano>.refused.json y
+     no genera el PNG.
+  5. Camara comun: el run "antes" se hace con --reuse b2_despues (mismas poses pedidas) y
+     checkout temporal de src/game/raid.ts a ee3469e; al terminar se restaura HEAD.
+
+CAPTURAS VALIDAS REV B (1920x1080 IHDR, canvas 0,0 1920x1080, seed 777001, 6 salas, dif 0)
+------------------------------------------------------------------------------------------
+Planos (los tres con camara IGUAL antes/despues: delta de posicion (0,0,0), delta yaw 0,
+delta pitch 0; camara fuera de Raid.boxes en los 6; sin capas DOM pintadas; debug.noGun = true):
+  b2_antes_spawn.png    / b2_despues_spawn.png     spawn (700,015 1,65 0) yaw -3,1416 pitch 0
+  b2_antes_cerca.png    / b2_despues_cerca.png     canto de la pieza mas cercana a 6,6 m:
+                                                   el canto vertical ocupa 0,338 de la altura
+                                                   de imagen (objetivo ~1/3)
+  b2_antes_rasante.png  / b2_despues_rasante.png   quinta captura, vista rasante a 1,51 m del
+                                                   canto de la pieza chaflanada con mapa de
+                                                   1024 (pitch 0,75 rad)
+
+                        ANTES        DESPUES     DELTA
+cajas chaflanadas       0            92          +92
+triangulos incursion    69.976       78.808      +8.832  (+12,6 %)
+triangulos fotograma    173.577      182.409     +8.832  (+5,1 % del total del frame)
+  (plano cerca)         38.186       45.866      +7.680
+  (plano rasante)       37.480       45.160      +7.680
+draw calls              identicos en cada plano: 1284 spawn / 143 cerca / 82 rasante;
+                        y 471 en el snapshot "ready" de ambos runs. Ojo: renderer.info refleja
+                        el ultimo render() del fotograma (pase principal + post + armas), por
+                        eso cambia entre snapshots; lo que vale es que no cambia entre antes y
+                        despues.
+diag raid.ts            antes: RoundedBoxGeometry no aparece (len 374.357)
+                        despues: RoundedBoxGeometry y propBevel presentes (len 377.073)
+
+RIESGO 1 (costuras de projectUV) - MEDIDO, NO VISTO
+---------------------------------------------------
+La rasante a 1,5 m del canto de la pieza con el mapa mas grande (1024 px) esta sacada, y su
+dom.json confirma encuadre limpio (82 calls, camara fuera de cajas, canto a 0,79 de alto de
+imagen: lo tapa casi entero a proposito). Como no se abren las imagenes desde este arnes, la
+presencia o no de costura en el chaflan la tiene que juzgar el director mirando
+b2_despues_rasante.png. En el JSON queda el material y el tamano de mapa de la pieza fotografiada
+(campos target.mat / target.tex) para localizarla.
+
+COMO REPRODUCIR REV B
+---------------------
+  cd C:\Github\PP-detalle
+  node tools\capture\detalle.mjs --tag b2_despues
+  git checkout ee3469e -- src\game\raid.ts
+  node tools\capture\detalle.mjs --tag b2_antes --reuse b2_despues
+  git checkout HEAD -- src\game\raid.ts
+  (el arnes levanta y mata SU vite y SOLO sus chrome-headless-shell: los PID se anotan en
+   <tag>.pids.json y al final se lista siguenVivos; no toca los navegadores de otras sesiones)
+
+FICHEROS REV B
+--------------
+  b2_antes_{spawn,cerca,rasante}.png + .dom.json     sin chaflan (raid.ts en ee3469e)
+  b2_despues_{spawn,cerca,rasante}.png + .dom.json   con 92 cajas chaflanadas
+  b2_antes.json / b2_despues.json                    cifras completas + ready + poses
+  b2_despues.poses.json                              camaras usadas (las reutiliza el run antes)
+  b2_probe_old.png / b2_probe_old.json               prueba de la causa: menu y carga pintados
+  b2_despues_spawn.refused.json                      primer intento rechazado (#bars pintaba)
+  b2_*.pids.json                                     PID lanzados y matados por el arnes
+  antes2_* / despues_* (rev A)                       HISTORICO RECHAZADO: menu encima, sin
+                                                     camara comun, arma en dos planos
