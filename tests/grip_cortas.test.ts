@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { firstGripSection } from "../src/game/gun";
+import { firstGripSection, normSupport } from "../src/game/gun";
 
 // (fp-cortas) Revólveres rsuper/rmagnum/rheavy: la malla de empuñadura más cercana al ancla era un remate pequeño cuya
 // rodaja salía vacía; sin sección, la mano del gatillo cogía la sección del apoyo y envolvía el arma por encima.
@@ -18,5 +18,17 @@ describe("firstGripSection: sección de empuñadura por mallas candidatas", () =
   it("no prueba mallas a más de 2 cm por encima de la más cercana", () => {
     expect(firstGripSection([{ id: "a", d: 0.001 }, { id: "lejos", d: 0.05 }], (c) => (c.id === "lejos" ? "x" : null))).toBeNull();
     expect(firstGripSection([], () => "x")).toBeNull();
+  });
+});
+
+describe("normSupport: perfil de apoyo efectivo (P6)", () => {
+  it("pistola o revólver con perfil «mag»: las dos manos juntas («grip»)", () => {
+    expect(normSupport("mag", true, false)).toBe("grip");
+  });
+  it("armas largas conservan el cargador y la empuñadura vertical alcanzable", () => {
+    expect(normSupport("mag", false, false)).toBe("mag");
+    expect(normSupport("vgrip", false, false)).toBe("vgrip");
+    expect(normSupport("vgrip", false, true)).toBe("front");
+    expect(normSupport("front", true, false)).toBe("front");
   });
 });

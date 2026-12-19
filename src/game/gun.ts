@@ -2730,7 +2730,10 @@ export class Gun {
     // sin una empuñadura vertical real que agarrar (su anclaje caía sobre el lomo de los cañones): la mano de apoyo va
     // BAJO el guardamanos de madera, como en la referencia, así que ese perfil se resuelve como «front» en esta familia.
     const doubleBarrel = this.breakAction;
-    const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && (doubleBarrel || vFar) ? "front" : s;
+    // (fp-cortas, P6) Pistola con el perfil «mag» (cargador delantero): la izquierda lo rodeaba como una empuñadura vertical
+    //  10 cm por delante de la derecha y el brazo cruzaba la pantalla en horizontal desde la izquierda. Como en las
+    //  referencias, las dos manos juntas: el apoyo envuelve la mano del gatillo y el brazo entra desde abajo.
+    const norm = (s: Support | undefined): Support | undefined => normSupport(s, handgun, doubleBarrel || vFar);
     const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
     const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
     let base: THREE.Vector3 | null = hipP && adsP ? hipP.lerp(adsP, k) : adsP ? (k < 0.03 ? null : rest.clone().lerp(adsP, k)) : hipP ? (k > 0.97 ? null : hipP.lerp(rest, k)) : null;
@@ -3556,6 +3559,13 @@ export class Gun {
 /** Mano respecto al arma al apuntar con arma corta. */
 const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
+/** Perfil de apoyo efectivo: la empuñadura vertical inalcanzable (o de la doble cañón) pasa al guardamanos y, en armas
+ *  cortas, el cargador delantero pasa a las dos manos juntas (fp-cortas, P6). */
+export function normSupport(s: Support | undefined, handgun: boolean, vgripToFront: boolean): Support | undefined {
+  if (s === "vgrip" && vgripToFront) return "front";
+  if (s === "mag" && handgun) return "grip";
+  return s;
+}
 /** (fp-cortas) Primera sección válida entre las mallas candidatas de la empuñadura, de la más cercana al ancla a la más
  *  lejana; solo se prueban las que quedan a ≤ `slack` (2 cm) más que la más cercana. */
 export function firstGripSection<C extends { d: number }, S>(cands: readonly C[], measure: (c: C) => S | null, slack = 0.02): S | null {
