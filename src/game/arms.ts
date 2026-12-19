@@ -1004,6 +1004,12 @@ const FLEX_DEDO: [number, number][] = [[-0.25, 1.5], [-0.05, 1.6], [-0.05, 1.15]
 //  tools/capture/vmdedos.mjs (valles de luminancia en la fila de nudillos).
 const FINGER_FLAT = 0.78;
 const lim = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v));
+/** Tope de abduccion del MCP (plano de la palma) y separacion del indice libre: continua en 0,4 rad (sin salto) y sobregiro acotado sobre el angulo natural del agarre (18-12). */
+export const ABD_MAX = 1.2;
+export function splayLibre(raw: number): number {
+  const extra = Math.sign(raw) * 0.45 * Math.max(0, Math.abs(raw) - 0.4);
+  return lim(raw + extra, [-1.1, 1.1]);
+}
 export class HandV2 {
   /** Pivotes [dedo 0-3][falange 0-2] (índice … meñique). */
   readonly fingers: THREE.Bone[][] = [];
@@ -1028,7 +1034,7 @@ export class HandV2 {
   get skin(): THREE.Object3D { return this.scene; }
   private poseFinger(ch: THREE.Bone[], ang: number[]) {
     for (let k = 0; k < 3; k++) ch[k].quaternion.copy(this.rest.get(ch[k])!).multiply(qx(lim(ang[k], FLEX_DEDO[k]))); // (positivo sobre X local = hacia la palma)
-    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(lim(ang[3], [-0.35, 0.35]))).multiply(qx(lim(ang[0], FLEX_DEDO[0]))); // (91e: abre o cierra el dedo en el plano de la palma)
+    if (ang[3]) ch[0].quaternion.copy(this.rest.get(ch[0])!).multiply(qz(lim(ang[3], [-ABD_MAX, ABD_MAX]))).multiply(qx(lim(ang[0], FLEX_DEDO[0]))); // (91e: abre o cierra el dedo en el plano de la palma; 17-12: tope ±1,2 para el índice libre bien abierto)
   }
   /** Pulgar: oposición (Z local; en la izquierda el giro se invierte) y flexión de las falanges (X local). */
   private poseThumb(c: number, turn: number, swing: number, phal?: number[], base?: readonly [number, number, number, number]) {
@@ -1187,7 +1193,8 @@ export class HandV2 {
       const ch = this.fingers[f], poses: ChainPose[] = [];
       const loose = !!o.free?.includes(f);
       // Índice recto: hacia la boca (la empuñadura va inclinada y, siguiendo la mano, apuntaba al suelo)
-      const splay = loose ? THREE.MathUtils.clamp(Math.atan2(-lat.x, fwd.x), -0.38, 0.38) : 0;
+      const raw = Math.atan2(-lat.x, fwd.x); // (17-12: si el índice libre ya se separa >0,4 rad, suma un 45% de ese exceso; sobregiro acotado y continuo en 0,4)
+      const splay = loose ? splayLibre(raw) : 0;
       const want = [...(loose ? [0.12, 0.12, 0.1] : o.seed?.phal[f] ?? this.wantOf(curl, f)).slice(0, 3), splay];
       for (let a = loose ? -0.15 : 0; a <= (loose ? 0.6 : 1.6); a += loose ? 0.09 : 0.12) {
         const held = ch.map((b) => b.quaternion.clone());
