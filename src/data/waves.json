@@ -16,6 +16,9 @@
     "turret": 0,
     "guardian": 1.5,
     "gunner": 2.6,
+    "cyberrifle": 2.4,
+    "cyberpistol": 3.2,
+    "cybershotgun": 2.0,
     "sniper": 2.2,
     "medic": 2.6,
     "commander": 2.4,
@@ -43,6 +46,9 @@
     "turret": 7,
     "guardian": 24,
     "gunner": 5,
+    "cyberrifle": 4,
+    "cyberpistol": 3,
+    "cybershotgun": 3,
     "sniper": 28,
     "medic": 6,
     "commander": 20,
@@ -123,6 +129,24 @@
       "interval": 2.2,
       "orbSpeed": 38,
       "orbDamage": 5
+    },
+    "cyberrifle": {
+      "range": 20,
+      "interval": 1.8,
+      "orbSpeed": 70,
+      "orbDamage": 4
+    },
+    "cyberpistol": {
+      "range": 14,
+      "interval": 0.9,
+      "orbSpeed": 55,
+      "orbDamage": 3.5
+    },
+    "cybershotgun": {
+      "range": 8,
+      "interval": 2.6,
+      "orbSpeed": 45,
+      "orbDamage": 2.5
     },
     "sniper": {
       "range": 42,

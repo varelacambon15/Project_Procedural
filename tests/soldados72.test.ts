@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { HUMANOID_FOR_KIND, HUMANOID_HEIGHT, HUMANOID_SHAPES, humanoidFor, isHumanoidShape, type HumanoidShape } from "../src/game/enemymodels";
 
 /** Tipos humanoides de `KINDS` (`src/game/dummies.ts`): los que no llevan `shape` de robot. */
-const HUMANOID_KINDS = ["small", "basic", "large", "sturdy", "elite", "boss", "caster", "warden", "guardian", "gunner", "sniper", "medic", "commander", "glitch"];
+const HUMANOID_KINDS = ["small", "basic", "large", "sturdy", "elite", "boss", "caster", "warden", "guardian", "gunner", "sniper", "medic", "commander", "glitch", "cyberrifle", "cyberpistol", "cybershotgun"];
 /** Raíces independientes del pack 18 (`raw/pack18_soldados_seg/LEEME.md`), sobre su pivote. */
 const ROOTS = ["pelvis", "mov_torso", "mov_cabeza", "mov_brazo_izq", "mov_brazo_der", "mov_antebrazo_izq", "mov_antebrazo_der", "mov_muslo_izq", "mov_muslo_der", "mov_espinilla_izq", "mov_espinilla_der"];
 const SLOTS = ["mat_traje", "mat_oscuro", "mat_chaleco", "mat_acento", "mat_visor"];

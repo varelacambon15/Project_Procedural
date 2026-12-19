@@ -33,7 +33,7 @@ interface Kind {
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
   /** Colores propios (médico, comandante, fallo). */ paint?: { suit: number; dark: number; vest: number };
   /** Fallo de código: se teletransporta a saltos y es intocable mientras salta. */ glitch?: boolean;
-  /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper"; shield?: boolean;
+  /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper" | "pistol" | "shotgun"; shield?: boolean;
   /** 16/12 (PASO 3): arma generada que empuña con la mano derecha (luchador cuerpo a cuerpo o a distancia). */
   melee?: "pistol" | "smg" | "shotgun" | "rifle" | "sniper";
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
@@ -87,6 +87,10 @@ export const KINDS: Record<string, Kind> = {
   guardian: { key: "guardian", health: 1800, level: 14, scale: 1.25, shield: true, melee: "pistol", cy: 1.1, top: 1.95 },
   gunner: { key: "gunner", health: 360, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
   sniper: { key: "sniper", health: 240, level: 12, scale: 0.97, gun: "sniper", cy: 1.11, top: 1.96 },
+  // Soldados cibernéticos (E06): cuerpo humanoide con arma propia (patrón de disparo en gunmen.ts)
+  cyberrifle: { key: "cyberrifle", health: 300, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
+  cyberpistol: { key: "cyberpistol", health: 220, level: 10, scale: 0.94, gun: "pistol", cy: 1.05, top: 1.85 },
+  cybershotgun: { key: "cybershotgun", health: 480, level: 12, scale: 1.05, gun: "shotgun", cy: 1.1, top: 1.95 },
   // Apoyo y anomalías
   medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
   commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
@@ -116,7 +120,7 @@ const pouchMat = new THREE.MeshStandardMaterial({ color: 0x2c3128, roughness: 0.
 const bootMat = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.6, metalness: 0.3 }), soleMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.9 });
 const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.6, side: THREE.DoubleSide });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
 const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; accent: number; visor: number }> = {
@@ -131,6 +135,9 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   guardian: { suit: 0x3a4a5a, dark: 0x232a32, vest: 0x4a5a6a, accent: 0x46b8ff, visor: 0x46b8ff },
   gunner: { suit: 0x4f5a44, dark: 0x2c3028, vest: 0x6a5a40, accent: 0xb08a3a, visor: 0xff3a1e },
   sniper: { suit: 0x3a4a2a, dark: 0x24281c, vest: 0x4a5a3a, accent: 0xff2a1a, visor: 0xff2a1a },
+  cyberrifle: { suit: 0x2a3a4e, dark: 0x12181f, vest: 0x3a5068, accent: 0x6ad8ff, visor: 0x6ad8ff },
+  cyberpistol: { suit: 0x24403e, dark: 0x0e1a19, vest: 0x2f5a56, accent: 0x4affe0, visor: 0x4affe0 },
+  cybershotgun: { suit: 0x4a3426, dark: 0x1c1410, vest: 0x6a4a2e, accent: 0xff9a3a, visor: 0xff9a3a },
   medic: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a, accent: 0x4aff9a, visor: 0x4aff9a },
   commander: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e, accent: 0xffb040, visor: 0xffb040 },
   glitch: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8, accent: 0x3fd0ff, visor: 0x3fd0ff },
