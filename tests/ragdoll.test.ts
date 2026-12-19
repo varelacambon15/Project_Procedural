@@ -95,3 +95,17 @@ describe("ragdoll: suelo, impulsos y reposo (encargo 70)", () => {
     expect(r.bodies.some((b) => b.isSleeping())).toBe(true);
   });
 });
+
+describe("ragdoll: si una articulación falla, se deshace y el enemigo no desaparece", () => {
+  it("devuelve las piezas a su sitio, sin pivotes sueltos ni cuerpos vivos, y relanza el error", async () => {
+    const ph = new Physics(await Physics.load()); ph.addGround(0);
+    const scene = new THREE.Scene(), holder = new THREE.Group(), parts = makeHumanoid(); holder.add(parts.body); // (como en el juego, el cuerpo cuelga de un padre)
+    const placed = () => { const out: [THREE.Object3D, THREE.Object3D | null][] = []; parts.body.traverse((o) => out.push([o, o.parent])); return out; };
+    const before = placed(), bodies0 = ph.world.bodies.len();
+    ph.spherical = () => { throw new Error("expected instance of j"); };
+    expect(() => new Ragdoll(ph, scene, parts, new THREE.Vector3(2, 0.1, 0), null, () => 0)).toThrow("expected instance");
+    expect(scene.children.length).toBe(0); // (sin pivotes sueltos)
+    expect(ph.world.bodies.len()).toBe(bodies0);
+    for (const [o, p] of before) { expect(o.parent).toBe(p); expect(o.visible).toBe(true); }
+  });
+});
