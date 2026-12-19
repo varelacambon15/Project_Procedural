@@ -283,7 +283,8 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
   guardian: { torso: [1.1, 1.04, 1.18], brazo: 1.06, muslo: [1.06, 1, 1.1], equipo: [
     { hueso: "mov_torso", cara: "frente", v: 0.6, tam: [0.11, 0.32, 0.40], ranura: "chaleco" },
     { hueso: "pelvis", cara: "atras", v: 0.6, tam: [0.08, 0.16, 0.30], ranura: "oscuro" }] },
-  // E31 Ametrallador: cofre con bandolera y cinturón de munición (cintura ancha, cabeza normal).
+  // E31 Ametrallador: sobre el cuerpo del granadero (GLB del pack 14 que estaba sin usar: lanzagranadas en el
+  // antebrazo, visera, hombrera y cinturón de granadas; D6), con bandolera y cartuchera propias.
   gunner: { torso: [1.04, 1, 1.1], muslo: [1.06, 1, 1.06], equipo: [
     { hueso: "pelvis", cara: "frente", v: 0.7, tam: [0.10, 0.13, 0.40], ranura: "acento" },
     { hueso: "mov_torso", cara: "frente", u: 0.35, v: 0.5, tam: [0.07, 0.34, 0.11], ranura: "oscuro" }] },
