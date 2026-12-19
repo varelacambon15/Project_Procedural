@@ -1,7 +1,7 @@
 // Inventario: rejilla por rareza con filtros y orden, ficha del arma elegida comparada con la equipada y acciones
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
 import { type GrenadeSpec } from "../grenades";
-import { SUPERS, SUPER_IDS, type SuperId } from "../supers";
+import { SUPERS, SUPER_GLYPH, SUPER_IDS, type SuperId } from "../supers";
 import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL } from "../progress";
 import { fillNadeThumbs } from "./shop";
 import { fillGadgetThumbs } from "../gadgetthumb";
@@ -9,6 +9,7 @@ import type { GadgetSpec } from "../gadgets";
 import { armorCard, armorTile, gadgetCard, gadgetTile, grenadeCard, grenadeTile } from "./common";
 import { armorHoloSVG } from "./holo";
 import { fillArmorThumbs } from "../armormodel";
+import { shieldOf } from "../armor";
 import type { ArmorSpec } from "../armor";
 import { RARITIES } from "../../weapons/generator";
 import { accName, typeName } from "../../weapons/labels";
@@ -175,7 +176,7 @@ export class InventoryScreen {
     return list.filter(ok).sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
   }
 
-  private static GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙" };
+  private static GLYPH = SUPER_GLYPH; // (el mapa está en supers.ts para que el HUD lo comparta)
   /** Parámetros de la descripción de un súper. */
   private static spArgs(id: SuperId) { const s = SUPERS[id]; return { s: Math.round((s.slow ?? 1) * 100), h: Math.round((s.heal ?? 0) * 100), a: s.active ?? 0, d: s.damage ?? 0, r: s.radius ?? 0, n: s.count ?? 0, g: Math.round((1 - (s.guard ?? 1)) * 100), v: Math.round(((s.vuln ?? 1) - 1) * 100), c: Math.round(((s.crit ?? 1) - 1) * 100) }; }
   /** Pestaña Progreso: nivel, experiencia y árbol de habilidades (tres ramas). */
@@ -273,8 +274,9 @@ export class InventoryScreen {
     const slot = (sl: "head" | "torso" | "legs") => { const a = i.wornOf(sl); return `<div class="slotwrap" data-armorslot="${sl}">${a ? armorTile(a, { sel: this.selArmor === a.uid, slot: t(`ar.key.${sl}`), attrs: `data-armor="${a.uid}" draggable="true"` }) : `<div class="tile empty"><span class="slotno">${t(`ar.key.${sl}`)}</span>${t(`ar.slot.${sl}`)}</div>`}</div>`; };
     const bag = i.armors.filter((a) => !i.wornList.includes(a));
     const tot = i.wornList.reduce((s2, a) => s2 + (a?.reduction ?? 0), 0);
+    const shield = i.wornList.reduce((s2, a) => s2 + (a ? shieldOf(a) : 0), 0); // escudo total de las piezas puestas (16-12)
     $("inv-body").innerHTML = `
-      <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}</small></h2>
+      <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}${shield > 0 ? ` · +${shield} ${t("ar.shield")}` : ""}</small></h2>
         <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}</div></div>
         <h2>${t("ar.stored")} <small>${i.armors.length}/12</small></h2>
         <div class="tiles" data-packzone>${bag.map((a) => armorTile(a, { sel: this.selArmor === a.uid, attrs: `data-armor="${a.uid}" draggable="true"` })).join("") || `<div class="tile empty wide">${t("ar.none")}</div>`}</div>

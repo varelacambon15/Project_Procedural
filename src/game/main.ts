@@ -18,7 +18,7 @@ import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
-import { MODULE_CHANCE, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
+import { MODULE_CHANCE, SUPER_GLYPH, SUPER_IDS, SuperMeter, rollModule, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
@@ -58,8 +58,8 @@ import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
 import { setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
-import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
-import { ArmorFx } from "./armorfx";
+import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
+import { ArmorFx, PlayerShield } from "./armorfx";
 import { ArmorVis } from "./armorvis";
 import { GalleryFx } from "./galleryfx";
 import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorModels } from "./armormodel";
@@ -636,6 +636,16 @@ async function boot() {
       if (s.noise) { const b = a.createBuffer(1, Math.ceil(a.sampleRate * s.len), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2) * s.noise; const n = a.createBufferSource(); n.buffer = b; n.connect(f); n.start(t0); }
     } catch { /* sin audio */ }
   }
+  /* Nodos del HUD de súper: el marcado es estático (index.html) y aquí solo se pisan los valores,
+     así el anillo puede animarse suave en vez de reconstruir el innerHTML cada cuadro. */
+  const SP_RING_C = 2 * Math.PI * 31; // circunferencia del anillo (r=31 en el SVG de 68 px)
+  let spCache: { fills: SVGCircleElement[]; bars: HTMLElement[]; glyphs: HTMLElement[]; nums: HTMLElement[] } | null = null;
+  const spNodes = () => (spCache ??= {
+    fills: [...document.querySelectorAll<SVGCircleElement>("#superhud .sp-fill")],
+    bars: [...document.querySelectorAll<HTMLElement>("#superhud .sp-bar i")],
+    glyphs: [...document.querySelectorAll<HTMLElement>("#superhud .sp-glyph")],
+    nums: [...document.querySelectorAll<HTMLElement>("#superhud .sp-num")],
+  });
   const superHud = () => {
     const el = $("superhud"); el.hidden = state !== "play" || !inv.hasSuper(inv.superId);
     const stopped = state === "play" && sfx.activeId === "timestop";
@@ -644,10 +654,19 @@ async function boot() {
     if (stopped && sfx.activeLeft < tsTick - 1 && tsTick > 1) { tsTick--; timeSnd("tick"); }
     wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0);
     document.body.classList.toggle("chrono", state === "play" && chronoT > 0);
-    const left = sfx.activeLeft, pct = left > 0 ? Math.round((left / sfx.activeTotal) * 100) : Math.round(meter.charge * 100);
-    el.className = left > 0 ? "on" : meter.ready ? "ready" : "";
+    /* Relleno = carga real del SuperMeter; durante el efecto, lo que queda de efecto (mismo trazo). */
+    const left = sfx.activeLeft, frac = Math.max(0, Math.min(1, left > 0 ? left / (sfx.activeTotal || 1) : meter.charge));
+    const pct = Math.round(frac * 100);
+    el.classList.toggle("on", left > 0); el.classList.toggle("ready", left <= 0 && meter.ready);
+    if (!el.classList.contains("sp-v2")) el.classList.add("sp-v1"); // dos variantes por clase; la del HTML (v1) es la de serie
+    const n = spNodes(), glyph = SUPER_GLYPH[inv.superId] ?? "◆";
+    const num = left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %";
+    const off = (SP_RING_C * (1 - frac)).toFixed(2);
+    for (const g of n.glyphs) if (g.textContent !== glyph) g.textContent = glyph;
+    for (const e of n.nums) if (e.innerHTML !== num) e.innerHTML = num;
+    for (const c of n.fills) if (c.style.strokeDashoffset !== off) c.style.strokeDashoffset = off;
+    for (const b of n.bars) if (b.style.width !== pct + "%") b.style.width = pct + "%";
     document.body.classList.toggle("deadeye", state === "play" && sfx.activeId === "deadeye"); document.body.classList.toggle("aegis", state === "play" && sfx.activeId === "aegis");
-    el.innerHTML = `<span>${t(`sp.${inv.superId}`)}</span><span class="bar"><i style="width:${pct}%"></i></span><b>${left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %"}</b>`;
   };
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
   /** Equipamiento que se lanza con la mano (gesto de lanzar); el resto se despliega o activa en la cadera. */
@@ -776,7 +795,7 @@ async function boot() {
   const thumbs = new Thumbnails(asm);
   const view = new ModelView(asm);
   const dialog = new TextDialog();
-  const onWeaponChanged = (it: Item | null) => { if (it) { gun.forget(it.uid); thumbs.forget(it.uid); if (it === gun.item) void gun.equip(it, true); } renderSlots(); };
+  const onWeaponChanged = (it: Item | null) => { if (it) { gun.forget(it.uid); thumbs.forget(it.uid); $("wicon").dataset.t = ""; if (it === gun.item) void gun.equip(it, true); } renderSlots(); };
   async function renameItem(it: Item) {
     const v = await dialog.ask(t("dlg.renameTitle"), displayName(it.spec), it.spec.name);
     if (v === null) return;
@@ -1082,7 +1101,7 @@ async function boot() {
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
-    inv.armors = d.armors ?? []; inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1);
+    inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
@@ -1173,8 +1192,17 @@ async function boot() {
   // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
   // hayan apagado al cobrar (encargo 82b).
   function earn(n: number, mode?: string) { if (!n) return; inv.credits += tensionCredits(n, mode ?? tensionModeNow()); creditsHud(); }
+  // La cifra del HUD es inv.credits exacto (sin formatear ni aproximar). El aviso de ganancia es un
+  // refuerzo CSS de un ciclo; se re-dispara como mucho una vez por segundo, como el destello de vida.
+  let crHud = -1, crGainT = 0;
   function creditsHud() {
-    $("crhud").textContent = `${inv.credits} ${t("unit.cr")}`;
+    const box = $("crhud"), num = $("crnum");
+    if (inv.credits !== crHud) {
+      if (crHud >= 0 && inv.credits > crHud && performance.now() - crGainT > 900) {
+        crGainT = performance.now(); box.classList.remove("gain"); void box.offsetWidth; box.classList.add("gain");
+      }
+      crHud = inv.credits; num.textContent = String(crHud);
+    }
     const risk = $("tensionrisk"), n = tensionRisk(inv);
     risk.hidden = !isTensionMode(tensionModeNow()) || n <= 0;
     risk.textContent = risk.hidden ? "" : t("tension.hudRisk", { n });
@@ -1183,6 +1211,7 @@ async function boot() {
   let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1, shaftBuff: ProxyBuff | null = null;
   /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
   const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
+  const pshield = new PlayerShield(); // escudo unificado de las piezas puestas (espec 16-12)
   /** Efectos ya vistos en esta partida: su nombre sale en un aviso solo la primera vez (22b). */
   const afxSeen = new Set<string>();
   afx.onFire = (id) => { armorCue(id); if (afxSeen.has(id)) return; afxSeen.add(id); toast(`◆ ${t(`ar.fx.${id}`)}`); };
@@ -1203,6 +1232,7 @@ async function boot() {
     player.speedMult *= Math.max(0.7, 1 + q.speed - A.slow); meter.gain *= 1 + q.superGain; gun.perks.critMult *= 1 + q.critDmg; gun.perks.reload = q.reload;
     armorNade = 1 + q.nadeRecharge;
     afx.set(A); player.airJumpsMax = afx.canAirJump ? 1 : 0;
+    pshield.configure(A.shieldCap, A.shieldDelay, A.shieldRate); // escudo 16-12: tope y regen según piezas puestas
     // Modo Hack: mejoras temporales de la partida
     if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; } // (inyector)
     if (hack.active) { const b = hack.buffs; gun.perks.dmg *= 1 + b.damage; gun.perks.rate *= 1 + b.rate; gun.perks.critMult *= 1 + b.crit; php.setMax(php.max * (1 + b.health)); player.speedMult *= 1 + b.speed; }
@@ -1368,15 +1398,27 @@ async function boot() {
   function hud() {
     const it = gun.item, s = it?.spec;
     $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
-    const iconEl = $("wicon"), iconKey = s?.type ?? "fists";
-    if (iconEl.dataset.t !== iconKey) { iconEl.dataset.t = iconKey; iconEl.innerHTML = weaponIconSvg(s?.type); }
+    const iconEl = $("wicon"), iconKey = it ? "u" + it.uid : "fists";
+    if (iconEl.dataset.t !== iconKey) {
+      iconEl.dataset.t = iconKey;
+      if (it) {
+        // Silueta del tipo mientras carga; luego la misma miniatura que usa el inventario (Thumbnails.get)
+        iconEl.innerHTML = weaponIconSvg(s?.type);
+        thumbs.get(it).then((url) => { if (iconEl.dataset.t === iconKey) iconEl.innerHTML = `<img class="wthumb" src="${url}" alt="">`; }).catch(() => undefined);
+      } else iconEl.innerHTML = "";
+    }
+    // Nivel del arma: dato real del ítem equipado (WeaponSpec.level, lo tira rollWeaponLevel al generar); sin arma, vacío
+    $("wlvl").textContent = s?.level ? `${t("pg.lv")} ${s.level}` : "";
     const ammo = $("ammo");
     // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
     const hg = gun.heatGauge, heatEl = $("heat");
     heatEl.hidden = !hg;
     if (hg) { heatEl.classList.toggle("over", hg.over); heatEl.style.setProperty("--h", (hg.over ? 1 : hg.heat).toFixed(3)); heatEl.dataset.label = t(hg.over ? "ui.overheat" : "ui.heat"); }
-    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${it.ammo}<small> / ${gun.magCap}</small>`) : "";
-    ammo.classList.toggle("low", !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(gun.magCap * 0.25));
+    const cur = it ? Math.max(0, Math.round(it.ammo)) : 0, cap = s ? Math.round(gun.magCap) : 0;
+    const lowAmmo = !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(gun.magCap * 0.25);
+    // El cargador se pinta como texto continuo: todos sus dígitos comparten color (el aviso por posición del último dígito se quitó).
+    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${cur}<small> / ${cap}</small>`) : "";
+    ammo.classList.toggle("low", lowAmmo);
     // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
     const ubgl = s ? ubglOf(s) : null, ust = ubgl && s ? ubglState(s) : null, uel = $("ubglammo");
     if (ubgl && ust) {
@@ -1542,6 +1584,7 @@ async function boot() {
   // ---------- Oleadas de prueba y vida del jugador ----------
   const php = new PlayerHealth();
   const hitfx = new HitFx(); // (daño recibido 15/12: cuñas, viñeta y empujón; capa #hitfx aparte de la barra)
+  php.onShieldReset = () => pshield.refill(); // 16-12: vida nueva, escudo lleno hasta su tope
   /** Rachas de bajas (punto 36): las cuentan todas las armas al morir un enemigo. */
   const streak = new StreakTracker();
   /** Objetivo secundario de la oleada en curso (solo Supervivencia). */
@@ -1630,7 +1673,7 @@ async function boot() {
   }
   /** Efectos de armadura de cada fotograma (22b): velocidad, cadencia, retroceso, recarga, Corazón de Reactor y embestida. */
   function armorFrame(dt: number) {
-    afx.tick(dt); avis.update(dt);
+    afx.tick(dt); avis.update(dt); pshield.tick(dt);
     Dummy.spotDelay = afx.spotDelay(player.crouchK > 0.5 && !player.sliding); Dummy.showAllBars = afx.shaftEye;
     avis.weakSpots(dummies, camera.position, afx.shaftEye && state === "play", gameTime);
     if (afx.hawkeye(gun.aimT > 0.6, dt)) { // (Ojo de halcón: marca a los que tienes delante)
@@ -1666,9 +1709,11 @@ async function boot() {
     if (sfx.decoyPos) return;
     if (sfx.shieldsPlayer(player.pos)) return;
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
+    dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
     { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
       const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random()); dmg = ar.dmg;
+      if (ar.tempShield) pshield.lastStand(ar.tempShield, ARMOR_FX.lastStandTime); // 16-12: los 40 se suman al escudo
       if (ar.reflect && from) armorReflect(from, ar.reflect);
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
@@ -2475,19 +2520,24 @@ async function boot() {
   const arena = new WaveArena(scene, world.colliders, world.shootables, { x0: world.wavesRoom.x0, x1: world.wavesRoom.x1, z0: world.wavesRoom.z0 + 0.5, z1: world.wavesRoom.z1 });
   arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), false);
   const hooksWaveEnd = (_i: number, last: Dummy | null) => { session.event("fin-oleada", { n: _i + 1 }); dropLoot("waveEnd", last?.group.position ?? new THREE.Vector3(0, 0, 8)); };
+  let hpPrev = -1, hpGainT = -9e9; // barrido de curación: un disparo por ganancia, con reposo
   function healthHud() {
     // Vida del jugador: barras segmentadas abajo a la izquierda; el estado del modo va aparte, arriba
     const el = $("phealth"), show = state === "play";
-    el.hidden = !show; if (!show) { hitfx.vitals(1); return; }
+    el.hidden = !show; if (!show) { hitfx.vitals(1); hpPrev = -1; return; }
     const frac = Math.max(0, Math.min(1, php.value / php.max));
     hitfx.vitals(deathFx.active ? 1 : frac); // (al morir manda deathFx: fuera viñeta)
     el.querySelector<HTMLElement>(".ptrack.hp i")!.style.width = `${frac * 100}%`;
+    el.querySelector<HTMLElement>(".hpghost")!.style.width = `${frac * 100}%`; /* v2: la traza sigue a la línea con retardo (CSS) */
+    if (hpPrev >= 0 && frac > hpPrev + 0.004 && performance.now() - hpGainT > 900) { hpGainT = performance.now(); el.classList.remove("gain"); void el.offsetWidth; el.classList.add("gain"); }
+    hpPrev = frac;
+    el.classList.toggle("mid", frac <= 0.5);
     el.classList.toggle("low", frac <= 0.25);
     el.querySelector<HTMLElement>("#phpnum")!.textContent = `${Math.ceil(php.value)}`;
-    // Escudo del jugador (si el traje lo tuviera): barra segmentada encima de la vida
-    const sh = (php as unknown as { shield?: number; shieldMax?: number }).shield ?? 0, shel = $("pshield");
-    shel.hidden = sh <= 0;
-    if (sh > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, sh / ((php as unknown as { shieldMax?: number }).shieldMax ?? 100))) * 100}%`;
+    // Escudo del jugador (16-12): barra azul segmentada encima de la vida; se ve solo si las piezas puestas dan escudo
+    const shel = $("pshield"), shMax = pshield.cap;
+    shel.hidden = shMax <= 0;
+    if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
     ms.hidden = !txt; if (txt) ms.textContent = txt;
@@ -2523,6 +2573,41 @@ async function boot() {
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
     objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
     objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
+  }
+
+  // Minirradar (dirección B): disco fino arriba a la derecha, regla de brújula y puntos de enemigos.
+  // Solo transforma porcentuales (barato, sin canvas ni luces); refresco a 30 Hz y sin barridos.
+  const radarEl = $("radarhud");
+  const rTape = radarEl.querySelector<HTMLElement>(".rtape")!, rBlips = radarEl.querySelector<HTMLElement>(".rblips")!;
+  const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
+  const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
+  const rPool: HTMLElement[] = [];
+  const RADAR_RANGE = 45; // metros mostrados en el disco
+  const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
+  let radarT = 1;
+  function radarHud(dt: number) {
+    radarT += dt;
+    const show = state === "play";
+    radarEl.hidden = !show; if (!show) { radarT = 1; return; }
+    if (radarT < 1 / 30) return; radarT = 0;
+    const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
+    for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
+    const px = player.pos.x, pz = player.pos.z, r2 = RADAR_RANGE * RADAR_RANGE; let n = 0;
+    const put = (d: Dummy) => {
+      if (n >= 24) return;
+      const p = d.group.position, dx = p.x - px, dz = p.z - pz;
+      if (dx * dx + dz * dz > r2) return;
+      const ang = wrapPi(Math.atan2(dx, -dz) - face), rho = Math.min(1, Math.hypot(dx, dz) / RADAR_RANGE) * 44;
+      let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
+      el.hidden = false; el.className = d.kind.boss ? "boss" : "";
+      el.style.left = `${50 + Math.sin(ang) * rho}%`; el.style.top = `${50 - Math.cos(ang) * rho}%`;
+      el.style.opacity = (0.55 + 0.45 * (1 - rho / 44)).toFixed(2);
+      n++;
+    };
+    for (const d of mobs.list) if (d.alive && d.group.visible) put(d);
+    for (const d of waves.list) if (d.alive && d.group.visible) put(d);
+    for (const d of dummies) if (d.alive && d.group.visible) put(d);
+    for (let i = n; i < rPool.length; i++) rPool[i].hidden = true;
   }
 
   // ---------- Botín de enemigos ----------
@@ -3050,7 +3135,7 @@ async function boot() {
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
-    healthHud(); campaignHud(); objMarkHud(); xpHud(dt);
+    healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt);
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();
@@ -3132,8 +3217,8 @@ async function boot() {
     scene.background = new THREE.Color(0x0b0f14); scene.fog = null;
     return g;
   };
-  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet,
-    debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
+  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
+    debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,

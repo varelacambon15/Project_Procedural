@@ -771,5 +771,6 @@ export class PlayerHealth {
   setMax(m: number) { m = Math.round(m); if (m === this.max) return; this.value = (this.value / this.max) * m; this.max = m; }
   hit(dmg: number) { this.value = Math.max(0, this.value - dmg); this.since = 0; return this.value <= 0; }
   update(dt: number) { this.since += dt; if (!this.noRegen && this.since > data.player.regenDelay * this.delayMult) this.value = Math.min(this.max, this.value + data.player.regenPerSecond * this.regenMult * (this.max / data.player.health) * dt); }
-  reset() { this.value = this.max; this.since = 99; }
+  /** Aviso del escudo unificado (16-12): al reiniciar la vida (muerte, combate nuevo) el escudo vuelve a su tope. */ onShieldReset?: () => void;
+  reset() { this.value = this.max; this.since = 99; this.onShieldReset?.(); }
 }

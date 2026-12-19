@@ -1,12 +1,52 @@
 // Efectos de armadura en juego (22b): temporizadores y decisiones puras, sin three ni DOM.
 // main.ts le pasa lo que ocurre (daño, bajas, deslizamiento, aterrizaje, recarga, súper llena, apuntar, agacharse) y
 // aplica lo que devuelve; lo que se ve (marcas, pulso del radar, holograma) lo dibuja armorvis.ts.
-import { ARMOR_FX, ARMOR_SET_FX, type ArmorTotals } from "./armor";
+import { ARMOR_FX, ARMOR_SET_FX, SHIELD, type ArmorTotals } from "./armor";
+
+/** Escudo unificado del jugador (espec 16-12): absorbe el daño bruto antes de la reducción de armadura,
+ *  silencia `delay` s tras cada golpe recibido (escudo o vida) y recupera `rate`/s hasta el tope de las piezas.
+ *  Lógica pura, sin three ni DOM; main.ts la alimenta y pinta el HUD. */
+export class PlayerShield {
+  /** Tope: suma de los `shieldMax` de las piezas puestas; 0 = sin escudo ni barra. */ cap = 0;
+  /** Puntos actuales; solo el temporal de `lastStand` puede superar el tope, y mientras dure. */ value = 0;
+  /** Capturas/revisión: si es true no regenera ni caduca el temporal (los golpes siguen absorbiéndose). */ freeze = false;
+  private delay = SHIELD.delay; private rate = SHIELD.rate; private tempT = 0; private sinceHit = 99;
+  /** Cambia el equipo puesto: con 0 se vacía; al estrenar escudo (estaba a 0) se llena; si baja el tope, se recorta. */
+  configure(cap: number, delay: number, rate: number) {
+    this.delay = delay; this.rate = rate;
+    if (cap === this.cap) return;
+    const estabaVacio = this.cap <= 0;
+    this.cap = cap;
+    if (cap <= 0) { this.value = 0; this.tempT = 0; return; }
+    if (estabaVacio || this.value === 0) this.value = cap;
+    else if (this.value > cap && this.tempT <= 0) this.value = cap;
+  }
+  /** Daño entrante (bruto): devuelve lo que pasa a vida tras absorber el escudo lo que pueda. */
+  hurt(raw: number): number {
+    if (raw <= 0 || this.cap <= 0) return raw;
+    const a = Math.min(this.value, raw); this.value -= a; this.sinceHit = 0;
+    return raw - a;
+  }
+  /** `lastStand` (16-12): suma temporal al escudo actual; puede superar el tope solo mientras dure. */
+  lastStand(n: number, time: number) {
+    if (n <= 0) return;
+    this.value += n; this.tempT = Math.max(this.tempT, time);
+  }
+  tick(dt: number) {
+    if (this.cap <= 0 || this.freeze) return;
+    this.sinceHit += dt;
+    if (this.tempT > 0) { this.tempT -= dt; if (this.tempT <= 0 && this.value > this.cap) this.value = this.cap; }
+    if (this.sinceHit >= this.delay && this.value < this.cap) this.value = Math.min(this.cap, this.value + this.rate * dt);
+  }
+  /** Vida reiniciada (muerte o combate nuevo): el escudo vuelve a su tope. */
+  refill() { this.value = this.cap; this.tempT = 0; this.sinceHit = 99; }
+}
 
 export type HurtKind = "melee" | "orb" | "explosive";
 export interface HurtResult {
   /** Daño que llega al jugador tras los efectos. */ dmg: number;
   /** Escudo de emergencia recién activado. */ lastStand?: boolean;
+  /** `lastStand`: puntos que llegan al escudo unificado tras absorber el golpe (16-12). */ tempShield?: number;
   /** Espejo Negro: la bala vuelve al tirador con este daño. */ reflect?: number;
   /** Placa reactiva: empujón alrededor del jugador (radio en m). */ push?: number;
   /** Disipador: la explosión recarga una granada. */ nadeCharge?: boolean;
@@ -15,7 +55,7 @@ export interface HurtResult {
 export class ArmorFx {
   t: ArmorTotals | null = null;
   private has = (id: string) => !!this.t && ((this.t.epics as string[]).includes(id) || (this.t.legendaries as string[]).includes(id));
-  /** Escudo de emergencia: puntos que quedan, tiempo y enfriamiento. */ shield = 0; private shieldT = 0; private lastStandCd = 0;
+  /** Enfriamiento de Escudo de emergencia (los puntos viven en PlayerShield, 16-12). */ private lastStandCd = 0;
   /** Segundos desde el último daño (Calma). */ calm = 99;
   private kickoffT = 0; private slideShot = false; private rofT = 0;
   /** Daño de los últimos segundos (conjunto pesado). */ private burst: { at: number; dmg: number }[] = []; private guardT = 0; private now = 0;
@@ -32,7 +72,6 @@ export class ArmorFx {
     this.now += dt; this.calm += dt;
     this.kickoffT = Math.max(0, this.kickoffT - dt); this.rofT = Math.max(0, this.rofT - dt); this.guardT = Math.max(0, this.guardT - dt);
     this.lastStandCd = Math.max(0, this.lastStandCd - dt);
-    if (this.shieldT > 0) { this.shieldT -= dt; if (this.shieldT <= 0) this.shield = 0; }
     this.burst = this.burst.filter((b) => this.now - b.at <= 1);
   }
 
@@ -45,13 +84,13 @@ export class ArmorFx {
     if (this.guardT > 0) r.dmg *= 1 - ARMOR_SET_FX.heavy.three.burstGuard;
     if (kind === "explosive" && this.has("reactivePlate")) r.push = this.fire("reactivePlate", ARMOR_FX.reactiveRadius);
     if (kind === "explosive" && this.has("heatsink")) r.nadeCharge = this.fire("heatsink", true);
-    if (this.shield > 0) { const a = Math.min(this.shield, r.dmg); this.shield -= a; r.dmg -= a; }
     const after = hpFrac - r.dmg / Math.max(1, hpMax);
     if (this.has("lastStand") && this.lastStandCd <= 0 && after < ARMOR_FX.lastStandAt) {
-      this.shield = ARMOR_FX.lastStandShield; this.shieldT = ARMOR_FX.lastStandTime; this.lastStandCd = ARMOR_FX.lastStandCd; r.lastStand = this.fire("lastStand", true);
+      this.lastStandCd = ARMOR_FX.lastStandCd; r.lastStand = this.fire("lastStand", true);
       // El escudo nace con el golpe que lo dispara: absorbe lo que hace falta para no bajar del umbral
-      const over = Math.max(0, (ARMOR_FX.lastStandAt - after) * hpMax), a = Math.min(this.shield, over);
-      this.shield -= a; r.dmg -= a;
+      // y lo demás se suma al escudo unificado como temporal de 3 s (16-12).
+      const over = Math.max(0, (ARMOR_FX.lastStandAt - after) * hpMax), a = Math.min(ARMOR_FX.lastStandShield, over);
+      r.dmg -= a; r.tempShield = ARMOR_FX.lastStandShield - a;
     }
     if (this.set3("heavy")) {
       this.burst.push({ at: this.now, dmg: r.dmg });

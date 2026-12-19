@@ -13,23 +13,24 @@
   <div class="layer" id="numbers"></div>
   <div id="bossbar"></div>
   <div id="eqdock"><div id="nadehud" hidden></div><div id="gadgethud" hidden></div></div>
-  <div id="superhud" hidden></div>
+  <div id="superhud" class="sp-v1" hidden><span class="sp-dial"><svg class="sp-ring" viewBox="0 0 68 68" aria-hidden="true"><circle class="sp-track" cx="34" cy="34" r="31"/><circle class="sp-fill" cx="34" cy="34" r="31" stroke-dasharray="194.78" stroke-dashoffset="194.78"/></svg><i class="sp-glyph"></i><b class="sp-num"></b></span><span class="sp-strip"><i class="sp-glyph"></i><span class="sp-bar"><i></i></span><b class="sp-num"></b></span></div>
+  <div class="hud" id="radarhud" hidden><div class="rtape"></div><div class="rdisc"><div class="rblips"></div><i class="rself"></i></div></div>
   <div class="hud" id="xphud" hidden></div>
   <div id="crosshair"><i class="ring"></i><i class="dot"></i><i class="arrow"></i><i class="tk" style="--a:45deg"></i><i class="tk" style="--a:135deg"></i><i class="tk" style="--a:225deg"></i><i class="tk" style="--a:315deg"></i></div>
   <div id="hitmark"><i style="--a:45deg"></i><i style="--a:135deg"></i><i style="--a:225deg"></i><i style="--a:315deg"></i></div>
   <div id="ubglmark" hidden></div>
 
   <div class="hud" id="hint"></div>
-  <div class="hud" id="phealth" hidden><div class="pbars"><div class="ptrack shield" id="pshield" hidden><i></i></div><div class="ptrack hp"><i></i></div></div><b id="phpnum"></b></div>
+  <div class="hud hp-v2" id="phealth" hidden><div class="pbars"><div class="ptrack shield" id="pshield" hidden><i></i></div><div class="ptrack hp"><span class="hpghost"></span><i></i></div></div><b id="phpnum"></b></div>
   <div class="hud" id="modestatus" hidden></div>
   <div class="hud" id="cpobj" hidden><b></b><span></span><em class="cpch" hidden></em><div class="cptrack" hidden><i></i></div></div>
   <div id="dmgflash"></div>
   <div id="hitfx" aria-hidden="true"></div>
   <div class="hud" id="weaponhud">
-    <div class="wmain"><div id="wicon"></div><span id="ammo"></span></div>
+    <div class="wmain"><span id="wlvl"></span><div id="wicon"></div><span id="ammo"></span></div>
     <span id="wname"></span>
     <span id="heat" hidden><i></i></span><span id="ubglammo" hidden></span>
-    <div id="slots"></div><div class="wmeta"><span id="crhud"></span><span id="tensionrisk" hidden></span></div>
+    <div id="slots"></div><div class="wmeta"><span id="crhud"><svg class="crcoin" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><circle cx="8" cy="8" r="3.1"/></svg><b id="crnum">0</b><small data-i18n="unit.cr"></small></span><span id="tensionrisk" hidden></span></div>
   </div>
   <div class="hud" id="prompt" hidden></div>
 <div class="hud" id="huntterm" hidden></div>

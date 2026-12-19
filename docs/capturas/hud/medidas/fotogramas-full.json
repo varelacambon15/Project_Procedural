@@ -1,0 +1,155 @@
+{
+ "size": [
+  1920,
+  1080
+ ],
+ "base": {
+  "grenade": "frag",
+  "super": "timestop",
+  "gadget": "mine"
+ },
+ "shots": [
+  "granadas-3",
+  "granadas-0",
+  "municion-normal",
+  "municion-baja",
+  "hp-v1-100",
+  "hp-v1-40",
+  "hp-v2-100",
+  "hp-v2-40",
+  "sp-v1-0",
+  "sp-v1-50",
+  "sp-v1-100",
+  "sp-v2-0",
+  "sp-v2-50",
+  "sp-v2-100",
+  "creditos",
+  "mira-pistola",
+  "mira-escopeta"
+ ],
+ "contrast": {
+  "hp-v1-100": {
+   "lineLum": 208.5,
+   "aroundLum": 70.3,
+   "delta": 138.2,
+   "lineW": 320,
+   "samples": 9824
+  },
+  "hp-v1-40": {
+   "lineLum": 190.7,
+   "aroundLum": 62.3,
+   "delta": 128.4,
+   "lineW": 128,
+   "samples": 4064
+  },
+  "hp-v2-100": {
+   "lineLum": 204.1,
+   "aroundLum": 81.2,
+   "delta": 123,
+   "lineW": 311,
+   "samples": 13908
+  },
+  "hp-v2-40": {
+   "lineLum": 189.2,
+   "aroundLum": 85.1,
+   "delta": 104.1,
+   "lineW": 119,
+   "samples": 5460
+  }
+ },
+ "super": [
+  {
+   "variant": "v1",
+   "charge": 0,
+   "state": "sp-v1",
+   "box": {
+    "x": 926,
+    "y": 924,
+    "w": 68,
+    "h": 68
+   },
+   "shown": "0 %",
+   "realPct": 0
+  },
+  {
+   "variant": "v1",
+   "charge": 50,
+   "state": "sp-v1",
+   "box": {
+    "x": 926,
+    "y": 924,
+    "w": 68,
+    "h": 68
+   },
+   "shown": "50 %",
+   "realPct": 50
+  },
+  {
+   "variant": "v1",
+   "charge": 100,
+   "state": "sp-v1 ready",
+   "box": {
+    "x": 926,
+    "y": 924,
+    "w": 68,
+    "h": 68
+   },
+   "shown": "V",
+   "realPct": 100
+  },
+  {
+   "variant": "v2",
+   "charge": 0,
+   "state": "sp-v2",
+   "box": {
+    "x": 857,
+    "y": 964,
+    "w": 206,
+    "h": 28
+   },
+   "shown": "0 %",
+   "realPct": 0
+  },
+  {
+   "variant": "v2",
+   "charge": 50,
+   "state": "sp-v2",
+   "box": {
+    "x": 857,
+    "y": 964,
+    "w": 206,
+    "h": 28
+   },
+   "shown": "50 %",
+   "realPct": 50
+  },
+  {
+   "variant": "v2",
+   "charge": 100,
+   "state": "sp-v2 ready",
+   "box": {
+    "x": 857,
+    "y": 964,
+    "w": 206,
+    "h": 28
+   },
+   "shown": "V",
+   "realPct": 100
+  }
+ ],
+ "mira": [
+  {
+   "type": "pistol",
+   "ring": "none",
+   "dot": "block",
+   "tk": "block"
+  },
+  {
+   "type": "shotgun",
+   "ring": "block",
+   "dot": "none",
+   "tk": "none"
+  }
+ ],
+ "errs": []
+}

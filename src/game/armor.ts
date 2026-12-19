@@ -25,12 +25,13 @@ export const PERK_VALUE: Record<ArmorPerk, number> = {
   headshotGuard: 0.08, explosiveGuard: 0.1, fireGuard: 0.12, shockGuard: 0.12, meleeGuard: 0.08, orbGuard: 0.08,
 };
 
-/** Efectos únicos de las épicas (uno al azar de su ranura; diseño 22b aprobado el 03/12). */
-export type ArmorEpic = "hawkeye" | "neuralSurge" | "ping" | "steady" | "lastStand" | "leech" | "reactivePlate" | "heatsink" | "kickoff" | "hardLanding" | "runGun" | "ghostStep";
+/** Efectos únicos de las épicas (uno al azar de su ranura; diseño 22b aprobado el 03/12; escudos 16-12). */
+export type ArmorEpic = "hawkeye" | "neuralSurge" | "ping" | "steady" | "lastStand" | "leech" | "reactivePlate" | "heatsink" | "kickoff" | "hardLanding" | "runGun" | "ghostStep"
+  | "shieldCap" | "shieldDelay" | "shieldRate";
 export const ARMOR_EPICS: Record<ArmorSlot, ArmorEpic[]> = {
-  head: ["hawkeye", "neuralSurge", "ping", "steady"],
-  torso: ["lastStand", "leech", "reactivePlate", "heatsink"],
-  legs: ["kickoff", "hardLanding", "runGun", "ghostStep"],
+  head: ["hawkeye", "neuralSurge", "ping", "steady", "shieldCap", "shieldDelay", "shieldRate"],
+  torso: ["lastStand", "leech", "reactivePlate", "heatsink", "shieldCap", "shieldDelay", "shieldRate"],
+  legs: ["kickoff", "hardLanding", "runGun", "ghostStep", "shieldCap", "shieldDelay", "shieldRate"],
 };
 /** Legendarias: una por ranura y línea, con efecto fijo. */
 export type ArmorLegendary = "architectCrown" | "reactorHeart" | "zeroStride" | "blackMirror" | "shaftEye" | "titanPistons";
@@ -58,6 +59,7 @@ export const ARMOR_SET_FX = {
 export interface ArmorSpec {
   uid: number; slot: ArmorSlot; variant: ArmorVariant; rarity: ArmorRarity; seed: number;
   /** Reducción del daño recibido (0..1) que aporta la pieza. */ reduction: number;
+  /** Escudo máximo que suma esta pieza puesta (espec 16-12; ya incluye el bonus del épico shieldCap). */ shieldMax: number;
   perks: { id: ArmorPerk; value: number }[];
   /** Penalización de velocidad de las pesadas (fracción). */ slow: number;
   /** Efecto único de las épicas (y de las legendarias de una variante sin legendaria). Opcional: guardados viejos. */ epic?: ArmorEpic;
@@ -80,7 +82,40 @@ export const ARMOR_RARITIES = Object.keys(ARMOR_RARITY) as ArmorRarity[];
 /** Tope de reducción total con las tres piezas (que nunca se vuelva invulnerable). */
 export const MAX_REDUCTION = 0.6;
 
+/* ---- Escudo de armadura (espec 16-12) ----
+   Cada pieza puesta suma escudo: escudo base por hueco × variante × rareza × tirada (0,85–1,15) por semilla.
+   El épico shieldCap sube un 20 % el shieldMax de ESA pieza; shieldDelay y shieldRate afectan a la regeneración. */
+export const SHIELD_BASE: Record<ArmorSlot, number> = { head: 6, torso: 22, legs: 12 };
+export const SHIELD_VAR: Record<ArmorVariant, number> = { light: 0.75, standard: 1.0, heavy: 1.35 };
+export const SHIELD_RAR: Record<ArmorRarity, number> = { comun: 1.0, poco: 1.2, rara: 1.45, epica: 1.75, legendaria: 2.1 };
+export const SHIELD = {
+  /** Tirada por pieza: 0,85–1,15 con el mismo generador sembrado que la reducción. */ rollMin: 0.85, rollSpan: 0.30,
+  /** regenDelay base desde el último daño (escudo o vida) y su recorte por el épico shieldDelay (mínimo incluido). */ delay: 3.5, delayCut: 1, delayMin: 1.5,
+  /** regenRate base por segundo y bonus por cada épico shieldRate (acumulan dos piezas). */ rate: 12, rateBonus: 0.5,
+  /** Bonus del épico shieldCap sobre el shieldMax de la pieza. */ capBonus: 0.2,
+};
+
 function rng(seed: number) { let s = seed >>> 0 || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+
+/** Escudo máximo de una pieza (espec 16-12): stream propio sembrado por `seed`, independiente del orden de sorteos.
+ *  Para guardados viejos sin `shieldMax` se recalcula aquí; sin seed guardada la tirada vale 1,0. */
+export function shieldMaxFor(a: { slot: ArmorSlot; variant: ArmorVariant; rarity: ArmorRarity; seed?: number; epic?: ArmorEpic }): number {
+  // La primera salida del LCG para semillas consecutivas va casi recta: se descarta dos veces (3.ª salida) para que 100
+  // semillas seguidas barran toda la banda de la tirada.
+  const g = () => { const q = rng(a.seed as number); q(); q(); return q(); };
+  const roll = Number.isFinite(a.seed) ? SHIELD.rollMin + SHIELD.rollSpan * g() : 1;
+  const base = SHIELD_BASE[a.slot] * SHIELD_VAR[a.variant] * SHIELD_RAR[a.rarity];
+  let v = Math.max(1, Math.round(base * roll));
+  if (a.epic === "shieldCap") v = Math.max(1, Math.round(v * (1 + SHIELD.capBonus)));
+  return v;
+}
+/** ShieldMax de la pieza, recalculándolo si viene de un guardado sin el campo. */
+export const shieldOf = (a: ArmorSpec): number => (Number.isFinite(a.shieldMax) && a.shieldMax > 0 ? a.shieldMax : shieldMaxFor(a));
+/** Rellena `shieldMax` en piezas cargadas de guardados viejos (se persiste al siguiente autosave). */
+export function ensureShieldMax(a: ArmorSpec): ArmorSpec {
+  if (!Number.isFinite(a.shieldMax) || a.shieldMax == null) a.shieldMax = shieldMaxFor(a);
+  return a;
+}
 let uid = 1;
 export const setArmorUid = (n: number) => { uid = Math.max(uid, n); };
 
@@ -96,7 +131,7 @@ export function makeArmor(seed: number, slot?: ArmorSlot, rarity?: ArmorRarity, 
     const id = pool.splice(Math.floor(r() * pool.length), 1)[0];
     perks.push({ id, value: +(PERK_VALUE[id] * q.mult * v.perkMul * (0.9 + r() * 0.2)).toFixed(3) });
   }
-  const a: ArmorSpec = { uid: uid++, slot: sl, variant: va, rarity: ra, seed, reduction: +(BASE[sl] * v.red * q.mult * (0.92 + r() * 0.16)).toFixed(3), perks, slow: v.slow };
+  const a: ArmorSpec = { uid: uid++, slot: sl, variant: va, rarity: ra, seed, reduction: +(BASE[sl] * v.red * q.mult * (0.92 + r() * 0.16)).toFixed(3), perks, slow: v.slow, shieldMax: 0 }; // shieldMax se fija al final, con la variante y el épico ya definitivos
   // Efectos (los sorteos van al final para que las piezas de común a rara salgan igual que antes con la misma semilla).
   if (ra === "epica" || ra === "legendaria") {
     let leg = ra === "legendaria" ? legendaryFor(sl, va) : undefined;
@@ -115,6 +150,8 @@ export function makeArmor(seed: number, slot?: ArmorSlot, rarity?: ArmorRarity, 
     if (leg) a.legendary = leg;
     else { const pool = ARMOR_EPICS[sl]; a.epic = pool[Math.floor(r() * pool.length)]; }
   }
+  // Escudo de la pieza (16-12): al final, con la variante y el épico ya definitivos; no toca los sorteos previos.
+  a.shieldMax = shieldMaxFor(a);
   return a;
 }
 
@@ -123,10 +160,13 @@ export interface ArmorTotals {
   reduction: number; slow: number; perk: Record<ArmorPerk, number>;
   /** Efectos activos de las piezas puestas. */ epics: ArmorEpic[]; legendaries: ArmorLegendary[];
   /** Bonus de conjunto: 2 o 3 piezas épicas o legendarias de la misma línea. */ set: { line: ArmorVariant; count: 2 | 3 } | null;
+  /** Escudo total de las piezas puestas (0 sin armadura: no hay escudo ni barra). */ shieldCap: number;
+  /** Segundos de silencio tras el daño antes de regenerar (un solo shieldDelay; mínimo 1,5 s). */ shieldDelay: number;
+  /** Escudo recuperado por segundo (shieldRate: +50 % cada pieza, dos acumulan +100 %). */ shieldRate: number;
 }
 export function armorTotals(worn: (ArmorSpec | null)[]): ArmorTotals {
   const perk = Object.fromEntries(Object.keys(PERK_VALUE).map((k) => [k, 0])) as Record<ArmorPerk, number>;
-  let red = 0, slow = 0;
+  let red = 0, slow = 0, shieldCap = 0, shieldDelayCut = 0, shieldRateStacks = 0;
   const epics: ArmorEpic[] = [], legendaries: ArmorLegendary[] = [], lines: Record<ArmorVariant, number> = { light: 0, standard: 0, heavy: 0 };
   for (const a of worn) {
     if (!a) continue;
@@ -135,13 +175,19 @@ export function armorTotals(worn: (ArmorSpec | null)[]): ArmorTotals {
     if (a.epic) epics.push(a.epic);
     if (a.legendary) legendaries.push(a.legendary);
     if (a.rarity === "epica" || a.rarity === "legendaria") lines[a.variant]++;
+    // Escudo (16-12): se suman los shieldMax de las piezas; los épicos de regen no acumulan delay, sí rate.
+    shieldCap += shieldOf(a);
+    if (a.epic === "shieldDelay") shieldDelayCut = 1;
+    if (a.epic === "shieldRate") shieldRateStacks++;
   }
   const best = ARMOR_VARIANTS.reduce((b, x) => (lines[x] > lines[b] ? x : b), ARMOR_VARIANTS[0]);
   const set = lines[best] >= 2 ? { line: best, count: Math.min(3, lines[best]) as 2 | 3 } : null;
   if (set?.line === "light") perk.speed += ARMOR_SET_FX.light.two.speed;
   if (set?.line === "standard") perk.nadeRecharge += ARMOR_SET_FX.standard.two.nadeRecharge;
   if (set?.line === "heavy") perk.explosiveGuard += ARMOR_SET_FX.heavy.two.explosiveGuard;
-  return { reduction: Math.min(MAX_REDUCTION, red), slow, perk, epics, legendaries, set };
+  const shieldDelay = Math.max(SHIELD.delayMin, SHIELD.delay - (shieldDelayCut ? SHIELD.delayCut : 0));
+  const shieldRate = SHIELD.rate * (1 + SHIELD.rateBonus * Math.min(2, shieldRateStacks));
+  return { reduction: Math.min(MAX_REDUCTION, red), slow, perk, epics, legendaries, set, shieldCap, shieldDelay, shieldRate };
 }
 
 /** Fracción del daño que llega al jugador según el tipo de golpe (cuerpo a cuerpo, esfera, explosión, fuego…). */
