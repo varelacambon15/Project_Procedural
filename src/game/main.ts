@@ -2024,17 +2024,15 @@ async function boot() {
     toast: (m) => toast(m), t: (k, v) => t(k, v),
     onWin: () => { if (hunt.active) { raidReturnT = -1; setTimeout(() => { if (hunt.active) huntEnd("won"); }, 3500); toast(t("hu.won")); } },
     onExtract: () => huntEnd("extracted"),
+    onHack: () => lootChime(3), // (confirmación al cerrar un terminal: sonido, sin flashes)
   });
-  /** Gancho prestado durante la cacería (si no tienes uno): se devuelve al acabar. */
-  let huntHook: number | null = null;
   function startHunt() {
     withLoading(t("load.dest.hunt"), () => {
       session.event("inicio", { modo: "cacería" });
       beginRun("hunt");
       mobs.mod = null; mobs.index = 10; php.noRegen = false; waves.stop(); sfx.reset();
-      huntHook = null;
-      if (!inv.gadgets.some((g) => g.kind === "hook")) { const g = makeGadget(Math.floor(Math.random() * 1e9), "hook", "rara"); inv.gadgets.push(g); huntHook = g.uid; inv.gadgetActive = inv.gadgets.length - 1; toast(t("hu.lentHook")); }
-      else inv.gadgetActive = inv.gadgets.findIndex((g) => g.kind === "hook");
+      // (03/12: sin regalo) La cacería usa el equipamiento que lleves puesto, como cualquier modo: si no traes
+      // gancho, no subes a los tejados a golpe de gancho. Nada de gadget añadido por el modo.
       const at = hunt.start((Math.random() * 2 ** 31) | 0);
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); toast(t("hu.go"));
@@ -2048,12 +2046,28 @@ async function boot() {
     else if (result === "extracted") earn(60);
     if (run) run.result = result;
     hunt.end(); mobs.stop(); sfx.reset();
-    if (huntHook != null) { const i = inv.gadgets.findIndex((g) => g.uid === huntHook); if (i >= 0) inv.gadgets.splice(i, 1); inv.gadgetActive = Math.min(inv.gadgetActive, inv.gadgets.length - 1); huntHook = null; }
     creditsHud(); hallBot.event(result === "won" ? "raidWon" : "raidLost");
     const pc = world.interactables.find((i) => i.id === "raid")!.position;
     player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
     php.reset(); autosave();
     if (run) { summaryPending = true; setTimeout(showRunSummary, 400); }
+  }
+  /** "Ordenador" del terminal/extracción en pantalla: anillo de progreso grande, tecla y estado. Sin flashes. */
+  function renderHuntTerm() {
+    const el = $("huntterm"); if (!el) return;
+    const ui = hunt.active ? hunt.huntUi() : null;
+    if (!ui) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false; el.dataset.kind = ui.kind; el.dataset.state = ui.phase;
+    const key = input.device === "pad" ? (PAD_NAMES[input.padBinds.useReload] ?? "Ⓧ") : (input.binds.use.replace(/^Key/, "") || "E");
+    const pct = Math.round(ui.frac * 100);
+    if (ui.kind === "extract") {
+      const label = ui.phase === "done" ? t("hu.exDone") : t("hu.extractingTitle");
+      el.innerHTML = `<div class="ht-ring" style="--p:${ui.frac}"><i><b>${pct}%</b></i></div><div class="ht-label">${label}</div><div class="ht-sub">${t("hu.exSub")}</div>`;
+      return;
+    }
+    const label = ui.phase === "done" ? t("hu.hackedTitle") : ui.phase === "hacking" ? t("hu.hackingTitle") : t("hu.terminalTitle");
+    const sub = ui.phase === "done" ? t("hu.hackedSub") : `${t("hu.holdFor")} <kbd>${key}</kbd>`;
+    el.innerHTML = `<div class="ht-ring" style="--p:${ui.frac}"><i><kbd>${ui.phase === "done" ? "✓" : key}</kbd></i></div><div class="ht-label">${label}</div><div class="ht-sub">${sub}</div>`;
   }
   function startRaid() {
     withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
@@ -2355,7 +2369,7 @@ async function boot() {
     if (tg.closest("[data-hkgo]")) { hack.depth++; hackSector(); return; }
     if (tg.closest("[data-hkx]")) hackEnd(true);
   });
-  let modeMenu: "raid" | "survival" | "defense" | "hack" | "shaft" = "raid";
+  let modeMenu: "raid" | "survival" | "defense" | "hack" | "shaft" | "hunt" = "raid";
   /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
   let cpStage = 0;
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
@@ -2365,15 +2379,16 @@ async function boot() {
     $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
-    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : t("hk.title");
+    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : mode === "hunt" ? t("hu.title") : t("hk.title");
     const body = mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
       <p class="note">${t("tension.modeNote")}</p>
       <h2>${t("rd.length")}</h2><div class="chips">${[4, 6, 8].map((n) => chip("rooms", n, raidOpt.rooms === n, t(`rd.len${n}`, { n }))).join("")}</div>
       <h2>${t("rd.difficulty")}</h2><div class="chips">${[0, 1, 2].map((d) => chip("diff", d, raidOpt.difficulty === d, t(`rd.diff${d}`))).join("")}</div>
       <p class="note">${t(`rd.diffd${raidOpt.difficulty}`)}</p>
-      <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>
-      <h2>${t("hu.title")}</h2><p class="note">${t("hu.desc")}</p>
-      <div class="actions"><button type="button" class="btn ghost" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
+      <div class="actions"><button type="button" class="btn" data-go="1" data-nav>${t("rd.start")}</button></div>`
+      : mode === "hunt" ? `<p class="note">${t("hu.desc")}</p>
+      <p class="note">${t("hu.gearNote")}</p>
+      <div class="actions"><button type="button" class="btn" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
       : mode === "survival" ? `<p class="note">${t("sv.desc")}</p>
       <h2>${t("sv.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("stheme", i, survOpt.theme === id, t(`ar.${id}`))).join("")}</div>
       <p class="note">${t(`ar.d.${survOpt.theme}`)}</p>
@@ -2857,7 +2872,7 @@ async function boot() {
       else if (ggad) $("prompt").innerHTML = `${key}${t("gd.pickup")}`;
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
-      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
@@ -2895,7 +2910,7 @@ async function boot() {
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
-          else if (near.id === "raid" || near.id === "survival" || near.id === "defense" || near.id === "hack" || near.id === "shaft") openRaidMenu(near.id);
+          else if (near.id === "raid" || near.id === "hunt" || near.id === "survival" || near.id === "defense" || near.id === "hack" || near.id === "shaft") openRaidMenu(near.id);
           else { bench.inspect = false; openScreen("workbench"); }
         }
       }
@@ -2934,7 +2949,7 @@ async function boot() {
       furnMode.tick({ ...f, fire: input.device === "pad" ? false : f.fire }, edges, pad); // (con mando, los gatillos giran y A coloca)
       if (!furnMode.active) { state = "play"; input.lock(); }
     } else {
-      $("prompt").hidden = true; $("pickcard").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
+      $("prompt").hidden = true; $("pickcard").hidden = true; $("huntterm").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
       if (pad && !dialog.isOpen) {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
@@ -2987,7 +3002,7 @@ async function boot() {
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
-      if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt); }
+      if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt, !!f.useHeld); renderHuntTerm(); } else renderHuntTerm();
       if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
       if (sfx.castingId === "spirit" && !sfx.castHit && (Math.abs(f.moveX) > 0.15 || Math.abs(f.moveZ) > 0.15 || f.jump)) { sfx.cancel(); toast(t("sp.spiritCancel")); }
