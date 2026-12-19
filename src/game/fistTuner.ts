@@ -32,7 +32,7 @@ type Deltas = { R: Partial<Record<Key, number>>; L: Partial<Record<Key, number>>
 // (19/12) Clave nueva: la guardia cambió de base y los ajustes guardados sobre la anterior la volverían a torcer.
 const STORE = "pp-punos-ajuste-3";
 /** Ajustes fijados de la guardia: posición, dedos apretados y puño grueso. (19/12: sin giros; la orientación es `GUARD`.) */
-const BAKE: Record<string, number> = { y: 0.024, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
+const BAKE: Record<string, number> = { y: -0.035, z: 0.02, x: 0, knu: 0.12, mid: 0.22, tip: 0.28, scale: 1.18 };
 /**
  * Guardia en reposo de la mano DERECHA en el espacio de la cámara (la izquierda, en espejo en X). `knuckles` = eje de la
  * mano (muñeca → nudillos); `back` = dorso. 19/12-b, referencias del usuario (puente/capturas/punos/referencias): guardia
