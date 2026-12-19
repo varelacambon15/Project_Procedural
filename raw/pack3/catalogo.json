@@ -196,7 +196,7 @@
   "era_sugerida": "rústica",
   "base_real": "TOZ-106",
   "largo_m": 0.89,
-  "triangulos_total": 5103,
+  "triangulos_total": 5131,
   "boca_diametro_m": 0.0221,
   "mira_integrada": "alza",
   "piezas_ausentes": [
@@ -207,7 +207,7 @@
     "triangulos": 2830
    },
    "culata": {
-    "triangulos": 645,
+    "triangulos": 673,
     "seccion_union_m": {
      "alto": 0.038,
      "ancho": 0.0388

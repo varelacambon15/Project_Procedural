@@ -37,7 +37,7 @@
    ]
   },
   "culata": {
-   "triangulos": 645,
+   "triangulos": 673,
    "origen_local": "cara_culata",
    "posicion_en_arma": [
     -0.115,
@@ -200,7 +200,7 @@
    0.0
   ]
  },
- "triangulos_total": 5103,
+ "triangulos_total": 5131,
  "piezas_ausentes": [
   "mira"
  ],
