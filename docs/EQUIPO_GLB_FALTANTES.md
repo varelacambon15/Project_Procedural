@@ -1,22 +1,34 @@
-# Equipamiento GLB: tipos sin modelo (17/12/2026)
+# Equipamiento GLB: tipos incorporados (17/12/2026)
 
-Los 6 equipos nuevos de `fcd5216` no tienen guion de Blender ni GLB en `assets/equipo3d/`.
+Los 6 equipos nuevos de `fcd5216` ya tienen representación GLB propia o por alias:
 
 - **Alias (reutilizan GLB existente):**
   - `hook2` → `hook.glb` (gancho doble; `gadgetfx.ts` ya usa el modelo de `hook`).
   - `barrier` → `shield.glb` (muro desplegable; misma semántica que el escudo, más vida y collider propios).
-- **Sin GLB (se quedan con la primitiva de respaldo, sin 404):** `drone`, `healgen`, `dampener`, `suppress`.
-  - Se sacaron de `GADGET_KINDS_MODEL` (`gadgetfx.ts`) y `gadgetModelUrl` devuelve `null` para ellos
-    (`gadgetmodel.ts`), así que ni la precarga ni `model()` piden archivo.
-  - `GADGET_MODEL_SIZE` conserva sus tamaños: al añadir el GLB solo hay que sacarlos de
-    `GADGET_MODEL_MISSING` y volver a incluirlos en la precarga.
+- **GLB propios nuevos en `assets/equipo3d/`** (scripts reproducibles en `tools/blender/equipo/`):
 
-## Por qué no se hicieron ahora
+  | tipo | tris | mallas | materiales | pivotes `mov_*` | origen |
+  | --- | ---: | ---: | ---: | --- | --- |
+  | `drone` | 1.008 | 6 | 3 | `mov_rotor_l`, `mov_rotor_r`, `mov_torreta` | centro (vuela) |
+  | `healgen` | 2.624 | 40 | 6 | `mov_nucleo` | base en el suelo |
+  | `dampener` | 2.920 | 39 | 6 | `mov_anillo` | base en el suelo |
+  | `suppress` | 2.888 | 24 | 7 | `mov_torreta`, `mov_canones` | base en el suelo |
 
-Crear sus guiones/GLB con Blender exige modelar 4 variantes nuevas (dron volador, generador de vida,
-amortiguador y torreta de supresión) con la estructura de `turret.py`/`shield.py`, exportar a
-`raw/pack9_equipo/` y copiar a `assets/equipo3d/`; no es un cambio acotado ni rápido como el alias.
-Hasta entonces la primitiva de `gadgetfx.ts` cubre su representación en el mundo.
+  Todos miden en metros, miran a +X, usan Principled sin texturas/luces/cámaras y quedan por
+  debajo de 3.000 triángulos (el dron además cumple el presupuesto de la auditoría de gadgets:
+  4–6 mallas, ≤1.200 tris y 2–3 materiales). Ya están en `GADGET_KINDS_MODEL` (precarga) y
+  `GADGET_MODEL_MISSING` queda vacío; `gadgetModelUrl` devuelve `./equipo3d/<tipo>.glb`.
 
-Tests: `tests/gadgetmodel.test.ts` comprueba que todo id de `GADGET_KINDS_MODEL` (y todo tipo con URL)
-tiene archivo real, los alias, y que los 4 sin GLB no generan peticiones de red.
+## Reproducir
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' -b --python tools/blender/equipo/drone.py
+python tools/blender/equipo/_verificar_glb.py drone healgen dampener suppress
+```
+
+Cada script exporta directamente a `assets/equipo3d/<id>.glb`; con `-- --foto` genera además la
+miniatura en `assets/equipo/` (no se ejecuta por defecto). `_comun.py` y `_verificar_glb.py` son
+copias versionadas de las utilidades de modelado para que el lote no dependa de `.delegaciones/`.
+
+Tests: `tests/gadgetmodel.test.ts` valida el mapeo, la existencia y el contenedor GLB de los 4
+(con su presupuesto y pivotes), y que cargan con `GLTFLoader` con tamaño y origen coherentes.
