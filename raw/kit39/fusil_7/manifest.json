@@ -13,7 +13,7 @@
  "bisel": "1.6 mm, aristas > 30°",
  "piezas": {
   "guardamanos_canon": {
-   "triangulos": 1628,
+   "triangulos": 1698,
    "origen_local": "cara_guardamanos",
    "posicion_en_arma": [
     0.0621,
@@ -21,14 +21,14 @@
     -0.0
    ],
    "bbox_local_min": [
-    -0.0,
-    -0.1095,
-    -0.0511
+    0,
+    -0.0317,
+    -0.0428
    ],
    "bbox_local_max": [
     0.4552,
-    0.0936,
-    0.0511
+    0.0424,
+    0.0428
    ],
    "material": "mat_guardamanos_canon",
    "color": [
@@ -37,8 +37,8 @@
     0.17
    ],
    "seccion_union_m": {
-    "alto": 0.1872,
-    "ancho": 0.1022
+    "alto": 0.0653,
+    "ancho": 0.0854
    }
   },
   "empunadura": {
@@ -52,12 +52,12 @@
    "bbox_local_min": [
     -0.082,
     -0.1306,
-    -0.0407
+    -0.0359
    ],
    "bbox_local_max": [
     0.0525,
-    0.0,
-    0.0408
+    0,
+    0.0359
    ],
    "material": "mat_empunadura",
    "color": [
@@ -67,7 +67,7 @@
    ],
    "seccion_union_m": {
     "largo": 0.1049,
-    "ancho": 0.0815
+    "ancho": 0.0715
    }
   },
   "cargador": {
@@ -140,7 +140,7 @@
    ]
   },
   "cuerpo": {
-   "triangulos": 1544,
+   "triangulos": 1570,
    "origen_local": "origen del arma",
    "posicion_en_arma": [
     0.0,
@@ -150,12 +150,12 @@
    "bbox_local_min": [
     -0.4104,
     0.0476,
-    -0.0511
+    -0.0428
    ],
    "bbox_local_max": [
     0.0621,
     0.2747,
-    0.0511
+    0.0443
    ],
    "material": "mat_cuerpo",
    "color": [
@@ -172,7 +172,7 @@
     0.22,
     0.24
    ],
-   "triangulos": 280,
+   "triangulos": 330,
    "posicion_en_arma": [
     -0.4104,
     0.1914,
@@ -180,17 +180,17 @@
    ],
    "bbox_local_min": [
     -0.1069,
-    -0.0755,
-    -0.057
+    -0.0762,
+    -0.0414
    ],
    "bbox_local_max": [
-    0.0,
-    0.0755,
-    0.057
+    0,
+    0.0764,
+    0.0414
    ],
    "seccion_union_m": {
     "alto": 0.1092,
-    "ancho": 0.0824
+    "ancho": 0.0781
    }
   }
  },
@@ -237,11 +237,11 @@
   ],
   "raíl_frontal": [
    0.2421,
-   0.2693,
-   0.0023
+   0.2186,
+   0.002188
   ]
  },
- "triangulos_total": 4614,
+ "triangulos_total": 4760,
  "mira_integrada": null,
  "boca_diametro_m": 0.0174,
  "era_sugerida": null,

@@ -1673,7 +1673,7 @@
   "chasis": "bullpup",
   "era_sugerida": null,
   "largo_m": 1.0344,
-  "triangulos_total": 4614,
+  "triangulos_total": 4760,
   "boca_diametro_m": 0.0174,
   "mira_integrada": null,
   "piezas_ausentes": [],
@@ -1688,17 +1688,17 @@
   },
   "piezas": {
    "guardamanos_canon": {
-    "triangulos": 1628,
+    "triangulos": 1698,
     "seccion_union_m": {
-     "alto": 0.1872,
-     "ancho": 0.1022
+     "alto": 0.0653,
+     "ancho": 0.0854
     }
    },
    "empunadura": {
     "triangulos": 271,
     "seccion_union_m": {
      "largo": 0.1049,
-     "ancho": 0.0815
+     "ancho": 0.0715
     }
    },
    "cargador": {
@@ -1716,13 +1716,13 @@
     }
    },
    "cuerpo": {
-    "triangulos": 1544
+    "triangulos": 1570
    },
    "culata": {
-    "triangulos": 280,
+    "triangulos": 330,
     "seccion_union_m": {
      "alto": 0.1092,
-     "ancho": 0.0824
+     "ancho": 0.0781
     }
    }
   },
