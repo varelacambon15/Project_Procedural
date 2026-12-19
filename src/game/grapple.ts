@@ -44,8 +44,8 @@ export function ropeConstraint(hand: THREE.Vector3, vel: THREE.Vector3, rope: Ro
   return n.clone().multiplyScalar(rope.len - L);
 }
 
-/** Recoge la cuerda (mientras se mantiene el botón) hasta el largo mínimo. */
-export const reelIn = (rope: Rope, dt: number) => { rope.len = Math.max(GRAPPLE.minLen, rope.len - GRAPPLE.reel * dt); };
+/** Recoge la cuerda hasta el largo mínimo sin alargarla nunca si ya es más corta (p. ej. colgado con `cling`). */
+export const reelIn = (rope: Rope, dt: number) => { rope.len = Math.max(Math.min(GRAPPLE.minLen, rope.len), rope.len - GRAPPLE.reel * Math.max(0, dt)); };
 
 /** Velocidad al soltarse: la del balanceo más el impulso (hacia arriba y, al saltar, hacia donde miras). */
 export function releaseVelocity(vel: THREE.Vector3, jump: boolean, fwd: THREE.Vector3) {
@@ -64,10 +64,129 @@ export function zipVelocity(hand: THREE.Vector3, vel: THREE.Vector3, anchor: THR
 }
 
 /**
- * Fin del arrastre: tras llegar (o si se atasca contra algo), o se aterriza (punto en el suelo: devuelve null) o se
- * queda colgado con la cuerda corta.
+ * Fin del arrastre: tras llegar, o se aterriza (punto en el suelo: devuelve null) o se queda colgado con la cuerda
+ * corta. El largo nunca es menor que la distancia actual a la mano: si el arrastre se atascó lejos del ancla, la
+ * cuerda no tira del jugador a través de la geometría.
  */
 export function arriveRope(rope: Rope, hand: THREE.Vector3): Rope | null {
   if (rope.floor) return null;
-  return { anchor: rope.anchor, len: Math.max(GRAPPLE.cling, Math.min(hand.distanceTo(rope.anchor), GRAPPLE.cling + 0.5)) };
+  const d = hand.distanceTo(rope.anchor);
+  return { anchor: rope.anchor, len: Math.max(GRAPPLE.cling, Number.isFinite(d) ? d : GRAPPLE.cling) };
+}
+
+/** Fases del gancho: sin cuerda, arrastre en curso y colgado (cuerda atada a un punto). */
+export type GrapplePhase = "idle" | "zip" | "hang";
+/** Motivo por el que se suelta la cuerda. */
+export type GrappleDrop = "release" | "jump" | "crouch" | "landed" | "arrival" | "blocked" | "dead" | "invalid";
+
+/** Estado completo del gancho (puro, sin escena): fase, cuerda, recarga y control del arrastre. */
+export interface GrappleState {
+  phase: GrapplePhase;
+  /** Cuerda activa (null en `idle`). */
+  rope: Rope | null;
+  /** Recarga restante (s); empieza al soltar la cuerda. */
+  cooldown: number;
+  /** Tiempo de arrastre, última distancia a la mano y tiempo sin acercarse (atasco). */
+  zipT: number; zipLast: number; zipStall: number;
+}
+
+export const newGrapple = (): GrappleState => ({ phase: "idle", rope: null, cooldown: 0, zipT: 0, zipLast: Infinity, zipStall: 0 });
+
+/** El gancho se puede lanzar solo sin cuerda activa y sin recarga. */
+export const canAttach = (s: GrappleState) => s.phase === "idle" && s.rope === null && s.cooldown <= 0;
+
+/** Lo que se sabe del jugador en un paso del gancho. */
+export interface GrappleCtx {
+  /** Botón de equipamiento mantenido: sin él no se queda colgado. */
+  held: boolean;
+  jump: boolean; crouch: boolean; sprint: boolean;
+  dead: boolean; onGround: boolean;
+  /** Mano que sujeta la cuerda (pies + GRAPPLE.hand). */
+  hand: THREE.Vector3;
+}
+
+/** Resultado de un paso: estado nuevo y lo que main.ts debe aplicar al jugador/escena. */
+export interface GrappleStep {
+  state: GrappleState;
+  /** Motivo si la cuerda se ha soltado en este paso (null si sigue atada o no había). */
+  drop: GrappleDrop | null;
+  /** Acaba de llegar y quedarse colgado: frenar (×0.15). */
+  hung: boolean;
+  /** Llegada sin colgarse o atasco: frenar (×0.3). */
+  settle: boolean;
+  /** Con `settle`: saltito para subirse al punto (punto que no es suelo). */
+  hop: boolean;
+}
+
+const finite = (v: number) => Number.isFinite(v);
+const ropeOk = (r: Rope | null): boolean => !!r && finite(r.anchor.x + r.anchor.y + r.anchor.z) && finite(r.len) && r.len > 0;
+
+function endRope(out: GrappleStep, why: GrappleDrop): GrappleStep {
+  out.state = { ...newGrapple(), cooldown: GRAPPLE.cooldown };
+  out.drop = why;
+  out.hung = false;
+  return out;
+}
+
+/**
+ * Engancha a un punto válido a `dist` m (dentro de `range`): pasa a arrastre. Si el gancho no está listo o el punto
+ * no es finito o está fuera de alcance, devuelve el estado sin tocar.
+ */
+export function attachGrapple(s: GrappleState, anchor: THREE.Vector3, dist: number, floor: boolean, range: number = GRAPPLE.range): GrappleState {
+  if (!canAttach(s) || !ropeOk({ anchor, len: dist } as Rope) || dist > Math.max(0, range) + 1e-6) return s;
+  return { phase: "zip", rope: { anchor: anchor.clone(), len: dist, zip: true, floor }, cooldown: s.cooldown, zipT: 0, zipLast: Infinity, zipStall: 0 };
+}
+
+/**
+ * Un paso de la máquina de estados del gancho (lógica pura, sin escena):
+ *  - idle: solo cuenta la recarga;
+ *  - zip: arrastra hasta el punto; al llegar (< arrive) se cuelga SOLO si se mantiene el botón y el punto no es suelo;
+ *    si no, se suelta con el saltito de llegada. Saltar pasados 0,1 s suelta con la inercia (tirachinas). Si se atasca
+ *    o pasa de 5 s, se suelta (nunca se cuelga lejos ni tira del jugador a través de la geometría);
+ *  - hang: colgado solo mientras se mantiene el botón; soltar, agacharse o morir lo deja caer; saltar suelta con
+ *    impulso; correr recoge la cuerda; si se apoya en el suelo con holgura, se suelta.
+ * Cualquier estado incoherente (fase sin cuerda, cuerda sin fase, ancla o largo no finitos) se normaliza a idle con
+ * recarga: la máquina nunca se queda atascada en un estado imposible.
+ */
+export function stepGrapple(prev: GrappleState, dt: number, c: GrappleCtx): GrappleStep {
+  const out: GrappleStep = { state: prev, drop: null, hung: false, settle: false, hop: false };
+  const dts = Math.max(0, finite(dt) ? dt : 0);
+  const cd = Math.max(0, finite(prev.cooldown) ? prev.cooldown - dts : 0);
+  const r = prev.rope;
+  if (!r) { out.state = { ...newGrapple(), cooldown: cd }; return out; } // idle (o fase imposible sin cuerda)
+  if (!ropeOk(r) || prev.phase === "idle" || (prev.phase === "zip" && !r.zip) || (prev.phase === "hang" && !!r.zip)) return endRope(out, "invalid");
+  if (c.dead) return endRope(out, "dead");
+  const hand = c.hand, handFinite = finite(hand.x + hand.y + hand.z);
+  if (!handFinite) return endRope(out, "invalid");
+  const s: GrappleState = { ...prev, cooldown: cd };
+  if (s.phase === "zip") {
+    const rope = r;
+    s.zipT = (finite(s.zipT) ? s.zipT : 0) + dts;
+    const d = hand.distanceTo(rope.anchor);
+    s.zipStall = d > (finite(s.zipLast) ? s.zipLast : Infinity) - 0.01 ? (finite(s.zipStall) ? s.zipStall : 0) + dts : 0;
+    s.zipLast = d;
+    if (c.jump && s.zipT > 0.1) return endRope(out, "jump"); // tirachinas: sueltas con la inercia del arrastre
+    const reached = d < GRAPPLE.arrive;
+    if (reached || s.zipStall > 0.18 || s.zipT > 5) {
+      // (notas 04/12: colgarse solo si se mantiene el botón; si no, te deja allí con un saltito para subirte)
+      const next = reached && c.held ? arriveRope(rope, hand) : null;
+      if (next) { out.state = { phase: "hang", rope: next, cooldown: s.cooldown, zipT: 0, zipLast: Infinity, zipStall: 0 }; out.hung = true; return out; }
+      out.settle = true; out.hop = !rope.floor;
+      return endRope(out, reached ? (rope.floor ? "landed" : "arrival") : "blocked");
+    }
+    out.state = s;
+    return out;
+  }
+  // Colgado: soltar, agacharse, morir o quedarse en el suelo con holgura sueltan; saltar da impulso; correr recoge.
+  if (c.jump) return endRope(out, "jump");
+  if (c.crouch) return endRope(out, "crouch");
+  if (!c.held) return endRope(out, "release");
+  if (c.sprint) {
+    const rope = { ...r }; reelIn(rope, dts);
+    out.state = { ...s, rope };
+    return out;
+  }
+  if (c.onGround && hand.distanceTo(r.anchor) < r.len - 0.6) return endRope(out, "landed"); // (de pie bajo el punto: se suelta)
+  out.state = s;
+  return out;
 }

@@ -23,7 +23,7 @@ import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPe
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
-import { GRAPPLE, arriveRope, reelIn, releaseVelocity } from "./grapple";
+import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
@@ -651,11 +651,12 @@ async function boot() {
   const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "mine" ? "mine" : "frag";
   const gadgetGlyph = (k: string): string => k === "turret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
   const eqIcon = (g: string): string => `<span class="eqicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">${EQ_GLYPH[g] ?? EQ_GLYPH.diamond}</g></svg></span>`;
+  let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color;
     el.title = t(`gd.${g.kind}`);
-    el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${hookCd > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - hookCd / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => {
     if (pouch.g !== inv.grenade) {
@@ -672,34 +673,23 @@ async function boot() {
     el.innerHTML = `${eqIcon(grenadeGlyph(g.kind))}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
-  // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces)
-  let zipT = 0, zipLast = Infinity, zipStall = 0, hookCd = 0;
+  // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces).
+  // La máquina de estados (grapple.ts: enganchar, colgado, soltar, cancelar) decide; aquí solo se aplica al jugador.
   const ropeLine = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
   ropeLine.frustumCulled = false; ropeLine.visible = false; ropeLine.userData.noHook = true; scene.add(ropeLine);
-  const dropRope = (jump: boolean) => {
-    const was = !!player.rope && !player.onGround; if (player.rope) hookCd = GRAPPLE.cooldown; player.rope = null; gadgets.releaseHook();
-    if (was && jump) { releaseVelocity(player.vel, true, camera.getWorldDirection(new THREE.Vector3())); player.onGround = false; }
-  };
   function grappleUpdate(dt: number, f: Frame) {
-    const r = player.rope; hookCd = Math.max(0, hookCd - dt);
-    if (r && deathFx.active) dropRope(false);
-    else if (r?.zip) {
-      zipT += dt;
-      const hand = player.pos.clone().setY(player.pos.y + GRAPPLE.hand), d = hand.distanceTo(r.anchor);
-      zipStall = d > zipLast - 0.01 ? zipStall + dt : 0; zipLast = d; // (atascado contra algo: cuenta como llegada)
-      if (f.jump && zipT > 0.1) dropRope(true);                     // tirachinas: sueltas con la inercia del arrastre
-      else if (d < GRAPPLE.arrive || zipStall > 0.18 || zipT > 5) {
-        // (notas 04/12: colgarse solo si se mantiene el botón; si no, te deja allí con un saltito para subirte)
-        const next = f.gadgetHeld ? arriveRope(r, hand) : null;
-        if (!next) { player.vel.multiplyScalar(0.3); if (!r.floor) { player.vel.y = Math.max(player.vel.y, GRAPPLE.arriveHop); player.onGround = false; } dropRope(false); }
-        else { player.rope = next; player.vel.multiplyScalar(0.15); }
-      }
-    } else if (r) {
-      if (f.jump) dropRope(true);                                   // colgado: saltar suelta con impulso
-      else if (f.crouch) dropRope(false);                           // agacharse: te dejas caer
-      else if (!f.gadgetHeld) dropRope(false);                      // (notas 04/12) colgado solo mientras mantienes el botón
-      else if (f.sprint) reelIn(r, dt);                             // y, colgado, correr recoge la cuerda (sube)
-      else if (player.onGround && player.pos.clone().setY(player.pos.y + GRAPPLE.hand).distanceTo(r.anchor) < r.len - 0.6) dropRope(false); // (de pie bajo el punto: la cuerda se suelta)
+    const hand = player.pos.clone().setY(player.pos.y + GRAPPLE.hand);
+    const st = stepGrapple(grapple, dt, {
+      held: !!f.gadgetHeld, jump: !!f.jump, crouch: !!f.crouch, sprint: !!f.sprint,
+      dead: deathFx.active, onGround: player.onGround, hand,
+    });
+    grapple = st.state; player.rope = grapple.rope;
+    if (st.drop) gadgets.releaseHook();
+    if (st.drop === "jump" && !player.onGround) { releaseVelocity(player.vel, true, camera.getWorldDirection(new THREE.Vector3())); player.onGround = false; }
+    if (st.hung) player.vel.multiplyScalar(0.15);
+    else if (st.settle) {
+      player.vel.multiplyScalar(0.3);
+      if (st.hop) { player.vel.y = Math.max(player.vel.y, GRAPPLE.arriveHop); player.onGround = false; }
     }
     gun.hangSpread = player.hanging ? GRAPPLE.spread : 1;
     ropeLine.visible = !!player.rope;
@@ -717,7 +707,7 @@ async function boot() {
     feet: () => player.pos.clone(),
     lunge: (dir, dist, time) => player.lunge(dir, dist, time),
     launch: (vy) => { player.vel.y = vy; player.onGround = false; },
-    anchor: (p, d, floor) => { player.rope = { anchor: p, len: d, zip: true, floor }; zipT = 0; zipLast = Infinity; zipStall = 0; },
+    anchor: (p, d, floor, range) => { grapple = attachGrapple(grapple, p, d, floor, range); player.rope = grapple.rope; },
     hookables: () => [scene],
     refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
     boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
@@ -2819,7 +2809,7 @@ async function boot() {
       f.moveX = f.moveZ = f.lookX = f.lookY = 0;
     }
     // Muriendo: sin control (la animación de muerte manda)
-    if (deathFx.active) { f.moveX = f.moveZ = f.lookX = f.lookY = 0; f.fire = f.aim = f.jump = f.reload = f.interact = f.swap = f.sprint = f.crouch = false; f.grenade = f.gadget = f.super = f.kick = f.inspect = f.holdUse = f.useHeld = false; f.inventory = false; }
+    if (deathFx.active) { f.moveX = f.moveZ = f.lookX = f.lookY = 0; f.fire = f.aim = f.jump = f.reload = f.interact = f.swap = f.sprint = f.crouch = false; f.grenade = f.gadget = f.gadgetHeld = f.super = f.kick = f.inspect = f.holdUse = f.useHeld = false; f.inventory = false; }
     if (debug.fire) f.fire = true;
     if (debug.aim) f.aim = true;
     const pad = input.pad();
@@ -2838,7 +2828,7 @@ async function boot() {
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
-        else if (inv.gadget.kind === "hook") { if (hookCd > 0 || player.rope) { /* (recarga: 1,2 s desde que se suelta) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
+        else if (inv.gadget.kind === "hook") { if (!canAttach(grapple)) { /* (recarga de 1,2 s o cuerda activa) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
         else if (gadgets.use(inv.gadget)) {
           gpouch.use();
