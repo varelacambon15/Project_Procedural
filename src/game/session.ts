@@ -2,6 +2,8 @@
 // rendimiento, para revisar una partida después sin haberla visto. Todo se guarda en local (en el exe, en Documentos/ProvingGrounds/sesiones).
 // La lógica no toca el DOM: la captura y la escritura a disco se inyectan (así se prueba en Node).
 
+import { PerfWindow } from "./perfstat";
+
 export interface SessionIO { write(rel: string, base64: string): Promise<void> }
 export interface PerfSample { calls: number; tris: number }
 
@@ -25,6 +27,8 @@ export class SessionRecorder {
   private dir = ""; private t = 0; private rows: Row[] = []; private caps: CapInfo[] = []; private pending: string | null = null;
   private counts = new Map<string, number>(); private fpsSamples: number[] = []; private callsMax = 0; private trisMax = 0;
   private autoT = 0; private flushT = 0; private perfT = 0; private frames = 0; private startedAt = new Date(); private errors: string[] = [];
+  /** Estadísticas de tiempo REAL de fotograma de la ventana de 10 s (el `dt` del juego está limitado a 50 ms y oculta los tirones). */
+  private win = new PerfWindow();
 
   /** io: escritura a disco (null = no hay dónde guardar); grab: devuelve la captura actual en JPEG base64; perf/ctx: datos para el registro. */
   constructor(private io: SessionIO | null, private grab: () => Promise<string | null>, private perf: () => PerfSample, private ctx: () => Record<string, unknown>) {}
@@ -32,7 +36,7 @@ export class SessionRecorder {
   start(now = new Date()) {
     if (this.active) return;
     this.active = true; this.startedAt = now; this.dir = sessionName(now); this.t = 0; this.rows = []; this.caps = []; this.pending = null;
-    this.counts.clear(); this.fpsSamples = []; this.callsMax = this.trisMax = 0; this.autoT = this.flushT = this.perfT = 0; this.frames = 0; this.errors = [];
+    this.counts.clear(); this.fpsSamples = []; this.callsMax = this.trisMax = 0; this.autoT = this.flushT = this.perfT = 0; this.frames = 0; this.errors = []; this.win.reset();
     this.event("sesion-inicio", this.ctx());
   }
 
@@ -51,11 +55,18 @@ export class SessionRecorder {
     if (this.perfT >= PERF_EVERY) {
       const fps = this.frames / this.perfT, p = this.perf();
       this.fpsSamples.push(fps); this.callsMax = Math.max(this.callsMax, p.calls); this.trisMax = Math.max(this.trisMax, p.tris);
-      this.rows.push({ t: +this.t.toFixed(1), e: "rendimiento", fps: +fps.toFixed(1), calls: p.calls, tris: p.tris, ...this.ctx() });
+      // (15/12) además de lo de siempre: tiempo REAL de fotograma (mediana, p95, máximo), tirones por umbral, ms de CPU, ms de
+      // espera (GPU + vsync) y ms de GPU si el navegador da consultas de tiempo. Los campos antiguos no cambian.
+      const st = this.win.take();
+      const extra = st ? { fpsReal: st.fps, dtP50: st.dtP50, dtP95: st.dtP95, dtMax: st.dtMax, h50: st.h50, h100: st.h100, h250: st.h250, cpuMs: st.cpuAvg, cpuP95: st.cpuP95, esperaMs: st.esperaAvg, gpuMs: st.gpuAvg, gpuP95: st.gpuP95 } : {};
+      this.rows.push({ t: +this.t.toFixed(1), e: "rendimiento", fps: +fps.toFixed(1), calls: p.calls, tris: p.tris, ...extra, ...this.ctx() });
       this.perfT = 0; this.frames = 0;
     }
     if (this.flushT >= FLUSH_EVERY) { this.flushT = 0; void this.flush(false); }
   }
+
+  /** Cada fotograma, tras dibujarlo: ms reales desde el anterior, ms de CPU del fotograma y ms de GPU (null si no hay medida). */
+  frame(realMs: number, cpuMs: number, gpuMs: number | null = null) { if (this.active) this.win.push(realMs, cpuMs, gpuMs); }
 
   event(name: string, data: Record<string, unknown> = {}) {
     if (!this.active) return;

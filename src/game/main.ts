@@ -7,7 +7,8 @@ import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
 import { Post } from "./post";
-import { SessionRecorder, type SessionIO } from "./session";
+import { SessionRecorder, sessionName, type SessionIO } from "./session";
+import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
 import { LoopGuard } from "./loopguard";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
@@ -284,10 +285,17 @@ let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
   renderer.domElement.addEventListener("webglcontextrestored", () => gpuWatch.restored());
   setInterval(() => { dot.hidden = !session.active; }, 500);
 }
+// (15/12, lote 0) Medida del tiempo de GPU por fotograma con consultas de tiempo: solo con el registro de sesión o la prueba A/B
+// (F7) activos; si el navegador no las ofrece, no hace nada. No cambia lo que se dibuja.
+const gpuTimer = new GpuTimer(renderer.getContext());
+let lastGpuMs: number | null = null, benchOn = false;
 const draw = (dt: number) => {
   syncLayers();
   renderer.info.reset(); // (aquí empieza la cuenta de llamadas de dibujo y triángulos del fotograma)
+  const timed = session.active || benchOn;
+  if (timed) gpuTimer.begin();
   post.render(dt);
+  if (timed) { gpuTimer.end(); const r = gpuTimer.poll(); if (r.length) lastGpuMs = r.reduce((s, x) => s + x, 0) / r.length; }
   session.afterRender(); // (la captura pendiente del registro de sesión, justo tras dibujar)
 };
 function resize() { renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vmCam.aspect = camera.aspect; vmCam.updateProjectionMatrix(); }
@@ -2651,15 +2659,75 @@ async function boot() {
   // fotograma a fotograma con un paso fijo, tools/capture/)
   const debug = { fire: false, aim: false, manual: false, noDraw: false, noGun: false };
   const guard = new LoopGuard(session);
+  // ---------- Medición de rendimiento (15/12, lote 0): equipo, tiempo real de fotograma y prueba A/B (F7) ----------
+  // Datos del equipo (una vez al empezar la sesión): qué GPU usa de verdad el ejecutable (integrada o dedicada), resolución, etc.
+  const systemInfo = (): Record<string, unknown> => {
+    let gpu = "n/d";
+    try { const gl = renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"); if (x) gpu = String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); } catch { /* sin extensión */ }
+    let lights = 0; scene.traverse((o) => { if ((o as THREE.Light).isLight) lights++; });
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    return { gpu, three: THREE.REVISION, calidad: settings.quality, escalaRender: settings.renderScale ?? 1, pixelRatio: +renderer.getPixelRatio().toFixed(2), dpr: devicePixelRatio, ancho: innerWidth, alto: innerHeight,
+      sombras: renderer.shadowMap.enabled, luces: lights, msaaNativo: renderer.capabilities.isWebGL2 ? "antialias" : "no", gpuTimer: gpuTimer.supported, nucleos: nav.hardwareConcurrency, memoriaGB: nav.deviceMemory ?? null, agente: nav.userAgent.slice(0, 120) };
+  };
+  const benchBox = document.createElement("div");
+  benchBox.id = "benchbox"; benchBox.hidden = true;
+  benchBox.style.cssText = "position:fixed;left:10px;top:44px;z-index:70;max-width:min(860px,92vw);font:12px/1.45 monospace;color:#d7ffe9;background:rgba(0,0,0,0.78);border:1px solid #2f7f5f;padding:8px 10px;white-space:pre-wrap;pointer-events:none";
+  document.body.appendChild(benchBox);
+  const recompileAll = () => scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of ([] as THREE.Material[]).concat(m)) x.needsUpdate = true; });
+  const benchSteps = (): BenchStep[] => {
+    const hidden: THREE.Light[] = [];
+    return [
+      { id: "base-1", label: "Normal", settleS: 3, apply() {}, revert() {} },
+      { id: "res50", label: "Resolución a la mitad", settleS: 3, apply() { renderer.setPixelRatio(renderer.getPixelRatio() * 0.5); resize(); }, revert() { applyScale(); } },
+      { id: "sinbloom", label: "Sin bloom", settleS: 3, apply() { post.bloomLook(false, 0); }, revert() { post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); } },
+      { id: "sinpost", label: "Sin postproceso (render directo)", settleS: 5, apply() { post.setQuality("low"); }, revert() { post.setQuality(settings.quality); } },
+      { id: "sinluces", label: "Sin las luces puntuales (recompila)", settleS: 9, apply() { hidden.length = 0; scene.traverse((o) => { const l = o as THREE.PointLight; if (l.isPointLight && l.visible) { hidden.push(l); l.visible = false; } }); }, revert() { for (const l of hidden) l.visible = true; hidden.length = 0; } },
+      { id: "sinsombras", label: "Sin sombras (recompila)", settleS: 9, apply() { renderer.shadowMap.enabled = false; recompileAll(); }, revert() { applyGfx(); } },
+      { id: "base-2", label: "Normal (comprobación final)", settleS: 6, apply() {}, revert() {} },
+    ];
+  };
+  const showBench = (text: string, keepMs = 0) => { benchBox.textContent = text; benchBox.hidden = !text; if (keepMs) setTimeout(() => { if (benchBox.textContent === text) benchBox.hidden = true; }, keepMs); };
+  const perfBench = new PerfBench(benchSteps(), {
+    progress: (text) => showBench(`PRUEBA DE RENDIMIENTO (F7 para cancelar) — no muevas la cámara ni abras menús\n${text}`),
+    done: (results) => {
+      benchOn = false;
+      const v = benchVerdict(results), info = systemInfo();
+      const lines = [`PRUEBA TERMINADA · calidad ${settings.quality} · ${info.ancho}×${info.alto} · pixelRatio ${info.pixelRatio} · GPU: ${String(info.gpu).slice(0, 70)}`, ...v.lines, v.best ? `MAYOR MEJORA: ${v.best}` : "Ningún ajuste mejora ≥ 5 %: el cuello no es ninguno de los probados."];
+      showBench(`${lines.join("\n")}\n(se cierra solo en 2 min o con F7)`, 120000);
+      const rep = { version: 1, fecha: new Date().toISOString(), equipo: info, resultados: results, veredicto: { baseFps: v.baseFps, mayorMejora: v.best, lineas: v.lines } };
+      const io = (globalThis as unknown as { ppSession?: SessionIO }).ppSession ?? browserSessionIo;
+      void io.write(`bench/bench-${sessionName(new Date())}.json`, textToBase64(JSON.stringify(rep, null, 2))).catch(() => undefined);
+      session.event("bench", { equipo: info, veredicto: v.lines, mayorMejora: v.best });
+      console.info(lines.join("\n"));
+    },
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "F7" || e.repeat) return;
+    e.preventDefault();
+    if (perfBench.active) { perfBench.abort("cancelada por el usuario"); benchOn = false; setTimeout(() => { benchBox.hidden = true; }, 2500); return; }
+    if (!benchBox.hidden) { benchBox.hidden = true; return; } // (cierra el informe anterior)
+    if (state !== "play" || loading.active || sessionCtx().modo !== "hall") { showBench("La prueba se hace en el vestíbulo, jugando (sin menús ni cargas). Entra al vestíbulo y pulsa F7 otra vez.", 6000); return; }
+    benchOn = true; perfBench.start();
+  });
+  let lastLoopT = performance.now();
   const loop = () => {
+    const t0 = performance.now(), realMs = t0 - lastLoopT; lastLoopT = t0; // (tiempo REAL entre fotogramas: el `dt` del juego se limita a 50 ms)
     // Una excepción en un fotograma se registra y el bucle sigue (antes mataba el bucle: imagen congelada, sin aviso).
     const res = guard.run(() => frame());
     // Fotograma de más de 1 s (bloqueo, compilación, GC o driver): queda en el registro con el estado y el modo.
     try { session.slowFrame(res.ms, { estado: state, ...sessionCtx() }); } catch { /* el registro no puede tumbar el bucle */ }
+    try {
+      const g = lastGpuMs; lastGpuMs = null;
+      session.frame(realMs, res.ms, g);
+      if (perfBench.active) {
+        if (state !== "play" || loading.active || sessionCtx().modo !== "hall") { perfBench.abort("saliste del vestíbulo o abriste un menú"); benchOn = false; }
+        else perfBench.feed(realMs, res.ms, g);
+      }
+    } catch { /* la medición no puede tumbar el bucle */ }
     if (!debug.manual) requestAnimationFrame(loop);
   };
   let frameNo = 0;
-  sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level });
+  sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level, calidad: settings.quality, pr: +renderer.getPixelRatio().toFixed(2) });
   // ---------- Tarea 7: pasos según el suelo, salto, aterrizaje y equipo al esprintar ----------
   const stepRay = new THREE.Raycaster(), stepPick = new NoRepeat(), stepDown = new THREE.Vector3(0, -1, 0);
   let stepDist = 0, wasGround = true, sprintGearT = 0;
@@ -2711,7 +2779,7 @@ async function boot() {
   function frame(manualDt?: number) {
     if (debug.manual && manualDt === undefined) { clock.getDelta(); return; }
     const dt = manualDt ?? Math.min(clock.getDelta(), 0.05);
-    if (settings.sessionLog && inGame && !session.active) session.start(); else if (session.active && (!settings.sessionLog || !inGame)) session.stop();
+    if (settings.sessionLog && inGame && !session.active) { session.start(); try { session.event("equipo", systemInfo()); } catch { /* sin datos del equipo */ } } else if (session.active && (!settings.sessionLog || !inGame)) session.stop();
     if (session.noteOpen) return; // escribiendo una nota: el juego espera (el bucle sigue pidiendo el fotograma)
     session.tick(dt);
     const edges = input.padEdges();
