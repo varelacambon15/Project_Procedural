@@ -1691,10 +1691,11 @@ export function supportWithdrawal(p: HandPose, shoulder: THREE.Vector3, pole: TH
 
 /** Alcance cómodo hasta la muñeca (sin llegar al tope de estiramiento: el codo no se queda recto del todo). */
 export const SUPPORT_REACH = (ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore) * 0.99;
-/** Alcance del apoyo anclado (89): se acerca el hombro hasta un brazo DOBLADO (~120° de codo), no hasta el brazo
+/** Alcance del apoyo anclado (89): se acerca el hombro hasta un brazo DOBLADO (~100° de codo; 19-12: antes 0,87 y ~120°,
+ *  el brazo izquierdo de las largas se veía recto como un palo), no hasta el brazo
  *  casi recto (0,99·(a+b) daba 164°: hombro adelantado y brazo de poste en fusil, escopeta, francotirador y LMG).
  *  La mano sigue clavada a su anclaje (el IK llega al objetivo); solo cambia hasta dónde se adelanta el hombro. */
-export const SUPPORT_REACH_ANCHOR = (ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore) * 0.87;
+export const SUPPORT_REACH_ANCHOR = (ARM_V2_LENGTHS.upper + ARM_V2_LENGTHS.fore) * 0.78;
 /** Desliza la mano hacia la cámara (+Z) lo justo para que la muñeca quede a `SUPPORT_REACH` del hombro. */
 export function reachBack(p: HandPose, shoulder: THREE.Vector3): HandPose {
   const off = new THREE.Vector3(0, 0.003, 0.062).applyQuaternion(p.orient); // (muñeca detrás de la palma)
