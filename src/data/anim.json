@@ -458,7 +458,7 @@
       "rest": [0, 0, 0]
     },
     "lmg": {
-      "frame": {"aim": [0.02, 0.02], "bulk": 0.3, "depthMax": 0.6, "grip": [0.68, 0.86], "muzzle": [0.56, 0.57], "depth": 0.48},
+      "frame": {"aim": [0.18, 0.04], "bulk": 0.3, "depthMax": 0.6, "grip": [0.74, 0.95], "muzzle": [0.56, 0.57], "depth": 0.48, "roll": 0.12},
       "gripZ": 0.24,
       "hip": [0.110, -0.005, 0.08], "hipYaw": 0.1425, "hipPitch": 0.035,
       "adsHip": [0.14, -0.14],
