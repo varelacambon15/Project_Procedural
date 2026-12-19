@@ -111,6 +111,7 @@ export const LONG_MUTATIONS: Mut[] = [
   { id: "top", structural: true, run: (d, r) => { d.top = pickOther(r, ERA_RULES[d.era].tops, d.top); } },
   { id: "recv-style", structural: true, run: (d, r) => { d.recv.style = pickOther(r, ERA_RULES[d.era].styles, d.recv.style); d.recv.rearSlope = 0.1 + r() * 0.45; } },
   { id: "feed", structural: true, run: (d, r) => {
+    if (d.arch === "pump") { d.feed.kind = "tube"; d.feed.w = 0.02; d.feed.len = d.barrel.len * (0.65 + r() * 0.2); return; } // (la corredera necesita el tubo bajo el cañón: se varía el largo, no el tipo)
     const by: Record<LFamily, LongDesign["feed"]["kind"][]> = { bullpup: ["box", "curved"], lmg: d.era === "classic" ? ["belt", "topbox", "pan", "drum"] : ["belt", "drum", "box"], shotgun: d.barrel.profile === "sbs" || d.barrel.profile === "ou" ? ["none"] : ["tube", "box", "cylinder"], harpoon: ["none"] };
     const k = pickOther(r, by[d.family], d.feed.kind); d.feed.kind = k;
     if (k === "tube") { d.feed.len = d.barrel.len * (0.65 + r() * 0.2); d.feed.w = 0.02; if (d.fore.kind !== "pump" && d.fore.kind !== "wood") d.fore.kind = "pump"; }
@@ -133,6 +134,7 @@ export const LONG_MUTATIONS: Mut[] = [
 ];
 export const LONG_STRUCTURAL = new Set(LONG_MUTATIONS.filter((m) => m.structural).map((m) => m.id));
 export function longMutationAllowed(id: string, d: LongDesign) {
+  if (d.arch === "pump" && id === "fore") return false; // (el arquetipo de bombeo conserva la corredera)
   if (d.family === "bullpup" && (id === "stock" || id === "stock-len" || id === "cheek")) return id === "cheek";
   if (d.family === "shotgun" && (id === "bipod")) return false;
   if ((d.barrel.profile === "sbs" || d.barrel.profile === "ou") && id === "feed") return false;
