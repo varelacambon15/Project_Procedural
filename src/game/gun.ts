@@ -2638,6 +2638,14 @@ export class Gun {
     ud.palmCap = Number.isFinite(slide) && Number.isFinite(foot) && slide > foot + 0.035 ? { top: slide - PALM_BELOW_SLIDE, floor: foot + 0.03 } : null;
     return ud.palmCap;
   }
+  /** (fp-dedos) Tope del pulgar de apoyo bajo el guardamanos (espacio del arma): 1 cm bajo el lomo medido del segmento en
+   *  el punto de la mano; sin segmento, sin tope. Con el pulgar más alto que el arma se leía como un cuerno. */
+  private supportThumbTop(m: AssembledWeapon, p: HandPose): number | undefined {
+    const seg = m.handles.supportSegment; if (!seg || !p.support) return undefined;
+    const at = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
+    const t = THREE.MathUtils.clamp((at.x - seg.start[0]) / (seg.end[0] - seg.start[0] || 1), 0, 1);
+    return sampleSupportSegment(seg, t).section.top - SUPPORT_THUMB_BELOW_TOP;
+  }
   /** Cierre del ajuste por geometría sobre el estilo de `GRIPS`: ángulos por falange (el índice lo manda el gatillo). */
   private geoCurl(fit: GripFit, style: Curl, side: 1 | -1, sp: number, support = false): Curl {
     // (90) Las tres falanges en el tope significan que la bisección nunca encontró contacto: no es un puño válido.
@@ -3030,8 +3038,9 @@ export class Gun {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
       const hp = V(...handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y));
       // (91) Referencias: dedos adelante-arriba cubriendo los de la derecha, palma contra la cacha izquierda y pulgares paralelos.
-      hp.add(V(-0.012, -0.004, -0.014));
-      const orient = gq.clone().multiply(handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
+      const KN = (globalThis as unknown as { __wrap?: number[] }).__wrap;
+      hp.add(KN ? V(KN[6], KN[7], KN[8]) : V(-0.012, -0.004, -0.014));
+      const orient = gq.clone().multiply(KN ? handBasis(V(KN[0], KN[1], KN[2]), V(KN[3], KN[4], KN[5])) : handBasis(V(0.9, -0.12, 0.42), V(-0.42, 0.1, -0.9)));
       // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
       // (notas2 13:36) El pulgar de la mano de apoyo asomaba como un cuerno por detrás de la empuñadura: menos giro
       // lateral y algo más cerrado, tumbado sobre los dedos de la mano de disparo como en las referencias.
@@ -3159,7 +3168,7 @@ export class Gun {
     if (this.clearWait >= 20) {
       if (this.clearJob) { /* (en marcha) */ }
       else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + (tipo === "revolver" ? 0.034 : 0.044) }), trigger: onTrig }); this.clearWait = 0; }
-      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : undefined }, kind === "wrap"); this.clearWait = 0; }
+      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : this.supportThumbTop(m, leftIn) }, kind === "wrap"); this.clearWait = 0; }
     }
   }
 
@@ -3559,6 +3568,8 @@ export class Gun {
 /** Mano respecto al arma al apuntar con arma corta. */
 const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
+/** (fp-dedos) Distancia mínima del pulgar de apoyo bajo el lomo del guardamanos (m). */
+const SUPPORT_THUMB_BELOW_TOP = 0.01;
 /** Perfil de apoyo efectivo: la empuñadura vertical inalcanzable (o de la doble cañón) pasa al guardamanos y, en armas
  *  cortas, el cargador delantero pasa a las dos manos juntas (fp-cortas, P6). */
 export function normSupport(s: Support | undefined, handgun: boolean, vgripToFront: boolean): Support | undefined {
