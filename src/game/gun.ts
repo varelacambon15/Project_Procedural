@@ -2444,14 +2444,19 @@ export class Gun {
   /** Empuñadura (90): componente que contiene el ancla, eje PCA solo si es plausible y rodaja cortada por triángulos. */
   private measuredGripSection(m: AssembledWeapon, parts: AssembledPart[], anchor: THREE.Vector3): GripSection | null {
     const meshes = this.gripMeshes(m, parts);
-    let best: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] | null = null, bestP = new THREE.Vector3(), bestD = Infinity;
     const tri = new THREE.Triangle(), q = new THREE.Vector3();
-    for (const tris of meshes) for (const tv of tris) {
-      tri.set(tv[0], tv[1], tv[2]).closestPointToPoint(anchor, q);
-      const d = q.distanceTo(anchor);
-      if (d < bestD) { bestD = d; best = tris; bestP.copy(q); }
-    }
-    if (!best) return null;
+    // (fp-cortas) Cada malla de la empuñadura con su punto más cercano al ancla. Se prueba de la más cercana a la más
+    // lejana (hasta 2 cm más lejos que la primera): en revólveres rsuper/rmagnum/rheavy la más cercana es una pieza
+    // pequeña (remate de 24-96 triángulos) cuya rodaja sale vacía; sin sección, la mano del gatillo tomaba la del
+    // apoyo y envolvía el arma por encima.
+    const cands = meshes.map((tris) => {
+      let d = Infinity; const p = new THREE.Vector3();
+      for (const tv of tris) { tri.set(tv[0], tv[1], tv[2]).closestPointToPoint(anchor, q); const e = q.distanceTo(anchor); if (e < d) { d = e; p.copy(q); } }
+      return { tris, d, p };
+    });
+    return firstGripSection(cands, (c) => this.gripSectionFrom(c.tris, c.p, c.d, anchor));
+  }
+  private gripSectionFrom(best: [THREE.Vector3, THREE.Vector3, THREE.Vector3][], bestP: THREE.Vector3, bestD: number, anchor: THREE.Vector3): GripSection | null {
     // Si el ancla quedó a más de 3 cm de malla, la rodaja se baja a la superficie vertical más próxima (bajo el cajón),
     // en vez de medir una nube de vértices alrededor de un punto al aire.
     const at = bestD <= 0.03 ? anchor.clone() : bestP.clone();
@@ -3551,6 +3556,17 @@ export class Gun {
 /** Mano respecto al arma al apuntar con arma corta. */
 const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
+/** (fp-cortas) Primera sección válida entre las mallas candidatas de la empuñadura, de la más cercana al ancla a la más
+ *  lejana; solo se prueban las que quedan a ≤ `slack` (2 cm) más que la más cercana. */
+export function firstGripSection<C extends { d: number }, S>(cands: readonly C[], measure: (c: C) => S | null, slack = 0.02): S | null {
+  const sorted = [...cands].sort((a, b) => a.d - b.d);
+  for (const c of sorted) {
+    if (c.d > sorted[0].d + slack) break;
+    const s = measure(c);
+    if (s) return s;
+  }
+  return null;
+}
 /** Puño (02/12): cierre por falange como uno real (nudillo ~85°, falange media ~100°, punta ~57°); con 1,75 en las tres
  *  los dedos se metían en la palma y el puño se leía como un bulto. */
 /** (02/12-d) Nudillo algo más cerrado que la falange media (con 1,9–1,95 en la media los dedos se veían como varillas) y
