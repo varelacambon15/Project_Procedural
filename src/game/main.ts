@@ -69,7 +69,9 @@ import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "
 import { Raid, RAID_ORIGIN } from "./raid";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
-import { CloneHunt } from "./clonehunt";
+import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
+import { hubZone } from "./hubatmo";
+import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan } from "./floorplan";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
@@ -1525,8 +1527,7 @@ async function boot() {
       camera.getWorldDirection(_modF);
       const targets = dummies.map((d) => ({ id: d.id, x: d.group.position.x, z: d.group.position.z, alive: d.alive }));
       const blips = heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), ph = heart.phase(now);
-      modHud.drawHeart(blips, ph);
-      gun.drawInfoHeart(blips, ph); // (la misma foto, también en la pantallita lateral del arma)
+      gun.drawInfoHeart(blips, ph); // (solo en la pantallita lateral del arma: sin icono duplicado en el HUD de la izquierda)
     } else if (mod === "mod-targetmark") {
       const aimed = aimedEnemy();
       const st = tmark.update(dt, aimed);
@@ -2615,21 +2616,75 @@ async function boot() {
     objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
   }
 
-  // Minirradar (dirección B): disco fino arriba a la derecha, regla de brújula y puntos de enemigos.
-  // Solo transforma porcentuales (barato, sin canvas ni luces); refresco a 30 Hz y sin barridos.
+  // Arriba a la derecha: mapa 2D de la sala/zona actual (E08) o, con el ajuste `minimap` apagado (o sin
+  // planta para el modo), el minirradar de siempre (dirección B): disco fino, regla de brújula y puntos de enemigos.
+  // Refresco a 30 Hz; el mapa es un lienzo pequeño (264²) sin luces ni barridos.
   const radarEl = $("radarhud");
   const rTape = radarEl.querySelector<HTMLElement>(".rtape")!, rBlips = radarEl.querySelector<HTMLElement>(".rblips")!;
+  const rMap = radarEl.querySelector<HTMLCanvasElement>(".rmap")!, rMapCtx = rMap.getContext("2d")!;
   const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
   const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
   const RADAR_RANGE = 45; // metros mostrados en el disco
   const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
-  let radarT = 1;
+  let radarT = 1, radarWasMap = false;
+  /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
+  function floorPlanNow(): FloorPlan | null {
+    const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
+    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i);
+    if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
+    if (waves.active) return arenaPlan(world.wavesRoom, pose);
+    if (hubZone(pose)) return hubPlan(pose);
+    return null;
+  }
+  function drawFloorPlan(plan: FloorPlan) {
+    const g = rMapCtx, S = rMap.width, pad = 16, b = plan.bounds;
+    g.clearRect(0, 0, S, S);
+    const bw = Math.max(1, b.maxX - b.minX), bd = Math.max(1, b.maxZ - b.minZ);
+    const sc = Math.min((S - pad * 2) / bw, (S - pad * 2) / bd);
+    const ox = (S - bw * sc) / 2, oz = (S - bd * sc) / 2;
+    const X = (x: number) => ox + (x - b.minX) * sc, Z = (z: number) => oz + (z - b.minZ) * sc;
+    // Pasillos (debajo de las salas)
+    g.lineCap = "round"; g.lineJoin = "round";
+    for (const p of plan.paths) {
+      g.strokeStyle = "rgba(127,230,236,.13)"; g.lineWidth = Math.max(4, p.w * sc);
+      g.beginPath(); g.moveTo(X(p.x0), Z(p.z0));
+      if (p.bend) g.lineTo(X(p.bend[0]), Z(p.bend[1]));
+      g.lineTo(X(p.x1), Z(p.z1)); g.stroke();
+    }
+    // Salas / zonas / edificios
+    for (const r of plan.rects) {
+      const x = X(r.x - r.w / 2), z = Z(r.z - r.d / 2), w = Math.max(2, r.w * sc), d = Math.max(2, r.d * sc);
+      if (r.kind === "building") { g.fillStyle = "rgba(127,230,236,.10)"; g.fillRect(x, z, w, d); g.strokeStyle = "rgba(127,230,236,.22)"; g.lineWidth = 2; g.strokeRect(x, z, w, d); continue; }
+      g.fillStyle = r.current ? "rgba(127,230,236,.20)" : "rgba(10,20,24,.62)";
+      g.fillRect(x, z, w, d);
+      g.strokeStyle = r.current ? "#7fe6ec" : "rgba(127,230,236,.34)"; g.lineWidth = r.current ? 3 : 2;
+      g.strokeRect(x, z, w, d);
+    }
+    // Salidas y marcas: puertas (cuadro), terminales (punto), extracción (rombo verde), jefe (rombo ámbar)
+    for (const e of plan.exits) {
+      const ex = X(e.x), ez = Z(e.z);
+      g.fillStyle = e.kind === "extract" ? "#7affc8" : e.kind === "goal" ? "#ffcf6a" : e.kind === "terminal" ? "#59b8ff" : "#7fe6ec";
+      if (e.kind === "door") g.fillRect(ex - 5, ez - 5, 10, 10);
+      else if (e.kind === "goal" || e.kind === "extract") { g.save(); g.translate(ex, ez); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
+      else { g.beginPath(); g.arc(ex, ez, 5, 0, Math.PI * 2); g.fill(); }
+    }
+    // Jugador: punta en el sentido de la vista (yaw 0 mira a -Z)
+    const px = Math.max(10, Math.min(S - 10, X(plan.player.x))), pz = Math.max(10, Math.min(S - 10, Z(plan.player.z)));
+    g.save(); g.translate(px, pz); g.rotate(-plan.player.yaw);
+    g.fillStyle = "#eafcff"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill();
+    g.restore();
+  }
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
     radarEl.hidden = !show; if (!show) { radarT = 1; return; }
+    const plan = settings.minimap ? floorPlanNow() : null, mapOn = !!plan;
+    radarEl.classList.toggle("map", mapOn);
+    rMap.hidden = !mapOn;
+    if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
     if (radarT < 1 / 30) return; radarT = 0;
+    if (plan) { drawFloorPlan(plan); return; }
     const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
     for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
     const px = player.pos.x, pz = player.pos.z, r2 = RADAR_RANGE * RADAR_RANGE; let n = 0;
