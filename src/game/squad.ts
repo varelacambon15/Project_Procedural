@@ -53,10 +53,7 @@ export class Squad {
     const out: SquadOut = { goals: this.goals, holding: new Set(), grenades: [], turrets: [], domes: [], mines: [], callouts: [] };
     const alive = members.filter((m) => m.alive);
     const tm: TacticMember[] = members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key, hurt: m.hurt }));
-    if (!alive.length) { // (nuevo combate: se resetean los despliegues de un solo uso)
-      this.turretDone.clear(); this.sniperReloc.clear(); this.relocDone.clear(); this.mineCd.clear(); this.fleeT.clear();
-      this.retreatT = 0;
-    }
+    if (!alive.length) this.resetCombat();
     // Jugador quieto: se mide desde un punto de referencia que se renueva al moverse más de 0,6 m
     if (!this.ref || d2(this.ref, player) > STILL_MOVE) { this.ref = { x: player.x, z: player.z }; this.still = 0; } else this.still += dt;
     this.squadCd -= dt; for (const [k, v] of this.selfCd) this.selfCd.set(k, v - dt);
@@ -201,6 +198,12 @@ export class Squad {
     }
     out.callouts.sort((a, b) => (PRIORITY[a.situacion] ?? 3) - (PRIORITY[b.situacion] ?? 3));
     return out;
+  }
+
+  /** Sin humanoides vivos (fin de combate): se reinician los despliegues de un solo uso y la retirada. */
+  resetCombat() {
+    this.turretDone.clear(); this.sniperReloc.clear(); this.relocDone.clear(); this.mineCd.clear(); this.fleeT.clear();
+    this.retreatT = 0;
   }
 
   /** Olvida a los que ya no están (para que los mapas no crezcan sin fin). */

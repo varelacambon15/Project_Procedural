@@ -1494,6 +1494,7 @@ async function boot() {
   /** Módulo de información montado en el arma (o null). */
   const infoModId = (): string | null => { const id = gun.item?.spec.tweaks?.light?.id; return isInfoModule(id) ? id : null; };
   /** Enemigo bajo la retícula al apuntar: el más centrado en pantalla con línea de visión directa (id o null). */
+  let aimSenseT = 0, aimSenseId: string | null = null;
   function aimedEnemy(): string | null {
     if (!gun.item || gun.aimT < 0.35) return null;
     const eye = camera.getWorldPosition(_modV);
@@ -3200,7 +3201,11 @@ async function boot() {
     // (pausa, inventario y demás menús paran el mundo: los enemigos no se mueven ni atacan)
     const stop = (state === "play" && hitstop > 0) || state !== "play"; hitstop = Math.max(0, hitstop - dt);
     rangeDummyLos(dt, raid.active);
-    for (const d of dummies) d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight);
+    if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
+    for (const d of dummies) {
+      d.aimed = d.id === aimSenseId;
+      d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight);
+    }
     numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);
     if (state === "shop") shop.update(dt);
