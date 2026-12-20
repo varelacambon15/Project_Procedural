@@ -84,4 +84,22 @@ describe("E15 armas rotas", () => {
     expect(n).toBeGreaterThan(600);
     expect(bad).toEqual([]);
   }, 240000);
+
+  it("escopetas procedurales: todas con empunadura (rol grip; la doble ya no se queda sin ella)", () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const arch of longArchesFor("shotgun")) {
+      for (const e of arch.eras) {
+        for (let s = 1; s <= 15; s++) {
+          const w = gen.generateLongAt(s, arch.id, e, null);
+          const d = w.tweaks.long!;
+          n++;
+          if (d.grip.kind !== "pistol") bad.push(`kind:${arch.id}/${e}/${s}:${d.grip.kind}`);
+          if (!longPolys(d).some((p) => p.role === "grip")) bad.push(`poly:${arch.id}/${e}/${s}`);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(200);
+    expect(bad).toEqual([]);
+  }, 240000);
 });
