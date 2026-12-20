@@ -27,6 +27,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
   medic: "soldado_base", glitch: "humanoide_asesino",
   cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cybershotgun: "soldado_pesado",
+  cybergrenadier: "humanoide_granadero", cyberelite: "soldado_comandante", cybercaptain: "humanoide_incinerador",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
 export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.841, humanoide_asesino: 1.749, humanoide_berserker: 2.198, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
@@ -319,6 +320,22 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
     { hueso: "mov_torso", cara: "frente", u: 0.3, v: 0.5, tam: [0.07, 0.36, 0.12], ranura: "acento" },
     { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.22, 0.08, 0.20], ranura: "chaleco" },
     { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.22, 0.08, 0.20], ranura: "chaleco" }] },
+  // E12 Cibergranadero: voluminoso, carcaj de virotes a la espalda y bandolera de carga al pecho.
+  cybergrenadier: { torso: [1.06, 1, 1.16], brazo: 1.06, muslo: [1.04, 1, 1.04], equipo: [
+    { hueso: "mov_torso", cara: "atras", u: 0.2, v: 0.5, tam: [0.12, 0.44, 0.18], ranura: "oscuro" },
+    { hueso: "mov_torso", cara: "frente", u: -0.3, v: 0.5, tam: [0.07, 0.34, 0.11], ranura: "acento" }] },
+  // E12 Cibersoldado de élite: ancho y alto, hombreras dobles, cresta en el casco y placa dorsal.
+  cyberelite: { torso: [1.1, 1.04, 1.3], cabeza: 1.08, brazo: 1.1, equipo: [
+    { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.26, 0.10, 0.24], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.26, 0.10, 0.24], ranura: "chaleco" },
+    { hueso: "mov_cabeza", cara: "alto", u: 0, v: 0, tam: [0.06, 0.1, 0.28], ranura: "acento" },
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.10, 0.36, 0.40], ranura: "oscuro" }] },
+  // E12 Cibercapitán: porte erguido, radio con antena larga a la espalda y brazalete de mando.
+  cybercaptain: { torso: [1, 1.02, 1.12], cabeza: 1.04, equipo: [
+    { hueso: "mov_torso", cara: "atras", u: -0.45, v: 0.95, tam: [0.03, 0.55, 0.03], ranura: "acento" },
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.12, 0.26, 0.30], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "izq", u: 0, v: 0.75, tam: [0.12, 0.10, 0.05], ranura: "acento" },
+    { hueso: "mov_cabeza", cara: "frente", v: 0.7, tam: [0.10, 0.05, 0.24], ranura: "acento" }] },
 };
 
 /** Caja de las mallas que cuelgan del propio hueso, en el marco local del hueso (0,49 de torso, 0,31 de casco…). */
