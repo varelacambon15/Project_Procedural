@@ -67,6 +67,9 @@ import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorMod
 void loadArmorModels();
 import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
+import { nearContacts, RADAR_RANGE, radarBlips, wrapPi, type RadarContact } from "./radarblips";
+import { objMarkAt } from "./objmark";
+import { hubArrival, hubLootSpot, hubSpot, type HubArrival } from "./hubflow";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
@@ -1952,22 +1955,25 @@ async function boot() {
     sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
+  /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
+  let hubBack: HubArrival = "modes";
   function returnHub(won: boolean) {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
+    hubBack = hubArrival(run?.mode);
     raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
-    const pc = world.interactables.find((i) => i.id === "raid")!.position;
-    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
-    loot.forEach((p, i) => { p.root.position.set(pc.x - 4.5, 1.1, pc.z - 2 + i * 0.9); p.vel.set(0, 0, 0); p.resting = false; });
+    const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.vel.set(0, 0, 0); p.resting = false; });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
-  /** Al hall, junto al ordenador de modos (sin tocar la incursión). */
-  function toHall() {
-    const pc = world.interactables.find((i) => i.id === "raid")!.position;
-    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
+  /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
+  function toHall(kind: HubArrival = "modes") {
+    const at = hubSpot(kind, world.interactables.find((i) => i.id === "raid")!.position);
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
   }
   // ---------- Supervivencia: oleadas sin fin en la arena cerrada (se entra desde el ordenador de modos) ----------
   function rouletteRarity(): RarityId { let r = Math.random() * 100; for (const [id, w] of ROULETTE_RARITY) { if ((r -= w) < 0) return id; } return "comun"; }
@@ -2598,26 +2604,26 @@ async function boot() {
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
   }
-  // Marcador discreto del objetivo de campana: rombo con distancia; se queda en el borde si el objetivo queda fuera de camara.
+  // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
+  // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
-    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
-    const off = v.z > 1 || sx < 44 || sx > W - 44 || sy < 44 || sy > H - 96;
-    if (off) { sx = Math.max(44, Math.min(W - 44, sx)); sy = Math.max(44, Math.min(H - 96, sy)); }
+    const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
-    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
-    objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
-    objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
+    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
+    objMark.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
+    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
   }
 
-  // Arriba a la derecha: mapa 2D de la sala/zona actual (E08) o, con el ajuste `minimap` apagado (o sin
-  // planta para el modo), el minirradar de siempre (dirección B): disco fino, regla de brújula y puntos de enemigos.
+  // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
+  // el ajuste `minimap` apagado (o sin planta para el modo), el minirradar de siempre (dirección B): disco fino, regla de
+  // brújula y puntos de enemigos.
   // Refresco a 30 Hz; el mapa es un lienzo pequeño (264²) sin luces ni barridos.
   const radarEl = $("radarhud");
   const rTape = radarEl.querySelector<HTMLElement>(".rtape")!, rBlips = radarEl.querySelector<HTMLElement>(".rblips")!;
@@ -2625,8 +2631,6 @@ async function boot() {
   const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
   const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
-  const RADAR_RANGE = 45; // metros mostrados en el disco
-  const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
   let radarT = 1, radarWasMap = false;
   /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
   function floorPlanNow(): FloorPlan | null {
@@ -2637,7 +2641,8 @@ async function boot() {
     if (hubZone(pose)) return hubPlan(pose);
     return null;
   }
-  function drawFloorPlan(plan: FloorPlan) {
+  /** Dibuja la planta; `contacts` son los enemigos del radar (E07), que van encima con la misma transformación. */
+  function drawFloorPlan(plan: FloorPlan, contacts: readonly RadarContact[]) {
     const g = rMapCtx, S = rMap.width, pad = 16, b = plan.bounds;
     g.clearRect(0, 0, S, S);
     const bw = Math.max(1, b.maxX - b.minX), bd = Math.max(1, b.maxZ - b.minZ);
@@ -2669,12 +2674,26 @@ async function boot() {
       else if (e.kind === "goal" || e.kind === "extract") { g.save(); g.translate(ex, ez); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
       else { g.beginPath(); g.arc(ex, ez, 5, 0, Math.PI * 2); g.fill(); }
     }
+    // Enemigos del radar (E07) encima de la planta (E08): los mismos que en el disco (cercanos y a la altura del jugador,
+    // criterio de radarblips.ts) y con su mismo brillo según la distancia. La planta es el mundo trasladado: la pose del
+    // jugador va en las coordenadas de la planta, así que ese desplazamiento vale para cualquier punto.
+    const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
+    for (const c of nearContacts(player.pos, contacts)) {
+      g.globalAlpha = 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE);
+      g.fillStyle = c.boss ? "#f2a541" : "#ff4a5a";
+      g.beginPath(); g.arc(X(c.x + offX), Z(c.z + offZ), c.boss ? 5 : 4, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
     // Jugador: punta en el sentido de la vista (yaw 0 mira a -Z)
     const px = Math.max(10, Math.min(S - 10, X(plan.player.x))), pz = Math.max(10, Math.min(S - 10, Z(plan.player.z)));
     g.save(); g.translate(px, pz); g.rotate(-plan.player.yaw);
     g.fillStyle = "#eafcff"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill();
     g.restore();
   }
+  // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
+  // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
+  const rContacts: RadarContact[] = [];
+  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss }); };
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
@@ -2684,25 +2703,22 @@ async function boot() {
     rMap.hidden = !mapOn;
     if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
     if (radarT < 1 / 30) return; radarT = 0;
-    if (plan) { drawFloorPlan(plan); return; }
+    rContacts.length = 0;
+    for (const d of mobs.list) if (d.alive && d.group.visible) rCollect(d);
+    for (const d of waves.list) if (d.alive && d.group.visible) rCollect(d);
+    for (const d of dummies) if (d.alive && d.group.visible) rCollect(d);
+    if (plan) { drawFloorPlan(plan, rContacts); return; } // con el mapa encendido, los enemigos van pintados sobre la planta
     const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
     for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
-    const px = player.pos.x, pz = player.pos.z, r2 = RADAR_RANGE * RADAR_RANGE; let n = 0;
-    const put = (d: Dummy) => {
-      if (n >= 24) return;
-      const p = d.group.position, dx = p.x - px, dz = p.z - pz;
-      if (dx * dx + dz * dz > r2) return;
-      const ang = wrapPi(Math.atan2(dx, -dz) - face), rho = Math.min(1, Math.hypot(dx, dz) / RADAR_RANGE) * 44;
+    const blips = radarBlips(player.pos, face, rContacts);
+    for (let n = 0; n < blips.length; n++) {
+      const b = blips[n];
       let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
-      el.hidden = false; el.className = d.kind.boss ? "boss" : "";
-      el.style.left = `${50 + Math.sin(ang) * rho}%`; el.style.top = `${50 - Math.cos(ang) * rho}%`;
-      el.style.opacity = (0.55 + 0.45 * (1 - rho / 44)).toFixed(2);
-      n++;
-    };
-    for (const d of mobs.list) if (d.alive && d.group.visible) put(d);
-    for (const d of waves.list) if (d.alive && d.group.visible) put(d);
-    for (const d of dummies) if (d.alive && d.group.visible) put(d);
-    for (let i = n; i < rPool.length; i++) rPool[i].hidden = true;
+      el.hidden = false; el.className = b.boss ? "boss" : "foe";
+      el.style.left = `${b.left}%`; el.style.top = `${b.top}%`;
+      el.style.opacity = b.alpha.toFixed(2);
+    }
+    for (let i = blips.length; i < rPool.length; i++) rPool[i].hidden = true;
   }
 
   // ---------- Botín de enemigos ----------
