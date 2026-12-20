@@ -91,6 +91,8 @@ export function longArchDesign(archId: string, era: LEra): LongDesign {
   const R = ERA_RULES[era];
   if (!R.styles.includes(d.recv.style)) d.recv.style = R.styles[0];
   if (!R.tops.includes(d.top)) d.top = era === "classic" ? (d.family === "lmg" ? "iron" : "rib") : "flat";
+  // (E15) escopetas sin óptica integrada (caja y cilindro encima)
+  if (d.family === "shotgun" && d.top === "optic") d.top = R.rails ? "rail" : "rib";
   if (!R.fores.includes(d.fore.kind)) d.fore.kind = era === "classic" ? (d.family === "shotgun" ? "wood" : "vented") : "none";
   if (!R.stocks.includes(d.stock.kind)) d.stock.kind = era === "classic" || era === "rustic" ? "wood" : "solid";
   if (era === "classic") { d.extras.vgrip = false; if (d.feed.kind === "box" && d.family === "bullpup") d.feed.kind = "curved"; }
@@ -108,7 +110,7 @@ export const LONG_MUTATIONS: Mut[] = [
   // llevan culata ya la traen puesta desde su diseño)
   { id: "stock", structural: true, run: (d, r) => { if (d.family === "bullpup") return; d.stock.kind = pickOther(r, ERA_RULES[d.era].stocks.filter((k) => k !== "integral" && k !== "none"), d.stock.kind); } },
   { id: "fore", structural: true, run: (d, r) => { const l = ERA_RULES[d.era].fores.filter((k) => (d.family === "shotgun" ? true : k !== "pump") && (d.feed.kind === "tube" ? k !== "jacket" && k !== "none" : true) && (k !== "none" || (d.family === "bullpup" && d.barrel.len < 0.16))); d.fore.kind = pickOther(r, l, d.fore.kind); if (d.fore.kind === "pump" && d.feed.kind !== "tube") d.fore.kind = "wood"; } },
-  { id: "top", structural: true, run: (d, r) => { d.top = pickOther(r, ERA_RULES[d.era].tops, d.top); } },
+  { id: "top", structural: true, run: (d, r) => { const ts = ERA_RULES[d.era].tops.filter((t) => d.family !== "shotgun" || t !== "optic"); d.top = pickOther(r, ts, d.top); } },
   { id: "recv-style", structural: true, run: (d, r) => { d.recv.style = pickOther(r, ERA_RULES[d.era].styles, d.recv.style); d.recv.rearSlope = 0.1 + r() * 0.45; } },
   { id: "feed", structural: true, run: (d, r) => {
     if (d.arch === "pump") { d.feed.kind = "tube"; d.feed.w = 0.02; d.feed.len = d.barrel.len * (0.65 + r() * 0.2); return; } // (la corredera necesita el tubo bajo el cañón: se varía el largo, no el tipo)
@@ -317,10 +319,11 @@ export function longPolys(d: LongDesign): LPoly[] {
   }
 
   // Parte superior
+  const conOptic = d.family !== "shotgun"; // (E15: escopetas sin óptica integrada, caja y cilindro encima)
   if (d.top === "rail") out.push({ role: "top", depth: 0.024, poly: rect(x1 * 0.08, top - 0.001, x1 * 0.96 + (d.fore.kind === "rail" || d.fore.kind === "slot" ? d.fore.len * 0.9 : 0), top + 0.009) });
   if (d.top === "rib") out.push({ role: "top", depth: 0.012, poly: rect(x1 - 0.01, BORE + br - 0.001, f.bx + B.len - 0.005, BORE + br + (f.twin && B.profile === "ou" ? B.d + 0.006 : 0.005)) });
   if (d.top === "handle") out.push({ role: "carry", depth: 0.026, poly: [[x1 * 0.18, top - 0.001], [x1 * 0.85, top - 0.001], [x1 * 0.8, top + 0.04], [x1 * 0.24, top + 0.04]] });
-  if (d.top === "optic") out.push({ role: "top", depth: 0.04, poly: [[x1 * 0.3, top - 0.001], [x1 * 0.78, top - 0.001], [x1 * 0.74, top + 0.045], [x1 * 0.36, top + 0.042]] });
+  if (d.top === "optic" && conOptic) out.push({ role: "top", depth: 0.04, poly: [[x1 * 0.3, top - 0.001], [x1 * 0.78, top - 0.001], [x1 * 0.74, top + 0.045], [x1 * 0.36, top + 0.042]] });
   if (d.top === "iron") out.push({ role: "top", depth: 0.012, poly: rect(x1 * 0.1, top - 0.001, x1 * 0.2, top + 0.014) });
   // Asa de transporte del cañón (ametralladoras y escopetas de caja)
   if (d.extras.carry) { const cx = d.family === "lmg" ? f.bx + B.len * 0.28 : x1 * 0.5, cy = d.family === "lmg" ? BORE + br : top; out.push({ role: "carry", depth: 0.016, poly: [[cx - 0.05, cy - 0.001], [cx + 0.05, cy - 0.001], [cx + 0.035, cy + 0.045], [cx - 0.035, cy + 0.045]] }); }
@@ -369,7 +372,7 @@ export function longEntry(id: string, d: LongDesign): AssetEntry {
   const magBelow = ["box", "curved", "drum", "belt", "cylinder"].includes(d.feed.kind);
   return {
     id, label: longArchOf(d.arch).label, pack: "proc-long", type: d.family, file: "", triangles: 0,
-    parts: [{ role: "receiver", node: "body", source: "proc" }, ...(d.top === "optic" ? [{ role: "scope" as const, node: "top", source: "proc" }] : [])],
+    parts: [{ role: "receiver", node: "body", source: "proc" }, ...(d.top === "optic" && d.family !== "shotgun" ? [{ role: "scope" as const, node: "top", source: "proc" }] : [])],
     sockets: {
       muzzle: { pos: [f.muzzleX, BORE, 0], diameter: d.barrel.d },
       ...(magBelow ? { magazine: { pos: [longFeedX(d), f.bot, 0], size: [d.feed.w, d.feed.len] } } : {}),

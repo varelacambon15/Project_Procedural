@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { canMount } from "../src/weapons/accbank";
+import { longArchDesign, longArchesFor } from "../src/weapons/longgen";
 import type { Manifest } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
@@ -30,5 +31,29 @@ describe("E15 armas rotas", () => {
     expect(badScope).toEqual([]);
     expect(badOptic).toEqual([]);
     expect(conRail).toBeGreaterThan(5);
+  }, 240000);
+
+  it("escopetas procedurales: sin optica integrada (top=optic) ni rol scope", () => {
+    const bad: string[] = [];
+    let n = 0;
+    const eras = ["classic", "modern", "rustic", "scifi"] as const;
+    for (const arch of longArchesFor("shotgun")) {
+      for (const e of eras) {
+        const base = longArchDesign(arch.id, e);
+        if (base.top === "optic") bad.push(`arch:${arch.id}/${e}:${base.top}`);
+      }
+      for (const e of arch.eras) {
+        for (let s = 1; s <= 40; s++) {
+          const w = gen.generateLongAt(s, arch.id, e, null);
+          const d = w.tweaks.long!;
+          n++;
+          if (d.top === "optic") bad.push(`gen:${arch.id}/${e}/${s}:${d.top}`);
+          const entry = gen.byId.get(w.parts[0].from);
+          if (entry?.parts.some((p) => p.role === "scope")) bad.push(`entry:${arch.id}/${e}/${s}:scope`);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(300);
+    expect(bad).toEqual([]);
   }, 240000);
 });
