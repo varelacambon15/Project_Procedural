@@ -67,6 +67,43 @@ export function reloadUbgl(w: WeaponSpec): boolean {
 /** Recarga propia del lanzador en curso (segundos que faltan y duración total, para la animación). */
 export interface UbglReloadState { remaining: number; duration: number }
 
+/**
+ * E13: recarga del lanzador como curva pura de fases (sin three ni DOM), para que la mano haga un recorrido real:
+ * traba/tubo -> abrir -> cartuchera (ida y vuelta con el proyectil) -> insertar -> cerrar -> volver al apoyo. `f` es el
+ * progreso 0..1 de la recarga (1 - remaining/duration). Cada canal va de 0 a 1 y las fases encadenan sin saltos.
+ */
+export interface UbglReloadAnim {
+  phase: "latch" | "open" | "fetch" | "insert" | "close" | "return";
+  /** Traba/pivote del tubo girado (abre al principio y se suelta al cerrar). */
+  latch: number;
+  /** Recamara/tubo abierto (solo entre medias de la recarga). */
+  open: number;
+  /** Viaje de la mano: 0 = en el lanzador, 1 = en la cartuchera (ida y vuelta por el mismo canal). */
+  fetch: number;
+  /** Proyectil en la mano (aparece al cogerlo de la cartuchera y desaparece al alojarlo). */
+  carry: number;
+  /** Proyectil alojado en el tubo (0 = en la mano, 1 = dentro). */
+  insert: number;
+  /** Mano de vuelta al apoyo normal (0 = en el lanzador, 1 = en el guardamanos). */
+  ret: number;
+}
+
+const seg = (f: number, a: number, b: number) => (f <= a ? 0 : f >= b ? 1 : (f - a) / (b - a));
+
+export function ubglReloadAnim(f: number): UbglReloadAnim {
+  const x = Math.min(1, Math.max(0, f));
+  const phase: UbglReloadAnim["phase"] = x < 0.18 ? "latch" : x < 0.32 ? "open" : x < 0.6 ? "fetch" : x < 0.74 ? "insert" : x < 0.86 ? "close" : "return";
+  return {
+    phase,
+    latch: seg(x, 0.02, 0.18) - seg(x, 0.79, 0.88),
+    open: seg(x, 0.18, 0.32) - seg(x, 0.72, 0.85),
+    fetch: seg(x, 0.32, 0.46) - seg(x, 0.46, 0.6),
+    carry: seg(x, 0.4, 0.46) * (1 - seg(x, 0.7, 0.76)),
+    insert: seg(x, 0.6, 0.74),
+    ret: seg(x, 0.86, 1),
+  };
+}
+
 /** Segundos que tarda la recarga propia del lanzador; no depende de la recarga del arma base. */
 export function ubglReloadDuration(def: UbglDef, perksReload = 0): number {
   return (def.kind === "shotgun" ? 0.85 : 1.15) * Math.max(0.5, 1 - perksReload);

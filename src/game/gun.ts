@@ -15,7 +15,7 @@ import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint"
 const FIT_ENABLED = false;
 import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
-import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglState, type UbglReloadState } from "./ubgl";
+import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
@@ -212,6 +212,9 @@ export class Gun {
   /** Props de los gestos largos (jeringuilla, granada en la mano y casco), colgados de la cámara. */
   private injectProp: { root: THREE.Group; plunger: THREE.Object3D; liquid: THREE.Object3D } | null = null;
   private nadeProp: THREE.Group | null = null;
+  /** E13: anclas del lanzador bajo el cano en espacio del arma (traba, boca del tubo, agarre) y su proyectil en mano. */
+  private ubglAnchors: { latch: THREE.Vector3; mouth: THREE.Vector3; hold: THREE.Vector3 } | null = null;
+  private ubglAmmoProp: THREE.Group | null = null;
   private helmetProp: THREE.Group | null = null;
   private oneHand = false;
   /** Gesto de manos al usar equipamiento (activar) o lanzar una granada (lanzar/lanzar suave): lógica pura en anim.ts. */
@@ -896,7 +899,7 @@ export class Gun {
     this.moving = {};
     for (const role of ["slide", "pump", "charging"] as MovingPart[]) { const part = m.parts.find((p) => p.role === role); if (part) this.moving[role] = part; }
     // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
-    this.ubglOn = false; this.ubglReload = null; this.ubglRegenT = 0; this.ubglPivots = [];
+    this.ubglOn = false; this.ubglReload = null; this.ubglRegenT = 0; this.ubglPivots = []; this.ubglAnchors = null;
     for (const p of this.ubglShots) this.scene.remove(p.mesh);
     this.ubglShots = [];
     for (const n of ["mov_tubo", "mov_corredera", "mov_nucleo"]) {
@@ -1236,6 +1239,52 @@ export class Gun {
     }
   }
 
+  /**
+   * E13: anclas del lanzador en espacio del arma (una por arma, en reposo): traba trasera del tubo, boca del tubo y
+   * agarre bajo el modulo. Salen de la caja real del lanzador, no de numeros fijos.
+   */
+  private ubglAnchorSet(m: { group: THREE.Group }): { latch: THREE.Vector3; mouth: THREE.Vector3; hold: THREE.Vector3 } | null {
+    if (this.ubglAnchors) return this.ubglAnchors;
+    const tubo = this.ubglPivots.find((p) => p.o.name === "mov_tubo") ?? this.ubglPivots[0];
+    if (!tubo) return null;
+    // (la escena GLB del accesorio trae pivotes vacios: la caja se mide por los vertices reales de sus mallas, ya en
+    // espacio del arma — una AABB de mundo girada por el sway se infla y las anclas salian fuera del lanzador)
+    const root = tubo.o.parent ?? tubo.o;
+    m.group.updateWorldMatrix(true, true);
+    const inv = m.group.matrixWorld.clone().invert(), v = new THREE.Vector3();
+    const b = new THREE.Box3();
+    root.traverse((o) => {
+      const me = o as THREE.Mesh;
+      if (!me.isMesh) return;
+      const pos = me.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(me.matrixWorld).applyMatrix4(inv); b.expandByPoint(v); }
+    });
+    if (!Number.isFinite(b.min.x) || b.max.x - b.min.x < 0.01) return null;
+    this.ubglAnchors = {
+      latch: new THREE.Vector3(b.min.x + 0.025, b.max.y + 0.01, 0),
+      mouth: new THREE.Vector3(b.max.x - 0.02, b.max.y + 0.008, 0),
+      hold: new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * 0.45, b.min.y - 0.012, 0),
+    };
+    return this.ubglAnchors;
+  }
+
+  /** Proyectil del lanzador en la mano durante la recarga (E13): granada o plasma, colocado en espacio de camara. */
+  private ensureUbglAmmoProp(kind: "grenade" | "plasma") {
+    if (this.ubglAmmoProp) return this.ubglAmmoProp;
+    const root = new THREE.Group();
+    if (kind === "plasma") {
+      root.add(new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), new THREE.MeshBasicMaterial({ color: 0x36e0ff, toneMapped: false })));
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 10), new THREE.MeshBasicMaterial({ color: 0x36e0ff, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }));
+      root.add(halo);
+    } else {
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc8b070, metalness: 0.35, roughness: 0.55 }));
+      body.scale.set(1, 1.18, 1); root.add(body);
+      const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.015, 0.016, 10), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.7, roughness: 0.35 }));
+      nose.position.y = 0.033; root.add(nose);
+    }
+    root.visible = false; root.renderOrder = 12; this.camera.add(root); this.ubglAmmoProp = root; return root;
+  }
+
   /** Disparo del lanzador: granada en parábola, 8 perdigones o bola de plasma que rebota. */
   private fireUbgl() {
     const s = this.spec, it = this.item; if (!s || !it) return;
@@ -1485,7 +1534,8 @@ export class Gun {
       if (s) {
         const r = tickUbglReload(s, this.ubglReload, dt);
         this.ubglReload = r.state;
-        this.poseUbgl(r.state ? tri(r.progress, 0, 1) : 0);
+        // (E13: la recámara/tubo se abre y cierra según la fase de la curva, en sincronía con la mano)
+        this.poseUbgl(r.state ? ubglReloadAnim(r.progress).open : 0);
       } else { this.ubglReload = null; this.poseUbgl(0); }
     } else this.poseUbgl(0);
     // Regeneración lenta de la reserva del lanzador mientras el arma esté en la mano
@@ -2878,13 +2928,35 @@ export class Gun {
       // funda…) la mano se deslizaba sola por el aire y parecía que algo raro pasaba con ella. Se queda en su anclaje.
       if (this.moving.pump) left = sup.clone().add(pumpOff);
     }
-    // 93: recarga del lanzador bajo el cañón: la mano de apoyo baja al lanzador y vuelve (pose simple, sin recorridos)
-    if (this.ubglReload) {
+    // 93 (E13): recarga del lanzador bajo el cañón: recorrido real de la mano (traba → abrir → cartuchera con el
+    // proyectil → insertar → cerrar → volver al apoyo); la curva de fases vive en ubgl.ts (ubglReloadAnim).
+    const ua = this.ubglAnchorSet(m);
+    const udef = ubglOf(this.spec)?.def;
+    if (this.ubglAmmoProp) this.ubglAmmoProp.visible = false;
+    if (this.ubglReload && ua) {
       const f = 1 - this.ubglReload.remaining / this.ubglReload.duration;
+      const A = ubglReloadAnim(f);
+      const away = m.group.worldToLocal(this.camera.localToWorld(new THREE.Vector3(-0.16, -0.5, -0.22)));
       const rest = fin(h.support) ? h.support.clone() : h.grip.clone();
-      const at = rest.clone().add(new THREE.Vector3(0.02, -0.075, 0));
-      left = sup.clone().lerp(at, tri(f, 0, 1));
-      pathCurl = null; pathOrient = null; pathTarget = null;
+      const at = A.phase === "latch" ? rest.clone().lerp(ua.latch, ease(THREE.MathUtils.clamp((f - 0.02) / 0.16, 0, 1)))
+        : A.phase === "open" ? ua.latch.clone().add(new THREE.Vector3(0, -0.012 * A.open, 0.006 * A.open))
+          : A.phase === "fetch" ? ua.latch.clone().lerp(away, A.fetch)
+            : A.phase === "insert" ? ua.latch.clone().lerp(ua.mouth, A.insert)
+              : A.phase === "close" ? ua.mouth.clone().lerp(ua.latch, THREE.MathUtils.clamp((f - 0.74) / 0.1, 0, 1))
+                : ua.latch.clone().lerp(rest, A.ret);
+      left = at;
+      // Dedos: agarre en la traba, puño cerrado con el proyectil, empuje al insertar
+      pathCurl = A.carry > 0.02 ? C(1.32, 1.0) : A.phase === "insert" ? C(0.38, 0.5) : C(1.15, 0.7);
+      pathOrient = null; pathTarget = null;
+      if (A.carry > 0.02 && A.insert < 0.9 && udef && udef.kind !== "shotgun") {
+        const prop = this.ensureUbglAmmoProp(udef.kind);
+        prop.visible = true;
+        prop.position.copy(toCam(at)).add(new THREE.Vector3(0.008, 0.012, 0.01));
+      }
+    } else if (this.ubglOn && ua) {
+      // Lanzador activo: la mano de apoyo se pasa a SU tubo (agarre delantero), no al guardamanos del arma
+      left = ua.hold;
+      pathCurl = C(1.25, 0.7); pathOrient = null; pathTarget = null;
     }
     // Cerrojo: lo acciona la mano derecha (va a la manilla, a la derecha del cajón, tira atrás y vuelve); la izquierda sujeta
     // (cuatro tiempos: a la manilla, arriba, atrás, adelante, abajo y de vuelta a la empuñadura)
@@ -2981,7 +3053,7 @@ export class Gun {
     //  con su orientación y su holgura medida; antes se rehacía como mano suelta y los dedos quedaban por encima del arma.
     const kl = this.keyed?.track.left ? sampleLeft(this.keyed.track.left, this.keyed.t) : null;
     const keyedRest = !!kl && [kl.a, kl.b].every((L) => L.at === "rest" && !L.off && !L.offW && !L.dir && !L.hand);
-    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest) && !pathOrient && this.drawIn <= 0 && (this.inspectIn === null || keyedRest);
+    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest) && !pathOrient && this.drawIn <= 0 && (this.inspectIn === null || keyedRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
     const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
