@@ -159,7 +159,9 @@ export class Ragdoll {
       const omega = new THREE.Vector3(0, 1, 0).cross(dir).multiplyScalar(w);
       for (const s of this.segs.values()) {
         const p = v(s.body.translation()), vel = omega.clone().cross(p.sub(pivot));
-        this.ph.applyImpulse(s.body, plain(vel.multiplyScalar(0.45 * s.body.mass())));
+        // (el tope de velocidad heredada, KICK_MAX, también vale para el vuelco: sin él una escala 2,4 salía disparada)
+        const spd = vel.length(), k = spd > KICK_MAX ? KICK_MAX / spd : 1;
+        this.ph.applyImpulse(s.body, plain(vel.multiplyScalar(s.body.mass() * k)));
         s.body.setAngvel(plain(omega), true);
       }
     } else if (t && v0.length() > 1e-3) {

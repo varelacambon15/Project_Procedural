@@ -40,6 +40,42 @@ function makeHumanoid(y = 0, fusedLegs = false, scale = 1): HumanoidParts {
   };
 }
 
+/** Humanoide pesado con las cajas reales del GLB «large» (escala 1,4 incluida): torso ancho/profundo y antebrazo derecho enorme. */
+function makeHeavy(): HumanoidParts {
+  const body = new THREE.Group();
+  const box = (parent: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.set(x, y, z); parent.add(m); return m;
+  };
+  box(body, 1.10, 1.004, 0.838, 0, 1.70, -0.07);
+  const headG = new THREE.Group(); headG.position.set(0, 2.11, 0); body.add(headG);
+  box(headG, 0.414, 0.513, 0.448, 0, 0.23, -0.11);
+  const arm = (s: number, w: number, h: number, d: number, lx: number, ly: number, lz: number) => {
+    const sh = new THREE.Group(); sh.position.set(0.37 * s, 2.01, 0); body.add(sh);
+    box(sh, 0.359, 0.574, 0.323, 0.06 * s, -0.16, -0.10);
+    const el = new THREE.Group(); el.position.set(0.05 * s, -0.43, 0.06); sh.add(el);
+    box(el, w, h, d, lx, ly, lz);
+    return [sh, el] as [THREE.Object3D, THREE.Object3D];
+  };
+  const leg = (s: number): [THREE.Object3D, THREE.Object3D] => {
+    const hip = new THREE.Group(); hip.position.set(0.15 * s, 1.27, 0); body.add(hip);
+    box(hip, 0.368, 0.621, 0.350, 0.01 * s, -0.19, -0.09);
+    const knee = new THREE.Group(); knee.position.set(0.02 * s, -0.50, 0.05); hip.add(knee);
+    box(knee, 0.274, 0.782, 0.504, 0.01 * s, -0.38, -0.13);
+    return [hip, knee];
+  };
+  body.updateMatrixWorld(true);
+  // (antebrazo derecho: caja de 1,41 m de fondo por el arma; izquierdo: 0,526 m)
+  return {
+    body, head: [headG],
+    arms: [
+      arm(-1, 0.282, 0.616, 0.526, -0.04, -0.25, -0.39),
+      arm(1, 0.276, 0.776, 1.411, 0.04, -0.34, -0.69),
+    ],
+    legs: [leg(-1), leg(1)],
+    isSevered: () => false,
+  };
+}
+
 const speed = (b: { linvel(): { x: number; y: number; z: number } }) => { const l = b.linvel(); return Math.hypot(l.x, l.y, l.z); };
 const run = (ph: Physics, r: Ragdoll, n: number) => {
   for (let i = 0; i < n; i++) { ph.update(STEP, () => { r.guard(); r.limitCones(); r.settle(); }); r.sync(STEP); }
@@ -105,6 +141,27 @@ describe("ragdoll: suelo, impulsos y reposo (encargo 70)", () => {
       for (const b of r.bottoms()) expect(b.y, `escala ${scale} v ${v}: ${b.id} bajo el suelo`).toBeGreaterThan(-0.05);
       expect(restT, `escala ${scale} v ${v}: reposa`).toBeLessThanOrEqual(2.5);
     }
+  });
+
+  it("enemigo grande del GLB: el torso ancho/profundo también vuelca de espaldas (no se queda sentado)", async () => {
+    const ph = new Physics(await Physics.load()); ph.addGround(0);
+    type Body = { rotation(): { x: number; y: number; z: number; w: number }; translation(): { x: number; y: number; z: number } };
+    const seg = (r: Ragdoll, id: SegId) => (r as unknown as { segs: Map<SegId, { body: Body }> }).segs.get(id)!.body;
+    const r = new Ragdoll(ph, new THREE.Scene(), makeHeavy(), new THREE.Vector3(0, 0.12, -2.08), null, () => 0);
+    let restT = Infinity;
+    for (let i = 0; i < 180; i++) {
+      ph.update(STEP, () => { r.guard(); r.limitCones(); r.settle(); }); r.sync(STEP);
+      if (restT === Infinity && Math.max(...r.bodies.map(speed)) < 0.15 && r.age > 0.6) restT = r.age;
+    }
+    const t = seg(r, "torso"), h = seg(r, "head"), f = seg(r, "shinL");
+    const q = t.rotation(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+    const tt = t.translation(), ht = h.translation(), ft = f.translation();
+    expect(up.z, "tumbado boca arriba hacia -Z").toBeLessThan(-0.7);
+    expect(Math.abs(up.y), "sin quedar sentado").toBeLessThan(0.45);
+    expect(ht.z, "cabeza por delante del torso").toBeLessThan(tt.z - 0.4);
+    expect(tt.z, "el torso avanza con la caída").toBeLessThan(-0.9);
+    expect(ft.z, "los pies quedan atrás").toBeGreaterThan(tt.z + 0.3);
+    expect(restT, "reposa").toBeLessThanOrEqual(2.5);
   });
 
   it("se queda quieto (y dormido) en ≤ 2,5 s", async () => {
