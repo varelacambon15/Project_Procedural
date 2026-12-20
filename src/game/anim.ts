@@ -66,6 +66,11 @@ export function recoilShake(type: string, dano = 0, cal = 1): number {
   return h.shake * dmgKick(dano, h.ref) * clamp(cal, 0.5, 1.8);
 }
 
+/** Retroceso visual al apuntar (por unidad de muelle): subida del arma entera (m) y cabeceo residual (rad). El cabeceo
+ *  es mínimo para que la línea de mira no se separe del eje de la vista (< 0,5° en el pico más alto del muelle). */
+export const ADS_KICK_LIFT = 0.007;
+export const ADS_KICK_PITCH = 0.005;
+
 export function phaseAt(phases: [string, number][], p: number): Phase {
   let acc = 0;
   for (let i = 0; i < phases.length; i++) { const [id, d] = phases[i]; if (p <= acc + d) return { id, t: clamp((p - acc) / d, 0, 1), index: i }; acc += d; }
@@ -264,8 +269,15 @@ export class ViewAnimator {
     this.wasGrounded = i.grounded; this.landT = Math.max(0, this.landT - dt);
     pos[1] += clamp(-i.vy * 0.004, -0.02, 0.02) - (this.landT > 0 ? tri(1 - this.landT / 0.25, 0, 1) * 0.025 : 0);
     // Retroceso visual (curva del muelle): atrás, arriba, cabeceo y giro
+    // (notas 19/12, «como en Call of Duty»: al apuntar, el cabeceo giraba el arma sobre su origen y la línea alza-punto
+    //  se separaba del eje de la vista —el punto de mira subía y el disparo no—. En ADS el arma ENTERA sube y retrocede
+    //  sin apenas cabecear —su mira sigue alineada— y el retroceso real lo pone la cámara (`adsCamKick`, gunfeel.ts).
+    //  En cadera, exactamente como antes.)
     const kick = this.kx;
-    pos[2] += kick * p.kick.back * (1 - ads * 0.4); pos[1] += kick * p.kick.up; rot[0] += kick * p.kick.pitch; rot[2] += this.roll;
+    pos[2] += kick * p.kick.back * (1 - ads * 0.4);
+    pos[1] += kick * lerp(p.kick.up, ADS_KICK_LIFT, e);
+    rot[0] += kick * lerp(p.kick.pitch, ADS_KICK_PITCH, e);
+    rot[2] += this.roll * (1 - 0.6 * e);
 
     // Piezas móviles
     const parts: Record<MovingPart, number> = { slide: 0, pump: 0, charging: 0 };
