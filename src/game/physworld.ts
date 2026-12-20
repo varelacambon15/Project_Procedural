@@ -9,6 +9,13 @@ import type { Dummy } from "./dummies";
 
 export const physicsEnabled = (s: { physics?: boolean }) => s.physics ?? true;
 
+/**
+ * Tiempo que avanza la física de los cuerpos (E09): en la parada del tiempo (`timeScale` 0) los ragdolls se quedan
+ * donde estaban, con la pose de su muerte, y caen al reanudarse el tiempo. Antes la física seguía con el tiempo real
+ * mientras los vivos se congelaban: un muerto durante la parada se desplomaba delante del jugador.
+ */
+export const bodyDt = (dt: number, timeScale: number) => dt * Math.max(0, timeScale);
+
 /** Tiempo por fotograma para crear ragdolls (ms; al menos uno siempre). */
 const CREATE_MS = 4;
 

@@ -31,6 +31,8 @@ export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hou
 interface Kind {
   key: string; health: number; level: number; scale?: number; boss?: boolean;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
+  /** Fijo al suelo (torreta): no retrocede ni se deja arrastrar; se queda donde se despliega. */
+  fixed?: boolean;
   /** Colores propios (médico, comandante, fallo). */ paint?: { suit: number; dark: number; vest: number };
   /** Fallo de código: se teletransporta a saltos y es intocable mientras salta. */ glitch?: boolean;
   /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper"; shield?: boolean;
@@ -40,6 +42,17 @@ interface Kind {
 }
 /** Vida de los enemigos normales (14/12, el usuario los notaba esponjas de balas). Los jefes no cambian. */
 export const ENEMY_HEALTH_SCALE = 0.8;
+/**
+ * Feedback de impacto en los enemigos (E09, el usuario: «necesito algo más de feedback visual… algún retroceso,
+ * algo sutil»). La inclinación del torso (rad/s que recibe el muelle por impacto, según la zona) y el retroceso (m/s)
+ * suben un 30 % y un 50 % respecto a lo de antes (2,4 / 1,8 / 1,2 y 0,8): un tirón que se nota, sin que el cuerpo
+ * salga volando. Los fijos (torreta) no retroceden.
+ */
+export const IMPACT = { flinch: { head: 3.1, body: 2.3, limb: 1.5 }, knockRef: 60, knock: 1.2, knockBig: 2.4 } as const;
+/** Retroceso de un impacto (m/s; se frena con `exp(-9 t)`, así que recorre v/9 metros: 7 cm un tiro de 30, 13 cm uno de 60). */
+export function impactKnock(dmg: number, big: boolean, mass: number, fixed = false): number {
+  return fixed ? 0 : Math.min(1, dmg / IMPACT.knockRef) * (big ? IMPACT.knockBig : IMPACT.knock) / mass;
+}
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85, melee: "pistol" },
@@ -55,7 +68,7 @@ export const KINDS: Record<string, Kind> = {
   drone: { key: "drone", health: 260, level: 11, shape: "drone", fly: 3.2, cy: 0, top: 0.7 },
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
   roller: { key: "roller", health: 120, level: 9, shape: "roller", cy: 0.4, top: 1.0 },
-  turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9 },
+  turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
   // Robots nuevos con modelo de Blender (tarea 2, PLAN_ENEMIGOS.md): sabueso en jauría, dron que repara y centinela con escudo
   hound: { key: "hound", health: 340, level: 12, shape: "hound", cy: 0.75, top: 1.05 },
   repairer: { key: "repairer", health: 240, level: 12, shape: "repairer", fly: 2.4, cy: 0, top: 0.55 },
@@ -256,6 +269,8 @@ export class Dummy {
   /** ¿Lleva blindaje? (los impactos suenan y saltan chispas metálicas) */
   get armored() { return /^(sturdy|elite|large|boss|warden)$/.test(this.kind.key) || !!this.kind.shape || !!this.look?.extras.includes("vest"); }
   get helmeted() { return /^(boss|warden)$/.test(this.kind.key) || !!this.look?.extras.includes("helmet"); }
+  /** Sonido de un golpe cuerpo a cuerpo en este enemigo: tañido en blindaje, escudo y casco; golpe en carne en el resto. */
+  impactSound(zone: Zone): "head" | "body" | "metal" { return zone === "shield" ? "metal" : zone === "head" ? (this.helmeted ? "metal" : "head") : zone === "body" && this.armored ? "metal" : "body"; }
 
   /**
    * Reacción a un impacto: el cuerpo se dobla hacia donde le das (cabeza atrás, torso encogido, pierna que flexiona),
@@ -265,7 +280,7 @@ export class Dummy {
     const sc = this.kind.scale ?? 1, mass = this.kind.boss ? 4 : sc * sc, s = Math.min(1, Math.max(0.15, dmg / 140)) / mass;
     // Dirección del disparo en el espacio del muñeco: inclina hacia atrás (x) y de lado (z)
     const local = dir.clone().applyQuaternion(this.group.quaternion.clone().invert());
-    const k = (zone === "head" ? 2.4 : zone === "limb" ? 1.2 : 1.8) * s;
+    const k = (zone === "head" ? IMPACT.flinch.head : zone === "limb" ? IMPACT.flinch.limb : IMPACT.flinch.body) * s;
     this.flinchV.x += -local.z * k * 5; this.flinchV.y += local.x * k * 4;
     if (zone === "head") this.headKickV += 3.2 * s;
     // El cuerpo cuenta qué le ha pasado (Halo / Doom 2016: retroceso, giro y recuperación; sin destellos):
@@ -281,10 +296,10 @@ export class Dummy {
       this.bossPause = Math.max(this.bossPause, 0.09 + 0.13 * f);
       if (this.chase) this.chase.cd = Math.max(this.chase.cd, this.bossPause);
     }
-    if (this.alive && !this.kind.boss) {
+    if (this.alive && !this.kind.boss && !this.kind.fixed) {
       const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
       if (big) { this.staggerT = Math.max(this.staggerT, 0.32 / Math.sqrt(mass)); if (this.windT > 0) { this.windT = 0; } if (this.chase) this.chase.cd = Math.max(this.chase.cd, 0.45); }
-      const kv = Math.min(1, dmg / 60) * (big ? 2.4 : 0.8) / mass; this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
+      const kv = impactKnock(dmg, big, mass); this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
     }
     if (zone === "limb" && point.y - this.group.position.y < 1.25 * sc) { this.limpT = 0.45; this.limpSide = this.group.worldToLocal(point.clone()).x < 0 ? -1 : 1; }
     this.hitGlow = crit ? 0.5 : 0.25; this.glowColor.set(crit ? 0xfff0a0 : 0xffffff);
@@ -658,10 +673,10 @@ export class Dummy {
   /** Lo levanta en el aire `sec` segundos a `h` m (luego cae de golpe). */
   lift(sec: number, h: number) { this.liftT = Math.max(this.liftT, sec); this.liftH = h * (0.85 + Math.random() * 0.3); }
   /** Arrastra al enemigo por el suelo hacia un punto (vórtice), sin pasarse. */
-  drag(to: THREE.Vector3, dist: number) { const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
+  drag(to: THREE.Vector3, dist: number) { if (this.kind.fixed) return; const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
   push(dir: THREE.Vector3, amount: number) {
     // Si el mismo golpe lo acaba de matar, sale volando: lo recoge el ragdoll (m/s; los grandes pesan más)
-    if (!this.alive) {
+    if (!this.alive || this.kind.fixed) {
       if (this.deadT === 0) { const v = Math.min(9, amount * 4.5) / Math.max(1, this.kind.scale ?? 1) * (this.kind.boss ? 0.5 : 1); this.launch = dir.clone().multiplyScalar(v).setY(v * 0.6); }
       return;
     }
@@ -1348,15 +1363,41 @@ export class Dummy {
       const band2 = new THREE.Mesh(band.geometry, eyeMat); band2.rotation.y = Math.PI / 2; this.add(band2, ball, "head");
       this.blink = eyeMat;
     } else {
-      // Torreta: trípode, cabeza giratoria con dos cañones y un núcleo trasero brillante (punto débil, triple daño)
-      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2, leg = box(0.08, 0.08, 0.9, robotDark); leg.position.set(Math.sin(a) * 0.32, 0.3, Math.cos(a) * 0.32); leg.rotation.y = a; leg.rotation.x = 0.65; this.add(leg, B, "limb"); }
+      // Torreta (E09): placa de base con tres patas y zapatas, columna con anillo giratorio, cabeza blindada con dos
+      // cañones (tubo, freno de boca y tambor de munición a cada lado) y el núcleo trasero brillante (punto débil,
+      // triple daño). Materiales de siempre de los robots; piezas que sobresalen, zonas de impacto de siempre.
+      this.add(at(cyl(0.34, 0.4, 0.08, robotDark, 8), 0, 0.04, 0), B, "body");
+      // Patas: cada una cuelga de un pivote en la columna y baja recta hasta su zapata (antes el tercer pie quedaba
+      // torcido, porque la inclinación se aplicaba en el eje del mundo y no en el de la pata)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2, leg = at(new THREE.Group(), 0, 0.5, 0); leg.rotation.y = a; B.add(leg);
+        const run = 0.5, drop = 0.47, len = Math.hypot(run, drop);
+        this.add(at(box(0.08, 0.08, len, robotMetal), 0, -drop / 2, run / 2), leg, "limb").rotation.x = Math.atan2(drop, run);
+        this.add(at(box(0.2, 0.06, 0.2, robotDark), 0, -0.47, run), leg, "limb");
+      }
+      this.add(at(cyl(0.17, 0.2, 0.14, robotDark, 12), 0, 0.5, 0), B, "body");
       this.add(at(cyl(0.12, 0.16, 0.6, robotMetal), 0, 0.75, 0), B, "body");
+      this.add(at(cyl(0.19, 0.19, 0.06, robotDark, 16), 0, 1.02, 0), B, "body");
       const head = at(new THREE.Group(), 0, 1.15, 0); B.add(head); this.turretHead = head;
       this.add(box(0.55, 0.36, 0.6, robotPlate), head, "body");
-      for (const x of [-0.12, 0.12]) this.add(at(cyl(0.04, 0.045, 0.6, robotDark).rotateX(Math.PI / 2), x, 0, 0.55), head, "body");
+      this.add(at(box(0.6, 0.05, 0.5, robotDark), 0, 0.2, -0.03), head, "body");
+      for (const s of [-1, 1]) {
+        this.add(at(box(0.04, 0.26, 0.34, robotMetal), s * 0.3, 0, 0.1), head, "body"); // (mejillas)
+        this.add(at(cyl(0.11, 0.11, 0.14, robotDark, 12).rotateZ(Math.PI / 2), s * 0.36, -0.03, -0.06), head, "body"); // (tambor)
+      }
+      for (const x of [-0.12, 0.12]) {
+        // (cañón: el pivote queda en z = 0,55, que es lo que retrocede al disparar `animRobot`)
+        const gun = at(new THREE.Group(), x, 0, 0.55); head.add(gun);
+        this.add(cyl(0.04, 0.045, 0.6, robotDark).rotateX(Math.PI / 2), gun, "body");
+        this.add(at(cyl(0.062, 0.062, 0.07, robotMetal, 12).rotateX(Math.PI / 2), 0, 0, 0.3), gun, "body"); // (freno de boca)
+        this.add(at(box(0.075, 0.075, 0.3, robotMetal), 0, 0, -0.1), gun, "body"); // (camisa del cañón)
+      }
       this.add(at(box(0.36, 0.06, 0.04, eyeMat), 0, 0.1, 0.31), head, null);
+      this.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 16), robotMetal), 0, 0, -0.3), head, "body"); // (aro del núcleo)
       const coreMat = new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x3fd0d8, emissiveIntensity: 1.8 });
       this.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), coreMat), 0, 0, -0.32), head, "head");
+      this.add(at(cyl(0.008, 0.008, 0.34, robotMetal, 6), -0.22, 0.38, -0.22), head, null); // (antena)
+      this.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 4), eyeMat), -0.22, 0.56, -0.22), head, null);
     }
   }
   /** Postura extra de este fotograma (inclinación, agachado, alabeo) que suma cada estilo de animación. */
@@ -1612,7 +1653,10 @@ export class Dummy {
     else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
     else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
     this.staggerT = Math.max(0, this.staggerT - dt);
-    if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
+    // (E09, torreta: clavada a su base; sin esto el retroceso de cada disparo la empujaba fuera de la sala, y al salir
+    //  del borde de su cobertura caía o se metía en las paredes. Lo que la mueva otro efecto vuelve aquí mismo)
+    if (this.kind.fixed) { this.knock.set(0, 0, 0); if (this.alive) this.group.position.set(this.home.x, this.group.position.y, this.home.z); }
+    else if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
     const px0 = this.group.position.x, pz0 = this.group.position.z;
     const held = this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
