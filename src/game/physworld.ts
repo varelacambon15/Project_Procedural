@@ -158,7 +158,7 @@ export class PhysicsLayer {
       // (el empuje de la muerte es una velocidad, ~1–3 m/s: el ragdoll la reparte en impulso según cada masa)
       const kick = parts.push.clone().setLength(Math.max(1.2, parts.push.length()));
       kick.y += 0.12;
-      try { this.rags.set(d, new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY), d.launch)); }
+      try { const r = new Ragdoll(ph, this.scene, parts, kick, d.center, (x, z, maxY) => this.groundAt(x, z, maxY), d.launch); this.rags.set(d, r); d.physRagdoll = r; }
   catch (e) { // (el ragdoll ya se deshizo solo: este enemigo usa la caída de siempre y no se reintenta)
   d.ragdolled = false; this.skipped.add(d); console.warn("[ragdoll] no se pudo crear; caída clásica", e);
   }
@@ -170,7 +170,7 @@ export class PhysicsLayer {
     for (const [d, r] of this.rags) {
       r.sync(dt);
       // Fin: el muñeco se ha fundido (5 s), ha desaparecido o reaparece (blancos de práctica)
-      if (r.age > 5.2 || d.gone || d.alive) { r.dispose(); this.rags.delete(d); if (!d.alive) d.ragdolled = d.gone; }
+      if (r.age > 5.2 || d.gone || d.alive) { if (d.physRagdoll === r) d.physRagdoll = null; r.dispose(); this.rags.delete(d); if (!d.alive) d.ragdolled = d.gone; }
     }
     for (const p of this.props) { const t = p.body.translation(), q = p.body.rotation(); p.mesh.position.set(t.x, t.y, t.z); p.mesh.quaternion.set(q.x, q.y, q.z, q.w); }
     if (n) { this.stats.stepMs = ph.lastStepMs; this.stats.bodies = ph.world.bodies.len(); this.stats.ragdolls = this.rags.size; }

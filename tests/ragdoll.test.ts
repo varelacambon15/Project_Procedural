@@ -134,3 +134,51 @@ describe("ragdoll: si una articulación falla, se deshace y el enemigo no desapa
     for (const [o, p] of before) { expect(o.parent).toBe(p); expect(o.visible).toBe(true); }
   });
 });
+describe("ragdoll: trozos y desprendimiento para cortar cadáveres (E21)", () => {
+  it("chunkOf copia solo lo visible con materiales propios sin planos de recorte; detach quita cuerpos y dispose no resucita", async () => {
+    const ph = new Physics(await Physics.load()); ph.addGround(0);
+    const scene = new THREE.Scene(), holder = new THREE.Group(), parts = makeHumanoid(); holder.add(parts.body); scene.add(holder);
+    const r = new Ragdoll(ph, scene, parts, new THREE.Vector3(1, 0, 0), null, () => 0);
+    run(ph, r, 3);
+    expect(r.ids().length).toBe(10);
+    const [shoulder, elbow] = parts.arms[0];
+    const armMesh = shoulder.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh;
+    const foreMesh = elbow.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh;
+    (armMesh.material as THREE.MeshStandardMaterial).clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
+    // (trozo de brazo+antebrazo: dos mallas, materiales clonados sin el recorte del cadáver)
+    const ch = r.chunkOf(["armL", "foreL"]);
+    expect(ch.children.length).toBe(2);
+    for (const c of ch.children) {
+      const mats = ([] as THREE.Material[]).concat((c as THREE.Mesh).material);
+      expect(mats.some((m) => m === armMesh.material)).toBe(false);
+      for (const m of mats) expect(m.clippingPlanes).toBeNull();
+    }
+    // (una malla hija oculta no cuenta como malla propia visible; la del segmento sí)
+    foreMesh.visible = false;
+    expect(r.hasVisibleOwn("foreL")).toBe(false);
+    expect(r.hasVisibleOwn("armL")).toBe(true);
+    expect(r.segAt(elbow)).toBe("foreL");
+    foreMesh.visible = true;
+    expect(r.segAt(armMesh)).toBe("armL");
+    // (rama: brazo y antebrazo son la misma extremidad; cabeza y muslo son ramas propias)
+    expect(r.limbRoot("foreL")).toBe("armL");
+    expect(r.limbRoot("shinR")).toBe("thighR");
+    expect(r.limbRoot("head")).toBe("head");
+    // (desprender brazo con antebrazo: fuera cuerpos, pivotes y articulaciones; nodos devueltos a su padre original)
+    const bodies0 = ph.world.bodies.len(), kids0 = scene.children.length;
+    const roots = r.detach("armL", true);
+    expect(r.ids()).not.toContain("armL"); expect(r.ids()).not.toContain("foreL");
+    expect(ph.world.bodies.len()).toBe(bodies0 - 2);
+    expect(scene.children.length).toBe(kids0 - 2);
+    expect(roots).toEqual(expect.arrayContaining([shoulder, elbow]));
+    expect(shoulder.parent).toBe(parts.body); expect(elbow.parent).toBe(shoulder);
+    for (const o of roots) expect(o.visible).toBe(false);
+    expect(r.segAt(armMesh)).toBeNull();
+    expect(r.ids().length).toBe(8);
+    // (dispose del resto no toca lo ya desprendido ni lo vuelve visible)
+    r.dispose();
+    for (const o of roots) expect(o.visible).toBe(false);
+    expect(ph.world.bodies.len()).toBe(1); // (solo el suelo; los 8 cuerpos restantes se retiran)
+    expect(scene.children.length).toBe(1); // (solo el holder)
+  });
+});

@@ -516,6 +516,10 @@ async function boot() {
         else if (kind === "limbSever") { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
         else if (kind === "blowApart") { d.blowApart(point, dmg >= d.maxHp ? 3 : 2, 1.4); punchKill(d, 1.2, false, false); goreBlast(d.mech); }
         // "char" y "stiff" los lanza ya die() al morir; "fall" (disparo normal y cuerpo a cuerpo) no despideza: solo cae.
+      } else if (!d.alive && d.ragdolled && element === "cortante" && settings.impactFx) {
+        // (cadáver ya en ragdoll: el filo lo desmiembra en su pose física actual)
+        if (zone === "head") { d.deathCut("head", point, 1.1); punchKill(d, 1.1, false, false); slashCutSfx(); }
+        else { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
       }
       const now = performance.now() / 1000;
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
@@ -762,7 +766,7 @@ async function boot() {
   }
   const pickups = new Pickups(scene, asm, world.colliders);
   const gadgets = new GadgetFx(scene, {
-    enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive)],
+    enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive || d.ragdolled)],
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
     colliders: world.colliders, shootables: world.shootables,
     view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }),

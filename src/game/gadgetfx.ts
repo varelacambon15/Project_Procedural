@@ -164,11 +164,11 @@ export class GadgetFx {
       case "knife": case "harpoon": {
         // Instantáneo: lo que hay en la mira (enemigo más cercano a la línea de tiro, hasta su alcance)
         const { eye, dir } = this.hooks.view(); let best: Dummy | null = null, bd = 1e9;
-        for (const d of this.hooks.enemies()) { if (!d.alive) continue; const to = d.center.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
-        const end = best ? best.center.clone() : eye.clone().addScaledVector(dir, 12);
+        for (const d of this.hooks.enemies()) { if (!d.alive && !(g.kind === "knife" && d.ragdolled)) continue; const to = d.aimCenter.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
+        const end = best ? best.aimCenter.clone() : eye.clone().addScaledVector(dir, 12);
         this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
         if (!best) return true;
-        if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
+        if (g.kind === "knife") { this.hooks.onHit(best, best.aimCenter, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
         this.hooks.onHit(best, best.center, g.power, "electrico");
         for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.beam(best.center, d.center, c); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
         best.slow(g.duration, 0.1); return true;
