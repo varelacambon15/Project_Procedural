@@ -1,7 +1,7 @@
 import { KIT_ALIAS } from "./accessories";
 // Textos visibles de las armas, traducidos según el idioma elegido.
 import { getLang, t } from "../i18n";
-import { effectDef } from "./effects";
+import { PERDIGONADA_ID, effectDef } from "./effects";
 import { PELLETS } from "./generator";
 import type { Effect, Paint, WeaponSpec } from "./types";
 import { isKit, kitLabel } from "./kit";
@@ -82,8 +82,11 @@ export function partLabel(byId: Map<string, { label: string }>, id: string) {
   return (byId.get(id)?.label ?? id).replace("Accessories/", "");
 }
 
-/** Daño por disparo con perdigones (×8) o doble cañón (×2). */
+/** Daño por disparo con perdigones (escopeta ×8, doble cañón ×2, perdigonada ×6 repartido). */
 export function damageText(s: WeaponSpec) {
+  // Perdigonada: cada perdigón lleva su parte del daño total (×1,1 repartido entre 6)
+  const perd = s.effects.some((e) => e.id === PERDIGONADA_ID) ? effectDef(PERDIGONADA_ID)?.params : undefined;
+  if (perd?.pellets && perd.total) return `${Math.round(s.stats.dano * perd.total / perd.pellets)}<small> ×${perd.pellets}</small>`;
   const pellets = (PELLETS[s.type] ?? 1) * (s.effects.some((e) => e.id === "doble") ? 2 : 1);
   return `${Math.round(s.stats.dano)}${pellets > 1 ? `<small> ×${pellets}</small>` : ""}`;
 }

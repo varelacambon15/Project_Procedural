@@ -147,7 +147,10 @@ export const TYPE_INFO: Record<BaseType, TypeInfo> = {
     { id: "auto", mode: "auto", w: 3 },
     { id: "burst", mode: "burst", w: 2, dano: 1.1, cadencia: 1.2, precision: 6 },
   ] },
-  shotgun: { letter: "E", base: { dano: 15, cadencia: 75, precision: 34, alcance: 14, manejo: 58, cargador: 6 }, calibers: ["12", "16", "20", "410"], archetypes: [
+  // E05 (nota del usuario: «mejora en alcance» y «un poco más de daño»): +25 % de alcance y +15 % de daño por perdigón.
+  // Todo lo demás de la escopeta es relativo a esta base (poder, presupuesto de rareza, barras de la ficha), así que
+  // sube el arma entera y no suelta casos; la curva de caída por distancia sigue siendo la de gun.ts.
+  shotgun: { letter: "E", base: { dano: 17.25, cadencia: 75, precision: 34, alcance: 17.5, manejo: 58, cargador: 6 }, calibers: ["12", "16", "20", "410"], archetypes: [
     { id: "pump", mode: "pump", w: 4, dano: 1.15 },
     { id: "semi", mode: "semi", w: 3, dano: 0.85, cadencia: 2.2 },
     { id: "auto", mode: "auto", w: 1, dano: 0.7, cadencia: 3.6, cargador: 1.4 },
@@ -651,7 +654,7 @@ export class WeaponGenerator {
     const take = (def: EffectDef) => effects.push({ id: def.id, tier: def.tier, family: def.family, element: def.element, icon: def.icon, color: def.color, value: def.range ? def.range[0] + Math.floor(r() * (def.range[1] - def.range[0] + 1)) : undefined });
     for (const tier of rarity.tiers) {
       // Reglas de combinación: familias distintas, un solo efecto de racha, uno de multiplicar daño y un elemento
-      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type));
+      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type, rarity.id));
       if (pool.length) take(pick(r, pool));
     }
 
@@ -1873,12 +1876,22 @@ export function computeStats(spec: WeaponSpec): Stats {
   for (const k of Object.keys(s) as StatKey[]) s[k] *= 0.97 + v() * 0.06;
   s.precision = Math.min(95, Math.max(5, s.precision));
   s.manejo = Math.min(95, Math.max(5, s.manejo));
+  // Revólver de tambor reducido: más daño por disparo (E05); antes del presupuesto de rareza: lo decide el diseño del arma
+  if (smallCylinder(spec.type, s)) s.dano *= SMALL_CYLINDER.dmg;
   // Rareza: el presupuesto se reparte entre las estadísticas elegidas para que el poder suba exactamente `budget`
   applyBudget(s, spec);
   s.precision = Math.min(100, s.precision); s.manejo = Math.min(100, s.manejo);
   s.cargador = Math.max(1, Math.round(s.cargador));
   return s;
 }
+
+/**
+ * Revólver de tambor reducido (E05, nota del usuario: «el revólver pesado de cargador reducido debería hacer mucho más
+ * daño»): 5 balas o menos y cadencia baja (mágnum y super, de 5 y 4 balas). Gana daño por disparo a cambio de balas y
+ * cadencia; no llega al golpe de un francotirador (lo comprueba tests/balance-e05.test.ts).
+ */
+export const SMALL_CYLINDER = { mag: 5, rpm: 120, dmg: 1.3 } as const;
+export const smallCylinder = (type: string, s: Stats) => type === "revolver" && Math.round(s.cargador) <= SMALL_CYLINDER.mag && s.cadencia <= SMALL_CYLINDER.rpm;
 
 /** Aplica el presupuesto de la rareza: sube las estadísticas elegidas hasta que el poder crece un `budget`. */
 function applyBudget(s: Stats, spec: WeaponSpec) {
