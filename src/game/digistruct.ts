@@ -38,12 +38,16 @@ export function digiPlan(reloadSeconds: number): DigiPlan {
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
-/** Fase en el segundo `t` del plan. La mano baja en `DIGI.gone` tras soltar el arma y sube durante el primer 55 % de la construcción. */
+/** Fase en el segundo `t` del plan. En `gone` la mano baja, espera y vuelve vacía a su sitio, de modo que la construcción
+ *  entera (0,4-0,6 s) ocurre con la mano en cuadro y el arma materializándose a la vista. */
 export function digiState(plan: DigiPlan, t: number): DigiState {
   if (t < plan.throwAt) return { phase: "windup", windup: clamp01(t / plan.throwAt), away: 0, build: 0 };
-  if (t < plan.backAt) return { phase: "gone", windup: 1, away: smooth(clamp01((t - plan.throwAt) / DIGI.gone)), build: 0 };
-  const build = clamp01((t - plan.backAt) / DIGI.build);
-  return { phase: "build", windup: 1, away: 1 - smooth(clamp01(build / 0.55)), build };
+  if (t < plan.backAt) {
+    const len = plan.backAt - plan.throwAt, u = clamp01((t - plan.throwAt) / len);
+    const away = smooth(clamp01(u / 0.3)) * (1 - smooth(clamp01((u - 0.7) / 0.3)));
+    return { phase: "gone", windup: 1, away, build: 0 };
+  }
+  return { phase: "build", windup: 1, away: 0, build: clamp01((t - plan.backAt) / DIGI.build) };
 }
 
 /** Adelanto del arma (m) durante la preparación del lanzamiento: quieto el primer 30 % y luego empuja hacia delante. */

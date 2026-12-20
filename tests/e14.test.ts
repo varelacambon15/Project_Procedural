@@ -27,22 +27,22 @@ describe("E14: recarga digistruct de la Throwaway", () => {
     expect(digiState(p, p.total + 1).build).toBe(1);
   });
 
-  it("la mano se aparta al soltar el arma y vuelve mientras se construye; la construcción nunca retrocede", () => {
+  it("la mano baja vacía y vuelve a su sitio antes de que empiece la construcción; durante ella se queda quieta", () => {
     const p = digiPlan(1.312);
-    const sin = digiState(p, DIGI.windup + 0.001);
-    expect(sin.away).toBeLessThan(0.05);
-    expect(digiState(p, DIGI.windup + DIGI.gone).away).toBe(1);
-    expect(digiState(p, p.backAt).away).toBe(1);
-    const media = digiState(p, p.backAt + DIGI.build * 0.55);
-    expect(media.away).toBe(0);
-    expect(media.build).toBeCloseTo(0.55, 6);
+    expect(digiState(p, DIGI.windup + 0.001).away).toBeLessThan(0.05);
+    let max = 0;
+    for (let t = DIGI.windup; t < p.backAt; t += 1 / 240) max = Math.max(max, digiState(p, t).away);
+    expect(max).toBeCloseTo(1, 6); // fuera de cuadro en mitad de la fase sin arma
+    expect(digiState(p, p.backAt - 1e-6).away).toBeLessThan(0.01);
+    expect(digiState(p, p.backAt).away).toBe(0);
     let prev = 0;
-    for (let t = 0; t <= p.total; t += 1 / 120) {
+    for (let t = p.backAt; t <= p.total; t += 1 / 120) {
       const st = digiState(p, t);
+      expect(st.away).toBe(0); // la mano ya está en su sitio: la construcción se ve entera
       expect(st.build).toBeGreaterThanOrEqual(prev - 1e-9);
       prev = st.build;
-      if (st.phase !== "build") expect(st.build).toBe(0);
     }
+    expect(digiState(p, p.total).build).toBe(1);
   });
 
   it("el arma se adelanta solo al final de la preparación del lanzamiento", () => {
