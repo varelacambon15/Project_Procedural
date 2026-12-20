@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import type { HandPose } from "./arms";
-import { SUPERS, coreWaves, sampleHand, track, type SuperId } from "./supers";
+import { SUPERS, coreWaves, sampleHand, seekerSalvos, track, type SuperId } from "./supers";
 import { falloff } from "./grenades";
 import { buildSentryFallback, loadSentryModel, preloadSentryModel, sentryModelNow } from "./sentrymodel";
 import { settings } from "./settings";
@@ -287,16 +287,22 @@ export class SuperFx {
         break;
       }
       case "seekers": {
-        // Misiles que salen hacia arriba y buscan a los enemigos más cercanos (repartidos entre ellos)
+        // Enjambre: los blancos se marcan (anillos de fijación) y los misiles salen en dos salvas espirales,
+        // con estela y orientados a su dirección de vuelo; cada impacto deja anillo, columna y fogonazo
         const list = this.alive().filter((d) => d.center.distanceTo(o) < (tl.range ?? 60)).sort((x, y) => x.center.distanceTo(o) - y.center.distanceTo(o)).slice(0, 6);
-        const n = tl.count ?? 10;
-        for (let i = 0; i < n; i++) {
-          const m = new THREE.Mesh(missileGeo, add(col)); m.add(new THREE.Mesh(missileGeo, add(0xffffff))); m.children[0].scale.setScalar(0.5);
-          m.position.copy(o).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.6, (Math.random() - 0.5) * 0.8)); this.scene.add(m);
-          const a = (i / n) * Math.PI * 2;
-          this.missiles.push({ mesh: m, v: new THREE.Vector3(Math.cos(a) * 3, 9 + Math.random() * 3, Math.sin(a) * 3), target: list.length ? list[i % list.length] : null, t: 0, delay: i * 0.06 });
+        for (const d of list) { // (fijación: anillo giratorio sobre cada blanco y disco en sus pies)
+          this.spawn(new THREE.Mesh(ringGeo, add(col)), d.center.clone().add(new THREE.Vector3(0, 0.9 * (d.kind.scale ?? 1), 0)), 0.9, 0.75 * (d.kind.scale ?? 1), "spin");
+          this.spawn(new THREE.Mesh(discGeo, add(0xffffff)), d.group.position.clone().setY(0.04), 0.9, 0.6 * (d.kind.scale ?? 1), "mark");
         }
-        this.hooks.sound("cast"); break;
+        const salvos = seekerSalvos(tl); let i = 0;
+        for (const salvo of salvos) for (let j = 0; j < salvo.count; j++, i++) {
+          const m = new THREE.Mesh(missileGeo, add(col)); m.scale.set(1, 2.2, 1); m.add(new THREE.Mesh(missileGeo, add(0xffffff))); m.children[0].scale.set(0.5, 1.6, 0.5);
+          m.position.copy(o).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 1.6, (Math.random() - 0.5) * 1.2)); this.scene.add(m);
+          const a = (i / Math.max(1, salvos.reduce((x, s) => x + s.count, 0))) * Math.PI * 2;
+          this.missiles.push({ mesh: m, v: new THREE.Vector3(Math.cos(a) * 4.5, 9 + Math.random() * 3, Math.sin(a) * 4.5), target: list.length ? list[i % list.length] : null, t: 0, delay: salvo.delay + j * 0.05 });
+        }
+        this.punch(-5, 1.2); this.hooks.flash?.(0.3, col);
+        this.hooks.shake(0.3); this.hooks.sound("cast"); break;
       }
       case "aegis":
         this.hooks.heal?.();
@@ -670,14 +676,18 @@ export class SuperFx {
       if (m.t > 0.35 && m.target) { const want = m.target.center.sub(m.mesh.position).normalize().multiplyScalar(26); m.v.lerp(want, Math.min(1, dt * 5)); }
       else m.v.y -= 6 * dt;
       m.mesh.position.addScaledVector(m.v, dt);
-      if (Math.random() < 0.5) this.spawn(new THREE.Mesh(missileGeo, add(COLOR.seekers)), m.mesh.position.clone(), 0.25, 0.8, "flash");
+      m.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), m.v.clone().normalize()); // (la ojiva mira a donde va)
+      if (Math.random() < 0.7) this.spawn(new THREE.Mesh(missileGeo, add(COLOR.seekers)), m.mesh.position.clone(), 0.25, 0.55, "flash");
       const hit = m.target && m.target.center.distanceTo(m.mesh.position) < 0.7 * (m.target.kind.scale ?? 1);
       if (hit || m.mesh.position.y < 0.05 || m.t > 4) {
-        const p = m.mesh.position.clone();
-        this.spawn(new THREE.Mesh(sphereGeo, add(COLOR.seekers)), p, 0.3, (tl.radius ?? 3) * 0.5, "flash");
-        this.blast(p, (tl.damage ?? 240) * this.power, tl.radius ?? 3, "explosive", 0.4);
+        const p = m.mesh.position.clone(), r = tl.radius ?? 3;
+        this.spawn(new THREE.Mesh(sphereGeo, add(COLOR.seekers)), p, 0.3, r * 0.5, "flash");
+        this.spawn(new THREE.Mesh(ringGeo, add(0xffffff)), p.clone().setY(0.05), 0.4, r * 1.3, "ring");
+        this.spawn(new THREE.Mesh(boltGeo, add(COLOR.seekers)), p.clone().setY(8), 0.3, r * 0.18, "beam").scale.y = 16;
+        this.blast(p, (tl.damage ?? 240) * this.power, r, "explosive", 0.4);
         this.scene.remove(m.mesh); this.missiles.splice(this.missiles.indexOf(m), 1);
-        this.hooks.shake(0.08); this.hooks.sound("boom");
+        this.hooks.shake(0.12); this.hooks.sound("boom"); this.punch(1.2, 0.3);
+        if (!this.missiles.length) this.hooks.flash?.(0.35, COLOR.seekers); // (al estallar el último: destello de cierre)
       }
     }
   }
