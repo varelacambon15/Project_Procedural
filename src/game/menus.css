@@ -187,12 +187,16 @@ body.touch .actions .btn kbd { display: none !important; }
 .simline #start-mode { font-family: var(--display); font-size: 20px; color: var(--t-dim); text-transform: uppercase; letter-spacing: 0.08em; }
 .brand h1 { font-size: 50px; line-height: 1.12; padding-bottom: 0.12em; color: var(--t-ink); text-shadow: 0 0 18px rgba(143, 230, 236, 0.25); }
 .brand .ver { color: var(--t-dim); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
-.mainmenu { display: grid; gap: 4px; align-content: start; }
-.mi { display: flex; align-items: center; gap: 10px; text-align: left; font-family: var(--display); font-size: 20px; text-transform: uppercase; padding: 6px 10px; background: transparent; border: 1px solid transparent; color: var(--t-ink); cursor: pointer; transition: background-color .1s, border-color .1s, color .1s; }
-.mi .caret { color: var(--amber); opacity: 0; transition: opacity .1s; }
-.mi:hover, .mi:focus-visible, .mi.on { background: rgba(143, 230, 236, 0.08); border-color: var(--t-line2); }
-.mi:hover .caret, .mi:focus-visible .caret, .mi.on .caret { opacity: 1; }
+.mainmenu { display: grid; gap: 6px; align-content: start; }
+.mi { position: relative; display: flex; align-items: center; gap: 12px; text-align: left; font-family: var(--display); font-size: 20px; text-transform: uppercase; padding: 9px 14px 9px 16px; background: transparent; border: 1px solid transparent; border-left: 2px solid transparent; color: var(--t-ink); cursor: pointer; transition: background-color .12s, border-color .12s, color .12s, transform .12s, box-shadow .12s; }
+.mi .caret { color: var(--amber); opacity: 0; transition: opacity .12s, transform .12s; transform: translateX(-4px); }
+.mi:hover, .mi:focus-visible, .mi.on { background: rgba(143, 230, 236, 0.12); border-color: var(--t-line2); border-left-color: var(--amber); color: var(--sim); box-shadow: 0 0 0 1px rgba(143, 230, 236, 0.12), 0 6px 18px -10px rgba(143, 230, 236, 0.5); transform: translateX(3px); }
+.mi:hover .caret, .mi:focus-visible .caret, .mi.on .caret { opacity: 1; transform: translateX(0); }
+/* Foco por teclado/mando: reutiliza el anillo ámbar global, más visible sobre el panel */
+.mi:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .mi.on { color: var(--sim); }
+.mi[disabled] { opacity: 0.42; cursor: default; box-shadow: none; transform: none; border-left-color: transparent; }
+.mi[disabled]:hover { background: transparent; border-color: transparent; color: var(--t-ink); }
 .sub { display: grid; align-content: start; gap: 12px; overflow: auto; }
 .sub[data-panel="show"] { padding: 0; overflow: hidden; align-content: stretch; }
 .showcase { position: relative; height: 100%; min-height: 320px; border: 1px solid var(--t-line); background: linear-gradient(180deg, rgba(10, 18, 21, 0.55), rgba(6, 11, 13, 0.78)); overflow: hidden; }
