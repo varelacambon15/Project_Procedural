@@ -269,6 +269,13 @@ body.reduce-flash #dmgflash.on { animation: dmgflash-soft 0.4s ease-out; }
 @keyframes dmgflash { from { box-shadow: inset 0 0 140px rgba(200,40,30,0.25); } to { box-shadow: inset 0 0 140px rgba(200,40,30,0); } }
 @keyframes dmgflash-soft { from { box-shadow: inset 0 0 140px rgba(200,40,30,0.12); } to { box-shadow: inset 0 0 140px rgba(200,40,30,0); } }
 
+/* Destello de pantalla de los súperes: color e intensidad (--sf-c, --sf-op) los pone main.ts en cada impacto */
+#superflash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 55%, rgba(var(--sf-c, 255,255,255), 0.95), rgba(var(--sf-c, 255,255,255), 0.3) 55%, rgba(var(--sf-c, 255,255,255), 0) 100%); }
+#superflash.on { animation: superflash 0.5s ease-out; }
+body.reduce-flash #superflash.on { animation: superflash-soft 0.5s ease-out; }
+@keyframes superflash { from { opacity: var(--sf-op, 0.5); } to { opacity: 0; } }
+@keyframes superflash-soft { from { opacity: calc(var(--sf-op, 0.5) * 0.35); } to { opacity: 0; } }
+
 /* Créditos en el HUD y HUD oculto en menús */
 /* Créditos: cifra tabular, marco fino del propio acento ámbar y moneda dibujada aquí (dos círculos
    concéntricos, sin marca). Icono y cifra comparten color porque el trazo hereda currentColor. */

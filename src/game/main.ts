@@ -588,6 +588,7 @@ async function boot() {
     },
     heal: (n) => { php.value = n == null ? php.max : Math.min(php.max, php.value + n); },
     levitate: (sec, h) => player.levitate(sec, h),
+    flash: (strength, color) => superFlash(strength, color ?? 0xffffff),
     sig: (id) => superSig(id),
     hand: (): THREE.Vector3 => camera.localToWorld(new THREE.Vector3(0.04, -0.14, -0.55)),
     dash(dist) {
@@ -1660,6 +1661,13 @@ async function boot() {
     if (now - lastDmgFlash < 150) return;
     lastDmgFlash = now;
     const el = $("dmgflash"); el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+  }
+  /** Destello de pantalla de los súperes (intensidad 0..1 y color); con «Reducir destellos» la CSS lo va suave. */
+  function superFlash(strength: number, color: number) {
+    const el = $("superflash"), c = new THREE.Color(color);
+    el.style.setProperty("--sf-op", String(Math.max(0, Math.min(1, strength))));
+    el.style.setProperty("--sf-c", `${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`);
+    el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
@@ -3074,6 +3082,7 @@ async function boot() {
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
       if (sp) camera.fov += sp.fov;
+      camera.fov += sfx.cinemaFov; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego
     } else if (state === "furnmode") {
@@ -3110,6 +3119,7 @@ async function boot() {
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
     { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
+    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
     if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
     shakeSeen = shake;
