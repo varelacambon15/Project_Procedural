@@ -42,6 +42,7 @@ import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape,
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
+import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./digistruct";
 import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, hipScale, projectPoint, projectedSize } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
@@ -116,6 +117,18 @@ export function recoilPattern(seed: number): [number, number][] {
 const casingGeo = { small: new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 6), big: new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), shell: new THREE.CylinderGeometry(0.0095, 0.0095, 0.065, 8) };
 const brassMat = new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.85, roughness: 0.3 });
 const shellMat = new THREE.MeshStandardMaterial({ color: 0xa02a1e, roughness: 0.6 });
+
+/** E14: materiales de todas las mallas de un objeto, sin repetir (para darles el plano de recorte de la reconstrucción). */
+const DIGI_DOWN = new THREE.Vector3(0, -1, 0);
+const DIGI_V = new THREE.Vector3();
+const digiMaterials = (root: THREE.Object3D) => { const out: THREE.Material[] = []; root.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) for (const mt of Array.isArray(x.material) ? x.material : [x.material]) if (!out.includes(mt)) out.push(mt); }); return out; };
+/** E14: caja de un objeto en su propio marco (como Box3.setFromObject, pero sin pasar por el mundo: el arma se mueve cada fotograma). */
+function digiLocalBox(root: THREE.Object3D) {
+  root.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), box = new THREE.Box3(), tmp = new THREE.Box3(), m = new THREE.Matrix4();
+  root.traverse((o) => { const x = o as THREE.Mesh; if (!x.isMesh || !x.visible || !x.geometry) return; x.geometry.computeBoundingBox(); const bb = x.geometry.boundingBox; if (!bb) return; tmp.copy(bb).applyMatrix4(m.multiplyMatrices(inv, x.matrixWorld)); box.union(tmp); });
+  return box;
+}
 
 export class Gun {
   readonly viewmodel = new THREE.Group();
@@ -196,6 +209,11 @@ export class Gun {
   private keyMagPrev: MagMode = "seat"; private keyMagOut = 0; private keyMagHand = false; private keyEjected = false;
   private moving: Partial<Record<MovingPart, AssembledPart>> = {};
   private holsterT = 0; private pending: { item: Item | null; rebuild: boolean } | null = null;
+  /** E14: recarga «digistruct» en curso (legendaria Throwaway): plan, tiempo, estado y acciones pendientes (ver digistruct.ts). */
+  private digi: { plan: DigiPlan; t: number; st: DigiState; thrown: boolean; throwFx: FxAction<Dummy, THREE.Vector3>[]; scan: THREE.LineLoop | null; box: THREE.Box3 } | null = null;
+  /** E14: plano de recorte de la reconstrucción; va en los materiales del arma desde que se equipa (lejos: no recorta nada). */
+  private digiPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
+  private digiMats: [THREE.Material, THREE.Plane[] | null][] = [];
   /** Para capturas: coloca el arma en su pose al instante, sin suavizado. */
   snap = false;
   /** Oculta el arma y los brazos (menús). */
@@ -830,6 +848,7 @@ export class Gun {
       if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1);
       this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
       this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
+      this.digiEnd(false); // (E14: el arma lanzada no vuelve a la mano para guardarse)
       return;
     }
     this.pending = null; this.holsterT = 0;
@@ -841,6 +860,7 @@ export class Gun {
     const seq = ++this.equipSeq;
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
+    this.digiEnd(true); // (E14: el arma que se monte a continuación debe verse)
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
     this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
     this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
@@ -951,6 +971,7 @@ export class Gun {
     if (!m.group.userData.merged) { for (const p of m.parts) mergeStatic(p.object); m.group.userData.merged = true; }
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
     this.anchor.add(m.group);
+    this.digiArm(); // (E14: la Throwaway lleva su plano de recorte desde el equipo)
     this.cacheVmPoints(m);
     this.flash.position.copy(this.muzzleOffset);
     this.flashLight.position.copy(this.flash.position);
@@ -1105,6 +1126,7 @@ export class Gun {
 
   /** Cancela la recarga en curso sin acreditar munición (basculante al disparar o al cambiar de arma). */
   private cancelReload() {
+    this.digiEnd(true); // (E14: una recarga digistruct cancelada deja el arma en la mano)
     this.reloadT = 0; this.reloadSnd = null; this.reloadDone = 0; this.reloadAmmo = 0;
     this.shellTrack = null; this.anim.reloadOverride = null; this.reloadPhase = null;
     this.breakEjected = false; this.breakEjectN = 0; this.breakAng = 0;
@@ -1144,8 +1166,18 @@ export class Gun {
         time = (0.45 + 0.4 * n + (empty ? 0.35 : 0)) * (1.35 - s.stats.manejo / 200);
       }
     }
-    if (this.fx && this.item.ammo >= 0) this.runFx(this.fx.reloadStart(this.item.ammo, s.stats.dano), 0); // (arma de usar y tirar)
+    const startFx = this.fx && this.item.ammo >= 0 ? this.fx.reloadStart(this.item.ammo, s.stats.dano) : []; // (arma de usar y tirar)
+    // E14: la Throwaway no se recarga: se lanza al final de la preparación (digistruct.ts) y un arma nueva se construye en la mano
+    const digiGun = this.fx?.sig === "throwaway";
+    if (digiGun) { this.anim.reloadOverride = null; this.reloadAmmo = 0; this.breakEjected = false; }
+    if (!digiGun) this.runFx(startFx, 0);
     time *= (this.fx?.reloadMult(this.item.ammo / this.magCap) ?? 1) * Math.max(0.5, 1 - this.perks.reload); // (armadura: recarga más rápida)
+    if (digiGun) {
+      // E14: el plan corre en segundos reales y `reloadT` avanza a `reloadSpeed` por segundo: nunca menos que lanzar + mano vacía + construir
+      const spd = this.perks.reloadSpeed || 1, plan = digiPlan(time / spd);
+      this.digi = { plan, t: 0, st: digiState(plan, 0), thrown: false, throwFx: startFx, scan: null, box: new THREE.Box3() };
+      time = plan.total * spd;
+    }
     this.reloadT = this.reloadDur = time; this.burstLeft = 0; this.inspectT = 0;
     this.tacReload = this.item.ammo > 0;
     // Variante de recarga fija del arma (por su semilla); cada paso suena en su fracción del tiempo de recarga
@@ -1385,9 +1417,15 @@ export class Gun {
 
   /** Armas lanzadas (legendaria «Throwaway»): una copia del arma sale girando, cae y explota al tocar algo. */
   private thrown: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; dmg: number; mode?: "seek" | "cluster"; rolling?: boolean }[] = [];
-  private throwGun(dmg: number, mode?: "seek" | "cluster") {
+  private throwGun(dmg: number, mode?: "seek" | "cluster", own = false) {
     const m = this.model; if (!m) return;
     const obj = m.group.clone(true); obj.scale.setScalar(1);
+    // E14 (`own`): la copia lleva materiales propios, para que lo que se le haga al arma de la mano no la afecte en vuelo
+    if (own) {
+      const mats = new Map<THREE.Material, THREE.Material>();
+      const ownMat = (mt: THREE.Material) => { let c = mats.get(mt); if (!c) { c = mt.clone(); mats.set(mt, c); } return c; };
+      obj.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(ownMat) : ownMat(x.material); });
+    }
     const eye = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3());
     obj.position.copy(eye).addScaledVector(dir, 0.6).add(new THREE.Vector3(0, -0.15, 0)); obj.quaternion.copy(this.camera.getWorldQuaternion(new THREE.Quaternion()));
     obj.traverse((o) => { o.layers.set(0); }); this.scene.add(obj);
@@ -1421,6 +1459,73 @@ export class Gun {
         }
       }
     }
+  }
+
+  /** E14: avanza la recarga «digistruct» (preparación → lanzamiento → mano vacía → arma nueva). Devuelve su estado, o null si no hay una en curso. */
+  private stepDigi(dt: number) {
+    const d = this.digi; if (!d) return null;
+    d.t += dt; d.st = digiState(d.plan, d.t);
+    if (!d.thrown && d.st.phase !== "windup") {
+      d.thrown = true;
+      for (const a of d.throwFx) if (a.type === "throwGun") this.throwGun(a.dmg, a.mode, true); else this.runFx([a], 0);
+    }
+    // Sin arma en la mano desde que sale volando hasta que empieza a construirse la nueva
+    this.anchor.visible = d.st.phase !== "gone";
+    if (d.st.phase === "build" && !d.scan) this.digiBuildStart();
+    return d;
+  }
+  /** E14: fin de la recarga «digistruct» (arma construida, cambio de arma o recarga cancelada). El arma lanzada no vuelve a la mano salvo que se pida. */
+  private digiEnd(show: boolean) {
+    const d = this.digi;
+    this.anchor.visible = show || !d?.thrown;
+    this.digi = null;
+    this.digiPlane.constant = 1e6; // (E14: el plano vuelve a no recortar nada)
+    if (d?.scan) { d.scan.removeFromParent(); d.scan.geometry.dispose(); (d.scan.material as THREE.Material).dispose(); }
+  }
+  /** E14: deja el arma equipada lista para reconstruirse. El plano va en sus materiales desde el equipo, para no recompilar
+   *  shaders en mitad de la recarga (con el plano lejos no recorta nada). */
+  private digiArm() {
+    for (const [mat, prev] of this.digiMats) mat.clippingPlanes = prev;
+    this.digiMats = [];
+    if (!this.model || this.fx?.sig !== "throwaway") return;
+    this.digiPlane.constant = 1e6;
+    for (const mat of digiMaterials(this.model.group)) { this.digiMats.push([mat, mat.clippingPlanes]); mat.clippingPlanes = [this.digiPlane]; }
+  }
+  /** E14: empieza la construcción del arma nueva: su caja en el marco del arma y la línea de escaneo que sube con ella. */
+  private digiBuildStart() {
+    const d = this.digi, m = this.model; if (!d || !m) return;
+    const g = m.group;
+    d.box = digiLocalBox(g);
+    const b = d.box;
+    if (b.isEmpty() || !isFinite(b.min.y) || !isFinite(b.max.y)) return; // (sin caja fiable no hay línea; el recorte sigue)
+    // (E14: marco en pantalla alrededor de la parte del arma que falta por construir; se recalcula en digiClip. Un
+    //  rectángulo en el plano del arma salía escorado y separado de ella porque el arma va girada en primera persona.)
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
+    const scan = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.9, depthTest: false }));
+    scan.frustumCulled = false; scan.layers.set(0); scan.renderOrder = 11; // (capa 0: la misma cámara que dibuja el arma)
+    scan.onBeforeRender = () => this.digiClip();
+    this.scene.add(scan); d.scan = scan;
+    this.digiClip(); // (primer fotograma ya recortado: sin esto el arma entera parpadearía un fotograma)
+  }
+  /** E14: plano de recorte y marco de escaneo a la altura de construcción (se ve lo ya construido: por debajo del plano). */
+  private digiClip() {
+    const d = this.digi, m = this.model; if (!d || !m || !d.scan) return;
+    m.group.updateWorldMatrix(true, false);
+    const b = d.box, y = THREE.MathUtils.clamp(b.min.y + (b.max.y - b.min.y) * d.st.build, b.min.y, b.max.y);
+    this.digiPlane.set(DIGI_DOWN, y + 0.002).applyMatrix4(m.group.matrixWorld);
+    const scan = d.scan; scan.visible = d.st.build < 1; if (!scan.visible) return;
+    // caja de lo que falta (y..max.y) en pantalla: 8 esquinas -> rectángulo que se cierra con el corte
+    const cam = this.camera, M = m.group.matrixWorld, v = DIGI_V;
+    cam.updateMatrixWorld();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, zn = Infinity;
+    for (const cx of [b.min.x, b.max.x]) for (const cy of [y, b.max.y]) for (const cz of [b.min.z, b.max.z]) {
+      v.set(cx, cy, cz).applyMatrix4(M).project(cam);
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); zn = Math.min(zn, v.z);
+    }
+    const pos = scan.geometry.attributes.position, z = Math.min(1, zn - 0.001), c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    for (let i = 0; i < 4; i++) { v.set(c[i][0], c[i][1], z).unproject(cam); pos.setXYZ(i, v.x, v.y, v.z); }
+    pos.needsUpdate = true;
   }
 
   /** Enemigos revelados (escáner, reconocimiento): rombo naranja sobre la cabeza que se ve a través de las paredes. */
@@ -1560,21 +1665,22 @@ export class Gun {
     this.walkT += ((c.sprinting ? 0 : Math.min(1, c.moving)) - this.walkT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
     this.hitmarker = Math.max(0, this.hitmarker - dt); this.critmarker = Math.max(0, this.critmarker - dt); this.killmarker = Math.max(0, this.killmarker - dt);
-    if (this.reloadT > 0 && this.reloadSnd) {
+    if (this.reloadT > 0 && this.reloadSnd && !this.digi) {
       const frac = 1 - (this.reloadT - dt) / this.reloadDur, steps = this.reloadSnd.pasos;
       while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.reloadDone++; }
     }
     if (this.reloadT > 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) {
-        it.ammo = this.reloadAmmo > 0 ? breakReloadAmmo(s.stats.cargador, it.ammo, this.reloadAmmo) : s.stats.cargador; this.reloadAmmo = 0; if (!this.reloadSnd) this.sfx("cycle");
+        it.ammo = this.reloadAmmo > 0 ? breakReloadAmmo(s.stats.cargador, it.ammo, this.reloadAmmo) : s.stats.cargador; this.reloadAmmo = 0; if (!this.reloadSnd && !this.digi) this.sfx("cycle");
       for (const a of this.fx?.reloadEnd() ?? []) {
         // Eco de recarga: bala extra por encima del cargador; el resto de acciones, por runFx
         if (a.type === "ammo") it.ammo = Math.max(it.ammo, Math.min(this.magCap + a.n, it.ammo + a.n));
         else this.runFx([a], 0);
       }
+      this.digiEnd(true); // (E14: el arma nueva queda construida)
     } }
     // Basculante: si queda un cartucho vivo, disparar interrumpe la recarga (se cierra y se dispara ese cartucho)
     if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && this.breakAction
-      && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !c.sprinting && this.pending === null && this.overheatT <= 0)
+      && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !this.digi && !c.sprinting && this.pending === null && this.overheatT <= 0)
       this.cancelReload();
     if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
     this.inspectT = Math.max(0, this.inspectT - dt);
@@ -1640,9 +1746,11 @@ export class Gun {
     // (encuadre por arma desactivado: empeoraba la mayoría; la pose de cadera es la de cada clase, como en la 0.16.0)
     if (FIT_ENABLED && this.model && (!this.fit || Math.abs(this.fitAspect - this.camera.aspect) > 0.01)) this.computeFit();
     // Progresos efectivos (con poseOverride) para las manos: así las capturas fijan la recarga/sacar sin tocar el reloj.
-    const reloadIn = this.reloadT > 0 && s ? 1 - this.reloadT / this.reloadDur : null;
+    // E14: recarga digistruct: el arma en mano no hace la recarga; la mano baja (como al guardar) y sube (como al sacar) con el arma nueva
+    const dgi = this.digi ? this.stepDigi(dt) : null;
+    const reloadIn = this.reloadT > 0 && s && !dgi ? 1 - this.reloadT / this.reloadDur : null;
     this.reloadProg = this.poseOverride?.reload ?? reloadIn ?? 1;
-    this.drawIn = this.poseOverride?.draw ?? (this.equipT > 0 ? this.equipT / this.equipDur : 0);
+    this.drawIn = this.poseOverride?.draw ?? (dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0);
     this.inspectIn = this.poseOverride?.inspect !== undefined ? this.poseOverride.inspect : this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null;
     this.keyed = this.keyState();
     const ks = this.keyed;
@@ -1653,15 +1761,16 @@ export class Gun {
     const pose = this.anim.update({
       dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: c.vy,
       lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup", sightX: this.sight === "irons" ? this.model?.sightX : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
-      reload: this.reloadT > 0 && s ? 1 - this.reloadT / this.reloadDur : null,
-      draw: this.equipT > 0 ? this.equipT / this.equipDur : 0,
-      holster: this.pending ? 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster) : 0,
+      reload: reloadIn,
+      draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
+      holster: dgi ? dgi.st.away : this.pending ? 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster) : 0,
       inspect: this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null,
       cycle: this.cycleT > 0 ? 1 - this.cycleT / this.cycleDur : null, tactical: this.tacReload, cycleKind: this.spec?.fireMode === "bolt" ? "bolt" : this.spec?.fireMode === "pump" ? "pump" : undefined, cock: this.cockT > 0 ? 1 - this.cockT / 0.42 : null, empty: !!it && it.ammo <= 0,
       keyed: ks ? { reload: ks.action === "reload", inspect: ks.action === "inspect", draw: ks.action === "draw" } : undefined,
       ...this.poseOverride,
     });
     if (ks) this.applyKeyedGun(ks, pose);
+    if (dgi?.st.phase === "windup") { const push = digiPush(dgi.st.windup); pose.pos[2] -= push; pose.pos[1] += push * 0.25; } // (E14: empujón de lanzamiento)
     this.reloadPhase = pose.phase;
     if (this.mag) {
       this.mag.object.position.copy(this.mag.base).add(new THREE.Vector3(...pose.mag.offset)); this.mag.object.visible = pose.mag.visible;
@@ -2239,7 +2348,7 @@ export class Gun {
   /** Acción que anima ahora una pista de poses clave, con su progreso (0..1); null = la animación procedural de antes. */
   private keyState(): Gun["keyed"] {
     const s = this.spec; if (!s || !this.model) return null;
-    if (this.reloadT > 0 || this.poseOverride?.reload != null) {
+    if (!this.digi && (this.reloadT > 0 || this.poseOverride?.reload != null)) {
       // (recargas especiales con su propio estilo —escopetas de cartuchos, basculantes, portilla— siguen como estaban)
       const st = this.anim.reloadOverride?.style;
       if (st === "shells") { this.shellTrack ??= shotgunShells(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
