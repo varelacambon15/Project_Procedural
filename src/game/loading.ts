@@ -58,11 +58,20 @@ export class LoadingScreen {
   private phase: HTMLElement | null = null;
   private pct: HTMLElement | null = null;
   private fill: HTMLElement | null = null;
-  private tip: HTMLElement | null = null;
+  private tipLabel: HTMLElement | null = null;
+  private tipText: HTMLElement | null = null;
+  private step: HTMLElement | null = null;
   private log: HTMLElement | null = null;
   private err: HTMLElement | null = null;
   /** Generación: si llega otra transición mientras termina una anterior, esta no debe tapar la nueva. */
   private seq = 0;
+  /** Fases totales de la carga en curso (para el contador «fase 2/3»). Lo fija `complete()`. */
+  total = 0;
+  /** Progreso real objetivo y el que se está mostrando: el porcentaje y la barra se animan hacia el real
+   *  (nunca por delante de él) para que no salten de golpe entre fases. */
+  private targetFrac = 0;
+  private shownFrac = 0;
+  private raf = 0;
 
   constructor() {
     if (typeof document === "undefined") return;
@@ -77,7 +86,8 @@ export class LoadingScreen {
         <div class="load-readout"><span class="load-phase"></span><b class="load-pct">0%</b></div>
         <div class="load-bar"><i></i></div>
         <div class="load-log"></div>
-        <p class="load-tip"></p>
+        <div class="load-step"></div>
+        <aside class="load-tip"><b class="load-tip-label"></b><p class="load-tip-text"></p></aside>
       </section>
       <footer class="foot"><span class="sim">SIM//</span><span class="load-foot"></span></footer>
     </div><div class="load-error" hidden></div>`;
@@ -87,9 +97,11 @@ export class LoadingScreen {
     this.phase = el.querySelector(".load-phase");
     this.pct = el.querySelector(".load-pct");
     this.fill = el.querySelector(".load-bar i");
-    this.tip = el.querySelector(".load-tip");
+    this.tipLabel = el.querySelector(".load-tip-label");
+    this.tipText = el.querySelector(".load-tip-text");
     this.log = el.querySelector(".load-log");
     this.err = el.querySelector(".load-error");
+    this.step = el.querySelector(".load-step");
   }
 
   /** Muestra la pantalla de inmediato (antes de generar el nivel). */
@@ -98,23 +110,49 @@ export class LoadingScreen {
     if (!this.el) return;
     this.active = true;
     this.el.hidden = false;
-    this.el.classList.remove("err");
+    this.el.classList.remove("err", "out");
+    this.total = 0; this.targetFrac = 0; this.shownFrac = 0;
     if (this.dest) this.dest.textContent = `${t("load.dest")} ${destination}`;
     if (this.phase) this.phase.textContent = t("load.phase.world");
-    if (this.pct) this.pct.textContent = pct(0);
-    if (this.fill) this.fill.style.width = pct(0);
-    if (this.tip) this.tip.textContent = `${t("load.tipLabel")} ${t(`load.tip.${pickTip()}`)}`;
+    this.paint();
+    if (this.step) this.step.textContent = "";
+    if (this.tipLabel) this.tipLabel.textContent = t("load.tipLabel");
+    if (this.tipText) this.tipText.textContent = t(`load.tip.${pickTip()}`);
     const foot = this.el.querySelector<HTMLElement>(".load-foot");
     if (foot) foot.textContent = t("load.title");
     if (this.log) this.log.textContent = "";
     if (this.err) this.err.hidden = true;
   }
 
+  /** Pinta el porcentaje y la barra con el progreso mostrado. */
+  private paint() {
+    if (this.pct) this.pct.textContent = pct(this.shownFrac);
+    if (this.fill) this.fill.style.width = pct(this.shownFrac);
+  }
+
+  /** Anima porcentaje y barra hacia el progreso real (≈300 ms), sin pasarse nunca del objetivo. */
+  private animate() {
+    if (typeof requestAnimationFrame === "undefined") { this.shownFrac = this.targetFrac; this.paint(); return; }
+    if (this.raf) return;
+    const step = () => {
+      this.raf = 0;
+      const d = this.targetFrac - this.shownFrac;
+      this.shownFrac = Math.abs(d) < 0.002 ? this.targetFrac : this.shownFrac + d * 0.18;
+      this.paint();
+      if (this.shownFrac !== this.targetFrac) this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+
   /** Progreso real por fases: barra, porcentaje y traza de lo que ya terminó. */
   progress(fraction: number, label: string) {
     if (!this.el) return;
-    if (this.fill) this.fill.style.width = pct(fraction);
-    if (this.pct) this.pct.textContent = pct(fraction);
+    this.targetFrac = Math.max(0, Math.min(1, fraction));
+    this.animate();
+    if (this.step && this.total > 0) {
+      const n = Math.min(this.total, Math.max(1, Math.ceil(fraction * this.total)));
+      this.step.textContent = t("load.step", { n: n.toLocaleString(), d: this.total.toLocaleString() });
+    }
     if (label && this.phase && this.phase.textContent !== label) {
       this.phase.textContent = label;
       if (this.log) this.log.textContent = `${this.log.textContent ? `${this.log.textContent}\n` : ""}> ${label}`;
@@ -124,11 +162,12 @@ export class LoadingScreen {
   /** Ejecuta el resto de fases, espera la duración mínima y oculta la pantalla. false = error mostrado. */
   async complete(steps: readonly LoadStep[], minMs = LOAD_MIN_MS): Promise<boolean> {
     const mine = this.seq;
+    this.total = Math.max(1, steps.length);
     try {
       await runLoadSteps(steps, (f, label) => { if (this.seq === mine) this.progress(f, label); }, realClock, minMs);
       if (this.seq !== mine) return true; // la reemplazó otra transición: no se toca la pantalla nueva
       this.progress(1, t("load.phase.ready"));
-      await realClock.sleep(140); // se ve el estado «listo» un instante antes de destapar el mundo
+      await realClock.sleep(320); // se ve el estado «listo» un instante antes de destapar el mundo
       if (this.seq !== mine) return true;
       this.close();
       return true;
@@ -152,10 +191,19 @@ export class LoadingScreen {
     if (this.phase) this.phase.textContent = t("load.phase.failed");
   }
 
+  /** Cierra con un fundido corto (no un corte a negro); si otra transición vuelve a abrir la pantalla
+   *  mientras se desvanece, el cierre pendiente se anula. */
   close() {
     if (!this.el) return;
-    this.el.hidden = true;
-    this.el.classList.remove("err");
     this.active = false;
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    const el = this.el;
+    el.classList.add("out");
+    el.classList.remove("err");
+    setTimeout(() => {
+      if (!el.classList.contains("out")) return; // se reabrió: no se toca
+      el.hidden = true;
+      el.classList.remove("out");
+    }, 200);
   }
 }
