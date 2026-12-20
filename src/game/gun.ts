@@ -1783,9 +1783,11 @@ export class Gun {
     // se queda en pantalla sujeta por la mano derecha y solo baja unos cm y canta hacia la derecha/abajo para dejar
     // sitio a la mano que lanza (que está en espacio de cámara y no se entera). da9a5799 la bajaba fuera de la vista.
     const throwRoom = this.gesture.kind === "nade" || this.gesture.kind === "throw" ? throwClearance(this.gesture.progress) : 0;
-    this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.06 * throwRoom;
-    this.viewmodel.position.x = 0.02 * throwRoom;
-    this.viewmodel.rotation.set(-0.16 * throwRoom, -0.12 * throwRoom, -0.06 * throwRoom);
+    // (2ª corrección del usuario: la versión d89908d5 bajaba y giraba demasiado; ahora la mitad, con la mano
+    //  derecha visible en el cacha: 3 cm abajo, 1 cm der. y ~6 deg de giro en vez de 6/2 y ~12)
+    this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.03 * throwRoom;
+    this.viewmodel.position.x = 0.01 * throwRoom;
+    this.viewmodel.rotation.set(-0.08 * throwRoom, -0.06 * throwRoom, -0.03 * throwRoom);
 
     // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
     const fm = this.flash.material as THREE.MeshBasicMaterial;
