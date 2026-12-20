@@ -109,6 +109,8 @@ function rig(part?: { role: string; object: THREE.Object3D }) {
   const dummy = {
     alive: true, health: 100, layers: [{ max: 100 }], center: new THREE.Vector3(0, 0, -1.5),
     hitboxes: [hitboxes], kind: { boss: false, shield: false }, push: () => {},
+    // (E09: el puñetazo elige el sonido por blindaje con Dummy.impactSound; este muñeco falso va sin chaleco)
+    impactSound: () => "body",
   };
   hitboxes.userData.dummy = dummy; hitboxes.userData.zone = "body";
   const asm = {
