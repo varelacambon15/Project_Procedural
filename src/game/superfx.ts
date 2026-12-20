@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import type { HandPose } from "./arms";
-import { SUPERS, sampleHand, track, type SuperId } from "./supers";
+import { SUPERS, coreWaves, sampleHand, track, type SuperId } from "./supers";
 import { falloff } from "./grenades";
 import { buildSentryFallback, loadSentryModel, preloadSentryModel, sentryModelNow } from "./sentrymodel";
 import { settings } from "./settings";
@@ -63,6 +63,10 @@ export class SuperFx {
   /** Bomba espiritual: la esfera que crece sobre el jugador durante la invocación y, al lanzarla, su vuelo. */
   private orb: { core: THREE.Mesh; halo: THREE.Mesh; shell: THREE.Mesh; v: THREE.Vector3 | null; to: THREE.Vector3 | null; t: number } | null = null;
   /** Rastro del Impulso (tramo que quema). */ private trail: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
+  /** Oleadas de choque de la Detonación de núcleo pendientes (cada una con su cuenta atrás, daño y radio). */
+  private coreWaves_: { in: number; dmg: number; r: number; first: boolean }[] = [];
+  /** Punto donde se invocó el núcleo (las oleadas se abren desde ahí, no desde donde estés después). */
+  private coreAt = new THREE.Vector3();
 
   /** Esquirlas de cristal en vuelo (atraviesan: cada una golpea una vez a cada enemigo). */
   private shardsFly: { m: THREE.Mesh; v: THREE.Vector3; left: number; hit: Set<Dummy>; dmg: number }[] = [];
@@ -106,7 +110,7 @@ export class SuperFx {
   get activeTotal() { return this.active ? this.dur(this.active.id) : 1; }
   get activeId(): SuperId | null { return this.active?.id ?? null; }
   /** ¿Hay misiles en vuelo? (no se puede volver a invocar hasta que acaben). */
-  get busy() { return this.active != null || this.missiles.length > 0 || this.orb != null || this.shardsFly.length > 0; }
+  get busy() { return this.active != null || this.missiles.length > 0 || this.orb != null || this.shardsFly.length > 0 || this.coreWaves_.length > 0; }
   /** Modificadores del arma (Sobrecarga, Ojo letal). */
   get buff() {
     const id = this.active?.id;
@@ -132,6 +136,7 @@ export class SuperFx {
     this.missiles = [];
     this.dropOrb();
     for (const x of this.shardsFly) this.scene.remove(x.m); this.shardsFly = [];
+    this.coreWaves_ = [];
   }
 
   /** Manos, cámara y arma de este fotograma, o null si no se está invocando. */
@@ -159,7 +164,9 @@ export class SuperFx {
         const k = Math.min(1, (c.t - 0.3) / (tl.hit - 0.3)), a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 4 * (1 - k * 0.6);
         const sp = new THREE.Vector3(origin.x + Math.cos(a) * r, 0.2 + Math.random() * 2.2, origin.z + Math.sin(a) * r);
         this.spawn(new THREE.Mesh(sphereGeo, add(Math.random() < 0.6 ? COLOR.core : 0xffffff)), sp.lerp(origin.clone().setY(1.1), k * 0.7), 0.15, 0.05 + 0.08 * k, "flash");
+        if (Math.random() < dt * (2 + 5 * k)) this.zap(sp, origin.clone().setY(1.1), k > 0.6 ? 0xffffff : COLOR.core, 0.12);
         if (Math.random() < dt * 4) this.spawn(new THREE.Mesh(ringGeo, add(COLOR.core)), origin.clone().setY(0.05), 0.35, 1.2 + 1.5 * k, "ring");
+        this.cinFov = Math.min(this.cinFov, -6 * k); // (la carga acerca la cámara: zoom de acumulación)
         this.hooks.shake(0.04 + 0.1 * k);
       }
       // Cañón de riel: la carga brilla entre las manos y crece hasta el disparo
@@ -195,6 +202,10 @@ export class SuperFx {
       }
     }
     this.updateMissiles(dt); this.updateOrb(dt); this.updateShards(dt);
+    for (const w of [...this.coreWaves_]) { // (oleadas de la Detonación de núcleo: cada una con su cuenta atrás)
+      w.in -= dt;
+      if (w.in <= 0) { this.coreWave(this.coreAt, w); this.coreWaves_.splice(this.coreWaves_.indexOf(w), 1); }
+    }
     for (const v of [...this.vfx]) {
       v.t += dt; const k = v.t / v.dur;
       if (v.kind === "ring") v.mesh.scale.setScalar(v.r * Math.min(1, k * 1.6));
@@ -346,14 +357,12 @@ export class SuperFx {
       }
       case "shards": this.fireShards(); break;
       case "torrent": this.torrentAcc = 0; this.punch(-4, 0.8); this.hooks.flash?.(0.2, COLOR.torrent); this.hooks.sound("zap"); break;
-      case "core": { // la esfera crece desde el cuerpo y arrasa todo el radio
-        const r = tl.radius ?? 13, c = o.clone().setY(1);
-        this.spawn(new THREE.Mesh(sphereGeo, add(col, THREE.BackSide)), c, 0.7, r, "flash");
-        this.spawn(new THREE.Mesh(sphereGeo, add(0xffffff)), c, 0.3, r * 0.4, "flash");
-        this.spawn(new THREE.Mesh(ringGeo, add(col)), at, 0.8, r * 1.15, "ring");
-        this.spawn(new THREE.Mesh(ringGeo, add(0xffffff)), at, 0.5, r * 0.8, "ring");
-        this.blast(o, (tl.damage ?? 900) * this.power, r, "explosive", 1);
-        this.hooks.shake(0.8); this.hooks.sound("boom"); break;
+      case "core": { // el núcleo detona en oleadas de choque que se abren desde el cuerpo, una cada waveDelay
+        const c = o.clone().setY(1);
+        this.spawn(new THREE.Mesh(sphereGeo, add(0xffffff)), c, 0.3, (tl.radius ?? 13) * 0.4, "flash");
+        this.coreAt = o.clone(); this.coreWaves_ = coreWaves(tl).map((w, i) => ({ in: w.t, dmg: w.dmg, r: w.r, first: i === 0 }));
+        this.hooks.shake(0.8); this.hooks.sound("boom");
+        this.punch(9, 1.6); this.slowmo(0.4, 0.22); this.hooks.flash?.(0.6, col); break;
       }
       case "vortex": {
         const p = this.aimAt(tl.range ?? 24, o).setY(1.2); this.active!.at = p;
@@ -363,6 +372,18 @@ export class SuperFx {
         this.hooks.sound("zap"); break;
       }
     }
+  }
+
+  /** Oleada de choque de la Detonación de núcleo: anillos concéntricos, esfera que se abre y columna de luz. */
+  private coreWave(o: THREE.Vector3, w: { dmg: number; r: number; first: boolean }) {
+    const at = o.clone().setY(0.05);
+    this.spawn(new THREE.Mesh(sphereGeo, add(COLOR.core, THREE.BackSide)), o.clone().setY(1), 0.7, w.r, "flash");
+    this.spawn(new THREE.Mesh(ringGeo, add(COLOR.core)), at, 0.8, w.r * 1.15, "ring");
+    this.spawn(new THREE.Mesh(ringGeo, add(0xffffff)), at, 0.5, w.r * 0.8, "ring");
+    this.spawn(new THREE.Mesh(boltGeo, add(COLOR.core)), at.clone().setY(15), 0.55, w.r * 0.32, "beam").scale.y = 30;
+    this.blast(o, w.dmg * this.power, w.r, "explosive", 1);
+    this.hooks.shake(w.first ? 0.8 : 0.45); this.hooks.sound("boom");
+    if (!w.first) this.punch(3, 0.8); // (las oleadas siguientes dan tirón de cámara, más suaves que la primera)
   }
 
   // ---------- Bomba espiritual ----------
