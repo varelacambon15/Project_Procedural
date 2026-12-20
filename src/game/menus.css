@@ -27,6 +27,12 @@
 @keyframes scrFade { from { opacity: 0; } }
 @keyframes scrRise { from { opacity: 0; transform: translateY(6px); } }
 .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.16) 2px 3px); }
+/* 20/12 (E11): menos ruido de barrido y una viñeta de cuadrícula que ordena la composición sin ensuciar el texto. */
+.screen.title::after { opacity: 0.55; background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0, 0, 0, 0.1) 3px 4px); }
+.screen::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 38%, transparent 38%, rgba(2, 5, 6, 0.62) 100%),
+    repeating-linear-gradient(to right, var(--t-grid) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(to bottom, var(--t-grid) 0 1px, transparent 1px 46px); }
 .screen:not(.title):not(.modal) { background: radial-gradient(ellipse at 50% 40%, rgba(5, 10, 12, 0.86), rgba(2, 4, 5, 0.96)); }
 .screen.modal { z-index: 40; background: rgba(2, 4, 5, 0.78); }
 .screen h1, .screen h2, .screen h3 { margin: 0; font-family: var(--display); font-weight: 400; }
@@ -171,10 +177,12 @@ body.touch .actions .btn kbd { display: none !important; }
 .card.empty { color: var(--t-dim); }
 
 /* ---------- Inicio / pausa ---------- */
-.startwrap { grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr); grid-template-rows: minmax(0, 1fr) auto; height: min(100%, 860px); align-content: stretch; }
+.startwrap { grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr); grid-template-rows: minmax(0, 1fr) auto; height: min(100%, 860px); align-content: stretch; padding-block: clamp(14px, 2.2vh, 26px); }
 .startwrap .foot { grid-column: 1 / -1; }
-.brandcol { display: grid; grid-template-rows: auto 1fr auto; gap: clamp(14px, 3vh, 34px); align-content: start; padding: 4px 4px 0 0; }
-.brand { display: grid; gap: 8px; }
+/* 20/12 (E11): aire a la izquierda y marcas de composición: la marca respira y el showcase se lee como panel. */
+.brandcol { position: relative; z-index: 1; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(14px, 3vh, 34px); align-content: start; padding: clamp(12px, 2vw, 26px) clamp(18px, 3vw, 40px) 4px clamp(6px, 1.4vw, 18px); }
+.brandcol::before { content: ""; position: absolute; left: clamp(6px, 1.4vw, 18px); top: clamp(10px, 2vh, 22px); bottom: 10px; width: 2px; background: linear-gradient(to bottom, var(--amber), transparent 72%); opacity: 0.55; }
+.brand { display: grid; gap: 10px; }
 .simline { display: flex; gap: 10px; align-items: baseline; }
 .simline #start-mode { font-family: var(--display); font-size: 20px; color: var(--t-dim); text-transform: uppercase; }
 .brand h1 { font-size: 50px; color: var(--t-ink); text-shadow: 0 0 18px rgba(143, 230, 236, 0.25); }
@@ -187,7 +195,17 @@ body.touch .actions .btn kbd { display: none !important; }
 .mi.on { color: var(--sim); }
 .sub { display: grid; align-content: start; gap: 12px; overflow: auto; }
 .sub[data-panel="show"] { padding: 0; overflow: hidden; align-content: stretch; }
-.showcase { position: relative; height: 100%; min-height: 320px; }
+.showcase { position: relative; height: 100%; min-height: 320px; border: 1px solid var(--t-line); background: linear-gradient(180deg, rgba(10, 18, 21, 0.55), rgba(6, 11, 13, 0.78)); overflow: hidden; }
+.showcase::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(195deg, transparent 55%, rgba(3, 6, 7, 0.72) 100%); }
+/* Esquinas recortadas (marca SIM//): coherente con .panel::before/::after */
+.showcase::after { content: ""; position: absolute; inset: -1px; pointer-events: none; z-index: 1;
+  background:
+    linear-gradient(var(--amber), var(--amber)) left 0 top 0 / 18px 2px,
+    linear-gradient(var(--amber), var(--amber)) left 0 top 0 / 2px 18px,
+    linear-gradient(var(--amber), var(--amber)) right 0 bottom 0 / 18px 2px,
+    linear-gradient(var(--amber), var(--amber)) right 0 bottom 0 / 2px 18px;
+  background-repeat: no-repeat; opacity: 0.7; }
 .viewport { position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--c, var(--sim)) 14%, transparent), transparent 70%); }
 .viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .viewport canvas:active { cursor: grabbing; }
