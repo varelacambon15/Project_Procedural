@@ -96,6 +96,15 @@ export function longArchDesign(archId: string, era: LEra): LongDesign {
   if (era === "classic") { d.extras.vgrip = false; if (d.feed.kind === "box" && d.family === "bullpup") d.feed.kind = "curved"; }
   if (era === "scifi") { d.recv.style = d.recv.style === "round" ? "angular" : d.recv.style; d.recv.rearSlope = Math.max(d.recv.rearSlope, 0.35); }
   if (era === "rustic" && d.fore.kind === "rail") d.fore.kind = "tube";
+  return noFixedOptic(d);
+}
+/**
+ * Sin ópticas fijas (nota del usuario: «o tengan mira de hierro, o miras desmontables»): el lomo «optic» (visor
+ * fundido en la carcasa, sin alza ni raíl) pasa a raíl con sus miras abatibles, donde se monta una óptica desmontable.
+ * Se cambia después de la tirada (misma secuencia aleatoria); las armas guardadas con ese lomo se quedan como estaban.
+ */
+export function noFixedOptic(d: LongDesign): LongDesign {
+  if (d.top === "optic") d.top = ERA_RULES[d.era].rails ? "rail" : "flat";
   return d;
 }
 
@@ -108,7 +117,7 @@ export const LONG_MUTATIONS: Mut[] = [
   // llevan culata ya la traen puesta desde su diseño)
   { id: "stock", structural: true, run: (d, r) => { if (d.family === "bullpup") return; d.stock.kind = pickOther(r, ERA_RULES[d.era].stocks.filter((k) => k !== "integral" && k !== "none"), d.stock.kind); } },
   { id: "fore", structural: true, run: (d, r) => { const l = ERA_RULES[d.era].fores.filter((k) => (d.family === "shotgun" ? true : k !== "pump") && (d.feed.kind === "tube" ? k !== "jacket" && k !== "none" : true) && (k !== "none" || (d.family === "bullpup" && d.barrel.len < 0.16))); d.fore.kind = pickOther(r, l, d.fore.kind); if (d.fore.kind === "pump" && d.feed.kind !== "tube") d.fore.kind = "wood"; } },
-  { id: "top", structural: true, run: (d, r) => { d.top = pickOther(r, ERA_RULES[d.era].tops, d.top); } },
+  { id: "top", structural: true, run: (d, r) => { d.top = pickOther(r, ERA_RULES[d.era].tops, d.top); noFixedOptic(d); } },
   { id: "recv-style", structural: true, run: (d, r) => { d.recv.style = pickOther(r, ERA_RULES[d.era].styles, d.recv.style); d.recv.rearSlope = 0.1 + r() * 0.45; } },
   { id: "feed", structural: true, run: (d, r) => {
     if (d.arch === "pump") { d.feed.kind = "tube"; d.feed.w = 0.02; d.feed.len = d.barrel.len * (0.65 + r() * 0.2); return; } // (la corredera necesita el tubo bajo el cañón: se varía el largo, no el tipo)

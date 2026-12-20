@@ -83,6 +83,9 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
  * kestrel-9)—; se apunta por el lomo, por encima de esas orejas.
  */
 const REAR_IN_BODY = new Set<string>(["x-k-kestrel-9"]);
+/** El modelo trae sus propias miras de hierro (alza de serie): no se le montan las del catálogo. Una óptica de serie
+ *  (punto rojo, holográfica, visor) no cuenta: sin óptica montada se oculta y lleva las de hierro del catálogo. */
+const ownIrons = (e: { ownSight?: { kind: string } } | undefined) => e?.ownSight?.kind === "alza";
 
 export interface AssembledPart { object: THREE.Object3D; role: PartRole; from: AssetEntry; explode: THREE.Vector3; base: THREE.Vector3 }
 /** Punto de anclaje de cada ranura de accesorio (óptica, boca, bajo el cañón y módulo), en coordenadas del grupo;
@@ -668,7 +671,7 @@ export class WeaponAssembler {
     // Miras de hierro de serie: un arma larga sin mira (ni accesorio ni la propia del modelo) monta las de su era en el
     // raíl, para apuntar a través de ellas en vez de con un simple zoom. No cuentan como accesorio (no cambian el arma).
     const handgunT = spec.type === "pistol" || spec.type === "revolver";
-    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || (spec.tweaks?.long?.top === "rib" && spec.type === "bullpup")) && !this.gen.byId.get(spec.parts[0].from)?.ownSight && !REAR_IN_BODY.has(spec.parts[0].from)
+    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || (spec.tweaks?.long?.top === "rib" && spec.type === "bullpup")) && !ownIrons(this.gen.byId.get(spec.parts[0].from)) && !REAR_IN_BODY.has(spec.parts[0].from)
       ? (() => { const all = (this.gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id)); const era = all.filter((j) => j.eras.includes(spec.era ?? "modern")); const l = era.length ? era : all; return l.length ? l[(spec.seed >>> 0) % l.length] : undefined; })()
       : undefined;
     const ironSet = isIron(spec.optic) ? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;
@@ -1159,17 +1162,23 @@ export class WeaponAssembler {
         const sc = await this.nodes(be, "scope");
         if (sc.children.length) { if (size !== 1) { sc.scale.setScalar(size); } add(sc, "scope", be, [0, 1.4, 0]); decor.push({ object: sc }); }
       } }
-    if (spec.optic) for (const p of decor) p.object.visible = false;
-    // Sin mira montada se apunta por la de serie del modelo (su alza o su óptica), si la tiene
-    let ownSight: { kind: string; zoom: number } | undefined;
+    // Óptica de serie del modelo (punto rojo, holográfica, visor) sin óptica montada: no se ve ni se apunta por ella;
+    // el arma lleva sus miras de hierro (defaultIron) y la óptica se monta como accesorio desmontable (nota del usuario:
+    // «o tengan mira de hierro, o miras desmontables»; antes el taller decía «óptica vacía» con una óptica a la vista)
     const os = this.gen.byId.get(spec.parts[0].from)?.ownSight;
-    if (!spec.optic && os && decor.length) {
+    if (spec.optic || (os && !ownIrons(this.gen.byId.get(spec.parts[0].from)))) for (const p of decor) p.object.visible = false;
+    // Sin mira montada se apunta por la de serie del modelo (su alza), si la tiene
+    let ownSight: { kind: string; zoom: number } | undefined;
+    if (!spec.optic && os && os.kind === "alza" && decor.length) {
       const ob = new THREE.Box3(); for (const p of decor) ob.expandByObject(p.object);
       if (!ob.isEmpty()) {
         const lx = os.lens ? os.lens[0] * size : os.kind === "alza" ? ob.min.x : (ob.min.x + ob.max.x) / 2;
         // Alza de serie: la línea pasa por el agujero real de la mira (no por el borde de su caja); si es una
         // muesca abierta, por su borde alto, como antes.
         const hole = os.kind === "alza" && !os.lens ? apertureCenter(decor[0].object) : null;
+        // Alza de mirilla (hueco cerrado) que es solo el alza (no alza y punto en una pieza): como las mirillas del
+        // catálogo, se oculta al apuntar del todo (gun.ts) para que el aro no tape la vista (nota del usuario, ELL6537)
+        if (hole !== null && ob.max.x - ob.min.x < 0.12) decor[0].object.userData.ironRear = "mirilla";
         const ly = os.lens ? os.lens[1] * size : os.kind === "alza" ? (hole ?? ob.max.y - 0.003) : ob.min.y + (ob.max.y - ob.min.y) * 0.62;
         sight = ly; ironRearX = lx; ownSight = { kind: os.kind, zoom: os.zoom };
       }

@@ -681,8 +681,17 @@ export class Gun {
     }
     const d = this.devFx; if (!d || !d.beam || !this.deviceOn) return;
     d.beam.visible = this.viewmodel.visible;
-    const o = d.beam.getWorldPosition(new THREE.Vector3()), q = d.beam.getWorldQuaternion(new THREE.Quaternion());
-    const dir = new THREE.Vector3(1, 0, 0).applyQuaternion(q).normalize();
+    // El láser converge en el punto de mira (centro de la pantalla, por donde salen los disparos): paralelo al cañón
+    // quedaba a un lado y por debajo de donde se apunta (nota del usuario, W748-KPP: «la mira láser está desalineada»)
+    d.beam.quaternion.identity(); d.beam.updateWorldMatrix(true, false);
+    const o = d.beam.getWorldPosition(new THREE.Vector3());
+    const cam = this.camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    this.ray.set(cam, fwd); this.ray.far = 60;
+    const aimHit = solidFirst(this.ray.intersectObjects(this.world, true));
+    const target = cam.addScaledVector(fwd, aimHit ? aimHit.distance : 60);
+    const dir = target.sub(o).normalize();
+    const pq = d.beam.parent!.getWorldQuaternion(new THREE.Quaternion());
+    d.beam.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.clone().applyQuaternion(pq.clone().invert()));
     this.ray.set(o, dir); this.ray.far = 60;
     const hit = solidFirst(this.ray.intersectObjects(this.world, true));
     const dist = hit ? hit.distance : 60, sc = d.beam.getWorldScale(new THREE.Vector3()).x || 1;
