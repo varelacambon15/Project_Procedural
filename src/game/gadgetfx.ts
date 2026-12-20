@@ -6,8 +6,9 @@ import * as THREE from "three";
 import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
 import type { GadgetKind, GadgetSpec } from "./gadgets";
-import { GADGET_KINDS } from "./gadgets";
+import { GADGET_KINDS, GRAVITY_WELL, TURRET_INTERVAL } from "./gadgets";
 import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./gadgetmodel";
+import { BEAM_RADIUS } from "./combatfx";
 
 export interface GadgetHooks {
   enemies(): Dummy[];
@@ -49,6 +50,37 @@ export function hookRay(eye: THREE.Vector3, dir: THREE.Vector3, range: number, o
   return null;
 }
 export const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb", "hook2", "barrier", "drone", "healgen", "dampener", "suppress"];
+
+/**
+ * Arpón eléctrico: su cable es `width` veces el grosor de un haz de energía, y al clavarse deja un destello de
+ * `flash` metros y `arcs` arcos sueltos de hasta `arcReach` metros alrededor del punto de impacto.
+ */
+export const HARPOON_FX = { width: 3, flash: 1.2, arcs: 3, arcReach: 1.6 } as const;
+/** Radio de los tramos de los arcos eléctricos (varillas finas) y tramos de cada arco. */
+export const ARC_RADIUS = 0.012;
+const ARC_SEGS = 6;
+const UP = new THREE.Vector3(0, 1, 0);
+/** Cilindro unitario que las varillas de gadgetfx (cable y arcos del arpón) orientan y escalan. */
+const rodGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+
+/**
+ * Recorrido de un arco eléctrico de `a` a `b`: línea quebrada de `ARC_SEGS` tramos cuyos puntos se desvían hasta
+ * `jag` metros en dos ejes perpendiculares al recorrido; la desviación es nula en los extremos y máxima en el centro.
+ */
+export function arcPoints(a: THREE.Vector3, b: THREE.Vector3, jag = 0.2, rnd: () => number = Math.random): THREE.Vector3[] {
+  const d = b.clone().sub(a), len = d.length();
+  if (len < 1e-4) return [a.clone(), b.clone()];
+  const dir = d.clone().divideScalar(len);
+  // (si el arco es casi vertical, el primer eje se toma horizontal para que los dos sean perpendiculares al recorrido)
+  const side = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3().crossVectors(dir, UP).normalize();
+  const up = new THREE.Vector3().crossVectors(side, dir).normalize();
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= ARC_SEGS; i++) {
+    const k = i / ARC_SEGS, w = i === 0 || i === ARC_SEGS ? 0 : Math.sin(Math.PI * k) * jag; // (los extremos, exactos)
+    pts.push(a.clone().addScaledVector(d, k).addScaledVector(side, (rnd() * 2 - 1) * w).addScaledVector(up, (rnd() * 2 - 1) * w));
+  }
+  return pts;
+}
 
 export class GadgetFx {
   private live: Live[] = [];
@@ -112,6 +144,13 @@ export class GadgetFx {
     const g = new THREE.BufferGeometry().setFromPoints([a, b]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 })); this.scene.add(m); this.fx.push({ m, t: 0, life: 0.08 });
   }
   private burst(at: THREE.Vector3, r: number, c: number) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), add(c, 0.6)); m.position.copy(at); m.scale.setScalar(r * 0.3); m.userData.r = r; this.scene.add(m); this.fx.push({ m, t: 0, life: 0.35 }); }
+  /** Varilla aditiva de radio `r` entre dos puntos (cilindro unitario orientado y estirado); se apaga sola como los demás efectos breves. */
+  private rod(a: THREE.Vector3, b: THREE.Vector3, r: number, c: number, life: number, fx: string) {
+    const d = b.clone().sub(a), len = Math.max(0.001, d.length());
+    const m = new THREE.Mesh(rodGeo, add(c, 0.7)); m.userData.fx = fx;
+    m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); m.scale.set(r, len, r);
+    this.scene.add(m); this.fx.push({ m, t: 0, life });
+  }
   private explode(at: THREE.Vector3, r: number, dmg: number, c: number) {
     this.burst(at, r, c); this.hooks.sound("boom");
     for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd < r) { const c = d.center; this.hooks.onHit(d, c, dmg * (1 - 0.6 * dd / r), "explosive"); d.push(c.sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
@@ -165,10 +204,20 @@ export class GadgetFx {
         // Instantáneo: lo que hay en la mira (enemigo más cercano a la línea de tiro, hasta su alcance)
         const { eye, dir } = this.hooks.view(); let best: Dummy | null = null, bd = 1e9;
         for (const d of this.hooks.enemies()) { if (!d.alive) continue; const to = d.center.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
-        const end = best ? best.center.clone() : eye.clone().addScaledVector(dir, 12);
-        this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
+        const end = best ? best.center.clone() : eye.clone().addScaledVector(dir, 12), from = eye.clone().add(new THREE.Vector3(0, -0.2, 0));
+        this.beam(from, end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
+        // Arpón: además del haz fino, un cable 3 veces más grueso
+        if (g.kind === "harpoon") this.rod(from, end, BEAM_RADIUS * HARPOON_FX.width, c, 0.16, "cable");
         if (!best) return true;
         if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
+        // ...y al clavarse, destello y arcos sueltos alrededor del impacto
+        this.burst(end, HARPOON_FX.flash, c);
+        for (let k = 0; k < HARPOON_FX.arcs; k++) {
+          const a = Math.random() * Math.PI * 2, reach = HARPOON_FX.arcReach * (0.5 + Math.random() * 0.5);
+          const to = end.clone().add(new THREE.Vector3(Math.cos(a) * reach, (Math.random() - 0.5) * reach, Math.sin(a) * reach));
+          const pts = arcPoints(end, to, 0.12);
+          for (let i = 1; i < pts.length; i++) this.rod(pts[i - 1], pts[i], ARC_RADIUS, c, 0.1, "arc");
+        }
         this.hooks.onHit(best, best.center, g.power, "electrico");
         for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.beam(best.center, d.center, c); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
         best.slow(g.duration, 0.1); return true;
@@ -292,7 +341,7 @@ export class GadgetFx {
             if (head) head.rotation.y = (head.name === "mov_torreta" ? aim : Math.atan2(d.center.x - from.x, d.center.z - from.z)) - L.root.rotation.y;
             else L.root.rotation.y = aim;
             if (L.cd <= 0) {
-              L.cd = 0.22; this.beam(from, d.center, GADGET_KINDS[L.kind].color);
+              L.cd = TURRET_INTERVAL; this.beam(from, d.center, GADGET_KINDS[L.kind].color);
               this.hooks.onHit(d, d.center, g.power, null); this.hooks.sound("shot");
               // Torreta de supresión: además frena al objetivo un instante
               if (L.kind === "suppress") d.slow(0.6, 0.45);
@@ -334,9 +383,9 @@ export class GadgetFx {
           for (const d of this.hooks.enemies()) {
             if (!d.alive || d.group.position.distanceTo(L.pos) > g.radius) continue;
             if (L.kind === "slowfield") d.slow(0.3, g.power);
-            else { const to = L.pos.clone().sub(d.group.position).setY(0); if (to.length() > 0.6) d.group.position.addScaledVector(to.normalize(), dt * 4); d.slow(0.3, 0.2); }
+            // Pozo de gravedad: solo control (arrastra al centro y los deja a media velocidad); no hace daño
+            else { const to = L.pos.clone().sub(d.group.position).setY(0); if (to.length() > 0.6) d.group.position.addScaledVector(to.normalize(), dt * GRAVITY_WELL.pull); d.slow(0.3, GRAVITY_WELL.slow); }
           }
-          if (L.kind === "gravity" && done) this.explode(L.pos.clone().setY(1), g.radius * 0.6, g.power * 3, GADGET_KINDS.gravity.color);
           L.root.rotation.y += dt * (L.kind === "gravity" ? 3 : 0.5);
           break;
         }

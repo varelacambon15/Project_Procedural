@@ -23,7 +23,7 @@ interface KindDef { damage: number; radius: number; charges: number; recharge: n
 export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   // Fragmentación: el estándar
   frag: { damage: 260, radius: 6, charges: 2, recharge: 9, fuse: 1.6, element: "explosive", color: 0x6a7a50 },
-  // Incendiaria: menos estallido, deja quemaduras
+  // Incendiaria: menos estallido, prende fuego y deja un charco que sigue quemando (fireZone)
   incendiary: { damage: 150, radius: 5.5, charges: 2, recharge: 11, fuse: 1.5, element: "fuego", color: 0xd8602a },
   // Descarga: aturde a todos los de la zona
   shock: { damage: 120, radius: 7, charges: 3, recharge: 8, fuse: 1.3, element: "electrico", color: 0x4ad8ff },
@@ -93,6 +93,7 @@ export function makeGrenade(seed: number, kind?: GrenadeKind, rarity?: GrenadeRa
  * - `cryoSlow`: segundos y factor de ralentización de la congelación.
  * - `inkMark`: segundos que un enemigo queda marcado por la tinta.
  * - `sirenDraw`: segundos que el señuelo sonoro atrae a los enemigos.
+ * - `fireZone`: el charco de fuego que deja la incendiaria al estallar (radio, duración y daño por segundo).
  */
 export const GRENADE_EFFECTS = {
   dirfrag: { triggerRange: 3.2, triggerSpeed: 6 },
@@ -101,6 +102,7 @@ export const GRENADE_EFFECTS = {
   siren: { draw: 5 },
   cryo: { slow: 4.5, factor: 0.35 },
   ink: { mark: 8 },
+  incendiary: { radius: 2.5, seconds: 4, dps: 25, tick: 0.5 },
 } as const;
 export function proximityTriggered(kind: string, dist: number, speed = 0): boolean {
   if (kind !== "dirfrag") return false;
@@ -111,6 +113,15 @@ export const smokeBlind = (kind: string) => (kind === "smoke" ? GRENADE_EFFECTS.
 export const cryoSlow = (kind: string) => (kind === "cryo" ? GRENADE_EFFECTS.cryo : null);
 export const inkMark = (kind: string) => (kind === "ink" ? GRENADE_EFFECTS.ink.mark : 0);
 export const sirenDraw = (kind: string) => (kind === "siren" ? GRENADE_EFFECTS.siren.draw : 0);
+/**
+ * Charco de fuego que deja al estallar la granada `g` (solo la incendiaria; null en las demás). El daño por segundo es
+ * el de un ejemplar común y crece con la rareza en la misma proporción que su estallido; se aplica cada `tick` s.
+ */
+export function fireZone(g: Pick<GrenadeSpec, "kind" | "damage">) {
+  if (g.kind !== "incendiary") return null;
+  const f = GRENADE_EFFECTS.incendiary;
+  return { radius: f.radius, seconds: f.seconds, dps: f.dps * g.damage / GRENADE_KINDS.incendiary.damage, tick: f.tick };
+}
 
 /** Daño a una distancia del centro: entero en el núcleo (30 % del radio) y cae hasta el 25 % en el borde. */
 export function falloff(g: Pick<GrenadeSpec, "damage" | "radius">, dist: number): number {

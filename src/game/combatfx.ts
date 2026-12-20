@@ -76,7 +76,9 @@ const SPARK_GEO = new THREE.BoxGeometry(0.018, 0.018, 0.018);
 // Trazadoras muy sutiles: finas, cortas y tenues (radio 3,2 mm y como máximo 14 m de recorrido).
 const TRACER_LEN = 14;
 const ROD_GEO = new THREE.CylinderGeometry(0.0032, 0.0032, 1, 6, 1, true);
-const BEAM_GEO = new THREE.CylinderGeometry(0.022, 0.022, 1, 8, 1, true);
+// Radio del haz de energía (los haces de equipamiento); el cable del arpón se dibuja con el triple (gadgetfx).
+export const BEAM_RADIUS = 0.022;
+const BEAM_GEO = new THREE.CylinderGeometry(BEAM_RADIUS, BEAM_RADIUS, 1, 8, 1, true);
 const CASING_GEO: Record<CasingKind, THREE.CylinderGeometry> = {
   small: new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 6),
   big: new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6),
