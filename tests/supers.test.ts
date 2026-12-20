@@ -38,7 +38,36 @@ describe("súperes: muestreo y medidor", () => {
   });
 });
 
-import { ROLLABLE_IDS, SPIRIT_REQ, rollSuperToken, spiritProgressVisible, spiritUnlocked } from "../src/game/supers";
+import { ROLLABLE_IDS, SPIRIT_REQ, coreWaves, rollSuperToken, seekerSalvos, spiritProgressVisible, spiritUnlocked } from "../src/game/supers";
+describe("súper: detonación de núcleo en oleadas y enjambre en salvas", () => {
+  it("el núcleo reparte su daño en oleadas escalonadas y con radio creciente", () => {
+    const w = coreWaves(SUPERS.core);
+    expect(w).toHaveLength(3);
+    expect(w[0].t).toBe(0);
+    for (let i = 1; i < w.length; i++) expect(w[i].t - w[i - 1].t).toBeCloseTo(0.4, 5);
+    expect(w.reduce((a, x) => a + x.dmg, 0)).toBeCloseTo(SUPERS.core.damage!, 5);
+    for (let i = 1; i < w.length; i++) expect(w[i].r).toBeGreaterThan(w[i - 1].r);
+    for (const x of w) { expect(x.dmg).toBeGreaterThan(0); expect(x.r).toBeCloseTo(13 * (1 + 0.12 * w.indexOf(x)), 5); }
+  });
+  it("con waves/waveDelay propios se respeta el reparto (4 oleadas, 0,25 s)", () => {
+    const w = coreWaves({ damage: 400, radius: 10, waves: 4, waveDelay: 0.25 });
+    expect(w).toHaveLength(4);
+    expect(w[3].t).toBeCloseTo(0.75, 5);
+    expect(w.reduce((a, x) => a + x.dmg, 0)).toBeCloseTo(400, 5);
+    expect(w[0].r).toBeCloseTo(10, 5);
+  });
+  it("los buscadores salen en dos salvas que suman todos los misiles", () => {
+    const s = seekerSalvos(SUPERS.seekers);
+    expect(s).toHaveLength(2);
+    expect(s.reduce((a, x) => a + x.count, 0)).toBe(SUPERS.seekers.count);
+    expect(s[0].delay).toBe(0); expect(s[1].delay).toBeGreaterThan(s[0].delay);
+    expect(seekerSalvos({ count: 7, salvos: 3 })).toHaveLength(3);
+    expect(seekerSalvos({ count: 7, salvos: 3 }).reduce((a, x) => a + x.count, 0)).toBe(7);
+    expect(seekerSalvos({ count: 10, salvos: 99 })).toHaveLength(10);
+    expect(seekerSalvos({ count: 10, salvos: 99 }).reduce((a, x) => a + x.count, 0)).toBe(10);
+  });
+});
+
 describe("súperes: fichas y Spirit Nova", () => {
   it("el sorteo da una súper bloqueada sin repetir y excluye a Spirit Nova", () => {
     expect(ROLLABLE_IDS).toHaveLength(21); expect(ROLLABLE_IDS).not.toContain("spirit");
