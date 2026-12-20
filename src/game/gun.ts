@@ -116,6 +116,7 @@ const shellMat = new THREE.MeshStandardMaterial({ color: 0xa02a1e, roughness: 0.
 
 /** E14: materiales de todas las mallas de un objeto, sin repetir (para darles el plano de recorte de la reconstrucción). */
 const DIGI_DOWN = new THREE.Vector3(0, -1, 0);
+const DIGI_V = new THREE.Vector3();
 const digiMaterials = (root: THREE.Object3D) => { const out: THREE.Material[] = []; root.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) for (const mt of Array.isArray(x.material) ? x.material : [x.material]) if (!out.includes(mt)) out.push(mt); }); return out; };
 /** E14: caja de un objeto en su propio marco (como Box3.setFromObject, pero sin pasar por el mundo: el arma se mueve cada fotograma). */
 function digiLocalBox(root: THREE.Object3D) {
@@ -1483,23 +1484,34 @@ export class Gun {
     d.box = digiLocalBox(g);
     const b = d.box;
     if (b.isEmpty() || !isFinite(b.min.y) || !isFinite(b.max.y)) return; // (sin caja fiable no hay línea; el recorte sigue)
-    // (E14: contorno del corte, no una superficie: un plano horizontal tan cerca de la cámara se vuelve una sábana)
-    const w = Math.min(3, b.max.x - b.min.x + 0.02) / 2, dep = Math.min(3, b.max.z - b.min.z + 0.02) / 2;
+    // (E14: marco en pantalla alrededor de la parte del arma que falta por construir; se recalcula en digiClip. Un
+    //  rectángulo en el plano del arma salía escorado y separado de ella porque el arma va girada en primera persona.)
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-w, 0, -dep, w, 0, -dep, w, 0, dep, -w, 0, dep]), 3));
-    const scan = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.9 }));
-    scan.position.set((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2); scan.layers.set(1); scan.renderOrder = 11;
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
+    const scan = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.9, depthTest: false }));
+    scan.frustumCulled = false; scan.layers.set(0); scan.renderOrder = 11; // (capa 0: la misma cámara que dibuja el arma)
     scan.onBeforeRender = () => this.digiClip();
-    g.add(scan); d.scan = scan;
+    this.scene.add(scan); d.scan = scan;
     this.digiClip(); // (primer fotograma ya recortado: sin esto el arma entera parpadearía un fotograma)
   }
-  /** E14: plano de recorte y línea de escaneo a la altura de construcción (se ve lo ya construido: por debajo del plano). */
+  /** E14: plano de recorte y marco de escaneo a la altura de construcción (se ve lo ya construido: por debajo del plano). */
   private digiClip() {
     const d = this.digi, m = this.model; if (!d || !m || !d.scan) return;
     m.group.updateWorldMatrix(true, false);
     const b = d.box, y = THREE.MathUtils.clamp(b.min.y + (b.max.y - b.min.y) * d.st.build, b.min.y, b.max.y);
-    d.scan.position.y = y; d.scan.visible = d.st.build < 1;
     this.digiPlane.set(DIGI_DOWN, y + 0.002).applyMatrix4(m.group.matrixWorld);
+    const scan = d.scan; scan.visible = d.st.build < 1; if (!scan.visible) return;
+    // caja de lo que falta (y..max.y) en pantalla: 8 esquinas -> rectángulo que se cierra con el corte
+    const cam = this.camera, M = m.group.matrixWorld, v = DIGI_V;
+    cam.updateMatrixWorld();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, zn = Infinity;
+    for (const cx of [b.min.x, b.max.x]) for (const cy of [y, b.max.y]) for (const cz of [b.min.z, b.max.z]) {
+      v.set(cx, cy, cz).applyMatrix4(M).project(cam);
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); zn = Math.min(zn, v.z);
+    }
+    const pos = scan.geometry.attributes.position, z = Math.min(1, zn - 0.001), c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    for (let i = 0; i < 4; i++) { v.set(c[i][0], c[i][1], z).unproject(cam); pos.setXYZ(i, v.x, v.y, v.z); }
+    pos.needsUpdate = true;
   }
 
   /** Enemigos revelados (escáner, reconocimiento): rombo naranja sobre la cabeza que se ve a través de las paredes. */
