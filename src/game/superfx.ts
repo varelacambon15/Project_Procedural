@@ -156,6 +156,17 @@ export class SuperFx {
     const c = this.cast_;
     if (c) {
       c.t += dt; const tl = SUPERS[c.id];
+      // Carga: motes de energía que suben por el cuerpo y anillos en los pies mientras se acumula (core y Spirit
+      // tienen su carga propia; el torrente no espera: sale a los 0,45 s)
+      if (!c.hit && c.t > 0.15 && c.id !== "core" && c.id !== "spirit" && c.id !== "torrent") {
+        const k = Math.min(1, c.t / tl.hit), col = COLOR[c.id];
+        if (Math.random() < dt * (3 + 5 * k)) {
+          const a = Math.random() * Math.PI * 2, r = 0.35 + Math.random() * 0.55;
+          this.spawn(new THREE.Mesh(sphereGeo, add(Math.random() < 0.5 ? col : 0xffffff)), origin.clone().add(new THREE.Vector3(Math.cos(a) * r, 0.15 + Math.random() * 1.7 * (1 - k * 0.5), Math.sin(a) * r)), 0.18, 0.03 + 0.05 * k, "flash");
+        }
+        if (Math.random() < dt * 1.6) this.spawn(new THREE.Mesh(ringGeo, add(col)), origin.clone().setY(0.05), 0.4, 0.9 + 1.6 * k, "ring");
+        this.cinFov = Math.min(this.cinFov, -3.5 * k); // (zoom de acumulación suave)
+      }
       if (c.id === "spirit" && !c.hit) this.chargeOrb(c.t, tl, origin);
       // Torrente de cristal: chorro continuo desde la palma; cristales finos que atraviesan, con dispersión del ancho de un rayo
       if (c.id === "torrent" && c.hit && c.t < tl.hit + (tl.active ?? 3)) { this.torrentAcc += dt * (tl.rate ?? 70); while (this.torrentAcc >= 1) { this.torrentAcc--; this.torrentShard(tl); } this.hooks.shake(0.05); }
@@ -237,6 +248,9 @@ export class SuperFx {
   private trigger(id: SuperId, o: THREE.Vector3) {
     this.hooks.sig?.(id);
     const tl = SUPERS[id], at = o.clone().setY(0.05), col = COLOR[id];
+    // Onda de choque del desatarse: doble anillo desde los pies, común a todos (cada súper suma encima lo suyo)
+    this.spawn(new THREE.Mesh(ringGeo, add(col)), at, 0.55, 4.5, "ring");
+    this.spawn(new THREE.Mesh(ringGeo, add(0xffffff)), at, 0.4, 3, "ring");
     if (LASTING.has(id)) this.active = { id, t: 0, next: 0, at: at.clone() };
     switch (id) {
       case "shockwave": {
@@ -252,7 +266,7 @@ export class SuperFx {
         this.spawn(new THREE.Mesh(sphereGeo, add(col, THREE.BackSide)), o.clone().setY(1.4), 0.45, 3.2, "flash");
         this.punch(3, 0.6); this.hooks.flash?.(0.25, col);
         this.hooks.shake(0.25); this.hooks.sound("boom"); break;
-      case "storm": this.hooks.shake(0.2); break;
+      case "storm": this.punch(2.5, 0.5); this.hooks.flash?.(0.2, col); this.hooks.shake(0.2); break;
       case "inferno": {
         // Anillo de fuego que se abre desde el jugador: daño de fuego (las víctimas arden unos segundos)
         const r = tl.radius ?? 12;
