@@ -176,3 +176,83 @@ export const MELEE_MAX_DY = 1.2;
 export function meleeReach(dist: number, dy: number, range: number, maxDy = MELEE_MAX_DY): boolean {
   return Math.abs(dy) <= maxDy && dist <= range;
 }
+
+/** Caja pisable para el pathing de altura (escalones, pasarelas, balcones, azoteas). */
+export interface ClimbBox { minX: number; maxX: number; minZ: number; maxZ: number; top: number }
+export interface P3 { x: number; z: number; y: number }
+
+/**
+ * Siguiente punto hacia un objetivo en alto (04: pasarelas): si el objetivo está más de `maxDy` por encima, busca el
+ * camino de escalones pisables (subidas de como mucho `step` m entre cajas que se tocan o casi) y devuelve el centro
+ * de la siguiente caja; `null` si ya está a la misma altura, si el destino no está sobre una caja o no hay camino.
+ * Lógica pura para probarla con las salas de `raidgen`; el movimiento lo aplica `dummies.ts`.
+ */
+export function climbWaypoint(from: P3, to: P3, boxes: readonly ClimbBox[], maxDy = MELEE_MAX_DY, step = 0.5, link = 0.5): P2 | null {
+  if (to.y - from.y <= maxDy) return null;
+  const inside = (b: ClimbBox, x: number, z: number) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+  let target = -1, targetGap = Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (!inside(b, to.x, to.z)) continue;
+    const gap = Math.abs(b.top - to.y);
+    if (gap <= 0.45 && gap < targetGap) { target = i; targetGap = gap; }
+  }
+  if (target < 0) return null;
+  // Nodo de salida: la caja en la que está de pie, o el suelo (índice boxes.length) si está a ras de suelo.
+  let start = -1, startGap = Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (!inside(b, from.x, from.z)) continue;
+    const gap = Math.abs(b.top - from.y);
+    if (gap <= 0.3 && gap < startGap) { start = i; startGap = gap; }
+  }
+  const groundNode = boxes.length;
+  const onGround = start < 0 && from.y <= step;
+  if (start < 0) { if (onGround) start = groundNode; else return null; }
+  if (start === target) return null;
+
+  const gap1 = (a: ClimbBox, b: ClimbBox) => Math.max(0, Math.max(a.minX - b.maxX, b.minX - a.maxX), Math.max(a.minZ - b.maxZ, b.minZ - a.maxZ));
+  const n = boxes.length + 1, dist = new Array<number>(n).fill(Infinity), prev = new Array<number>(n).fill(-1), done = new Array<boolean>(n).fill(false);
+  dist[start] = 0;
+  for (let pass = 0; pass < n; pass++) {
+    let u = -1, best = Infinity;
+    for (let i = 0; i < n; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+    if (u < 0 || u === target) break;
+    done[u] = true;
+    const reach = (v: number, w: number) => {
+      if (done[v] || v === u) return;
+      if (v === target) {
+        // (el destino no es un nodo de tránsito: solo se llega desde una caja a su altura o más abajo)
+      }
+      if (w < dist[v]) { dist[v] = w; prev[v] = u; }
+    };
+    if (u === groundNode) {
+      const cx = from.x, cz = from.z;
+      for (let j = 0; j < boxes.length; j++) {
+        const b = boxes[j];
+        if (b.top <= step) {
+          const dx = Math.max(b.minX - cx, 0, cx - b.maxX), dz = Math.max(b.minZ - cz, 0, cz - b.maxZ);
+          reach(j, dist[u] + Math.hypot(dx, dz) + 0.01);
+        }
+      }
+      continue;
+    }
+    const a = boxes[u];
+    const acx = (a.minX + a.maxX) / 2, acz = (a.minZ + a.maxZ) / 2;
+    for (let j = 0; j < boxes.length; j++) {
+      if (j === u) continue;
+      const b = boxes[j];
+      const up = b.top - a.top;
+      if (up <= 0.01 || up > step + 1e-6 || gap1(a, b) > link) continue;
+      reach(j, dist[u] + Math.hypot((b.minX + b.maxX) / 2 - acx, (b.minZ + b.maxZ) / 2 - acz));
+    }
+  }
+  if (!Number.isFinite(dist[target])) return null;
+  // Retrocede hasta el primer paso que no sea el nodo de salida.
+  let cur = target;
+  while (prev[cur] >= 0 && prev[cur] !== start) cur = prev[cur];
+  if (prev[cur] < 0) return null;
+  if (cur === target) return { x: to.x, z: to.z };
+  const b = boxes[cur];
+  return { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
+}

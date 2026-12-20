@@ -18,6 +18,7 @@ import { startAmbience, stopAmbience } from "./audio";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
 import { propGroup } from "./props/mesh";
 import { enemyGround } from "./ground";
+import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
@@ -289,7 +290,7 @@ export class Raid {
     this.scene.remove(this.group); this.group = new THREE.Group();
     this.scan = null; resetMaterializeState(this.scanState);
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
-    this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null;
+    this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null; enemyGround.climb = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
     this.ally = null; this.failedSent = false; this.convoy = null;
   }
@@ -1147,6 +1148,8 @@ export class Raid {
     g.add(this.scan);
     this.hooks.onLook?.(map.theme);
     enemyGround.at = this.surfaces.length ? (x, z, y) => this.floorAt(x, z, y) : null;
+    const climbBoxes = this.surfaces.map((b) => ({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, top: b.max.y }));
+    enemyGround.climb = climbBoxes.length ? (from, to) => climbWaypoint(from, to, climbBoxes) : null;
     this.scene.add(g);
   }
 
