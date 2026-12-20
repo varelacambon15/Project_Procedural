@@ -64,6 +64,35 @@ export function cycleSounds(m: SoundManifest, type: string, kind: string): strin
   return [];
 }
 
+/**
+ * Disparo ajeno (el clon en la cacería) según a cuántos metros del oído suena. Cerca, la misma muestra que oye el
+ * jugador (seca, con transitorio); lejos, el eco de distancia `lejano` del pack, que hasta ahora solo sonaba en la
+ * mini torreta. Entre `cerca` y `lejos` suenan las dos en mezcla de igual potencia (sin salto de volumen ni de timbre).
+ * Si el tipo no tiene `lejano`, siempre suena la muestra seca. `rolloff` es la caída por distancia del posicional.
+ *
+ * Niveles medidos decodificando el pack (puente/herramientas/medir-sonidos.mjs, RMS de los 100 ms más fuertes): los
+ * `lejano` traen 7-20 dB menos de nivel que los `disparo` de su tipo, por eso el eco lleva ganancia 3 y no ~0,5. Con
+ * eso, el disparo lejano suena +1…+10 dB por encima de la seca atenuada de antes, un eco solo no pasa de −6 dBFS de pico
+ * a 24 m y el volumen no sube al alejarse.
+ */
+export const REMOTE_SHOT = { cerca: 10, lejos: 24, gain: 0.55, ecoGain: 3, ecoRolloff: 0.5 } as const;
+/** El eco de pistola y revólver (la misma grabación) viene 17-20 dB por debajo de su seca, frente a 7-14 dB en los demás tipos. */
+const ECO_NIVEL: Record<string, number> = { pistol: 4, revolver: 4 };
+export interface RemoteShot { main: string | null; mainGain: number; eco: string | null; ecoGain: number; rolloff: number; rate: number }
+export function pickRemoteShot(m: SoundManifest, type: string, dist: number, rand: () => number = Math.random): RemoteShot | null {
+  const k = soundType(type), t = k ? m.tipos[k] : undefined;
+  if (!k || !t) return null;
+  const fase = Math.min(1, Math.max(0, (dist - REMOTE_SHOT.cerca) / (REMOTE_SHOT.lejos - REMOTE_SHOT.cerca))) * Math.PI / 2; // 0 cerca → π/2 lejos
+  const seco = pickOf(t.disparo, rand), eco = t.lejano?.length ? pickOf(t.lejano, rand) : null;
+  // Sin eco en el pack la seca no se apaga al lejos
+  const secoGain = REMOTE_SHOT.gain * (eco ? Math.cos(fase) : 1), main = seco && (!eco || fase < Math.PI / 2) ? seco : null;
+  return {
+    main, mainGain: main ? secoGain : 0,
+    eco: eco && fase > 0 ? eco : null, ecoGain: eco && fase > 0 ? REMOTE_SHOT.ecoGain * Math.pow(10, (ECO_NIVEL[k] ?? 0) / 20) * Math.sin(fase) : 0,
+    rolloff: REMOTE_SHOT.ecoRolloff, rate: 0.97 + rand() * 0.06, // (pack: variación de tono de ±3-4 % por disparo)
+  };
+}
+
 /** Todos los archivos de un tipo (para cargarlos de una vez, al equipar un arma de ese tipo). */
 export function filesOfType(m: SoundManifest, type: string): string[] {
   const k = soundType(type), t = k ? m.tipos[k] : undefined;

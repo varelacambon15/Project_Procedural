@@ -440,7 +440,7 @@ export function playRendered(key: string, render: () => Float32Array, gain: numb
   }
   return playSample(buf, gain, rate);
 }
-export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number }
+export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number; rolloff?: number }
 
 /**
  * Igual que `playSample` pero posicional: un PannerNode atenúa por distancia y reparte izquierda/derecha según la
@@ -453,7 +453,7 @@ export function playSampleAt(buf: AudioBuffer | null, gain: number, pos: Vec3, l
     const a = audio(), src = a.createBufferSource(), g = a.createGain(), p = a.createPanner();
     const rate = opts.rate ?? 1, fadeIn = opts.fadeIn ?? 0.02;
     src.buffer = buf; src.playbackRate.value = rate;
-    p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 3; p.rolloffFactor = 0.7; p.maxDistance = 80;
+    p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 3; p.rolloffFactor = opts.rolloff ?? 0.7; p.maxDistance = 80;
     const place = (pp: Vec3, ll: Vec3, qq: Quat) => {
       const v = listenerSpace(pp, ll, qq);
       p.positionX.value = v.x; p.positionY.value = v.y; p.positionZ.value = v.z;
