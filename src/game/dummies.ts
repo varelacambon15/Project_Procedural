@@ -171,6 +171,8 @@ export function randomLook(rnd: () => number = Math.random): DummyLook {
 }
 /** Marca de impacto (cuadradito oscuro, pixelado) y su versión metálica (más clara). */
 const MARK_GEO = new THREE.PlaneGeometry(0.035, 0.035);
+/** Vida de una marca de impacto en el cuerpo y tramo final en que se encoge hasta irse (s). */
+const MARK_LIFE = 12, MARK_FADE = 2;
 const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
 /** Fragmentos del estallido de cabeza (15/12): geometría unitaria compartida (el mesh se escala) y materiales
@@ -305,26 +307,40 @@ export class Dummy {
     this.hitGlow = crit ? 0.5 : 0.25; this.glowColor.set(crit ? 0xfff0a0 : 0xffffff);
     if (!this.alive && this.deadT === 0) { const f = local.clone().setY(0).normalize(); this.deathDir.set(f.x, f.z); this.deathV.copy(f).multiplyScalar(0.8 + 2.5 * Math.min(1, dmg / 200) / mass); this.deathTilt = 0.01; }
     if (!fx) return;
-    // Partículas: chispas en blindados (o casco), fragmentos pixelados en la cabeza, polvo y trozos en el resto
-    const metal = zone === "shield" || (zone === "head" && this.helmeted) || (zone === "body" && this.armored);
+    // Partículas: chispas en blindados (o casco), energía en el escudo, aceite en robots, fragmentos en la cabeza, polvo y trozos en el resto
+    const shield = zone === "shield", metal = !shield && ((zone === "head" && this.helmeted) || (zone === "body" && this.armored && !this.mech));
+    const robot = this.mech && !shield && !metal, hard = shield || metal;
     const back = dir.clone().negate(), floor = this.floorY();
     const n = Math.round((crit ? 10 : 6) * Math.min(1.6, 0.6 + s));
     for (let i = 0; i < n; i++) {
-      const col = metal ? (Math.random() < 0.5 ? 0xffd27a : 0xfff4d0) : zone === "head" ? (Math.random() < 0.6 ? new THREE.Color(this.look?.suit ?? 0xd2702e).getHex() : 0xf0e6d8) : (Math.random() < 0.5 ? 0xb8b0a4 : new THREE.Color(this.look?.suit ?? 0xd2702e).getHex());
-      const v = back.clone().multiplyScalar(metal ? 2.5 : 1.4).add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * (metal ? 2 : 1.6), (Math.random() - 0.5) * 2));
-      gore.bit(point, v, col, { glow: metal, g: !metal, floor, life: metal ? 0.22 : 0.5 + Math.random() * 0.3, size: metal ? 0.7 : zone === "head" ? 1.6 : 1.1 });
+      const col = hard ? (shield ? (Math.random() < 0.5 ? 0xaef4ff : 0x5fd0f0) : (Math.random() < 0.5 ? 0xffd27a : 0xfff4d0))
+        : robot ? (Math.random() < 0.6 ? 0x3d321c : 0x6b5424)
+        : zone === "head" ? (Math.random() < 0.6 ? new THREE.Color(this.look?.suit ?? 0xd2702e).getHex() : 0xf0e6d8) : (Math.random() < 0.5 ? 0xb8b0a4 : new THREE.Color(this.look?.suit ?? 0xd2702e).getHex());
+      const v = back.clone().multiplyScalar(hard ? 2.5 : robot ? 1.4 : 1.4).add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * (hard ? 2 : 1.6), (Math.random() - 0.5) * 2));
+      gore.bit(point, v, col, { glow: hard, g: !hard, floor, life: hard ? 0.22 : robot ? 0.42 + Math.random() * 0.25 : 0.5 + Math.random() * 0.3, size: hard ? 0.7 : robot ? 1.25 : zone === "head" ? 1.6 : 1.1 });
     }
-    // Marca de impacto: pegada a la pieza más cercana (se mueve con ella), máximo 14
+    // Marca de impacto: pegada a la pieza más cercana (se mueve con ella), máximo 14; se desvanece sola (ver tickMarks)
     if (this.alive) {
       let best: THREE.Mesh | null = null, bd = Infinity;
       for (const h of this.hitboxes) { if (!h.visible) continue; const d = h.getWorldPosition(new THREE.Vector3()).distanceToSquared(point); if (d < bd) { bd = d; best = h; } }
       if (best) {
-        const mk = new THREE.Mesh(MARK_GEO, metal ? markMetal : markMat); best.add(mk);
+        const mk = new THREE.Mesh(MARK_GEO, hard ? markMetal : markMat); best.add(mk);
         mk.position.copy(best.worldToLocal(point.clone().addScaledVector(dir, -0.012)));
         mk.lookAt(point.clone().addScaledVector(dir, -1)); // (la cara mira hacia el tirador)
         const ws = new THREE.Vector3(); best.getWorldScale(ws); mk.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z).multiplyScalar(crit ? 1.4 : 1);
+        mk.userData.life = MARK_LIFE; mk.userData.s0 = mk.scale.clone();
         this.marks.push(mk); if (this.marks.length > 14) this.marks.shift()!.removeFromParent();
       }
+    }
+  }
+
+  /** Marcas del cuerpo: a los `MARK_LIFE` s se encogen hasta desaparecer (sin clonar el material compartido). */
+  private tickMarks(dt: number) {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const m = this.marks[i], t = (m.userData.life as number) - dt;
+      if (t <= 0) { m.removeFromParent(); this.marks.splice(i, 1); continue; }
+      m.userData.life = t;
+      if (t < MARK_FADE) m.scale.copy(m.userData.s0 as THREE.Vector3).multiplyScalar(Math.max(0.01, t / MARK_FADE));
     }
   }
   readonly bar: HTMLDivElement;
@@ -1632,6 +1648,7 @@ export class Dummy {
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
     this.cutTick(dt);
+    this.tickMarks(dt);
     // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
     if (this.stasisB && this.alive) {
       const landed = stasisTick(this.stasisB, dt, this.flyY ? this.flyY : 0);

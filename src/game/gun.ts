@@ -27,7 +27,7 @@ import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
-import { FlashLimiter, flashKindFor, impactMaterial, tracerColor as pickTracerColor } from "./fxpool";
+import { FlashLimiter, TRACER_EVERY, flashProfile, impactMaterial, tracerColor as pickTracerColor, tracerDue, type ImpactMaterial } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -79,6 +79,8 @@ export interface ShotHooks {
   /** Multiplicador de daño de este disparo (armadura: primer disparo tras deslizarse). */ shotDmg?(): number;
   /** Empieza una recarga del arma (`empty` = cargador vacío). */ onReloadStart?(empty: boolean): void;
   dummies(): Dummy[];
+  /** Altura del suelo que pisa el jugador (los casquillos botan ahí; sin gancho, a la altura 0). */
+  floorY?(): number;
   /** Daño al jugador (contrapartida de autodaño de algunos efectos). */
   hurt?(dmg: number): void;
   /** Cura al jugador (efecto «Recuperación»). */ heal?(n: number): void;
@@ -2061,8 +2063,8 @@ export class Gun {
       this.hooks.onHit(d, zone, hit.point, dmg, null, false, true);
       d.push(dir.clone().setY(0).normalize(), push);
       if (settings.impactFx) {
-        const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored);
-        this.combat.impact(hit.point, dir.clone().negate(), impactMaterial({ metal, zone }), { count: 10, decal: false });
+        const material = impactMaterial({ metal: (zone === "head" && d.helmeted) || (zone === "body" && d.armored && !d.mech), zone, robot: d.mech });
+        this.impactFx(hit.point, material, undefined, false, dir.clone().negate(), 10);
       }
       this.hitmarker = 0.15;
       // (tarea 7: patada del pack; con arma, el culatazo de siempre)
@@ -2215,13 +2217,12 @@ export class Gun {
   /** Casquillo expulsado por la ventana del cajón, con física simple. */
   private ejectCasing() {
     const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || this.breakAction) return; // (la basculante expulsa al abrirla)
-    // Casquillo al caer al suelo (efectos del pack)
-    { const l = soundManifest?.efectos.casquillo; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.25, 0.95 + Math.random() * 0.1, audio().currentTime + 0.35 + Math.random() * 0.15); }
     const big = s.type === "sniper" || s.type === "shotgun";
     const port = m.group.localToWorld(m.handles.charge.clone().add(new THREE.Vector3(0.02, -0.01, 0)));
     const camQ = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const vel = new THREE.Vector3(1.6 + Math.random() * 0.6, 1.2 + Math.random() * 0.6, 0.4).applyQuaternion(camQ);
-    this.combat.casing(port, vel, s.type === "shotgun" ? "shell" : big ? "big" : "small");
+    // (el sonido ya no se programa a un tiempo fijo: suena al botar en el suelo, ver onCasingBounce en `combat`)
+    this.combat.casing(port, vel, s.type === "shotgun" ? "shell" : big ? "big" : "small", 18, this.hooks.floorY?.() ?? 0);
   }
   private updateCasings(dt: number) {
     for (let i = this.casings.length - 1; i >= 0; i--) {
@@ -3300,10 +3301,7 @@ export class Gun {
       if (f.length) playSample(sample(f[Math.floor(Math.random() * f.length)]), 0.3, 0.96 + Math.random() * 0.08, audio().currentTime + 0.05);
     }
     if (sig) this.sfx("sig");
-    // Fogonazo propio: azul/tenue y corto (con «Reducir destellos», al mínimo)
     const red = settings.reduceFlash;
-    (this.flash.material as THREE.MeshBasicMaterial).opacity = quiet ? (red ? 0.08 : 0.12) : (red ? 0.22 : 0.55);
-    this.flashLight.intensity = quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 1.5);
     // Lo que cambian los efectos en este disparo (multiplicadores, perdigones, perforación, elemento…); sprayT = segundos sin disparar (gatillo de pelo)
     const origin0 = this.camera.getWorldPosition(new THREE.Vector3());
     const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin0) < 8).length;
@@ -3326,15 +3324,18 @@ export class Gun {
     this.sprayT = 0;
     this.anim.shot(Math.min(2.2, kickPower / rp.power));
     const element = mods.element as Element;
+    // Fogonazo propio + luz breve: variación por arma (pistola/subfusil cortos, francotirador largo) y silenciador (tenue);
+    // con «Reducir destellos», al mínimo. La luz sigue el tamaño del fogonazo (pistola 0,9×; francotirador 1,1×).
+    const fp = flashProfile({ quiet, type: s.type, element });
+    const lightK = 0.7 + 0.3 * fp.scale;
+    (this.flash.material as THREE.MeshBasicMaterial).opacity = quiet ? (red ? 0.08 : 0.12) : (red ? 0.22 : 0.55);
+    this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 1.5)) * lightK;
     const pellets = mods.pellets;
     const spreadDeg = this.spread(moving) * mods.spread;
     const origin = this.camera.getWorldPosition(new THREE.Vector3());
     const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
     // Fogonazo del pool (además de la esfera propia): nada con «Reducir destellos» y como mucho 3 por segundo
-    if (!echo && !red && this.flashGate.allow(performance.now())) {
-      const kind = flashKindFor({ quiet, type: s.type, element });
-      this.combat.muzzleFlash(muzzle, kind, kind === "shotgun" ? 0.06 : 0.04);
-    }
+    if (!echo && !red && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, fp.kind, fp.life, fp.scale);
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
     const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[s.type] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
@@ -3403,7 +3404,8 @@ export class Gun {
         this.runFx(fx.afterHit({ target: dummy, point: hit.point.clone(), dmg, crit, baseDmg: s.stats.dano, now: performance.now() / 1000 }), moving);
         if (++pierced >= pierceN) break;
       }
-      if (p < 3) this.tracer(muzzle, end, tracerColor);
+      // Trazadora cada N balas (TRACER_EVERY por calidad): la primera de cada grupo; en escopeta, hasta 3 perdigones de ese disparo
+      if (tracerDue(this.shotCount, TRACER_EVERY[settings.quality]) && (p === 0 || (pellets > 1 && p < 3))) this.tracer(muzzle, end, tracerColor);
     }
     this.runFx(fx.afterShot({ shotCount: this.shotCount, firstHit, echo, baseDmg: s.stats.dano, hitAny, firstTarget }), moving);
   }
@@ -3462,14 +3464,21 @@ export class Gun {
     }
   }
 
+  /** Chispas/polvo/aceite/carne del pool en un punto (bala o culatazo); el escudo suma su destello energético. */
+  private impactFx(point: THREE.Vector3, material: ImpactMaterial, color: number | undefined, crit: boolean, normal?: THREE.Vector3, count?: number) {
+    this.combat.impact(point, normal ?? this.camera.position.clone().sub(point).normalize(), material, { count: count ?? (crit ? 6 : 3), decal: false, color });
+    if (material === "shield") this.combat.blast(point, 0x9fe8ff, 0.16);
+  }
+
   private applyHit(d: Dummy, zone: Zone, point: THREE.Vector3, dmg: number, element: Element, crit: boolean, sound: boolean) {
     const alive = d.alive;
     if (this.item) this.lastDealt.set(this.item.uid, performance.now() / 1000);
     this.hooks.onHit(d, zone, point, dmg, element, crit);
     if (settings.impactFx) {
-      const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored);
+      // (los robots no llevan chapa en el cuerpo aunque `armored` sea cierto por tener forma: aceite; el casco, chispas)
+      const material = impactMaterial({ metal: (zone === "head" && d.helmeted) || (zone === "body" && d.armored && !d.mech), zone, robot: d.mech });
       const color = element === "fuego" ? 0xffa060 : element === "electrico" ? 0xbfe8ff : crit ? 0xffe08a : undefined;
-      this.combat.impact(point, this.camera.position.clone().sub(point).normalize(), impactMaterial({ metal, zone }), { count: crit ? 6 : 3, decal: false, color });
+      this.impactFx(point, material, color, crit);
       if (element === "fuego") this.combat.fire(point, this.camera.position.clone().sub(point).normalize(), crit ? 5 : 3);
     }
     if (crit) this.critmarker = 0.15; else this.hitmarker = 0.12;
@@ -3529,7 +3538,17 @@ export class Gun {
   }
 
   private combatFx: CombatFx | null = null;
-  private get combat() { return (this.combatFx ??= new CombatFx(this.scene, settings.quality)); }
+  private get combat() {
+    if (!this.combatFx) {
+      this.combatFx = new CombatFx(this.scene, settings.quality);
+      // El casquillo suena al botar de verdad en el suelo (antes, a un tiempo fijo desde la expulsión), más flojo en cada bote
+      this.combatFx.onCasingBounce = (k) => {
+        const l = soundManifest?.efectos.casquillo; if (!l?.length) return;
+        playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.12 + 0.22 * k, 0.92 + Math.random() * 0.14);
+      };
+    }
+    return this.combatFx;
+  }
   /** Haz de energía del equipamiento: mismo pool acotado que el resto de efectos del arma. */
   beamFx(from: THREE.Vector3, to: THREE.Vector3, color = 0x8fd8ff, life = 0.08) {
     this.combat.beam(from, to, color, life);

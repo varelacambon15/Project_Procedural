@@ -489,6 +489,8 @@ async function boot() {
     // (02/12: Raycaster no hereda la visibilidad del padre; los blancos ocultos quedan fuera también de los impactos)
     dummies: () => dummies.filter((d) => d.group.visible),
     lunge: (dir, dist) => player.lunge(dir, dist),
+    // (E18: los casquillos rebotan y suenan en el suelo que pisa el jugador, no siempre a la altura 0)
+    floorY: () => player.pos.y,
     shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano)
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
