@@ -117,7 +117,8 @@ const black = () => new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1
 const polymer = () => new THREE.MeshStandardMaterial({ name: "Polymer", color: 0x232426, metalness: 0.15, roughness: 0.65 });
 // Óptica: único uso de MeshPhysicalMaterial (clearcoat sobre el mapa de entorno: el visor devuelve un reflejo nítido
 // de vidrio real). El resto del mundo y del arma sigue en estándar para no encarecer los shaders.
-const glass = () => new THREE.MeshPhysicalMaterial({ name: "Glass", color: 0x2a4f6e, metalness: 0.9, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06, transparent: true, opacity: 0.55 });
+// (E19: antes metalness 0.9 y opacity 0.55 con depthWrite: el disco tapaba la vista al apuntar; vidrio claro que no ocluye)
+const glass = () => new THREE.MeshPhysicalMaterial({ name: "Glass", color: 0xbfe4ff, metalness: 0.05, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
 const redDot = () => new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
 /** Cilindro tumbado a lo largo de +X, empezando en x=0. */
