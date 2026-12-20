@@ -26,7 +26,7 @@ import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type Recarga
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
-import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, nadeThrowLower, phaseAt, recoilPunch, recoilRecover, recoilShake, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { FlashLimiter, flashKindFor, impactMaterial, tracerColor as pickTracerColor } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
@@ -1779,10 +1779,13 @@ export class Gun {
     this.arms.override = this.superPose ? { right: this.superPose.right, left: this.superPose.left } : null;
     if (this.superPose) { this.arms.update({ right: this.v2Clean(this.superPose.right)!, left: this.v2Clean(this.superPose.left), dt }); this.arms.visible = !this.hidden; }
     const helmetDrop = this.helmetEqT >= 0 ? Math.max(0, 1 - this.helmetEqT / (Gun.HELMET_EQ_DUR * 0.62)) : 0;
-    // (E13) Al lanzar la granada el arma baja fuera de la vista: solo se ve la mano lanzando (la mano derecha sigue
-    // anclada al arma y baja con ella; la del gesto está en espacio de cámara y no se entera)
-    const nadeLower = this.gesture.kind === "nade" ? nadeThrowLower(this.gesture.progress) : 0;
-    this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.75 * nadeLower;
+    // (E13, corrección del usuario) Al lanzar (granada o gadget) el arma NO desaparece (estilo Infinite Warfare):
+    // se queda en pantalla sujeta por la mano derecha y solo baja unos cm y canta hacia la derecha/abajo para dejar
+    // sitio a la mano que lanza (que está en espacio de cámara y no se entera). da9a5799 la bajaba fuera de la vista.
+    const throwRoom = this.gesture.kind === "nade" || this.gesture.kind === "throw" ? throwClearance(this.gesture.progress) : 0;
+    this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.06 * throwRoom;
+    this.viewmodel.position.x = 0.02 * throwRoom;
+    this.viewmodel.rotation.set(-0.16 * throwRoom, -0.12 * throwRoom, -0.06 * throwRoom);
 
     // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
     const fm = this.flash.material as THREE.MeshBasicMaterial;
