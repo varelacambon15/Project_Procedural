@@ -85,6 +85,7 @@ import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } fr
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
 import { Inventory, makeItem, type Item } from "./inventory";
 import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces";
+import { pickRemoteShot } from "./sounds";
 import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
@@ -2103,8 +2104,13 @@ async function boot() {
     hurt: (dmg, from) => hurtPlayer(dmg, "orb", from),
     tracer: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
     shotSound: (at, type) => {
-      const l = type === "zip" ? soundManifest?.efectos.lanzar_granada : soundManifest?.tipos[type === "bullpup" ? "rifle" : type]?.disparo; if (!l?.length) return;
-      const eye = camera.getWorldPosition(new THREE.Vector3()); playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.55, at, eye, camera.getWorldQuaternion(new THREE.Quaternion()));
+      const eye = camera.getWorldPosition(new THREE.Vector3()), quat = camera.getWorldQuaternion(new THREE.Quaternion());
+      if (type === "zip") { const l = soundManifest?.efectos.lanzar_granada; if (l?.length) playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.55, at, eye, quat); return; }
+      // (E17: de 10 a 24 m se mezcla y desde 24 m suena solo el eco de distancia `lejano` del pack, que no se usaba;
+      //  antes todo disparo del clon iba con la muestra seca, que a 24-80 m quedaba 20-31 dB por debajo de uno cercano)
+      const p = soundManifest ? pickRemoteShot(soundManifest, type, at.distanceTo(eye), Math.random) : null;
+      if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, quat, { rate: p.rate });
+      if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, quat, { rate: p.rate, rolloff: p.rolloff });
     },
     toast: (m) => toast(m), t: (k, v) => t(k, v),
     onWin: () => { if (hunt.active) { raidReturnT = -1; setTimeout(() => { if (hunt.active) huntEnd("won"); }, 3500); toast(t("hu.won")); } },

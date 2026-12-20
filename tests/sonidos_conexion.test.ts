@@ -233,3 +233,17 @@ describe("recarga: pasos del pack alineados con la animación de cada clase", ()
     expect(en.cerrar_tambor).toBeCloseTo(at("close", 0.7), 6);
   });
 });
+
+describe("E17: rebote de bala (efectos `rebote` y `rebote de cargador`)", () => {
+  it("al rebotar suena el rebote del pack (duro si sale de un mech), además del impacto en el segundo enemigo", async () => {
+    const { gun } = await gunWith(specOf("rifle"));
+    const first = { alive: true, health: 100, layers: [{ max: 100 }], center: new THREE.Vector3(0, 0, -3), mech: false, kind: { boss: false, shield: false }, push: () => {} };
+    const second = { ...first, center: new THREE.Vector3(0.5, 0, -3) };
+    const g = gun as unknown as { hooks: { dummies: () => unknown[] }; runFx(a: unknown[], moving: number): void };
+    g.hooks.dummies = () => [first, second] as never[];
+    const rebota = (mech: boolean) => { first.mech = mech; playMock.mockClear(); g.runFx([{ type: "bounce", from: first, at: first.center, dmg: 5 }], 0); return playedFiles(); };
+    expect(manifest.efectos.rebote_medio).toContain(rebota(false)[0]);
+    expect(manifest.efectos.rebote_duro).toContain(rebota(true)[0]);
+    expect(playMock.mock.calls[0][1]).toBe(0.3);
+  });
+});
