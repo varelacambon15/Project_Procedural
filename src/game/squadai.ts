@@ -117,6 +117,95 @@ export function grenadeReaction(members: readonly TacticMember[], at: P2, radius
   return out;
 }
 
+/** Tipos que despliegan torreta (comandante y, con E12, el cibercapitán). */
+export const TURRETERS = /^(commander|cybercaptain)$/;
+/** Torretas que despliega cada comandante por combate (fase 2: 1 por combate). */
+export const MAX_TURRETS_PER_COMBAT = 1;
+/** ¿Le toca desplegar torreta al tipo `kind` con `deployed` ya puestas en este combate? */
+export function wantsTurret(kind: string, deployed: number): boolean {
+  return TURRETERS.test(kind) && deployed < MAX_TURRETS_PER_COMBAT;
+}
+
+/** Cúpula del sanitario (fase 2): umbral de herida del aliado, alcance, duración, enfriamiento y fracción de vida. */
+export const DOME_HURT = 0.5, DOME_REACH = 11, DOME_SECONDS = 6, DOME_COOLDOWN = 14, DOME_MAX_FRAC = 0.45;
+/** Aliado vivo (no el propio médico) más herido por encima de `minHurt` y a menos de `reach`; null si no hay. */
+export function pickDomeTarget(members: readonly TacticMember[], selfId: number, minHurt = DOME_HURT, reach = DOME_REACH): TacticMember | null {
+  const self = members.find((x) => x.id === selfId);
+  if (!self) return null;
+  let best: TacticMember | null = null;
+  for (const m of members) {
+    if (!m.alive || m.id === selfId || (m.hurt ?? 0) < minHurt) continue;
+    if (dist(m.pos, self.pos) > reach) continue;
+    if (!best || (m.hurt ?? 0) > (best.hurt ?? 0) || ((m.hurt ?? 0) === (best.hurt ?? 0) && m.id < best.id)) best = m;
+  }
+  return best;
+}
+/** Reparte daño entre cúpula y vida: la cúpula absorbe primero lo que le queda. */
+export function domeAbsorb(dmg: number, shield: number): { health: number; shield: number } {
+  const s = Math.max(0, shield), d = Math.max(0, dmg), a = Math.min(d, s);
+  return { health: d - a, shield: s - a };
+}
+
+/** Retirada tras la caída de un élite: cuánto dura y a qué distancia del jugador se repliega. */
+export const RETREAT_SECONDS = 4, RETREAT_DIST = 18;
+/** Punto alejándose del jugador por el mismo radial del soldado, a `dist` m del jugador. */
+export function retreatPoint(self: P2, player: P2, dist = RETREAT_DIST): P2 {
+  const dx = self.x - player.x, dz = self.z - player.z, d = Math.hypot(dx, dz);
+  if (d < 1e-3) return { x: player.x, z: player.z + dist };
+  return { x: player.x + (dx / d) * dist, z: player.z + (dz / d) * dist };
+}
+/** Puesto de tiro del francotirador: a `dist` m del jugador, abierto `side` (±1) unos 0,6 rad respecto a su radial. */
+export function sniperPost(self: P2, player: P2, side: 1 | -1, dist = 22): P2 {
+  const dx = self.x - player.x, dz = self.z - player.z;
+  const a = (Math.hypot(dx, dz) < 1e-3 ? side * Math.PI * 0.5 : Math.atan2(dz, dx)) + side * 0.6;
+  return { x: player.x + Math.cos(a) * dist, z: player.z + Math.sin(a) * dist };
+}
+/** Mina del francotirador cuando el jugador se acerca (fase 3): radio de disparo y enfriamiento. */
+export const SNIPER_MINE_RADIUS = 9, SNIPER_MINE_COOLDOWN = 12;
+export function sniperMine(playerDist: number, cooldown: number): boolean {
+  return playerDist <= SNIPER_MINE_RADIUS && cooldown <= 0;
+}
+/** Punto detrás de los suyos para el médico cuando no hay heridos: 3 m por detrás del centro de la escuadra respecto al jugador. */
+export function medicPost(members: readonly TacticMember[], selfId: number, player: P2, back = 3): P2 | null {
+  let sx = 0, sz = 0, n = 0;
+  for (const m of members) {
+    if (!m.alive || m.id === selfId) continue;
+    sx += m.pos.x; sz += m.pos.z; n++;
+  }
+  if (!n) return null;
+  const cx = sx / n, cz = sz / n, dx = cx - player.x, dz = cz - player.z, d = Math.hypot(dx, dz);
+  if (d < 1e-3) return { x: cx, z: cz + back };
+  return { x: cx + (dx / d) * back, z: cz + (dz / d) * back };
+}
+/** Punto de escolta del guardián: 1,2 m entre el aliado vivo más cercano y el jugador (lo tapa con el escudo). */
+export function escortPoint(members: readonly TacticMember[], selfId: number, player: P2, gap = 1.2): P2 | null {
+  const self = members.find((x) => x.id === selfId);
+  if (!self) return null;
+  let ally: TacticMember | null = null;
+  for (const m of members) {
+    if (!m.alive || m.id === selfId) continue;
+    if (!ally || dist(m.pos, self.pos) < dist(ally.pos, self.pos) || (dist(m.pos, self.pos) === dist(ally.pos, self.pos) && m.id < ally.id)) ally = m;
+  }
+  if (!ally) return null;
+  const dx = player.x - ally.pos.x, dz = player.z - ally.pos.z, d = Math.hypot(dx, dz);
+  if (d < 1e-3) return { ...ally.pos };
+  const k = Math.min(gap, d * 0.5);
+  return { x: ally.pos.x + (dx / d) * k, z: ally.pos.z + (dz / d) * k };
+}
+/** Punto para rodear al jugador por detrás (`small`): radio `radius` a su alrededor, abierto `side` (±1) hacia un costado. */
+export function surroundPoint(self: P2, player: P2, side: 1 | -1 = 1, radius = 1.25): P2 {
+  const dx = player.x - self.x, dz = player.z - self.z, d = Math.hypot(dx, dz);
+  if (d < 1e-6) return { x: player.x + side * radius, z: player.z };
+  const ux = dx / d, uz = dz / d, px = -uz * side, pz = ux * side;
+  return { x: player.x + ux * radius * 0.3 + px * radius * 0.95, z: player.z + uz * radius * 0.3 + pz * radius * 0.95 };
+}
+/** Tipos que cargan en línea recta al tener al jugador a tiro (fase 3). */
+export const CHARGERS = /^(large|sturdy)$/;
+/** El élite esquiva de lado cuando el jugador le apunta y no tiene el enfriamiento activo. */
+export function wantsDodge(kind: string, aimed: boolean, cooldown: number): boolean {
+  return kind === "elite" && aimed && cooldown <= 0;
+}
+
 /** Aviso al morir un élite: el compañero vivo más cercano ordena replegarse. `null` si no era élite o no hay quién hable. */
 export function eliteDownAlert(members: readonly TacticMember[], deadKind: string, at: P2, radius = ELITE_DOWN_ALERT_RADIUS): { situacion: string; num: number } | null {
   if (!ELITE.test(deadKind)) return null;

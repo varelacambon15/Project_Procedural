@@ -1,15 +1,24 @@
 // Escuadra de humanoides (02/12, bloque 2): reparte roles con squadai, da a cada uno un destino (flanco o cobertura),
 // decide granadas y avisos por radio. Lógica pura sobre una interfaz mínima (Waves la alimenta con sus Dummy).
 import type { P2 } from "./enemyai";
-import { assignRoles, assignTactics, eliteDownAlert, flankTarget, pickCover, roleTelegraph, shouldThrowGrenade, GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, type Role, type Tactic, type TacticOrder } from "./squadai";
+import {
+  assignRoles, assignTactics, baseTactic, CHARGERS, DOME_COOLDOWN, DOME_MAX_FRAC, DOME_SECONDS, eliteDownAlert,
+  escortPoint, flankTarget, medicPost, pickCover, pickDomeTarget, retreatPoint, roleTelegraph, shouldThrowGrenade, sniperMine,
+  sniperRelocate, sniperPost, SNIPER_MINE_COOLDOWN, SNIPER_RELOAD_SHOTS, wantsTurret,
+  GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, RETREAT_SECONDS, type Role, type Tactic, type TacticMember, type TacticOrder,
+} from "./squadai";
 
-/** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). */
-export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number }
+/** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). `shots`: disparos hechos (francotirador). */
+export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number; shots?: number }
 export interface Callout { situacion: string; num: number }
 export interface SquadOut {
   /** Destino de escuadra por miembro (null: persecución normal). */ goals: Map<number, P2 | null>;
   /** Miembros ya en su cobertura (se quedan y disparan desde ahí). */ holding: Set<number>;
   grenades: { num: number; at: P2 }[];
+  /** Torretas que despliega el comandante (1 por comandante y combate). */ turrets: { num: number; at: P2 }[];
+  /** Cúpulas de escudo del sanitario sobre un aliado malherido (`target` = número de miembro). */
+  domes: { num: number; target: number; at: P2; seconds: number; frac: number }[];
+  /** Minas que deja el francotirador al acercarse el jugador. */ mines: { num: number; at: P2 }[];
   /** Avisos de este paso, por prioridad (Waves los pasa a la radio, que filtra con su puerta). */ callouts: Callout[];
 }
 
@@ -29,6 +38,10 @@ export class Squad {
   private goals = new Map<number, P2 | null>();
   private still = 0; private ref: P2 | null = null;
   private squadCd = 0; private selfCd = new Map<number, number>();
+  private turretDone = new Set<number>(); private domeCd = new Map<number, number>();
+  private sniperReloc = new Map<number, { goal: P2; atShots: number }>(); private relocDone = new Map<number, number>();
+  private snipeSide = new Map<number, 1 | -1>(); private mineCd = new Map<number, number>(); private fleeT = new Map<number, number>();
+  private retreatT = 0; private chargeSaid = new Set<number>();
   private seeing = new Map<number, boolean>(); private lastSpot = new Map<number, number>();
   private wasAlive = new Map<number, boolean>();
   private peak = 0; private lastSaid = false;
@@ -37,18 +50,24 @@ export class Squad {
 
   /** Un paso. `covers` solo se pide al repartir roles (cada 0,5 s). */
   tick(dt: number, now: number, members: SquadMember[], player: P2, covers: () => { min: P2; max: P2 }[]): SquadOut {
-    const out: SquadOut = { goals: this.goals, holding: new Set(), grenades: [], callouts: [] };
+    const out: SquadOut = { goals: this.goals, holding: new Set(), grenades: [], turrets: [], domes: [], mines: [], callouts: [] };
     const alive = members.filter((m) => m.alive);
+    const tm: TacticMember[] = members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key, hurt: m.hurt }));
+    if (!alive.length) this.resetCombat();
     // Jugador quieto: se mide desde un punto de referencia que se renueva al moverse más de 0,6 m
     if (!this.ref || d2(this.ref, player) > STILL_MOVE) { this.ref = { x: player.x, z: player.z }; this.still = 0; } else this.still += dt;
     this.squadCd -= dt; for (const [k, v] of this.selfCd) this.selfCd.set(k, v - dt);
+    for (const [k, v] of this.domeCd) this.domeCd.set(k, v - dt);
+    for (const [k, v] of this.mineCd) this.mineCd.set(k, v - dt);
+    for (const [k, v] of this.fleeT) this.fleeT.set(k, v - dt);
+    if (this.retreatT > 0) this.retreatT = Math.max(0, this.retreatT - dt);
 
     // Roles y destinos (cada 0,5 s)
     this.roleT -= dt;
     if (this.roleT <= 0) {
       this.roleT = ROLE_EVERY;
       this.roles = assignRoles(members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key })), player);
-      this.tactics = assignTactics(members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key, hurt: m.hurt })), player);
+      this.tactics = assignTactics(tm, player);
       const boxes = alive.length > 1 ? covers() : [], taken: P2[] = [];
       this.goals = new Map();
       for (const m of alive) {
@@ -63,16 +82,32 @@ export class Squad {
         }
         // Papeles especialistas (LISTA 28): cada tipo hace lo suyo, no solo «avanzar o cubrirse».
         if (t?.tactic === "snipe") {
-          // Busca línea larga: si está cerca, retrocede a ~22 m del jugador por su mismo radial.
-          if (d2(m.pos, player) < 18) {
+          // Cambia de puesto tras `SNIPER_RELOAD_SHOTS` disparos (fase 3): alterna de lado a ~22 m.
+          const shots = m.shots ?? 0;
+          let rel = this.sniperReloc.get(m.num);
+          const done = this.relocDone.get(m.num) ?? 0;
+          if (shots < done) this.relocDone.delete(m.num);
+          if (rel && (d2(m.pos, rel.goal) < 1.5 || shots < rel.atShots)) { this.relocDone.set(m.num, rel.atShots); this.sniperReloc.delete(m.num); rel = undefined; }
+          if (!rel && sniperRelocate(shots).move && shots >= (this.relocDone.get(m.num) ?? 0) + SNIPER_RELOAD_SHOTS) {
+            const prev = this.snipeSide.get(m.num) ?? -1;
+            const side: 1 | -1 = prev === 1 ? -1 : 1; this.snipeSide.set(m.num, side);
+            rel = { goal: sniperPost(m.pos, player, side), atShots: shots }; this.sniperReloc.set(m.num, rel);
+          }
+          if (rel) g = rel.goal;
+          else if (d2(m.pos, player) < 18) {
+            // Busca línea larga: si está cerca, retrocede a ~22 m del jugador por su mismo radial.
             const dx = m.pos.x - player.x, dz = m.pos.z - player.z, l = Math.hypot(dx, dz) || 1;
             g = { x: player.x + (dx / l) * 22, z: player.z + (dz / l) * 22 };
           } else g = null;
         } else if (t?.tactic === "heal") {
-          // Va a por el herido; si ya está encima, se queda curando.
-          g = t.target && d2(m.pos, t.target) > 2.5 ? { ...t.target } : null;
+          // Va a por el herido; si ya está encima, se queda curando; sin heridos, detrás de los suyos.
+          if (t.target) g = d2(m.pos, t.target) > 2.5 ? { ...t.target } : null;
+          else g = medicPost(tm, m.num, player);
         } else if (t?.tactic === "shield") {
-          // Avanza de frente, cubriendo a los que van detrás: nunca se queda en cobertura.
+          // Escolta y tapa al soldado más cercano (fase 3); sin compañía, avanza de frente.
+          g = escortPoint(tm, m.num, player);
+        } else if (CHARGERS.test(m.key) && m.sees) {
+          // large/sturdy: carga en línea recta cuando tiene al jugador a tiro.
           g = null;
         }
         this.goals.set(m.num, g);
@@ -89,6 +124,43 @@ export class Squad {
       if (cmd && alive.length > 1 && sig !== this.orderSig) out.callouts.push({ situacion: sig ? "order_flank" : "order_advance", num: cmd.num });
       this.orderSig = sig;
     }
+    // Fase 2/3: destinos que pueden cambiar en cualquier paso (no solo cada 0,5 s)
+    for (const m of alive) {
+      if (this.retreatT > 0) this.goals.set(m.num, retreatPoint(m.pos, player));
+      if ((this.fleeT.get(m.num) ?? 0) > 0) this.goals.set(m.num, retreatPoint(m.pos, player, 22));
+      if (CHARGERS.test(m.key) && m.sees) {
+        if (!this.chargeSaid.has(m.num)) {
+          if (!out.callouts.some((c) => c.num === m.num && c.situacion === "charge")) out.callouts.push({ situacion: "charge", num: m.num });
+          this.chargeSaid.add(m.num);
+        }
+      } else if (CHARGERS.test(m.key)) this.chargeSaid.delete(m.num);
+    }
+    // Comandante: una torreta por combate (en cuanto ve al jugador), a su lado.
+    for (const m of alive) {
+      if (!wantsTurret(m.key, this.turretDone.has(m.num) ? 1 : 0) || !m.sees) continue;
+      const dx = player.x - m.pos.x, dz = player.z - m.pos.z, l = Math.hypot(dx, dz) || 1;
+      out.turrets.push({ num: m.num, at: { x: m.pos.x - (dz / l) * 1.2, z: m.pos.z + (dx / l) * 1.2 } });
+      this.turretDone.add(m.num);
+      if (!MUTE.has(m.key)) out.callouts.push({ situacion: "order_suppress", num: m.num });
+    }
+    // Sanitario: cúpula sobre el aliado malherido más cercano; francotirador: mina y huida si el jugador se acerca.
+    for (const m of alive) {
+      if (baseTactic(m.key) === "heal" && (this.domeCd.get(m.num) ?? 0) <= 0) {
+        const t = pickDomeTarget(tm, m.num);
+        if (t) {
+          out.domes.push({ num: m.num, target: t.id, at: { ...t.pos }, seconds: DOME_SECONDS, frac: DOME_MAX_FRAC });
+          this.domeCd.set(m.num, DOME_COOLDOWN);
+          if (!MUTE.has(m.key)) out.callouts.push({ situacion: "healing", num: m.num });
+        }
+      }
+      if (m.key === "sniper" && m.sees && sniperMine(d2(m.pos, player), this.mineCd.get(m.num) ?? 0)) {
+        out.mines.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z } });
+        this.mineCd.set(m.num, SNIPER_MINE_COOLDOWN);
+        this.fleeT.set(m.num, 3);
+        this.goals.set(m.num, retreatPoint(m.pos, player, 22));
+        out.callouts.push({ situacion: "order_suppress", num: m.num });
+      }
+    }
     for (const m of alive) { const g = this.goals.get(m.num); if (g && (this.roles.get(m.num)?.role === "suppress" || this.roles.get(m.num)?.role === "hold") && d2(m.pos, g) < 0.8) out.holding.add(m.num); }
 
     // Avisos
@@ -100,7 +172,7 @@ export class Squad {
         if (best) out.callouts.push({ situacion: "man_down", num: best.num });
         // La muerte de un élite hace repliegue: los suyos reaccionan (LISTA 28).
         const alert = eliteDownAlert(members.map((x) => ({ id: x.num, pos: x.pos, alive: x.alive, kind: x.key })), m.key, m.pos);
-        if (alert) out.callouts.push(alert);
+        if (alert) { out.callouts.push(alert); this.retreatT = RETREAT_SECONDS; }
       }
       this.wasAlive.set(m.num, m.alive);
       if (!m.alive) continue;
@@ -128,8 +200,15 @@ export class Squad {
     return out;
   }
 
+  /** Sin humanoides vivos (fin de combate): se reinician los despliegues de un solo uso y la retirada. */
+  resetCombat() {
+    this.turretDone.clear(); this.sniperReloc.clear(); this.relocDone.clear(); this.mineCd.clear(); this.fleeT.clear();
+    this.retreatT = 0;
+  }
+
   /** Olvida a los que ya no están (para que los mapas no crezcan sin fin). */
   prune(keep: Set<number>) {
-    for (const m of [this.selfCd, this.seeing, this.lastSpot, this.wasAlive] as Map<number, unknown>[]) for (const k of [...m.keys()]) if (!keep.has(k)) m.delete(k);
+    const maps: { keys(): IterableIterator<number>; delete(k: number): boolean }[] = [this.selfCd, this.seeing, this.lastSpot, this.wasAlive, this.turretDone, this.domeCd, this.mineCd, this.fleeT, this.relocDone, this.snipeSide, this.chargeSaid, this.sniperReloc];
+    for (const m of maps) for (const k of [...m.keys()]) if (!keep.has(k)) m.delete(k);
   }
 }

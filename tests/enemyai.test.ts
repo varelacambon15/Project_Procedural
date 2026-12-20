@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MELEE_MAX_DY, blastDamage, chargeLevel, flankPoint, gaitRate, meleeReach, pickHealTarget, pounceState, separation, shotWind, strideAmp, strideK, strikePattern, turnToward } from "../src/game/enemyai";
+import { MELEE_MAX_DY, blastDamage, chargeLevel, climbWaypoint, flankPoint, gaitRate, meleeReach, pickHealTarget, pounceState, separation, shotWind, strideAmp, strideK, strikePattern, turnToward, type ClimbBox } from "../src/game/enemyai";
 import { MODEL_SHAPES, zoneOf } from "../src/game/enemymodels";
-import { RAID_THEMES, generateRaid, topOf } from "../src/game/raidgen";
+import { RAID_THEMES, generateRaid, isSurface, topOf } from "../src/game/raidgen";
 
 describe("enemigos nuevos: lógica pura (tarea 2)", () => {
   it("sabueso: de lejos rodea por su flanco; cerca va directo", () => {
@@ -150,5 +150,71 @@ describe("alcance cuerpo a cuerpo con altura (04: pasarelas)", () => {
     expect(meleeReach(0.2, deck, 1.6)).toBe(false); // enemigo abajo, jugador en la pasarela
     expect(meleeReach(0.2, -deck, 2.1)).toBe(false); // enemigo en la pasarela, jugador abajo (sabueso)
     expect(meleeReach(0.2, deck, 1.6, deck + 0.01)).toBe(true); // umbral configurable
+  });
+});
+
+describe("subida a pasarelas (04: pathing por escalones)", () => {
+  const topAt = (x: number, z: number, y: number, boxes: ClimbBox[]) => {
+    let g = 0;
+    for (const b of boxes) if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.top <= y + 0.45 && b.top > g) g = b.top;
+    return g;
+  };
+  const walk = (from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, boxes: ClimbBox[]) => {
+    const p = { ...from }; let steps = 0;
+    for (; steps < 800; steps++) {
+      if (Math.abs(p.y - to.y) <= MELEE_MAX_DY && Math.hypot(p.x - to.x, p.z - to.z) <= 1.4) break;
+      const wp = climbWaypoint(p, to, boxes);
+      const gx = wp ? wp.x : to.x, gz = wp ? wp.z : to.z, dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz);
+      if (l > 1e-4) { p.x += (dx / l) * Math.min(l, 0.15); p.z += (dz / l) * Math.min(l, 0.15); }
+      p.y = topAt(p.x, p.z, p.y, boxes);
+    }
+    return { ...p, steps };
+  };
+
+  it("una escalera sintética lleva al cuerpo a cuerpo desde el suelo hasta la plataforma", () => {
+    const boxes: ClimbBox[] = [
+      { minX: -4, maxX: 6, minZ: -2, maxZ: 2, top: 2.4 },
+      { minX: -4.9, maxX: -4, minZ: -2, maxZ: 2, top: 2.0 },
+      { minX: -5.8, maxX: -4.9, minZ: -2, maxZ: 2, top: 1.6 },
+      { minX: -6.7, maxX: -5.8, minZ: -2, maxZ: 2, top: 1.2 },
+      { minX: -7.6, maxX: -6.7, minZ: -2, maxZ: 2, top: 0.8 },
+      { minX: -8.5, maxX: -7.6, minZ: -2, maxZ: 2, top: 0.4 },
+    ];
+    const to = { x: 0, y: 2.4, z: 0 }, from = { x: -11, y: 0, z: 0 };
+    const first = climbWaypoint(from, to, boxes);
+    expect(first).not.toBeNull();
+    expect(first!.x).toBeLessThan(-7.6); // (empieza por el escalón bajo, no por la plataforma)
+    expect(climbWaypoint({ x: 0, y: 2.4, z: 0 }, to, boxes)).toBeNull(); // (ya está a la altura)
+    const end = walk(from, to, boxes);
+    expect(Math.abs(end.y - to.y)).toBeLessThanOrEqual(MELEE_MAX_DY);
+    expect(Math.hypot(end.x - to.x, end.z - to.z)).toBeLessThanOrEqual(1.6);
+    expect(meleeReach(Math.hypot(end.x - to.x, end.z - to.z), to.y - end.y, 1.6)).toBe(true);
+  });
+
+  it("sin escalones no hay camino (se queda al pie) y sin caja en el destino devuelve null", () => {
+    const only = [{ minX: -4, maxX: 6, minZ: -2, maxZ: 2, top: 2.4 }];
+    expect(climbWaypoint({ x: -11, y: 0, z: 0 }, { x: 0, y: 2.4, z: 0 }, only)).toBeNull();
+    expect(climbWaypoint({ x: -11, y: 0, z: 0 }, { x: 0, y: 2.4, z: 0 }, [])).toBeNull();
+  });
+
+  it("en una pasarela generada por raidgen el melee sube por su escalera hasta el jugador", () => {
+    let boxes: ClimbBox[] = [], target: { x: number; y: number; z: number } | null = null, start: { x: number; y: number; z: number } | null = null;
+    outer: for (const t of RAID_THEMES) for (let s = 0; s < 16; s++) {
+      const m = generateRaid(3000 + s * 41, { rooms: 6, difficulty: 2, theme: t.id, noRoomsets: true });
+      const r = m.rooms.find((x) => x.covers.some((c) => c.kind === "platform") && x.covers.filter((c) => c.kind === "step").length >= 2);
+      if (!r) continue;
+      boxes = r.covers.filter(isSurface).map((c) => ({ minX: c.x - c.w / 2, maxX: c.x + c.w / 2, minZ: c.z - c.d / 2, maxZ: c.z + c.d / 2, top: topOf(c) }));
+      const pl = r.covers.find((c) => c.kind === "platform")!;
+      const low = r.covers.filter((c) => c.kind === "step").reduce((a, b) => (topOf(a) <= topOf(b) ? a : b));
+      target = { x: pl.x, y: topOf(pl), z: pl.z };
+      const dx = low.x - pl.x, dz = low.z - pl.z, l = Math.hypot(dx, dz) || 1;
+      start = { x: low.x + (dx / l) * 2.2, y: 0, z: low.z + (dz / l) * 2.2 };
+      if (start.x < r.cx - r.w / 2 || start.x > r.cx + r.w / 2 || start.z < r.cz - r.d / 2 || start.z > r.cz + r.d / 2) start = null;
+      if (start) break outer;
+    }
+    expect(target).not.toBeNull(); expect(start).not.toBeNull(); expect(boxes.length).toBeGreaterThan(4);
+    const end = walk(start!, target!, boxes);
+    expect(Math.abs(end.y - target!.y)).toBeLessThanOrEqual(MELEE_MAX_DY);
+    expect(meleeReach(Math.hypot(end.x - target!.x, end.z - target!.z), target!.y - end.y, 1.6)).toBe(true);
   });
 });

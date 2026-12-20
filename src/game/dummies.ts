@@ -2,12 +2,13 @@
 // números de daño y reaparición. De momento solo tienen vida; las capas están preparadas como lista
 // para añadir escudo o armadura más adelante.
 import * as THREE from "three";
-import { groundY } from "./ground";
+import { climbStep, groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
-import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
+import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
+import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
 import { segmentBlocked, unstickPoint } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts } from "./ragdoll";
@@ -821,6 +822,13 @@ export class Dummy {
   squadHold = false;
   seesPlayer = false;
   private losT = Math.random() * 0.3;
+  /** Cúpula de escudo del sanitario (fase 2): daño que absorbe antes de tocar la vida (0: sin cúpula). */
+  domeShield = 0;
+  /** Disparos hechos (francotirador): la escuadra los lee para mudarlo de puesto. */
+  shotsFired = 0;
+  /** El jugador le apunta con la mira (lo pone `main.ts`): el élite esquiva de lado. */
+  aimed = false;
+  private dodgeT = 0; private dodgeCd = 0; private dodgeSide = 1;
   /** Alerta (D3, auditoría 15-12): s restantes de la reacción al ganar visión, envoltorio del respingo y
    * estado visto del frame anterior (el flanco de subida lo marca `alertGain`; radio «spot» ya lo avisa solo). */
   alertT = 0; private alertLift = 0; private seenPrev = false; private alertCool = 0;
@@ -1614,9 +1622,9 @@ export class Dummy {
     // Barra visible tras el daño: jefe 12 s; élites, resistentes y grandes 9 s; el resto 5 s (luego se desvanece)
     this.engagedT = this.kind.boss ? 12 : /^(elite|sturdy|large)$/.test(this.kind.key) ? 9 : 5;
     let left = amount * (this.vulnT > 0 ? this.vuln : 1), dealt = 0; this.lagHold = 0.4;
+    if (this.domeShield > 0) { const ab = domeAbsorb(left, this.domeShield); this.domeShield = ab.shield; left = ab.health; } // (cúpula del sanitario, fase 2)
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
-    const color = element ? ELEMENT_COLOR[element] : crit ? "#ffd84a" : "#ffffff";
-    this.onDamage(this, dealt, color, crit, at);
+    if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? "#ffd84a" : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
     if (this.health <= 0) this.die(element, at);
     return dealt;
   }
@@ -1647,6 +1655,7 @@ export class Dummy {
 
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
+    this.dodgeT = Math.max(0, this.dodgeT - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.cutTick(dt);
     this.tickMarks(dt);
     // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
@@ -1698,6 +1707,12 @@ export class Dummy {
         if (this.leapClock < 0 && d < 7.5 && d > c.range + 1.5 && this.pounceCd <= 0) { this.leapClock = 0; this.pounceCd = 3.2 + Math.random() * 1.6; }
         if (this.leapClock >= 0) { this.leapClock += dt; const ps = pounceState(this.leapClock); leapK = ps.phase === "crouch" ? 0.1 : ps.phase === "leap" ? 4.2 : 1; if (ps.phase === "none") this.leapClock = -1; }
       }
+      // Cuerpo a cuerpo con el objetivo en alto (04): sigue los escalones de climbWaypoint si el objetivo está elevado.
+      let climbTo: THREE.Vector3 | null = null;
+      if (melee && dy > MELEE_MAX_DY) {
+        const p = this.group.position, wp = climbStep({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z });
+        if (wp) { climbTo = new THREE.Vector3(wp.x, 0, wp.z); goal = new THREE.Vector3(wp.x - p.x, 0, wp.z - p.z); }
+      }
       const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
       // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
@@ -1708,13 +1723,30 @@ export class Dummy {
         if (this.hasSqS) this.sqGoalS.lerp(want, Math.min(1, dt * 2.5)); else { this.sqGoalS.copy(want); this.hasSqS = true; }
         sq = new THREE.Vector3(this.sqGoalS.x - this.group.position.x, 0, this.sqGoalS.z - this.group.position.z);
       } else this.hasSqS = false;
-      const sqMove = !!sq && sq.length() > 0.5 && !this.squadHold;
-      if (this.needsLos || this.squadGoal) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } }
+      let sqMove = !!sq && sq.length() > 0.5 && !this.squadHold && !climbTo;
+      if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
       const inReach = reach(c.range) || (this.squadHold && reach(c.range + 6));
-      if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
-      if (sqMove || this.squadHold) { /* (la escuadra manda: ni se acerca ni se aparta) */ }
+      // Fase 3: el élite esquiva de lado cuando el jugador le apunta (con enfriamiento y alternando el lado).
+      if (this.dodgeT <= 0 && wantsDodge(this.kind.key, this.aimed, this.dodgeCd)) { this.dodgeT = 0.26; this.dodgeCd = 2.6; this.dodgeSide = -this.dodgeSide; }
+      const dodging = this.dodgeT > 0;
+      if (dodging) {
+        const side = new THREE.Vector3(to.z, 0, -to.x);
+        if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
+      } else if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
+      if (dodging || sqMove || this.squadHold) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
+      else if (climbTo) {
+        const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
+        if (rem > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(rem, sp * dt)); moving = 1; }
+      }
+      else if (this.kind.key === "small" && d > c.range) {
+        // Fase 3: el pequeño rodea al jugador por detrás, abierto a un costado (no va de frente en línea recta).
+        const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
+        goal.set(w.x - p.x, 0, w.z - p.z);
+        const gl = Math.hypot(goal.x, goal.z);
+        if (gl > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(gl, sp * dt)); moving = 1; }
+      }
       else if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
-      if (inReach && (!sqMove || d <= c.range)) {
+      if (inReach && (!sqMove || d <= c.range || dodging)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
         this.seesPlayer = seen; this.spotT = seen ? this.spotT + dt : 0;

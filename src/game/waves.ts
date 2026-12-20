@@ -115,6 +115,9 @@ export class Waves {
   /** Ráfagas de los soldados (balas que quedan) y punterías del francotirador (láser antes de disparar). */
   private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number }[] = [];
   private aims: { d: Dummy; t: number; line: THREE.Mesh; speed: number; dmg: number }[] = [];
+  /** Fase 2: cúpulas de escudo del sanitario sobre su aliado y minas del francotirador. */
+  private domes: { d: Dummy; m: THREE.Mesh; t: number }[] = [];
+  private mines: { at: THREE.Vector3; r: number; dmg: number; arm: number; t: number; mesh: THREE.Mesh }[] = [];
   /** Nivel del jugador (los enemigos se ajustan a él). Sin asignar, los de diseño (sin escalar). */
   playerLevel: (() => number) | null = null;
   /** Señuelo (súper): si hay uno, los enemigos van a por él en lugar de a por el jugador. */
@@ -150,6 +153,8 @@ export class Waves {
     this.bursts = []; for (const a of this.aims) disposeLoose(a.line, SHARED_GEO); this.aims = [];
     for (const b of this.beams) disposeLoose(b.m, SHARED_GEO); this.beams = [];
     for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); disposeLoose(s.fill, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
+    for (const d of this.domes) { disposeLoose(d.m); if (d.d.alive) d.d.domeShield = 0; } this.domes = [];
+    for (const m of this.mines) disposeLoose(m.mesh); this.mines = [];
     for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = [];
   }
 
@@ -309,11 +314,11 @@ export class Waves {
   private squadTick(dt: number) {
     this.clock += dt;
     const hum = this.alive.filter((d) => (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !(d as unknown as { toCore?: boolean }).toCore && !d.gone && d.chase);
-    if (!hum.length) return;
+    if (!hum.length) { this.squad.resetCombat(); return; }
     const t0 = performance.now();
     const pl = this.decoy?.() ?? this.player();
     const ranged = (data.ranged as Record<string, { range: number }>);
-    const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))) })), { x: pl.x, z: pl.z }, () => this.covers());
+      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers());
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
       d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null;
@@ -324,10 +329,62 @@ export class Waves {
       // (granada de mano: aviso rojo en el suelo 1,4 s, radio 3,5 m; la lanza desde la mano, por encima del hombro)
       this.strike(new THREE.Vector3(g.at.x, 0, g.at.z), 3.5, 1.4, d.chase!.damage * 1.6, d.center.clone().add(new THREE.Vector3(0, 0.7, 0)));
     }
+    for (const t of out.turrets) {
+      // (fase 2: torreta del comandante, algo más pequeña y con su anillo de despliegue en el suelo)
+      const d = this.spawnAt("turret", new THREE.Vector3(t.at.x, 0, t.at.z));
+      d.group.scale.multiplyScalar(0.8);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.2, 28), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring);
+    }
+    for (const dm of out.domes) {
+      const d = hum.find((x) => x.num === dm.target && x.alive); if (!d) continue;
+      const prev = this.domes.find((x) => x.d === d);
+      if (prev) { disposeLoose(prev.m); this.domes.splice(this.domes.indexOf(prev), 1); } // (se renueva la cúpula)
+      const r = 1.4 * (d.kind.scale ?? 1);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      m.position.set(d.group.position.x, d.group.position.y + 0.12, d.group.position.z);
+      this.scene.add(m); this.domes.push({ d, m, t: dm.seconds });
+      d.domeShield = Math.max(d.domeShield, d.maxHp * dm.frac);
+    }
+    for (const mn of out.mines) {
+      const d = hum.find((x) => x.num === mn.num); if (!d) continue;
+      if (this.mines.some((x) => Math.hypot(x.at.x - mn.at.x, x.at.z - mn.at.z) < 1.2)) continue;
+      // (fase 3: mina del francotirador; marca ámbar en el suelo, arma a los 0,6 s y estalla si te acercas)
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, 0.05, mn.at.z); this.scene.add(mesh);
+      this.mines.push({ at: new THREE.Vector3(mn.at.x, 0, mn.at.z), r: 2.6, dmg: d.chase!.damage * 1.4, arm: 0.6, t: 18, mesh });
+    }
     const L = this.radio && out.callouts.length ? this.listener?.() : null;
     if (L) for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d) this.radio!.say(c.situacion, d.num, d.center, L.pos, L.quat, this.clock); }
     if (Math.random() < 0.02) this.squad.prune(new Set(hum.map((d) => d.num)));
     this.squadMs += (performance.now() - t0 - this.squadMs) * 0.05;
+  }
+  /** Cúpulas y minas: siguen a su portador/parpadean y se limpian solas (al caducar, romperse, morir o estallar). */
+  private updateDomesMines(dt: number) {
+    const pl = this.decoy?.() ?? this.player();
+    for (const dm of [...this.domes]) {
+      dm.t -= dt;
+      const d = dm.d;
+      const k = Math.max(0, dm.t) / 6;
+      dm.m.position.set(d.group.position.x, d.group.position.y + 0.12, d.group.position.z);
+      (dm.m.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.1 * k + 0.03 * Math.sin(this.clock * 12);
+      if (dm.t <= 0 || !d.alive || d.domeShield <= 0) {
+        disposeLoose(dm.m); this.domes.splice(this.domes.indexOf(dm), 1);
+        if (d.alive && dm.t <= 0) d.domeShield = 0;
+      }
+    }
+    for (const mn of [...this.mines]) {
+      mn.t -= dt; mn.arm = Math.max(0, mn.arm - dt);
+      const mat = mn.mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = mn.arm > 0 ? 0.35 : 0.55 + 0.3 * Math.abs(Math.sin(this.clock * 6));
+      if (mn.t > 0 && !(mn.arm <= 0 && Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z) <= 1.6)) continue;
+      const trigger = mn.t > 0; // (si caduca sin que nadie pise, se desactiva sin explosionar)
+      disposeLoose(mn.mesh); this.mines.splice(this.mines.indexOf(mn), 1);
+      if (!trigger) continue;
+      this.ev.onBlast?.(mn.at.clone().setY(0.3), mn.r);
+      const hurt = blastDamage(Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z), mn.r, mn.dmg);
+      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", mn.at);
+    }
   }
   /** Separa a los enemigos que van a pie para que no se amontonen en el mismo punto (empuje suave, ≤2,2 m/s). */
   private keepApart(dt: number) {
@@ -386,6 +443,7 @@ export class Waves {
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
+    this.updateDomesMines(dt);
     this.keepApart(dt);
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
@@ -398,7 +456,7 @@ export class Waves {
       a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(end, 0.5); a.line.lookAt(end);
       (a.line.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * (1 - a.t / 1.2) * (Math.sin(a.t * 40) > -0.3 ? 1 : 0.4);
       // (si al disparar hay una pared en medio, no dispara: el aviso nunca atraviesa la geometría)
-      if (a.t <= 0 || !a.d.alive) { disposeLoose(a.line, SHARED_GEO); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) this.orb(a.d, a.speed, a.dmg, 0, true); }
+      if (a.t <= 0 || !a.d.alive) { disposeLoose(a.line, SHARED_GEO); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) { this.orb(a.d, a.speed, a.dmg, 0, true); a.d.shotsFired++; } }
     }
     for (const s of [...this.strikes]) {
       s.t -= dt; const k = 1 - Math.max(0, s.t) / s.max;
