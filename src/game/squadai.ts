@@ -23,9 +23,10 @@ export const GRENADE_ALERT_RADIUS = 4.5;
 export const ELITE_DOWN_ALERT_RADIUS = 14;
 /** Margen de lectura antes de un ataque: pose + sonido llegan al menos medio segundo antes. */
 export const TELEGRAPH_SECONDS = 0.5;
-/** Tipos que presionan si les toca (los especialistas nunca consumen plaza de presión salvo el escudo). */
-const ASSAULT = /^(cyberpistol|cybershotgun|cybergrenadier|cyberelite)$/; // (E12: la plantilla cibersoldado)
-const ELITE = /^(cyberelite|cybercaptain|commander|boss|warden)$/
+/** Tipos que presionan si les toca (los especialistas nunca consumen plaza de presión salvo el escudo). E12 sustituye a
+ *  los maniquíes por la plantilla cibersoldado (que ya solo salen en el campo de tiro); se conservan los dos grupos. */
+const ASSAULT = /^(small|basic|large|sturdy|elite|cyberpistol|cybershotgun|cybergrenadier|cyberelite)$/;
+const ELITE = /^(elite|cyberelite|cybercaptain|commander|boss|warden)$/
 
 export interface TacticOrder { tactic: Tactic; pressing: boolean; side?: 1 | -1; target?: P2 }
 export interface TacticMember { id: number; pos: P2; alive: boolean; kind: string; hurt?: number }
@@ -35,7 +36,7 @@ export function baseTactic(kind: string): Tactic {
   if (kind === "sniper") return "snipe";
   if (kind === "medic") return "heal";
   if (kind === "guardian") return "shield";
-  if (kind === "caster" || kind === "cyberrifle") return "support";
+  if (kind === "gunner" || kind === "caster" || kind === "cyberrifle") return "support";
   if (ASSAULT.test(kind)) return "press";
   return "cover";
 }
@@ -199,11 +200,11 @@ export function surroundPoint(self: P2, player: P2, side: 1 | -1 = 1, radius = 1
   const ux = dx / d, uz = dz / d, px = -uz * side, pz = ux * side;
   return { x: player.x + ux * radius * 0.3 + px * radius * 0.95, z: player.z + uz * radius * 0.3 + pz * radius * 0.95 };
 }
-/** Tipos que cargan en línea recta al tener al jugador a tiro (fase 3). */
-export const CHARGERS = /^(large|sturdy)$/;
-/** El élite esquiva de lado cuando el jugador le apunta y no tiene el enfriamiento activo. */
+/** Tipos que cargan en línea recta al tener al jugador a tiro (fase 3). (E12: large y sturdy pasan a ser el CQC y el cibergranadero.) */
+export const CHARGERS = /^(large|sturdy|cybershotgun|cybergrenadier)$/;
+/** El élite esquiva de lado cuando el jugador le apunta y no tiene el enfriamiento activo. (E12: el élite pasa a ser el cibersoldado de élite.) */
 export function wantsDodge(kind: string, aimed: boolean, cooldown: number): boolean {
-  return kind === "elite" && aimed && cooldown <= 0;
+  return (kind === "elite" || kind === "cyberelite") && aimed && cooldown <= 0;
 }
 
 /** Aviso al morir un élite: el compañero vivo más cercano ordena replegarse. `null` si no era élite o no hay quién hable. */
@@ -264,8 +265,9 @@ export function assignRoles(members: Member[], player: P2): Map<number, Assignme
   }
 
   if (remaining.length) {
-    let suppress = remaining.find((m) => m.kind === "cyberrifle") ?? remaining[0];
-    if (!remaining.some((m) => m.kind === "cyberrifle")) {
+    const artillero = (k: string) => k === "cyberrifle" || k === "gunner"; // (E12: el raso con fusil hace de artillero; el gunner sigue en el campo de tiro)
+    let suppress = remaining.find((m) => artillero(m.kind)) ?? remaining[0];
+    if (!remaining.some((m) => artillero(m.kind))) {
       for (const m of remaining.slice(1)) if (dist(m.pos, player) > dist(suppress.pos, player)) suppress = m;
     }
     out.set(suppress.id, { role: "suppress" });

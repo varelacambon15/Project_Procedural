@@ -1771,7 +1771,7 @@ export class Dummy {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
         if (rem > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(rem, sp * dt)); moving = 1; }
       }
-      else if (this.kind.key === "small" && d > c.range) {
+      else if ((this.kind.key === "small" || this.kind.key === "cyberpistol") && d > c.range) { // (E12: el pequeño pasa a ser el cibersoldado raso)
         // Fase 3: el pequeño rodea al jugador por detrás, abierto a un costado (no va de frente en línea recta).
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
         goal.set(w.x - p.x, 0, w.z - p.z);
