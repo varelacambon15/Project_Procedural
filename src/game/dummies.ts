@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { climbStep, groundY } from "./ground";
 import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
+/** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
+export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
 import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
@@ -36,7 +38,7 @@ interface Kind {
   fixed?: boolean;
   /** Colores propios (médico, comandante, fallo). */ paint?: { suit: number; dark: number; vest: number };
   /** Fallo de código: se teletransporta a saltos y es intocable mientras salta. */ glitch?: boolean;
-  /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper" | "pistol" | "shotgun"; shield?: boolean;
+  /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper" | "pistol" | "shotgun" | "crossbow"; shield?: boolean; // (crossbow: virotes explosivos, el arma generada solo da la empu
   /** 16/12 (PASO 3): arma generada que empuña con la mano derecha (luchador cuerpo a cuerpo o a distancia). */
   melee?: "pistol" | "smg" | "shotgun" | "rifle" | "sniper";
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
@@ -105,6 +107,10 @@ export const KINDS: Record<string, Kind> = {
   cyberrifle: { key: "cyberrifle", health: 300, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
   cyberpistol: { key: "cyberpistol", health: 220, level: 10, scale: 0.94, gun: "pistol", cy: 1.05, top: 1.85 },
   cybershotgun: { key: "cybershotgun", health: 480, level: 12, scale: 1.05, gun: "shotgun", cy: 1.1, top: 1.95 },
+  // E12: plantilla de combate completa (cibersoldado = cyberpistol, CQC = cybershotgun, asalto = cyberrifle)
+  cybergrenadier: { key: "cybergrenadier", health: 520, level: 13, scale: 1.06, gun: "crossbow", cy: 1.1, top: 1.95 },
+  cyberelite: { key: "cyberelite", health: 1000, level: 15, scale: 1.1, gun: "rifle", cy: 1.09, top: 1.93 },
+  cybercaptain: { key: "cybercaptain", health: 900, level: 14, scale: 1.08, gun: "pistol", cy: 1.09, top: 1.93 },
   // Apoyo y anomalías
   medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
   commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
@@ -134,7 +140,7 @@ const pouchMat = new THREE.MeshStandardMaterial({ color: 0x2c3128, roughness: 0.
 const bootMat = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.6, metalness: 0.3 }), soleMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.9 });
 const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.6, side: THREE.DoubleSide });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
 const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; accent: number; visor: number }> = {
@@ -152,6 +158,9 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cyberrifle: { suit: 0x2a3a4e, dark: 0x12181f, vest: 0x3a5068, accent: 0x6ad8ff, visor: 0x6ad8ff },
   cyberpistol: { suit: 0x24403e, dark: 0x0e1a19, vest: 0x2f5a56, accent: 0x4affe0, visor: 0x4affe0 },
   cybershotgun: { suit: 0x4a3426, dark: 0x1c1410, vest: 0x6a4a2e, accent: 0xff9a3a, visor: 0xff9a3a },
+  cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
+  cyberelite: { suit: 0x1c1e26, dark: 0x0a0b0f, vest: 0x32343e, accent: 0xffcc33, visor: 0xffcc33 },
+  cybercaptain: { suit: 0x3a2656, dark: 0x120c1c, vest: 0x5a3a82, accent: 0xe040ff, visor: 0xe040ff },
   medic: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a, accent: 0x4aff9a, visor: 0x4aff9a },
   commander: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e, accent: 0xffb040, visor: 0xffb040 },
   glitch: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8, accent: 0x3fd0ff, visor: 0x3fd0ff },
@@ -167,6 +176,7 @@ function veinMat(kind: { key: string }) {
   return c ? new THREE.MeshStandardMaterial({ color: 0x0a0a0a, emissive: c, emissiveIntensity: 1.6 }) : null;
 }
 // Robots: chapa clara, metal oscuro y piezas negras (las luces de cada uno van aparte)
+const crossbowBolt = new THREE.MeshStandardMaterial({ color: 0xb6ff3a, emissive: 0xb6ff3a, emissiveIntensity: 1.2, roughness: 0.5 });
 const robotPlate = new THREE.MeshStandardMaterial({ color: 0xb4bcc6, roughness: 0.45, metalness: 0.55 }), robotMetal = new THREE.MeshStandardMaterial({ color: 0x4a525c, roughness: 0.4, metalness: 0.75 }), robotDark = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.5, metalness: 0.6 });
 /** Variante de aspecto de un enemigo de oleada. */
 export interface DummyLook { suit: number; dark: number; vest: number; bulk: number; extras: ("helmet" | "vest" | "pack" | "visor" | "pads")[] }
@@ -193,11 +203,12 @@ const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMa
 export const ENEMY_WEAPON_RARITY = "comun";
 /** Tipos de apoyo que van sin arma (16/12): curandero y el dron reparador. */
 export const UNARMED_KINDS = ["medic", "repairer"];
-/** Arma que empuña un tipo: la que ya tenía asignada (`gun`) o la de cuerpo a cuerpo (`melee`); null si es apoyo. */
+/** Arma que empuña un tipo: la que ya tenía asignada (`gun`) o la de cuerpo a cuerpo (`melee`); null si es apoyo. Es el
+ *  TIPO DEL GENERADOR de armas: la ballesta del cibergranadero se monta sobre un fusil generado (ver `crossbowProp`). */
 export function enemyWeapon(key: string): "pistol" | "smg" | "shotgun" | "rifle" | "sniper" | null {
   if (UNARMED_KINDS.includes(key)) return null;
   const k = KINDS[key as keyof typeof KINDS];
-  return k ? k.gun ?? k.melee ?? null : null;
+  return k ? (k.gun === "crossbow" ? "rifle" : k.gun ?? k.melee ?? null) : null;
 }
 /**
  * 16/12 (PASO 3): envuelve un arma en un grupo cuyo ORIGEN es el punto de agarre del ensamblado. El generador
@@ -801,7 +812,7 @@ export class Dummy {
     this.scan.rotation.x = -Math.PI / 2; this.group.add(this.scan);
     this.bar = document.createElement("div");
     this.bar.className = "hpbar" + (kind.boss ? " boss" : "");
-    this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${t(`dummy.${kind.key}`)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
+    this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
     (kind.boss ? document.getElementById("bossbar")! : overlay).appendChild(this.bar);
   }
 
@@ -809,7 +820,7 @@ export class Dummy {
   engagedT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
   get health() { return this.layers[this.layers.length - 1].value; }
-  relabel() { this.bar.querySelector(".nm")!.textContent = t(`dummy.${this.kind.key}`); }
+  relabel() { this.bar.querySelector(".nm")!.textContent = kindName(this.kind.key); }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
    *  vida de todos los enemigos cercanos a la vista (Ojo del Pozo). Los fija main.ts cada fotograma. */
@@ -926,7 +937,7 @@ export class Dummy {
     if (L) { this.bulkUp(kind); this.dressKind(kind); }
     // Soldados: arma en las manos, apuntando al frente (fusil corto o fusil largo con mira)
     if (kind.gun) {
-      const g = this.gunProp(kind.gun === "sniper"); g.position.set(0.12, 1.55, 0.26); this.body.add(g);
+      const g = this.gunProp(kind.gun === "sniper" || kind.gun === "crossbow"); if (kind.gun === "crossbow") g.add(this.crossbowProp()); g.position.set(0.12, 1.55, 0.26); this.body.add(g);
       for (const [x, rz] of [[-0.3, 0.18], [0.3, -0.18]] as const) { const arm = this.body.children.find((o) => o.position.x === x && o.position.y === 1.86); if (arm) { arm.rotation.set(-1.25, 0, rz * 0.4); arm.position.set(x * 0.75, 1.84, 0.04); } }
     }
     // Guardián: placas de armadura y un escudo frontal grande (las balas rebotan; hay que rodearlo o darle en las piernas)
@@ -939,6 +950,13 @@ export class Dummy {
   }
 
   /** Arma del soldado (cajas mirando a +Z del juego): en las manos del muñeco o en la mano del nodo del GLB. */
+  private crossbowProp() {
+    const g = new THREE.Group();
+    // (ballesta del cibergranadero: culata, carril, arco ancho y un virote explosivo cargado)
+    const pieces: [number, number, number, number, number, number, THREE.Material][] = [[0.06, 0.1, 0.34, 0, 0, -0.08, robotDark], [0.03, 0.04, 0.52, 0, 0.06, 0.28, robotDark], [0.62, 0.035, 0.05, 0, 0.06, 0.4, robotDark], [0.045, 0.045, 0.3, 0, 0.1, 0.3, crossbowBolt]];
+    for (const [w, h, d, x, y, z, mt] of pieces) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); m.position.set(x, y, z); m.castShadow = true; g.add(m); }
+    return g;
+  }
   private gunProp(long: boolean) {
     const g = new THREE.Group();
     const pieces: [number, number, number, number, number, number][] = [[0.07, 0.11, 0.42, 0, 0, 0], [0.035, 0.035, long ? 0.62 : 0.32, 0, 0.02, long ? 0.5 : 0.36], [0.06, 0.12, 0.2, 0, -0.01, -0.28], [0.05, 0.13, 0.06, 0, -0.1, 0.05]];
@@ -963,7 +981,14 @@ export class Dummy {
     for (const old of wrist.children.slice()) old.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
     wrist.clear();
     group.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.noHit = true; o.userData.shared = true; } });
-    wrist.add(anchorWeaponByGrip(group, grip));
+    const held = anchorWeaponByGrip(group, grip);
+    // (E12: la ballesta del cibergranadero monta sobre el arma generada, girada al frente del soldado +X)
+    if (this.kind.gun === "crossbow") {
+      const cb = this.crossbowProp(); cb.rotation.y = Math.PI / 2;
+      cb.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
+      held.add(cb);
+    }
+    wrist.add(held);
   }
 
   /**
@@ -1092,7 +1117,8 @@ export class Dummy {
       const wrist = new THREE.Group(); wrist.position.set(0.1, -0.36, 0.04); this.gunWrist = wrist;
       (m.rig.get("mov_antebrazo_der") ?? m.root).add(wrist);
       if (this.kind.gun) {
-        const g = this.gunProp(this.kind.gun === "sniper");
+        const g = this.gunProp(this.kind.gun === "sniper" || this.kind.gun === "crossbow");
+        if (this.kind.gun === "crossbow") g.add(this.crossbowProp()); // (ballesta del granadero sobre el arma base)
         g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
         g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
         wrist.add(g);

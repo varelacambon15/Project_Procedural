@@ -66,7 +66,7 @@ export const sellValue = (b: Build, level: number) => Math.floor(b.cost.slice(0,
 export const CORE_HP = 2500;
 export const START_CREDITS = 600;
 /** Créditos por baja según el enemigo y premio al acabar cada oleada. */
-export const killReward = (kind: string, boss: boolean) => (boss ? 300 : ["large", "elite", "sturdy", "guardian"].includes(kind) ? 40 : ["small", "roller"].includes(kind) ? 10 : 20);
+export const killReward = (kind: string, boss: boolean) => (boss ? 300 : ["cyberelite", "cybershotgun", "cybergrenadier", "guardian"].includes(kind) ? 40 : ["roller"].includes(kind) ? 10 : 20);
 export const waveReward = (w: number) => 120 + w * 25;
 /** Segundos para construir: antes de la primera oleada y entre oleadas (se pueden saltar). */
 export const BUILD_TIME = 20;
@@ -82,7 +82,7 @@ export const HUNTERS = new Set(["drone", "glitch", "sniper"]);
 /** Oleada `w` (1, 2, 3…): cada 5, un jefe. */
 export function coreWave(w: number, rnd: () => number): string[] {
   const n = 8 + Math.floor(w * 3);
-  const pool = ["small", "basic", "basic", "spider", "roller", "sturdy", "gunner", "drone", "guardian", "caster", "glitch", "large", "elite", "sniper", "cyberrifle", "cyberpistol", "cybershotgun"];
+  const pool = ["cyberpistol", "cyberpistol", "cyberpistol", "spider", "roller", "cybershotgun", "cybergrenadier", "drone", "guardian", "caster", "glitch", "cyberelite", "sniper", "cyberrifle", "cybercaptain"];
   const out = Array.from({ length: n }, () => pool[Math.floor(rnd() * Math.min(pool.length, 5 + w))]);
   if (w % 5 === 0) out.push("warden");
   return out;

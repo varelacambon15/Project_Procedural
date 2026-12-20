@@ -45,8 +45,8 @@ export function applyEliteMix(enemies: readonly string[], stage: number, roomInd
   const mix = stageEliteMix(stage);
   if (!mix.length) return [...enemies];
   const out = [...enemies];
-  let at = out.indexOf("elite");
+  let at = out.indexOf("cyberelite");
   if (at < 0) return out;
-  do { out[at] = mix[(roomIndex + at) % mix.length].kind; at = out.indexOf("elite", at + 1); } while (at >= 0);
+  do { out[at] = mix[(roomIndex + at) % mix.length].kind; at = out.indexOf("cyberelite", at + 1); } while (at >= 0);
   return out;
 }

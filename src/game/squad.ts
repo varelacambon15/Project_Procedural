@@ -15,7 +15,8 @@ export interface SquadOut {
   /** Destino de escuadra por miembro (null: persecución normal). */ goals: Map<number, P2 | null>;
   /** Miembros ya en su cobertura (se quedan y disparan desde ahí). */ holding: Set<number>;
   grenades: { num: number; at: P2 }[];
-  /** Torretas que despliega el comandante (1 por comandante y combate). */ turrets: { num: number; at: P2 }[];
+  /** Torretas que despliega el comandante (1 por comandante y combate) y mini-torretas que despliega el cibercapitán junto a él (E12). */
+  turrets: { num: number; at: P2 }[];
   /** Cúpulas de escudo del sanitario sobre un aliado malherido (`target` = número de miembro). */
   domes: { num: number; target: number; at: P2; seconds: number; frac: number }[];
   /** Minas que deja el francotirador al acercarse el jugador. */ mines: { num: number; at: P2 }[];
@@ -25,7 +26,10 @@ export interface SquadOut {
 /** Tipos que no hablan por radio (jefes, glitch, lanzadores de esferas). */
 const MUTE = new Set(["warden", "boss", "glitch", "caster"]);
 /** Tipos que lanzan granada. */
-const THROWERS = new Set(["gunner", "commander"]);
+const THROWERS = new Set(["gunner", "cyberelite", "cybercaptain", "commander"]); // (E12: granadas del ciberélite y el cibercapitán; el gunner conserva la suya)
+/** Tipos que despliegan mini-torretas (E12: el cibercapitán y su equipo pesado). */
+const TURRET_CAPTAINS = new Set(["cybercaptain"]);
+const TURRET_FIRST = 6, TURRET_COOLDOWN = 30;
 const ROLE_EVERY = 0.5, SPOT_GAP = 4, STILL_MOVE = 0.6;
 const PRIORITY: Record<string, number> = { man_down: 1, spot: 2 };
 const d2 = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -37,6 +41,7 @@ export class Squad {
   private seenTactic = new Map<number, Tactic>();
   private goals = new Map<number, P2 | null>();
   private still = 0; private ref: P2 | null = null;
+  private turretCd = new Map<number, number>();
   private squadCd = 0; private selfCd = new Map<number, number>();
   private turretDone = new Set<number>(); private domeCd = new Map<number, number>();
   private sniperReloc = new Map<number, { goal: P2; atShots: number }>(); private relocDone = new Map<number, number>();
@@ -119,7 +124,7 @@ export class Squad {
       }
       out.goals = this.goals;
       // Órdenes del comandante cuando cambia el reparto de flancos
-      const cmd = alive.find((m) => m.key === "commander");
+      const cmd = alive.find((m) => m.key === "cybercaptain") ?? alive.find((m) => m.key === "commander");
       const sig = [...this.roles].filter(([, r]) => r.role === "flank").map(([k]) => k).sort().join(",");
       if (cmd && alive.length > 1 && sig !== this.orderSig) out.callouts.push({ situacion: sig ? "order_flank" : "order_advance", num: cmd.num });
       this.orderSig = sig;
@@ -135,9 +140,10 @@ export class Squad {
         }
       } else if (CHARGERS.test(m.key)) this.chargeSaid.delete(m.num);
     }
-    // Comandante: una torreta por combate (en cuanto ve al jugador), a su lado.
+    // Comandante: una torreta por combate (en cuanto ve al jugador), a su lado. (E12: el cibercapitán también entra en
+    // TURRETERS, pero sus mini-torretas llevan su propio ritmo, más abajo: primera a los 6 s y luego cada 30 s.)
     for (const m of alive) {
-      if (!wantsTurret(m.key, this.turretDone.has(m.num) ? 1 : 0) || !m.sees) continue;
+      if (TURRET_CAPTAINS.has(m.key) || !wantsTurret(m.key, this.turretDone.has(m.num) ? 1 : 0) || !m.sees) continue;
       const dx = player.x - m.pos.x, dz = player.z - m.pos.z, l = Math.hypot(dx, dz) || 1;
       out.turrets.push({ num: m.num, at: { x: m.pos.x - (dz / l) * 1.2, z: m.pos.z + (dx / l) * 1.2 } });
       this.turretDone.add(m.num);
@@ -179,14 +185,14 @@ export class Squad {
       const prev = this.seeing.get(m.num) ?? false;
       if (m.sees && !prev && !MUTE.has(m.key) && now - (this.lastSpot.get(m.num) ?? -Infinity) > SPOT_GAP) { out.callouts.push({ situacion: "spot", num: m.num }); this.lastSpot.set(m.num, now); }
       this.seeing.set(m.num, m.sees);
-      if (m.key === "gunner" && out.holding.has(m.num) && m.sees && !this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); }
+      if ((m.key === "cyberrifle" || m.key === "gunner") && out.holding.has(m.num) && m.sees && !this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); }
       if (!out.holding.has(m.num)) this.suppressSaid.delete(m.num);
     }
     this.peak = Math.max(this.peak, alive.length);
     if (alive.length === 1 && this.peak >= 3 && !this.lastSaid && !MUTE.has(alive[0].key)) { out.callouts.push({ situacion: "last", num: alive[0].num }); this.lastSaid = true; }
     if (alive.length === 0) { this.peak = 0; this.lastSaid = false; }
 
-    // Granadas: gunner y comandante que ven al jugador quieto
+    // Granadas: cyelite, cibercapitan y comandante que ven al jugador quieto
     const friendlyNear = alive.some((m) => d2(m.pos, player) < 4);
     for (const m of alive) {
       if (!THROWERS.has(m.key) || !m.sees) continue;
@@ -196,6 +202,13 @@ export class Squad {
         break; // (una por escuadra y paso)
       }
     }
+    // Mini-torretas (E12): el cibercapitán despliega una al poco de entrar en combate y luego cada TURRET_COOLDOWN
+    for (const m of alive) {
+      if (!TURRET_CAPTAINS.has(m.key) || !m.sees) continue;
+      const next = this.turretCd.get(m.num);
+      if (next === undefined) { this.turretCd.set(m.num, now + TURRET_FIRST); continue; }
+      if (now >= next) { out.turrets.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z } }); this.turretCd.set(m.num, now + TURRET_COOLDOWN); }
+    }
     out.callouts.sort((a, b) => (PRIORITY[a.situacion] ?? 3) - (PRIORITY[b.situacion] ?? 3));
     return out;
   }
@@ -203,12 +216,13 @@ export class Squad {
   /** Sin humanoides vivos (fin de combate): se reinician los despliegues de un solo uso y la retirada. */
   resetCombat() {
     this.turretDone.clear(); this.sniperReloc.clear(); this.relocDone.clear(); this.mineCd.clear(); this.fleeT.clear();
+    this.turretCd.clear(); // (E12: en un combate nuevo el cibercapitán vuelve a esperar sus 6 s para la primera mini-torreta)
     this.retreatT = 0;
   }
 
   /** Olvida a los que ya no están (para que los mapas no crezcan sin fin). */
   prune(keep: Set<number>) {
-    const maps: { keys(): IterableIterator<number>; delete(k: number): boolean }[] = [this.selfCd, this.seeing, this.lastSpot, this.wasAlive, this.turretDone, this.domeCd, this.mineCd, this.fleeT, this.relocDone, this.snipeSide, this.chargeSaid, this.sniperReloc];
+    const maps: { keys(): IterableIterator<number>; delete(k: number): boolean }[] = [this.selfCd, this.seeing, this.lastSpot, this.wasAlive, this.turretDone, this.turretCd, this.domeCd, this.mineCd, this.fleeT, this.relocDone, this.snipeSide, this.chargeSaid, this.sniperReloc];
     for (const m of maps) for (const k of [...m.keys()]) if (!keep.has(k)) m.delete(k);
   }
 }

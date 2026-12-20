@@ -478,7 +478,7 @@ async function boot() {
   /** Bajas hechas cuerpo a cuerpo (puños o patada), para el desafío «solo cuerpo a cuerpo». */
   const meleeKilled = new WeakSet<object>();
   /** Variantes de élite de la campaña (enemigos normales reconvertidos por elitevariants.ts). */
-  const ELITE_KINDS = new Set(["elite", "guardian", "hound", "repairer", "gunroller"]);
+  const ELITE_KINDS = new Set(["cyberelite", "cybercaptain", "guardian", "hound", "repairer", "gunroller"]);
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
     contracts = refreshContracts(contracts, new Date());
     if (dailyRun.active && e.type === "kill") dailyRun.kills++;

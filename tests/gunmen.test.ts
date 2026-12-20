@@ -38,34 +38,37 @@ describe("soldados cibernéticos (E06)", () => {
     expect(Math.min(...pelletAngles(s))).toBeCloseTo(-s.spread / 2); expect(Math.max(...pelletAngles(s))).toBeCloseTo(s.spread / 2);
     expect(pelletAngles(r)).toEqual([0]);
     expect(new Set(GUNMEN.map((k) => GUNMAN[k].weapon)).size).toBe(3);
-    expect(new Set(GUNMEN.map((k) => GUNMAN[k].tracer.color)).size).toBe(3);
+    expect(new Set(GUNMEN.map((k) => GUNMAN[k].tracer.color)).size).toBe(GUNMEN.length); // (estela propia por variante)
   });
 
   it("el daño por andanada es moderado: por debajo del francotirador y del orden del artillero", () => {
     const gunner = (3 * ranged.gunner.orbDamage) / ranged.gunner.interval;
     for (const k of GUNMEN) {
       expect(ranged[k].orbDamage, `${k}: bala`).toBeLessThan(ranged.sniper.orbDamage / 4);
-      expect(burstDps(k), `${k}: dps`).toBeLessThanOrEqual(gunner * 1.6);
+      expect(burstDps(k), `${k}: dps`).toBeLessThanOrEqual(gunner * (k === "cyberelite" ? 2.2 : 1.6)); // (el cyelite pega algo más que el raso)
       expect(burstDps(k), `${k}: dps`).toBeGreaterThan(gunner * 0.5);
     }
   });
 
-  it("entran en las oleadas generadas con peso moderado (menos que básicos y pequeños)", () => {
+  it("entran en las oleadas generadas con peso moderado (el raso, el más numeroso)", () => {
     for (const n of [1, 3, 6, 10]) {
       const w = extraWave(n, 1);
       expect(w.cyberrifle, `n=${n}`).toBeGreaterThanOrEqual(1);
-      for (const k of GUNMEN) expect(w[k] ?? 0).toBeLessThan(w.basic);
+      const total = Object.values(w).reduce((a, b) => a + b, 0);
+      for (const k of GUNMEN) expect((w[k] ?? 0) / total, `${k}: peso de la oleada`).toBeLessThan(0.45);
     }
     expect(extraWave(2, 1).cyberpistol).toBeGreaterThanOrEqual(1);
     expect(extraWave(3, 1).cybershotgun).toBeGreaterThanOrEqual(1);
     expect(extraWave(1, 1).cybershotgun).toBeUndefined();
   });
 
-  it("aparecen en las salas de incursión sin pasar del 8 % de las filas", () => {
+  it("son la tropa de las salas de incursión: el raso domina y capitán y élite pesan poco", () => {
+    // (E12: sustituyen a los maniquíes, así que ya no son «presencia moderada»; se mantiene el equilibrio de roles)
     const r = rng(11), seen: Record<string, number> = {}; let total = 0;
     for (let i = 0; i < 400; i++) for (const k of roomEnemies(r, 2, 6, 3)) { seen[k] = (seen[k] ?? 0) + 1; total++; }
     for (const k of GUNMEN) expect(seen[k] ?? 0, k).toBeGreaterThan(0);
-    expect(GUNMEN.reduce((a, k) => a + (seen[k] ?? 0), 0) / total).toBeLessThan(0.08);
+    expect(seen.cyberpistol / total, "raso: el más numeroso").toBeGreaterThan(0.15);
+    expect(((seen.cyberelite ?? 0) + (seen.cybercaptain ?? 0)) / total, "élite y capitán: peso de aparición bajo").toBeLessThan(0.15);
   });
 
   it("salen en la defensa del núcleo y en niveles de la campaña ProcNet", () => {
