@@ -111,6 +111,7 @@ export function buildRange(scene: THREE.Scene): World {
   wall.emissive.set(0x3fd0d8); wall.emissiveMap = wallCircuit; wall.emissiveIntensity = 0.28;
   // Estructura de acero: rugosidad variable (mapa cepillado compartido) y metal de verdad, para que el entorno se lea
   const steel = new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.75, roughness: 0.45, roughnessMap: roughnessTexture("steel") });
+  tagPbr(steel, "metalCepillado", [2, 2]); // vigas y estructura: repetición densa (piezas finas y largas)
   const dark = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
   const signMats: THREE.MeshStandardMaterial[] = [], boardMats: THREE.MeshBasicMaterial[] = [];
   const panelLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f6ff, emissiveIntensity: 1.1 });
@@ -247,6 +248,7 @@ export function buildRange(scene: THREE.Scene): World {
 
     // ---------- Techo: casetones (vigas longitudinales que cruzan las transversales), conductos y bandejas de cables ----------
     const duct = new THREE.MeshStandardMaterial({ color: 0xa8b0b8, roughness: 0.45, metalness: 0.65, roughnessMap: roughnessTexture("steel") });
+    tagPbr(duct, "chapa", [2, 24]); // conductos cilíndricos de 27,4 m: repeticiones altas a lo largo
     for (const x of [-16, 16]) box(0.25, 0.32, BACK, x, H - 0.16, BACK / 2, steel, false, false);
     for (const x of [-20.5, 20.5]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, BACK - 0.6, 18), duct); c.rotation.x = Math.PI / 2; c.position.set(x, H - 0.75, BACK / 2); scene.add(c);
@@ -266,6 +268,7 @@ export function buildRange(scene: THREE.Scene): World {
     // ---------- Paredes: tuberías con abrazaderas y válvulas, rejillas de ventilación y extintores ----------
     const pipeMats = [new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.75, roughness: 0.35, roughnessMap: roughnessTexture("steel") }), new THREE.MeshStandardMaterial({ color: 0x3a6a8a, metalness: 0.55, roughness: 0.4, roughnessMap: roughnessTexture("steel") }), new THREE.MeshStandardMaterial({ color: 0xa8402e, metalness: 0.45, roughness: 0.5, roughnessMap: roughnessTexture("panel") })];
     pipeMats.forEach((m, i) => {
+      tagPbr(m, "metalPintado", [1, 40]); // tuberías finas de 47 m: el patrón va a lo largo
       const r = 0.07 + i * 0.015, y = H - 1.35 - i * 0.24, pz = FZ0 + 0.40 + i * 0.11;
       const pp = new THREE.Mesh(new THREE.CylinderGeometry(r, r, W - 1, 12), m); pp.rotation.z = Math.PI / 2; pp.position.set(0, y, pz); scene.add(pp);
       for (let x = -21; x <= 21; x += 6) box(0.06, 0.06, 0.72, x + i, y, FZ0 + 0.36, steel, false, false);
@@ -314,7 +317,10 @@ export function buildRange(scene: THREE.Scene): World {
   box(1, H, 4.5 - FRONT, -W / 2 - 0.5, H / 2, (4.5 + FRONT) / 2, wall);
   box(1, H, 4.5 - FRONT, W / 2 + 0.5, H / 2, (4.5 + FRONT) / 2, wall);
   box(W + 2, H, 1, 0, H / 2, FRONT - 0.5, wall);
-  { const rc = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, 4.5 - FRONT + 2), dark); rc.rotation.x = Math.PI / 2; rc.position.set(0, H, (4.5 + FRONT) / 2); rg.add(rc); dayOnly.push(rc); }
+  { // techo del campo: material propio (el `dark` compartido también viste atrezo pequeño) con PBR de techo
+    const rcMat = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
+    tagPbr(rcMat, "techo", [25, 44]); // 50 × 88,5 m: un patrón cada 2 m
+    const rc = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, 4.5 - FRONT + 2), rcMat); rc.rotation.x = Math.PI / 2; rc.position.set(0, H, (4.5 + FRONT) / 2); rg.add(rc); dayOnly.push(rc); }
   for (let z = 0; z > FRONT; z -= 8) {
     dayOnly.push(box(W, 0.3, 0.3, 0, H - 0.15, z, steel, false, false));
     for (const x of [-18, -9, 0, 9, 18]) dayOnly.push(box(5, 0.06, 1.4, x, H - 0.05, z - 4, panelLight, false, false));
@@ -580,7 +586,10 @@ export function buildRange(scene: THREE.Scene): World {
     // (pared común con el vestíbulo: lo que sobresale por encima y a los lados del vestíbulo)
     if (NH > H) box(1, NH - H, NZ1 - NZ0, NX0 - 0.5, H + (NH - H) / 2, (NZ0 + NZ1) / 2, wall, false);
     if (NZ1 > BACK + 1) box(1, NH, NZ1 - BACK - 1, NX0 - 0.5, NH / 2, (NZ1 + BACK + 1) / 2, wall);
-    const nc = new THREE.Mesh(new THREE.PlaneGeometry(NW + 2, NZ1 - NZ0 + 2), dark); nc.rotation.x = Math.PI / 2; nc.position.set(NX0 + NW / 2, NH, (NZ0 + NZ1) / 2); scene.add(nc);
+    // techo de la sala de mando: material propio con PBR de techo (34 × 30 m: un patrón cada 2 m)
+    const ncMat = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
+    tagPbr(ncMat, "techo", [17, 15]);
+    const nc = new THREE.Mesh(new THREE.PlaneGeometry(NW + 2, NZ1 - NZ0 + 2), ncMat); nc.rotation.x = Math.PI / 2; nc.position.set(NX0 + NW / 2, NH, (NZ0 + NZ1) / 2); scene.add(nc);
     for (const z of [NZ0 + 4, HZ, NZ1 - 4]) for (const x of [NX0 + 6, HX, NX0 + NW - 6]) box(5, 0.06, 1.4, x, NH - 0.05, z, salaPanel, false, false);
     const m = sign(t("sign.newroom"), "#7a8a9a", 3.2, 0.8); m.position.set(W / 2 - 0.04, 4.2, (SD0 + SD1) / 2); m.rotation.y = -Math.PI / 2; scene.add(m); }
   // ---------- Sala de mando (sala B): mesa holografica, consolas, pantalla de contenido, columnas y techo ----------
@@ -677,7 +686,9 @@ export function buildRange(scene: THREE.Scene): World {
     for (let x = NX0 + 8; x < NX0 + NW; x += 12) box(0.3, 0.35, NZ1 - NZ0, x, NH - 0.17, (NZ0 + NZ1) / 2, steel, false, false);
     for (let z = NZ0 + 9; z < NZ1; z += 9) box(NW, 0.35, 0.3, NX0 + NW / 2, NH - 0.17, z, steel, false, false);
     const grate = pixelTexture(64, 64, (gg) => { gg.fillStyle = "#4a5058"; gg.fillRect(0, 0, 64, 64); gg.fillStyle = "#2a2e34"; for (let i = 0; i < 64; i += 8) { gg.fillRect(i, 0, 3, 64); gg.fillRect(0, i, 64, 3); } }, [26, 4]);
-    const walk = new THREE.Mesh(new THREE.PlaneGeometry(HX - 6 - NX0, 4), new THREE.MeshStandardMaterial({ map: grate, roughness: 0.5, metalness: 0.6 })); walk.rotation.x = -Math.PI / 2; walk.position.set(NX0 + (HX - 6 - NX0) / 2, 0.007, HZ); walk.receiveShadow = true; walk.userData.surface = "rejilla"; scene.add(walk); shootables.push(walk);
+    const walkMat = new THREE.MeshStandardMaterial({ map: grate, roughness: 0.5, metalness: 0.6 });
+    tagPbr(walkMat, "rejilla", [26, 4]); // misma repetición que la rejilla dibujada
+    const walk = new THREE.Mesh(new THREE.PlaneGeometry(HX - 6 - NX0, 4), walkMat); walk.rotation.x = -Math.PI / 2; walk.position.set(NX0 + (HX - 6 - NX0) / 2, 0.007, HZ); walk.receiveShadow = true; walk.userData.surface = "rejilla"; scene.add(walk); shootables.push(walk);
   }
 
   // ---------- Puestos de modo: huecos contra las paredes laterales (tabla centralizada) ----------
@@ -838,6 +849,7 @@ export function buildRange(scene: THREE.Scene): World {
   // Baldosa hexagonal pulida (la junta rugosa va en hx.rough): el entorno y el neón se reflejan en el suelo
   const arenaFloor = new THREE.MeshStandardMaterial({ map: hx.map, emissiveMap: hx.emissive, emissive: 0x3fd0d8, emissiveIntensity: 0.45, roughnessMap: hx.rough, roughness: 0.5, metalness: 0.35 });
   const arenaWall = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x8a909a, roughness: 0.72, metalness: 0.22, roughnessMap: roughnessTexture("panel", [24, 2]), emissive: 0xff4a8a, emissiveMap: wallCircuit, emissiveIntensity: 0.35 });
+  tagPbr(arenaWall, "pared", [24, 2]); // misma repetición que wallTex; el circuito emisivo se conserva
   const neonPink = new THREE.MeshStandardMaterial({ color: 0xff4a8a, emissive: 0xff4a8a, emissiveIntensity: 1.3 });
   const neonCyan = new THREE.MeshStandardMaterial({ color: 0x5fe0ff, emissive: 0x5fe0ff, emissiveIntensity: 1.2 });
   const roomFloor = new THREE.Mesh(new THREE.PlaneGeometry(RW, R1 - R0), arenaFloor);
@@ -866,7 +878,10 @@ export function buildRange(scene: THREE.Scene): World {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), new THREE.MeshBasicMaterial({ map: holoData(i % 2 ? "#ff6aa8" : "#5fe0ff", 7 + i * 3 + sx), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.position.set(sx * (RW / 2 - 0.05), 4.2, z); m.rotation.y = -sx * Math.PI / 2; scene.add(m);
   }
-  const roomCeil = new THREE.Mesh(new THREE.PlaneGeometry(RW + 2, R1 - R0 + 1), dark); roomCeil.rotation.x = Math.PI / 2; roomCeil.position.set(0, RH, (R0 + R1) / 2); scene.add(roomCeil);
+  // techo de la arena: material propio con PBR de techo (62 × 74,5 m: un patrón cada 2 m)
+  const ceilMatArena = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
+  tagPbr(ceilMatArena, "techo", [31, 37]);
+  const roomCeil = new THREE.Mesh(new THREE.PlaneGeometry(RW + 2, R1 - R0 + 1), ceilMatArena); roomCeil.rotation.x = Math.PI / 2; roomCeil.position.set(0, RH, (R0 + R1) / 2); scene.add(roomCeil);
   const roomPanel = panelLight.clone(); // propio: de noche se atenúa (si no, con la niebla y el resplandor quema la sala)
   for (let z = R0 + 4; z < R1; z += 8) for (const x of [-25, -15, -5, 5, 15, 25]) box(4, 0.06, 1.2, x, RH - 0.04, z, roomPanel, false, false);
   // Franja roja a media altura: aquí se recibe daño

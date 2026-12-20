@@ -50,6 +50,8 @@ export interface RaidHooks {
   onLook?(theme: string | null): void;
   /** Calidad Baja activa: desactiva el barrido de materialización de sala (07). */
   low?(): boolean;
+  /** Materiales nuevos del mapa montados: main aplica los PBR KTX2 (pbrmaterials.ts) a los etiquetados. */
+  applyPbr?(): void;
 }
 /** Temas con suelo/emisivos que se quemaban en blanco (notas): se atenúan reflejos y emisivos, y bajan bloom/exposición. */
 const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
@@ -719,6 +721,9 @@ export class Raid {
     const shot0 = this.hooks.shootables.length;
     this.buildMap(map);
     this.shot = this.hooks.shootables.slice(shot0);
+    // Los materiales del mapa acaban de crearse (surfaceMat y kit): hay que vestirlos de PBR, porque la pasada
+    // del arranque (applyPbrSurfaces) ya se ejecutó. Es idempotente y usa la caché de texturas.
+    this.hooks.applyPbr?.();
   }
   private buildMap(map: RaidMap) {
     const pal = PALETTES[map.palette];

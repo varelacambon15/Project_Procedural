@@ -3,9 +3,23 @@
 // y chapa. Todo en lienzos pequeños, con filtro nearest, deterministas y cacheados: se comparte una textura por tipo y
 // repetición, nunca una por malla. Sin luces nuevas.
 import * as THREE from "three";
+import { tagPbr, type PbrSurface } from "./pbrmaterials";
 
 /** Tipos de superficie con textura propia. */
 export type SurfKind = "concrete" | "painted" | "steel" | "tile" | "ceiling" | "crate" | "rubber" | "wood";
+
+/**
+ * Superficie PBR (KTX2, pbrmaterials.ts) equivalente a cada tipo procedural, con la misma semántica que
+ * `kitPbrSurface` (hallkit.ts): suelo de baldosa → M01, hormigón → pared M02, techo → M03, pintado → M04,
+ * chapa cepillada → M11, madera → M10, goma → M09. La aplica `surfaceMat` (incursiones), con repetición [1, 1]
+ * como el kit del hall: el `tile` de cada pieza se refleja en las UV (`projectUV`), igual que antes. En cambio
+ * `dress` NO etiqueta: lo usan también el kit del hall (que decide por pieza en `kitPbrSurface`, con acentos
+ * intocados) y las armas en primera persona (fuera de este encargo).
+ */
+const PBR_OF_KIND: Record<SurfKind, PbrSurface> = {
+  concrete: "pared", painted: "metalPintado", steel: "metalCepillado", tile: "suelo",
+  ceiling: "techo", crate: "madera", rubber: "goma", wood: "madera",
+};
 
 const N = 64;
 /** Un juego de mapas: color (multiplica al color del material), rugosidad y normales. */
@@ -241,7 +255,9 @@ export function projectUV(geo: THREE.BufferGeometry, tile: number) {
  */
 export function surfaceMat(mat: THREE.MeshStandardMaterial, kind: SurfKind, tile: number) {
   mat.userData.surf = { kind, tile };
-  return dress(mat, kind, 1, 1);
+  const out = dress(mat, kind, 1, 1);
+  tagPbr(out, PBR_OF_KIND[kind], [1, 1]); // materiales KTX2 del lote (pbrmaterials.ts); conserva color/emisivo
+  return out;
 }
 
 /** Tono (0..360) y saturación (0..1) de un color, para clasificar el material por su aspecto. */

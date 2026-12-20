@@ -2,6 +2,7 @@
 // Lo usan las etapas que aún no tienen kit propio, así que nada cambia para ellas.
 import * as THREE from "three";
 import { richFloor } from "../simtex";
+import { tagPbr } from "../pbrmaterials";
 import type { ThemeKit, ThemePalette } from "./kit";
 
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado). */
@@ -47,6 +48,7 @@ export function genericKit(pal: ThemePalette, theme: string): ThemeKit {
       if (!m) {
         const rf = richFloor(pal.floor, "#20242a", accentCss, [Math.max(1, w / 6.4), Math.max(1, d / 6.4)]);
         m = new THREE.MeshStandardMaterial({ map: rf.map, roughnessMap: rf.rough, roughness: 0.7, metalness: 0.28, emissive: accent, emissiveMap: rf.emissive, emissiveIntensity: 0.3 });
+        tagPbr(m, "suelo", [Math.max(1, w / 6.4), Math.max(1, d / 6.4)]); // misma repetición que richFloor (M01)
         floors.set(k, m);
       }
       return m;
@@ -57,10 +59,13 @@ export function genericKit(pal: ThemePalette, theme: string): ThemeKit {
       if (!m) {
         const t = panelTex.clone(); t.repeat.set(Math.max(1, Math.round(len / 4)), Math.max(1, h / 3.2)); t.needsUpdate = true;
         m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0.15 });
+        tagPbr(m, "pared", [Math.max(1, Math.round(len / 4)), Math.max(1, h / 3.2)]); // misma repetición que panelTex (M02)
         walls.set(k, m);
       }
       return m;
     },
-    ceiling() { return ceil ??= new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 1 }); },
+    // shortcut: repetición fija [4, 4] porque el techo es un material compartido sin tamaño de sala a la vista,
+    // si en alguna sala se ve estirado, crear el material por sala con repeat = tamaño / 2 (como world.ts).
+    ceiling() { return ceil ??= (() => { const m = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 1 }); tagPbr(m, "techo", [4, 4]); return m; })(); },
   };
 }

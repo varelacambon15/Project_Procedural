@@ -1,8 +1,11 @@
+import "./fakedom"; // lienzo falso para `surfaceMat` (pinta mapas procedurales en Node)
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { PBR_SURFACE_CODE, PBR_TILE_M, applyPbrToMaterial, estimatePbrVramMb, matsOld, pbrUrl, tagPbr, transcoderUrl, type PbrCode } from "../src/game/pbrmaterials";
+import { surfaceMat, type SurfKind } from "../src/game/surfmaps";
 import { kitPbrSurface } from "../src/game/hallkit";
+import { genericKit } from "../src/game/themes/generic";
 import { tuneMaterials } from "../src/game/gfx";
 
 const manifest = JSON.parse(readFileSync(new URL("../tools/materials/manifest.json", import.meta.url), "utf8")) as {
@@ -103,5 +106,29 @@ describe("materiales PBR KTX2 (carga)", () => {
     const expected = ((1024 * 1024 * 0.5 + 512 * 512 * 1 + 1024 * 1024 * 0.5) * (4 / 3)) / 1e6;
     expect(textures).toBe(3);
     expect(mb).toBeCloseTo(expected, 3);
+  });
+});
+
+describe("cobertura PBR del paso 2 (superficies grandes)", () => {
+  it("surfaceMat etiqueta cada tipo procedural con su superficie PBR equivalente y repetición [1, 1]", () => {
+    const cases: [SurfKind, string][] = [
+      ["concrete", "pared"], ["painted", "metalPintado"], ["steel", "metalCepillado"], ["tile", "suelo"],
+      ["ceiling", "techo"], ["crate", "madera"], ["wood", "madera"], ["rubber", "goma"],
+    ];
+    for (const [kind, surface] of cases) {
+      const m = surfaceMat(new THREE.MeshStandardMaterial(), kind, 1);
+      expect(m.userData.pbr, kind).toEqual({ surface, repeat: [1, 1] });
+      expect(m.userData.surf, kind).toEqual({ kind, tile: 1 }); // el sonido de impactos sigue clasificando por aquí
+    }
+  });
+
+  it("el kit genérico etiqueta suelo/pared/techo con la repetición de sus mapas procedurales", () => {
+    const kit = genericKit({ floor: "#4e545c", wall: "#5e646d", trim: 0xff4a8a, accent: 0x3fd0d8 }, "instalacion");
+    const floor = kit.floor(0, 32, 24) as THREE.MeshStandardMaterial;
+    expect(floor.userData.pbr).toEqual({ surface: "suelo", repeat: [5, 3.75] }); // w/6.4, d/6.4 (richFloor)
+    const wall = kit.wall(0, 12, 6) as THREE.MeshStandardMaterial;
+    expect(wall.userData.pbr).toEqual({ surface: "pared", repeat: [3, 1.875] }); // len/4, h/3.2 (panelTex)
+    const ceil = kit.ceiling() as THREE.MeshStandardMaterial;
+    expect(ceil.userData.pbr).toEqual({ surface: "techo", repeat: [4, 4] }); // repetición fija (shortcut en generic.ts)
   });
 });

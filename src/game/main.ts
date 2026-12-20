@@ -1812,6 +1812,8 @@ async function boot() {
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     low: () => settings.quality === "low",
+    // Materiales nuevos de la incursión: pasada PBR (KTX2) sobre los etiquetados; idempotente y con caché.
+    applyPbr: () => { void applyPbrSurfaces(scene, renderer).catch((e) => console.warn("materiales PBR (incursión):", e)); },
     announce: (k, p) => { if (shaft.active && k.startsWith("rd.goal.") && shaftEv.ev && SHAFT_EMPTY.includes(shaftEv.ev.id)) return; toast(t(k, p)); }, // (SHAFT//: las salas sin combate no se «sellan»)
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
