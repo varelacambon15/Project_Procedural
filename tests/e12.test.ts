@@ -10,6 +10,7 @@ import { extraWave } from "../src/game/waves";
 import { coreWave } from "../src/game/defense";
 import { roomEnemies, rng } from "../src/game/raidgen";
 import { hackChoices, hackEnemies } from "../src/game/hackgen";
+import { Squad } from "../src/game/squad";
 import { HAND_LEVELS } from "../src/game/procnetlevels";
 import { hasKey, setLang } from "../src/i18n";
 
@@ -73,6 +74,20 @@ describe("E12: el maniquí solo en el campo de tiro", () => {
     expect(tipos.length).toBe(15);
     for (const k of ["small", "basic", "large", "sturdy", "elite", "boss"]) expect(tipos, `el campo de tiro ha perdido ${k}`).toContain(k);
     expect(tipos.filter((k) => k === "boss")).toHaveLength(1); // (el Coloso de prueba, solo uno)
+  });
+
+  it("el cibercapitán despliega mini-torretas y ningún otro tipo lo hace", () => {
+    const player = { x: 0, z: 10 }, covers = (): { min: { x: number; z: number }; max: { x: number; z: number } }[] => [];
+    const cap = { num: 1, key: "cybercaptain", pos: { x: 0, z: 0 }, alive: true, sees: true, reach: 20 };
+    const raso = { num: 2, key: "cyberpistol", pos: { x: 2, z: 0 }, alive: true, sees: true, reach: 20 };
+    const sq = new Squad(); let first = -1, total = 0;
+    for (let t = 0; t <= 65; t += 0.5) { const out = sq.tick(0.5, t, [cap, raso], player, covers); if (out.turrets.length) { if (first < 0) first = t; total += out.turrets.length; } }
+    expect(first, "la primera mini-torreta llega a los pocos segundos").toBeGreaterThanOrEqual(6);
+    expect(first, "sin esperar demasiado").toBeLessThanOrEqual(8);
+    expect(total, "una cada recarga, sin lluvia de torretas").toBeGreaterThanOrEqual(2);
+    const sq2 = new Squad(); let delRaso = 0;
+    for (let t = 0; t <= 65; t += 0.5) delRaso += sq2.tick(0.5, t, [raso], player, covers).turrets.length;
+    expect(delRaso, "el raso no despliega torretas").toBe(0);
   });
 
   it("los seis tipos de combate tienen nombre propio `foe.*` en es y en (y no dependen de `dummy.*`)", () => {

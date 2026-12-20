@@ -365,7 +365,7 @@ export class Waves {
     }
     return out;
   }
-  /** Escuadra: roles y destinos, granadas telegrafiadas (gunner y comandante) y avisos por radio. */
+  /** Escuadra: roles y destinos, granadas telegrafiadas (élite, capitán y comandante), mini-torretas del capitán y avisos por radio. */
   private squadTick(dt: number) {
     this.clock += dt;
     const hum = this.alive.filter((d) => (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !(d as unknown as { toCore?: boolean }).toCore && !d.gone && d.chase);
@@ -383,6 +383,11 @@ export class Waves {
       const d = hum.find((x) => x.num === g.num); if (!d) continue;
       // (granada de mano: aviso rojo en el suelo 1,4 s, radio 3,5 m; la lanza desde la mano, por encima del hombro)
       this.strike(new THREE.Vector3(g.at.x, 0, g.at.z), 3.5, 1.4, d.chase!.damage * 1.6, d.center.clone().add(new THREE.Vector3(0, 0.7, 0)));
+    }
+    for (const t of out.turrets) {
+      // (E12: mini-torreta desplegada por el cibercapitán junto a él: la torreta enemiga, algo más pequeña)
+      const d = this.spawnAt("turret", new THREE.Vector3(t.at.x, 0, t.at.z));
+      d.group.scale.multiplyScalar(0.8);
     }
     const L = this.radio && out.callouts.length ? this.listener?.() : null;
     if (L) for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d) this.radio!.say(c.situacion, d.num, d.center, L.pos, L.quat, this.clock); }
