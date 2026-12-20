@@ -127,7 +127,7 @@ const en: Dict = {
   "hint.pad": "<kbd>RT</kbd>fire <kbd>LT</kbd>aim <kbd>Ⓧ</kbd>reload/use <kbd>Ⓨ</kbd>switch <kbd>RB</kbd>grenade <kbd>LB</kbd>super <kbd>View</kbd>inventory",
   "ui.loadError": "The game could not load: {e}",
   // Encargo 78: pantalla de carga (terminal SIM//)
-  "load.title": "Initialising", "load.dest": "Destination:", "load.tipLabel": "TIP //",
+  "load.title": "Initialising", "load.dest": "Destination:", "load.tipLabel": "TIP //", "load.step": "Step {n}/{d}",
   "load.dest.hall": "Firing range", "load.dest.raid": "Incursion", "load.dest.survival": "Survival", "load.dest.defense": "Core defence", "load.dest.campaign": "Into the ProcNet · Stage {e} · Level {n}", "load.dest.hack": "ProcNet · Sector {n}",
   "load.phase.world": "Building the destination", "load.phase.assets": "Loading enemy models", "load.phase.shaders": "Compiling shaders and textures", "load.phase.ready": "Ready", "load.phase.failed": "Load failed",
   "load.error": "Could not load: {e}. Returning to the hall.",
@@ -293,7 +293,7 @@ const es: Dict = {
   "hint.pad": "<kbd>RT</kbd>disparar <kbd>LT</kbd>apuntar <kbd>Ⓧ</kbd>recargar/usar <kbd>Ⓨ</kbd>cambiar <kbd>RB</kbd>granada <kbd>LB</kbd>súper <kbd>View</kbd>inventario",
   "ui.loadError": "No se pudo cargar el juego: {e}",
   // Encargo 78: pantalla de carga (terminal SIM//)
-  "load.title": "Inicializando", "load.dest": "Destino:", "load.tipLabel": "CONSEJO //",
+  "load.title": "Inicializando", "load.dest": "Destino:", "load.tipLabel": "CONSEJO //", "load.step": "Fase {n}/{d}",
   "load.dest.hall": "Campo de tiro", "load.dest.raid": "Incursión", "load.dest.survival": "Supervivencia", "load.dest.defense": "Defensa del núcleo", "load.dest.campaign": "Into the ProcNet · Etapa {e} · Nivel {n}", "load.dest.hack": "ProcNet · Sector {n}",
   "load.phase.world": "Montando el destino", "load.phase.assets": "Cargando modelos de enemigos", "load.phase.shaders": "Compilando shaders y texturas", "load.phase.ready": "Listo", "load.phase.failed": "Fallo al cargar",
   "load.error": "No se pudo cargar: {e}. Volviendo al hall.",
