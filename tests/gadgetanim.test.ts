@@ -1,7 +1,7 @@
 ﻿// Gestos de manos al usar equipamiento o lanzar granadas (encargo 34): duración ≤ 0,45 s, la mano vuelve a su reposo y
 // el daño recibido no cancela ni reinicia el gesto. Solo se prueba la capa pura (src/game/anim.ts), sin escena.
 import { describe, expect, it } from "vitest";
-import { GESTURE_LONG_MAX, GESTURE_MAX, GadgetGesture, gestureCurve, gestureParams, type GestureKind } from "../src/game/anim";
+import { GESTURE_LONG_MAX, GESTURE_MAX, GadgetGesture, gestureCurve, gestureParams, nadeThrowLower, type GestureKind } from "../src/game/anim";
 
 const KINDS: GestureKind[] = ["activate", "throw", "soft"];
 
@@ -76,5 +76,28 @@ describe("gestos de equipamiento y granadas", () => {
     // Y con pasos grandes (un tirón de fotograma) tampoco se queda a medias
     const h = new GadgetGesture(); h.start("activate"); h.update(0.5); h.hurt(9);
     expect(h.active).toBe(false); expect(h.progress).toBe(1);
+  });
+
+  it("la granada baja el arma fuera de la vista solo durante el lanzamiento (E13)", () => {
+    // (en los extremos el arma está en su sitio; en el tramo central, abajo del todo: solo se ve la mano)
+    expect(nadeThrowLower(0)).toBe(0);
+    expect(nadeThrowLower(1)).toBe(0);
+    expect(nadeThrowLower(-1)).toBe(0);
+    expect(nadeThrowLower(2)).toBe(0);
+    expect(nadeThrowLower(0.5)).toBe(1);
+    expect(nadeThrowLower(0.3)).toBe(1);
+    expect(nadeThrowLower(0.7)).toBe(1);
+    // (acotada en todo el rango, sube hasta el centro y baja después: sin saltos ni valores fuera de 0..1)
+    let prev = 0;
+    for (let i = 0; i <= 50; i++) {
+      const v = nadeThrowLower(i / 100);
+      expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1);
+      expect(v).toBeGreaterThanOrEqual(prev - 1e-9); prev = v;
+    }
+    for (let i = 50; i <= 100; i++) {
+      const v = nadeThrowLower(i / 100);
+      expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1);
+      expect(v).toBeLessThanOrEqual(prev + 1e-9); prev = v;
+    }
   });
 });

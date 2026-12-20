@@ -432,6 +432,15 @@ export function gestureCurve(kind: GestureKind, t: number): GestureCurve {
   return { out, hit, grip };
 }
 /**
+ * Bajada del arma durante el lanzamiento de granada (0..1): el arma se va fuera de la vista para que SOLO se vea la
+ * mano lanzando (E13). Entra pronto y sale tarde: ya está abajo cuando la mano sube con la granada, y vuelve cuando
+ * el gesto acaba. Solo depende del progreso del gesto.
+ */
+export function nadeThrowLower(t: number): number {
+  const x = clamp(t, 0, 1);
+  return ease(seg(x, 0.02, 0.22)) * (1 - ease(seg(x, 0.82, 0.98)));
+}
+/**
  * Estado de un gesto de mano: solo tiempo. Avanza con `update(dt)` y no atiende a nada más, así que el daño recibido
  * nunca lo cancela ni lo reinicia; al acabarse, la curva queda en reposo (la mano vuelve a su sitio).
  */
