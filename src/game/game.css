@@ -20,6 +20,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #game canvas { display: block; width: 100%; height: 100%; }
 .layer { position: fixed; inset: 0; pointer-events: none; }
 #bars > .hpbar, #numbers > .dmg { position: absolute; left: 0; top: 0; will-change: transform; }
+/* Barras de vida y números de daño: invisibles hasta que el juego los coloca con su primer frame; sin esto, al
+   arrancar (y con los menús abiertos) todos los muñecos se amontonan sin colocar en la esquina superior izquierda. */
+#bars > .hpbar:not([style*="transform"]), #numbers > .dmg:not([style*="transform"]) { display: none; }
 
 /* Barras de vida de los muñecos */
 .hpbar { width: 150px; display: grid; gap: 3px; text-shadow: 0 1px 2px #000; }
