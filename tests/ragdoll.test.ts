@@ -8,8 +8,8 @@ import { Physics, STEP } from "../src/game/physics";
 import { Ragdoll, planRagdoll, type HumanoidParts, type SegId } from "../src/game/ragdoll";
 
 /** Muñeco con la misma estructura que los del juego (torso, cabeza, brazos con codo y piernas con rodilla). */
-function makeHumanoid(y = 0, fusedLegs = false): HumanoidParts {
-  const body = new THREE.Group();
+function makeHumanoid(y = 0, fusedLegs = false, scale = 1): HumanoidParts {
+  const body = new THREE.Group(); body.scale.setScalar(scale);
   const mesh = (parent: THREE.Object3D, w: number, h: number, d: number, x: number, ly: number, z: number) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.set(x, ly, z); parent.add(m); return m;
   };
@@ -80,6 +80,31 @@ describe("ragdoll: suelo, impulsos y reposo (encargo 70)", () => {
     run(ph, r, 200);
     for (const b of r.bottoms()) expect(b.y).toBeGreaterThan(-0.05);
     for (const b of r.bodies) expect(speed(b)).toBeLessThan(0.25);
+  });
+
+  it("enemigo grande: cae de espaldas (no se queda sentado) y reposa en ≤ 2,5 s", async () => {
+    const ph = new Physics(await Physics.load()); ph.addGround(0);
+    type Body = { rotation(): { x: number; y: number; z: number; w: number }; translation(): { x: number; y: number; z: number } };
+    const seg = (r: Ragdoll, id: SegId) => (r as unknown as { segs: Map<SegId, { body: Body }> }).segs.get(id)!.body;
+    // (disparo desde delante: empuje hacia -Z; escalas y golpes flojos y fuertes como los del «large» y jefes)
+    for (const [scale, v] of [[1.4, 1.2], [1.4, 2.08], [2.0, 1.2], [2.4, 1.2]] as const) {
+      const r = new Ragdoll(ph, new THREE.Scene(), makeHumanoid(0, false, scale), new THREE.Vector3(0, 0.12, -v), null, () => 0);
+      let restT = Infinity;
+      for (let i = 0; i < 180; i++) {
+        ph.update(STEP, () => { r.guard(); r.limitCones(); r.settle(); }); r.sync(STEP);
+        if (restT === Infinity && Math.max(...r.bodies.map(speed)) < 0.15 && r.age > 0.6) restT = r.age;
+      }
+      const t = seg(r, "torso"), h = seg(r, "head"), f = seg(r, "shinL");
+      const q = t.rotation(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+      const tt = t.translation(), ht = h.translation(), ft = f.translation();
+      expect(up.z, `escala ${scale} v ${v}: tumbado boca arriba hacia -Z`).toBeLessThan(-0.7);
+      expect(Math.abs(up.y), `escala ${scale} v ${v}: sin quedar sentado`).toBeLessThan(0.45);
+      expect(ht.z, `escala ${scale} v ${v}: cabeza más adelante que el torso`).toBeLessThan(tt.z - 0.4);
+      expect(tt.z, `escala ${scale} v ${v}: el torso avanza con la caída`).toBeLessThan(-0.9);
+      expect(ft.z, `escala ${scale} v ${v}: pies cerca del origen`).toBeGreaterThan(tt.z + 0.6);
+      for (const b of r.bottoms()) expect(b.y, `escala ${scale} v ${v}: ${b.id} bajo el suelo`).toBeGreaterThan(-0.05);
+      expect(restT, `escala ${scale} v ${v}: reposa`).toBeLessThanOrEqual(2.5);
+    }
   });
 
   it("se queda quieto (y dormido) en ≤ 2,5 s", async () => {

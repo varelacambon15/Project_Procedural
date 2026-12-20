@@ -133,23 +133,40 @@ export class Ragdoll {
     // (si una articulación falla —cuerpo no válido en el motor—, se deshace todo: las piezas vuelven a su sitio y el enemigo no
   // queda a medio desmontar ni desaparece; quien lo creó cae al método de siempre)
   try { for (const j of plan.joints) this.join(j); } catch (e) { this.dispose(); throw e; }
-    // Impulso inicial en m/s (escalado por masa aquí abajo: si no, las piezas ligeras salían disparadas):
-    // el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
-    //  los shooters, en vez de doblarse en vertical sobre las piernas
+    // (E21) Caída hacia atrás: el muerto vuelca como un cuerpo rígido alrededor del punto de apoyo en el suelo, en
+    // la dirección del disparo. Con solo empujar el torso, los pesados se desplomaban de culo y se quedaban
+    // sentados tambaleándose hasta que el ragdoll se dormía. La velocidad angular no depende de la masa.
     const v0 = kick.clone(); if (launch) v0.setScalar(0); if (v0.length() > KICK_MAX) v0.setLength(KICK_MAX);
     const t = this.segs.get("torso");
-    // (un poco por encima de su centro: empujar muy alto hacía girar al torso como una peonza y el muñeco estallaba;
-    //  con masa real, 0,22 m de brazo eran ~15 rad/s de giro)
-    if (t && v0.length() > 1e-3) {
-      const c = t.body.translation(), k = v0.length() * t.body.mass();
-      this.ph.applyImpulse(t.body, plain(v0.clone().normalize().multiplyScalar(k)), { x: c.x, y: c.y + 0.03, z: c.z });
-    }
     void hitPoint;
     const lows = (["shinL", "shinR"] as const).filter((id) => this.segs.has(id));
     const feet = lows.length ? lows : (["thighL", "thighR"] as const).filter((id) => this.segs.has(id));
-    const back = v0.clone().setY(0).normalize().multiplyScalar(-0.12 * v0.length());
-    for (const id of feet) { const s = this.segs.get(id); if (s) this.ph.applyImpulse(s.body, plain(back.clone().multiplyScalar(s.body.mass()))); }
-    // Despedido por una explosión, una súper o un golpe: el cuerpo entero sale a la vez y volteando (la cabeza se adelanta
+    const flat = v0.clone().setY(0), sp = v0.length();
+    if (t && flat.lengthSq() > 1e-6 && !launch) {
+      const dir = flat.normalize();
+      // Pivote: bajo los pies (o el torso si no hay piernas), a la altura del punto más bajo del ragdoll
+      let base = Infinity;
+      for (const s of this.segs.values()) {
+        const p = s.body.translation(), q = s.body.rotation();
+        base = Math.min(base, p.y - s.low(new THREE.Quaternion(q.x, q.y, q.z, q.w)));
+      }
+      const pivSegs = feet.map((id) => this.segs.get(id)).filter((s): s is Seg => !!s);
+      const src = pivSegs.length ? pivSegs : [t];
+      let px = 0, pz = 0;
+      for (const s of src) { const p = s.body.translation(); px += p.x; pz += p.z; }
+      const pivot = new THREE.Vector3(px / src.length, base, pz / src.length);
+      const w = Math.min(2.4, Math.max(1.4, sp * 0.8));
+      const omega = new THREE.Vector3(0, 1, 0).cross(dir).multiplyScalar(w);
+      for (const s of this.segs.values()) {
+        const p = v(s.body.translation()), vel = omega.clone().cross(p.sub(pivot));
+        this.ph.applyImpulse(s.body, plain(vel.multiplyScalar(0.45 * s.body.mass())));
+        s.body.setAngvel(plain(omega), true);
+      }
+    } else if (t && v0.length() > 1e-3) {
+      const c = t.body.translation(), k = v0.length() * t.body.mass();
+      this.ph.applyImpulse(t.body, plain(v0.clone().normalize().multiplyScalar(k)), { x: c.x, y: c.y + 0.03, z: c.z });
+    }
+    // (abarrotado por explosión, lanzamiento o empuje: el vector de salida ya trae su dirección e inclinación)
     // a los pies), con cada extremidad algo a su aire; empujar solo el torso lo frenarían las demás piezas
     if (launch && t) {
       const sp = launch.length(), w = new THREE.Vector3(0, 1, 0).cross(launch).setLength(Math.min(4.5, 1.8 + sp * 0.35)), c = v(t.body.translation());
