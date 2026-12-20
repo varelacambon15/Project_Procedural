@@ -1,7 +1,7 @@
 // Modo Raid: partidas con identidad y misiones diarias/semanales (lógica pura).
 import { describe, expect, it } from "vitest";
 import {
-  EFFORT_CAP, MISSION_KINDS, MISSION_KIND_SUBJECTS, RAID_TRAITS, applySignal, claimMission, dailyMissions, dailyRaid, expiresAt,
+  EFFORT_CAP, ELITE_KINDS, MISSION_KINDS, MISSION_KIND_SUBJECTS, RAID_TRAITS, applySignal, claimMission, dailyMissions, dailyRaid, expiresAt,
   missionText, missionsAt, newMissionState, raidRunOptions, refreshMissions, rollRaid, streakBonus, weeklyMissions, type Mission,
 } from "../src/game/raidmissions";
 import { generateRaid, roomEnemies, rng } from "../src/game/raidgen";
@@ -16,7 +16,7 @@ function perRaid() {
   let rooms = 0, timed = 0, enemies = 0, kinds: Record<string, number> = {}, elites = 0; const N = 200;
   for (let s = 1; s <= N; s++) {
     const run = rollRaid(s), map = generateRaid(s, raidRunOptions(run));
-    for (const r of map.rooms.filter((x) => x.kind === "fight")) { rooms++; if (r.goal === "timed") timed++; for (const k of r.enemies) { enemies++; kinds[k] = (kinds[k] ?? 0) + 1; if (k === "elite" || k === "large") elites++; } }
+    for (const r of map.rooms.filter((x) => x.kind === "fight")) { rooms++; if (r.goal === "timed") timed++; for (const k of r.enemies) { enemies++; kinds[k] = (kinds[k] ?? 0) + 1; if ((ELITE_KINDS as readonly string[]).includes(k)) elites++; } }
   }
   kinds = Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v / N]));
   return { rooms: rooms / N, timed: timed / N, kills: enemies / N, kinds, elites: elites / N };
