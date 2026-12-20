@@ -3484,7 +3484,8 @@ export class Gun {
       switch (a.type) {
         case "explode": this.explode(a.at, a.dmg, a.element, a.except, a.color); break;
         case "chain": this.chain(a.from, a.dmg, a.n); break;
-        case "bounce": { const next = this.nearest(a.from, a.at, 15); if (next) { this.tracer(a.at, next.center, "#e8e1d3"); this.applyHit(next, "body", next.center, a.dmg, this.fx?.element() as Element ?? null, false, false); } break; }
+        // (E17: el rebote suena al rebotar; antes solo se oía el impacto en el segundo enemigo. Duro si sale de un mech.)
+        case "bounce": { const next = this.nearest(a.from, a.at, 15); if (next) { this.playFx(a.from.mech ? "rebote_duro" : "rebote_medio", 0.3); this.tracer(a.at, next.center, "#e8e1d3"); this.applyHit(next, "body", next.center, a.dmg, this.fx?.element() as Element ?? null, false, false); } break; }
         case "igniteNear": for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) { this.tracer(a.at, o.center, "#ff9a4a", 0.15); this.applyHit(o, "body", o.center, a.dmg * 0.3, "fuego", false, false); } break;
         case "unstableNear": { const until = performance.now() / 1000 + a.seconds; for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) this.unstable.set(o, until); break; }
         case "shards": { const near = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(a.at) < 20).slice(0, a.n); for (const d of near) { this.tracer(a.at, d.center, "#ffb347", 0.12); this.applyHit(d, "body", d.center, a.dmg, null, false, false); } break; }
