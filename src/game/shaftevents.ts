@@ -34,7 +34,7 @@ export const SHAFT_CLEAR: ShaftEventId[] = ["lostArmory", "supplyPod", "simEcho"
 /** Mezcla de enemigos propia del evento (en vez del sorteo de la planta) y cuántos por cada uno de la oleada. */
 export const SHAFT_MIX: Partial<Record<ShaftEventId, { keys: string[]; k: number }>> = {
   swarm: { keys: ["drone", "roller", "swarmling", "swarmling", "bomber", "roller"], k: 1.6 },
-  longHall: { keys: ["gunner", "basic", "sturdy"], k: 1 },
+  longHall: { keys: ["cybergrenadier", "cyberpistol", "cybershotgun"], k: 1 },
 };
 
 export interface ShaftEvHooks {

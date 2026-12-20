@@ -16,7 +16,7 @@ export interface SquadOut {
 /** Tipos que no hablan por radio (jefes, glitch, lanzadores de esferas). */
 const MUTE = new Set(["warden", "boss", "glitch", "caster"]);
 /** Tipos que lanzan granada. */
-const THROWERS = new Set(["gunner", "commander"]);
+const THROWERS = new Set(["cyberelite", "cybercaptain", "commander"]); // (E12: granadas del cyelite y el cibercapitan)
 const ROLE_EVERY = 0.5, SPOT_GAP = 4, STILL_MOVE = 0.6;
 const PRIORITY: Record<string, number> = { man_down: 1, spot: 2 };
 const d2 = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -84,7 +84,7 @@ export class Squad {
       }
       out.goals = this.goals;
       // Órdenes del comandante cuando cambia el reparto de flancos
-      const cmd = alive.find((m) => m.key === "commander");
+      const cmd = alive.find((m) => m.key === "cybercaptain") ?? alive.find((m) => m.key === "commander");
       const sig = [...this.roles].filter(([, r]) => r.role === "flank").map(([k]) => k).sort().join(",");
       if (cmd && alive.length > 1 && sig !== this.orderSig) out.callouts.push({ situacion: sig ? "order_flank" : "order_advance", num: cmd.num });
       this.orderSig = sig;
@@ -107,14 +107,14 @@ export class Squad {
       const prev = this.seeing.get(m.num) ?? false;
       if (m.sees && !prev && !MUTE.has(m.key) && now - (this.lastSpot.get(m.num) ?? -Infinity) > SPOT_GAP) { out.callouts.push({ situacion: "spot", num: m.num }); this.lastSpot.set(m.num, now); }
       this.seeing.set(m.num, m.sees);
-      if (m.key === "gunner" && out.holding.has(m.num) && m.sees && !this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); }
+      if (m.key === "cyberrifle" && out.holding.has(m.num) && m.sees && !this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); }
       if (!out.holding.has(m.num)) this.suppressSaid.delete(m.num);
     }
     this.peak = Math.max(this.peak, alive.length);
     if (alive.length === 1 && this.peak >= 3 && !this.lastSaid && !MUTE.has(alive[0].key)) { out.callouts.push({ situacion: "last", num: alive[0].num }); this.lastSaid = true; }
     if (alive.length === 0) { this.peak = 0; this.lastSaid = false; }
 
-    // Granadas: gunner y comandante que ven al jugador quieto
+    // Granadas: cyelite, cibercapitan y comandante que ven al jugador quieto
     const friendlyNear = alive.some((m) => d2(m.pos, player) < 4);
     for (const m of alive) {
       if (!THROWERS.has(m.key) || !m.sees) continue;

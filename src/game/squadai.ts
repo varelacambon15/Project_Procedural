@@ -24,8 +24,8 @@ export const ELITE_DOWN_ALERT_RADIUS = 14;
 /** Margen de lectura antes de un ataque: pose + sonido llegan al menos medio segundo antes. */
 export const TELEGRAPH_SECONDS = 0.5;
 /** Tipos que presionan si les toca (los especialistas nunca consumen plaza de presión salvo el escudo). */
-const ASSAULT = /^(small|basic|large|sturdy|elite|cybershotgun)$/;
-const ELITE = /^(elite|commander|boss|warden)$/;
+const ASSAULT = /^(cyberpistol|cybershotgun|cybergrenadier|cyberelite)$/; // (E12: la plantilla cibersoldado)
+const ELITE = /^(cyberelite|cybercaptain|commander|boss|warden)$/
 
 export interface TacticOrder { tactic: Tactic; pressing: boolean; side?: 1 | -1; target?: P2 }
 export interface TacticMember { id: number; pos: P2; alive: boolean; kind: string; hurt?: number }
@@ -35,7 +35,7 @@ export function baseTactic(kind: string): Tactic {
   if (kind === "sniper") return "snipe";
   if (kind === "medic") return "heal";
   if (kind === "guardian") return "shield";
-  if (kind === "gunner" || kind === "caster" || kind === "cyberrifle") return "support";
+  if (kind === "caster" || kind === "cyberrifle") return "support";
   if (ASSAULT.test(kind)) return "press";
   return "cover";
 }
@@ -175,8 +175,8 @@ export function assignRoles(members: Member[], player: P2): Map<number, Assignme
   }
 
   if (remaining.length) {
-    let suppress = remaining.find((m) => m.kind === "gunner") ?? remaining[0];
-    if (!remaining.some((m) => m.kind === "gunner")) {
+    let suppress = remaining.find((m) => m.kind === "cyberrifle") ?? remaining[0];
+    if (!remaining.some((m) => m.kind === "cyberrifle")) {
       for (const m of remaining.slice(1)) if (dist(m.pos, player) > dist(suppress.pos, player)) suppress = m;
     }
     out.set(suppress.id, { role: "suppress" });

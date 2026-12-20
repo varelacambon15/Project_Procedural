@@ -412,7 +412,7 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
   // Duelo de élite: la sala central de combate baja a un único élite con un par de acompañantes.
   if (kind === "duel" && fightRooms.length) {
     const mid = fightRooms[Math.floor(fightRooms.length / 2)];
-    if (mid && mid.kind === "fight") mid.enemies = ["elite", "small", "small"];
+    if (mid && mid.kind === "fight") mid.enemies = ["cyberelite", "cyberpistol", "cyberpistol"];
   }
   if (!hasBoss) { const ex = path[path.length - 1]; ex.kind = "start"; ex.enemies = []; ex.covers = ex.covers.filter((c) => c.kind === "notch"); }
 }
