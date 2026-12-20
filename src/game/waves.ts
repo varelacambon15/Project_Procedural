@@ -7,6 +7,7 @@ import { disposeLoose } from "./dispose";
 import { blastDamage, pickHealTarget, separation, strikePattern } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad } from "./squad";
+import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
 import type { Radio } from "./radio";
 import { enemyDamageMult, enemyHealthMult, enemyLevel } from "./progress";
 import {
@@ -26,6 +27,8 @@ export interface WaveEvents {
   onSelfDestruct?(d: Dummy): void;
   /** Explosión enemiga (bomba, misil) en `at` con radio `r`: solo el efecto; el daño al jugador ya lo pone `Waves`. */
   onBlast?(at: THREE.Vector3, r: number): void;
+  /** Un soldado cibernético dispara desde `at` (el sonido del arma lo pone quien escucha). */
+  onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
 }
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
@@ -33,7 +36,7 @@ const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 export type { WaveModifier };
 
 /** Oleada generada n (1, 2, 3…) tras las de diseño: más pequeños y normales, y grandes cada vez más a menudo. */
-function extraWave(n: number, wave: number): Record<string, number> {
+export function extraWave(n: number, wave: number): Record<string, number> {
   // Más variedad: lanzadores, resistentes y élites según avanza; cada `bossEvery` oleadas, el jefe con escolta corta
   if (wave % data.bossEvery === 0) return { warden: 1, basic: 2 + Math.floor(n / 2), caster: 1 + Math.floor(n / 3) };
   const w: Record<string, number> = { small: 3 + Math.floor(n * 0.8), basic: 3 + n, caster: 1 + Math.floor(n / 2), large: Math.floor(n / 2), drone: 1 + Math.floor(n / 2), roller: Math.floor((n + 1) / 2) };
@@ -41,6 +44,10 @@ function extraWave(n: number, wave: number): Record<string, number> {
   if (n >= 3) w.turret = Math.floor(n / 3);
   w.gunner = 1 + Math.floor(n / 2);
   if (n >= 2) w.sniper = Math.floor(n / 3) + 1;
+  // Soldados cibernéticos (E06): pesos moderados, cada variante entra en su oleada generada
+  w.cyberrifle = Math.max(1, Math.floor(n / 2)); // (algo menos que el artillero: 1 + n/2)
+  if (n >= 2) w.cyberpistol = 1 + Math.floor(n / 3);
+  if (n >= 3) w.cybershotgun = Math.floor(n / 3);
   if (n >= 4) w.guardian = Math.floor(n / 4);
   if (n >= 2) w.medic = 1 + Math.floor(n / 4);
   if (n >= 3) w.glitch = Math.floor(n / 3);
@@ -71,6 +78,13 @@ const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
 const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo]);
+/** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
+const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
+function tracerGeo(gm: GunmanProfile) {
+  const key = `${gm.tracer.len}/${gm.tracer.thick}`; let g = TRACER_GEO.get(key);
+  if (!g) { g = { core: new THREE.BoxGeometry(gm.tracer.thick, gm.tracer.thick, gm.tracer.len), halo: new THREE.BoxGeometry(gm.tracer.thick * 3, gm.tracer.thick * 3, gm.tracer.len * 0.8) }; TRACER_GEO.set(key, g); SHARED_GEO.add(g.core); SHARED_GEO.add(g.halo); }
+  return g;
+}
 const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
 
 /** Cada cuántas oleadas sale el jefe (y la arena cambia al vencerlo). */
@@ -113,7 +127,7 @@ export class Waves {
   /** Modificador de la oleada en curso. */ mod: WaveModifier | null = null;
   private volleys: { d: Dummy; every: number; t: number; speed: number; dmg: number }[] = [];
   /** Ráfagas de los soldados (balas que quedan) y punterías del francotirador (láser antes de disparar). */
-  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number }[] = [];
+  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number; gm?: GunmanProfile }[] = [];
   private aims: { d: Dummy; t: number; line: THREE.Mesh; speed: number; dmg: number }[] = [];
   /** Fase 2: cúpulas de escudo del sanitario sobre su aliado y minas del francotirador. */
   private domes: { d: Dummy; m: THREE.Mesh; t: number }[] = [];
@@ -203,6 +217,8 @@ export class Waves {
         if (kind === "medic") { this.healBeam(d); return; }
         if (kind === "repairer") { this.healBeam(d, 0.05, 9); return; }
         if (kind === "sentinel" && rg) { for (const s of [-0.07, 0, 0.07]) this.orb(d, rg.orbSpeed, od, s); return; } // (tres esferas en abanico)
+        const gm = gunmanOf(kind);
+        if (gm && rg) { this.bursts.push({ d, n: gm.shots, t: 0, speed: rg.orbSpeed, dmg: od, gm }); return; }
         if (k.gun === "rifle" && rg) { this.bursts.push({ d, n: 3, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "gunroller" && rg) { this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "bomber") { this.bomb(d, x); return; }
@@ -222,18 +238,41 @@ export class Waves {
   get living() { return this.alive.filter((d) => d.alive).length; }
 
   /** Lanza una esfera desde el pecho del enemigo hacia el jugador (con un poco de dispersión). */
-  private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false) {
-    if (!from.alive) return;
+  private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false, gm?: GunmanProfile): THREE.Vector3 | null {
+    if (!from.alive) return null;
     const core = (from as unknown as { toCore?: boolean }).toCore && this.core ? this.core.pos : null;
     const at = from.center.clone(), target = (core ?? this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, core ? 1.2 : 1.4, 0));
     if (bullet) at.y += 0.05 * (from.kind.scale ?? 1); // (las balas salen del arma, a la altura del pecho)
     const dir = target.sub(at).normalize(); if (spread) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spread).normalize();
     // (sin luz: el número de luces de la escena es fijo; brillo con material básico y un halo aditivo)
-    const m = new THREE.Mesh(bullet ? bulletGeo : orbGeo, new THREE.MeshBasicMaterial({ color: bullet ? 0xffe2a0 : 0xc8f4ff }));
-    if (bullet) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    const m = gm ? this.tracerMesh(gm) : new THREE.Mesh(bullet ? bulletGeo : orbGeo, new THREE.MeshBasicMaterial({ color: bullet ? 0xffe2a0 : 0xc8f4ff }));
+    if (bullet || gm) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     else m.add(new THREE.Mesh(orbHalo, new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
     m.position.copy(at).addScaledVector(dir, 0.6 * (from.kind.scale ?? 1));
     this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 5, dmg, core: !!core });
+    return m.position.clone();
+  }
+
+  /** Estela de bala cibernética: núcleo claro y halo tenue aditivos (largo y grosor del perfil), distinta de la línea del artillero. */
+  private tracerMesh(gm: GunmanProfile): THREE.Mesh {
+    const g = tracerGeo(gm), mat = (o: number) => new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+    const m = new THREE.Mesh(g.core, mat(1));
+    m.add(new THREE.Mesh(g.halo, mat(0.28)));
+    return m;
+  }
+  /** Disparo de un soldado cibernético: fogonazo en la boca del arma, sonido y los perdigones del patrón. */
+  private gunShot(d: Dummy, speed: number, dmg: number, gm: GunmanProfile) {
+    let first: THREE.Vector3 | null = null;
+    for (const a of pelletAngles(gm)) { const p = this.orb(d, speed, dmg, a + (Math.random() - 0.5) * 2 * gm.jitter, true, gm); first ??= p; }
+    if (!first) return;
+    this.flash(first, gm.flash.color, gm.flash.size);
+    this.ev.onEnemyShot?.(gm.weapon, first);
+  }
+  /** Fogonazo de boca: una esfera aditiva que crece y se apaga en 0,07 s (reutiliza los chispazos). */
+  private flash(at: THREE.Vector3, color: number, size: number) {
+    const g = new THREE.Group(), m = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(m); g.position.copy(at); g.scale.setScalar(size);
+    this.scene.add(g); this.puffs.push({ m: g, t: 0.07, max: 0.07, parts: [{ m, base: 0.95 }], s0: size, grow: size * 0.6 });
   }
 
   /** Médico: cura al aliado más herido cerca (rayo verde visible). */
@@ -254,7 +293,7 @@ export class Waves {
   }
   private beams: { m: THREE.Mesh; t: number }[] = [];
   /** Chispazos de los proyectiles al dar en un obstáculo (se apagan en un par de décimas). */
-  private puffs: { m: THREE.Object3D; t: number; max: number; parts: { m: THREE.Mesh; base: number }[] }[] = [];
+  private puffs: { m: THREE.Object3D; t: number; max: number; parts: { m: THREE.Mesh; base: number }[]; s0?: number; grow?: number }[] = [];
   /** Chispazo en el punto de impacto: el proyectil muere ahí, sin daño (fogonazo con halo). */
   private spark(at: THREE.Vector3) {
     const g = new THREE.Group();
@@ -269,7 +308,7 @@ export class Waves {
   private updatePuffs(dt: number) {
     for (const f of [...this.puffs]) {
       f.t -= dt; const k = 1 - Math.max(0, f.t) / f.max;
-      f.m.scale.setScalar(0.45 + k * 2.6);
+      f.m.scale.setScalar((f.s0 ?? 0.45) + k * (f.grow ?? 2.6));
       const fade = Math.max(0, 1 - k);
       for (const p of f.parts) (p.m.material as THREE.MeshBasicMaterial).opacity = p.base * fade;
       if (f.t <= 0) { disposeLoose(f.m, SHARED_GEO); this.puffs.splice(this.puffs.indexOf(f), 1); }
@@ -448,6 +487,7 @@ export class Waves {
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }
+      if (b.gm) { b.n--; b.t = b.gm.gap; this.gunShot(b.d, b.speed, b.dmg, b.gm); continue; }
       b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
     }
     for (const a of [...this.aims]) {

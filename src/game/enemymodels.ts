@@ -26,6 +26,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   carrion: "humanoide_incinerador", butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
   caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
   medic: "soldado_base", glitch: "humanoide_asesino",
+  cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cybershotgun: "soldado_pesado",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
 export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.841, humanoide_asesino: 1.749, humanoide_berserker: 2.198, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
@@ -306,6 +307,18 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
   glitch: { torso: [0.96, 1, 1.08], cabeza: 1.12, equipo: [
     { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.9, tam: [0.18, 0.14, 0.10], ranura: "acento" },
     { hueso: "mov_cabeza", cara: "alto", u: 0.45, v: 0.6, tam: [0.03, 0.24, 0.03], ranura: "acento" }] },
+  // E06 Soldados cibernéticos: fusilero (ancho y con carga a la espalda), pistolero (ligero, solo funda y antena) y
+  // escopetero (hombros anchos, bandolera de cartuchos).
+  cyberrifle: { torso: [1.02, 1.02, 1.16], cabeza: 1.06, brazo: 1.04, equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.5, tam: [0.14, 0.40, 0.34], ranura: "oscuro" },
+    { hueso: "mov_cabeza", cara: "alto", u: -0.3, v: 0.2, tam: [0.03, 0.22, 0.03], ranura: "acento" }] },
+  cyberpistol: { torso: [0.96, 1, 1.04], cabeza: 1.1, brazo: 0.96, muslo: [0.94, 1, 0.94], equipo: [
+    { hueso: "pelvis", cara: "der", v: 0.6, tam: [0.06, 0.18, 0.12], ranura: "oscuro" },
+    { hueso: "mov_cabeza", cara: "alto", u: 0.4, v: 0.5, tam: [0.03, 0.2, 0.03], ranura: "acento" }] },
+  cybershotgun: { torso: [1.08, 1.02, 1.3], brazo: 1.12, muslo: [1.06, 1, 1.08], equipo: [
+    { hueso: "mov_torso", cara: "frente", u: 0.3, v: 0.5, tam: [0.07, 0.36, 0.12], ranura: "acento" },
+    { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.22, 0.08, 0.20], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.22, 0.08, 0.20], ranura: "chaleco" }] },
 };
 
 /** Caja de las mallas que cuelgan del propio hueso, en el marco local del hueso (0,49 de torso, 0,31 de casco…). */
