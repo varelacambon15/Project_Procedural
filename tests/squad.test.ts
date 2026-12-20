@@ -79,4 +79,66 @@ describe("Squad", () => {
     for (let i = 0; i < N; i++) s.tick(0.016, 1 + i * 0.016, ms, P, many);
     expect((performance.now() - t0) / N).toBeLessThan(0.3);
   });
+
+  it("fase 2: el comandante despliega una torreta por combate y el sanitario pone cúpula al herido", () => {
+    const s = new Squad();
+    const cmd = mk(1, "commander", 0, 12, true);
+    const o1 = s.tick(0.02, 0, [cmd], P, covers);
+    expect(o1.turrets).toHaveLength(1);
+    expect(o1.turrets[0].num).toBe(1);
+    expect(Math.hypot(o1.turrets[0].at.x - 0, o1.turrets[0].at.z - 12)).toBeLessThan(2);
+    expect(o1.callouts.map((c) => c.situacion)).toContain("order_suppress");
+    expect(s.tick(0.02, 0.04, [cmd], P, covers).turrets).toEqual([]); // (una por combate)
+    cmd.alive = false; s.tick(0.02, 0.06, [cmd], P, covers); // (combate acabado: se resetea)
+    cmd.alive = true;
+    expect(s.tick(0.02, 0.08, [cmd], P, covers).turrets).toHaveLength(1);
+
+    const s2 = new Squad();
+    const medic = mk(1, "medic", 1, 12, true), hurt = { ...mk(2, "basic", 0, 12, true), hurt: 0.7 };
+    let domes = 0, target = 0;
+    for (let i = 0; i < 40; i++) { const o = s2.tick(0.02, i * 0.02, [medic, hurt], P, covers); domes += o.domes.length; target = o.domes[0]?.target ?? target; }
+    expect(domes).toBe(1); expect(target).toBe(2); // (y el enfriamiento de 14 s evita repetir)
+    expect(s2.tick(0.02, 0.8, [medic, { ...hurt, hurt: 0.1 }], P, covers).domes).toEqual([]);
+  });
+
+  it("fase 3: francotirador cambia de puesto tras dos disparos y deja mina si te acercas", () => {
+    const s = new Squad();
+    const sn = { ...mk(1, "sniper", 0, 22, false), shots: 2 };
+    const o = s.tick(0.02, 0, [sn], P, covers);
+    const g = o.goals.get(1);
+    expect(g).not.toBeNull();
+    expect(Math.hypot(g!.x, g!.z)).toBeCloseTo(22, 5);
+    expect(Math.hypot(g!.x - sn.pos.x, g!.z - sn.pos.z)).toBeGreaterThan(1);
+
+    const s2 = new Squad();
+    const close = mk(1, "sniper", 0, 5, true);
+    const m1 = s2.tick(0.02, 0, [close], P, covers);
+    expect(m1.mines).toEqual([{ num: 1, at: { x: 0, z: 5 } }]);
+    expect(m1.goals.get(1)!.z).toBeCloseTo(22, 5); // (huye al radial opuesto)
+    expect(s2.tick(0.02, 0.04, [close], P, covers).mines).toEqual([]); // (enfriamiento)
+  });
+
+  it("fase 3: large carga recto y avisa; guardián escolta; élite caído ordena retirada", () => {
+    const s = new Squad();
+    const lg = mk(1, "large", 0, 8, true);
+    const o1 = s.tick(0.02, 0, [lg], P, covers);
+    expect(o1.goals.get(1)).toBeNull();
+    expect(o1.callouts.filter((c) => c.situacion === "charge")).toHaveLength(1);
+    expect(s.tick(0.02, 0.04, [lg], P, covers).callouts.filter((c) => c.situacion === "charge")).toHaveLength(0);
+
+    const s2 = new Squad();
+    const guardi = mk(1, "guardian", 0, 6, false), ally = mk(2, "basic", 0, 12, false);
+    const og = s2.tick(0.02, 0, [guardi, ally], P, covers).goals.get(1)!;
+    expect(og).not.toBeNull();
+    expect(og.z).toBeGreaterThan(10); expect(og.z).toBeLessThan(12); // (entre el aliado y el jugador)
+
+    const s3 = new Squad();
+    const elite = mk(1, "elite", 0, 8, false), foot = mk(2, "basic", 0, 10, false);
+    s3.tick(0.02, 0, [elite, foot], P, covers);
+    elite.alive = false;
+    const dead = s3.tick(0.02, 0.04, [elite, foot], P, covers);
+    expect(dead.callouts.map((c) => c.situacion)).toContain("order_retreat");
+    const ret = s3.tick(0.02, 0.06, [elite, foot], P, covers).goals.get(2)!;
+    expect(ret.z).toBeCloseTo(18, 5); expect(ret.x).toBeCloseTo(0, 5); // (repliegue por su radial)
+  });
 });
