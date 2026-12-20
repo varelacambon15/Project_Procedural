@@ -107,6 +107,13 @@ export class GadgetFx {
     const p = this.hooks.feet().clone().addScaledVector(f, dist); if (!onGround) p.y = eye.y; return { p, f, eye, dir };
   }
   private nearest(from: THREE.Vector3, r: number) { let best: Dummy | null = null, bd = r; for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(from); if (dd < bd) { bd = dd; best = d; } } return best; }
+  /** Hasta `n` enemigos vivos más cercanos dentro de `r`, en orden de distancia (criterio de `nearest`). */
+  private nearestMany(from: THREE.Vector3, r: number, n: number) {
+    const list: { d: Dummy; dist: number }[] = [];
+    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dist = d.center.distanceTo(from); if (dist < r) list.push({ d, dist }); }
+    list.sort((a, b) => a.dist - b.dist);
+    return list.slice(0, n).map((e) => e.d);
+  }
   private beam(a: THREE.Vector3, b: THREE.Vector3, c: number) {
     if (this.hooks.beam) { this.hooks.beam(a, b, c); return; }
     const g = new THREE.BufferGeometry().setFromPoints([a, b]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 })); this.scene.add(m); this.fx.push({ m, t: 0, life: 0.08 });
@@ -285,17 +292,24 @@ export class GadgetFx {
         }
         case "turret": case "drone": case "suppress": {
           L.root.updateMatrixWorld();
-          const from = L.root.localToWorld(new THREE.Vector3(0, 0.62, 0)), d = this.nearest(from, g.radius);
+          const from = L.root.localToWorld(new THREE.Vector3(0, 0.62, 0));
+          // La torreta de supresión reparte cada ráfaga entre los 3 enemigos más cercanos; torreta normal y dron, a uno.
+          const targets = L.kind === "suppress" ? this.nearestMany(from, g.radius, 3) : [this.nearest(from, g.radius)].filter((x): x is Dummy => !!x);
+          const d = targets[0];
           if (d) {
             const aim = Math.atan2(-(d.center.z - from.z), d.center.x - from.x);
             const head = L.root.getObjectByName("mov_torreta") ?? L.root.getObjectByName("head");
             if (head) head.rotation.y = (head.name === "mov_torreta" ? aim : Math.atan2(d.center.x - from.x, d.center.z - from.z)) - L.root.rotation.y;
             else L.root.rotation.y = aim;
             if (L.cd <= 0) {
-              L.cd = 0.22; this.beam(from, d.center, GADGET_KINDS[L.kind].color);
-              this.hooks.onHit(d, d.center, g.power, null); this.hooks.sound("shot");
-              // Torreta de supresión: además frena al objetivo un instante
-              if (L.kind === "suppress") d.slow(0.6, 0.45);
+              L.cd = 0.22;
+              for (const t of targets) {
+                this.beam(from, t.center, GADGET_KINDS[L.kind].color);
+                this.hooks.onHit(t, t.center, g.power, null);
+                // Torreta de supresión: además frena a cada objetivo un instante
+                if (L.kind === "suppress") t.slow(0.6, 0.45);
+              }
+              this.hooks.sound("shot");
             }
           }
           // Pivotes propios del GLB: rotores del dron (contragiro) y tambor de cañones del suppress.
