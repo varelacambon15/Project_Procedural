@@ -2800,8 +2800,12 @@ export class Gun {
    * Altura máxima del centro de la palma de disparo (espacio del arma): `top` = bajo del cajón o la corredera en la
    * columna de la empuñadura menos PALM_BELOW_SLIDE; `floor` = lo más bajo que se puede bajar (pie de la empuñadura +
    * 3 cm). null si el arma es de una pieza (el cuerpo incluye la empuñadura: no hay cajón aparte que medir).
+   * (E28) null en revólveres: no hay corredera y el mínimo del marco en la columna es el guardamonte, que está a la
+   * altura del ancla; el tope salía invertido (top < floor) y la fijación bajaba la palma hasta el pie de la cacha
+   * (mano por debajo del arma, pulgar recto hacia delante). Su mano sube por `firstGripSection`, no por aquí.
    */
   private palmCap(m: AssembledWeapon): { top: number; floor: number } | null {
+    if (this.spec?.type === "revolver") return null;
     const ud = m.group.userData as { palmCap?: { top: number; floor: number } | null };
     if (ud.palmCap !== undefined) return ud.palmCap;
     m.group.updateMatrixWorld(true);
