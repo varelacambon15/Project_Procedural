@@ -595,6 +595,12 @@ export class WeaponGenerator {
       const alt = regular.filter((a) => a.mode !== "pump");
       if (alt.length) arch = weighted(r, alt, (a) => a.w);
     }
+    // (19-12: la basculante de dos cañones solo sale en cuerpos que lo son —pista «double»—; por sorteo caía también en
+    //  escopetas automáticas con cargador o tambor, que entonces recargaban abriendo unos cañones que no tienen)
+    if (arch.id === "double" && hint?.arch !== "double") {
+      const alt = regular.filter((a) => a.id !== "double" && (layout !== "proc-long" || a.mode !== "pump" || tweaks.long?.fore.kind === "pump"));
+      if (alt.length) arch = weighted(r, alt, (a) => a.w);
+    }
     // Rareza (antes que el modo: los modos raros son exclusivos de moradas y legendarias)
     // La tirada se hace siempre (misma secuencia aleatoria); el botín y la tienda pueden fijar la rareza.
     const rolled = rollRarity(r);

@@ -21,12 +21,12 @@ describe("punto de apoyo sobre el segmento (gun.ts y gripcheck)", () => {
     expect(supportTargetAt(s, 0.1, "rifle", 0.5)[0]).toBeCloseTo(0.25, 6);
   });
 
-  it("aplica el tope de alcance por clase: 28 cm normal, 36 lmg y 45 en agarre libre", () => {
+  it("aplica el tope de alcance por clase: 24 cm normal, 30 lmg y 45 en agarre libre", () => {
     const s = seg(0.16, 0.65);
     // Francotirador a t=0.7: el punto crudo (0.503) queda lejos; el recorte lo deja en el inicio útil (0.20).
     expect(supportTargetAt(s, -0.2, "sniper", 0.7)[0]).toBeCloseTo(0.2, 6);
     const l = seg(0.05, 0.6);
-    expect(supportTargetAt(l, -0.25, "lmg", 0.5)[0]).toBeCloseTo(0.11, 6); // -0.25 + 0.36
+    expect(supportTargetAt(l, -0.25, "lmg", 0.5)[0]).toBeCloseTo(0.09, 6); // -0.25 + 0.30 queda detrás del inicio útil (0.05 + 0.04)
     expect(supportTargetAt(l, -0.25, "lmg", 0.5, true)[0]).toBeCloseTo(0.2, 6); // -0.25 + 0.45, aún bajo x1-0.075
     expect(supportTargetAt(l, -0.4, "rifle", 0.5, true)[0]).toBeCloseTo(0.09, 6); // el tope nunca deja el punto detrás del inicio útil
   });

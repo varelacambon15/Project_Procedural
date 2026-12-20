@@ -113,6 +113,14 @@ export interface ShotMods { dmg: number; pellets: number; recoil: number; recoil
 /**
  * Estado y lógica de los efectos de UN arma. `T` es el tipo de enemigo y `V` el de posición (opacos para este módulo).
  */
+/**
+ * (19-12, petición del jugador) Explosivo en un arma automática: cada impacto suma una explosión del 40 % del daño, y a
+ * 650-850 disparos/min eso la volvía la mejor opción con mucha diferencia. Se baja la cadencia un 30 %: contra un solo
+ * blanco el daño queda casi igual (0,7 × 1,4 ≈ 0,98) y la ventaja pasa a ser el área. Solo los explosivos por impacto
+ * («explosive», «timedpayload»); «unstable» estalla al matar y no escala con la cadencia.
+ */
+export const EXPLOSIVE_AUTO_RATE = 0.7;
+export const explosiveAuto = (spec: Pick<WeaponSpec, "fireMode" | "effects">) => spec.fireMode === "auto" && spec.effects.some((e) => e.id === "explosive" || e.id === "timedpayload");
 export class EffectRunner<T, V> {
   private has: (id: string) => boolean;
   private val: (id: string) => number;
@@ -256,6 +264,7 @@ export class EffectRunner<T, V> {
     if (this.quickClose) m *= 1 + P("quickclose", "faster", 20) / 100;
     if (this.sig === "spinup") m *= 1 + this.spin / 100;
     const rb = this.statBonus("rate"); if (rb) m *= 1 + rb / 100;
+    if (explosiveAuto(this.spec)) m *= EXPLOSIVE_AUTO_RATE;
     return m;
   }
 

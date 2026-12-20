@@ -42,7 +42,7 @@ import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape,
 import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
-import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, VM_BAND_W_MIN, VM_BAND_W_MAX, VM_BAND_H_MAX, aimScale, apparentEnlarge, fitViewModelBox, fitViolation, hipScale, projectPoint, projectedSize, type VmCorner, type VmFitResult } from "./vmfit";
+import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, hipScale, projectPoint, projectedSize } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
@@ -181,11 +181,6 @@ export class Gun {
   /** Tarea 13: pose de cadera de esta arma resuelta por objetivos en pantalla (hipframe.ts) y el aspecto con que se
    *  resolvió (se rehace al cambiar el tamaño de la ventana). Sin objetivos en la clase, la cadera de siempre. */
   hipSol: HipSolution | null = null; private hipAspect = 0;
-  /** Arreglo 16-12 (paso 1): encuadre del viewmodel por caja envolvente real (fitViewModelBox en vmfit.ts). Resuelto
-   *  una vez por arma en reposo: `k` escala sobre la empuñadura y `off` es el offset de cámara (z<0 aleja, saca la
-   *  culata de tras el plano). `null` = arma ya encuadrada por objetivos (hipSol) o todavía por resolver. */
-  vmBoxFit: { k: number; off: VmCorner; sightX: number; w: number; h: number; ok: boolean; grip: readonly [number, number] } | null = null; private boxFitDone = false; private boxFitAspect = 0; private boxFitFrames = 0; private boxFitSettle = false;
-  private vmMatBox = new THREE.Matrix4(); private vmBoxPivot = new THREE.Vector3(); private vmBoxSight = new THREE.Vector3(); private vmBoxPos = new THREE.Vector3(); private vmBoxInv = new THREE.Matrix4();
   /** Tarea 13: acción animada ahora por una pista de poses clave (vmtracks.ts), su progreso y la pista. */
   keyed: { action: VmAction; t: number; track: Track } | null = null;
   /** Estado del cargador en la pista del fotograma anterior (para soltar el viejo al pasar del brocal a «oculto»). */
@@ -910,7 +905,7 @@ export class Gun {
     }
     // Escopeta de dos cañones: los cañones (y su guardamanos, banda y boca) giran sobre la bisagra del cajón
     this.breakParts = [];
-    if (item.spec.archetype === "double") {
+    if (item.spec.archetype === "double" && !m.parts.some((p) => p.role === "magazine")) {
       const rp = m.parts.find((p) => p.role === "receiver" || p.role === "body");
       const fixed = ["receiver", "body", "stock", "grip", "trigger", "magazine", "charging", "pump"];
       if (rp) {
@@ -930,7 +925,7 @@ export class Gun {
     });
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
-    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null; this.vmBoxFit = null; this.boxFitDone = false; this.boxFitAspect = 0; this.boxFitFrames = 0; this.boxFitSettle = false;
+    this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
@@ -1080,6 +1075,9 @@ export class Gun {
   }
 
   /** ¿La escopeta equipada lleva cargador (cuelga bajo el cajón) en vez de tubo bajo el cañón? */
+  /** Basculante de dos cañones de verdad: arquetipo «double» y sin cargador (19-12: guardados de antes podían traer
+   *  «double» en escopetas con cargador o tambor, y recargaban abriendo unos cañones que no tienen). */
+  private get breakAction(): boolean { return this.spec?.archetype === "double" && !this.model?.parts.some((p) => p.role === "magazine"); }
   private boxMagShotgun(): boolean {
     const mg = this.model?.parts.find((p) => p.role === "magazine"); if (!mg) return false;
     // (caja en ejes del arma: +X = boca; el arma en mano va girada)
@@ -1107,7 +1105,7 @@ export class Gun {
     // Escopetas: con cargador (cuelga bajo el cajón), cambio de cargador; con tubo, cartucho a cartucho los que falten
     // (antes siempre 4) y solo se bombea si estaba vacía
     this.anim.reloadOverride = null; this.reloadAmmo = 0;
-    if (s.type === "shotgun" && this.model && s.archetype === "double") {
+    if (s.type === "shotgun" && this.model && this.breakAction) {
       // Basculante: abrir (los cañones caen sobre la bisagra), expulsar las vainas, meter uno o dos cartuchos y cerrar
       const plan = breakReloadPlan(s.stats.cargador, this.item.ammo, s.stats.manejo, this.reloadT > 0 || this.equipT > 0);
       if (!plan) return;
@@ -1559,7 +1557,7 @@ export class Gun {
       }
     } }
     // Basculante: si queda un cartucho vivo, disparar interrumpe la recarga (se cierra y se dispara ese cartucho)
-    if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && s.archetype === "double"
+    if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && this.breakAction
       && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !c.sprinting && this.pending === null && this.overheatT <= 0)
       this.cancelReload();
     if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
@@ -1785,25 +1783,13 @@ export class Gun {
       rawW = raw.w; rawH = raw.h;
       // Armas pequeñas: se acercan/agrandan en cadera hasta un tamaño aparente similar al resto (ADS no cambia).
       const small = apparentEnlarge(raw.w, raw.h, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, HIP_W_MAX, this.anim.p.hipMaxH ?? HIP_H_MAX);
-      // Arreglo 16-12 (paso 1): encuadre por caja envolvente real, resuelto una vez por arma en reposo. Se aplica a
-      // TODAS las armas (con o sin hipSol): las largas desbordaban la pantalla (rifle 224 % alto, bullpup 1600 %) y
-      // escala + offset sobre la empuñadura es la palanca que las mete en la banda sin tocar la pose de la clase.
-      // `anim` suma `this.fit` a la pose de cadera —también a la de objetivos (hipSol)— y lo desvanece al apuntar;
-      // `aimScale` deshace la escala con el apuntado → ADS intacto.
-      // La primera pasada puede caer con el holder aún convergiendo (pose a medio lerp): se resuelve una segunda vez
-      // cuando el arma lleve ~90 fotogramas asentada en reposo, descontando el fit anterior, y ahí queda
-      // (una vez por arma + cambio de aspecto). En fotogramas, no reloj: el captador avanza el juego instantáneo.
-      this.boxFitFrames = this.boxFitDone && !this.boxFitSettle && this.aimT < 0.02 && this.drawIn < 0.02 && this.reloadT <= 0 && this.holsterT <= 0 ? this.boxFitFrames + 1 : 0;
-      if ((this.boxFitDone === false || (this.boxFitFrames > 90 && Math.abs(this.vmScale - (this.vmBoxFit?.k ?? 1)) < 0.06) || Math.abs(this.camera.aspect - this.boxFitAspect) > 0.01) && this.aimT < 0.02 && this.drawIn < 0.02 && this.reloadT <= 0 && this.holsterT <= 0) {
-        this.computeBoxFit();
-      }
-      target = this.vmBoxFit ? this.vmBoxFit.k : this.hipSol ? small : this.fitScale(raw) * small; // (el encuadre por caja ya decide el tamaño: sin encoger aparte)
+      target = this.hipSol ? small : this.fitScale(raw) * small; // (el encuadre por objetivos ya decide el tamaño: sin encoger)
     }
     this.vmScale = this.snap ? target : this.vmScale + (target - this.vmScale) * Math.min(1, dt * 8);
     // Encargo 54: la clase puede pedir una silueta mayor en cadera (subfusiles, que salían pequeños); `aimScale` la
     // deshace al apuntar, así que ADS no cambia.
     const big = 1 + ((this.anim.p.adsBig ?? 1) - 1) * ease(this.aimT);
-    const s = aimScale(this.vmScale * (this.hipSol || this.vmBoxFit ? 1 : this.anim.p.hipScale ?? 1), this.aimT) * big;
+    const s = aimScale(this.vmScale * (this.hipSol ? 1 : this.anim.p.hipScale ?? 1), this.aimT) * big;
     // (al apuntar, el pivote del escalado pasa de la empuñadura al punto de mira: sobre la línea de vista, así la mira
     //  no se mueve al agrandar el arma)
     const pivot = this.gripOffset.clone().lerp(this.sightOffset, ease(this.aimT));
@@ -1816,115 +1802,6 @@ export class Gun {
     // Medida final (la que se ve): la misma silueta con la escala aplicada, para capturas y pruebas
     const fin = m && this.vmPts.length ? this.measureAt(s) : { w: 0, h: 0 };
     this.vmFit.w = fin.w; this.vmFit.h = fin.h; this.vmFit.rawW = rawW; this.vmFit.rawH = rawH; this.vmFit.scale = s;
-  }
-
-  /**
-   * Arreglo 16-12 (paso 1): encuadre del viewmodel por CAJA ENVOLVENTE REAL. Toma los puntos muestreados de la
-   * silueta en el espacio de la cámara del arma (a escala 1 y sin `fit`, en la pose de cadera base) y resuelve con
-   * `fitViewModelBox` (vmfit.ts) la escala sobre la empuñadura y el offset de cámara que meten el arma en la banda
-   * (ancho 30–45 %, alto ≤ 60 %), sacan toda la geometría de tras del plano cercano y centran la mira en cadera.
-   * Se calcula una vez por arma (se rehace al cambiar el aspecto); `this.fit` lo aplica `anim` a la pose de cadera y
-   * lo desvanece al apuntar, así el ADS queda como estaba. `vmBoxFit.k` es la escala objetivo (también se desvanece).
-   */
-  private computeBoxFit() {
-    const m = this.model; if (!m || !this.vmLocal.length) return;
-    const wasDone = this.boxFitDone;
-    // Si se rehace (cambio de aspecto), la pose actual ya trae el fit anterior: se descuenta para resolver sobre la
-    // pose de cadera base (en reposo puro el factor de desvanecimiento de `aimScale` vale ~1).
-    const fx = this.fit ? this.fit[0] : 0, fy = this.fit ? this.fit[1] : 0, fz = this.fit ? this.fit[2] : 0;
-    this.viewmodel.updateMatrix(); this.sway.updateMatrix(); m.group.updateMatrix();
-    // El cache de `vmLocal` se tomó al ensamblar, con las mallas en su pose de fábrica: piezas que luego mueven el
-    // IK/la animación (la bomba de la escopeta) quedaban fuera de la caja del solver y la sonda medía más silueta
-    // de la planificada. Se vuelven a muestrear AHORA, con el grafo de escena vivo, y ADEMÁS de la rejilla de ~40
-    // puntos por malla se fuerzan los seis vértices extremos (los bordes de la caja envolvente): la rejilla, a
-    // pasos de decenas, se saltaba con frecuencia el vértice más bajo del guardamanos y dejaba la silueta corta.
-    m.group.updateMatrixWorld(true);
-    const invBox = this.vmBoxInv.copy(m.group.matrixWorld).invert();
-    this.vmLocal.length = 0;
-    for (const pt of m.parts) {
-      if (!pt.object.visible) continue;
-      pt.object.traverse((o) => {
-        const me = o as THREE.Mesh;
-        if (!me.isMesh || me.visible === false || !me.geometry) return;
-        const mat = me.material as THREE.Material | THREE.Material[];
-        if ((Array.isArray(mat) ? mat[0] : mat)?.visible === false) return;
-        const pos = me.geometry.attributes.position;
-        let iLo = 0, iHi = 0, xLo = 0, xHi = 0, zLo = 0, zHi = 0;
-        let lo = Infinity, hi = -Infinity, xl = Infinity, xh = -Infinity, zl = Infinity, zh = -Infinity;
-        for (let i = 0; i < pos.count; i++) {
-          const v = this.vmVec.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(me.matrixWorld).applyMatrix4(invBox);
-          if (v.y < lo) { lo = v.y; iLo = i; } if (v.y > hi) { hi = v.y; iHi = i; }
-          if (v.x < xl) { xl = v.x; xLo = i; } if (v.x > xh) { xh = v.x; xHi = i; }
-          if (v.z < zl) { zl = v.z; zLo = i; } if (v.z > zh) { zh = v.z; zHi = i; }
-        }
-        const step = Math.max(1, Math.ceil(pos.count / 40));
-        const idx = new Set([iLo, iHi, xLo, xHi, zLo, zHi]);
-        for (let i = 0; i < pos.count; i += step) idx.add(i);
-        for (const i of idx) {
-          const v = this.vmVec.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(me.matrixWorld).applyMatrix4(invBox);
-          this.vmLocal.push([v.x, v.y, v.z]);
-        }
-      });
-    }
-    // `vmPts`/`vmScaled` son los buffers de trabajo de `updateViewScale` (paralelos a `vmLocal`): se redimensionan.
-    while (this.vmPts.length < this.vmLocal.length) this.vmPts.push([0, 0, 0]);
-    this.vmPts.length = this.vmLocal.length;
-    while (this.vmScaled.length < this.vmLocal.length) this.vmScaled.push([0, 0, 0]);
-    this.vmScaled.length = this.vmLocal.length;
-    this.vmMat2.multiplyMatrices(this.viewmodel.matrix, this.sway.matrix);
-    // El `fit` se suma a la pose en su espacio (anim lo aplica al `pos` que persigue el holder): se descuenta ahí,
-    // antes de `vmMat2`, para resolver contra la pose base de la clase.
-    this.vmBoxPos.set(this.holder.position.x - fx, this.holder.position.y - fy, this.holder.position.z - fz);
-    this.vmMatBox.compose(this.vmBoxPos, this.holder.quaternion, this.vmUnit).premultiply(this.vmMat2).multiply(m.group.matrix);
-    const pts: VmCorner[] = new Array(this.vmLocal.length);
-    for (let i = 0; i < this.vmLocal.length; i++) {
-      const l = this.vmLocal[i];
-      const v = this.vmVec.set(l[0], l[1], l[2]).applyMatrix4(this.vmMatBox);
-      pts[i] = [v.x, v.y, v.z - VM_BACK];
-    }
-    const pv = this.vmBoxPivot.copy(this.gripOffset).applyQuaternion(this.holder.quaternion).add(this.holder.position).sub(this.vmBoxSight.set(fx, fy, fz)).applyMatrix4(this.vmMat2);
-    const sv = this.vmBoxSight.copy(this.sightOffset).applyQuaternion(this.holder.quaternion).add(this.holder.position).applyMatrix4(this.vmMat2);
-    const base = {
-      // Márgenes sobre la banda pedida (ancho 30–45 %, alto ≤ 60 %): la respiración y el balanceo mueven la silueta
-      // 1–3 puntos y la sonda mide un fotograma concreto; se resuelve un poco más dentro para que quepa siempre.
-      fov: VM_FOV, aspect: this.camera.aspect, wMin: VM_BAND_W_MIN + 0.015, wMax: VM_BAND_W_MAX - 0.02, hMax: VM_BAND_H_MAX - 0.045,
-      pivot: [pv.x, pv.y, pv.z - VM_BACK], sight: [sv.x, sv.y, sv.z - VM_BACK],
-      gripRegion: [0.52, 0.96, 0.46, 1.04], // la empuñadura sigue abajo a la derecha
-    } as const;
-    // Primero SIN ancla (comportamiento 1ª versión): acerca la mira al centro con la empuñadura suelta. Se rehace
-    // SIEMPRE CON la empuñadura anclada abajo a la derecha — así las cortas y menudas (SMG, ametralladoras, arpón)
-    // se agrandan sin sacar la empuñadura del cuadro y las altas se aplastan en diagonal — y se prefiere la anclada
-    // salvo que la suelta tenga más presencia sin sufrir en alto.
-    // Techo de escala (arreglo 16-12): la rejilla, para llegar a banda, estiraba el modelo ×4 y lo reculaba 1,7 m —
-    // la silueta cuadraba pero la empuñadura caía a un metro y medio de la cámara y el brazo de IK, de ~0,56 m, no
-    // llegaba: mano descomunal y antebrazo cruzando la pantalla (queja original). Ahora la distancia de la
-    // empuñadura la fija el solver (`minGrip`/`maxGrip`: 0,55–0,90 m), así que el techo ya no protege el brazo —
-    // solo evita que las menudas (revólver, que con 3,0 se quedaba en 26 % de ancho) se queden sin margen. Lo que
-    // falte se gana con pose, no con escala.
-    // Ancla por familia (arreglo 16-12): las de mano (pistola, revólver) se empuñan con el brazo casi estirado y
-    // toda la silueta queda A LA IZQUIERDA de la mano; con el ancla en 0,72 y el suelo de cruce del centro en 0,53
-    // el revólver no podía pasar de 27 % de ancho (medido). Se va la mano al 0,80 (0,78 no dejaba a la pistola
-    // llegar al 30 % con el borde de centro ya duro en la rejilla) y la caja gana curso hacia la derecha. Las largas
-    // mantienen 0,72 (ahí el ancho lo da el cañón echado hacia el centro).
-    const anchor: [number, number] = this.spec?.type === "pistol" || this.spec?.type === "revolver" ? [0.8, 0.9] : [0.72, 0.9];
-    let r = fitViewModelBox(pts, { ...base, scaleMax: 3.8 });
-    const ra = fitViewModelBox(pts, { ...base, scaleMax: 3.8, gripAnchor: anchor });
-    // Se comparan por VIOLACIÓN de encuadre (ancho/alto fuera de banda, cruzar el centro, salirse por la derecha) y
-    // no por presencia a secas: así una anclada fuera de banda o cruzando el centro no gana a una suelta válida.
-    // A igualdad de violación se prefiere la anclada si conserva presencia (≤1,5 puntos menos de ancho) o si baja
-    // claramente el alto: la diagonal empuñadura-esquina → cañón-al-centro aplasta la silueta vertical (franco
-    // 62 % → ~45). Y también si la suelta dejaba la empuñadura pegada al borde (x > 0,86 o y > 0,96): ahí la mano,
-    // de ~0,19 m, se salía del cuadro por la derecha (pistola) — con la anclada va justita a 0,72/0,90 y entra entera.
-    const gripOff = (f: VmFitResult) => !(f.grip[0] >= 0.56 && f.grip[0] <= 0.86 && f.grip[1] <= 0.96);
-    // La suelta además debe llevar la mira centrada (`checkSight`); la anclada no (su empuñadura manda).
-    const vr = fitViolation(r, base.wMin, base.wMax, base.hMax, true), vra = fitViolation(ra, base.wMin, base.wMax, base.hMax, false);
-    if (vra < vr - 1e-9 || (Math.abs(vra - vr) <= 1e-9 && (ra.w > r.w - 0.015 || ra.h < r.h - 0.06 || (gripOff(r) && !gripOff(ra))))) r = ra;
-    this.vmBoxFit = { k: r.scale, off: r.off, sightX: r.sightX, w: r.w, h: r.h, ok: r.ok, grip: r.grip };
-    // Offset en espacio de cámara; `anim` lo suma a la pose de cadera (con factor 1 - apuntado) → ADS intacto.
-    this.fit = [r.off[0], r.off[1], r.off[2], this.fit?.[3] ?? 0];
-    this.boxFitDone = true; this.boxFitAspect = this.camera.aspect;
-    this.boxFitFrames = 0; // (reinicio el contador: la definitiva llega 90 fotogramas después, ya asentada)
-    if (wasDone) this.boxFitSettle = true; // (la segunda pasada, ya con el pose asentado, es la definitiva)
   }
 
   /** Silueta proyectada (fracción de pantalla, recortada al viewport) con el arma escalada `s` sobre su empuñadura. */
@@ -2003,7 +1880,7 @@ export class Gun {
    * Se calcula una vez por arma, en cadera, y se aplica con `AnimInput.fit` (se desvanece al apuntar: ADS no cambia).
    */
   private planAtypicalFit(pose: Pose) {
-    if (!this.model || !this.vmLocal.length || this.hipSol || this.vmBoxFit) return; // (con encuadre por objetivos o por caja no hace falta)
+    if (!this.model || !this.vmLocal.length || this.hipSol) return; // (con encuadre por objetivos no hace falta)
     if (this.fitAimed) return;
     if (this.aimT > 0.02 || this.drawIn > 0.02 || this.reloadT > 0 || this.holsterT > 0 || this.sprintT >= 0.05 || this.inspectT > 0 || Math.abs(this.anim.kick) > 0.05) return;
     this.fitAimed = true;
@@ -2323,7 +2200,7 @@ export class Gun {
   }
   /** Casquillo expulsado por la ventana del cajón, con física simple. */
   private ejectCasing() {
-    const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || s.archetype === "double") return; // (la basculante expulsa al abrirla)
+    const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || this.breakAction) return; // (la basculante expulsa al abrirla)
     // Casquillo al caer al suelo (efectos del pack)
     { const l = soundManifest?.efectos.casquillo; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.25, 0.95 + Math.random() * 0.1, audio().currentTime + 0.35 + Math.random() * 0.15); }
     const big = s.type === "sniper" || s.type === "shotgun";
@@ -2405,6 +2282,13 @@ export class Gun {
   /** Mano izquierda de la pista: mezcla las dos poses clave del tramo (anclas del arma o de la cámara). */
   private keyedLeft(ks: NonNullable<Gun["keyed"]>, rest: HandPose | null, m: AssembledWeapon, toCam: (p: THREE.Vector3) => THREE.Vector3, hq: THREE.Quaternion, sup: THREE.Vector3): HandPose | null {
     const sl = sampleLeft(ks.track.left, ks.t); if (!sl) return rest;
+    // (19-12, nota de prueba «la mano agarra el arma desde arriba al inspeccionar»): en un tramo que solo pide la mano
+    //  en reposo, la mano sigue en su apoyo del arma y debe ir ANCLADA. La pose rehecha aquí perdía `support`/`anchored`,
+    //  el IK la trataba como suelta (reachBack + retirada) y al rolar el arma se despegaba ~16 cm hacia arriba.
+    const plain = (L: LeftKey) => L.at === "rest" && !L.off && !L.offW && !L.dir && !L.hand;
+    // (también el reposo desplazado SOBRE el arma —bombeo: la mano tira del guardamanos 8,5 cm atrás—: sigue en el arma)
+    const onGun = (L: LeftKey) => L.at === "rest" && !L.off && !L.dir && !L.hand;
+    if (rest && plain(sl.a) && plain(sl.b)) return { ...rest, anchored: true };
     // (sin mano de apoyo en reposo —pistola a una mano—, su «reposo» es fuera de cuadro, abajo a la izquierda)
     const restP: HandPose = rest ?? { pos: V(-0.24, -0.5, -0.18), orient: hq.clone().multiply(GRIPS.grab.q), curl: SHAPES.relax };
     const h = m.handles;
@@ -2442,6 +2326,9 @@ export class Gun {
       pos: A.pos.lerp(B.pos, k), orient: A.orient.slerp(B.orient, k),
       curl: { fingers: A.curl.fingers.map((f, i) => f + (B.curl.fingers[i] - f) * k) as Curl["fingers"], thumb: A.curl.thumb + (B.curl.thumb - A.curl.thumb) * k },
       straight: rest?.straight ?? 0.4,
+      // (19-12) Volviendo al reposo (fin de recarga/inspección): anclada, o el IK de mano suelta la subía y la retrasaba
+      //  sobre el cajón (~9 cm por encima) justo antes de llegar; el brazo funde suelta→anclada con `anchorBlend`.
+      ...(rest && onGun(sl.b) ? { anchored: true } : {}),
     };
     // Cargador en la mano: va con ella (un poco por encima de la palma, hacia los dedos)
     if (this.keyMagHand && this.mag) {
@@ -2837,7 +2724,7 @@ export class Gun {
     // (ED-410) La escopeta de dos cañones (familia coach) puede traer el perfil «vgrip» solo por el interruptor de extras,
     // sin una empuñadura vertical real que agarrar (su anclaje caía sobre el lomo de los cañones): la mano de apoyo va
     // BAJO el guardamanos de madera, como en la referencia, así que ese perfil se resuelve como «front» en esta familia.
-    const doubleBarrel = this.spec?.archetype === "double";
+    const doubleBarrel = this.breakAction;
     const norm = (s: Support | undefined): Support | undefined => s === "vgrip" && (doubleBarrel || vFar) ? "front" : s;
     const hipS = norm(hold?.hip), adsS = norm(hold?.ads);
     const hipP = at(hipS ?? "front"), adsP = at(adsS ?? "front");
@@ -2965,6 +2852,7 @@ export class Gun {
       } else {
         const mag = this.mag ? this.mag.object.position.clone().sub(this.mag.base) : new THREE.Vector3();
         const atMag = h.magwell.clone().add(mag);
+        const pumpRack = this.anim.reloadOverride?.rackPart === "pump";
         if (ph.id === "grab") left = sup.clone().lerp(atMag, ease(ph.t));
         else if (ph.id === "out") left = atMag;
         else if (ph.id === "pouch") {
@@ -2978,9 +2866,12 @@ export class Gun {
           }
         }
         else if (ph.id === "in") left = atMag;
+        // (19-12, nota «la mano arriba después de recargar»: escopeta de cargador) se arma el guardamanos de bombeo, que está
+        //  DEBAJO del cañón: la mano lo lleva atrás y adelante desde su apoyo, no va a la palanca de arriba del cajón.
+        else if (ph.id === "rack" && !this.tacReload && pumpRack) left = sup.clone().add(new THREE.Vector3(-0.06 * tri(ph.t, 0, 1), 0, 0));
         else if (ph.id === "rack" && !this.tacReload) left = h.charge.clone().add(new THREE.Vector3(-0.05 * tri(ph.t, 0, 1), 0.01, 0.03));
         else if (ph.id === "rack") left = atMag.clone().lerp(sup, ease(ph.t)); // táctica: la mano vuelve directa al guardamanos
-        else if (ph.id === "settle") left = this.tacReload ? sup.clone() : h.charge.clone().lerp(sup, ease(ph.t));
+        else if (ph.id === "settle") left = this.tacReload || pumpRack ? sup.clone() : h.charge.clone().lerp(sup, ease(ph.t));
       }
     } else if (this.cycleT > 0 && this.spec?.fireMode === "pump") {
       // (notas2 00:46) solo si la escopeta tiene una corredera REAL: sin pieza de bombeo (guardamanos de madera,
@@ -3086,7 +2977,11 @@ export class Gun {
     //  bomba— cuando está en su anclaje; en los recorridos de recarga manda la pista y el estilo de `GRIPS`)
     // (la de apoyo no cae sobre el anclaje del modelo: va algo atrás, a un brazo cómodo; en reposo se mide la sección
     //  en su punto real —una vez por sitio—, durante recargas e inspección se deja el estilo de `GRIPS` de siempre)
-    const leftRest = !ph && this.cycleT <= 0 && !this.keyed?.track.left && !pathOrient && this.drawIn <= 0 && this.inspectIn === null;
+    // (19-12) Tramo de pista que solo pide la mano en reposo (inspección de armas largas): es el MISMO agarre de reposo,
+    //  con su orientación y su holgura medida; antes se rehacía como mano suelta y los dedos quedaban por encima del arma.
+    const kl = this.keyed?.track.left ? sampleLeft(this.keyed.track.left, this.keyed.t) : null;
+    const keyedRest = !!kl && [kl.a, kl.b].every((L) => L.at === "rest" && !L.off && !L.offW && !L.dir && !L.hand);
+    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest) && !pathOrient && this.drawIn <= 0 && (this.inspectIn === null || keyedRest);
     const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
