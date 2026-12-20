@@ -2850,7 +2850,7 @@ export class Gun {
     };
   }
   /** Resuelve el agarre de una mano quieta contra el volumen del arma (y de la otra mano si se toca con ella). */
-  private clearGrip(m: AssembledWeapon, key: string, side: 1 | -1, p: HandPose, o: { free?: number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; along?: boolean; trigger?: boolean }, other = false) {
+  private clearGrip(m: AssembledWeapon, key: string, side: 1 | -1, p: HandPose, o: { free?: number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; along?: boolean; trigger?: boolean; thumbFwd?: number }, other = false) {
     const hand = side > 0 ? this.arms.rightHand : this.arms.leftHand;
     if (!(hand instanceof HandV2)) return;
     m.group.updateMatrixWorld(true);
@@ -3379,7 +3379,7 @@ export class Gun {
     if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < 2.5) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
     if (this.clearWait >= 20) {
       if (this.clearJob) { /* (en marcha) */ }
-      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + (tipo === "revolver" ? 0.034 : 0.044) }), trigger: onTrig }); this.clearWait = 0; }
+      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + (tipo === "revolver" ? 0.034 : 0.044), ...(tipo === "revolver" ? { thumbFwd: 0 } : {}) }), trigger: onTrig }); this.clearWait = 0; }
       else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : this.supportThumbTop(m, leftIn) }, kind === "wrap"); this.clearWait = 0; }
     }
   }

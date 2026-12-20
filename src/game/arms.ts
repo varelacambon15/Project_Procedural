@@ -1186,7 +1186,7 @@ export class HandV2 {
    * girando la mano lo justo. `pivot` es el centro de la palma; `free`, dedos que no tienen que apoyarse (índice recto
    * fuera del gatillo, que se alinea con el cañón); se calcula a trozos (un `yield` por tanteo) para no frenar el juego; `thumbSide`, lado por el que debe acabar el pulgar (−1 izquierda).
    */
-  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; seed?: GripResolved } = {}): Generator<void, GripResolved> {
+  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; /** (E28) Peso del sesgo de avance del pulgar (0 = sin premio, cierra por su lado). */ thumbFwd?: number; seed?: GripResolved } = {}): Generator<void, GripResolved> {
     const bone = this.fingers[0][0].parent!;
     bone.updateWorldMatrix(true, true);
     const toM = inv.clone().multiply(bone.matrixWorld), scale = toM.getMaxScaleOnAxis();
@@ -1232,7 +1232,7 @@ export class HandV2 {
       }
       const ts = o.thumbSide;
       jobs.push({ poses, want, radius: 0.0088 * scale, contact: 0.8, stray: 4,
-        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200
+        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200 * (o.thumbFwd ?? 1)) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200
           // (fp-dedos) Apoyo bajo el guardamanos: el pulgar no sube por encima del lomo (salía como un cuerno).
           : o.thumbTop !== undefined ? supportThumbBias(o.thumbTop) : undefined });
     }
