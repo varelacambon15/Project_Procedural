@@ -48,7 +48,7 @@ const bp = (o: Partial<LArch["d"]> & { feed: LongDesign["feed"]; barrel: LongDes
 const mg = (o: Partial<LArch["d"]> & { feed: LongDesign["feed"]; barrel: LongDesign["barrel"] }): LArch["d"] => ({
   recv: { len: 0.44, up: 0.055, down: 0.04, w: 0.06, style: "slab", rearSlope: 0.15 }, stock: { kind: "solid", len: 0.3, drop: 0.03, h: 0.09 },
   grip: { x: 0.16, angle: 0.3, len: 0.1, kind: "pistol" }, fore: { kind: "heatshield", len: 0.2, h: 0.06 }, top: "flat",
-  extras: { bipod: true, carry: true, cheek: false, vgrip: false }, ...o,
+  extras: { bipod: true, carry: false, cheek: false, vgrip: false }, ...o,
 });
 const sg = (o: Partial<LArch["d"]> & { feed: LongDesign["feed"]; barrel: LongDesign["barrel"] }): LArch["d"] => ({
   recv: { len: 0.22, up: 0.035, down: 0.04, w: 0.044, style: "round", rearSlope: 0.25 }, stock: { kind: "wood", len: 0.34, drop: 0.05, h: 0.1 },
@@ -68,16 +68,16 @@ export const LONG_ARCHES: LArch[] = [
   { id: "belt", label: "Belt", family: "lmg", eras: ["modern", "classic", "rustic"], d: mg({ feed: { kind: "belt", x: 0.2, len: 0.12, w: 0.07 }, barrel: { len: 0.5, d: 0.022, profile: "heavy", muzzle: "flash" }, top: "rail" }) },
   { id: "ldrum", label: "Drum", family: "lmg", eras: ["modern", "scifi", "rustic"], d: mg({ recv: { len: 0.36, up: 0.05, down: 0.035, w: 0.055, style: "slab", rearSlope: 0.2 }, stock: { kind: "frame", len: 0.28, drop: 0.035, h: 0.08 }, feed: { kind: "drum", x: 0.18, len: 0.07, w: 0.07 }, barrel: { len: 0.44, d: 0.02, profile: "fluted", muzzle: "brake" }, fore: { kind: "rail", len: 0.24, h: 0.055 }, top: "rail", extras: { bipod: true, carry: false, cheek: false, vgrip: false } }) },
   { id: "light", label: "Light", family: "lmg", eras: ["modern", "scifi"], d: mg({ recv: { len: 0.34, up: 0.045, down: 0.035, w: 0.05, style: "slab", rearSlope: 0.25 }, stock: { kind: "folding", len: 0.26, drop: 0.03, h: 0.075 }, feed: { kind: "box", x: 0.2, len: 0.2, w: 0.032 }, barrel: { len: 0.42, d: 0.019, profile: "plain", muzzle: "comp" }, fore: { kind: "slot", len: 0.3, h: 0.055 }, top: "optic", extras: { bipod: true, carry: false, cheek: false, vgrip: true } }) },
-  { id: "topmag", label: "Topfeed", family: "lmg", eras: ["classic", "rustic"], d: mg({ recv: { len: 0.4, up: 0.04, down: 0.04, w: 0.05, style: "round", rearSlope: 0.3 }, stock: { kind: "wood", len: 0.3, drop: 0.045, h: 0.09 }, feed: { kind: "topbox", x: 0.2, len: 0.18, w: 0.03 }, barrel: { len: 0.5, d: 0.02, profile: "finned", muzzle: "flash" }, fore: { kind: "none", len: 0.2, h: 0.05 }, top: "iron", extras: { bipod: true, carry: true, cheek: false, vgrip: false } }) },
+  { id: "topmag", label: "Topfeed", family: "lmg", eras: ["classic", "rustic"], d: mg({ recv: { len: 0.4, up: 0.04, down: 0.04, w: 0.05, style: "round", rearSlope: 0.3 }, stock: { kind: "wood", len: 0.3, drop: 0.045, h: 0.09 }, feed: { kind: "topbox", x: 0.2, len: 0.18, w: 0.03 }, barrel: { len: 0.5, d: 0.02, profile: "finned", muzzle: "flash" }, fore: { kind: "none", len: 0.2, h: 0.05 }, top: "iron", extras: { bipod: true, carry: false, cheek: false, vgrip: false } }) },
   { id: "jacket", label: "Jacket", family: "lmg", eras: ["classic", "rustic"], d: mg({ recv: { len: 0.32, up: 0.04, down: 0.045, w: 0.05, style: "round", rearSlope: 0.35 }, stock: { kind: "wood", len: 0.32, drop: 0.05, h: 0.1 }, feed: { kind: "pan", x: 0.16, len: 0.14, w: 0.03 }, barrel: { len: 0.52, d: 0.02, profile: "plain", muzzle: "none" }, fore: { kind: "jacket", len: 0.46, h: 0.085 }, top: "iron", extras: { bipod: true, carry: false, cheek: false, vgrip: false } }) },
   { id: "heavyslab", label: "Heavy", family: "lmg", eras: ["scifi", "modern"], d: mg({ recv: { len: 0.48, up: 0.07, down: 0.05, w: 0.07, style: "angular", rearSlope: 0.1 }, stock: { kind: "solid", len: 0.26, drop: 0.02, h: 0.11 }, feed: { kind: "belt", x: 0.22, len: 0.15, w: 0.08 }, barrel: { len: 0.4, d: 0.026, profile: "heavy", muzzle: "brake" }, fore: { kind: "heatshield", len: 0.22, h: 0.08 }, top: "rail" }) },
   // ---- Escopetas: corredera, semiautomática, cañones gemelos, tambor o caja ----
   { id: "pump", label: "Pump", family: "shotgun", eras: ["classic", "modern", "rustic"], d: sg({ feed: { kind: "tube", x: 0, len: 0.4, w: 0.02 }, barrel: { len: 0.5, d: 0.021, profile: "plain", muzzle: "none" } }) },
   { id: "semi", label: "Semi", family: "shotgun", eras: ["modern", "scifi", "classic"], d: sg({ recv: { len: 0.26, up: 0.04, down: 0.04, w: 0.044, style: "slab", rearSlope: 0.2 }, stock: { kind: "solid", len: 0.32, drop: 0.04, h: 0.09 }, feed: { kind: "tube", x: 0, len: 0.36, w: 0.02 }, barrel: { len: 0.46, d: 0.02, profile: "plain", muzzle: "choke" }, fore: { kind: "wood", len: 0.22, h: 0.05 }, top: "rail" }) },
-  { id: "double", label: "Double", family: "shotgun", eras: ["classic", "rustic"], d: sg({ recv: { len: 0.1, up: 0.03, down: 0.04, w: 0.05, style: "round", rearSlope: 0.15 }, stock: { kind: "wood", len: 0.36, drop: 0.06, h: 0.1 }, grip: { x: 0.0, angle: 0.5, len: 0.08, kind: "wrist" }, feed: { kind: "none", x: 0, len: 0, w: 0 }, barrel: { len: 0.6, d: 0.026, profile: "sbs", muzzle: "none" }, fore: { kind: "wood", len: 0.18, h: 0.04 }, top: "rib" }) },
+  { id: "double", label: "Double", family: "shotgun", eras: ["classic", "rustic"], d: sg({ recv: { len: 0.1, up: 0.03, down: 0.04, w: 0.05, style: "round", rearSlope: 0.15 }, stock: { kind: "wood", len: 0.36, drop: 0.06, h: 0.1 }, grip: { x: 0.0, angle: 0.5, len: 0.08, kind: "pistol" }, feed: { kind: "none", x: 0, len: 0, w: 0 }, barrel: { len: 0.6, d: 0.026, profile: "sbs", muzzle: "none" }, fore: { kind: "wood", len: 0.18, h: 0.04 }, top: "rib" }) },
   { id: "coach", label: "Coach", family: "shotgun", eras: ["classic", "rustic", "modern"], d: sg({ recv: { len: 0.09, up: 0.03, down: 0.04, w: 0.045, style: "round", rearSlope: 0.15 }, stock: { kind: "wood", len: 0.26, drop: 0.06, h: 0.09 }, grip: { x: 0.0, angle: 0.55, len: 0.08, kind: "pistol" }, feed: { kind: "none", x: 0, len: 0, w: 0 }, barrel: { len: 0.34, d: 0.024, profile: "ou", muzzle: "none" }, fore: { kind: "wood", len: 0.14, h: 0.045 }, top: "rib" }) },
   { id: "sdrum", label: "Drum", family: "shotgun", eras: ["modern", "rustic", "scifi"], d: sg({ recv: { len: 0.24, up: 0.04, down: 0.04, w: 0.05, style: "slab", rearSlope: 0.3 }, stock: { kind: "folding", len: 0.28, drop: 0.03, h: 0.08 }, feed: { kind: "cylinder", x: 0.18, len: 0.07, w: 0.09 }, barrel: { len: 0.32, d: 0.021, profile: "plain", muzzle: "comp" }, fore: { kind: "heatshield", len: 0.2, h: 0.055 }, top: "rail", extras: { bipod: false, carry: false, cheek: false, vgrip: true } }) },
-  { id: "sbox", label: "Box", family: "shotgun", eras: ["modern", "scifi", "rustic"], d: sg({ recv: { len: 0.34, up: 0.05, down: 0.04, w: 0.056, style: "angular", rearSlope: 0.15 }, stock: { kind: "solid", len: 0.26, drop: 0.015, h: 0.1 }, grip: { x: 0.12, angle: 0.3, len: 0.1, kind: "pistol" }, feed: { kind: "box", x: 0.22, len: 0.13, w: 0.05 }, barrel: { len: 0.3, d: 0.022, profile: "heavy", muzzle: "brake" }, fore: { kind: "slot", len: 0.22, h: 0.06 }, top: "rail", extras: { bipod: false, carry: true, cheek: false, vgrip: false } }) },
+  { id: "sbox", label: "Box", family: "shotgun", eras: ["modern", "scifi", "rustic"], d: sg({ recv: { len: 0.34, up: 0.05, down: 0.04, w: 0.056, style: "angular", rearSlope: 0.15 }, stock: { kind: "solid", len: 0.26, drop: 0.015, h: 0.1 }, grip: { x: 0.12, angle: 0.3, len: 0.1, kind: "pistol" }, feed: { kind: "box", x: 0.22, len: 0.13, w: 0.05 }, barrel: { len: 0.3, d: 0.022, profile: "heavy", muzzle: "brake" }, fore: { kind: "slot", len: 0.22, h: 0.06 }, top: "rail", extras: { bipod: false, carry: false, cheek: false, vgrip: false } }) },
   // ---- Lanza arpones: un solo tiro, cañón grueso y guía de cable bajo el tubo; sin cargador ----
   { id: "spear", label: "Spear", family: "harpoon", eras: ["modern", "rustic", "scifi", "classic"], d: sg({ recv: { len: 0.3, up: 0.05, down: 0.045, w: 0.055, style: "round", rearSlope: 0.2 }, stock: { kind: "solid", len: 0.26, drop: 0.02, h: 0.09 }, grip: { x: 0.1, angle: 0.3, len: 0.1, kind: "pistol" }, feed: { kind: "none", x: 0, len: 0, w: 0 }, barrel: { len: 0.44, d: 0.03, profile: "heavy", muzzle: "none" }, fore: { kind: "tube", len: 0.24, h: 0.06 }, top: "rail", extras: { bipod: false, carry: true, cheek: false, vgrip: false } }) },
 ];
@@ -91,6 +91,9 @@ export function longArchDesign(archId: string, era: LEra): LongDesign {
   const R = ERA_RULES[era];
   if (!R.styles.includes(d.recv.style)) d.recv.style = R.styles[0];
   if (!R.tops.includes(d.top)) d.top = era === "classic" ? (d.family === "lmg" ? "iron" : "rib") : "flat";
+  // (E15) escopetas y ametralladoras sin óptica integrada (caja y cilindro encima) ni asa de transporte
+  if (d.family === "shotgun" && d.top === "optic") d.top = R.rails ? "rail" : "rib";
+  if ((d.family === "shotgun" || d.family === "lmg") && d.top === "handle") d.top = R.rails ? "rail" : "iron";
   if (!R.fores.includes(d.fore.kind)) d.fore.kind = era === "classic" ? (d.family === "shotgun" ? "wood" : "vented") : "none";
   if (!R.stocks.includes(d.stock.kind)) d.stock.kind = era === "classic" || era === "rustic" ? "wood" : "solid";
   if (era === "classic") { d.extras.vgrip = false; if (d.feed.kind === "box" && d.family === "bullpup") d.feed.kind = "curved"; }
@@ -117,7 +120,7 @@ export const LONG_MUTATIONS: Mut[] = [
   // llevan culata ya la traen puesta desde su diseño)
   { id: "stock", structural: true, run: (d, r) => { if (d.family === "bullpup") return; d.stock.kind = pickOther(r, ERA_RULES[d.era].stocks.filter((k) => k !== "integral" && k !== "none"), d.stock.kind); } },
   { id: "fore", structural: true, run: (d, r) => { const l = ERA_RULES[d.era].fores.filter((k) => (d.family === "shotgun" ? true : k !== "pump") && (d.feed.kind === "tube" ? k !== "jacket" && k !== "none" : true) && (k !== "none" || (d.family === "bullpup" && d.barrel.len < 0.16))); d.fore.kind = pickOther(r, l, d.fore.kind); if (d.fore.kind === "pump" && d.feed.kind !== "tube") d.fore.kind = "wood"; } },
-  { id: "top", structural: true, run: (d, r) => { d.top = pickOther(r, ERA_RULES[d.era].tops, d.top); noFixedOptic(d); } },
+  { id: "top", structural: true, run: (d, r) => { const ts = ERA_RULES[d.era].tops.filter((t) => (d.family !== "shotgun" || t !== "optic") && ((d.family !== "shotgun" && d.family !== "lmg") || t !== "handle")); d.top = pickOther(r, ts, d.top); noFixedOptic(d); } },
   { id: "recv-style", structural: true, run: (d, r) => { d.recv.style = pickOther(r, ERA_RULES[d.era].styles, d.recv.style); d.recv.rearSlope = 0.1 + r() * 0.45; } },
   { id: "feed", structural: true, run: (d, r) => {
     if (d.arch === "pump") { d.feed.kind = "tube"; d.feed.w = 0.02; d.feed.len = d.barrel.len * (0.65 + r() * 0.2); return; } // (la corredera necesita el tubo bajo el cañón: se varía el largo, no el tipo)
@@ -132,7 +135,7 @@ export const LONG_MUTATIONS: Mut[] = [
   { id: "muzzle", structural: false, run: (d, r) => { d.barrel.muzzle = pickOther(r, d.family === "shotgun" ? ["none", "choke", "brake", "comp"] as const : ["none", "flash", "brake", "comp"] as const, d.barrel.muzzle); } },
   { id: "barrel-profile", structural: false, run: (d, r) => { if (d.barrel.profile === "sbs" || d.barrel.profile === "ou") { d.barrel.profile = d.barrel.profile === "sbs" ? "ou" : "sbs"; return; } d.barrel.profile = pickOther(r, d.era === "classic" ? ["plain", "heavy", "finned"] as const : ["plain", "heavy", "fluted"] as const, d.barrel.profile); } },
   { id: "bipod", structural: true, run: (d) => { if (d.family === "shotgun") return; d.extras.bipod = !d.extras.bipod; } },
-  { id: "carry", structural: true, run: (d) => { if (d.family === "shotgun" && !["box", "cylinder"].includes(d.feed.kind)) return; if (d.family === "bullpup") { d.top = d.top === "handle" ? (ERA_RULES[d.era].rails ? "rail" : "iron") : "handle"; return; } d.extras.carry = !d.extras.carry; } },
+  { id: "carry", structural: true, run: (d) => { if (d.family === "shotgun" || d.family === "lmg") return; if (d.family === "bullpup") { d.top = d.top === "handle" ? (ERA_RULES[d.era].rails ? "rail" : "iron") : "handle"; return; } d.extras.carry = !d.extras.carry; } },
   { id: "vgrip", structural: false, run: (d) => { if (d.era === "classic" || d.fore.kind === "pump" || d.fore.kind === "none" || d.fore.kind === "jacket") return; d.extras.vgrip = !d.extras.vgrip; } },
   { id: "cheek", structural: false, run: (d) => { if (d.stock.kind === "none" || d.stock.kind === "tube") return; d.extras.cheek = !d.extras.cheek; } },
   { id: "barrel-len", structural: false, run: (d, r, a) => { d.barrel.len = Math.min(d.family === "bullpup" ? 0.34 : 0.65, Math.max(0.05, d.barrel.len * scale(r, a, 0.7, 1.35))); if (d.feed.kind === "tube") d.feed.len = Math.min(d.feed.len, d.barrel.len * 0.85); } },
@@ -326,13 +329,15 @@ export function longPolys(d: LongDesign): LPoly[] {
   }
 
   // Parte superior
+  const sinAsa = d.family !== "shotgun" && d.family !== "lmg"; // (E15: escopetas y ametralladoras sin asa de transporte)
+  const conOptic = d.family !== "shotgun"; // (E15: escopetas sin óptica integrada, caja y cilindro encima)
   if (d.top === "rail") out.push({ role: "top", depth: 0.024, poly: rect(x1 * 0.08, top - 0.001, x1 * 0.96 + (d.fore.kind === "rail" || d.fore.kind === "slot" ? d.fore.len * 0.9 : 0), top + 0.009) });
   if (d.top === "rib") out.push({ role: "top", depth: 0.012, poly: rect(x1 - 0.01, BORE + br - 0.001, f.bx + B.len - 0.005, BORE + br + (f.twin && B.profile === "ou" ? B.d + 0.006 : 0.005)) });
-  if (d.top === "handle") out.push({ role: "carry", depth: 0.026, poly: [[x1 * 0.18, top - 0.001], [x1 * 0.85, top - 0.001], [x1 * 0.8, top + 0.04], [x1 * 0.24, top + 0.04]] });
-  if (d.top === "optic") out.push({ role: "top", depth: 0.04, poly: [[x1 * 0.3, top - 0.001], [x1 * 0.78, top - 0.001], [x1 * 0.74, top + 0.045], [x1 * 0.36, top + 0.042]] });
+  if (d.top === "handle" && sinAsa) out.push({ role: "carry", depth: 0.026, poly: [[x1 * 0.18, top - 0.001], [x1 * 0.85, top - 0.001], [x1 * 0.8, top + 0.04], [x1 * 0.24, top + 0.04]] });
+  if (d.top === "optic" && conOptic) out.push({ role: "top", depth: 0.04, poly: [[x1 * 0.3, top - 0.001], [x1 * 0.78, top - 0.001], [x1 * 0.74, top + 0.045], [x1 * 0.36, top + 0.042]] });
   if (d.top === "iron") out.push({ role: "top", depth: 0.012, poly: rect(x1 * 0.1, top - 0.001, x1 * 0.2, top + 0.014) });
   // Asa de transporte del cañón (ametralladoras y escopetas de caja)
-  if (d.extras.carry) { const cx = d.family === "lmg" ? f.bx + B.len * 0.28 : x1 * 0.5, cy = d.family === "lmg" ? BORE + br : top; out.push({ role: "carry", depth: 0.016, poly: [[cx - 0.05, cy - 0.001], [cx + 0.05, cy - 0.001], [cx + 0.035, cy + 0.045], [cx - 0.035, cy + 0.045]] }); }
+  if (d.extras.carry && sinAsa) { const cx = d.family === "lmg" ? f.bx + B.len * 0.28 : x1 * 0.5, cy = d.family === "lmg" ? BORE + br : top; out.push({ role: "carry", depth: 0.016, poly: [[cx - 0.05, cy - 0.001], [cx + 0.05, cy - 0.001], [cx + 0.035, cy + 0.045], [cx - 0.035, cy + 0.045]] }); }
   // Empuñadura delantera
   if (d.extras.vgrip && F.kind !== "none" && F.kind !== "pump" && F.kind !== "jacket" && Math.min(F.len, B.len) > 0.09) { const vx = x1 + Math.min(F.len, B.len) * 0.55, vy = BORE - F.h * (F.kind === "heatshield" ? 0.25 : 0.55) + 0.002; out.push({ role: "grip", depth: 0.026, poly: [[vx - 0.014, vy], [vx + 0.014, vy], [vx + 0.012, vy - 0.07], [vx - 0.012, vy - 0.07]] }); }
   // Bípode plegado bajo el guardamanos (dos patas a lo largo del cañón)
@@ -378,7 +383,7 @@ export function longEntry(id: string, d: LongDesign): AssetEntry {
   const magBelow = ["box", "curved", "drum", "belt", "cylinder"].includes(d.feed.kind);
   return {
     id, label: longArchOf(d.arch).label, pack: "proc-long", type: d.family, file: "", triangles: 0,
-    parts: [{ role: "receiver", node: "body", source: "proc" }, ...(d.top === "optic" ? [{ role: "scope" as const, node: "top", source: "proc" }] : [])],
+    parts: [{ role: "receiver", node: "body", source: "proc" }, ...(d.top === "optic" && d.family !== "shotgun" ? [{ role: "scope" as const, node: "top", source: "proc" }] : [])],
     sockets: {
       muzzle: { pos: [f.muzzleX, BORE, 0], diameter: d.barrel.d },
       ...(magBelow ? { magazine: { pos: [longFeedX(d), f.bot, 0], size: [d.feed.w, d.feed.len] } } : {}),

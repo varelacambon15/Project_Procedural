@@ -421,6 +421,8 @@ export class WeaponGenerator {
 
   opticOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
     const procedural = () => ACCESSORIES.filter((a) => a.kind === "optic" && (!a.for || a.for.includes(spec.type))).map((a) => a.id);
+    // (E15) pistolas ametralladoras generadas (pp-machine-*): solo punto rojo o reflex, nunca visores de aumento
+    const onlyMachine = (opts: string[]) => (/^pp-machine-/.test(spec.parts[0]?.from ?? "") ? opts.filter((id) => /reddot|reflex/.test(id)) : opts);
     // Las miras reales (Flat Gun Attachments) sustituyen a las hechas por código; se conservan solo las de aumento sin equivalente
     if (isKit(spec.parts[0].from)) return kitOpticOptions(this.kit, spec, spec.type === "pistol" ? ["acc:reddot"] : procedural());
     const body = this.byId.get(spec.parts[0].from);
@@ -430,10 +432,10 @@ export class WeaponGenerator {
     // Mira de modelo (p. ej. el kit del usuario): se cambia por la de otro modelo del mismo pack, como al generar
     // Packs del usuario (kit39): solo miras del pool (su pieza "mira" es decorativa) y las de serie del modelo
     if (body?.pack === "kit39") return spec.type === "launcher" || spec.type === "flamethrower" ? [] : [...new Set([...serie(this.kit, body, "miras"), ...realOptics(this.kit, spec.type), ...procedural(), ...this.ironOptions(spec)])];
-    if (body?.parts.some((p) => p.role === "scope")) return this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id);
+    if (body?.parts.some((p) => p.role === "scope")) return onlyMachine(this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id));
     if (!body?.sockets.rail || spec.type === "launcher" || spec.type === "flamethrower") return [];
     // Miras reales (preferidas al generar) y las hechas por código como alternativa
-    return [...realOptics(this.kit, spec.type), ...procedural()];
+    return onlyMachine([...realOptics(this.kit, spec.type), ...procedural()]);
   }
   muzzleOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
     const type = spec.type, bodyId = spec.parts[0]?.from;
@@ -1173,7 +1175,7 @@ export class WeaponGenerator {
     // Añadidos grandes (cambian de verdad la silueta): asa, camisa y carrillera
     if (layout !== "kit") {
       // (sin asa en fusiles tipo AK: el cajón con tapa no la lleva y quedaba como una montura rara)
-      if ((type === "rifle" || type === "bullpup" || type === "lmg") && !/ak|kalash|assaultrifle-2/i.test(parts[0].from)) wantAdd("handle");
+      if ((type === "rifle" || type === "bullpup") && !/ak|kalash|assaultrifle-2/i.test(parts[0].from)) wantAdd("handle");
       if (type === "lmg" || (type === "smg" && layout === "modular-long")) wantAdd("jacket");
       if ((type === "sniper" || type === "rifle") && layout === "modular-long") wantAdd("cheek");
     }

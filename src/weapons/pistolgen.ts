@@ -149,7 +149,12 @@ export const PISTOL_MUTATIONS: Mutation[] = [
   } },
   { id: "grip-shape", structural: true, run: (d, r) => { d.grip.shape = other(r, ["straight", "flared", "hump", "raked", "bird"] as const, d.grip.shape); if (d.grip.shape === "raked") d.grip.angle = Math.max(d.grip.angle, 0.42); } },
   { id: "guard", structural: true, run: (d, r) => (d.frame.guard = other(r, d.family === "revolver" ? (["round", "square"] as const) : (["round", "square", "hook"] as const), d.frame.guard)) },
-  { id: "top", structural: true, run: (d, r) => (d.slide.top = other(r, d.era === "classic" ? (["iron", "high", "rib"] as const) : (["iron", "high", "rail", "rib", "optic"] as const), d.slide.top)) },
+  { id: "top", structural: true, run: (d, r) => {
+    // (E15) la pistola ametralladora no lleva visor integrado (el bloque grande de `top = "optic"`): se queda en miras y raíl
+    const list: PistolDesign["slide"]["top"][] = d.era === "classic" ? ["iron", "high", "rib"]
+      : d.arch === "machine" ? ["iron", "high", "rail", "rib"] : ["iron", "high", "rail", "rib", "optic"];
+    d.slide.top = other(r, list, d.slide.top);
+  } },
   { id: "compact", structural: true, run: (d, _r, a) => { const k = Math.max(0.62, 1 - 0.2 * a); d.slide.len = Math.max(0.12, d.slide.len * k); d.grip.len = Math.max(0.064, d.grip.len * k); d.barrel.ext *= 0.5; } },
   { id: "frame-full", structural: true, run: (d) => { d.frame.full = !d.frame.full; if (d.frame.full) d.frame.dust = 1; } },
   { id: "vgrip", structural: true, run: (d, r) => { d.frame.rail = true; d.frame.vgrip = d.frame.vgrip && d.frame.vgrip !== "none" ? "none" : r() < 0.6 ? "vertical" : "angled"; } },
