@@ -193,8 +193,20 @@ export class WeaponAssembler {
     return gltf.scene;
   }
 
-  /** Carga de antemano todas las piezas del kit (son pequeñas): así las armas del kit se montan al instante. */
-  preloadKit() { for (const p of this.gen.kit.parts) if (!this.cache.has(p.id)) this.cache.set(p.id, this.fetchModel(this.baseUrl + p.file)); }
+  /** Carga de antemano todas las piezas del kit (son pequeñas): así las armas del kit se montan al instante.
+   *  Por tandas cortas: si se lanzan todas a la vez, satura la cola de red y el arma que se está mostrando
+   *  (menú principal, taller) se queda esperando detrás de ~150 piezas sin aparecer. */
+  preloadKit() {
+    const parts = [...this.gen.kit.parts];
+    const LANZAMIENTOS = 4;
+    const next = () => {
+      const p = parts.pop();
+      if (!p) return;
+      if (!this.cache.has(p.id)) this.cache.set(p.id, this.fetchModel(this.baseUrl + p.file));
+      void this.cache.get(p.id)!.then(next, next);
+    };
+    for (let i = 0; i < LANZAMIENTOS; i++) next();
+  }
 
   /** Pieza del kit: sus mallas con el acabado común (el cristal de las miras se conserva). */
   /**

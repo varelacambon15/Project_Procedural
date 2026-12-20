@@ -218,6 +218,12 @@ body.touch .actions .btn kbd { display: none !important; }
 .showcap .rar { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
 .showcap b { font-family: var(--display); font-weight: 400; font-size: 30px; }
 .showcap p { max-width: 62ch; color: #dce8ea; margin: 6px 0 0; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
+/* Hueco mientras se ensambla el arma del panel derecho: holograma en construcción, nunca rectángulo vacío. */
+.showwait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--t-dim); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+.showwait i { width: 54px; height: 54px; border: 1px solid var(--t-line2); background: radial-gradient(circle, color-mix(in srgb, var(--sim) 18%, transparent), transparent 70%); animation: showwaitPulse 1.2s ease-in-out infinite; }
+.showcase.ready .showwait { display: none; }
+@keyframes showwaitPulse { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .showwait i { animation: none; } }
 .settings { display: grid; gap: 4px; max-width: 760px; }
 .settings .row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 2fr) 7ch; align-items: center; gap: 12px; padding: 6px 4px; border-bottom: 1px dashed var(--t-line); }
 .settings .row > span { color: var(--t-ink); }
