@@ -1166,7 +1166,7 @@ export class WeaponGenerator {
     // Añadidos grandes (cambian de verdad la silueta): asa, camisa y carrillera
     if (layout !== "kit") {
       // (sin asa en fusiles tipo AK: el cajón con tapa no la lleva y quedaba como una montura rara)
-      if ((type === "rifle" || type === "bullpup" || type === "lmg") && !/ak|kalash|assaultrifle-2/i.test(parts[0].from)) wantAdd("handle");
+      if ((type === "rifle" || type === "bullpup") && !/ak|kalash|assaultrifle-2/i.test(parts[0].from)) wantAdd("handle");
       if (type === "lmg" || (type === "smg" && layout === "modular-long")) wantAdd("jacket");
       if ((type === "sniper" || type === "rifle") && layout === "modular-long") wantAdd("cheek");
     }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
 import { canMount } from "../src/weapons/accbank";
-import { longArchDesign, longArchesFor } from "../src/weapons/longgen";
+import { longArchDesign, longArchesFor, longPolys } from "../src/weapons/longgen";
 import type { Manifest } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
@@ -54,6 +54,34 @@ describe("E15 armas rotas", () => {
       }
     }
     expect(n).toBeGreaterThan(300);
+    expect(bad).toEqual([]);
+  }, 240000);
+
+  it("escopetas y ametralladoras: sin asa de transporte (top=handle, carry ni addon handle)", () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const family of ["shotgun", "lmg"] as const) {
+      for (const arch of longArchesFor(family)) {
+        for (const e of arch.eras) {
+          for (let s = 1; s <= 40; s++) {
+            const w = gen.generateLongAt(s, arch.id, e, null);
+            const d = w.tweaks.long!;
+            n++;
+            if (d.top === "handle") bad.push(`top:${arch.id}/${e}/${s}`);
+            if (d.extras.carry) bad.push(`carry:${arch.id}/${e}/${s}`);
+            if (longPolys(d).some((p) => p.role === "carry")) bad.push(`poly:${arch.id}/${e}/${s}`);
+          }
+        }
+      }
+    }
+    for (const type of ["lmg", "shotgun"] as const) {
+      for (let s = 1; s <= 12; s++) {
+        const w = gen.generate(s, type, "comun");
+        n++;
+        if ((w.tweaks?.adds ?? []).some((a) => a.kind === "handle")) bad.push(`add:${type}/${s}`);
+      }
+    }
+    expect(n).toBeGreaterThan(600);
     expect(bad).toEqual([]);
   }, 240000);
 });
