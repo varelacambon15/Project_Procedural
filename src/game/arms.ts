@@ -1224,7 +1224,9 @@ export class HandV2 {
       }
       const ts = o.thumbSide;
       jobs.push({ poses, want, radius: 0.0088 * scale, contact: 0.8, stray: 4,
-        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
+        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200
+          // (fp-dedos) Apoyo bajo el guardamanos: el pulgar no sube por encima del lomo (salía como un cuerno).
+          : o.thumbTop !== undefined ? supportThumbBias(o.thumbTop) : undefined });
     }
     // Movimiento de la mano: hacia fuera de la palma, a lo largo de los dedos, de lado a lado y girando alrededor del
     // agarre (los dedos hacia dentro: la horquilla del pulgar pasa detrás de la empuñadura)
@@ -1266,6 +1268,12 @@ export class HandV2 {
     out[2].copy(out[1]).addScaledVector(dir.normalize(), len * 0.79);
     return out;
   }
+}
+
+/** (fp-dedos) Coste de la punta del pulgar de apoyo por encima de `top` (espacio del arma, m): 2,2 por mm, como el tope
+ *  del pulgar de las armas cortas. */
+export function supportThumbBias(top: number): (x: number, y: number, z: number) => number {
+  return (_x, y) => Math.max(0, y - top) * 2200;
 }
 
 const qx = (a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
