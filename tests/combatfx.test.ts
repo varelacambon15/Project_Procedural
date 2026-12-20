@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { CombatFx } from "../src/game/combatfx";
-import { FX_CAPS_MEDIUM, fxCaps, type FxResource } from "../src/game/fxpool";
+import { FX_CAPS_MEDIUM, fxCaps, flashSize, type FxResource } from "../src/game/fxpool";
 
 // Lienzo falso: gradientes y trazos no dibujan nada; solo hacen falta para construir las texturas de los sprites.
 const fakeCtx = () => new Proxy({}, {
@@ -142,5 +142,81 @@ describe("CombatFx: pools acotados, reutilización y limpieza", () => {
     expect(fx.stats().active).toBe(0);
     fx.dispose();
     expect(scene.children.length).toBe(0);
+  });
+});
+
+type Inner = {
+  sparkPool: { forEach(fn: (it: { mat: THREE.MeshBasicMaterial; base: number }) => void): void };
+  flashPool: { forEach(fn: (it: { mesh: THREE.Mesh; base: number }) => void): void };
+};
+const inner = (fx: CombatFx) => fx as unknown as Inner;
+
+describe("E18: impactos por material, escala del fogonazo y bote de casquillo", () => {
+  it("el aceite del robot se dibuja normal y oscuro; el metal y el escudo, aditivos y claros (9 chispas el escudo, 7 el metal)", () => {
+    const scene = new THREE.Scene();
+    const fx = new CombatFx(scene, "medium");
+    const sparks = () => {
+      const out: { col: number; blend: THREE.Blending }[] = [];
+      inner(fx).sparkPool.forEach((it) => out.push({ col: it.mat.color.getHex(), blend: it.mat.blending }));
+      return out;
+    };
+    const maxCh = (c: number) => Math.max((c >> 16) & 255, (c >> 8) & 255, c & 255);
+    fx.impact(V(0, 1, -1), N, "robot", { count: 4, decal: false });
+    let s = sparks();
+    expect(s.length).toBe(4);
+    for (const p of s) { expect(p.blend).toBe(THREE.NormalBlending); expect(maxCh(p.col)).toBeLessThan(0x80); }
+    fx.update(20);
+    fx.impact(V(0, 1, -1), N, "shield", { decal: false });
+    s = sparks();
+    expect(s.length).toBe(9);
+    for (const p of s) { expect(p.blend).toBe(THREE.AdditiveBlending); expect((p.col & 255) >= ((p.col >> 16) & 255)).toBe(true); }
+    fx.update(20);
+    fx.impact(V(0, 1, -1), N, "metal", { decal: false });
+    s = sparks();
+    expect(s.length).toBe(7);
+    for (const p of s) { expect(p.blend).toBe(THREE.AdditiveBlending); expect(maxCh(p.col)).toBeGreaterThan(0x80); }
+    fx.update(20);
+    fx.dispose();
+  });
+
+  it("el tamaño del fogonazo sale de flashSize(arma) y el silenciador lo deja por debajo de la pistola", () => {
+    const scene = new THREE.Scene();
+    const fx = new CombatFx(scene, "medium");
+    const size = () => { let v = 0; inner(fx).flashPool.forEach((it) => { v = it.base; }); return v; };
+    fx.muzzleFlash(V(0, 0, -0.5), "normal", 0.04, flashSize("normal", "pistol"));
+    const pistol = size(); fx.update(20);
+    fx.muzzleFlash(V(0, 0, -0.5), "normal", 0.04, flashSize("normal", "rifle"));
+    const rifle = size(); fx.update(20);
+    fx.muzzleFlash(V(0, 0, -0.5), "normal", 0.04, flashSize("normal", "sniper"));
+    const sniper = size(); fx.update(20);
+    expect(pistol).toBeLessThan(rifle);
+    expect(rifle).toBeLessThan(sniper);
+    fx.muzzleFlash(V(0, 0, -0.5), "suppressed", 0.04, flashSize("suppressed", "rifle"));
+    expect(size()).toBeLessThan(pistol);
+    fx.update(20);
+    fx.dispose();
+  });
+
+  it("el casquillo bota en el suelo (floorY) 2-3 veces y avisa con una fuerza que decae en cada bote", () => {
+    const scene = new THREE.Scene();
+    const fx = new CombatFx(scene, "medium");
+    const hits: number[] = [];
+    fx.onCasingBounce = (k) => hits.push(k);
+    fx.casing(V(0, 0.3, 0), V(1, -3, 0), "small", 18, 0);
+    for (let i = 0; i < 180; i++) fx.update(1 / 60);
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+    expect(hits.length).toBeLessThanOrEqual(3);
+    expect(hits[0]).toBeGreaterThan(0.5); // el primer bote es el fuerte
+    for (let i = 1; i < hits.length; i++) expect(hits[i]).toBeLessThan(hits[i - 1]);
+    for (const k of hits) { expect(k).toBeGreaterThan(0); expect(k).toBeLessThanOrEqual(1); }
+    // por debajo de un umbral de caída no suena (caída suave)
+    const soft: number[] = [];
+    fx.onCasingBounce = (k) => soft.push(k);
+    fx.reset();
+    fx.casing(V(0, 0.005, 0), V(0, -0.1, 0), "small", 18, 0);
+    for (let i = 0; i < 60; i++) fx.update(1 / 60);
+    expect(soft.length).toBe(0);
+    fx.update(20);
+    fx.dispose();
   });
 });
