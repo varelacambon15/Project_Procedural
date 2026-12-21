@@ -107,20 +107,31 @@ export function ubglEmpty(w: WeaponSpec): boolean {
   return !st || (st.loaded <= 0 && st.reserve <= 0);
 }
 
-/** Segundos que tarda la reserva del lanzador en regenerar una carga (despacio, en segundo plano). */
-export const UBGL_REGEN_SECONDS = 25;
+/** Segundos fuera de combate que tarda la reserva del lanzador en regenerar una carga (despacio, en segundo plano). */
+export const UBGL_REGEN_SECONDS = 20;
+
+/** Opciones de la regeneración de reserva del lanzador: intervalo configurable y si el jugador está en combate. */
+export interface UbglRegenOpts {
+  /** Segundos por proyectil (por defecto UBGL_REGEN_SECONDS). */
+  seconds?: number;
+  /** En combate no avanza el contador (se conserva lo acumulado para cuando termine). */
+  inCombat?: boolean;
+}
 
 /**
  * Regeneración lenta de la reserva del lanzador (nota: «que se vaya generando con el tiempo la de reserva, aunque sea
- * lentamente»). `acc` es el acumulador de segundos de la llamada anterior en el mismo lanzador. Devuelve la reserva que
- * entró (0 si está llena o aún no toca) y el acumulador nuevo. No regenera el cargador: eso sigue siendo la recarga.
+ * lentamente»): 1 proyectil cada `seconds` (~20 s) fuera de combate, sin superar el máximo. `acc` es el acumulador de
+ * segundos de la llamada anterior en el mismo lanzador. Devuelve la reserva que entró (0 si está llena, en combate o
+ * aún no toca) y el acumulador nuevo. No regenera el cargador: eso sigue siendo la recarga.
  */
-export function regenUbglReserve(w: WeaponSpec, dt: number, acc: number): { added: number; acc: number } {
+export function regenUbglReserve(w: WeaponSpec, dt: number, acc: number, opts: UbglRegenOpts = {}): { added: number; acc: number } {
   const u = ubglOf(w), st = ensureUbglState(w);
   if (!u || !st) return { added: 0, acc: 0 };
+  if (opts.inCombat) return { added: 0, acc: Math.max(0, acc) };
   if (st.reserve >= u.def.reserve) return { added: 0, acc: 0 };
+  const period = opts.seconds != null && opts.seconds > 0 ? opts.seconds : UBGL_REGEN_SECONDS;
   let t = Math.max(0, acc) + Math.max(0, dt), added = 0;
-  while (t >= UBGL_REGEN_SECONDS && st.reserve < u.def.reserve) { t -= UBGL_REGEN_SECONDS; st.reserve++; added++; }
+  while (t >= period && st.reserve < u.def.reserve) { t -= period; st.reserve++; added++; }
   if (st.reserve >= u.def.reserve) t = 0;
   return { added, acc: t };
 }

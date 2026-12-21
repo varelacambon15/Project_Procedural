@@ -100,6 +100,7 @@ describe("lanzadores bajo el cañón (93)", () => {
   });
 
   it("la reserva del lanzador se regenera sola, despacio", () => {
+    expect(UBGL_REGEN_SECONDS).toBe(20);
     const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
     attach(gen, w, newAcc("light", "acc:ubgl_granada"));
     w.ubglAmmo = { kind: "grenade", loaded: 1, reserve: 2 };
@@ -119,6 +120,44 @@ describe("lanzadores bajo el cañón (93)", () => {
     // Sin lanzador no hay nada que regenerar
     const bare = many(400).find((x) => x.type === "rifle")!;
     expect(regenUbglReserve(bare, UBGL_REGEN_SECONDS, 0)).toEqual({ added: 0, acc: 0 });
+  });
+
+  it("regeneración configurable y solo fuera de combate: en combate se pausa sin perder lo acumulado", () => {
+    const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
+    attach(gen, w, newAcc("light", "acc:ubgl_granada"));
+    w.ubglAmmo = { kind: "grenade", loaded: 1, reserve: 1 };
+    // Intervalo configurable (5 s): +1 al llegar y sin pasar del máximo
+    let r = regenUbglReserve(w, 4, 0, { seconds: 5 });
+    expect(r).toEqual({ added: 0, acc: 4 });
+    r = regenUbglReserve(w, 1, r.acc, { seconds: 5 });
+    expect(r).toEqual({ added: 1, acc: 0 });
+    expect(ubglState(w)!.reserve).toBe(2);
+    // En combate no avanza ni se pierde lo acumulado
+    r = regenUbglReserve(w, 12, 0);
+    expect(r).toEqual({ added: 0, acc: 12 });
+    r = regenUbglReserve(w, 100, r.acc, { inCombat: true });
+    expect(r).toEqual({ added: 0, acc: 12 });
+    expect(ubglState(w)!.reserve).toBe(2);
+    // Al salir del combate reanuda desde el acumulador conservado
+    r = regenUbglReserve(w, 8, r.acc, { inCombat: false });
+    expect(r).toEqual({ added: 1, acc: 0 });
+    expect(ubglState(w)!.reserve).toBe(3);
+    // Mucho tiempo fuera de combate: se llena hasta el máximo y no lo supera
+    r = regenUbglReserve(w, UBGL_REGEN_SECONDS * 99, 0);
+    expect(r).toEqual({ added: 3, acc: 0 });
+    expect(ubglState(w)!.reserve).toBe(6);
+    // En Gun: el hook inCombat detiene la regeneración y al terminar vuelve a correr
+    let combat = true;
+    const g = Object.create(Gun.prototype) as Record<string, any>;
+    g.item = { uid: 1, spec: w, ammo: 1 };
+    g.ubglOn = false; g.ubglReload = null; g.ubglRegenT = 0; g.ubglPivots = []; g.ubglShots = [];
+    g.hooks = { dummies: () => [], inCombat: () => combat };
+    w.ubglAmmo = { kind: "grenade", loaded: 1, reserve: 0 };
+    g.updateUbgl(UBGL_REGEN_SECONDS * 3);
+    expect(ubglState(w)!.reserve).toBe(0);
+    combat = false;
+    g.updateUbgl(UBGL_REGEN_SECONDS);
+    expect(ubglState(w)!.reserve).toBe(1);
   });
 
   it("el estado de munición se sanea y sobrevive al guardado con el arma", () => {

@@ -89,6 +89,8 @@ export interface ShotHooks {
   /** Suma carga a la súper (fracción 0–1; efecto «Residuo»). */ superGain?(n: number): void;
   /** Embestida corta hacia el objetivo del cuerpo a cuerpo. */
   lunge?(dir: THREE.Vector3, dist: number): void;
+  /** En combate (golpes recientes): la reserva del lanzador no se regenera mientras dure. */
+  inCombat?(): boolean;
   /** Sacudida de cámara (retroceso de clases pesadas: revólveres, escopetas y francotiradores). */
   shake?(n: number): void;
 }
@@ -1609,8 +1611,8 @@ export class Gun {
         this.poseUbgl(r.state ? tri(r.progress, 0, 1) : 0);
       } else { this.ubglReload = null; this.poseUbgl(0); }
     } else this.poseUbgl(0);
-    // Regeneración lenta de la reserva del lanzador mientras el arma esté en la mano
-    if (s && ubglOf(s)) { const r = regenUbglReserve(s, dt, this.ubglRegenT); this.ubglRegenT = r.acc; }
+    // Regeneración lenta de la reserva del lanzador mientras el arma esté en la mano y fuera de combate
+    if (s && ubglOf(s)) { const r = regenUbglReserve(s, dt, this.ubglRegenT, { inCombat: this.hooks.inCombat?.() ?? false }); this.ubglRegenT = r.acc; }
     else this.ubglRegenT = 0;
     if (this.ubglOn && s && ubglEmpty(s)) this.ubglOn = false;
     // Proyectiles: avanzan, chocan con enemigos, paredes o suelo; el plasma rebota antes de estallar
