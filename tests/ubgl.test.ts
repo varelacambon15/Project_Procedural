@@ -210,7 +210,7 @@ describe("lanzadores bajo el cañón (93)", () => {
     expect(startUbglReload(w)).toBeNull(); // sin reserva: no procede
   });
 
-  it("en Gun: recargar el lanzador es independiente del arma base y se cancela al alternar o cambiar de arma", () => {
+  it("en Gun: recargar el lanzador es independiente del arma base y se cancela al alternar o cambiar de arma", async () => {
     const w = many(400).find((x) => x.type === "rifle" && deviceHost(gen, x))!;
     attach(gen, w, newAcc("light", "acc:ubgl_granada"));
     const makeGun = (spec: WeaponSpec, ammo = 17) => {
@@ -218,6 +218,8 @@ describe("lanzadores bajo el cañón (93)", () => {
       g.item = { uid: 1, spec, ammo };
       g.ubglOn = false; g.ubglReload = null; g.ubglRegenT = 0; g.ubglPivots = []; g.ubglShots = [];
       g.devFx = null; g.deviceOn = false; g.equipT = 0; g.holsterT = 0; g.pending = null; g.model = null; g.fx = null;
+      // (E14: al guardar el arma, equip() pasa por digiEnd, que toca el ancla del arma y el plano de recorte)
+      g.anchor = { visible: true }; g.digiPlane = { constant: 1e6 };
       g.reloadT = 0; g.burstLeft = 0; g.inspectT = 0; g.perks = { reload: 0 };
       g.anim = { p: { holster: 0.3, reload: { phases: [["out", 0.4], ["in", 0.4], ["rack", 0.2]] } }, reloadOverride: null };
       g.hooks = { dummies: () => [] };
@@ -254,9 +256,10 @@ describe("lanzadores bajo el cañón (93)", () => {
     expect(g.toggleDevice()).toBe(true);
     g.startReload();
     expect(g.ubglReloading).toBe(true);
-    // con modelo en mano, equip() entra por el gesto de guardar (no hace falta cargar el modelo en el test)
+    // con modelo en mano, equip() entra por el gesto de guardar (no hace falta cargar el modelo en el test);
+    // se espera para que un fallo dentro de equip() haga fallar esta prueba y no quede como rechazo suelto
     g.model = {};
-    void g.equip({ uid: 2, spec: w, ammo: 30 });
+    await g.equip({ uid: 2, spec: w, ammo: 30 });
     expect(g.ubglReloading).toBe(false);
     expect(g.ubglOn).toBe(false);
     expect(g.holsterT).toBeGreaterThan(0);
