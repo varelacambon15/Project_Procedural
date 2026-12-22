@@ -650,8 +650,12 @@ export class WeaponAssembler {
         // cargador alargado: crece hacia abajo desde el pozo (con el tope de alto del tipo, igual que la silueta)
         const mb = magE.partBounds?.magazine, magH = mb ? mb.max[1] - mb.min[1] : magE.bounds.max[1] - magE.bounds.min[1];
         const ky = magScaleCap(spec.type, magH, k * (tw2.magLen ?? 1));
-        mag.scale.set(k, ky, k);
-        mag.position.copy(v3(want.pos).sub(v3(have.pos).multiply(new THREE.Vector3(k, ky, k))));
+        // (E31) Grosor del cargador ajeno: entre ×0,7 y ×1,35 del cargador propio del cajón (como culata y guardamanos,
+        // ver `pieceScale`): escalado solo por el largo del pozo, uno grueso asomaba por los costados del cajón
+        let kz = k; const omb = bodyE.partBounds?.magazine;
+        if (omb && mb && magE.id !== bodyE.id) { const r = (omb.max[2] - omb.min[2]) / Math.max(1e-4, mb.max[2] - mb.min[2]); kz = THREE.MathUtils.clamp(THREE.MathUtils.clamp(k, r * 0.7, r * 1.35), 0.55, 1.6); }
+        mag.scale.set(k, ky, kz);
+        mag.position.copy(v3(want.pos).sub(v3(have.pos).multiply(new THREE.Vector3(k, ky, kz))));
         add(mag, "magazine", magE, [0, -1.2, 0]);
       }
       // Detalles añadidos: raíl superior y accesorio real del pack modular bajo el guardamanos

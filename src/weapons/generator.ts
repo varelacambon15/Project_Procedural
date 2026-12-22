@@ -1643,7 +1643,16 @@ export function pieceScale(recv: AssetEntry, donor: AssetEntry, role: "stock" | 
   if (donor.id === recv.id) return role === "grip" ? [tw.grip, tw.grip, 1] : [1, hk, 1];
   const k = jointScale(recv, donor, role === "stock" ? "rear" : role);
   const thick = (recv.bounds.max[2] - recv.bounds.min[2]) / Math.max(1e-4, donor.bounds.max[2] - donor.bounds.min[2]);
-  const sz = THREE_clamp(thick, 0.75, 1.35);
+  let sz = THREE_clamp(thick, 0.75, 1.35);
+  // (E31, 22/12) El grosor se medía con las cajas de las armas ENTERAS: un guardamanos de escopeta de 10 cm en un
+  // subfusil quedaba al doble de ancho que el que sustituye (AX-556: ×2,0), una culata de varilla a la mitad (×0,4).
+  // Ahora, si las dos armas traen la caja de esa pieza, su ancho queda entre ×0,7 y ×1,35 del de la pieza original
+  // (dentro de esa banda no cambia nada; tope absoluto de deformación ×0,55–×1,5 para no aplastar la pieza).
+  const ob = recv.partBounds?.[role], db = donor.partBounds?.[role];
+  if (ob && db) {
+    const r = (ob.max[2] - ob.min[2]) / Math.max(1e-4, db.max[2] - db.min[2]);
+    sz = THREE_clamp(THREE_clamp(sz, r * 0.7, r * 1.35), 0.55, 1.5);
+  }
   const mild = THREE_clamp(k, 0.88, 1.14);
   return role === "grip" ? [k * tw.grip, mild * tw.grip, sz] : [mild, k * hk, sz];
 }
