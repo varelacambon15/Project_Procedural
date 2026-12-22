@@ -48,17 +48,18 @@ function span(l: CorridorLeg, W: number): [number, number] {
   return (end - l.u0) * dir <= 0 ? [l.u0, l.u0] : [Math.min(l.u0, end), Math.max(l.u0, end)];
 }
 
-function pieces(kind: CorridorKind, a: number, b: number, W: number, m: number, r: () => number): CorridorPiece[] {
+function pieces(kind: CorridorKind, a: number, b: number, W: number, m: number, r: () => number, bend: boolean): CorridorPiece[] {
   const out: CorridorPiece[] = [], L = b - a, mc = (a + b) / 2, W2 = W + WIDEN, flip = r() < 0.5 ? -1 : 1;
   const P = (u: number, v: number, lu: number, lv: number, h: number, mat: CorridorPiece["m"], solid = true, y = 0) => out.push({ u, v, y, lu, lv, h, m: mat, solid });
   /** Arco: dos jambas que dejan `gap` libre y un dintel por encima de la cabeza. */
   const arch = (u: number, gap: number) => {
     const jw = (W - gap) / 2;
-    for (const s of [-1, 1]) { P(u, s * (W / 2 - jw / 2), 0.7, jw, 0, "beam"); P(u, s * (gap / 2 + 0.03), 0.4, 0.06, 2.4, "trim", false, 0.3); }
+    for (const s of [-1, 1]) { P(u, s * (W / 2 - jw / 2), 0.7, jw, 0, "beam"); P(u, s * gap / 2, 0.08, 0.05, 2.3, "trim", false, 0.35); }
     P(u, 0, 0.7, gap, 0.35, "beam", false, 2.95);
   };
-  if (kind === "umbral") arch(mc, Math.max(3.4, W - 1.6));
-  else if (kind === "esclusa") { const o = Math.min(3.2, L * 0.28), gap = Math.max(3, W * 0.55); arch(mc - o, gap); arch(mc + o, gap); }
+  // (en los codos el arco va descentrado y la esclusa abre más: se entra girando y hace falta sitio)
+  if (kind === "umbral") arch(mc + (bend ? flip * Math.min(1.2, L * 0.2) : 0), Math.max(3.4, W - 1.6));
+  else if (kind === "esclusa") { const o = Math.min(3.2, L * 0.28), gap = Math.max(3, W * (bend ? 0.66 : 0.55)); arch(mc - o, gap); arch(mc + o, gap); }
   else if (kind === "tarima") {
     const top = Math.min(7, L - 4.6);
     P(mc, 0, top, W, 0.8, "step");
@@ -99,7 +100,7 @@ export function planCorridors(map: RaidMap): LegPlan[][] {
       used.set(kind, (used.get(kind) ?? 0) + 1); near.push(kind);
       for (const i of [c.a, c.b]) byRoom.set(i, [...(byRoom.get(i) ?? []), kind]);
       const m = WIDE.has(kind) ? Math.min(kind === "zigzag" ? 10 : 14, L * (kind === "zigzag" ? 0.55 : 0.72)) : 0;
-      return { ...l, kind, mc: (a + b) / 2, m, W2: c.width + WIDEN, pieces: pieces(kind, a, b, c.width, m, r) };
+      return { ...l, kind, mc: (a + b) / 2, m, W2: c.width + WIDEN, pieces: pieces(kind, a, b, c.width, m, r, !!l.bend) };
     });
     return legs;
   });

@@ -1090,8 +1090,8 @@ export class Raid {
         }
         // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
         for (const p of leg.pieces) {
-          const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = p.h > 0 ? p.h : top - p.y;
-          if (!p.solid && p.y >= HC - 0.05 && !kit.openSky) continue; // (dintel por encima de un techo bajo)
+          const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);
+          if (!p.solid && p.y >= (kit.openSky ? 2.3 : HC - 0.05)) continue; // (dintel por encima de un techo bajo, o en el aire si no hay techo)
           const mat = p.m === "wall" ? wallFor(Math.max(p.lu, p.lv), h, wv + 1) : p.m === "cover" ? coverMat : p.m === "trim" ? trimMat : p.m === "beam" ? beamMat : alongZ ? floorFor(p.lv, p.lu, ci + li + 1) : floorFor(p.lu, p.lv, ci + li + 1);
           const me = B(p.lu, p.lv, h, p.u, v0 + p.v, p.y + h / 2, mat, p.solid);
           if (p.m === "trim") me.userData.noBlock = true;
