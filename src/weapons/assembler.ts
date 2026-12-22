@@ -15,6 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
+import { flatWall, fuse, wallOf } from "./detail";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 /** Despiece de las pistolas generadas por código. */
@@ -459,6 +460,7 @@ export class WeaponAssembler {
       this.gen.ensureDesign(spec);
       const built = buildLong(spec.tweaks.long, { legendary: spec.rarity.id === "legendaria" });
       const EXP: Partial<Record<PartRole, [number, number, number]>> = { receiver: [0, 0, 0], stock: [-1.2, 0, 0], barrel: [1.5, 0, 0], front: [1, 0.25, 0], pump: [1, -0.4, 0], magazine: [0, -1.2, 0], grip: [-0.2, -1, 0], muzzle: [2, 0.3, 0], trigger: [-0.3, -0.6, 0], charging: [0.2, 0.8, 0], device: [0.6, -1, 0] };
+      for (const p of built.parts) fuse(p.object); // (una malla por material y pieza)
       for (const p of built.parts) add(p.object, p.role, { id: `pl-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, EXP[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = spec.tweaks.long.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
@@ -475,6 +477,7 @@ export class WeaponAssembler {
       this.gen.ensureDesign(spec); // (partidas antiguas: diseño al formato actual)
       if (hadStock && !spec.tweaks.pstock) ensureGrip(spec); // (pierde la culata: el agarre de culata ya no vale)
       const tw = spec.tweaks!, rar = spec.rarity.id, built = buildPistol(tw.pistol!, { legendary: rar === "legendaria", rich: rar === "legendaria" || rar === "epica" });
+      for (const p of built.parts) fuse(p.object); // (una malla por material y pieza)
       for (const p of built.parts) add(p.object, p.role, { id: `pp-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, PP_EXPLODE[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = tw.pistol!.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
@@ -927,6 +930,9 @@ export class WeaponAssembler {
       } else {
       // Cañón sustituto «corto»: recorta el tramo delantero (cuerpo, guardamanos o cañón) y monta la boca en el corte
       if (muzAcc.barrel?.trim && muzzle) {
+        // (la bocacha de serie se va con el tramo cortado: se quedaba en el aire delante del corte. Antes no se notaba
+        // porque el cañón de las armas por código tampoco se cortaba: sus piezas iban giradas y el corte no las encontraba)
+        for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === "muzzle") { group.remove(parts[i].object); parts.splice(i, 1); }
         const cut = muzzle.x - muzAcc.barrel.trim;
         for (const p of parts) {
           if (p.role !== "barrel" && p.role !== "body" && p.role !== "front") continue;
@@ -990,36 +996,50 @@ export class WeaponAssembler {
         const L = Math.min(0.05, (b.max.x - b.min.x) * 0.22);
         const y = c.y + (b.max.y - c.y) * 0.35;
         const stamps: Stamp[] = [];
-        for (const z of [b.max.z + 0.0006, b.min.z - 0.0006]) {
-          stamps.push({ w: L, h: 0.0022, d: 0.001, x: c.x - L * 0.2, y, z });
+        // (22/12: sobre la pared real de la pieza, en la franja lisa más cercana; iban a la caja envolvente, que incluye
+        // guardamontes y resaltes, y flotaban hasta 3 cm. Si en un costado no hay sitio liso, ahí no se marca)
+        const wall = wallOf(rp.object), rows = (y1: number) => Array.from({ length: Math.ceil((b.max.y - b.min.y) / 0.002) }, (_, i) => b.min.y + 0.001 + i * 0.002).sort((p, q) => Math.abs(p - y1) - Math.abs(q - y1));
+        for (const s of [1, -1] as const) {
+          let z: number | null = null, yy = y;
+          for (const q of [y, ...rows(y)]) { const h1 = flatWall(wall, c.x - L * 0.72, c.x + L * 0.45, q, s); if (h1 !== null) { z = h1 + s * 0.0002; yy = q; break; } }
+          if (z === null) continue;
+          stamps.push({ w: L, h: 0.0022, d: 0.001, x: c.x - L * 0.2, y: yy, z });
           if (fqp.details) {
-            stamps.push({ w: 0.004, h: 0.0022, d: 0.001, x: c.x + L * 0.4, y: y - 0.004, z });
+            const put = (st: Stamp) => { const q = wall(st.x, st.y, s); if (q !== null && Math.abs(q - z!) < 0.0012) stamps.push({ ...st, z: q + s * 0.0002 }); };
+            put({ w: 0.004, h: 0.0022, d: 0.001, x: c.x + L * 0.4, y: yy - 0.004, z });
             const ticks = rarityTicks(spec.rarity.id);
-            for (let i = 0; i < ticks; i++) stamps.push({ w: 0.0014, h: 0.0026, d: 0.001, x: c.x - L * 0.2 + L * (0.08 + i * 0.14), y: y - 0.007, z });
+            for (let i = 0; i < ticks; i++) put({ w: 0.0014, h: 0.0026, d: 0.001, x: c.x - L * 0.2 + L * (0.08 + i * 0.14), y: yy - 0.007, z });
           }
         }
-        add(markMesh(stamps, "simmark"), "charging", proc("sim-mark"), [0, 0, 0]);
+        if (stamps.length) add(markMesh(stamps, "simmark"), "charging", proc("sim-mark"), [0, 0, 0]);
         // Legendarias: veta de energía segmentada y más fina (antes era una barra continua demasiado gruesa),
         // un único detalle de latón en gatillo/palanca y ninguna luz real ni boquilla de color.
         if (spec.rarity.id === "legendaria") {
           const col = new THREE.Color(spec.rarity.color).multiplyScalar(0.72);
           const veinStamps: Stamp[] = [];
           const Lr = (b.max.x - b.min.x) * 0.56, y0 = c.y - (c.y - b.min.y) * 0.15;
-          for (const z of [b.max.z + 0.0008, b.min.z - 0.0008]) {
-            const seg = Lr / fqp.veinSegments;
-            for (let i = 0; i < fqp.veinSegments; i++) veinStamps.push({ w: seg * 0.78, h: 0.0009, d: 0.0008, x: c.x - Lr / 2 + (i + 0.5) * seg, y: y0, z });
-            if (fqp.details) for (const k of [-0.26, 0.28]) veinStamps.push({ w: 0.008, h: 0.0009, d: 0.0008, x: c.x + Lr * k, y: y0 + 0.0034, z, rz: 0.6 });
+          for (const s of [1, -1] as const) {
+            // La fila con más tramos lisos cerca de la altura de siempre (antes, en el aire junto al gatillo o en la ventana)
+            const seg = Lr / fqp.veinSegments, x0 = c.x - Lr / 2; let best: Stamp[] = [];
+            for (const q of rows(y0)) {
+              const row: Stamp[] = [];
+              for (let i = 0; i < fqp.veinSegments; i++) { const xm = x0 + (i + 0.5) * seg, z = flatWall(wall, xm - seg * 0.39, xm + seg * 0.39, q, s); if (z !== null) row.push({ w: seg * 0.78, h: 0.0009, d: 0.0008, x: xm, y: q, z: z + s * 0.0002 }); }
+              if (row.length > best.length) best = row; if (best.length === fqp.veinSegments) break;
+            }
+            veinStamps.push(...best);
+            if (fqp.details && best.length) for (const k of [-0.26, 0.28]) { const x = c.x + Lr * k, q = best[0].y + 0.0034, z = flatWall(wall, x - 0.003, x + 0.003, q, s); if (z !== null) veinStamps.push({ w: 0.008, h: 0.0009, d: 0.0008, x, y: q, z: z + s * 0.0002, rz: 0.6 }); }
           }
           const bp = spec.type === "pistol" || spec.type === "revolver" ? undefined : parts.find((p) => p.role === "barrel");
           if (bp) {
-            const bb = new THREE.Box3().setFromObject(bp.object), bc = bb.getCenter(new THREE.Vector3());
+            const bb = new THREE.Box3().setFromObject(bp.object), bc = bb.getCenter(new THREE.Vector3()), lomo = wallOf(bp.object, "y");
             const seg = (bb.max.x - bb.min.x) * 0.62 / fqp.veinSegments;
-            for (let i = 0; i < fqp.veinSegments; i++) veinStamps.push({ w: seg * 0.8, h: 0.0008, d: 0.0008, x: bb.min.x + (i + 0.5) * seg, y: bb.max.y + 0.0005, z: bc.z });
+            for (let i = 0; i < fqp.veinSegments; i++) { const x = bb.min.x + (i + 0.5) * seg, q = flatWall(lomo, x - seg * 0.4, x + seg * 0.4, bc.z, 1, 0.0015); if (q !== null) veinStamps.push({ w: seg * 0.8, h: 0.0008, d: 0.0008, x, y: q + 0.0002, z: bc.z }); }
           }
-          const vm = markMesh(veinStamps, "legendvein");
-          const vein = vm.material as THREE.MeshStandardMaterial;
-          vein.color.copy(col); vein.emissive.copy(col); vein.emissiveIntensity = 0.95; vein.roughness = 0.4;
-          add(vm, "charging", proc("legend-vein"), [0, 0, 0]);
+          if (veinStamps.length) {
+            const vm = markMesh(veinStamps, "legendvein"), vein = vm.material as THREE.MeshStandardMaterial;
+            vein.color.copy(col); vein.emissive.copy(col); vein.emissiveIntensity = 0.95; vein.roughness = 0.4;
+            add(vm, "charging", proc("legend-vein"), [0, 0, 0]);
+          }
         }
       }
     }
