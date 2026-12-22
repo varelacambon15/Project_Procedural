@@ -3984,7 +3984,8 @@ const GRIP_AXIS: Record<GeoAnchor["kind"], THREE.Vector3> = {
 };
 /** Piezas que pueden rodear cada anclaje (se miden todas juntas: la sección es la del conjunto). */
 /** Mano de apoyo en armas largas (91): giro hacia el costado izquierdo y diagonal hacia la boca. */
-const SUPPORT_ROLL = 0.8, SUPPORT_YAW = 0.88, SUPPORT_PITCH = 0.45;
+/** (22/12) Menos diagonal que antes (0,8/0,88/0,45): los dedos cruzan por debajo y suben por el costado derecho, no «señalan» a la boca. */
+const SUPPORT_ROLL = 0.52, SUPPORT_YAW = 0.45, SUPPORT_PITCH = 0.3;
 const GRIP_ROLES: Record<GeoAnchor["kind"], PartRole[]> = {
   grip: ["grip", "frame", "body", "receiver"],
   support: ["front", "pump", "body", "receiver", "frame"],

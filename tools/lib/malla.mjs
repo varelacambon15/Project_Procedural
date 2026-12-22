@@ -84,9 +84,10 @@ export function aplanar(m, { grados = 7, desvio = 0.0011, area = 0.00012, escuad
 /**
  * Reduce triángulos por contracción de cantos con cuádricas de error (Garland y Heckbert): lo plano se queda en pocos triángulos
  * y el detalle se conserva. Los bordes abiertos y las fronteras entre etiquetas `R` pesan más, y ningún triángulo se da la vuelta.
+ * `largo(x, y, z)` encarece los cantos largos donde haga falta malla densa (las articulaciones de una malla con esqueleto).
  * Para al llegar a `meta` triángulos o cuando el siguiente recorte desviaría la superficie más de `error` metros.
  */
-export function reducir(m, meta, { error = Infinity, borde = 40, peso = null } = {}) {
+export function reducir(m, meta, { error = Infinity, borde = 40, peso = null, largo = null } = {}) {
   const { P, T, R } = m, n = T.length / 3, V = P.length / 3, Q = new Float64Array(V * 10), viva = new Uint8Array(n).fill(1), o = [0, 0, 0], LT = Array.from({ length: V }, () => []); let quedan = n;
   const suma = (v, a, b, c, d, w) => { const q = v * 10; Q[q] += a * a * w; Q[q + 1] += a * b * w; Q[q + 2] += a * c * w; Q[q + 3] += a * d * w; Q[q + 4] += b * b * w; Q[q + 5] += b * c * w; Q[q + 6] += b * d * w; Q[q + 7] += c * c * w; Q[q + 8] += c * d * w; Q[q + 9] += d * d * w; };
   const nb = vecinos(T);
@@ -98,7 +99,7 @@ export function reducir(m, meta, { error = Infinity, borde = 40, peso = null } =
   const sol = [0, 0, 0], optimo = (a, b) => { const p = a * 10, q = b * 10, s = (k) => Q[p + k] + Q[q + k], A = s(0), B = s(1), C = s(2), D = s(4), F = s(5), G = s(7), x = -s(3), y = -s(6), z = -s(8), det = A * (D * G - F * F) - B * (B * G - F * C) + C * (B * F - D * C), tr = A + D + G, mx = (P[a * 3] + P[b * 3]) / 2, my = (P[a * 3 + 1] + P[b * 3 + 1]) / 2, mz = (P[a * 3 + 2] + P[b * 3 + 2]) / 2, L = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]); let e = Infinity;
     if (det > 1e-7 * tr * tr * tr) { const X = (x * (D * G - F * F) - B * (y * G - F * z) + C * (y * F - D * z)) / det, Y = (A * (y * G - F * z) - x * (B * G - F * C) + C * (B * z - y * C)) / det, Z = (A * (D * z - y * F) - B * (B * z - y * C) + x * (B * F - D * C)) / det; if (Math.hypot(X - mx, Y - my, Z - mz) < 1.2 * L) { sol[0] = X; sol[1] = Y; sol[2] = Z; e = E(a, b, X, Y, Z); } }
     if (e === Infinity) for (const f of [0.5, 0, 1]) { const X = P[a * 3] + (P[b * 3] - P[a * 3]) * f, Y = P[a * 3 + 1] + (P[b * 3 + 1] - P[a * 3 + 1]) * f, Z = P[a * 3 + 2] + (P[b * 3 + 2] - P[a * 3 + 2]) * f, h = E(a, b, X, Y, Z); if (h < e) { e = h; sol[0] = X; sol[1] = Y; sol[2] = Z; } }
-    return e + 1e-12 * L * L * tr; };
+    return e + 1e-12 * L * L * tr + (largo ? largo(mx, my, mz) * L * L * L * L : 0); };
   // montículo binario con entradas caducadas por versión de vértice
   const ver = new Int32Array(V); let hc = new Float64Array(1 << 16), ha = new Int32Array(1 << 16), hb = new Int32Array(1 << 16), hv = new Int32Array(1 << 16), hn = 0;
   const mete = (a, b) => { const c = optimo(a, b); if (hn === hc.length) { const g = (X, K) => { const Y = new K(X.length * 2); Y.set(X); return Y; }; hc = g(hc, Float64Array); ha = g(ha, Int32Array); hb = g(hb, Int32Array); hv = g(hv, Int32Array); } let i = hn++; const s = ver[a] + ver[b]; while (i) { const p = (i - 1) >> 1; if (hc[p] <= c) break; hc[i] = hc[p]; ha[i] = ha[p]; hb[i] = hb[p]; hv[i] = hv[p]; i = p; } hc[i] = c; ha[i] = a; hb[i] = b; hv[i] = s; };

@@ -1025,6 +1025,25 @@ const ARM_V2_NEED = ["root", "upper", "fore", "fore_twist", "hand",
   ...["index", "middle", "ring", "pinky"].flatMap((d) => [1, 2, 3].map((k) => `${d}_${k}`)),
   ...[1, 2, 3].map((k) => `thumb_${k}`)];
 
+/** Lo que vale 1 en `brazo_v2_color.webp` (tools/lib/hornear-brazos.mjs, GANANCIA): el color cerrado del material se multiplica por esto. */
+const ARM_TEX_GAIN = 2.2;
+let armTex: Promise<{ map: THREE.Texture; normalMap: THREE.Texture } | null> | null = null;
+/** Viste el guante y la manga con sus texturas (costuras, cuero, correa, pliegues). Sin ellas queda el color liso. */
+export function dressArm(m: THREE.Mesh) {
+  if (typeof document === "undefined") return; // (pruebas sin navegador)
+  armTex ??= (async () => {
+    try {
+      const L = new THREE.TextureLoader(), [map, normalMap] = await Promise.all(["color", "normal"].map((k) => L.loadAsync(`./equipo3d/brazo_v2_${k}.webp`)));
+      map.colorSpace = THREE.SRGBColorSpace; for (const t of [map, normalMap]) { t.flipY = false; t.anisotropy = 4; }
+      return { map, normalMap };
+    } catch { return null; }
+  })();
+  for (const x of ([] as THREE.Material[]).concat(m.material) as THREE.MeshStandardMaterial[]) if (x.name === "guante" || x.name === "manga") void armTex.then((t) => {
+    if (!t || x.map) return;
+    x.map = t.map; x.normalMap = t.normalMap; x.color.multiplyScalar(ARM_TEX_GAIN); x.needsUpdate = true;
+  });
+}
+
 let v2tpl: Promise<{ right: THREE.Group | null; left: THREE.Group | null }> | null = null;
 function loadV2Templates() {
   v2tpl ??= (async () => {
@@ -1034,6 +1053,7 @@ function loadV2Templates() {
         const scene = g.scene as THREE.Group;
         scene.updateMatrixWorld(true);
         for (const n of ARM_V2_NEED) if (!scene.getObjectByName(n)) return null;
+        scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) dressArm(o as THREE.Mesh); });
         return scene;
       } catch { return null; }
     };
@@ -1063,7 +1083,8 @@ const FLEX_DEDO: [number, number][] = [[-0.25, 1.5], [-0.05, 1.6], [-0.05, 1.15]
 //  agarre usan la escala maxima de eje, que sigue en 1: la malla queda mas fina que su volumen de referencia,
 //  nunca mas gorda, asi que no puede meterse dentro del arma ni alterar el contacto medido. Juicio visual:
 //  tools/capture/vmdedos.mjs (valles de luminancia en la fila de nudillos).
-const FINGER_FLAT = 0.78;
+// (22/12) La malla nueva (tools/brazos-fp.mjs) ya trae los dedos separados (1,5 mm de aire): solo queda un pelo de holgura.
+const FINGER_FLAT = 0.94;
 const lim = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v));
 /** Tope de abduccion del MCP (plano de la palma) y separacion del indice libre: continua en 0,4 rad (sin salto) y sobregiro acotado sobre el angulo natural del agarre (18-12). */
 export const ABD_MAX = 1.2;
