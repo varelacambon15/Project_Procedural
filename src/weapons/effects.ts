@@ -73,6 +73,15 @@ export function tradeoffCount(defs: EffectDef[]) {
 /** Coste de poder total de los efectos de un arma (en %). */
 export const effectsCost = (effects: Pick<Effect, "id">[]) => effects.reduce((a, e) => a + (effectDef(e.id)?.cost ?? 0), 0);
 
+/**
+ * Familia Tediore: al recargar se lanza el arma y otra se construye en la mano (recarga «digistruct», E14).
+ * `ThrowAux` lleva los números de los modos que disparan o persiguen.
+ */
+export type ThrowMode = "seek" | "cluster" | "legs" | "boomerang" | "orbit";
+export interface ThrowAux { shot?: number; every?: number; seconds?: number; range: number; targets?: number; speed?: number }
+const TEDIORE = new Set(["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]);
+export const isTediore = (sig: string | null | undefined) => !!sig && TEDIORE.has(sig);
+
 /** Acciones que pide un efecto; las ejecuta el juego (que sabe de posiciones, rayos y enemigos). */
 export type FxAction<T, V> =
   | { type: "explode"; at: V; dmg: number; element: El | null; except?: T; color?: number }
@@ -94,7 +103,9 @@ export type FxAction<T, V> =
   // Tanda 1 de efectos (03/12): curarse, empujar, arma lanzada que explota y balas por encima del cargador
   | { type: "heal"; n: number }
   | { type: "push"; target: T; at: V; k: number }
-  | { type: "throwGun"; dmg: number; mode?: "seek" | "cluster" }
+  | { type: "throwGun"; dmg: number; mode?: ThrowMode; aux?: ThrowAux }
+  // Cañón fantasma (E40): réplica de la bala que atraviesa enemigos y paredes
+  | { type: "ghost"; dmg: number; range: number }
   // Tanda 2 (04/12): botín extra y enemigos a la vista a través de las paredes
   | { type: "loot"; target: T }
   | { type: "reveal"; at: V; radius: number; seconds: number }
@@ -175,6 +186,7 @@ export class EffectRunner<T, V> {
   // Tanda 7 (E40): doble recarga, ventana de oportunidad, lluvia ácida, modo de ruptura y modo por apuntado
   private reloadOther = false; private slideBonusT = 0; private acid = new Map<T, { n: number; until: number }>();
   private breakHits = 0; private breakT = 0; private singleShot = false;
+  private pelletN = 1; // (Cañón fantasma: la réplica lleva el daño de todos los perdigones del arma)
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -320,7 +332,7 @@ export class EffectRunner<T, V> {
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */
   shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean; airborne?: boolean; ammoLeft?: number }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
-    this.ammoLeft = c.ammoLeft ?? 99; if (c.airborne && this.has("jumpulse")) this.airShot = true;
+    this.pelletN = c.pellets; this.ammoLeft = c.ammoLeft ?? 99; if (c.airborne && this.has("jumpulse")) this.airShot = true;
     const jumpBonus = this.jumpT > 0 ? Math.max(0, 1 - P("jumpulse", "bonus", 10) / 100) : 1;
     const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, recoilV: 1, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
     // Módulos internos de la ranura Módulo (selectores y piezas de control).
@@ -528,6 +540,8 @@ export class EffectRunner<T, V> {
       out.push(...this.act(r, c.firstHit, c.firstTarget ?? null, c.baseDmg));
     }
     if (this.sig === "requiem" && c.shotCount % 6 === 0 && c.firstHit) out.push({ type: "shards", at: c.firstHit, n: 6, dmg: c.baseDmg * 0.4 });
+    if (!c.echo && this.sig === "ghostcannon" && c.shotCount % P("ghostcannon", "every", 7) === 0)
+      out.push({ type: "ghost", dmg: c.baseDmg * this.pelletN * P("ghostcannon", "mult", 2.5), range: P("ghostcannon", "range", 120) });
     if (!c.echo && this.has("doubletap")) out.push({ type: "echo", delay: P("doubletap", "delay", 0.07) });
     if (!c.echo && this.has("eco") && c.shotCount % 5 === 0) out.push({ type: "echo", delay: 0.5 });
     if (!c.echo && this.sig === "echochamber" && c.shotCount % 4 === 0) out.push({ type: "echo", delay: 0.25 }, { type: "echo", delay: 0.5 });
@@ -550,7 +564,7 @@ export class EffectRunner<T, V> {
     let m = moduleReloadMult(this.spec.tweaks?.light?.id);
     if (this.has("tactical") && ammoFrac > 0) m *= 1 - P("tactical", "faster", 25) / 100;
     if (this.has("emptyreload") && ammoFrac <= 0) m *= 1 - P("emptyreload", "faster", 20) / 100;
-    if (this.sig === "throwaway" || this.sig === "bloodhound" || this.sig === "scatterbrain" || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
+    if (isTediore(this.sig) || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia
@@ -568,6 +582,10 @@ export class EffectRunner<T, V> {
     if (this.sig === "throwaway") return [{ type: "throwGun", dmg }];
     if (this.sig === "bloodhound") return [{ type: "throwGun", dmg, mode: "seek" }];      // (rueda hasta el enemigo más cercano)
     if (this.sig === "scatterbrain") return [{ type: "throwGun", dmg: dmg * 0.4, mode: "cluster" }]; // (4 cargas de racimo)
+    if (this.sig === "legs" || this.sig === "boomerang" || this.sig === "orbit") {
+      const v = (k: string) => effectDef(this.sig!)?.params?.[k], shot = v("shot");
+      return [{ type: "throwGun", dmg: dmg * v("blast")! / 100, mode: this.sig, aux: { shot: shot == null ? undefined : baseDmg * shot / 100, every: v("every"), seconds: v("seconds"), range: v("range")!, targets: v("targets"), speed: v("speed") } }];
+    }
     if (this.sig === "partingshot") return [{ type: "floatGun", shot: baseDmg * P("partingshot", "shot", 60) / 100, blast: baseDmg * P("partingshot", "blast", 3), seconds: P("partingshot", "seconds", 5), every: P("partingshot", "every", 0.2), range: P("partingshot", "range", 30) }];
     return [];
   }

@@ -99,6 +99,10 @@
     { "id": "opportunity", "tier": "B", "family": "sprint", "tags": ["multiply"], "cost": 14, "events": ["onSprint", "onShot"], "params": { "bonus": 25, "seconds": 3 }, "overlap": "kickstart", "icon": "⇝" },
     { "id": "acidrain", "tier": "B", "family": "dot", "tags": [], "cost": 15, "events": ["onHit"], "params": { "percent": 5, "flat": 4, "stacks": 3, "seconds": 4 }, "icon": "☔" },
     { "id": "breakmode", "tier": "B", "family": "mode", "tags": [], "cost": 14, "events": ["onHit", "onShot"], "params": { "hits": 10, "seconds": 6, "recoil": 35 }, "only": ["pistol", "revolver", "sniper"], "icon": "⏩" },
-    { "id": "aimmode", "tier": "B", "family": "mode", "tags": ["multiply"], "cost": 14, "events": ["onADS", "onShot"], "params": { "burst": 3, "bonus": 45 }, "only": ["pistol", "smg", "rifle", "bullpup"], "icon": "⁝" }
+    { "id": "aimmode", "tier": "B", "family": "mode", "tags": ["multiply"], "cost": 14, "events": ["onADS", "onShot"], "params": { "burst": 3, "bonus": 45 }, "only": ["pistol", "smg", "rifle", "bullpup"], "icon": "⁝" },
+    { "id": "ghostcannon", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onShot"], "params": { "every": 7, "mult": 2.5, "range": 120 }, "name": "Ghost Cannon", "icon": "★" },
+    { "id": "legs", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onReload"], "params": { "blast": 50, "shot": 45, "every": 0.25, "seconds": 5, "range": 25, "speed": 3.5 }, "overlap": "partingshot", "name": "Runaway", "icon": "★" },
+    { "id": "boomerang", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "params": { "blast": 60, "shot": 35, "every": 0.2, "targets": 3, "range": 10 }, "overlap": "throwaway", "name": "Boomerang", "icon": "★" },
+    { "id": "orbit", "tier": "L", "family": "sig", "tags": [], "cost": 25, "events": ["onReload"], "params": { "blast": 100, "seconds": 6, "range": 30, "speed": 8 }, "overlap": "bloodhound", "name": "Orbit", "icon": "★" }
   ]
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EffectRunner, effectDef } from "../src/weapons/effects";
+import { EffectRunner, effectDef, isTediore } from "../src/weapons/effects";
+import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "../src/game/tediore";
 import { hasKey } from "../src/i18n";
 import type { FireMode, WeaponSpec } from "../src/weapons/types";
 
@@ -90,4 +91,44 @@ describe("E40 · tanda 7", () => {
     expect(mk("thermal").fireMode("auto")).toBe("auto"); expect(mk("thermal").burstSize()).toBeNull();
   });
   it("textos en español y en inglés", () => texts("doublereload", "opportunity", "acidrain", "breakmode", "aimmode"));
+});
+
+describe("E40 · tanda 8 (legendarias)", () => {
+  it("cañón fantasma: réplica de ×2,5 cada 7 disparos; en escopetas cuenta todos los perdigones", () => {
+    const r = mk("ghostcannon"), after = (n: number, echo = false) => r.afterShot({ shotCount: n, firstHit: null, echo, baseDmg: 40, hitAny: false });
+    shot(r); for (let n = 1; n < 7; n++) expect(after(n)).toEqual([]);
+    expect(after(7)).toEqual([{ type: "ghost", dmg: 100, range: 120 }]); expect(after(7, true)).toEqual([]);
+    shot(r, { pellets: 8 }); expect(after(14)).toEqual([{ type: "ghost", dmg: 800, range: 120 }]);
+  });
+  it("familia Tediore: explosión proporcional a las balas que quedaban y recarga un 40 % más rápida", () => {
+    const base = 40 * (2 + 0.5 * 10); // (la de Usar y tirar)
+    expect(mk("throwaway").reloadStart(10, 40)).toEqual([{ type: "throwGun", dmg: base }]);
+    expect(mk("legs").reloadStart(10, 40)).toEqual([{ type: "throwGun", mode: "legs", dmg: base * 0.5, aux: { shot: 18, every: 0.25, seconds: 5, range: 25, speed: 3.5 } }]);
+    expect(mk("boomerang").reloadStart(10, 40)).toEqual([{ type: "throwGun", mode: "boomerang", dmg: base * 0.6, aux: { shot: 14, every: 0.2, range: 10, targets: 3 } }]);
+    expect(mk("orbit").reloadStart(10, 40)).toEqual([{ type: "throwGun", mode: "orbit", dmg: base, aux: { seconds: 6, range: 30, speed: 8 } }]);
+    for (const id of ["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]) { expect(isTediore(id)).toBe(true); expect(mk(id).reloadMult(0)).toBeCloseTo(0.6); }
+    expect(isTediore("partingshot")).toBe(false); expect(isTediore(null)).toBe(false);
+  });
+  it("bumerán: sale de la mano, llega a 9 m, abre 3 m a cada lado y explota de vuelta a unos 3 m", () => {
+    expect(boomerangAt(0)).toEqual({ fwd: 0, side: 0 });
+    expect(boomerangAt(0.5).fwd).toBeCloseTo(9); expect(boomerangAt(0.25).side).toBeCloseTo(3); expect(boomerangAt(0.75).side).toBeCloseTo(-3);
+    expect(boomerangAt(BOOMERANG.boomAt).fwd).toBeGreaterThan(2.5); expect(boomerangAt(BOOMERANG.boomAt).fwd).toBeLessThan(3.5);
+  });
+  it("patas: recto si hay sitio, al lado despejado si hay pared y media vuelta en un callejón", () => {
+    const free = (f: number, l: number, r: number) => (y: number) => (Math.abs(y) < 0.1 ? f : y > 0 ? l : r);
+    expect(legsHeading(0, free(3, 3, 3))).toBe(0);
+    expect(legsHeading(0, free(0.3, 1, 3))).toBeCloseTo(-Math.PI / 2); expect(legsHeading(0, free(0.3, 3, 1))).toBeCloseTo(Math.PI / 2);
+    expect(legsHeading(0, free(0.3, 0.3, 0.3))).toBeCloseTo(Math.PI);
+  });
+  it("órbita: alcanza al objetivo sin pasar de su velocidad y se frena si no hay ninguno", () => {
+    let v = { x: 0, y: 0, z: 6 }; const p = { x: 0, y: 0, z: 0 }, target = { x: 10, y: 1, z: 0 }; let min = 99;
+    for (let i = 0; i < 180; i++) { v = orbitVelocity(v, p, target, 8, 1 / 60); expect(Math.hypot(v.x, v.y, v.z)).toBeLessThanOrEqual(8.001); p.x += v.x / 60; p.y += v.y / 60; p.z += v.z / 60; min = Math.min(min, Math.hypot(target.x - p.x, target.y - p.y, target.z - p.z)); }
+    expect(min).toBeLessThan(0.9);
+    for (let i = 0; i < 90; i++) v = orbitVelocity(v, p, null, 8, 1 / 60);
+    expect(Math.hypot(v.x, v.y, v.z)).toBeLessThan(0.01);
+  });
+  it("son firmas legendarias con nombre propio y textos en español y en inglés", () => {
+    const ids = ["ghostcannon", "legs", "boomerang", "orbit"]; texts(...ids);
+    for (const id of ids) { expect(effectDef(id)!.tier).toBe("L"); expect(effectDef(id)!.name).toBeTruthy(); }
+  });
 });

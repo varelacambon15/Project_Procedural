@@ -183,6 +183,11 @@ const en: Dict = {
   "fx.acidrain": "Acid Rain", "fx.acidrain.d": "Hits poison the target for 4 s, stacking up to 3 times.",
   "fx.breakmode": "Breakout Mode", "fx.breakmode.d": "Every 10 hits: full auto and −35% recoil for 6 s.",
   "fx.aimmode": "Aim Mode", "fx.aimmode.d": "Fires 3-round bursts from the hip. While aiming, fires single shots at +45% damage.",
+  // Tanda 8 de efectos (E40): legendarias
+  "fx.ghostcannon": "Ghost Cannon", "fx.ghostcannon.d": "Every 7th shot fires a ghost round for ×2.5 damage that passes through enemies and walls.",
+  "fx.legs": "Runaway", "fx.legs.d": "Reloading throws the weapon: it lands on legs, runs and shoots the nearest enemy for 5 s, then explodes. A new one appears 40% faster.",
+  "fx.boomerang": "Boomerang", "fx.boomerang.d": "Reloading throws the weapon in an arc: it shoots up to 3 nearby enemies at a time and explodes on its way back. A new one appears 40% faster.",
+  "fx.orbit": "Orbit", "fx.orbit.d": "Reloading turns the thrown weapon into an energy sphere that chases the nearest visible enemy and explodes. A new one appears 40% faster.",
 };
 
 const es: Dict = {
@@ -361,6 +366,11 @@ const es: Dict = {
   "fx.acidrain": "Lluvia ácida", "fx.acidrain.d": "Los impactos envenenan al objetivo durante 4 s; se acumula hasta 3 veces.",
   "fx.breakmode": "Modo de ruptura", "fx.breakmode.d": "Cada 10 impactos: disparo automático y −35 % de retroceso durante 6 s.",
   "fx.aimmode": "Modo por apuntado", "fx.aimmode.d": "Sin apuntar dispara ráfagas de 3. Al apuntar, tiros sueltos con +45 % de daño.",
+  // Tanda 8 de efectos (E40): legendarias
+  "fx.ghostcannon": "Cañón fantasma", "fx.ghostcannon.d": "Cada 7.º disparo lanza una bala fantasma de ×2,5 de daño que atraviesa enemigos y paredes.",
+  "fx.legs": "Patas", "fx.legs.d": "Al recargar lanzas el arma: cae sobre sus patas, corre y dispara al enemigo más cercano durante 5 s, y después explota. Aparece una nueva un 40 % más rápido.",
+  "fx.boomerang": "Bumerán", "fx.boomerang.d": "Al recargar lanzas el arma en arco: dispara a la vez a un máximo de 3 enemigos cercanos y explota al volver. Aparece una nueva un 40 % más rápido.",
+  "fx.orbit": "Órbita", "fx.orbit.d": "Al recargar, el arma lanzada se convierte en una esfera de energía que persigue al enemigo visible más cercano y explota. Aparece una nueva un 40 % más rápido.",
 };
 
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";
