@@ -74,6 +74,8 @@ function pbrStaticPlugin(): Plugin {
 // Los modelos convertidos (assets/) se sirven tal cual en la raíz: /weapons/manifest.json, /weapons/<pack>/<arma>.glb
 export default defineConfig({
   plugins: [sessionWritePlugin(), pbrStaticPlugin()],
+  // (tools/materials tiene sus propias dependencias: fuera de la suite del juego y de la CI)
+  test: { exclude: ["**/node_modules/**", "**/dist/**", "tools/materials/**"] },
   base: "./",
   publicDir: "assets",
   build: { outDir: "dist", assetsInlineLimit: 0, chunkSizeWarningLimit: 1200, rollupOptions: { input: { main: "index.html", bench: "bench.html" } } },

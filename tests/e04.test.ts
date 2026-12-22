@@ -37,6 +37,7 @@ function foe(x: number, z: number, y = 0) {
   const d = {
     alive: true,
     center: new THREE.Vector3(x, y + 1.1, z),
+    aimCenter: new THREE.Vector3(x, y + 1.1, z),
     group: { position: new THREE.Vector3(x, y, z) },
     kind: { scale: 1 },
     slow: vi.fn(), push: vi.fn(),

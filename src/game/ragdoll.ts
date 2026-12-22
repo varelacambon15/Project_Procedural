@@ -357,11 +357,12 @@ export class Ragdoll {
   /** Rama más alta de un segmento sin contar el torso (brazo→antebrazo, pierna→espinilla): al arrancar se lleva sus hijos. */
   limbRoot(id: SegId): SegId {
     let cur = id;
-    for (;;) {
+    for (let i = 0; i < SKELETON.length; i++) { // (acotado: el esqueleto es un árbol)
       const p = SKELETON.find((j) => j.child === cur)?.parent;
       if (!p || p === "torso" || !this.segs.has(p)) return cur;
       cur = p;
     }
+    return cur;
   }
   /** Segmento y todos sus descendientes vivos (p. ej. brazo → antebrazo), para arrancar la extremidad entera. */
   treeOf(id: SegId): SegId[] {
