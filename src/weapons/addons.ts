@@ -3,13 +3,14 @@
 // Roles neutros: ni las manos ni las animaciones los confunden con la empuñadura, el guardamanos o la palanca.
 import * as THREE from "three";
 import type { Addon, PartRole } from "./types";
+import { curveP, prism, softBox, turned } from "./detail";
+import { fillet, type P2 } from "./loft";
 
-const mat = (name: string) => new THREE.MeshStandardMaterial({ name });
 function box(w: number, h: number, d: number, x: number, y: number, z = 0, name = "add") {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(name)); m.position.set(x, y, z); return m;
+  return softBox(w, h, d, x, y, z, name);
 }
-function tube(r: number, len: number, x: number, y: number, name = "add", seg = 12) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), mat(name)); m.rotation.z = -Math.PI / 2; m.position.set(x, y, 0); return m;
+function tube(r: number, len: number, x: number, y: number, name = "add", seg = 24) {
+  const c = Math.min(r * 0.2, len * 0.3, 0.0016), h = len / 2; return turned([[-h, 0], [-h, r - c], [c - h, r], [h - c, r], [h, r - c], [h, 0]], [x, y, 0], name, seg);
 }
 
 export const ADDON_ROLE: Record<Addon["kind"], PartRole> = {
@@ -46,8 +47,8 @@ export function buildAddon(a: Addon, thick: number): THREE.Group {
     case "jacket": {
       // Camisa de refrigeración: cilindro con aletas
       const r = Math.min(a.h / 2, t * 0.75);
-      g.add(tube(r * 0.9, L, cx, cy, "add", 14));
-      for (let x = a.x0 + 0.01; x < a.x1 - 0.006; x += 0.016) g.add(tube(r, 0.005, x, cy, "fin", 14));
+      g.add(tube(r * 0.9, L, cx, cy, "add", 24));
+      for (let x = a.x0 + 0.01; x < a.x1 - 0.006; x += 0.016) g.add(tube(r, 0.005, x, cy, "fin", 24));
       break;
     }
     case "bipod": {
@@ -80,9 +81,7 @@ export function buildAddon(a: Addon, thick: number): THREE.Group {
       sh.quadraticCurveTo(a.x0 + L * 0.55, a.y + a.h * 0.85, a.x0 + L * 0.08, a.y + a.h * 0.9);
       sh.quadraticCurveTo(a.x0, a.y + a.h * 0.9, a.x0, a.y + a.h * 0.6); sh.lineTo(a.x0, a.y); sh.closePath();
       const depth = t * 0.72;
-      const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 2, curveSegments: 6 });
-      geo.translate(0, 0, -depth / 2);
-      g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: "add" })));
+      g.add(prism(fillet(curveP(sh, 8) as P2[], 0.004, 2), -depth / 2, depth / 2, "add", Math.min(0.0055, a.h * 0.4, depth * 0.3)));
       break;
     }
   }

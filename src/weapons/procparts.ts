@@ -3,6 +3,8 @@
 // montan en la junta del cajón (armas despiezadas) o en un corte del cuerpo (armas enteras).
 // Coordenadas del arma: metros, +X hacia la boca, +Y arriba. `at` es el centro de la junta.
 import * as THREE from "three";
+import { barrelOf, curveP, prism, safeBevel, screws2, softBox, turned } from "./detail";
+import { arcPath, crease, fillet, sweep, type P2 } from "./loft";
 import type { Profile } from "./variation";
 
 /** Culatas: tubo, esqueleto, maciza; y (prompt 05-A) plegable de alambre, de madera, de polímero tipo brace y de carabina. */
@@ -41,21 +43,24 @@ export function frontProfile(f: ProcFront): Profile {
   return profileFrom(ax, Math.max(x1, ax + f.len), (x) => (x <= ax + f.len ? [ay - f.h * 0.48, ay + f.h * 0.48] : f.barrel > 0 ? [ay - f.d / 2, ay + f.d / 2] : null));
 }
 
-const box = (w: number, h: number, d: number, x: number, y: number, name = "proc") => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ name })); m.position.set(x, y, 0); return m; };
-const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 10) => {
-  const len = a.distanceTo(b); const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), new THREE.MeshStandardMaterial({ name: "procmetal" }));
+const box = (w: number, h: number, d: number, x: number, y: number, name = "proc") => softBox(w, h, d, x, y, 0, name);
+const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 16, name = "procmetal") => {
+  const len = a.distanceTo(b), c = Math.min(r * 0.3, 0.0016), m = turned([[-len / 2, 0], [-len / 2, r - c], [c - len / 2, r], [len / 2 - c, r], [len / 2, r - c], [len / 2, 0]], [0, 0, 0], name, Math.max(12, seg), "y");
   m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); return m;
 };
 
 /** Pletina de sección rectangular entre dos puntos del plano XY (alto `t`, ancho `w`). */
 const bar = (a: THREE.Vector3, b: THREE.Vector3, t: number, w: number) => {
-  const len = a.distanceTo(b); const m = new THREE.Mesh(new THREE.BoxGeometry(len + t * 0.6, t, w), new THREE.MeshStandardMaterial({ name: "procmetal" }));
+  const len = a.distanceTo(b); const m = softBox(len + t * 0.6, t, w, 0, 0, 0, "procmetal", 0.4);
   m.position.copy(a).add(b).multiplyScalar(0.5); m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); return m;
 };
 /** Culata por código (coordenadas del arma). */
 export function buildStock(s: ProcStock): THREE.Group {
   const g = new THREE.Group(); const [ax, ay] = s.at; const bx = ax - s.len, by = ay - s.drop;
-  const pad = box(0.014, s.h * 1.1, s.w * 1.05, bx + 0.007, by - s.h * 0.1, "procpad"); g.add(pad);
+  // Cantonera de goma: dorso en curva y ranuras horizontales
+  { const h = s.h * 1.1, cy = by - s.h * 0.1, n = Math.max(5, Math.round(h / 0.009)), back: P2[] = [];
+    for (let i = 0; i <= n * 2; i++) { const t = i / (n * 2); back.push([bx - 0.003 * Math.sin(t * Math.PI) + (i % 2 ? 0.0016 : 0), cy + h / 2 - h * t]); }
+    g.add(prism([[bx + 0.014, cy - h / 2], [bx + 0.014, cy + h / 2], ...back], -s.w * 0.525, s.w * 0.525, "procpad", 0.003)); }
   if (s.kind === "tube") {
     // Culata telescópica con cuerpo: tubo grueso, carrillera, tope de ajuste y cantonera ancha (antes una varilla fina)
     const rr = Math.max(0.011, s.h * 0.3);
@@ -83,7 +88,7 @@ export function buildStock(s: ProcStock): THREE.Group {
     // Cantonera de chapa curvada (más visible que la almohadilla sola)
     g.add(box(0.006, s.h * 1.15, s.w * 0.95, bx + 0.003, by - s.h * 0.15, "procmetal"));
     g.add(box(0.012, s.h * 0.6, s.w * 0.8, ax - 0.006, ay + s.h * 0.05, "procmetal"));
-    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, s.w * 0.85, 8), new THREE.MeshStandardMaterial({ name: "procmetal" })); hinge.rotation.x = Math.PI / 2; hinge.position.set(ax - 0.012, ay - s.h * 0.15, 0); g.add(hinge);
+    g.add(rod(new THREE.Vector3(ax - 0.012, ay - s.h * 0.15, -s.w * 0.44), new THREE.Vector3(ax - 0.012, ay - s.h * 0.15, s.w * 0.44), 0.0048, 14));
   } else if (s.kind === "wood" || s.kind === "polymer" || s.kind === "carbine") {
     // Maciza de madera (lomo recto y quilla), brace de polímero (fina, con ranura de correa) o de carabina (con carrillera)
     const sh = new THREE.Shape(), k = s.kind;
@@ -116,13 +121,17 @@ export function buildStock(s: ProcStock): THREE.Group {
     if (k === "polymer") {
       g.add(rod(new THREE.Vector3(ax, ay + s.h * 0.02, 0), new THREE.Vector3(ax - s.len * (t0 + 0.08), ay - s.drop * (t0 + 0.08) + s.h * 0.02, 0), Math.max(0.0075, s.h * 0.17), 12));
       // Nervios laterales del brace
-      for (const t of [0.5, 0.78]) for (const z of [-1, 1]) { const rib = box(0.004, s.h * 0.45, 0.002, ax - s.len * t, ay - s.drop * t, "procmetal"); rib.position.z = z * s.w * 0.36; g.add(rib); }
+      for (const t of [0.85, 0.91]) for (const z of [-1, 1]) { const rib = box(0.004, s.h * 0.45, 0.002, ax - s.len * t, ay - s.drop * t, "procmetal"); rib.position.z = z * s.w * 0.36; g.add(rib); }
     }
-    if (k === "polymer") { const hx = ax - s.len * 0.48, hy = ay - s.drop * 0.48, sw = s.len * 0.26, shh = s.h * 0.17; const sl = new THREE.Path(); sl.moveTo(hx - sw, hy - shh); sl.lineTo(hx + sw, hy - shh); sl.lineTo(hx + sw, hy + shh); sl.lineTo(hx - sw, hy + shh); sl.closePath(); sh.holes.push(sl); }
+    if (k === "polymer") { const hx = ax - s.len * 0.62, hy = ay - s.drop * 0.62 - s.h * 0.03, sw = s.len * 0.18, shh = s.h * 0.13; /* (dentro del cuerpo: antes se salía por delante y lo partía) */ const sl = new THREE.Path(); sl.moveTo(hx - sw, hy - shh); sl.lineTo(hx + sw, hy - shh); sl.lineTo(hx + sw, hy + shh); sl.lineTo(hx - sw, hy + shh); sl.closePath(); sh.holes.push(sl); }
     const depth = s.w * (k === "polymer" ? 0.72 : 0.85);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: k === "carbine" ? 0.004 : 0.003, bevelSize: k === "carbine" ? 0.0035 : 0.0025, bevelSegments: 2, curveSegments: 8 });
-    geo.translate(0, 0, -depth / 2);
-    g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: k === "wood" ? "Wood" : k === "polymer" ? "proctape" : "proc" })));
+    // (canto redondo de verdad, un tercio del grueso: antes era una tabla con el borde achaflanado)
+    const mn = k === "wood" ? "Wood" : k === "polymer" ? "proctape" : "proc", body = k === "polymer" ? fillet(curveP(sh), 0.008, 3) : curveP(sh, 9), z = depth / 2;
+    const gaps = sh.holes.map((q) => (k === "polymer" ? fillet(curveP(q as THREE.Path), 0.006, 3) : curveP(q as THREE.Path, 12)));
+    g.add(prism(body, -z, z, mn, safeBevel(body, gaps, Math.min(depth * (k === "polymer" ? 0.2 : 0.32), 0.0095)), gaps));
+    // Pasadores de la cantonera y anilla de la correa
+    screws2(g, ax - s.len * 0.93, ay - s.drop * 0.93, z, 0.0028);
+    { const lx = ax - s.len * 0.8, ly = botY(0.8) - 0.002; g.add(new THREE.Mesh(sweep(arcPath(lx, ly - 0.004, 0.0055, 0, Math.PI * 2, 10), 0.0018, 0.0022, { closed: true }), new THREE.MeshStandardMaterial({ name: "procmetal" }))); }
     // Unión a la junta (adaptador de metal)
     g.add(box(0.016, s.h * 0.55, s.w * 0.7, ax - 0.006, ay - s.h * 0.02, "procmetal"));
   } else {
@@ -132,12 +141,14 @@ export function buildStock(s: ProcStock): THREE.Group {
     sh.moveTo(ax, ay + s.h * 0.4); sh.lineTo(ax - s.len * 0.35, ay - s.drop * 0.35 + s.h * 0.36); sh.lineTo(bx, by + s.h * 0.42); sh.lineTo(bx, by - s.h * 0.7);
     sh.lineTo(ax - s.len * 0.55, ay - s.drop * 0.55 - s.h * 0.4); sh.lineTo(ax - s.len * 0.18, ay - s.h * 0.3); sh.lineTo(ax, ay - s.h * 0.42); sh.closePath();
     const hole = new THREE.Path();
-    const hx = ax - s.len * 0.42, hy = ay - s.drop * 0.42 - s.h * 0.02, hw = s.len * 0.16, hh = s.h * 0.32;
+    const hx = ax - s.len * 0.42, hy = ay - s.drop * 0.42 - s.h * 0.02, hw = s.len * 0.16, hh = s.h * 0.22;
     hole.moveTo(hx + hw, hy); hole.quadraticCurveTo(hx + hw, hy + hh, hx, hy + hh); hole.lineTo(hx - hw * 0.6, hy + hh * 0.6); hole.quadraticCurveTo(hx - hw, hy - hh * 0.2, hx, hy - hh * 0.5); hole.closePath();
     sh.holes.push(hole);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: s.w * 0.85, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2, curveSegments: 6 });
-    geo.translate(0, 0, -s.w * 0.425);
-    g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: "proc" })));
+    const z = s.w * 0.425;
+    const body = fillet(curveP(sh), 0.012, 4), gap = [fillet(curveP(hole, 6), 0.005, 2)];
+    g.add(prism(body, -z, z, "proc", safeBevel(body, gap, Math.min(z * 0.6, 0.009)), gap));
+    // Chapa de refuerzo con sus tornillos junto a la cantonera y a la junta
+    for (const t of [0.12, 0.9]) screws2(g, ax - s.len * t, ay - s.drop * t + s.h * 0.08, z, 0.003);
   }
   return g;
 }
@@ -154,8 +165,8 @@ export function buildFront(f: ProcFront): { group: THREE.Group; barrel: THREE.Gr
     for (const z of [-1, 1]) { const side = box(f.len * 0.9, f.h * 0.3, 0.004, ax + f.len / 2, ay, "rail"); side.position.z = z * f.w * 0.47; g.add(side); }
   } else if (f.kind === "slot") {
     // Guardamanos moderno de ranuras (tipo M-LOK): sección octogonal, raíl superior continuo y ranuras alargadas
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(f.h * 0.47, f.h * 0.47, f.len, 8), new THREE.MeshStandardMaterial({ name: "proc" }));
-    body.rotation.set(Math.PI / 8, 0, -Math.PI / 2); body.position.set(ax + f.len / 2, ay, 0); body.scale.set(1, 1, Math.min(1, f.w / f.h)); g.add(body);
+    const R = f.h * 0.47, cc = Math.min(0.003, R * 0.2), body = turned([[0, 0], [0, R - cc], [cc, R], [f.len - cc, R], [f.len, R - cc], [f.len, 0]], [0, 0, 0], "proc", 24);
+    body.position.set(ax, ay, 0); body.scale.set(1, 1, Math.min(1, f.w / f.h)); g.add(body);
     for (let x = ax + 0.005; x < ax + f.len - 0.004; x += 0.01) g.add(box(0.005, 0.005, f.w * 0.45, x, ay + f.h * 0.47, "rail"));
     for (let x = ax + f.len * 0.1; x < ax + f.len * 0.88; x += Math.max(0.026, f.len * 0.2)) for (const z of [-1, 1]) {
       const v = box(Math.min(0.02, f.len * 0.13), f.h * 0.12, 0.003, x + 0.01, ay - f.h * 0.05, "vent"); v.position.z = z * f.w * 0.45; g.add(v);
@@ -164,8 +175,9 @@ export function buildFront(f: ProcFront): { group: THREE.Group; barrel: THREE.Gr
   } else {
     // Guardamanos tubular con cuerpo: camisa gruesa y dos abrazaderas que lo unen al cajón y a la boca. Antes era un
     // tubo de 20-30 mm que parecía flotar bajo el cañón (auditoría 22a).
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(f.h * 0.5, f.h * 0.5, f.len, 12), new THREE.MeshStandardMaterial({ name: "proc" }));
-    tube.rotation.z = -Math.PI / 2; tube.position.set(ax + f.len / 2, ay, 0); g.add(tube);
+    const R = f.h * 0.5, st: P2[] = [[0, 0], [0, R - 0.002], [0.002, R]]; // (camisa con aros torneados)
+    for (const t of [0.09, 0.93]) st.push([f.len * t, R], [f.len * t + 0.0012, R - 0.0014], [f.len * t + 0.0034, R - 0.0014], [f.len * t + 0.0046, R]);
+    g.add(turned([...st, [f.len - 0.002, R], [f.len, R - 0.002], [f.len, 0]], [ax, ay, 0], "proc", 24));
     g.add(box(0.014, f.h * 1.08, f.h * 1.08, ax + 0.007, ay, "procmetal"));
     for (let x = ax + f.len * 0.12; x < ax + f.len * 0.9; x += f.len * 0.14) for (const z of [-1, 1]) {
       const v = box(f.len * 0.08, f.h * 0.22, 0.004, x, ay + f.h * 0.08, "vent"); v.position.z = z * f.h * 0.5; g.add(v);
@@ -175,8 +187,7 @@ export function buildFront(f: ProcFront): { group: THREE.Group; barrel: THREE.Gr
   const barrel = new THREE.Group();
   if (f.barrel <= 0) return { group: g, barrel, muzzle: new THREE.Vector3(ax + f.len, ay, 0) };
   const bl = f.barrel + 0.02;
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(f.d / 2, f.d / 2, bl, 12), new THREE.MeshStandardMaterial({ name: "barrel" }));
-  b.rotation.z = -Math.PI / 2; b.position.set(ax + f.len + bl / 2 - 0.02, ay, 0); barrel.add(b);
+  barrel.add(barrelOf(ax + f.len - 0.02, ax + f.len - 0.02 + bl, ay, 0, f.d / 2, f.d * 0.29, "barrel", 20));
   return { group: g, barrel, muzzle: new THREE.Vector3(ax + f.len + f.barrel, ay, 0) };
 }
 
@@ -211,7 +222,8 @@ export function clipX(geo: THREE.BufferGeometry, c: number, keep: "below" | "abo
   }
   ng.setAttribute("position", new THREE.Float32BufferAttribute(outP, 3));
   if (col) ng.setAttribute("color", new THREE.Float32BufferAttribute(outC, 3));
-  ng.computeVertexNormals(); ng.computeBoundingBox(); ng.computeBoundingSphere();
+  if (g.attributes.uv) ng.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((outP.length / 3) * 2).fill(0.5), 2)); // (UV neutra: sin ella el acabado gastaba la pieza entera)
+  crease(ng); ng.computeBoundingBox(); ng.computeBoundingSphere();
   return ng;
 }
 
@@ -230,9 +242,7 @@ export function buildCover(x0: number, x1: number, y: number, h: number, w: numb
   const g = new THREE.Group(); const L = x1 - x0;
   const sh = new THREE.Shape();
   sh.moveTo(0, -h / 2); sh.lineTo(L * 0.96, -h / 2); sh.lineTo(L, -h * 0.3); sh.lineTo(L, h * 0.38); sh.lineTo(L * 0.97, h / 2); sh.lineTo(0, h / 2); sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelOffset: -0.0025, bevelSegments: 2 });
-  geo.translate(x0, y, -w / 2);
-  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: "proc" })));
+  g.add(prism(fillet(curveP(sh).map(([a, b]) => [a + x0, b + y] as P2), 0.006, 3), -w / 2, w / 2, "proc", Math.min(w * 0.26, 0.007)));
   for (let x = x0 + L * 0.12; x < x1 - L * 0.12; x += Math.max(0.022, L * 0.16)) for (const z of [-1, 1]) {
     const sl = box(Math.min(0.016, L * 0.1), h * 0.22, 0.002, x, y - h * 0.05, "procpad"); sl.position.z = z * (w / 2 + 0.0008); g.add(sl);
   }
@@ -244,9 +254,7 @@ export function buildCell(at: [number, number], h: number, w: number): THREE.Gro
   const g = new THREE.Group(); const [x, y] = at;
   const sh = new THREE.Shape();
   sh.moveTo(-0.019, 0); sh.lineTo(0.019, 0); sh.lineTo(0.024, -h * 0.9); sh.lineTo(0.022, -h); sh.lineTo(-0.014, -h); sh.lineTo(-0.017, -h * 0.9); sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: w * 0.85, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelOffset: -0.0015, bevelSegments: 1 });
-  geo.translate(x, y - 0.006, -w * 0.425);
-  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: "proctape" })));
+  g.add(prism(fillet(curveP(sh).map(([a, b]) => [a + x, b + y - 0.006] as P2), 0.003, 2), -w * 0.425, w * 0.425, "proctape", 0.0024));
   g.add(box(0.046, 0.007, w * 1.05, x + 0.003, y - h - 0.006, "procpad")); // base con labio
   for (const z of [-1, 1]) { const win = box(0.006, h * 0.45, 0.001, x - 0.008, y - h * 0.4, "procpad"); win.position.z = z * (w * 0.425 + 0.0006); g.add(win); }
   for (let k = 0.2; k < 0.85; k += 0.15) for (const z of [-1, 1]) { const rib = box(0.03, 0.0025, 0.001, x + 0.004, y - h * k, "procpad"); rib.position.z = z * (w * 0.425 + 0.0006); g.add(rib); }

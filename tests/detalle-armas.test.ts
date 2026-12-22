@@ -6,7 +6,7 @@ import { buildLong } from "../src/weapons/longmesh";
 import { PISTOL_ARCHES, archDesign } from "../src/weapons/pistolgen";
 import { buildPistol } from "../src/weapons/pistolmesh";
 import { fillet, loftPoly, type P2 } from "../src/weapons/loft";
-import { flatWall, wallOf } from "../src/weapons/detail";
+import { flatWall, rectP, safeBevel, wallOf } from "../src/weapons/detail";
 import { mulberry32 } from "../src/weapons/rng";
 
 const meshes = (o: THREE.Object3D) => { const l: THREE.Mesh[] = []; o.traverse((q) => { if ((q as THREE.Mesh).isMesh) l.push(q as THREE.Mesh); }); return l; };
@@ -99,5 +99,11 @@ describe("piezas por secciones", () => {
     const at = wallOf(o);
     expect(flatWall(at, -0.05, 0, 0.0031, 1)).toBeCloseTo(0.01, 6); expect(flatWall(at, -0.05, 0, 0.0031, -1)).toBeCloseTo(-0.01, 6);
     expect(at(-0.05, -0.04, 1)).toBeNull(); expect(at(0.05, -0.041, 1)).toBeCloseTo(0.03, 6);
+  });
+  it("el bisel nunca se come la pieza: se queda en lo que aguanta el tramo más estrecho", () => {
+    expect(safeBevel(rectP(0, 0, 0.1, 0.02), [], 0.003)).toBe(0.003);
+    expect(safeBevel(rectP(0, 0, 0.1, 0.02), [], 0.05)).toBeLessThan(0.01);
+    expect(safeBevel(rectP(0, 0, 0.1, 0.02), [rectP(0.03, 0.005, 0.06, 0.015)], 0.05)).toBeLessThan(0.0025); // (5 mm entre hueco y borde)
+    expect(safeBevel(fillet(rectP(0, 0, 0.1, 0.1), 0.004, 3), [], 0.05)).toBeLessThan(0.004);
   });
 });

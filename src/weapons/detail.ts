@@ -6,7 +6,7 @@
 //  - bisel claro: es la línea de luz que hace que una arista se lea como metal mecanizado y no como plastilina.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { crease, type P2 } from "./loft";
+import { crease, fillet, type P2 } from "./loft";
 
 /** Aclarado del color de vértice en los biseles. */
 const WEAR = 1.45;
@@ -183,4 +183,40 @@ export function flatWall(at: ReturnType<typeof wallOf>, x0: number, x1: number, 
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i <= 4; i++) { const d = at(x0 + ((x1 - x0) * i) / 4, v, s); if (d === null) return null; lo = Math.min(lo, d); hi = Math.max(hi, d); if (hi - lo > tol) return null; }
   return s > 0 ? hi : lo;
+}
+
+/**
+ * Caja con las esquinas y los cantos redondeados según su tamaño, centrada en su propio origen y colocada con `position`
+ * (se puede girar y mover después). `soft` = cuánto se redondea el contorno, sobre el lado menor.
+ */
+export function softBox(w: number, h: number, d: number, x: number, y: number, z: number, name: string, soft = 0.28): THREE.Mesh {
+  const m0 = Math.min(w, h), r = Math.min(m0 * soft, 0.008);
+  const m = prism(r > 0.0012 ? fillet(rectP(-w / 2, -h / 2, w / 2, h / 2), r, 2) : rectP(-w / 2, -h / 2, w / 2, h / 2), -d / 2, d / 2, name, Math.min(0.0032, d * 0.22, m0 * 0.24));
+  m.position.set(x, y, z); return m;
+}
+/** Contorno de una curva por puntos (los agujeros y panzas de las culatas). */
+export const curveP = (sh: THREE.Path, n = 8): P2[] => sh.getPoints(n).map((q) => [q.x, q.y] as P2);
+
+/**
+ * El mayor bisel (hasta `c`) que aguanta un contorno con sus huecos sin cruzarse consigo mismo: ni un lado se queda en
+ * nada por el camino, ni dos paredes enfrentadas se tocan. (Con más, `ExtrudeGeometry` se comía la culata junto al hueco.)
+ */
+export function safeBevel(poly: P2[], holes: P2[][], c: number): number {
+  const rings = [clean(poly, true), ...holes.map((h) => clean(h, false))], edges = rings.flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]] as const));
+  let b = c;
+  for (const r of rings) {
+    const n = r.length, turn = r.map((q, i) => { const p = r[(i + n - 1) % n], s = r[(i + 1) % n], ux = q.x - p.x, uy = q.y - p.y, vx = s.x - q.x, vy = s.y - q.y; return Math.tan(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) / 2); });
+    for (let i = 0; i < n; i++) {
+      const p = r[i], q = r[(i + 1) % n], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy), k = turn[i] + turn[(i + 1) % n];
+      if (k > 1e-6) b = Math.min(b, (0.9 * l) / k);
+      // Desde la mitad del lado, hacia dentro del material: distancia a la pared de enfrente
+      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, nx = -dy / l, ny = dx / l;
+      for (const [e, f] of edges) {
+        const ex = f.x - e.x, ey = f.y - e.y, det = ex * ny - ey * nx; if (Math.abs(det) < 1e-12) continue;
+        const t = (ex * (e.y - my) - ey * (e.x - mx)) / -det * -1, u = (nx * (e.y - my) - ny * (e.x - mx)) / -det * -1;
+        if (t > 1e-6 && u >= 0 && u <= 1) b = Math.min(b, t * 0.42);
+      }
+    }
+  }
+  return Math.max(0.0004, b);
 }

@@ -2,6 +2,7 @@
 // Así encajan siempre (diámetro de la boca, largo del raíl) y comparten el mismo estilo realista.
 import * as THREE from "three";
 import type { Stats } from "./types";
+import { turned } from "./detail";
 
 /** Munición propia de un lanzador bajo el cañón (93): cargador y reserva máxima. */
 export interface UbglDef { kind: "grenade" | "shotgun" | "plasma"; mag: number; reserve: number }
@@ -123,6 +124,10 @@ const redDot = () => new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
 /** Cilindro tumbado a lo largo de +X, empezando en x=0. */
 function tube(r: number, len: number, mat: THREE.Material, x0 = 0, seg = 16, open = false) {
+  if (!open) { // (macizo: cantos achaflanados y más facetas; los tubos abiertos de las ópticas siguen igual)
+    const c = Math.min(r * 0.14, len * 0.3, 0.0016), t = turned([[0, 0], [0, r - c], [c, r], [len - c, r], [len, r - c], [len, 0]], [x0, 0, 0], mat.name, Math.max(seg, 24));
+    t.material = mat; return t;
+  }
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg, 1, open), mat);
   m.rotation.z = -Math.PI / 2; m.position.x = x0 + len / 2; return m;
 }
@@ -212,6 +217,8 @@ export function buildMuzzle(id: string, d: number, L: number): { group: THREE.Gr
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + Math.PI / 2; const sl = new THREE.Mesh(new THREE.BoxGeometry(len * 0.4, r * 0.32, r * 0.32), polymer()); sl.position.set(len * 0.64, Math.sin(a) * r * 1.1, Math.cos(a) * r * 1.1); g.add(sl); }
     }
   }
+  // Ánima a la vista: sin ella la punta era un tapón liso
+  g.add(tube(r * 0.55, 0.0007, new THREE.MeshStandardMaterial({ name: "Port", color: 0x060607, metalness: 0, roughness: 1 }), len - 0.0003, 18));
   return { group: g, length: len };
 }
 
