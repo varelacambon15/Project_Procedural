@@ -4,6 +4,7 @@
 // El envoltorio gira el modelo para que mire a +Z, como el resto de enemigos del juego, y lo escala.
 import * as THREE from "three";
 import { gearGeometry } from "./enemyparts";
+import { splitFeet } from "./footwork";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Zone } from "./dummies";
@@ -119,7 +120,7 @@ function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb:
   }
   const rig = new Map<string, THREE.Object3D>();
   root.traverse((o) => {
-    if (/^mov_|^haz_|^halo_|^chispa|^cian_|^columna_|^carga_/.test(o.name)) rig.set(o.name, o);
+    if (/^mov_|^pie_|^haz_|^halo_|^chispa|^cian_|^columna_|^carga_/.test(o.name)) rig.set(o.name, o);
     const m = o as THREE.Mesh;
     if (m.isMesh) { m.castShadow = true; m.userData.zone = humanoid ? humanoidZoneOf(o) : zoneOf(shape as ModelShape, m.name || m.parent?.name || ""); }
   });
@@ -487,7 +488,7 @@ const ready = new Map<ModelShape | HumanoidShape, THREE.Group>();
 function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
   let p = bases.get(s);
   if (!p) {
-    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { ready.set(s, g.scene); return g.scene; }).catch(() => null);
+    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) splitFeet(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
     bases.set(s, p);
   }
   return p;

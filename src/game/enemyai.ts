@@ -256,3 +256,20 @@ export function climbWaypoint(from: P3, to: P3, boxes: readonly ClimbBox[], maxD
   const b = boxes[cur];
   return { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
 }
+
+// ---------- Derribo de los grandes ----------
+/** Tiempos (s) del derribo: caer de espaldas, quedarse en el suelo y levantarse; `cd` = mínimo entre dos derribos. */
+export const KNOCKDOWN = { fall: 0.5, lie: 0.55, rise: 1.0, cd: 9, frac: 0.3, window: 0.8 } as const;
+export const KNOCKABLE = /^(large|sturdy|guardian)$/;
+/** Grosor de la espalda con su equipo (m, sin escalar): lo que sube el cuerpo tendido para quedar sobre el suelo. */
+export const LIE_LIFT: Record<string, number> = { large: 0.16, sturdy: 0.33, guardian: 0.09 };
+/** Pose a los `t` segundos: `tilt` 0..1 (de pie → tendido), `crouch` 0..1 (agachado al incorporarse); null si ha acabado. */
+export function knockPose(t: number): { tilt: number; crouch: number; down: boolean } | null {
+  const K = KNOCKDOWN; if (t < 0 || t >= K.fall + K.lie + K.rise) return null;
+  if (t < K.fall) { const k = t / K.fall; return { tilt: k < 0.82 ? Math.pow(k / 0.82, 2) : 1 - 0.05 * Math.sin(((k - 0.82) / 0.18) * Math.PI), crouch: Math.sin(Math.min(1, k * 1.6) * Math.PI) * 0.5, down: false }; }
+  if (t < K.fall + K.lie) return { tilt: 1, crouch: 0, down: true };
+  const k = (t - K.fall - K.lie) / K.rise, e = k * k * (3 - 2 * k); return { tilt: 1 - Math.min(1, e * 1.25), crouch: Math.sin(Math.min(1, k * 1.05) * Math.PI), down: false };
+}
+/** Disparos (andanadas) por cargador y duración de la recarga: cabe en la pausa que ya tenía, no cambia la cadencia. */
+export const ENEMY_MAG: Record<string, number> = { rifle: 3, pistol: 6, shotgun: 4, sniper: 3, crossbow: 1 };
+export const enemyReload = (interval: number) => Math.min(1.7, interval * 0.8);

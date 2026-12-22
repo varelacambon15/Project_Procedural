@@ -8,9 +8,10 @@ import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
-import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
+import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, enemyReload, knockPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
 import { guardShield, spiderShell } from "./enemyparts";
 import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
@@ -323,6 +324,11 @@ export class Dummy {
       this.bossShakeT = Math.max(this.bossShakeT, 0.16 + 0.26 * f);
       this.bossPause = Math.max(this.bossPause, 0.09 + 0.13 * f);
       if (this.chase) this.chase.cd = Math.max(this.chase.cd, this.bossPause);
+    }
+    // Los grandes, con mucho castigo de frente en poco tiempo, caen de espaldas y se levantan
+    if (this.alive && KNOCKABLE.test(this.kind.key) && this.model?.humanoid && zone !== "shield") {
+      this.recentDmg += dmg; const max = this.layers.reduce((a, l) => a + l.max, 0);
+      if (this.fallT < 0 && this.fallCd <= 0 && local.z < 0.2 && this.recentDmg >= max * KNOCKDOWN.frac) { this.fallT = 0; this.fallCd = KNOCKDOWN.cd; this.recentDmg = 0; this.windT = 0; this.attackT = 0; }
     }
     if (this.alive && !this.kind.boss && !this.kind.fixed) {
       const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
@@ -1015,7 +1021,7 @@ export class Dummy {
   }
 
   /** Fábrica que conecta `main.ts` (armas generadas): da grupo + punto de agarre por tipo de enemigo. */
-  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; short?: boolean } | null>) | null = null;
+  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3; short?: boolean } | null>) | null = null;
   /** Arma empuñada a dos manos (gunpose.ts): medidas, su nodo, peso de la postura, retroceso y último resultado. */
   private held: HeldGun | null = null; private heldNode: THREE.Object3D | null = null; private holdW = 0; private kick = 0; private weaponKey = "";
   grip: GripResult | null = null;
@@ -1028,6 +1034,16 @@ export class Dummy {
   }
   /** Dirección real del cañón (mundo). */
   barrelDir(out: THREE.Vector3): boolean { if (!this.held || !this.heldNode) return false; this.heldNode.updateWorldMatrix(true, false); out.set(1, 0, 0).transformDirection(this.heldNode.matrixWorld); return true; }
+  /** Recarga a la vista: cada cargador, dentro de la pausa entre andanadas. */
+  private volley = 0; private reloadT = 0; private reloadDur = 1; private reloadIn = 0;
+  get reloading() { return this.reloadT > 0; }
+  private fired(interval: number) {
+    const g = this.kind.gun; if (!g || ++this.volley < ENEMY_MAG[g]) return;
+    this.volley = 0; this.reloadDur = enemyReload(interval); this.reloadIn = g === "sniper" ? 1.5 : Math.max(0.02, interval * 0.17); // (el francotirador, tras su aviso láser y el tiro)
+  }
+  /** Derribo: segundos desde que empezó a caer (−1: de pie), daño reciente y espera hasta el siguiente. */
+  private fallT = -1; private fallCd = 0; private recentDmg = 0;
+  get knockedDown() { return this.fallT >= 0; }
   /** Culatazo de cada disparo. */
   recoil(k = 1) { this.kick = Math.min(1.3, this.kick + k); }
   /** Cambia el modelo del arma (cibersoldado con subfusil). */
@@ -1039,7 +1055,7 @@ export class Dummy {
    * punto de agarre del ensamblado (`handles.grip`) caiga exactamente sobre el origen de la muñeca: agarre anclado
    * al hueso, no arma flotando. Sustituye a la reserva de primitivas si ya estaba puesta.
    */
-  setWeapon(group: THREE.Group, grip: THREE.Vector3, info?: { muzzle?: THREE.Vector3; support?: THREE.Vector3; short?: boolean }) {
+  setWeapon(group: THREE.Group, grip: THREE.Vector3, info?: { muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3; short?: boolean }) {
     const wrist = this.gunWrist; if (!wrist) return;
     // (la reserva de primitivas: geometrías al colector. Las del arma generada NO: son clones que comparten
     //  geometría y material con la del cache del tipo, destruirlas dejaría sin arma a los demás enemigos)
@@ -1054,7 +1070,7 @@ export class Dummy {
       held.add(cb);
     }
     wrist.add(held);
-    if (info?.muzzle && info.support) { this.held = heldGun(group, grip, info.muzzle, info.support, !!info.short); this.heldNode = wrist; if (this.kind.gun === "crossbow") this.held.muzzle.set(0.56, 0.08, 0); }
+    if (info?.muzzle && info.support) { this.held = heldGun(group, grip, info.muzzle, info.support, !!info.short, info.mag); this.heldNode = wrist; if (this.kind.gun === "crossbow") this.held.muzzle.set(0.56, 0.08, 0); }
   }
 
   /**
@@ -1203,7 +1219,7 @@ export class Dummy {
         g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
         wrist.add(g);
         // (mientras llega el arma del generador, la de reserva se empuña igual)
-        const far = this.kind.gun === "sniper" || this.kind.gun === "crossbow"; this.held = { support: new THREE.Vector3(0.24, -0.03, 0), muzzle: new THREE.Vector3(far ? 0.81 : 0.52, 0.02, 0), stock: 0.38, short: false }; this.heldNode = wrist;
+        const far = this.kind.gun === "sniper" || this.kind.gun === "crossbow"; this.held = { support: new THREE.Vector3(0.24, -0.03, 0), muzzle: new THREE.Vector3(far ? 0.81 : 0.52, 0.02, 0), stock: 0.38, mag: new THREE.Vector3(0.14, -0.12, 0), short: false }; this.heldNode = wrist;
       }
       this.armWith(this.weaponKey || this.kind.key);
     }
@@ -1343,11 +1359,27 @@ export class Dummy {
     const k = this.kind.key;
     return k === "small" || k === "glitch" ? 0.16 : /^(large|sturdy|boss|warden)$/.test(k) ? 0.5 : k === "guardian" ? 0.38 : k === "elite" || k === "commander" ? 0.26 : 0.3;
   }
+  /** Pisada (footwork.ts): pies plantados en el mundo, con la cadera bajando lo que haga falta. */
+  readonly footwork = new Footwork(); private legsGeo: LegGeo | null | undefined; private feetW = 0; private coverK = 0;
+  private stepFeet(dt: number) {
+    const m = this.model; if (!m?.humanoid) return;
+    const inner = m.rig.get("mov_muslo_der")?.parent, off = !this.alive || this.ragdolled || (this.fallT >= 0 && (knockPose(this.fallT)?.tilt ?? 0) > 0.12) || this.looseW > 0.02 || this.landW > 0.05 || this.liftT > 0 || !!this.stasisB || !inner;
+    if (off) { this.footwork.reset(); this.feetW = 0; return; }
+    const g = (this.legsGeo ??= legGeo(m.rig)); if (!g) return;
+    // Cubierto y sin nada que disparar todavía (o recargando): se agacha; se asoma medio segundo antes del tiro
+    const duck = this.squadHold && this.windT <= 0 && this.attackT <= 0 && ((this.chase?.cd ?? 0) > 0.5 || !this.seesPlayer) ? 1 : 0; this.coverK += (duck - this.coverK) * Math.min(1, dt * 6);
+    const s = (this.kind.scale ?? 1), P = this.group.position, aim = this.kind.gun ? this.aimW : 0;
+    this.footwork.step(dt, P.x, P.z, this.group.rotation.y, s, g, 0.05 + 0.1 * aim, Math.max((this.kind.gun === "sniper" ? 0.2 : 0.035) * aim, this.coverK * 0.3));
+    this.feetW = Math.min(1, this.feetW + dt * 7); this.body.position.y -= this.footwork.dip * s * this.feetW;
+    this.body.updateWorldMatrix(true, false); inner.updateWorldMatrix(true, false); poseLegs(this.footwork, m.rig, inner, g, s, P.y, this.feetW);
+    // (el resto de la animación —brazos, vaivén— va con el paso real)
+    if (Math.hypot(this.footwork.vx, this.footwork.vz) > 0.2) this.walkT = this.footwork.phase * Math.PI * 2 + Math.PI * 1.5;
+  }
   /** Postura del arma: quien dispara la lleva siempre a dos manos; quien pega de cerca, solo entre golpe y golpe. */
   private holdWeapon(moving: number) {
     const wrist = this.gunWrist, g = this.held; if (!wrist || !g) return;
     const melee = !this.kind.gun; if (melee && (g.short || this.kind.shield || this.kind.boss)) return;
-    const busy = this.windT > 0 || this.attackT > 0 || this.looseW > 0.02 || this.landW > 0.05;
+    const busy = this.fallT >= 0 || this.windT > 0 || this.attackT > 0 || this.looseW > 0.02 || this.landW > 0.05;
     this.holdW += ((busy && (melee || this.looseW > 0.02) ? 0 : 1) - this.holdW) * (busy ? 0.35 : 0.12); if (this.holdW > 0.99) this.holdW = 1;
     if (this.holdW < 0.02) { wrist.matrixAutoUpdate = true; const t = this.model!.rig.get("mov_torso"), r = t?.userData.rest as { r: THREE.Euler } | undefined; if (t && r) t.rotation.copy(r.r); return; }
     const inner = this.model!.rig.get("mov_torso")?.parent; if (!inner) return;
@@ -1357,7 +1389,8 @@ export class Dummy {
       _gt.set(Math.cos(yaw) * Math.cos(pit), Math.sin(pit), Math.sin(yaw) * Math.cos(pit)); this.aimDir.lerp(_gt, 0.3).normalize();
     }
     const sway = Math.sin(this.walkT * 2) * 0.012 * moving, hitK = this.hitArmT > 0 ? Math.sin(Math.min(1, this.hitArmT / 0.42) * Math.PI) : 0;
-    this.grip = holdGun(this.model!.rig, wrist, g, this.aimDir, this.kind.gun ? this.aimW : 0, Math.min(1, this.kick), hitK + sway * 6, this.holdW, this.hitArmSide < 0 ? hitK * 0.7 : 0);
+    const rl = this.reloadT > 0 ? 1 - this.reloadT / this.reloadDur : -1, low = rl >= 0 ? Math.sin(Math.min(1, rl * 1.15) * Math.PI) * 0.45 : 0;
+    this.grip = holdGun(this.model!.rig, wrist, g, this.aimDir, this.kind.gun ? this.aimW * (1 - low) : 0, Math.min(1, this.kick), hitK + sway * 6, this.holdW, this.hitArmSide < 0 ? hitK * 0.7 : 0, rl);
   }
   private animHumanoid(moving: number, a: number, glow: (k: number) => void) {
     const rig = this.model!.rig;
@@ -1824,7 +1857,10 @@ export class Dummy {
     if (this.kind.fixed) { this.knock.set(0, 0, 0); if (this.alive) this.group.position.set(this.home.x, this.group.position.y, this.home.z); }
     else if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
     const px0 = this.group.position.x, pz0 = this.group.position.z;
-    const held = this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
+    this.fallCd = Math.max(0, this.fallCd - dt); this.recentDmg = Math.max(0, this.recentDmg - dt / KNOCKDOWN.window * this.maxHp * KNOCKDOWN.frac);
+    if (this.fallT >= 0) { this.fallT += dt; if (!this.alive || !knockPose(this.fallT)) this.fallT = -1; }
+    if (this.reloadIn > 0) { this.reloadIn -= dt; if (this.reloadIn <= 0) this.reloadT = this.reloadDur; } else this.reloadT = Math.max(0, this.reloadT - dt);
+    const held = this.fallT >= 0 || this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
@@ -1835,7 +1871,7 @@ export class Dummy {
       //  a distancia y drones siguen igual. La persecución directa se mantiene: si la escalera cae en su recta, sube)
       const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
-      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; } } }
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -1926,7 +1962,7 @@ export class Dummy {
         if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range);
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; }
-          else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; }
+          else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }
       }
       this.aimYaw = Math.atan2(to.x, to.z);
@@ -2058,6 +2094,15 @@ export class Dummy {
     const glowK = this.hitGlow * (settings.reduceFlash ? 0.25 : 0.5);
     for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m) || this.charred) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
     if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY + (this.alive ? this.alertLift * 0.05 : 0), this.pushOff.z + this.deathOff.z);
+    const kp = this.fallT >= 0 && !this.ragdolled ? knockPose(this.fallT) : null;
+    if (kp) {
+      const s = this.kind.scale ?? 1, a = kp.tilt * 1.5; this.body.rotation.x -= a; this.body.position.y += ((LIE_LIFT[this.kind.key] ?? 0.2) * Math.sin(a) - 0.3 * kp.crouch * (1 - kp.tilt)) * s;
+      // Brazos abiertos al caer y piernas que ceden; al levantarse se apoya en las rodillas
+      const R = this.model!.rig, bend = (n: string, x: number, z: number, k: number) => { const o = R.get(n); if (o) { o.rotation.x += (x - o.rotation.x) * k; o.rotation.z += (z - o.rotation.z) * k; } }, k = Math.max(kp.tilt, kp.crouch);
+      bend("mov_brazo_izq", 0.75, 0.5, kp.tilt); bend("mov_brazo_der", -0.75, 0.5, kp.tilt); bend("mov_antebrazo_izq", 0, 0.5, kp.tilt); bend("mov_antebrazo_der", 0, 0.5, kp.tilt);
+      bend("mov_muslo_izq", 0, 0.25 + 1 * kp.crouch, k); bend("mov_muslo_der", 0, 0.55 + 0.3 * kp.crouch, k); bend("mov_espinilla_izq", 0, -0.35 - 1.1 * kp.crouch, k); bend("mov_espinilla_der", 0, -0.8 - 0.7 * kp.crouch, k);
+    }
+    this.stepFeet(dt);
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
     const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
     const sm = this.scan.material as THREE.MeshBasicMaterial;

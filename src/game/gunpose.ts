@@ -4,11 +4,11 @@
 import * as THREE from "three";
 
 /** Lo que hace falta saber del arma, en su marco (+X = cañón), medido desde la empuñadura. */
-export interface HeldGun { /** Guardamanos (mano izquierda). */ support: THREE.Vector3; /** Boca del cañón. */ muzzle: THREE.Vector3; /** De la empuñadura a la cantonera (m). */ stock: number; /** Arma corta: brazos extendidos y las dos manos juntas. */ short: boolean }
-export const heldGun = (group: THREE.Object3D, grip: THREE.Vector3, muzzle: THREE.Vector3, support: THREE.Vector3, short: boolean): HeldGun => {
+export interface HeldGun { /** Guardamanos (mano izquierda). */ support: THREE.Vector3; /** Boca del cañón. */ muzzle: THREE.Vector3; /** De la empuñadura a la cantonera (m). */ stock: number; /** Pozo del cargador. */ mag: THREE.Vector3; /** Arma corta: brazos extendidos y las dos manos juntas. */ short: boolean }
+export const heldGun = (group: THREE.Object3D, grip: THREE.Vector3, muzzle: THREE.Vector3, support: THREE.Vector3, short: boolean, mag?: THREE.Vector3): HeldGun => {
   const inv = new THREE.Matrix4(), box = new THREE.Box3(), b = new THREE.Box3(); group.updateMatrixWorld(true); inv.copy(group.matrixWorld).invert();
   group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(b.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).applyMatrix4(inv)); });
-  return { support: support.clone().sub(grip), muzzle: muzzle.clone().sub(grip), stock: Math.max(0, grip.x - box.min.x), short };
+  return { support: support.clone().sub(grip), muzzle: muzzle.clone().sub(grip), stock: Math.max(0, grip.x - box.min.x), mag: mag ? mag.clone().sub(grip) : new THREE.Vector3(0.1, -0.12, 0), short };
 };
 
 /** Palma de cada mano en el marco de su antebrazo (la derecha es donde cuelga la muñeca del arma). */
@@ -33,16 +33,16 @@ export interface ArmNodes { up: THREE.Object3D; fore: THREE.Object3D }
  * Lleva la palma (`hand`, marco del antebrazo) al punto `target` del marco del padre del brazo. Devuelve en `qUp` y
  * `qFore` los giros locales. Tras la solución exacta corrige lo que meten las escalas por tipo (hombros anchos…).
  */
-export function solveArm(arm: ArmNodes, hand: THREE.Vector3, target: THREE.Vector3, side: 1 | -1, qUp: THREE.Quaternion, qFore: THREE.Quaternion, it = 3): number {
+export function solveArm(arm: ArmNodes, hand: THREE.Vector3, target: THREE.Vector3, side: 1 | -1, qUp: THREE.Quaternion, qFore: THREE.Quaternion, it = 3, pole?: THREE.Vector3, hinge = Z): number {
   const S = arm.up.position, k = arm.up.scale; _u.copy(arm.fore.position).multiply(k); _l.copy(hand).multiply(arm.fore.scale).multiplyScalar(k.y);
   const A = _u.length(), B = _l.length(), goal = _t.copy(target); let err = 0;
   for (let i = 0; i < it; i++) {
     _d.copy(goal).sub(S); const D = Math.min((A + B) * 0.998, Math.max(Math.abs(A - B) * 1.05, _d.length())); _d.normalize();
     const ca = (A * A + D * D - B * B) / (2 * A * D), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
-    _p.set(-0.25, -1, side * 0.5); _p.addScaledVector(_d, -_p.dot(_d)).normalize(); // (codo abajo y algo hacia fuera)
+    if (pole) _p.copy(pole); else _p.set(-0.25, -1, side * 0.5); _p.addScaledVector(_d, -_p.dot(_d)).normalize(); // (codo abajo y algo hacia fuera)
     _e.copy(_d).multiplyScalar(A * ca).addScaledVector(_p, A * sa); // codo respecto al hombro
     _h.copy(_d).multiplyScalar(D).sub(_e); _n.crossVectors(_e, _h).normalize();
-    pairQuat(_u, Z, _e, _n, qUp); pairQuat(_l, Z, _h, _n, _q); qFore.copy(qUp).invert().multiply(_q);
+    pairQuat(_u, hinge, _e, _n, qUp); pairQuat(_l, hinge, _h, _n, _q); qFore.copy(qUp).invert().multiply(_q);
     // Dónde cae de verdad la palma, con las escalas del hueso
     _h.copy(hand).multiply(arm.fore.scale).applyQuaternion(qFore).add(arm.fore.position).multiply(k).applyQuaternion(qUp).add(S);
     _h.sub(target); err = _h.length(); if (err < 0.002) break; goal.sub(_h);
@@ -57,13 +57,19 @@ export function gunStance(g: HeldGun, aim: number, dir: THREE.Vector3, kick: num
   f.normalize().lerp(dir, aim).normalize(); grip.addScaledVector(f, -0.045 * kick); f.y += 0.07 * kick; f.normalize();
 }
 
+const _n2 = new THREE.Vector3();
+/** Recorrido de la mano al recargar (`k` 0..1): `off` = fuera del guardamanos, `belt` = del cargador al cinto. */
+export function reloadPath(k: number): { off: number; belt: number } {
+  const e = (a: number, b: number) => { const x = Math.min(1, Math.max(0, (k - a) / (b - a))); return x * x * (3 - 2 * x); };
+  return { off: e(0, 0.18) - e(0.84, 1), belt: e(0.24, 0.44) - e(0.52, 0.74) };
+}
 const qU = new THREE.Quaternion(), qF = new THREE.Quaternion(), _G = v(), _f = v(), _S = v(), _g = v(), _tm = new THREE.Matrix4(), _ti = new THREE.Matrix4(), _w = new THREE.Matrix4();
 export interface GripResult { /** Separación palma-arma (m). */ right: number; left: number; /** Cuánto se ha acercado la izquierda por el guardamanos por no llegar (m). */ slide: number; /** Boca del arma en el marco del modelo. */ muzzle: THREE.Vector3 }
 /**
  * Coloca torso, brazos y muñeca. `dir` = dirección del blanco en el marco del modelo; `aim` 0..1 encarar; `w` 0..1 peso
  * sobre la pose que ya tuviera (golpes a mano, ingravidez). `drop` baja el arma (brazo tocado).
  */
-export function holdGun(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3D, g: HeldGun, dir: THREE.Vector3, aim: number, kick: number, drop: number, w = 1, leftFree = 0): GripResult | null {
+export function holdGun(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3D, g: HeldGun, dir: THREE.Vector3, aim: number, kick: number, drop: number, w = 1, leftFree = 0, reload = -1): GripResult | null {
   const torso = rig.get("mov_torso"), br = rig.get("mov_brazo_der"), bl = rig.get("mov_brazo_izq"), fr = rig.get("mov_antebrazo_der"), fl = rig.get("mov_antebrazo_izq");
   if (!torso || !br || !bl || !fr || !fl || br.parent !== torso) return null;
   const rest = torso.userData.rest as { r: THREE.Euler } | undefined, blade = (g.short ? 0.25 : 1) * BLADE * (0.55 + 0.45 * aim) * w;
@@ -75,6 +81,9 @@ export function holdGun(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3D,
   // Mano izquierda: si no llega al guardamanos, se desliza hacia el cajón hasta llegar
   const reach = (fl.position.length() * bl.scale.y + PALM.izq.length() * bl.scale.y) * 0.985; let slide = 0; const s = _h.clone();
   for (;; slide += 0.02) { s.copy(g.support); s.x = Math.max(0.08, s.x - slide); s.applyQuaternion(_q2).add(_G).applyMatrix4(_ti); if (s.distanceTo(bl.position) <= reach || g.support.x - slide <= 0.08) break; }
+  if (reload >= 0) { // mano izquierda: suelta el cargador, baja al cinto a por otro, lo mete y vuelve al guardamanos
+    const r = reloadPath(reload); _h.copy(g.mag).setY(g.mag.y - 0.06).applyQuaternion(_q2).add(_G); _n2.set(0.12, torso.position.y - 0.02, bl.position.z - 0.06); _h.lerp(_n2, r.belt).applyMatrix4(_ti); s.lerp(_h, r.off);
+  }
   const left = solveArm({ up: bl, fore: fl }, PALM.izq, s, -1, qU, qF); const wl = w * (1 - leftFree); bl.quaternion.slerp(qU, wl); fl.quaternion.slerp(qF, wl);
   // El arma: orientación exacta (la muñeca deshace los giros y las escalas de los huesos de los que cuelga)
   br.updateMatrix(); fr.updateMatrix(); _w.copy(_tm).multiply(br.matrix).multiply(fr.matrix);
