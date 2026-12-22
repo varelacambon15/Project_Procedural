@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EffectRunner, effectDef, isThrownGun } from "../src/weapons/effects";
+import { CHAIN_RANGE, EffectRunner, chainHops, effectDef, isThrownGun } from "../src/weapons/effects";
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "../src/game/thrownguns";
 import { hasKey } from "../src/i18n";
 import type { FireMode, WeaponSpec } from "../src/weapons/types";
@@ -130,5 +130,18 @@ describe("E40 · tanda 8 (legendarias)", () => {
   it("son firmas legendarias con nombre propio y textos en español y en inglés", () => {
     const ids = ["ghostcannon", "legs", "boomerang", "orbit"]; texts(...ids);
     for (const id of ids) { expect(effectDef(id)!.tier).toBe("L"); expect(effectDef(id)!.name).toBeTruthy(); }
+  });
+});
+
+describe("E40 · rayos encadenados", () => {
+  const line = (...x: number[]) => x.map((v, i) => ({ id: i, x: v })), dist = (a: { x: number }, b: { x: number }) => Math.abs(a.x - b.x);
+  const hops = (xs: number[], n: number, range = CHAIN_RANGE) => { const all = line(...xs); return chainHops(all[0], all, dist, n, range).map((e) => e.id); };
+  it("`n` son objetivos y el alcance son 5 m por salto, no `n` metros", () => {
+    expect(CHAIN_RANGE).toBe(5);
+    expect(hops([0, 4, 8, 12, 16], 2)).toEqual([1, 2]); expect(hops([0, 4, 8, 12, 16], 3)).toEqual([1, 2, 3]);
+  });
+  it("se corta si no hay nadie a tiro, va al más cercano y no repite ni vuelve al primero", () => {
+    expect(hops([0, 6], 3)).toEqual([]); expect(hops([0, 3, 9], 3)).toEqual([1]);
+    expect(hops([0, 5.5, -1], 3)).toEqual([2]); expect(hops([0, 9], 3, 12)).toEqual([1]);
   });
 });

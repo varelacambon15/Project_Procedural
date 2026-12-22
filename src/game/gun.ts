@@ -14,7 +14,7 @@ import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from 
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
-import { EffectRunner, SUNCORE, effectDef, isThrownGun, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
+import { CHAIN_RANGE, EffectRunner, SUNCORE, chainHops, effectDef, isThrownGun, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
@@ -3714,7 +3714,7 @@ export class Gun {
     for (const a of actions) {
       switch (a.type) {
         case "explode": this.explode(a.at, a.dmg, a.element, a.except, a.color); break;
-        case "chain": if (a.range) this.chain(a.from, a.dmg, a.range, a.n); else this.chain(a.from, a.dmg, a.n); break;
+        case "chain": this.chain(a.from, a.dmg, a.n, a.range); break;
         // (E17: el rebote suena al rebotar; antes solo se oía el impacto en el segundo enemigo. Duro si sale de un mech.)
         case "bounce": { const next = this.nearest(a.from, a.at, 15); if (next) { this.playFx(a.from.mech ? "rebote_duro" : "rebote_medio", 0.3); this.tracer(a.at, next.center, "#e8e1d3"); this.applyHit(next, "body", next.center, a.dmg, this.fx?.element() as Element ?? null, false, false); } break; }
         case "igniteNear": for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) { this.tracer(a.at, o.center, "#ff9a4a", 0.15); this.applyHit(o, "body", o.center, a.dmg * 0.3, "fuego", false, false); } break;
@@ -3799,14 +3799,12 @@ export class Gun {
     return this.hooks.dummies().filter((d) => d !== from && d.alive && !skip.includes(d) && d.center.distanceTo(at) < max)
       .sort((x, y) => x.center.distanceTo(at) - y.center.distanceTo(at))[0];
   }
-  /** Descarga eléctrica: salta a `jumps` enemigos cercanos con un arco corto. */
-  private chain(from: Dummy, dmg: number, range: number, jumps = 2) {
-    const done: Dummy[] = [];
+  /** Descarga eléctrica: salta a `jumps` enemigos, cada uno a menos de `range` m del anterior, con un arco corto. */
+  private chain(from: Dummy, dmg: number, jumps: number, range = CHAIN_RANGE) {
     let src = from.center;
-    for (let i = 0; i < jumps; i++) {
-      const n = this.nearest(from, src, range, done); if (!n) break;
-      done.push(n); this.tracer(src, n.center, "#8fd8ff", 0.15);
-      this.applyHit(n, "body", n.center, dmg, null, false, false); n.applyStatus("electrico", dmg); src = n.center;
+    for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
+      const at = n.center; this.tracer(src, at, "#8fd8ff", 0.15); src = at;
+      this.applyHit(n, "body", at, dmg, null, false, false); n.applyStatus("electrico", dmg);
     }
   }
   /** Explosión: destello, onda y daño a los enemigos cercanos (`fxOnly`: solo el efecto, p. ej. bombas enemigas). */

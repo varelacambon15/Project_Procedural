@@ -85,10 +85,24 @@ export interface ThrowAux { shot?: number; every?: number; seconds?: number; ran
 const THROWN_GUNS = new Set(["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]);
 export const isThrownGun = (sig: string | null | undefined) => !!sig && THROWN_GUNS.has(sig);
 
+/** Alcance por defecto de cada salto de un rayo encadenado (m). Hasta E40 se usaba el número de objetivos como metros. */
+export const CHAIN_RANGE = 5;
+/** Enemigos a los que salta un rayo: cada salto va al más cercano al anterior, sin repetir y a menos de `range` m. */
+export function chainHops<E>(from: E, all: E[], dist: (a: E, b: E) => number, jumps: number, range: number): E[] {
+  const out: E[] = [];
+  for (let src = from; out.length < jumps;) {
+    let best: E | null = null, bd = range;
+    for (const e of all) { if (e === from || out.includes(e)) continue; const d = dist(src, e); if (d < bd) { bd = d; best = e; } }
+    if (best === null) break;
+    out.push(best); src = best;
+  }
+  return out;
+}
+
 /** Acciones que pide un efecto; las ejecuta el juego (que sabe de posiciones, rayos y enemigos). */
 export type FxAction<T, V> =
   | { type: "explode"; at: V; dmg: number; element: El | null; except?: T; color?: number }
-  | { type: "chain"; from: T; dmg: number; n: number; /** Alcance de cada salto (m). Sin él, la capa de juego usa `n` como metros y salta dos veces, como siempre. */ range?: number }
+  | { type: "chain"; from: T; dmg: number; n: number; /** Alcance de cada salto (m); sin él, CHAIN_RANGE. */ range?: number }
   | { type: "bounce"; from: T; at: V; dmg: number }
   | { type: "igniteNear"; at: V; radius: number; dmg: number; except?: T }
   | { type: "unstableNear"; at: V; radius: number; seconds: number; except?: T }

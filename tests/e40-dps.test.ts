@@ -29,7 +29,7 @@ function dps(id: string | null, type: WeaponType, group: boolean): number {
     const others = (i: number | undefined, k = n) => [...Array(n).keys()].filter((x) => x !== i).slice(0, k);
     const run = (acts: FxAction<number, number>[]) => { for (const a of acts) switch (a.type) {
       case "explode": others(a.except).forEach((i) => deal(i, a.dmg)); break;
-      case "chain": others(a.from, a.range ? a.n : 2).forEach((i) => deal(i, a.dmg)); break; // (generoso: todos al alcance)
+      case "chain": others(a.from, a.n).forEach((i) => deal(i, a.dmg)); break; // (generoso: todos al alcance)
       case "bounce": others(a.from, 1).forEach((i) => deal(i, a.dmg)); break;
       case "igniteNear": others(a.except).forEach((i) => deal(i, a.dmg * 0.3)); break;
       case "shards": others(undefined, a.n).forEach((i) => deal(i, a.dmg)); break;

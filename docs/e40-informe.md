@@ -50,6 +50,6 @@ El **Núcleo de Plasma** (antes «Núcleo Solar») ya era la legendaria de esfer
 - Partida real, sonido, móvil ni pasillos estrechos.
 - De lejos, las patas apenas se distinguen.
 
-## Para decidir
+## Cambio que notarás
 
-- Fallo anterior: los rayos de las armas eléctricas usan el número de objetivos como metros (2-4 m de alcance). Corregirlo cambia el equilibrio.
+- Los rayos saltan ahora 5 m por enemigo (antes, 2-4 m por un fallo): las armas eléctricas ganan contra grupos.
