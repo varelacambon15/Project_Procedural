@@ -3,6 +3,7 @@
 // montan en la junta del cajón (armas despiezadas) o en un corte del cuerpo (armas enteras).
 // Coordenadas del arma: metros, +X hacia la boca, +Y arriba. `at` es el centro de la junta.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { barrelOf, curveP, prism, safeBevel, screws2, softBox, turned } from "./detail";
 import { arcPath, crease, fillet, sweep, type P2 } from "./loft";
 import type { Profile } from "./variation";
@@ -287,4 +288,28 @@ export function buildPatch(x: number, y: number, side: number, s = 0.035): THREE
   const p = box(s, s * 0.7, 0.002, x, y, "procmetal"); p.position.z = side; p.rotation.z = 0.08; g.add(p);
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const r = box(0.003, 0.003, 0.002, x + dx * s * 0.4, y + dy * s * 0.25, "procpad"); r.position.z = side + Math.sign(side) * 0.0015; g.add(r); }
   return g;
+}
+
+const torres = new Map<string, THREE.BufferGeometry>();
+/**
+ * Soporte de mira de `w`×`h`×`d` m centrado en el origen (como un `BoxGeometry`): pie con mordaza y tornillos, cuerpo más
+ * estrecho con los costados rebajados y ventanas, y meseta arriba. Los alzadores altos eran un taco macizo que parecía un ladrillo
+ * bajo la mira. Por debajo de 11 mm se queda en taco: no hay sitio para más. Geometría compartida por medida (al medio milímetro).
+ */
+export function sightTower(w: number, h: number, d: number): THREE.BufferGeometry {
+  const q = (v: number) => Math.round(v * 2000) / 2000, key = `${q(w)}|${q(h)}|${q(d)}`; let g = torres.get(key); if (g) return g;
+  if (h < 0.011) { g = new THREE.BoxGeometry(w, h, d); torres.set(key, g); return g; }
+  const W = w / 2, y0 = -h / 2, y1 = h / 2, pie = Math.min(0.006, h * 0.24), mes = Math.min(0.0036, h * 0.16), c = Math.min(0.0011, w * 0.06);
+  const saca = (p: [number, number][], fondo: number, huecos: [number, number][][] = [], z = 0) => {
+    const s = new THREE.Shape(p.map((v) => new THREE.Vector2(...v))); for (const u of huecos) s.holes.push(new THREE.Path(u.map((v) => new THREE.Vector2(...v))));
+    const b = 0.0005, e = new THREE.ExtrudeGeometry(s, { depth: fondo - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 4 }); e.translate(0, 0, z - fondo / 2 + b); return e;
+  };
+  const m = Math.min(W * 0.36, h * 0.3), a = y0 + pie - 0.0006, b = y1 - mes + 0.0006, H = b - a, lado = (t: number) => W - 0.0006 - m * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.8, n = 6, bor: [number, number][] = [];
+  for (let i = 0; i <= n; i++) bor.push([lado(i / n) , a + (H * i) / n]); for (let i = n; i >= 0; i--) bor.push([-lado(i / n), a + (H * i) / n]);
+  const hue: [number, number][][] = [], libre = 2 * (W - m) - 0.006; if (H > 0.0095 && libre > 0.006) { const k = Math.max(1, Math.round(libre / 0.024)), an = (libre - (k - 1) * 0.004) / k, h0 = a + Math.min(0.0032, H * 0.2), h1 = b - Math.min(0.0032, H * 0.2), r = Math.min(an, h1 - h0) * 0.24;
+    for (let i = 0; i < k; i++) { const x0 = -libre / 2 + i * (an + 0.004), x1 = x0 + an; hue.push([[x0 + r, h0], [x0, h0 + r], [x0, h1 - r], [x0 + r, h1], [x1 - r, h1], [x1, h1 - r], [x1, h0 + r], [x1 - r, h0]]); } }
+  const G: THREE.BufferGeometry[] = [saca([[-W, y0], [W, y0], [W, y0 + pie - c], [W - c, y0 + pie], [-W + c, y0 + pie], [-W, y0 + pie - c]], d), saca([[-W, y1 - mes], [W, y1 - mes], [W, y1], [-W, y1]], d * 0.94), saca(bor, d * 0.66, hue)];
+  const nt = w > 0.034 ? 2 : 1; for (let i = 0; i < nt; i++) for (const s of [1, -1]) { const t = new THREE.CylinderGeometry(Math.min(0.0023, pie * 0.4), Math.min(0.0025, pie * 0.44), 0.0012, 6).toNonIndexed(); t.rotateX((s * Math.PI) / 2); t.translate(nt === 1 ? 0 : (i ? 1 : -1) * W * 0.6, y0 + pie * 0.48, s * (d / 2 + 0.0004)); G.push(t); }
+  g = mergeGeometries(G, false)!; const uv = g.attributes.uv as THREE.BufferAttribute; (uv.array as Float32Array).fill(0.5); // (0,5 = sin borde gastado: las UV de la extrusión van en metros)
+  torres.set(key, g); return g;
 }

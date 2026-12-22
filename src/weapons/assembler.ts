@@ -38,7 +38,7 @@ function markMesh(stamps: Stamp[], name: string): THREE.Mesh {
   m.name = name; // applyFinish necesita el nombre para escoger el material del acabado común
   return m;
 }
-import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX, type ProcStock } from "./procparts";
+import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX, sightTower, type ProcStock } from "./procparts";
 
 /** Detalla el guardamanos liso del kit (se leía como una cuña sin terminar). Trabaja en coordenadas de la pieza. */
 function dressHandguard(node: THREE.Object3D) {
@@ -322,7 +322,11 @@ export class WeaponAssembler {
     if (!this.cache.has(key)) this.cache.set(key, this.fetchModel(this.baseUrl + file));
     const scene = (await this.cache.get(key)!).clone(true);
     scene.traverse((o) => {
-      if (/^alzador/.test(o.name)) o.scale.y *= riser / glbRiser;
+      if (/^alzador/.test(o.name)) {
+        // (alto: soporte con forma en vez del taco estirado; mismas medidas, así que la mira no se mueve)
+        const a = o as THREE.Mesh, k = riser / glbRiser; if (!a.isMesh || riser < 0.011) o.scale.y *= k;
+        else { a.geometry.computeBoundingBox(); const b = a.geometry.boundingBox!, s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()); a.geometry = sightTower(s.x, s.y * k, s.z); a.position.x += c.x; a.position.y += c.y * k; a.position.z += c.z; }
+      }
       else if (/^cabeza/.test(o.name) && !/^cabeza/.test(o.parent?.name ?? "")) o.position.y += riser - glbRiser;
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; const mats = ([] as THREE.Material[]).concat(m.material); if (!mats.some((x) => /inserto/.test(x.name))) m.material = Array.isArray(m.material) ? m.material.map(finish) : finish(m.material); }
@@ -540,7 +544,7 @@ export class WeaponAssembler {
               const seat = topUnder(cx - 0.03, cx + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
               const bh = Math.max(0.006, optBottom - base);
               const pie = footX(kitOptic, cx);
-              const block = new THREE.Mesh(new THREE.BoxGeometry(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+              const block = new THREE.Mesh(sightTower(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
               block.position.set((pie[0] + pie[1]) / 2, (optBottom + base) / 2, 0);
               add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
             }
@@ -937,7 +941,7 @@ export class WeaponAssembler {
       const from = { id: spec.optic ?? `iron:${ironSet.id}`, label: ironSet.name, pack: "iron" } as AssetEntry;
       if (Math.abs(liftAfter) > 0.002) {
         // Alza sin alzador elástico: la pieza sube sobre un taco (no queda flotando sobre el raíl)
-        const block = new THREE.Mesh(new THREE.BoxGeometry(0.032, Math.abs(liftAfter) + 0.002, 0.02), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+        const block = new THREE.Mesh(sightTower(0.032, Math.abs(liftAfter) + 0.002, 0.02), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
         block.position.set(railTop.x, railTop.y + liftAfter / 2, 0);
         add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
       }
@@ -966,7 +970,7 @@ export class WeaponAssembler {
         const seat = topUnder(opticTarget.x - 0.03, opticTarget.x + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
         const bh = Math.max(0.006, optBottom - base);
         const pie = footX(opt, opticTarget.x);
-        const block = new THREE.Mesh(new THREE.BoxGeometry(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+        const block = new THREE.Mesh(sightTower(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
         block.position.set((pie[0] + pie[1]) / 2, (optBottom + base) / 2, 0);
         add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
       }
@@ -995,7 +999,7 @@ export class WeaponAssembler {
           const seat = topUnder(cx - 0.03, cx + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
           const bh = Math.max(0.006, optBottom - base);
           const pie = footX(opt, cx);
-          const block = new THREE.Mesh(new THREE.BoxGeometry(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+          const block = new THREE.Mesh(sightTower(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
           block.position.set((pie[0] + pie[1]) / 2, (optBottom + base) / 2, 0);
           add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
         }
