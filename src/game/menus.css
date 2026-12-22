@@ -674,9 +674,10 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 /* Apertura digital del inventario: el panel se despliega desde el centro con barrido de brillo */
 #inventory:not([hidden]) { animation: invOpen .34s cubic-bezier(.16,.84,.28,1) both; transform-origin: 50% 42%; }
 #inventory:not([hidden])::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, rgba(120,220,255,.22) 48%, rgba(120,220,255,.35) 50%, rgba(120,220,255,.22) 52%, transparent 100%); mix-blend-mode: screen; animation: invScan .48s ease-out both; }
-#inventory:not([hidden]) .panel { animation: invPanel .42s cubic-bezier(.16,.84,.28,1) both; }
-#inventory:not([hidden]) .panel:nth-child(2) { animation-delay: .04s; }
-#inventory:not([hidden]) .panel:nth-child(3) { animation-delay: .08s; }
+/* E36: solo al abrir (clase .opening, 600 ms); antes se repetía en cada redibujo y el panel subía y bajaba */
+#inventory.opening:not([hidden]) .panel { animation: invPanel .42s cubic-bezier(.16,.84,.28,1) both; }
+#inventory.opening:not([hidden]) .panel:nth-child(2) { animation-delay: .04s; }
+#inventory.opening:not([hidden]) .panel:nth-child(3) { animation-delay: .08s; }
 @keyframes invOpen { 0% { opacity: 0; clip-path: inset(48% 44% 48% 44%); filter: brightness(1.9) saturate(1.3); } 58% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.12); } 100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; } }
 @keyframes invScan { 0% { opacity: 0; transform: translateY(-55%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(55%); } }
 @keyframes invPanel { 0% { opacity: 0; transform: translateY(10px) scale(.985); } 100% { opacity: 1; transform: none; } }

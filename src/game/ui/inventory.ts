@@ -18,6 +18,7 @@ const cls = (t: string) => (t === "bullpup" ? "rifle" : t);
 import { accessoriesOf } from "../../weapons/accbank";
 import { scrap } from "../../weapons/workshop";
 import { t } from "../../i18n";
+import { focusKey, keepScroll } from "./keepview";
 import type { Inventory, Item } from "../inventory";
 import { $, keyHint, softConfirm, tileHTML, weaponCard, type Thumbnails } from "./common";
 
@@ -150,12 +151,16 @@ export class InventoryScreen {
   storageMode = false;
   open(storage = false) {
     this.storageMode = storage; this.isOpen = true; this.el.hidden = false; if (storage) this.tab = "gear";
+    // E36: la entrada de los paneles (sube 10 px y aparece) solo al abrir, no en cada redibujo
+    this.el.classList.add("opening"); clearTimeout(this.openT); this.openT = window.setTimeout(() => this.el.classList.remove("opening"), 600);
+    this.drawn = "";
     this.el.classList.toggle("storage-mode", storage);
     this.el.querySelector("h1")!.textContent = t(storage ? "ui.storage" : "ui.inventory");
     const w = this.selected && this.inv.find(this.selected.uid);
     if (!this.selected || (!storage && w?.area === "storage")) this.sel = this.inv.current?.uid ?? this.inv.carried[0]?.uid ?? (storage ? this.inv.all[0]?.uid : null) ?? null;
     this.render();
   }
+  private openT = 0;
   close() { this.isOpen = false; this.el.hidden = true; this.el.classList.remove("storage-mode"); this.el.querySelector("h1")!.textContent = t("ui.inventory"); this.hooks.close(); }
   /** Tras quitar el arma elegida: la equipada, o la primera que se vea. */
   private reselect() { this.sel = this.inv.current?.uid ?? (this.storageMode ? this.inv.all : this.inv.carried)[0]?.uid ?? null; }
@@ -242,7 +247,17 @@ export class InventoryScreen {
     el.innerHTML = (InventoryScreen.TABS).map((k) => `<button type="button" class="chip ${this.tab === k ? "on" : ""}" data-tab="${k}">${t(`sp.tab.${k}`)}</button>`).join("");
   }
 
+  /** Pestaña (y modo almacén) del último dibujo: el desplazamiento solo se conserva si se redibuja lo mismo. */
+  private drawn = "";
+  /** Redibuja conservando el desplazamiento de los paneles y el foco (E36: antes volvían arriba en cada refresco). */
   render() {
+    const body = $("inv-body"), now = `${this.tab}:${this.storageMode}`, same = now === this.drawn;
+    const f = document.activeElement as HTMLElement | null, key = f && this.el.contains(f) ? focusKey(f) : null;
+    keepScroll(() => [body, ...Array.from(body.querySelectorAll<HTMLElement>(".panel"))], () => this.draw(), same);
+    this.drawn = now;
+    if (key && same && document.activeElement !== f) this.el.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
+  }
+  private draw() {
     this.renderTabs();
     if (this.tab === "skills" && !this.storageMode) return this.renderSkills();
     if (this.tab === "tree" && !this.storageMode) return this.renderTree();
