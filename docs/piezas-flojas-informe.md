@@ -18,7 +18,7 @@ Rama `claude/piezas-flojas`, sobre `claude/tripo-importador`.
 
 ## Verificado
 - `npx tsc --noEmit -p .`, sin errores.
-- Suite completa: en marcha; el resultado se añade al terminar.
+- Suite completa (sin `tests/effects.test.ts`): 1.494 tests en verde, 2 omitidos (`pack7`) y ningún fallo.
 - Capturas del arma suelta, antes y después, miradas una a una.
 
 ## No visto
