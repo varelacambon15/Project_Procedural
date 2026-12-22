@@ -22,7 +22,7 @@ Rama `claude/niveles-variedad`, desde `sonnet/integra-20-12`. Medido con 200 sem
 - El recorrido usa los colisionadores reales, andando, con 1,8 m de alto y escalón de 0,42.
 - Arenas: 210 generadas y tres mutaciones de cada una, con acceso a toda la planta.
 - `tsc` limpio. Tests nuevos: `puertas-libres`, `corridorplan` y `arenavariedad`. Los once ficheros de test de incursión que toca, en verde sin cambiar valores esperados.
-- Capturas miradas: 30 pasillos de seis temas a 960×470, dos a 1280×720 y los cinco repartos de arena a 1280×720. Se distinguen de un vistazo. Ahí vi y corregí luces solapadas con la pared y dinteles flotando en las azoteas.
+- Capturas miradas: 30 pasillos de seis temas a 960×470, cuatro a 1280×720 y los cinco repartos de arena a 1280×720. Se distinguen de un vistazo. Ahí vi y corregí luces solapadas con la pared y dinteles flotando en las azoteas.
 
 ## No visto en el juego
 - No lo he jugado: ni ritmo de combate ni si alguna forma cansa.
