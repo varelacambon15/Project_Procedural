@@ -124,8 +124,8 @@ function loadRaw(code: PbrCode): Promise<PbrTextures> {
       if (pbrLight()) for (const t of [albedo, normal, orm]) dropTopMip(t);
       return { albedo: configure(albedo, "albedo"), normal: configure(normal, "normal"), orm: configure(orm, "orm") };
     });
-    // Un fallo no se cachea: se podrá reintentar, pero solo una vez. Los KTX2 no se versionan (.gitignore): en un build sin
-    // ellos cada mapa de incursión volvía a pedir las 36 texturas (y a llenar la consola).
+    // Un fallo no se cachea: se podrá reintentar, pero solo una vez. En un build sin los
+    // KTX2 cada mapa de incursión volvía a pedir las 36 texturas (y a llenar la consola).
     p.catch(() => { rawCache.delete(code); misses.set(code, (misses.get(code) ?? 0) + 1); });
     rawCache.set(code, p);
   }
@@ -171,6 +171,15 @@ export function loadPbrTextures(code: PbrCode, repeat: readonly [number, number]
  * En el paso 2 el albedo iba tal cual y el hall/campo pasaron de gris claro a hormigón casi negro (media M01 = 0,03).
  */
 interface PbrDetail { pbrAlbedo: { value: THREE.Texture }; pbrInvMean: { value: number }; pbrK: { value: number }; pbrTint: { value: THREE.Vector3 } }
+/**
+ * Las normales van en KTX2 con `toktx --normal_mode`: X en RGB e Y en alfa (dos planos ETC1S, más precisos que uno RGB).
+ * El trozo de three lee XYZ de RGB: ahí salía (x,x,x), casi cero en lo plano, y al normalizar daba ruido y NaN (bloques
+ * negros tras el bloom). Se leen X e Y de donde están y se reconstruye Z.
+ */
+export const PBR_NORMAL_CHUNK = THREE.ShaderChunk.normal_fragment_maps.replace(
+  "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;",
+  "vec3 mapN; mapN.xy = texture2D( normalMap, vNormalMapUv ).ra * 2.0 - 1.0; mapN.z = sqrt( max( 0.0, 1.0 - dot( mapN.xy, mapN.xy ) ) );",
+);
 const detail = new WeakMap<THREE.Material, PbrDetail>();
 /** Albedo PBR (detalle) de un material ya aplicado: para anisotropía y VRAM. */
 export const pbrAlbedoOf = (m: THREE.Material): THREE.Texture | null => detail.get(m)?.pbrAlbedo.value ?? null;
@@ -204,6 +213,7 @@ export function applyPbrToMaterial(mat: THREE.MeshStandardMaterial, tex: PbrText
     prev?.call(mat, sh, r);
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader
+      .replace("#include <normal_fragment_maps>", PBR_NORMAL_CHUNK)
       .replace("#include <common>", "#include <common>\nuniform sampler2D pbrAlbedo; uniform float pbrInvMean; uniform float pbrK; uniform vec3 pbrTint;")
       .replace("#include <map_fragment>", `#include <map_fragment>
 #ifdef USE_NORMALMAP
@@ -214,7 +224,7 @@ export function applyPbrToMaterial(mat: THREE.MeshStandardMaterial, tex: PbrText
 #endif`);
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|pbr30`;
+  mat.customProgramCacheKey = () => `${prevKey()}|pbr31`;
   mat.userData.pbrApplied = true;
   mat.needsUpdate = true;
   return mat;
