@@ -48,3 +48,12 @@ export function tira(g, cam, gr, w, c) {
 }
 /** Curva de Catmull-Rom por unos puntos de control. */
 export function curva(P, por = 5) { const o = []; for (let i = 0; i + 1 < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < por; k++) { const t = k / por; o.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3))); } } o.push(P.at(-1)); return o; }
+/** Almohadilla (carrillera): sección oval a lo largo de X entre `x0` y `x1`, con los extremos redondeados; suelo en `y0`, lomo en `y1`. */
+export function almohada(g, x0, x1, y0, y1, w, c, { n = 3.2, zc = 0, r = 0.007 } = {}) {
+  const K = 24, F = []; for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; F.push([x0 + r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]); } F.reverse(); const G = F.map(([x, e]) => [x0 + (x0 + r - x), e]).reverse(); void G;
+  const E = []; for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; E.push([x0 + r - r * Math.cos(a), r - r * Math.sin(a)]); } const T = [...E, ...E.map(([x, e]) => [x1 - (x - x0), e]).reverse()];
+  const P = T.map(([x, e]) => Array.from({ length: K }, (_, k) => { const a = (k / K) * Math.PI * 2, C = Math.cos(a), Z = Math.sin(a), q = 2 / n; return [x, (y0 + y1) / 2 + Math.sign(C) * Math.abs(C) ** q * ((y1 - y0) / 2 - e), zc + Math.sign(Z) * Math.abs(Z) ** q * (w - e)]; }));
+  const cen = (i) => [T[i][0], (y0 + y1) / 2, zc], nor = (i, k) => { const o = sub(P[i][k], cen(i)), t = sub(P[i][(k + 1) % K], P[i][(k + K - 1) % K]), u = sub(P[Math.min(T.length - 1, i + 1)][k], P[Math.max(0, i - 1)][k]), m = uni(cruz(t, u)); return dot(m, o) < 0 ? m.map((v) => -v) : m; };
+  for (let i = 0; i + 1 < T.length; i++) for (let k = 0; k < K; k++) { const j = (k + 1) % K, N = [nor(i, k), nor(i, j), nor(i + 1, j), nor(i + 1, k)]; tri(g, [P[i][k], P[i][j], P[i + 1][j]], [N[0], N[1], N[2]], c); tri(g, [P[i][k], P[i + 1][j], P[i + 1][k]], [N[0], N[2], N[3]], c); }
+  for (const [i, s] of [[0, -1], [T.length - 1, 1]]) for (let k = 0; k < K; k++) tri(g, [cen(i), P[i][k], P[i][(k + 1) % K]], [[s, 0, 0], [s, 0, 0], [s, 0, 0]], c);
+}

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Arreglos a medida de dos piezas de pack (idempotente): la base que le faltaba al raíl del x-arx-160 (24 dientes sueltos a
+// Arreglos a medida de piezas de pack (idempotente): la base que le faltaba al raíl del x-arx-160 (24 dientes sueltos a
 // 4 mm del lomo) y el freno k-att-brake-lp5bolpm1, que era solo el aro delantero y quedaba como un disco en el aire.
 import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
 import { nuevo, torno } from "./lib/torno.mjs";
+import { almohada } from "./lib/empunadura.mjs";
 const DIR = "assets/weapons/", MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8"));
 /** Prisma recto de un polígono (x, y) entre dos z, con caras vivas. */
 function prisma(g, poly, z0, z1, c) {
@@ -29,4 +30,17 @@ function prisma(g, poly, z0, z1, c) {
   for (let k = 0; k < 2; k++) { const s = k ? -1 : 1; prisma(g, [[0.003, -0.0035], [0.0072, -0.0035], [0.0072, 0.0035], [0.003, 0.0035]], s > 0 ? 0.0116 : -0.0128, s > 0 ? 0.0128 : -0.0116, c); } // (planos para la llave)
   const q = { ...ps[0], P: g.P, N: g.N, C: g.C, idx: g.idx }, b = boxOf([q]); writeFileSync(DIR + e.file, build([q])); e.bounds = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profile) e.profile = profile([q], e.profile.top?.length ?? 16); e.triangles = g.idx.length / 3; console.log("k-att-brake-lp5bolpm1:", antes, "->", g.idx.length / 3, "tri", JSON.stringify(e.bounds));
 }
+/** Añade triángulos a la pieza `rol` de un arma y pone al día sus cajas. */
+function anade(id, rol, marca, f) {
+  const e = MAN.weapons.find((w) => w.id === id); if (e[marca]) return; const ps = parse(readFileSync(DIR + e.file)), r = ps.find((p) => p.role === rol), g = nuevo(), k = r.C?.k ?? 3, col = r.C ? [0, 1, 2].map((c) => { const v = r.C.d.filter((_, i) => i % k === c).sort((a, b) => a - b); return v[v.length >> 1]; }) : [1, 1, 1]; f(g, col, e);
+  const b = r.P.length / 3; r.P = [...r.P, ...g.P]; r.N = [...r.N, ...g.N]; if (r.C) { const d = []; for (let i = 0; i < g.C.d.length; i += 3) d.push(g.C.d[i], g.C.d[i + 1], g.C.d[i + 2], ...(k === 4 ? [1] : [])); r.C.d = [...r.C.d, ...d]; } r.idx = [...r.idx, ...g.idx.map((i) => i + b)];
+  writeFileSync(DIR + e.file, build(ps)); const B = boxOf([r]), T = boxOf(ps); e.partBounds[rol] = { min: B.lo.map(r4), max: B.hi.map(r4) }; e.bounds = { min: T.lo.map(r4), max: T.hi.map(r4) }; if (e.profiles?.[rol]) e.profiles[rol] = profile([r]); e[marca] = true; e.triangles = Math.round(ps.reduce((a, p) => a + p.idx.length / 3, 0)); console.log(id, rol, "+", g.idx.length / 3, "tri");
+}
+// Guardamanos calado del x-p4-lvoa-c: acababa en boca abierta sin cañón dentro (y el freno que se le montaba, en el aire)
+anade("x-p4-lvoa-c", "front", "canon", (g, c, e) => {
+  const y = 0.0846, z = 0.001, r = 0.0088, o = c.map((q) => q * 0.8); torno(g, [[0.018, 0], [0.018, r * 1.35], [0.12, r * 1.35], [0.122, r], [0.235, r], [0.236, r * 1.9], [0.262, r * 1.9], [0.263, r], [0.432, r], [0.4325, r * 1.18], [0.447, r * 1.18], [0.4475, r], [0.4635, r], [0.4643, r - 0.0009], [0.4643, 0.0048], [0.464, 0.0044], [0.449, 0.0044], [0.4489, 0]], y, z, o, { lados: 20 });
+  e.sockets.muzzle = { ...e.sockets.muzzle, pos: [0.4643, y, z], diameter: 0.0176 };
+});
+// Culata del x-k-nordlys: las tres varillas de la carrillera sin carrillera
+anade("x-k-nordlys", "stock", "carrillera", (g, c) => { almohada(g, -0.533, -0.423, 0.083, 0.106, 0.0205, c, { zc: -0.0028 }); almohada(g, -0.5315, -0.4245, 0.0795, 0.0842, 0.0145, c.map((q) => q * 0.7), { zc: -0.0028, r: 0.002 }); });
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
