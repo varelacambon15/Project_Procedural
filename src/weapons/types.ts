@@ -31,6 +31,8 @@ export interface AssetEntry {
   /** Si está en cuarentena, el motivo. */
   quarantine?: string;
   /** Caja de cada pieza por rol, y roles que son de madera. */
+  /** (E37) Familia del pozo del cargador: las armas de la misma familia se lo prestan aunque sean de otro tipo. */
+  pozo?: string;
   partBounds?: Partial<Record<PartRole, { min: [number, number, number]; max: [number, number, number] }>>;
   wood?: PartRole[];
   /** Perfil lateral (silueta) de cada pieza por rol. */
