@@ -23,7 +23,10 @@ Rama `claude/e40-efectos`, desde `sonnet/integra-20-12` (0.26.0). Auditoría: `d
 - Bumerán (L): al 35%, hasta 3 enemigos; explosión al 60%.
 - Órbita (L): esfera perseguidora; explosión al 100%.
 
-Sabueso y Racimo también se reconstruyen ahora en la mano.
+**Después** (a petición tuya)
+- Ancla de gravedad (L, 2f172676): cada 10 disparos, atrae a 6 m durante 2 s y estalla (×1,5); enfriamiento de 6 s.
+- Rayos eléctricos (3350da25): saltan 5 m por enemigo; antes, 2-4 m por un fallo.
+- Núcleo de Plasma (60a7a85b), antes «Núcleo Solar»: la legendaria de esferas; más daño en automáticas (fusil: antes 0,54).
 
 ## DPS simulado (jefe / grupo, respecto al arma sin efecto)
 
@@ -36,20 +39,14 @@ Sabueso y Racimo también se reconstruyen ahora en la mano.
 | Recarga detonante | 1,77/2,06 | 3,48/4,08 |
 | Núcleo de Plasma | 1,31/1,75 | 2,12/2,89 |
 
-El **Núcleo de Plasma** (antes «Núcleo Solar») ya era la legendaria de esferas. A petición tuya ahora es de plasma y pega más en automáticas (antes 0,54 en fusil).
-
 ## Verificado
 
 - `tsc` y `vite build`: OK. `effects.test.ts` (aparte): 35/35.
-- Suite: 1.461 pasan, 2 omitidas y **no está en verde**: fallan `search`, `e04` y `materials` (falta `pngjs`). Los tres fallan igual en la 0.26.0 sin mis cambios.
-- Tests nuevos: 19.
-- En el juego (sala de tiro): vuelos, daño y reconstrucción de las tres lanzables; veneno, réplica, rayo, ráfaga, automático y doble recarga.
+- Suite: 1.466 pasan, 2 omitidas y **no está en verde**: fallan `search`, `e04` y `materials` (falta `pngjs`). Los tres fallan igual en la 0.26.0 sin mis cambios.
+- Tests nuevos: 24.
+- En el juego (sala de tiro): las tres lanzables, veneno, réplica, rayo, ráfaga, automático, doble recarga, esfera de plasma y atracción del Ancla.
 
 ## No visto
 
 - Partida real, sonido, móvil ni pasillos estrechos.
 - De lejos, las patas apenas se distinguen.
-
-## Cambio que notarás
-
-- Los rayos saltan ahora 5 m por enemigo (antes, 2-4 m por un fallo): las armas eléctricas ganan contra grupos.
