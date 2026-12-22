@@ -53,3 +53,41 @@ describe("E40 · tanda 6", () => {
   });
   it("textos en español y en inglés", () => texts("battlebreath", "thermal", "killchain", "elemcycle"));
 });
+
+describe("E40 · tanda 7", () => {
+  it("doble recarga: solo con el cargador vacío", () => {
+    const r = mk("doublereload");
+    r.reloadStart(0, 40); expect(r.reloadEnd()).toEqual([{ type: "reloadOther" }]); expect(r.reloadEnd()).toEqual([]);
+    r.reloadStart(5, 40); expect(r.reloadEnd()).toEqual([]);
+    r.reloadStart(0, 40); r.reloadStart(1, 40); expect(r.reloadEnd()).toEqual([]); // (la vacía se canceló)
+  });
+  it("ventana de oportunidad: +25 % al deslizarse y 3 s después", () => {
+    const r = mk("opportunity"); expect(shot(r).dmg).toBe(1);
+    tick(r, 0.1, { sliding: true }); expect(shot(r).dmg).toBeCloseTo(1.25);
+    tick(r, 2.9); expect(shot(r).dmg).toBeCloseTo(1.25);
+    tick(r, 0.2); expect(shot(r).dmg).toBe(1);
+  });
+  it("lluvia ácida: 4 + 5 % del daño por segundo y pila, hasta 3 pilas de 4 s", () => {
+    const r = mk("acidrain"), dps = (now: number, t = "a") => (hit(r, t, now)[0] as { dps: number }).dps;
+    expect(hit(r, "z")).toEqual([{ type: "dot", target: "z", dps: 6, seconds: 4 }]);
+    expect([dps(0), dps(1), dps(2), dps(3)]).toEqual([6, 12, 18, 18]);
+    expect(dps(3, "b")).toBe(6); expect(dps(7.1)).toBe(6);
+  });
+  it("modo de ruptura: 10 impactos dan 6 s de automático con −35 % de retroceso", () => {
+    const r = mk("breakmode", "semi");
+    for (let i = 0; i < 9; i++) hit(r);
+    expect(r.fireMode("semi")).toBe("semi"); expect(shot(r).recoil).toBe(1);
+    hit(r); expect(r.fireMode("semi")).toBe("auto"); expect(shot(r).recoil).toBeCloseTo(0.65);
+    for (let i = 0; i < 10; i++) hit(r); // (no se acumula mientras dura)
+    tick(r, 6.1); expect(r.fireMode("semi")).toBe("semi"); expect(r.ammoPerShot()).toBe(1);
+  });
+  it("modo por apuntado: ráfaga de 3 en cadera; al apuntar, tiro suelto con +45 %", () => {
+    const r = mk("aimmode");
+    expect(r.fireMode("auto")).toBe("burst"); expect(r.burstSize()).toBe(3); expect(shot(r).dmg).toBe(1);
+    tick(r, 0.1, { aiming: true });
+    expect(r.fireMode("auto", true)).toBe("burst"); expect(shot(r, { aiming: true }).dmg).toBe(1); // (ráfaga ya empezada)
+    expect(r.fireMode("auto")).toBe("semi"); expect(shot(r, { aiming: true }).dmg).toBeCloseTo(1.45);
+    expect(mk("thermal").fireMode("auto")).toBe("auto"); expect(mk("thermal").burstSize()).toBeNull();
+  });
+  it("textos en español y en inglés", () => texts("doublereload", "opportunity", "acidrain", "breakmode", "aimmode"));
+});

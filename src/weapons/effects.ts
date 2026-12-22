@@ -2,7 +2,7 @@
 // el arma pregunta "¿qué cambia este disparo / impacto / baja?" y recibe multiplicadores y ACCIONES (explotar,
 // encadenar, prender…), que ejecuta la capa de juego. Así no hay lógica de efectos suelta en gun.ts.
 import data from "../data/effects.json";
-import type { Effect, RarityId, WeaponSpec } from "./types";
+import type { Effect, FireMode, RarityId, WeaponSpec } from "./types";
 import { RECIPE_DEFS, TRADEOFF_MAX, type Recipe, type RStat } from "./recipes";
 import { moduleAdsMult, moduleBurstRate, moduleEquipMult, moduleReloadMult, moduleShotMults } from "./modules";
 
@@ -103,6 +103,9 @@ export type FxAction<T, V> =
   | { type: "super"; n: number }
   | { type: "mine"; at: V; delay: number; dmg: number; radius: number }
   | { type: "mark"; target: T; seconds: number }
+  // Tanda 7 (E40): recargar la otra arma y daño por tiempo (`dps` ya suma las pilas; renueva la duración)
+  | { type: "reloadOther" }
+  | { type: "dot"; target: T; dps: number; seconds: number }
   | { type: "floatGun"; shot: number; blast: number; seconds: number; every: number; range: number };
 
 /**
@@ -169,6 +172,9 @@ export class EffectRunner<T, V> {
   // Tanda 6 (E40): aliento de combate, marca de calor, cadena de bajas y conversión elemental
   private combatT = 0; private combatIdle = 99; private heat = new Map<T, { until: number; shot: number; spent: number }>();
   private chainN = 0; private chainT = 0; private chainBolt = false; private cycleEl = 0;
+  // Tanda 7 (E40): doble recarga, ventana de oportunidad, lluvia ácida, modo de ruptura y modo por apuntado
+  private reloadOther = false; private slideBonusT = 0; private acid = new Map<T, { n: number; until: number }>();
+  private breakHits = 0; private breakT = 0; private singleShot = false;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -234,7 +240,16 @@ export class EffectRunner<T, V> {
   /** Dispara esferas de energía en vez de balas (Núcleo Solar). */
   orbs() { return this.sig === "suncore"; }
   /** Fuego automático forzado (modo furia). */
-  autoFire() { return this.furyT > 0; }
+  autoFire() { return this.furyT > 0 || this.breakT > 0; }
+  /** Modo de disparo efectivo. Modo por apuntado: ráfaga en cadera y tiro a tiro al apuntar; una ráfaga empezada no cambia. */
+  fireMode(base: FireMode, inBurst = false): FireMode {
+    if (this.autoFire()) { this.singleShot = false; return "auto"; }
+    if (!this.has("aimmode")) return base;
+    if (!inBurst) this.singleShot = this.ctx.aiming;
+    return this.singleShot ? "semi" : "burst";
+  }
+  /** Disparos de la ráfaga que impone un efecto (null: los del arma). */
+  burstSize() { return this.has("aimmode") ? P("aimmode", "burst", 3) : null; }
   /** Estado de furia (para la interfaz). */
   get fury() { return this.furyT; }
 
@@ -246,7 +261,7 @@ export class EffectRunner<T, V> {
   }
 
   /** Paso de tiempo: temporizadores y efectos que dependen de apuntar, disparar o esprintar. */
-  tick(dt: number, c: { aiming: boolean; firing: boolean; sprinting: boolean; grounded?: boolean }) {
+  tick(dt: number, c: { aiming: boolean; firing: boolean; sprinting: boolean; grounded?: boolean; sliding?: boolean }) {
     const dec = (x: number) => Math.max(0, x - dt);
     this.killT = dec(this.killT); this.killclipT = dec(this.killclipT); this.frenzyT = dec(this.frenzyT);
     this.rampageT = dec(this.rampageT); if (this.rampageT <= 0) this.rampage = 0;
@@ -255,6 +270,8 @@ export class EffectRunner<T, V> {
     this.aerialT = dec(this.aerialT);
     // Aliento de combate: cuenta mientras haya impactos recientes; se pierde al recibir daño o al salir del combate
     this.combatIdle += dt; this.combatT = this.combatIdle <= P("battlebreath", "gap", 4) ? this.combatT + dt : 0;
+    this.slideBonusT = c.sliding && this.has("opportunity") ? P("opportunity", "seconds", 3) : dec(this.slideBonusT); // (cuenta desde que acaba el deslizamiento)
+    this.breakT = dec(this.breakT);
     this.chainT = dec(this.chainT); if (this.chainT <= 0) this.chainN = 0;
     if (!c.firing) this.aimStreak = Math.max(0, this.aimStreak - P("growingaim", "decay", 60) * dt); // puntería creciente: se enfría al soltar
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
@@ -340,6 +357,9 @@ export class EffectRunner<T, V> {
     if (this.has("righthand") && this.mainHand) m.dmg *= 1 + P("righthand", "bonus", 12) / 100;
     if (this.aerialT > 0) m.dmg *= 1 + P("aerial", "dmg", 10) / 100;
     if (this.has("elemcycle") && this.sig !== "alternator") m.dmg *= EL_DIRECT[EL_CYCLE[this.cycleEl]];
+    if (this.slideBonusT > 0) m.dmg *= 1 + P("opportunity", "bonus", 25) / 100;
+    if (this.breakT > 0) m.recoil *= 1 - P("breakmode", "recoil", 35) / 100;
+    if (this.singleShot) m.dmg *= 1 + P("aimmode", "bonus", 45) / 100;
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
     m.pierce = Math.max(overPierce, this.has("piercing") ? 3 : this.has("pierce") ? 2 : 1);
@@ -412,6 +432,12 @@ export class EffectRunner<T, V> {
       if (this.heatReady(h.target, h.now)) this.heat.get(h.target)!.spent = this.shotN;
       else if (this.heat.get(h.target)?.shot !== this.shotN) this.heat.set(h.target, { until: h.now + P("thermal", "seconds", 2), shot: this.shotN, spent: -1 });
     }
+    if (this.has("breakmode") && this.breakT <= 0 && ++this.breakHits >= P("breakmode", "hits", 10)) { this.breakHits = 0; this.breakT = P("breakmode", "seconds", 6); }
+    if (this.has("acidrain")) {
+      const a = this.acid.get(h.target), s = P("acidrain", "seconds", 4), n = Math.min(P("acidrain", "stacks", 3), (a && a.until > h.now ? a.n : 0) + 1);
+      this.acid.set(h.target, { n, until: h.now + s });
+      out.push({ type: "dot", target: h.target, dps: n * (P("acidrain", "flat", 4) + h.baseDmg * P("acidrain", "percent", 5) / 100), seconds: s });
+    }
     if (this.chainBolt) { this.chainBolt = false; out.push({ type: "chain", from: h.target, dmg: h.baseDmg * P("killchain", "mult", 1.2), n: P("killchain", "targets", 3), range: P("killchain", "range", 12) }); }
     if (this.volt) { out.push({ type: "chain", from: h.target, dmg: h.baseDmg * 0.8, n: P("voltshot", "targets", 3) }); this.volt = false; }
     if (this.has("rebote")) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
@@ -478,7 +504,7 @@ export class EffectRunner<T, V> {
     if (this.has("reloadecho")) this.echoReload = true;
     if (this.has("coldhead") && k.head) out.push({ type: "ammo", n: Math.ceil(k.mag * P("coldhead", "refill", 50) / 100) });
     if (this.sig === "quarry" && this.quarry === k.target) { this.quarry = null; this.quarryT = P("quarry", "seconds", 8); out.push({ type: "refill" }); }
-    this.tracked.delete(k.target); this.rupture.delete(k.target); this.heat.delete(k.target);
+    this.tracked.delete(k.target); this.rupture.delete(k.target); this.heat.delete(k.target); this.acid.delete(k.target);
     if (this.sig === "deadhand") this.deadhand = true;
     if (this.sig === "stormcaller") out.push({ type: "strike", target: k.target, radius: 8, dmg: k.baseDmg * 1.2 });
     for (const { id, r } of this.recipes) {
@@ -538,6 +564,7 @@ export class EffectRunner<T, V> {
   /** Al empezar a recargar: el arma de usar y tirar sale volando y explota (más fuerte cuantas más balas le queden). */
   reloadStart(ammoLeft: number, baseDmg: number): FxAction<T, V>[] {
     const dmg = baseDmg * (2 + 0.5 * ammoLeft);
+    this.reloadOther = ammoLeft <= 0 && this.has("doublereload");
     if (this.sig === "throwaway") return [{ type: "throwGun", dmg }];
     if (this.sig === "bloodhound") return [{ type: "throwGun", dmg, mode: "seek" }];      // (rueda hasta el enemigo más cercano)
     if (this.sig === "scatterbrain") return [{ type: "throwGun", dmg: dmg * 0.4, mode: "cluster" }]; // (4 cargas de racimo)
@@ -548,6 +575,7 @@ export class EffectRunner<T, V> {
   reloadEnd(): FxAction<T, V>[] {
     const out: FxAction<T, V>[] = [];
     this.grow = 0;
+    if (this.reloadOther) { this.reloadOther = false; out.push({ type: "reloadOther" }); }
     this.quickClose = this.has("quickclose");
     if (this.has("reloadecho") && this.echoReload) { out.push({ type: "ammo", n: P("reloadecho", "ammo", 1) }); this.echoReload = false; }
     if (this.reloadAfterKill && this.has("killclip")) this.killclipT = P("killclip", "seconds", 4);

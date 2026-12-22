@@ -94,7 +94,7 @@ export interface ShotHooks {
   /** Sacudida de cámara (retroceso de clases pesadas: revólveres, escopetas y francotiradores). */
   shake?(n: number): void;
 }
-export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
+export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Deslizándose (efecto «Ventana de oportunidad»). */ sliding?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
 
 /**
  * Recarga como máquina de fases con nombre. Duraciones en fracción del tiempo total de recarga, que ya se escala con
@@ -1406,6 +1406,19 @@ export class Gun {
     this.sfx("boom");
   }
 
+  /** Veneno (efecto «Lluvia ácida»): daño cada medio segundo mientras dura. */
+  private dots = new Map<Dummy, { dps: number; t: number; tick: number }>();
+  private updateDots(dt: number) {
+    for (const [d, v] of this.dots) {
+      v.t -= dt; v.tick -= dt;
+      if (d.alive && v.tick <= 0) {
+        v.tick += 0.5; this.combat.blast(d.center, 0x7ee04a, 0.22);
+        if (this.spec) this.applyHit(d, "body", d.center.clone(), v.dps * 0.5, null, false, false); else d.damage(v.dps * 0.5, null, false, d.center);
+      }
+      if (!d.alive || v.t <= 0) this.dots.delete(d);
+    }
+  }
+
   /** Minas de bala (efecto B): rombo naranja que parpadea cada vez más rápido y detona tras `delay`. */
   private mines: { mesh: THREE.Mesh; t: number; life: number; dmg: number; radius: number }[] = [];
   private plantMine(at: THREE.Vector3, delay: number, dmg: number, radius: number) {
@@ -1712,7 +1725,7 @@ export class Gun {
     this.cooldown -= dt; if (this.model || !this.item) this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
     this.grounded = c.grounded !== false;
-    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting, grounded: this.grounded }); this.crouched = !!c.crouched;
+    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting, grounded: this.grounded, sliding: c.sliding }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
     this.walkT += ((c.sprinting ? 0 : Math.min(1, c.moving)) - this.walkT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
@@ -1763,7 +1776,7 @@ export class Gun {
           else if (st && st.reserve > 0) { this.sfx("empty"); this.startUbglReload(); }
         }
       } else {
-        const mode = this.fx?.autoFire() ? "auto" : effectiveFireMode(s); // modo furia: automático un rato
+        const mode = this.fx?.fireMode(effectiveFireMode(s), this.burstLeft > 0) ?? effectiveFireMode(s); // (furia y ruptura: automático un rato; modo por apuntado)
         const burstRate = s.stats.cadencia * 1.6 * (this.fx?.burstRate() ?? 1);
         if (this.burstLeft > 0) {
           this.burstTimer -= dt;
@@ -1771,7 +1784,7 @@ export class Gun {
           if (it.ammo <= 0) this.burstLeft = 0;
         } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire : pressed)) {
           if (it.ammo > 0) {
-            if (mode === "burst") { this.burstLeft = (effectiveBurst(s) || 3) - 1; this.burstTimer = 60 / burstRate; }
+            if (mode === "burst") { this.burstLeft = (this.fx?.burstSize() ?? (effectiveBurst(s) || 3)) - 1; this.burstTimer = 60 / burstRate; }
             this.fire(c.moving);
           } else if (pressed) { this.sfx("empty", s?.type); this.startReload(); }
         }
@@ -1786,7 +1799,7 @@ export class Gun {
     this.updateUbgl(dt);
     this.updateOrbs(dt);
     this.updateThrown(dt);
-    this.updateMines(dt); this.updateFloats(dt);
+    this.updateMines(dt); this.updateFloats(dt); this.updateDots(dt);
     this.updateRevealed(dt);
 
     // Recuperación del retroceso
@@ -3623,6 +3636,8 @@ export class Gun {
         case "super": this.hooks.superGain?.(a.n); break;
         case "mine": this.plantMine(a.at, a.delay, a.dmg, a.radius); break;
         case "mark": this.reveal(a.target.center, 0.05, a.seconds); break;
+        case "reloadOther": { const o = this.spare?.(); if (o) { o.ammo = Math.max(o.ammo, o.spec.stats.cargador); this.sfx("cycle"); } break; }
+        case "dot": { const d = this.dots.get(a.target); this.dots.set(a.target, { dps: a.dps, t: a.seconds, tick: d?.tick ?? 0.5 }); break; }
         case "floatGun": this.floatGun(a.shot, a.blast, a.seconds, a.every, a.range); break;
         case "later": { const item = it; setTimeout(() => { if (this.item === item) this.runFx([a.action], moving); }, a.delay * 1000); break; }
         case "ammo": it.ammo = Math.max(it.ammo, Math.min(this.magCap, it.ammo + a.n)); break;

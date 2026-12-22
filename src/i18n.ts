@@ -177,6 +177,12 @@ const en: Dict = {
   "fx.thermal": "Thermal Rounds", "fx.thermal.d": "Hits leave a 2 s heat mark. The next shot spends it for +35% damage.",
   "fx.killchain": "Kill Chain", "fx.killchain.d": "3 kills, each within 3 s of the last: your next hit chains lightning to 3 enemies within 12 m.",
   "fx.elemcycle": "Elemental Shift", "fx.elemcycle.d": "Each reload shifts the element: fire, electric, explosive.",
+  // Tanda 7 de efectos (E40)
+  "fx.doublereload": "Double Reload", "fx.doublereload.d": "Reloading an empty magazine also reloads your other weapon.",
+  "fx.opportunity": "Window of Opportunity", "fx.opportunity.d": "+25% damage while sliding and for 3 s after.",
+  "fx.acidrain": "Acid Rain", "fx.acidrain.d": "Hits poison the target for 4 s, stacking up to 3 times.",
+  "fx.breakmode": "Breakout Mode", "fx.breakmode.d": "Every 10 hits: full auto and −35% recoil for 6 s.",
+  "fx.aimmode": "Aim Mode", "fx.aimmode.d": "Fires 3-round bursts from the hip. While aiming, fires single shots at +45% damage.",
 };
 
 const es: Dict = {
@@ -349,6 +355,12 @@ const es: Dict = {
   "fx.thermal": "Munición térmica", "fx.thermal.d": "Los impactos dejan una marca de calor de 2 s. El siguiente disparo la gasta y hace +35 % de daño.",
   "fx.killchain": "Cadena de bajas", "fx.killchain.d": "3 bajas seguidas, con menos de 3 s entre ellas: tu próximo impacto lanza un rayo que salta a 3 enemigos a menos de 12 m.",
   "fx.elemcycle": "Conversión elemental", "fx.elemcycle.d": "Cada recarga cambia el elemento: fuego, eléctrico, explosivo.",
+  // Tanda 7 de efectos (E40)
+  "fx.doublereload": "Doble recarga", "fx.doublereload.d": "Recargar con el cargador vacío recarga también tu otra arma.",
+  "fx.opportunity": "Ventana de oportunidad", "fx.opportunity.d": "+25 % de daño al deslizarte y durante los 3 s siguientes.",
+  "fx.acidrain": "Lluvia ácida", "fx.acidrain.d": "Los impactos envenenan al objetivo durante 4 s; se acumula hasta 3 veces.",
+  "fx.breakmode": "Modo de ruptura", "fx.breakmode.d": "Cada 10 impactos: disparo automático y −35 % de retroceso durante 6 s.",
+  "fx.aimmode": "Modo por apuntado", "fx.aimmode.d": "Sin apuntar dispara ráfagas de 3. Al apuntar, tiros sueltos con +45 % de daño.",
 };
 
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";

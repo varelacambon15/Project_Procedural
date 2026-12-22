@@ -94,6 +94,11 @@
     { "id": "battlebreath", "tier": "A", "family": "rate", "tags": [], "cost": 6, "events": ["onHit", "passive"], "params": { "need": 10, "rate": 6, "gap": 4 }, "overlap": "reflexes", "icon": "≋" },
     { "id": "thermal", "tier": "B", "family": "mark", "tags": [], "cost": 15, "events": ["onHit"], "params": { "bonus": 35, "seconds": 2 }, "overlap": "tracker", "icon": "♨" },
     { "id": "killchain", "tier": "B", "family": "multikill", "tags": ["streak"], "cost": 15, "events": ["onKill", "onHit"], "params": { "kills": 3, "window": 3, "targets": 3, "range": 12, "mult": 1.2 }, "overlap": "voltshot", "icon": "ϟ" },
-    { "id": "elemcycle", "tier": "B", "family": "element", "tags": ["element"], "cost": 17, "events": ["onReloadEnd", "onHit"], "overlap": "alternator", "icon": "◬" }
+    { "id": "elemcycle", "tier": "B", "family": "element", "tags": ["element"], "cost": 17, "events": ["onReloadEnd", "onHit"], "overlap": "alternator", "icon": "◬" },
+    { "id": "doublereload", "tier": "B", "family": "swap", "tags": [], "cost": 12, "events": ["onReload", "onReloadEnd"], "icon": "⇄" },
+    { "id": "opportunity", "tier": "B", "family": "sprint", "tags": ["multiply"], "cost": 14, "events": ["onSprint", "onShot"], "params": { "bonus": 25, "seconds": 3 }, "overlap": "kickstart", "icon": "⇝" },
+    { "id": "acidrain", "tier": "B", "family": "dot", "tags": [], "cost": 15, "events": ["onHit"], "params": { "percent": 5, "flat": 4, "stacks": 3, "seconds": 4 }, "icon": "☔" },
+    { "id": "breakmode", "tier": "B", "family": "mode", "tags": [], "cost": 14, "events": ["onHit", "onShot"], "params": { "hits": 10, "seconds": 6, "recoil": 35 }, "only": ["pistol", "revolver", "sniper"], "icon": "⏩" },
+    { "id": "aimmode", "tier": "B", "family": "mode", "tags": ["multiply"], "cost": 14, "events": ["onADS", "onShot"], "params": { "burst": 3, "bonus": 45 }, "only": ["pistol", "smg", "rifle", "bullpup"], "icon": "⁝" }
   ]
 }
