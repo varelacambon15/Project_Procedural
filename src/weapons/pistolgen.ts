@@ -266,6 +266,9 @@ export function revFrame(d: PistolDesign) {
   const c = d.cyl!, by = boreY(d), cy = cylY(d), xc0 = 0.014, xc1 = xc0 + c.len;
   return { xc0, xc1, xf: xc1 + 0.012, top: cy + c.r + 0.005, by, cy };
 }
+/** Punta delantera del suelo del armazón de un revólver: con tambores cortos sigue por delante para que el gatillo (a 14 mm del
+ *  frente de la empuñadura) quepa dentro de su guardamonte. */
+export const revFloor = (d: PistolDesign) => { const tf = gripCorners(d).TF[0]; return Math.min(tf + 0.05, Math.max(revFrame(d).xc1 - 0.006, tf + 0.04)); };
 export function designPolys(d: PistolDesign): PartPoly[] {
   const L = d.slide.len, h = d.slide.h, w = d.slide.w, fh = d.frame.h, by = boreY(d);
   const out: PartPoly[] = [];
@@ -277,9 +280,9 @@ export function designPolys(d: PistolDesign): PartPoly[] {
     const c = d.cyl!, f = revFrame(d), bl = d.barrel.ext, r = d.barrel.d / 2 * (d.barrel.profile === "bull" ? 1.25 : 1);
     // Armazón en una pieza: caja del gatillo, subida bajo el tambor, frente estrecho bajo el cañón, puente fino arriba
     // y escudo trasero redondeado detrás del martillo (la ventana del tambor la abre la malla)
-    const gfront = gripCorners(d).TF[0] + 0.05;
+    const fl = revFloor(d), largo = fl > f.xc1 - 0.004;
     // (frente del armazón: baja hasta el eje del tambor, donde va la varilla expulsora y la grúa)
-    out.push({ role: "frame", depth: w, poly: [[-0.004, -fh], [Math.min(gfront, f.xc1 - 0.006), -fh], [f.xc1 - 0.002, 0], [f.xf, f.cy - c.r * 0.45], [f.xf, f.top - 0.002], [f.xf - 0.004, f.top], [0.012, f.top], [0.003, f.top - 0.006], [-0.005, f.cy + c.r * 0.25], [-0.007, f.cy - c.r * 0.5], [-0.006, 0]] });
+    out.push({ role: "frame", depth: w, poly: [[-0.004, -fh], [fl, -fh], ...(largo ? [[fl + 0.0015, -fh * 0.72], [Math.max(f.xf, fl - 0.004), Math.min(-fh * 0.25, f.cy - c.r * 0.7)]] : [[f.xc1 - 0.002, 0]]) as Pt[], [f.xf, f.cy - c.r * 0.45], [f.xf, f.top - 0.002], [f.xf - 0.004, f.top], [0.012, f.top], [0.003, f.top - 0.006], [-0.005, f.cy + c.r * 0.25], [-0.007, f.cy - c.r * 0.5], [-0.006, 0]] });
     out.push({ role: "cyl", depth: c.r * 2, poly: [[f.xc0, f.cy - c.r], [f.xc1, f.cy - c.r], [f.xc1, f.cy + c.r], [f.xc0, f.cy + c.r]] });
     out.push({ role: "barrel", depth: r * 2, poly: [[f.xf - 0.002, by - r], [f.xf + bl, by - r], [f.xf + bl, by + r], [f.xf - 0.002, by + r]] });
     // Tetón bajo el cañón: envuelve la varilla expulsora (que va a la altura del eje del tambor)
@@ -305,7 +308,10 @@ export function designPolys(d: PistolDesign): PartPoly[] {
       // Tubo (rústica): corredera cilíndrica
       out.push({ role: "slide", depth: h, poly: [[0, 0], [L, 0], [L, h], [0.004, h], [0, h * 0.8]] });
     } else out.push({ role: "slide", depth: w, poly: [[0, 0], [L, 0], ...nose, ...rear] });
-    const fx = d.frame.full ? L + Math.max(0, d.barrel.ext) : L * d.frame.dust;
+    // (el cubrepolvo llega siempre hasta la pata delantera del guardamonte: con los cortos quedaba en el aire, como un gancho)
+    const fx = d.frame.full ? L + Math.max(0, d.barrel.ext) : Math.max(L * d.frame.dust, guardX(d) + guardDims(d).gl + (d.mag.kind === "front" ? 0.004 : d.frame.vgrip === "vertical" ? 0.034 : d.frame.vgrip === "angled" ? 0.044 : 0.004));
+    // (el raíl y la empuñadura delantera, por delante del guardamonte: en los armazones cortos quedaban metidos dentro de él)
+    const rx = d.mag.kind === "front" ? fx - 0.052 : Math.max(fx - 0.052, guardX(d) + guardDims(d).gl + 0.003);
     out.push({ role: "frame", depth: w * 0.88, poly: [[0.004, 0], [fx, 0], [fx, -fh * 0.55], [fx - 0.006, -fh], [0.004, -fh]] });
     out.push({ role: "grip", depth: w * 1.02, poly: gripPoly(d) });
     // Cañón que sobresale, guardamanos de carbina y compensador
@@ -322,9 +328,9 @@ export function designPolys(d: PistolDesign): PartPoly[] {
     if (d.slide.top === "rib") out.push({ role: "top", depth: w * 0.3, poly: [[L * 0.08, h - 0.001], [L * 0.96, h - 0.001], [L * 0.96, h + 0.004], [L * 0.08, h + 0.004]] });
     if (d.slide.top === "optic") out.push({ role: "top", depth: w * 0.85, poly: [[L * 0.22, h - 0.001], [L * 0.52, h - 0.001], [L * 0.5, h + 0.026], [L * 0.26, h + 0.026]] });
     if (d.slide.top === "high") out.push({ role: "top", depth: w * 0.3, poly: [[L * 0.06, h - 0.001], [L * 0.16, h - 0.001], [L * 0.15, h + 0.011], [L * 0.07, h + 0.011]] });
-    if (d.frame.rail) out.push({ role: "rail", depth: w * 0.7, poly: [[fx - 0.052, -fh - 0.006], [fx - 0.006, -fh - 0.006], [fx - 0.006, -fh + 0.001], [fx - 0.052, -fh + 0.001]] });
+    if (d.frame.rail && fx - 0.006 - rx > 0.016) out.push({ role: "rail", depth: w * 0.7, poly: [[rx, -fh - 0.006], [fx - 0.006, -fh - 0.006], [fx - 0.006, -fh + 0.001], [rx, -fh + 0.001]] });
     if (d.frame.vgrip && d.frame.vgrip !== "none" && d.mag.kind !== "front") {
-      const x = fx - 0.03, top = -fh - 0.005;
+      const x = fx - (d.frame.vgrip === "vertical" ? 0.019 : 0.0135), top = -fh - 0.005; // (la vertical se queda un poco atrás del borde)
       out.push({ role: "vgrip", depth: w * 0.9, poly: d.frame.vgrip === "vertical" ? [[x - 0.012, top], [x + 0.012, top], [x + 0.01, top - 0.055], [x - 0.012, top - 0.055]] : [[x - 0.03, top], [x + 0.012, top], [x - 0.004, top - 0.028], [x - 0.03, top - 0.012]] });
     }
     if (d.extra.cell && d.mag.kind !== "front") { const gx = guardX(d); if (fx - 0.004 > gx + 0.064) out.push({ role: "cell", depth: w * 0.8, poly: [[gx + 0.054, -fh + 0.001], [fx - 0.004, -fh + 0.001], [fx - 0.004, -fh - 0.016], [gx + 0.058, -fh - 0.016]] }); }

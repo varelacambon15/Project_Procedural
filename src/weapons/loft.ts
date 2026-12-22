@@ -190,7 +190,8 @@ export function loftPoly(poly: P2[], o: LoftOpts): THREE.BufferGeometry {
   if (H) for (const x of [H.x0, H.x1]) { st.push({ u: x - E, c: cutPoly(local, x - E) }, { u: x + E, c: cutPoly(local, x + E) }); }
   st.sort((a, b) => a.u - b.u);
   const runs: { main: St[]; up: St[]; lo: St[] } = { main: [], up: [], lo: [] };
-  const close = (k: keyof typeof runs) => { run = runs[k]; flush(); runs[k] = []; };
+  // (las tiras de encima y debajo de la ventana entran un pelo en los tramos macizos: a tope se veía la luz por la junta)
+  const close = (k: keyof typeof runs) => { run = runs[k]; if (k !== "main" && run.length >= 2) { run[0].u -= E * 4; run[run.length - 1].u += E * 4; } flush(); runs[k] = []; };
   for (const { u, c } of st) {
     const inHole = !!H && u > H.x0 && u < H.x1;
     if (!c) { close("main"); close("up"); close("lo"); continue; }

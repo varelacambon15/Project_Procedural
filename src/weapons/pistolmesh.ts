@@ -10,7 +10,7 @@
 // "proctape" polímero/secundario, "procgrip" polímero con punteado de agarre, "procwood" madera, "proccheck" madera con
 // rejilla, "procengrave" marcaje grabado, "procrust" óxido, "procdisplay" detalle (solo con color en legendarias).
 import * as THREE from "three";
-import { boreY, designPolys, guardDims, gripCorners, magFrame, muzzleOf, revFrame, type PistolDesign, type Pt } from "./pistolgen";
+import { boreY, designPolys, guardDims, gripCorners, magFrame, muzzleOf, revFloor, revFrame, type PistolDesign, type Pt } from "./pistolgen";
 import type { PartRole } from "./types";
 import { barrelOf, block, cutRect, drumMag, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
 import { arcPath, cutPoly, fillet, guardPath, loftPoly, sweep, type LoftOpts } from "./loft";
@@ -206,7 +206,9 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
   }
 
   function autoFrame(f: THREE.Object3D, poly: Pt[], zh: number) {
-    f.add(lofted(poly, fm, { half: () => zh, rTop: 0.05, rBot: 0.75, segs: 4, n: 6, fr: 0.006, soft: [0.002, 0.003] }));
+    f.add(lofted(poly, fm, { half: () => zh, rTop: 0.03, rBot: 0.5, segs: 4, n: 6, fr: 0.0045, soft: [0.001, 0.002] }));
+    // Guías de la corredera: la lengua que asoma entre ella y el armazón (con los cantos redondeados se veía la luz entre las dos)
+    { const [a, b] = boxOf(poly), e = Math.min(b, L) - 0.0045; f.add(prism(rectP(a + 0.003, -0.0045, e, 0.0045), -zh * 0.93, zh * 0.93, "procmetal", 0.0004)); }
     const fx = boxOf(poly)[1], gx = gc.TF[0], { gl } = guardDims(d), t = 0.0008, z = zh + t - 0.0002;
     // Tapa de los mecanismos y cubrepolvo cajeado; encima, retenida, desarme, retén del cargador, seguro y pasadores
     plates(f, fillet([[0.009, -fh * 0.74], [Math.min(fx - 0.004, gx + gl - 0.004), -fh * 0.74], [Math.min(fx - 0.004, gx + gl + 0.003), -fh * 0.42], [Math.min(fx - 0.004, gx + gl + 0.003), -fh * 0.1], [0.009, -fh * 0.1]], 0.004, 3), zh - 0.0002, t, fm, 0.0005);
@@ -233,7 +235,7 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
       // Revólver: el tramo trasero baja pegado al frente de la empuñadura, siguiendo su inclinación, y la pata delantera
       // sube al fondo plano del armazón (con tambores cortos quedaba en el aire, como un gancho abierto)
       const tf = gc.TF, ta = Math.tan(d.grip.angle), gtr = 0.0055, yT = -fh + 0.001, yB = -fh - gd + gtr / 2, xAt = (y: number) => tf[0] + (y - tf[1]) * ta + gtr * 0.4;
-      const fr = revFrame(d), xFloor = Math.min(tf[0] + 0.05, fr.xc1 - 0.006) - 0.003, x1 = Math.min(gx + gl, xFloor) - gtr / 2, r = Math.min(0.009, (x1 - xAt(yB)) * 0.4, (yT - yB) * 0.6);
+      const xFloor = revFloor(d) - 0.003, x1 = Math.min(gx + gl, xFloor) - gtr / 2, r = Math.min(0.009, (x1 - xAt(yB)) * 0.4, (yT - yB) * 0.6);
       const path: Pt[] = [[xAt(yT), yT], [xAt(yB + 0.003), yB + 0.003], [xAt(yB) + 0.004, yB], ...arcPath(x1 - r, yB + r, r, -Math.PI / 2, 0, 5), [x1, yT]];
       f.add(bent(path, gtr, depth, gm, { segs: 2, r: 0.55 }));
       f.add(bent([[x1, yB + r], [x1 + 0.0022, (yB + yT) / 2], [x1 + 0.0008, yT]], gtr * 1.8, depth * 0.9, gm, { segs: 2, r: 0.5 })); // pata delantera, más ancha donde ancla
@@ -254,8 +256,10 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
     // Cuerpo por secciones a lo largo de su eje: sección oval y silueta en curva (lomo con palma, talón redondeado)
     { const c = Math.cos(d.grip.angle), sn = Math.sin(d.grip.angle), n = poly.length, out: Pt[] = [];
       poly.forEach((p, i) => { out.push(p); const e = poly[(i + 1) % n], lomo = p === gc.BB || (Math.hypot(e[0] - gc.TB[0], e[1] - gc.TB[1]) < 1e-6 && i === n - 1); if (lomo && Math.hypot(e[0] - p[0], e[1] - p[1]) > 0.03) for (const t of [0.25, 0.5, 0.75]) { const b = 0.0058 * Math.sin(t * Math.PI); out.push([p[0] + (e[0] - p[0]) * t - b * c, p[1] + (e[1] - p[1]) * t + b * sn]); } });
+      // (en las semiautomáticas la empuñadura entra 13 mm en el armazón: a tope con él, su canto redondeado dejaba una rendija)
+      if (!rev) for (const p of [gc.TB, gc.TF]) out.forEach((o, i) => { if (Math.hypot(o[0] - p[0], o[1] - p[1]) < 1e-6) out[i] = [o[0] + sn * 0.013, o[1] + c * 0.013]; });
       poly = fillet(out, 0.011, 2); }
-    g.add(lofted(poly, wood ? (rev ? "frame" : fm) : poly0 ? "proctape" : "grip", { ...gAx, half: () => zh * (wood ? 0.86 : 1), n: 9 }));
+    g.add(lofted(poly, wood ? (rev ? "frame" : fm) : poly0 ? "proctape" : "grip", { ...gAx, half: () => zh * (wood ? 0.86 : 1), n: 9, soft: rev ? undefined : [0.009, 0] }));
     const at = (t: number, s = 0.5) => inQuad(q, t, s);
     if (wood) {
       // Cachas: madera lisa con el canto redondeado, paño cuadrillado en relieve, medallón y dos tornillos
@@ -269,7 +273,9 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
       const mt = poly0 ? "procgrip" : "grip";
       plates(g, fillet(subQuad(q, 0.09, 0.6, 0.2, 0.8), 0.007, 3), zh - 0.0026, 0.0034, mt, 0.0008);
       plates(g, fillet(subQuad(q, 0.64, 0.9, 0.2, 0.8), 0.007, 3), zh - 0.0026, 0.0034, mt, 0.0008);
-      const a = d.grip.angle; for (let k = 0; k < 7; k++) { const [x, y] = at(0.3 + k * 0.075, 0), m = block(0.0022, 0.0028, zh * 0.8, 0, 0, 0, "procgrip", 0.0006); m.position.set(x - (d.grip.shape === "hump" || d.grip.shape === "flared" ? 0.0022 : 0), y, 0); m.rotation.z = -a; g.add(m); }
+      const a = d.grip.angle; const sale = (x: number, y: number): number | null => { let m: number | null = null; poly.forEach((p, i) => { const e = poly[(i + 1) % poly.length], ux = e[0] - p[0], uy = e[1] - p[1], D = -Math.cos(a) * uy - Math.sin(a) * ux; if (Math.abs(D) < 1e-9) return; const r = ((p[0] - x) * uy - (p[1] - y) * ux) / D, h = ((p[0] - x) * Math.sin(a) + (p[1] - y) * Math.cos(a)) / D; if (h >= 0 && h <= 1 && r > -0.012 && r < 0.02) m = Math.max(m ?? -1, r); }); return m; };
+      // (22/12: cada costilla va sobre el contorno de verdad del lomo; calculadas sobre la recta quedaban enterradas dentro)
+      for (let k = 0; k < 9; k++) { const [x, y] = at(0.27 + k * 0.062, 0), b = sale(x, y); if (b === null) continue; const m = block(0.0034, 0.0026, zh * 0.86, 0, 0, 0, "procgrip", 0.0007); m.position.set(x - (b - 0.0006) * Math.cos(a), y + (b - 0.0006) * Math.sin(a), 0); m.rotation.z = -a; g.add(m); }
       for (const t of rev ? [0.14, 0.86] : [0.86]) { const [x, y] = at(t); screws2(g, x, y, zh + 0.0007, 0.0021); }
     }
     // Vueltas de cinta que abrazan la forma de la empuñadura
