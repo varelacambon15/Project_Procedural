@@ -4,9 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { WeaponGenerator } from "../src/weapons/generator";
+import { sinCambioEmpunadura, WeaponGenerator } from "../src/weapons/generator";
 import { archesFor, archDesign } from "../src/weapons/pistolgen";
 import { LONG_ARCHES, longArchDesign } from "../src/weapons/longgen";
+import { gapX, glueX } from "../src/weapons/pegar";
 import { sinTapasDeCorte } from "../src/weapons/assembler";
 import type { Manifest } from "../src/weapons/types";
 
@@ -38,6 +39,26 @@ describe("E35 armas rotas", () => {
     expect(bad).toEqual([]);
     // La escopeta de caja rústica (la del «palo») lleva guardamanos de madera
     expect(longArchDesign("sbox", "rustic").fore.kind).toBe("wood");
+  });
+
+  it("bases sin empuñadura propia: la culata que llevan siempre trae una (nunca la recta del mosin)", () => {
+    const bad: string[] = []; let n = 0;
+    for (const t of ["sniper", "lmg", "shotgun"] as const) for (let s = 1; s <= 200; s++) {
+      const w = gen.generate(s, t), base = gen.byId.get(w.parts[0].from); if (!base || !sinCambioEmpunadura(base)) continue;
+      const st = w.parts.find((p) => p.role === "stock")?.from; n++;
+      if (st === "x-p4-mosin" && base.id !== "x-p4-mosin") bad.push(`${t}${s} ${w.name}: ${base.id}`);
+    }
+    expect(n).toBeGreaterThan(20); expect(bad).toEqual([]);
+  }, 300000);
+
+  it("culata y guardamanos ajenos se pegan por la malla: 30 mm de hueco → 0 (tope 70), y lo que ya toca no se mueve", () => {
+    const cube = (x: number, w: number, h = 0.04) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04)); m.position.x = x; m.updateMatrixWorld(true); return m; };
+    const recv = cube(0, 0.2), stock = cube(-0.23, 0.2); // (cajón de -0,1 a 0,1; culata de -0,33 a -0,13)
+    expect(gapX([stock], [recv])).toBeCloseTo(0.03, 4);
+    expect(glueX(stock, recv, 1)).toBeCloseTo(0.03, 4); expect(gapX([stock], [recv])).toBe(0);
+    const x = stock.position.x; expect(glueX(stock, recv, 1)).toBe(0); expect(stock.position.x).toBe(x);
+    const front = cube(0.215, 0.2); expect(glueX(front, recv, -1)).toBeCloseTo(0.015, 4); expect(front.position.x).toBeCloseTo(0.199, 4);
+    expect(glueX(cube(-0.4, 0.2), recv, 1)).toBe(0); // (a 20 cm: no es un hueco de montaje)
   });
 
   it("sinTapasDeCorte: quita la cara plana que sobresale del guardamanos y deja las tapas a ras", () => {

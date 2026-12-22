@@ -17,6 +17,7 @@ import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
+import { glueX } from "./pegar";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -568,6 +569,8 @@ export class WeaponAssembler {
         const recv = await this.nodes(bodyE, "receiver");
         add(recv, "receiver", bodyE, [0, 0, 0]);
         const tw = spec.tweaks ?? NO_TWEAKS;
+        /** Anota lo que se ha acercado una pieza (mm, para los tests) y pone al día su sitio de reposo. */
+        const glued = (role: PartRole, node: THREE.Object3D, g: number) => { if (!g) return; parts.find((p) => p.role === role && p.object === node)?.base.copy(node.position); ((group.userData.pegado ??= {}) as Record<string, number>)[role] = g * 1000; };
         // Cada pieza se escala a la sección de su junta y recibe su variación leve (largo, tamaño, ángulo).
         const attach = async (role: "stock" | "front" | "grip", joint: "rear" | "front" | "grip", face: "stockFace" | "frontFace" | "gripFace", explode: [number, number, number]) => {
           const donor = get(spec.parts.find((p) => p.role === role)!.from);
@@ -613,6 +616,7 @@ export class WeaponAssembler {
         else if (bodyE.noStock) { /* sin ranura de culata */ }
         else if (!tw.nostock) {
           const st = await attach("stock", "rear", "stockFace", [-1.2, 0, 0]);
+          if (!tw.fold && st.donor !== bodyE) glued("stock", st.node, glueX(st.node, recv, 1)); // (E35: pegada por la malla, no por su caja)
           if (tw.fold) {
             // Culata plegada: media vuelta sobre la junta, al costado del cajón
             const ax = J.rear.pos[0];
@@ -633,7 +637,7 @@ export class WeaponAssembler {
           add(pf.group, "front", { id: `proc-front-${tw.pfront.kind}`, label: "Handguard", pack: "proc" } as AssetEntry, [1.1, 0.2, 0]);
           add(pf.barrel, "barrel", { id: "proc-barrel", label: "Barrel", pack: "proc" } as AssetEntry, [1.6, 0, 0]);
           muzzle = pf.muzzle; muzzleDiameter = tw.pfront.d;
-        } else fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]);
+        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE && spec.type !== "pistol" && spec.type !== "revolver") glued("front", fr.node, glueX(fr.node, recv, -1)); }
         if (spec.parts.some((p) => p.role === "grip")) await attach("grip", "grip", "gripFace", [0, -1, 0]);
         { const a = bodyE.anchors?.["raíl_superior"]; if (a) railTop = new THREE.Vector3(a[0], a[1], 0); }
         // Arma corta: la corredera (propia o ajena) puede tapar el raíl del armazón; la mira se apoya en lo más alto de verdad
