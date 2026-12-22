@@ -78,6 +78,21 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
 }
 
 /**
+ * Borde real (arriba con `dir` = 1, abajo con -1) de unas piezas en la columna x, con rayos verticales en z = 0 y ±6 mm
+ * (las caras grandes de los modelos de pocos polígonos no tienen vértices en mitad del tramo). Null si no hay malla ahí.
+ * Las matrices de las piezas tienen que estar al día.
+ */
+function edgeY(objs: THREE.Object3D[], x: number, dir: 1 | -1): number | null {
+  const ray = new THREE.Raycaster(), d = new THREE.Vector3(0, -dir, 0); let best: number | null = null;
+  for (const z of [0, -0.006, 0.006]) {
+    ray.set(new THREE.Vector3(x, dir * 5, z), d);
+    const h = ray.intersectObjects(objs, true).find((q) => (q.object as THREE.Mesh).isMesh);
+    if (h && (best === null || dir * h.point.y > dir * best)) best = h.point.y;
+  }
+  return best;
+}
+
+/**
  * Cuerpos con el alza fundida en la malla (orejas en U al fondo del cajón, estilo subfusil compacto): no llevan las
  * miras de hierro de serie —se veían dos alzas y la propia, pegada al ojo, tapaba media pantalla al apuntar (bloque 7,
  * kestrel-9)—; se apunta por el lomo, por encima de esas orejas.
@@ -542,12 +557,21 @@ export class WeaponAssembler {
           // están medidas por debajo del eje, y el ajeno, centrado en ellas, quedaba con su cañón 2–3 cm bajo el del arma
           // (escalón con el cajón, cañones dobles y punto de mira en un poste altísimo). Se lleva su boca a la altura de la
           // boca del arma base cuando el desfase pasa de 1,2 cm (como mucho 3,5 cm, en los dos sentidos).
+          // (E31, 22/12) …pero solo si así la línea de arriba de la junta (el lomo del cajón y el del guardamanos, lo que se
+          // ve en primera persona) queda más seguida. Con la boca alineada siempre, 404 de 890 frentes ajenos bajaban o
+          // subían 1,2–3,5 cm sobre su junta y dejaban un escalón con el cajón (techo medio de 8,7 a 14,7 mm; empeoraba en
+          // 236 y mejoraba en 48): el «AK866» y la mayoría de las piezas «mal integradas».
           if (role === "front" && !own) {
             const bocaY = (e: AssetEntry) => e.anchors?.["boca"]?.[1] ?? e.sockets.muzzle?.pos[1];
             const want = bocaY(bodyE), have = bocaY(donor);
             if (want != null && have != null) {
               const off = want - (node.position.y + have * sv.y);
-              if (Math.abs(off) > 0.012) node.position.y += THREE.MathUtils.clamp(off, -0.035, 0.035);
+              if (Math.abs(off) > 0.012) {
+                const sh = THREE.MathUtils.clamp(off, -0.035, 0.035), jx = J.front.pos[0];
+                node.updateMatrixWorld(true); recv.updateMatrixWorld(true);
+                const rTop = edgeY([recv], jx - 0.008, 1), fTop = edgeY([node], jx + 0.008, 1);
+                if (rTop === null || fTop === null || Math.abs(fTop + sh - rTop) < Math.abs(fTop - rTop) - 0.002) { node.position.y += sh; node.userData.boreShift = sh; }
+              }
             }
           }
           add(node, role, donor, explode);
