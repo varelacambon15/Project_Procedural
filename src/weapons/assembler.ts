@@ -167,6 +167,8 @@ export class WeaponAssembler {
   private cache = new Map<string, Promise<THREE.Group>>();
   /** En el juego: la oclusión de contacto se calcula en tramos tras montar el arma (sin tirones). */
   asyncAO = false;
+  /** Sin oclusión de contacto (herramientas de medida en Node: no cambia la geometría y cuesta ~0,5 s por arma). */
+  noAO = false;
 
   constructor(private gen: WeaponGenerator, private baseUrl: string) {}
 
@@ -1046,7 +1048,7 @@ export class WeaponAssembler {
 
     // Oclusión de contacto entre piezas (una vez por arma montada)
     const aoKey = JSON.stringify(spec);
-    const ao = this.asyncAO ? contactAOAsync(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey) : (contactAO(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey), Promise.resolve());
+    const ao = this.noAO ? Promise.resolve() : this.asyncAO ? contactAOAsync(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey) : (contactAO(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey), Promise.resolve());
     // Las legendarias: un único detalle pequeño en latón (gatillo o palanca), nunca el cargador ni la boca
     const legendary = brassDetail(spec.rarity.id);
     // (nunca una pieza grande como el accesorio de boca: parecería un juguete; solo gatillo o palanca)
