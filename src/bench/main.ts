@@ -555,6 +555,20 @@ async function boot() {
     sc.remove(built.group);
     return out;
   };
-  (window as unknown as Record<string, unknown>).__bench = { modelSheet, longSheet, inspect, decisionSheet, varietySheet, closeups, lotSheet, auditSights, simSheet, showcase, sheet, show, cost, setType, toggleExplode, get current() { return current?.spec; }, setView: (y: number, p: number) => { yaw = y; pitch = p; idle = -1e9; } };
+  /** Vista lateral (y tres cuartos) grande de un arma concreta, para comparar antes/después del montaje de piezas.
+   *  `spec` puede ser una semilla y tipo (`{ seed, type, rarity }`) o la ficha completa. */
+  const sideView = async (req: { seed: number; type: string; rarity?: string } | WeaponSpec, W = 1100, H = 420, views: [number, number][] = [[0, 0], [-0.55, 0.22]]) => {
+    const spec = "parts" in req ? req : gen.generate(req.seed, req.type as never, (req.rarity || undefined) as RarityId | undefined);
+    const built = await asm.assemble(spec);
+    const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping;
+    const sc = new THREE.Scene(); studioLights(sc, r, 0x4a4e55); sc.add(built.group);
+    const out = document.createElement("canvas"); out.width = W; out.height = H * views.length; const g = out.getContext("2d")!;
+    views.forEach(([yaw, pitch], i) => { g.drawImage(shoot({ r, sc }, built.group, W, H, yaw, pitch), 0, i * H); });
+    g.fillStyle = "#eee"; g.font = "bold 18px sans-serif"; g.fillText(`${spec.name} · ${spec.type} · ${spec.layout}`, 10, 24);
+    g.font = "13px monospace"; g.fillText(spec.parts.map((p) => `${p.role}:${p.from}`).join("  "), 10, 44);
+    sc.remove(built.group); r.dispose();
+    return out.toDataURL("image/png");
+  };
+  (window as unknown as Record<string, unknown>).__bench = { sideView, get gen() { return gen; }, modelSheet, longSheet, inspect, decisionSheet, varietySheet, closeups, lotSheet, auditSights, simSheet, showcase, sheet, show, cost, setType, toggleExplode, get current() { return current?.spec; }, setView: (y: number, p: number) => { yaw = y; pitch = p; idle = -1e9; } };
 }
 boot().catch((e) => { $("loading").textContent = `No se pudieron cargar las armas: ${e.message}`; console.error(e); });

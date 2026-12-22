@@ -81,6 +81,37 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
 }
 
 /**
+ * Altura del lomo de una pieza junto a la junta (x = jx, hacia `dir`): mediana, en columnas entre 6 y 60 mm, del techo del
+ * cuerpo macizo que pasa a la altura `jy`. Un asa de transporte (con aire debajo) o un alza suelta no cuentan. Corta los
+ * triángulos con el plano de cada columna en vez de lanzar rayos: hay modelos con las caras de arriba del revés
+ * (x-p5-esc1), que un rayo atraviesa. Con `outer`, el punto más alto de cada columna, asas incluidas.
+ */
+export function spineY(obj: THREE.Object3D, jx: number, jy: number, dir: 1 | -1, outer = false): number | null {
+  const xs = Array.from({ length: 10 }, (_, i) => jx + dir * 0.006 * (i + 1)), cuts: [number, number][][] = xs.map(() => []), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => {
+    const m = o as THREE.Mesh, p = (m.isMesh ? m.geometry.attributes.position : null) as THREE.BufferAttribute | null; if (!p) return;
+    const ix = m.geometry.index, n = ix ? ix.count : p.count;
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);
+      const x0 = Math.min(v[0].x, v[1].x, v[2].x), x1 = Math.max(v[0].x, v[1].x, v[2].x);
+      xs.forEach((x, c) => {
+        if (x < x0 || x > x1 || x0 === x1) return; let lo = Infinity, hi = -Infinity;
+        for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3]; if ((a.x - x) * (b.x - x) > 0 || a.x === b.x) continue; const y = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+        if (hi >= lo) cuts[c].push([lo, hi]);
+      });
+    }
+  });
+  const ys: number[] = [];
+  for (const c of cuts) {
+    if (!c.length) continue; if (outer) { ys.push(Math.max(...c.map((q) => q[1]))); continue; } c.sort((a, b) => a[0] - b[0]);
+    const solid: [number, number][] = []; for (const [lo, hi] of c) { const l = solid[solid.length - 1]; if (l && lo <= l[1] + 0.006) l[1] = Math.max(l[1], hi); else solid.push([lo, hi]); } // (menos de 6 mm de aire es una ranura)
+    const far = (q: [number, number]) => Math.max(0, q[0] - jy, jy - q[1]); ys.push(solid.reduce((a, b) => (far(b) < far(a) ? b : a))[1]);
+  }
+  ys.sort((a, b) => a - b); return ys.length ? ys[ys.length >> 1] : null;
+}
+
+/**
  * Cuerpos con el alza fundida en la malla (orejas en U al fondo del cajón, estilo subfusil compacto): no llevan las
  * miras de hierro de serie —se veían dos alzas y la propia, pegada al ojo, tapaba media pantalla al apuntar (bloque 7,
  * kestrel-9)—; se apunta por el lomo, por encima de esas orejas.
@@ -225,6 +256,8 @@ export class WeaponAssembler {
   private cache = new Map<string, Promise<THREE.Group>>();
   /** En el juego: la oclusión de contacto se calcula en tramos tras montar el arma (sin tirones). */
   asyncAO = false;
+  /** Sin oclusión de contacto (herramientas de medida en Node: no cambia la geometría y cuesta ~0,5 s por arma). */
+  noAO = false;
 
   constructor(private gen: WeaponGenerator, private baseUrl: string) {}
 
@@ -607,12 +640,26 @@ export class WeaponAssembler {
           // están medidas por debajo del eje, y el ajeno, centrado en ellas, quedaba con su cañón 2–3 cm bajo el del arma
           // (escalón con el cajón, cañones dobles y punto de mira en un poste altísimo). Se lleva su boca a la altura de la
           // boca del arma base cuando el desfase pasa de 1,2 cm (como mucho 3,5 cm, en los dos sentidos).
+          // (E31, 22/12) …pero solo si así la línea de arriba de la junta (el lomo del cajón y el del guardamanos, lo que se
+          // ve en primera persona) queda más seguida. Con la boca alineada siempre, 404 de 890 frentes ajenos bajaban o
+          // subían 1,2–3,5 cm sobre su junta y dejaban un escalón con el cajón (techo medio de 8,7 a 14,7 mm; empeoraba en
+          // 236 y mejoraba en 48): el «AK866» y la mayoría de las piezas «mal integradas».
           if (role === "front" && !own) {
             const bocaY = (e: AssetEntry) => e.anchors?.["boca"]?.[1] ?? e.sockets.muzzle?.pos[1];
             const want = bocaY(bodyE), have = bocaY(donor);
             if (want != null && have != null) {
               const off = want - (node.position.y + have * sv.y);
-              if (Math.abs(off) > 0.012) node.position.y += THREE.MathUtils.clamp(off, -0.035, 0.035);
+              const bore = Math.abs(off) > 0.012 ? THREE.MathUtils.clamp(off, -0.035, 0.035) : 0, jx = J.front.pos[0];
+              const jy = J.front.pos[1], step = (outer: boolean) => { const a = spineY(recv, jx, jy, -1, outer), b = spineY(node, jx, jy, 1, outer); return a === null || b === null ? null : b - a; };
+              const solid = step(false), out = step(true); // (> 0: el guardamanos queda más alto que el cajón)
+              let sh = bore;
+              if (solid !== null && out !== null) {
+                // El peor de los dos escalones, el del cuerpo macizo y el del perfil: se mueve solo si mejora (> 2 mm). Si ni
+                // quieto ni con la boca alineada queda seguido, se prueba a igualar el lomo (también como mucho 3,5 cm)
+                const cost = (d: number) => Math.max(Math.abs(solid + d), Math.abs(out + d)), top = THREE.MathUtils.clamp(-solid, -0.035, 0.035);
+                sh = cost(bore) < cost(0) - 0.002 ? bore : 0; if (cost(sh) > 0.012 && cost(top) < cost(sh) - 0.002) sh = top;
+              }
+              if (sh) { node.position.y += sh; node.userData.boreShift = sh; }
             }
           }
           add(node, role, donor, explode);
@@ -712,8 +759,12 @@ export class WeaponAssembler {
         // cargador alargado: crece hacia abajo desde el pozo (con el tope de alto del tipo, igual que la silueta)
         const mb = magE.partBounds?.magazine, magH = mb ? mb.max[1] - mb.min[1] : magE.bounds.max[1] - magE.bounds.min[1];
         const ky = magScaleCap(spec.type, magH, k * (tw2.magLen ?? 1));
-        mag.scale.set(k, ky, k);
-        mag.position.copy(v3(want.pos).sub(v3(have.pos).multiply(new THREE.Vector3(k, ky, k))));
+        // (E31) Grosor del cargador ajeno: entre ×0,7 y ×1,35 del cargador propio del cajón (como culata y guardamanos,
+        // ver `pieceScale`): escalado solo por el largo del pozo, uno grueso asomaba por los costados del cajón
+        let kz = k; const omb = bodyE.partBounds?.magazine;
+        if (omb && mb && magE.id !== bodyE.id) { const r = (omb.max[2] - omb.min[2]) / Math.max(1e-4, mb.max[2] - mb.min[2]); kz = THREE.MathUtils.clamp(THREE.MathUtils.clamp(k, r * 0.7, r * 1.35), 0.55, 1.6); }
+        mag.scale.set(k, ky, kz);
+        mag.position.copy(v3(want.pos).sub(v3(have.pos).multiply(new THREE.Vector3(k, ky, kz))));
         add(mag, "magazine", magE, [0, -1.2, 0]);
       }
       // Detalles añadidos: raíl superior y accesorio real del pack modular bajo el guardamanos
@@ -1131,7 +1182,7 @@ export class WeaponAssembler {
 
     // Oclusión de contacto entre piezas (una vez por arma montada)
     const aoKey = JSON.stringify(spec);
-    const ao = this.asyncAO ? contactAOAsync(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey) : (contactAO(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey), Promise.resolve());
+    const ao = this.noAO ? Promise.resolve() : this.asyncAO ? contactAOAsync(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey) : (contactAO(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey), Promise.resolve());
     // Las legendarias: un único detalle pequeño en latón (gatillo o palanca), nunca el cargador ni la boca
     const legendary = brassDetail(spec.rarity.id);
     // (nunca una pieza grande como el accesorio de boca: parecería un juguete; solo gatillo o palanca)
