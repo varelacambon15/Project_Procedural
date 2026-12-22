@@ -9,9 +9,10 @@ import { t } from "../i18n";
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
-import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
+import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
+import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
-import { segmentBlocked, unstickPoint } from "./projblock";
+import { blockers, segmentBlocked, unstickPoint } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts, Ragdoll } from "./ragdoll";
 import { gore, sideOf } from "./gore";
@@ -1713,6 +1714,18 @@ export class Dummy {
    * quedado dentro de una, lo proyecta a la cara más cercana. Se llama tras moverlo hacia el objetivo porque el
    * avance es directo, sin física propia: sin esto se metían en los muros y acababan fuera del mapa.
    */
+  private navT = Math.random() * 0.4; private navPt: P2 | null = null;
+  /**
+   * Dirección (unitaria) para ir hacia `to` (vector relativo) sin quedarse empujando una caja: si la recta está tapada,
+   * apunta al siguiente punto del rodeo (enemypath.ts). El camino se revisa cada 0,4–0,6 s, desfasado entre enemigos.
+   */
+  private steer(to: THREE.Vector3, dt: number): THREE.Vector3 {
+    const p = this.group.position, sc = this.kind.scale ?? 1;
+    this.navT -= dt;
+    if (this.navPt && Math.hypot(this.navPt.x - p.x, this.navPt.z - p.z) < 0.25) this.navT = 0;
+    if (this.navT <= 0) { this.navT = 0.4 + Math.random() * 0.2; this.navPt = detour(p, { x: p.x + to.x, z: p.z + to.z }, blockers(), 0.32 * sc, p.y, 1.5 * sc); }
+    return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
+  }
   private unstick() {
     unstickPoint(this.group.position, 0.32 * (this.kind.scale ?? 1), 1.5 * (this.kind.scale ?? 1));
   }
@@ -1805,7 +1818,7 @@ export class Dummy {
       if (dodging) {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
-      } else if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
+      } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
       if (dodging || sqMove || this.squadHold) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
       else if (climbTo) {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
@@ -1816,9 +1829,10 @@ export class Dummy {
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
         goal.set(w.x - p.x, 0, w.z - p.z);
         const gl = Math.hypot(goal.x, goal.z);
-        if (gl > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(gl, sp * dt)); moving = 1; }
+        if (gl > 0.05) { goal = this.steer(goal, dt); this.group.position.addScaledVector(goal, Math.min(gl, sp * dt)); moving = 1; }
       }
-      else if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
+      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + 0.05, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       if (inReach && (!sqMove || d <= c.range || dodging)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
@@ -1835,7 +1849,8 @@ export class Dummy {
             this.strafeDir = !seen ? 0 : Math.random() < 0.38 ? 0 : Math.random() < 0.5 ? -1 : 1;
           }
           if (!seen) {
-            this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt));
+            // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
+            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - 2.5), sp * dt));
             moving = 1;
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
@@ -1849,7 +1864,7 @@ export class Dummy {
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
           // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
-          this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt)); moving = 1;
+          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - 2.5), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
@@ -1873,7 +1888,7 @@ export class Dummy {
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
-        const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
+        const face = this.model?.humanoid && inReach && c.range > 3 && (this.seesPlayer || !this.needsLos) ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
         // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave; en la
         //  reacción de alerta mira al jugador de golpe: el torso gira a 16 rad/s y la cabeza adelanta con `rel`)
         this.group.rotation.y = turnToward(this.group.rotation.y, this.alertT > 0 ? this.aimYaw : face, dt * (this.alertT > 0 ? 16 : this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
