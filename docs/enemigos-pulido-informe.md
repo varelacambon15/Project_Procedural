@@ -3,11 +3,11 @@
 Rama `claude/enemigos-pulido`, desde `sonnet/integra-20-12`.
 
 ## Comportamiento
-Los enemigos iban siempre en línea recta y se quedaban empujando la primera caja que encontraban.
+Iban siempre en línea recta y se quedaban empujando la primera caja.
 
 - **Rodean obstáculos** (`enemypath.ts`): si la recta está tapada, buscan camino. Si va libre, siguen como antes.
-- **El tirador a tiro pero sin verte** se quedaba clavado tras la cobertura. Ahora sale a buscarte.
-- **El cuerpo a cuerpo que llegaba a tu lado no pegaba** si no te movías: por redondeo se paraba un pelo fuera de su alcance.
+- **El tirador sin línea de tiro** se quedaba clavado. Ahora sale a buscarte.
+- **El cuerpo a cuerpo que llegaba a tu lado no pegaba** si no te movías, por un redondeo.
 
 | Arena con el jugador quieto, 60 intentos por tipo | Antes | Después |
 |---|---|---|
@@ -17,23 +17,32 @@ Los enemigos iban siempre en línea recta y se quedaban empujando la primera caj
 | Sabueso | 27 | 60 |
 | Salen de un rincón en U (10 intentos) | 1 | 10 |
 
-En el motor real, 12 enemigos en 3 arenas: tiempo parados sin verte, 7–19 % → 0 %. Coste por paso, 1,84 → 1,88 ms.
+En el motor, 12 enemigos en 3 arenas: parados sin verte, 7–19 % → 0 %.
 
-## Diseño
-- **Guardián:** el escudo era una losa azul lisa. Ahora es una placa con mirilla, alas, marco y nervios, del mismo tamaño y con la misma protección salvo la mirilla.
-- **Araña:** placas, rejillas y antenas en vez de una cúpula blanca.
-- **Comandante y médico:** dejan el amarillo y el verde chillones; conservan visor y detalles de su color.
+## Diseño: detallado y realista
+- **Colores de uniforme.** El color vivo queda en visor y luces.
+- **Superficie** (`enemydetail.ts`): cantos gastados, camuflaje y trama en la tela, juntas y rozaduras en las placas. También en robots.
+- **Prendas con forma** en vez de cajas lisas: hombreras, cresta, capucha, mochila, visera, antena y peto.
+- **Guardián:** escudo con mirilla y marco. **Araña:** carcasa de placas.
+
+| 8 enemigos en pantalla (CPU) | Antes | Después |
+|---|---|---|
+| Llamadas de dibujo | 156 | 156 |
+| Fotograma, Medio/Alto | 68 ms | 70 ms |
+| Fotograma, Baja (sin relieve) | 68 ms | 64 ms |
+| Crear un enemigo | 9,8 ms | 12 ms |
+
+Todos los soldados, equipados, caben en 4.000 triángulos. Texturas: 0,5 MB fijos.
 
 ## Sin tocar
-Incinerador, granaderos (`gunner` y `cybergrenadier`), kamikaze y desmembramiento. **Los granaderos y el incinerador, por tanto, siguen atascándose en las cajas.** Si quieres que también las rodeen, basta con quitarlos de la lista `AS_IS` en `dummies.ts`.
+Incinerador, granaderos, kamikaze y desmembramiento: captura idéntica píxel a píxel. **Granaderos e incinerador siguen atascándose en las cajas** (lista `AS_IS`, `enemymodels.ts`).
 
 ## Verificado
-- `tsc` limpio. Dos tests nuevos (`enemigos-rodeo`, `enemigos-piezas`) y 15 ficheros de enemigos, oleadas y campaña en verde, sin cambiar valores esperados.
-- `arma1612.test.ts` roza su límite de 5 s ya en la base: con la máquina cargada puede fallar por tiempo.
-- Capturas miradas a 1280×720 y 960×470.
+- `tsc` limpio. Tres tests nuevos (`enemigos-rodeo`, `-piezas`, `-detalle`) y 31 ficheros de enemigos en verde, sin cambiar valores esperados.
+- `arma1612.test.ts` roza su límite de 5 s ya en la base.
+- Capturas miradas a 1280×720 y 960×470, y retratos de 18 tipos.
 
 ## No visto en el juego
-- **La dificultad sube:** ahora llegan todos. No he tocado vida ni daño; pruébalo antes de ajustar.
-- No he jugado un combate ni medido en un móvil.
-- En incursión no he medido el atasco por separado: usa el mismo código.
-- `claude/e36-hud` también toca `dummies.ts` (barras de vida), en otras líneas.
+- **La dificultad sube:** ahora llegan todos. No he tocado vida ni daño.
+- No he jugado un combate ni medido en un móvil o con gráfica.
+- Sin medir el atasco en incursión.
