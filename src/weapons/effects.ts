@@ -62,6 +62,8 @@ export function legalWith(current: Pick<Effect, "id">[], cand: EffectDef, type: 
   if (tradeoffCount([...defs, cand]) > 2) return false;
   return true;
 }
+/** Distancia (m) a la que «Carga inestable» quita vida a quien dispara: solo a quemarropa (E36). */
+export const SELF_BLAST_RANGE = 1.5;
 /** Número de contrapartidas de un conjunto de efectos (las de las recetas más la del elemento eléctrico o explosivo). */
 export function tradeoffCount(defs: EffectDef[]) {
   return defs.filter((d) => d.recipe?.tradeoff).length + (defs.some((d) => d.element === "electrico" || d.element === "explosive") ? 1 : 0);
