@@ -9,7 +9,7 @@ Rama `claude/e24-graficos`. Recupera lo útil de `sonnet/e24`, revisado: su últ
 4. Texturas a escala real en suelos y paredes del complejo.
 5. Contraste 0,55 → 0,30: los oscuros se leen.
 
-**Medido** (960×470, por CPU, sin tarjeta gráfica: sirve para comparar, no como FPS reales)
+**Medido** (960×470, por CPU: sirve para comparar, no como FPS reales)
 
 | | Antes | Después |
 |---|---|---|
@@ -29,6 +29,6 @@ Rama `claude/e24-graficos`. Recupera lo útil de `sonnet/e24`, revisado: su últ
 **No visto en el juego**
 - **El PBR real.** Los KTX2 (`public/materials/`) no están en el repo; solo lo probé con texturas inventadas. `release.yml` compila desde el repo, así que el APK y el `.exe` saldrían sin PBR. Subirlos son unos 6 MB: decisión tuya. Mira entonces la pasarela de la sala de mando: con las inventadas quedaba casi negra.
 - FPS en un PC con gráfica y en un móvil.
-- Cambiar la calidad en caliente no rehace las texturas: hay que reiniciar.
+- Cambiar la calidad en caliente no rehace las texturas (reiniciar).
 
 **Pendiente en `src/weapons/textures.ts`** (no tocado): añadir 256 a `PIXEL_LEVELS` y ponerlo por defecto; filtro lineal con mipmaps desde 128; grabado dibujado sobre rejilla de 64; clave nueva `pp.pixel2`, porque la vieja guardaba siempre 64. `claude/detalle-armas` ya pasó a 128 lineal (a0f617bb): puede bastar.
