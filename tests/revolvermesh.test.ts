@@ -31,7 +31,7 @@ describe("revólver procedural: detalle sin salirse del sobre", () => {
   it("presupuesto de triángulos y mallas en todas las clases, eras y rarezas", () => {
     for (const arch of REV) for (const era of ERAS) for (const [look, l] of LOOKS) {
       const s = stats(buildPistol(archDesign(arch, era), l).group);
-      expect(s.tri, `${arch} ${era} ${look}`).toBeLessThanOrEqual(6500);
+      expect(s.tri, `${arch} ${era} ${look}`).toBeLessThanOrEqual(11500); // (22/12: eran 6500; el usuario pidió «más triángulos y líneas»)
       expect(s.mallas, `${arch} ${era} ${look}`).toBeLessThanOrEqual(135);
     }
   });
@@ -56,12 +56,14 @@ describe("revólver procedural: detalle sin salirse del sobre", () => {
     }
   });
 
-  it("las pistolas no se tocan: mismas mallas y triángulos que antes del detalle", () => {
-    const esperado: [PEra, number, number][] = [["classic", 5086, 34], ["modern", 4282, 29], ["rustic", 3950, 43], ["scifi", 3904, 29]];
-    for (const [era, tri, mallas] of esperado) {
+  // (22/12: aquí se comprobaba que las pistolas seguían con las mallas y los triángulos exactos de antes —3.904 a 5.086—.
+  //  El usuario pidió más detalle también en ellas, así que ahora se fija que lo tienen y que no se dispara)
+  it("las pistolas llevan más detalle que antes, con tope", () => {
+    const antes: [PEra, number][] = [["classic", 5086], ["modern", 4282], ["rustic", 3950], ["scifi", 3904]];
+    for (const [era, tri] of antes) {
       const s = stats(buildPistol(archDesign("service", era), {}).group);
-      expect(s.tri, `service ${era}`).toBe(tri);
-      expect(s.mallas, `service ${era}`).toBe(mallas);
+      expect(s.tri, `service ${era}`).toBeGreaterThan(tri * 1.5);
+      expect(s.tri, `service ${era}`).toBeLessThan(13000);
     }
   });
 });

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { LONG_ARCHES, LONG_MUTATIONS, longArchDesign, longMutationAllowed, type LFamily } from "../src/weapons/longgen";
 import { buildLong } from "../src/weapons/longmesh";
+import { PISTOL_ARCHES, archDesign } from "../src/weapons/pistolgen";
+import { buildPistol } from "../src/weapons/pistolmesh";
 import { fillet, loftPoly, type P2 } from "../src/weapons/loft";
 import { flatWall, wallOf } from "../src/weapons/detail";
 import { mulberry32 } from "../src/weapons/rng";
@@ -54,6 +56,25 @@ describe("detalle de las armas largas por código", () => {
     }
     expect(flying).toEqual([]);
   }, 60000);
+});
+
+describe("detalle de pistolas y revólveres por código", () => {
+  it("más detalle, con presupuesto y sin geometría rota", () => {
+    const fam: Record<string, number[]> = {}; let bad = 0;
+    for (const a of PISTOL_ARCHES) for (const era of a.eras) for (const look of [{}, { rich: true, legendary: true }]) {
+      const b = buildPistol(archDesign(a.id, era), look); (fam[a.family] ??= []).push(tris(b.group));
+      for (const m of meshes(b.group)) for (const k of ["position", "normal"]) if (!(m.geometry.attributes[k].array as Float32Array).every(Number.isFinite)) bad++;
+    }
+    expect(bad).toBe(0);
+    for (const [k, l] of Object.entries(fam)) { const mean = l.reduce((x, y) => x + y, 0) / l.length; expect(mean, k).toBeGreaterThan(7500); expect(mean, k).toBeLessThan(14000); expect(Math.max(...l), k).toBeLessThan(16000); }
+  }, 60000);
+
+  it("la punta del punto de mira y la muesca quedan en la misma línea (la que se usa para apuntar)", () => {
+    for (const a of PISTOL_ARCHES.filter((q) => q.family === "revolver")) for (const era of a.eras) {
+      const b = buildPistol(archDesign(a.id, era)), box = new THREE.Box3().setFromObject(b.parts.find((p) => p.role === "barrel")!.object);
+      expect(Math.abs(box.max.y - b.sightY), `${a.id} ${era}`).toBeLessThan(0.0015);
+    }
+  });
 });
 
 describe("piezas por secciones", () => {
