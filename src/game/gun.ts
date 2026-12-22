@@ -66,6 +66,15 @@ export function centerCoveredBefore(root: THREE.Object3D, cam: THREE.Object3D, f
     return rc.intersectObject(root, true).some((h) => shown(h.object));
   });
 }
+/** (E33) Holgura de la mano para su clave (`uid:R<apuntado><gatillo>` o `uid:L…`). Si falta: en la de disparo, la del mismo
+ *  apuntado con el otro estado del gatillo (`viaTrig`: su índice no vale); si no, la del otro apuntado, como siempre. */
+export function pickClear<T>(clear: ReadonlyMap<string, T>, key: string, adsKey: number, right: boolean): { c: T | undefined; viaTrig: boolean } {
+  const exact = clear.get(key);
+  if (exact) return { c: exact, viaTrig: false };
+  const swap = right ? clear.get(key.replace(/.$/, (b) => String(1 - Number(b)))) : undefined;
+  if (swap) return { c: swap, viaTrig: true };
+  return { c: clear.get(key.replace(/^(.*:.)(.)/, (_s, a) => a + (1 - adsKey))), viaTrig: false };
+}
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", armored: !!(d.armored || d.kind.shield), target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
@@ -3330,11 +3339,16 @@ export class Gun {
     const keyR = `${wid}R${adsKey}${onTrig ? 1 : 0}`, keyL = `${wid}L${adsKey}${kind === "wrap" ? "w" : ""}`;
     const rightIn = right, leftIn = leftPose;
     const cleared = (p: HandPose, key: string, hand: unknown): HandPose => {
-      const c = this.gripClear.get(key) ?? this.gripClear.get(key.replace(/^(.*:.)(.)/, (_s, a) => a + (1 - adsKey)));
+      // (E33, nota 48V «los dedos de abajo desaparecen al disparar») Al disparar en cadera el índice pasa al gatillo y la
+      // clave cambia de R·0 a R·1. Esa holgura no se calcula mientras se dispara (`steady` pide el gatillo quieto), así
+      // que la mano perdía su ajuste (~8 mm) y medio, anular y meñique se hundían en la empuñadura durante 1,2 s. Mientras
+      // falte, vale la del mismo apuntado con el otro estado del gatillo; el índice sigue la pose viva (gatillo o recto).
+      const { c, viaTrig } = pickClear(this.gripClear, key, adsKey, p === rightIn);
       if (!c || c.hand !== hand) return p;
-      const w = c.res.phal.map((a) => a.slice());
+      const w: (number[] | undefined)[] = c.res.phal.map((a) => a.slice());
       if (hand === this.arms.rightHand) this.clearApplied.R = c.res; else this.clearApplied.L = c.res;
-      if (p === rightIn && onTrig) w[0] = [w[0][0] + 0.06 * this.trigT, w[0][1] + 0.1 * this.trigT, w[0][2], w[0][3]];
+      if (viaTrig) w[0] = undefined; // (índice del estilo: cerrado sobre el gatillo con `trigT`, o recto)
+      else if (p === rightIn && onTrig && w[0]) w[0] = [w[0][0] + 0.06 * this.trigT, w[0][1] + 0.1 * this.trigT, w[0][2], w[0][3]];
       return { ...p, pos: p.pos.clone().add(c.res.offset.clone().applyQuaternion(gq)), orient: gq.clone().multiply(c.res.rot).multiply(gq.clone().invert()).multiply(p.orient), curl: { ...p.curl, phal: w, thumbPhal: c.res.thumbPhal } };
     };
     this.clearApplied = { R: null, L: null };

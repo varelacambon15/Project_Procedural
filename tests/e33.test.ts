@@ -1,7 +1,7 @@
-// E33: apuntar y disparar en primera persona (nota WWT62).
+// E33: apuntar y disparar en primera persona (notas WWT62 y 48V).
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { centerCoveredBefore } from "../src/game/gun";
+import { centerCoveredBefore, pickClear } from "../src/game/gun";
 import { VM_BACK } from "../src/game/vmfit";
 
 // Cámara mirando a −Z desde el origen; la del arma va VM_BACK detrás. Una caja de 2×2×2 cm a la distancia pedida.
@@ -22,5 +22,19 @@ describe("plano cercano al apuntar con miras de hierro (WWT62: «la cámara dent
     const c = scene(-(far - VM_BACK) - 0.03); expect(centerCoveredBefore(c.root, c.cam, far)).toBe(false);
     // piezas ocultas (alza abatida al apuntar, culata escondida): no cuentan
     const d = scene(-0.05, 0, false); expect(centerCoveredBefore(d.root, d.cam, far)).toBe(false);
+  });
+});
+
+describe("holgura de la mano de disparo al pasar el índice al gatillo (48V: «los dedos de abajo desaparecen»)", () => {
+  const map = new Map([["7:R00", "cadera"], ["7:L0", "apoyo"]]);
+  it("en cadera, al disparar (R01 aún sin medir) se queda la de R00 y el índice no se toma de ella", () => {
+    expect(pickClear(map, "7:R01", 0, true)).toEqual({ c: "cadera", viaTrig: true });
+  });
+  it("la clave exacta manda; la mano de apoyo no cambia de criterio", () => {
+    expect(pickClear(new Map([...map, ["7:R01", "gatillo"]]), "7:R01", 0, true)).toEqual({ c: "gatillo", viaTrig: false });
+    expect(pickClear(map, "7:L1", 1, false)).toEqual({ c: "apoyo", viaTrig: false });
+  });
+  it("al apuntar sin medir, la de cadera con el índice en el gatillo, como antes", () => {
+    expect(pickClear(new Map([["7:R01", "gatillo"]]), "7:R11", 1, true)).toEqual({ c: "gatillo", viaTrig: false });
   });
 });
