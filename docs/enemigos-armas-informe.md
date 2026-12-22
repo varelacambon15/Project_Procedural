@@ -13,8 +13,8 @@ Sale de la base común (`claude/mundo-base` no existe en el remoto). No se ha to
 
 - La postura parte del arma: culata al hombro y cañón al blanco, y los dos brazos van a ella. Arma baja y cruzada cuando no te tienen a tiro.
 - Las armas son las mismas del generador que lleva el jugador, en rareza común.
-- Culatazo en cada disparo; un brazo tocado baja el arma.
-- Fogonazo alargado en la boca. El artillero y el francotirador, que no tenían, también.
+- Culatazo en cada disparo.
+- Fogonazo alargado en la boca. También en artillero y francotirador, que no tenían.
 - Los de cuerpo a cuerpo con arma larga (básico, grande, recio, élite, comandante) la llevan a dos manos entre golpe y golpe.
 
 | Medida (8 tipos que disparan, 4 blancos a distinta altura) | Resultado |
@@ -27,7 +27,7 @@ Sale de la base común (`claude/mundo-base` no existe en el remoto). No se ha to
 
 ## Cambios de juego que debes saber
 
-- **No disparan de espaldas**: esperan a tenerte a menos de 52° de su frente. Pueden tardar unas décimas más en el primer tiro si les sorprendes por detrás.
+- **No disparan de espaldas**: esperan a tenerte a menos de 52° de su frente. Su primer tiro puede tardar unas décimas más.
 - Si la boca asoma al otro lado de una pared, la bala sale del pecho, como antes.
 - Daño, cadencia y alcance no cambian.
 - Pediste dejar como están al granadero y al incinerador: su aspecto no cambia. El granadero sí empuña con las dos manos.
@@ -41,4 +41,4 @@ Sale de la base común (`claude/mundo-base` no existe en el remoto). No se ha to
 ## No visto en juego
 
 - Una partida real: solo escenas preparadas.
-- Jefes, guardián y los que llevan pistola sin disparar siguen con su postura anterior.
+- Jefes, guardián y los de pistola que no disparan siguen igual.
