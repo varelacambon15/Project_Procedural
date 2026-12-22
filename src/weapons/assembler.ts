@@ -528,9 +528,11 @@ export class WeaponAssembler {
           const own = donor === bodyE;
           if (role === "grip") {
             // La empuñadura gira un poco sobre su junta (la propia no se desplaza; la ajena se alinea por su cara)
-            const pivot = new THREE.Group(); pivot.position.copy(anchor); pivot.rotation.z = tw.gripAngle;
-            node.position.copy(own ? anchor.clone().multiply(new THREE.Vector3(sv.x, sv.y, 1)).negate() : v3(donor.joints![face].pos).multiply(sv).negate());
-            const gb = donor.partBounds?.grip; if (!own && gb) node.position.z = -((gb.min[2] + gb.max[2]) / 2) * sv.z;
+            const pivot = new THREE.Group(); pivot.position.copy(anchor);
+            if (own) { bendGrip(node, recv, anchor, tw.grip, tw.gripAngle); node.scale.set(1, 1, 1); node.position.copy(anchor).negate(); pivot.add(node); add(pivot, role, donor, explode); return { donor, k: 1, node: pivot, sv: new THREE.Vector3(1, 1, 1), zone }; }
+            pivot.rotation.z = tw.gripAngle;
+            node.position.copy(v3(donor.joints![face].pos).multiply(sv).negate());
+            const gb = donor.partBounds?.grip; if (gb) node.position.z = -((gb.min[2] + gb.max[2]) / 2) * sv.z;
             pivot.add(node); add(pivot, role, donor, explode);
             return { donor, k, node: pivot, sv, zone };
           }
@@ -1744,6 +1746,50 @@ function finish(src: THREE.Material): THREE.Material {
 }
 
 /** Rol de una malla: el primer antecesor que lo declara (las mallas multimaterial se cargan como grupo + hijos). */
+/** Contacto de la empuñadura propia con su cajón: por vértice, cuánto se mueve (0 = pegado al cajón, 1 = libre). */
+const gripWeights = new WeakMap<THREE.BufferGeometry, Float32Array>();
+/**
+ * Tamaño y ángulo de la empuñadura PROPIA: se dobla en vez de girar entera. Su guardamonte y su unión son la misma
+ * superficie que el cajón, y al girarla o escalarla se abría la junta (guardamonte partido, bordes en zigzag). Los puntos
+ * que tocan el cajón, o quedan a la altura de su junta, no se mueven, y el cambio va creciendo a lo largo de `reach` metros.
+ */
+function bendGrip(node: THREE.Object3D, recv: THREE.Object3D, anchor: THREE.Vector3, scale: number, angle: number, reach = 0.035) {
+  if (Math.abs(scale - 1) < 1e-3 && Math.abs(angle) < 1e-3) return;
+  const NEAR = 0.0015, near: { t: THREE.Triangle; b: THREE.Box3 }[] = []; let ready = false;
+  node.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const src = m.geometry, p = src.attributes.position;
+    let w = gripWeights.get(src);
+    if (!w) {
+      src.computeBoundingBox(); const box = src.boundingBox!.clone().expandByScalar(NEAR), v = new THREE.Vector3(), c = new THREE.Vector3();
+      if (!ready) {
+        ready = true; // (triángulos del cajón que rozan la caja de la empuñadura)
+        recv.traverse((q) => {
+          const g = (q as THREE.Mesh).geometry as THREE.BufferGeometry | undefined, a = g?.attributes.position; if (!a) return;
+          const n = g!.index ? g!.index.count : a.count, at = (i: number) => new THREE.Vector3().fromBufferAttribute(a as THREE.BufferAttribute, g!.index ? g!.index.getX(i) : i);
+          for (let i = 0; i < n; i += 3) { const t = new THREE.Triangle(at(i), at(i + 1), at(i + 2)), b = new THREE.Box3().setFromPoints([t.a, t.b, t.c]).expandByScalar(NEAR); if (b.intersectsBox(box)) near.push({ t, b }); }
+        });
+      }
+      const seam = new Map<string, [number, number, number]>();
+      for (let i = 0; i < p.count; i++) {
+        v.set(p.getX(i), p.getY(i), p.getZ(i));
+        if (near.some((k) => k.b.containsPoint(v) && k.t.closestPointToPoint(v, c).distanceToSquared(v) < NEAR * NEAR)) seam.set(`${Math.round(v.x / NEAR)},${Math.round(v.y / NEAR)},${Math.round(v.z / NEAR)}`, [v.x, v.y, v.z]);
+      }
+      if (!seam.size) seam.set("", [anchor.x, anchor.y, anchor.z]);
+      const S = [...seam.values()]; w = new Float32Array(p.count);
+      for (let i = 0; i < p.count; i++) {
+        let d = Infinity; const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        for (const s of S) d = Math.min(d, (x - s[0]) ** 2 + (y - s[1]) ** 2 + (z - s[2]) ** 2);
+        const t = Math.min(1, Math.sqrt(d) / reach, Math.max(0, anchor.y - y) / reach); w[i] = t * t * (3 - 2 * t); // (nada se mueve a la altura de la junta)
+      }
+      gripWeights.set(src, w);
+    }
+    const g = src.clone(), q = g.attributes.position, c = Math.cos(angle), s = Math.sin(angle);
+    for (let i = 0; i < q.count; i++) { const x = (p.getX(i) - anchor.x) * scale, y = (p.getY(i) - anchor.y) * scale; q.setXY(i, p.getX(i) + (anchor.x + x * c - y * s - p.getX(i)) * w[i], p.getY(i) + (anchor.y + x * s + y * c - p.getY(i)) * w[i]); }
+    q.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); m.geometry = g;
+  });
+}
+
 function roleOf(o: THREE.Object3D): string | null {
   for (let n: THREE.Object3D | null = o; n; n = n.parent) {
     if (typeof n.userData.role === "string") return n.userData.role;

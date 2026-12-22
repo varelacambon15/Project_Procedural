@@ -149,7 +149,10 @@ export function fuse(root: THREE.Object3D) {
     const e = by.get(mt.name) ?? by.set(mt.name, { mat: mt, geos: [], shadow: false }).get(mt.name)!; e.geos.push(g); e.shadow ||= m.castShadow;
   });
   root.clear();
-  for (const { mat, geos, shadow } of by.values()) { const g = mergeGeometries(geos, false); if (!g) continue; const m = new THREE.Mesh(g, mat); m.castShadow = shadow; root.add(m); }
+  for (const { mat, geos, shadow } of by.values()) {
+    const g = mergeGeometries(geos, false); // (null si algún atributo viene en otro formato: entonces, sueltas; nunca se pierde una malla)
+    for (const q of g ? [g] : geos) { const m = new THREE.Mesh(q, mat); m.castShadow = shadow; root.add(m); }
+  }
 }
 
 /**
