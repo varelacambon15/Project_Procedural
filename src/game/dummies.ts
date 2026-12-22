@@ -13,7 +13,7 @@ import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, 
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
 import { segmentBlocked, unstickPoint } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
-import type { HumanoidParts } from "./ragdoll";
+import type { HumanoidParts, Ragdoll } from "./ragdoll";
 import { gore, sideOf } from "./gore";
 import { DEATH_BIT_BUDGET, deathBitCount, deathChunkCount } from "./dismember";
 import { settings } from "./settings";
@@ -414,10 +414,14 @@ export class Dummy {
   /** Varias piezas a la vez (explosiones, escopeta a quemarropa): las `n` más cercanas a `at`, distintas. */
   blowApart(at: THREE.Vector3, n: number, power = 1.3, quiet = false) {
     if (this.kind.boss) return 0;
-    const seen = new Set<THREE.Object3D>(), list: { h: THREE.Mesh; d: number }[] = [];
+    const rag = this.ragdolled ? this.physRagdoll : null;
+    const seen = new Set<THREE.Object3D | string>(), list: { h: THREE.Mesh; d: number }[] = [];
     for (const h of this.hitboxes) {
       if (!h.visible || (h.userData.zone !== "limb" && h.userData.zone !== "head")) continue;
-      const s = this.segOf(h); if (seen.has(s)) continue; seen.add(s);
+      // (en ragdoll la pieza es la rama física entera —brazo+antebrazo—, sea cual sea la malla que lo representa)
+      let s: THREE.Object3D | string;
+      if (rag) { const rid = rag.segAt(h); if (!rid) continue; s = rag.limbRoot(rid); } else s = this.segOf(h);
+      if (seen.has(s)) continue; seen.add(s);
       list.push({ h, d: h.getWorldPosition(new THREE.Vector3()).distanceTo(at) + Math.random() * 0.4 });
     }
     list.sort((a, b) => a.d - b.d);
@@ -427,32 +431,38 @@ export class Dummy {
   }
   private sever(hit: THREE.Mesh, at: THREE.Vector3, power: number, quiet = false): THREE.Object3D | null {
     const zone = hit.userData.zone as Zone, mech = this.mech, floor = this.floorY();
-    const piece = this.segOf(hit);
+    const rag = this.ragdolled ? this.physRagdoll : null, rid = rag?.segAt(hit) ?? null;
+    const piece = rag && rid ? null : this.segOf(hit);
     const color = (hit.userData.debris as number | undefined) ?? ((hit.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex(); // (fundidas: color del traje)
     // Muñón: un ancla en el padre de la pieza, donde se unía (gotea mientras el cuerpo cae o vuela con el ragdoll)
-    const joint = piece.getWorldPosition(new THREE.Vector3());
-    const holder = piece === hit ? this.body : (piece.parent ?? this.body);
+    const joint = rag && rid ? rag.anchorPos(rid) : piece!.getWorldPosition(new THREE.Vector3());
+    const holder = rag && rid ? (rag.holderPivot(rid) ?? this.body) : (piece === hit ? this.body : (piece!.parent ?? this.body));
+    holder.updateWorldMatrix(true, false);
     const anchor = new THREE.Object3D(); holder.add(anchor); anchor.position.copy(holder.worldToLocal(joint.clone()));
     const c = hit.getWorldPosition(new THREE.Vector3());
     // La pieza arrancada sale volando entera (girando) en la dirección del impacto
     const away = c.clone().sub(at).setY(0); if (away.lengthSq() < 1e-4) away.set(Math.random() - 0.5, 0, Math.random() - 0.5); away.normalize();
     let chunk: THREE.Object3D;
-    if (piece === hit) {
+    if (rag && rid) {
+      // (cadáver en ragdoll: se copian sus mallas visibles en la pose física actual y se desprende el segmento del ragdoll)
+      chunk = rag.chunkOf(rag.treeOf(rid));
+      for (const r of rag.detach(rid, true)) this.markSevered(r);
+    } else if (piece === hit) {
       const one = new THREE.Mesh(hit.geometry, (hit.material as THREE.Material).clone());
       hit.matrixWorld.decompose(one.position, one.quaternion, one.scale); chunk = one; this.group.parent?.add(one);
     } else {
       // (nodo del GLB entero: arranca donde estaba y en su escala. Se clona sin el `userData` de las mallas —apunta al
       //  muñeco y forma un ciclo— y con materiales propios para poder fundirlos)
       const saved: [THREE.Object3D, Record<string, unknown>][] = [];
-      piece.traverse((o) => { saved.push([o, o.userData]); o.userData = {}; });
-      chunk = piece.clone(true);
+      piece!.traverse((o) => { saved.push([o, o.userData]); o.userData = {}; });
+      chunk = piece!.clone(true);
       for (const [o, ud] of saved) o.userData = ud;
       chunk.traverse((o) => { o.userData = {}; const m = o as THREE.Mesh; if (m.isMesh) m.material = (m.material as THREE.Material).clone(); });
-      piece.parent!.add(chunk);
+      piece!.parent!.add(chunk);
     }
-    piece.traverse((o) => { o.visible = false; this.severed.push(o); });
-    // (y lo que lleva encima: casco o visor sobre la cabeza)
-    if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
+    if (!(rag && rid)) piece!.traverse((o) => { o.visible = false; this.severed.push(o); });
+    // (y lo que lleva encima: casco o visor sobre la cabeza; también en ragdoll)
+    if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) this.markSevered(m);
     const sp = (3 + Math.random() * 2.5) * power;
     gore.chunk(chunk, away.multiplyScalar(sp).add(new THREE.Vector3(0, (3 + Math.random() * 2) * Math.min(1.4, power), 0)),
       new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16), floor);
@@ -480,12 +490,15 @@ export class Dummy {
     const c = new THREE.Vector3(); for (const h of cands) c.add(h.getWorldPosition(new THREE.Vector3())); c.multiplyScalar(1 / cands.length);
     const color = (cands[0].userData.debris as number | undefined) ?? ((cands[0].material as THREE.MeshStandardMaterial)?.color?.getHex() ?? 0xd2702e);
     // Muñón en el cuello, prendido al torso (gotea mientras el cuerpo cae o vuela con el ragdoll).
-    const piece = this.segOf(cands[0]);
-    const holder = piece === cands[0] ? this.body : (piece.parent ?? this.body);
+    const rag = this.ragdolled ? this.physRagdoll : null, rid = rag?.segAt(cands[0]) ?? null;
+    const piece = rag && rid ? null : this.segOf(cands[0]);
+    const holder = rag && rid ? (rag.holderPivot(rid) ?? this.body) : (piece === cands[0] ? this.body : (piece!.parent ?? this.body));
+    holder.updateWorldMatrix(true, false);
     const anchor = new THREE.Object3D(); holder.add(anchor); anchor.position.copy(holder.worldToLocal(c.clone().setY(c.y - 0.16 * sc)));
     // Ocultar la cabeza entera y lo que lleva encima (casco/visor): no vuelve a aparecer hasta reaparecer el muñeco.
-    for (const h of cands) { const p = this.segOf(h); p.traverse((o) => { o.visible = false; this.severed.push(o); }); }
-    for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m.position.y > 2.05) { m.visible = false; this.severed.push(m); }
+    if (rag && rid) for (const r of rag.detach(rid, true)) this.markSevered(r);
+    else for (const h of cands) this.markSevered(this.segOf(h));
+    for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m.position.y > 2.05) this.markSevered(m);
     this.cutLog.push("head");
     if (reduced) { gore.smoke(c, 5, floor); return; } // violencia reducida: la cabeza se desvanece, sin restos
     gore.headBurst(c, color, floor, mech, deathBitCount("headExplode", DEATH_BIT_BUDGET.headExplode, false));
@@ -508,8 +521,8 @@ export class Dummy {
    * cuerpo tieso. `cutLog` apunta las piezas soltadas (pruebas e informe).
    */
   deathCut(cause: DeathCut, at: THREE.Vector3, power = 1) {
-    // (solo la baja recién ocurrida: no mutilar un cadáver que ya está en el ragdoll por una explosión posterior)
-    if (this.kind.boss || this.gone || this.deadT > 0.4) return;
+    // (también vale sobre un cadáver ya en ragdoll: una explosión posterior lo parte; las piezas que quedan se agotan solas)
+    if (this.kind.boss || this.gone) return;
     if (cause === "headExplode") this.headExplode(at, power);
     else if (cause === "head") {
       const chunk = this.dismemberNear("head", at, Math.max(0.8, Math.min(1.4, power)), true);
@@ -543,8 +556,8 @@ export class Dummy {
     if (this.charred) return;
     this.charred = true;
     const seen = new Set<THREE.Material>();
-    this.body.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const root of this.visRoots()) root.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || m.userData?.sliceCap) return;
       for (const x of ([] as THREE.Material[]).concat(m.material)) {
         const mm = x as THREE.MeshStandardMaterial;
         if (!mm || seen.has(mm) || !("color" in mm)) continue;
@@ -570,8 +583,11 @@ export class Dummy {
     for (let i = this.pendingCuts.length - 1; i >= 0; i--) {
       const p = this.pendingCuts[i]; p.t -= dt;
       if (p.t > 0) continue;
+      if (this.pendingCuts.length === 0) break;
       this.pendingCuts.splice(i, 1);
-      if (this.dismemberNear(p.zone, this.center, 0.75, true)) this.cutLog.push(p.zone);
+      // (en ragdoll el cuerpo está tumbado: se apunta a su torso, no al origen del grupo)
+      const t = this.ragdolled ? this.physRagdoll?.torso() : null, at = t ? new THREE.Vector3(t.x, t.y, t.z) : this.center;
+      if (this.dismemberNear(p.zone, at, 0.75, true)) this.cutLog.push(p.zone);
     }
     if (this.trail) {
       const tr = this.trail; tr.t -= dt; tr.acc += dt;
@@ -600,12 +616,13 @@ export class Dummy {
   derezz(at: THREE.Vector3, power = 1.5) {
     if (this.kind.boss) return;
     const mech = this.mech, floor = this.floorY(), box = new THREE.Box3();
-    const meshes: THREE.Mesh[] = [];
-    this.body.updateMatrixWorld(true);
-    this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible && (m.material as THREE.Material).clippingPlanes?.includes(this.clip)) meshes.push(m); });
+    const meshes: THREE.Mesh[] = [], roots = this.visRoots();
+    for (const r of roots) r.updateMatrixWorld(true);
+    for (const r of roots) r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible && m.userData?.sliceCap !== true && (m.material as THREE.Material).clippingPlanes?.includes(this.clip)) meshes.push(m); });
     for (const m of meshes) {
       box.setFromObject(m, false);
       const color = (m.userData.debris as number | undefined) ?? ((m.material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xd2702e)).getHex();
+
       const n = Math.max(4, Math.min(40, Math.round(box.getSize(new THREE.Vector3()).length() * 30)));
       const out = box.getCenter(new THREE.Vector3()).sub(at).setY(0.3).normalize().multiplyScalar(2.5 * power);
       for (let i = 0; i < n; i++) {
@@ -616,6 +633,8 @@ export class Dummy {
       }
       m.visible = false; this.severed.push(m);
     }
+    const rag = this.ragdolled ? this.physRagdoll : null;
+    if (rag) for (const id of rag.ids()) for (const r of rag.detach(id, false)) this.markSevered(r);
     gore.burst(at, mech ? 0x8a8f96 : 0x9fe8ee, 30, floor, mech, power);
     this.noRagdoll = true;
   }
@@ -626,16 +645,18 @@ export class Dummy {
    * el interior de la malla dibujado en luz cian (caras traseras), así parece maciza. Devuelve si cortó algo.
    */
   slice(origin: THREE.Vector3, normal: THREE.Vector3, push: THREE.Vector3) {
-    if (this.kind.boss || this.gone || (!this.alive && this.ragdolled)) return false;
+    if (this.kind.boss || this.gone) return false;
+    const rag = this.ragdolled ? this.physRagdoll : null;
     const n = normal.clone().normalize();
     const keepLow = new THREE.Plane().setFromNormalAndCoplanarPoint(n.clone().negate(), origin);
     const keepUp = new THREE.Plane().setFromNormalAndCoplanarPoint(n, origin);
-    this.body.updateMatrixWorld(true);
+    const roots = rag ? rag.pivots() : [this.body];
+    for (const r of roots) r.updateMatrixWorld(true);
     const ups: THREE.Mesh[] = [], cuts: THREE.Mesh[] = [];
-    this.body.traverse((o) => {
+    for (const root of roots) root.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.visible || !(m.material as THREE.Material).clippingPlanes?.includes(this.clip)) return;
-      for (let p: THREE.Object3D | null = m; p && p !== this.body; p = p.parent) if (!p.visible) return;
+      if (!m.isMesh || !m.visible || m.userData?.sliceCap || !(m.material as THREE.Material).clippingPlanes?.includes(this.clip)) return;
+      for (let p: THREE.Object3D | null = m; p && p !== root; p = p.parent) if (!p.visible) return;
       const s = sideOf(m, keepUp); if (s === 1) ups.push(m); else if (s === 0) cuts.push(m);
     });
     if (!ups.length && !cuts.length) return false;
@@ -647,7 +668,7 @@ export class Dummy {
     const half = new THREE.Group(); this.group.parent?.add(half);
     const capFor = (m: THREE.Mesh, planes: THREE.Plane[]) => {
       const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CAP, side: THREE.BackSide, clippingPlanes: planes }));
-      cap.renderOrder = m.renderOrder; return cap;
+      cap.renderOrder = m.renderOrder; cap.userData = { sliceCap: true }; return cap;
     };
     const upPlane = keepUp.clone(), never = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6);
     const pts: THREE.Vector3[] = [];
@@ -675,7 +696,10 @@ export class Dummy {
       this.cutUndo.push(() => { m.material = orig; cap.removeFromParent(); });
     }
     // ¿Se ha llevado el torso? (lo que queda son piernas sueltas: sin ragdoll, cae con la animación)
-    if (this.model?.humanoid) {
+    if (rag) {
+      // (en ragdoll: los segmentos cuya mitad visible se fue quedan sin mallas propias; se desprenden para no dejar cuerpos fantasma)
+      for (const id of rag.ids()) if (!rag.hasVisibleOwn(id)) for (const r of rag.detach(id, false)) this.markSevered(r);
+    } else if (this.model?.humanoid) {
       let torsoLeft = false;
       this.body.traverse((o) => {
         const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || !(m.material as THREE.Material).clippingPlanes) return;
@@ -726,6 +750,22 @@ export class Dummy {
   private look: DummyLook | null = null;
   /** Tarea 1: el cuerpo ha pasado a ragdoll (física): no se anima la caída ni se tocan sus piezas desde aquí. */
   ragdolled = false;
+  /** Ragdoll físico activo de este cadáver (lo fija `PhysicsLayer`; null si no hay o ya se deshizo). */
+  physRagdoll: Ragdoll | null = null;
+  /** Raíces visibles del cuerpo: los pivotes del ragdoll si está activo, o el grupo del cuerpo. */
+  private visRoots(): THREE.Object3D[] {
+    const rag = this.ragdolled ? this.physRagdoll : null;
+    return rag ? rag.pivots() : [this.body];
+  }
+  /** Punto de mira para golpes sobre cadáveres: el torso físico si está en ragdoll; si no, el centro de pie. */
+  get aimCenter(): THREE.Vector3 {
+    const t = !this.alive && this.ragdolled ? this.physRagdoll?.torso() : null;
+    return t ? new THREE.Vector3(t.x, t.y, t.z) : this.center;
+  }
+  /** Oculta un nodo y todo lo que cuelga y lo apunta para restaurarlo al reaparecer (sin duplicados). */
+  private markSevered(o: THREE.Object3D) {
+    o.traverse((x) => { x.visible = false; if (!this.severed.includes(x)) this.severed.push(x); });
+  }
   /** Partes visuales para el ragdoll (todos los humanoides: con piernas articuladas o las piezas fijas de peana). */
   ragdollParts() {
     if (this.kind.shape || this.noRagdoll) return null;
@@ -1960,7 +2000,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
+      else { this.alive = true; this.ragdolled = false; this.physRagdoll = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }

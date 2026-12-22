@@ -210,13 +210,13 @@ export class GadgetFx {
       case "knife": case "harpoon": {
         // Instantáneo: lo que hay en la mira (enemigo más cercano a la línea de tiro, hasta su alcance)
         const { eye, dir } = this.hooks.view(); let best: Dummy | null = null, bd = 1e9;
-        for (const d of this.hooks.enemies()) { if (!d.alive) continue; const to = d.center.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
-        const end = best ? best.center.clone() : eye.clone().addScaledVector(dir, 12), from = eye.clone().add(new THREE.Vector3(0, -0.2, 0));
+        for (const d of this.hooks.enemies()) { if (!d.alive && !(g.kind === "knife" && d.ragdolled)) continue; const to = d.aimCenter.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
+        const end = best ? best.aimCenter.clone() : eye.clone().addScaledVector(dir, 12), from = eye.clone().add(new THREE.Vector3(0, -0.2, 0));
         this.beam(from, end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
         // Arpón: además del haz fino, un cable 3 veces más grueso
         if (g.kind === "harpoon") this.rod(from, end, BEAM_RADIUS * HARPOON_FX.width, c, 0.16, "cable");
         if (!best) return true;
-        if (g.kind === "knife") { this.hooks.onHit(best, best.center, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
+        if (g.kind === "knife") { this.hooks.onHit(best, best.aimCenter, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
         // ...y al clavarse, destello y arcos sueltos alrededor del impacto
         this.burst(end, HARPOON_FX.flash, c);
         for (let k = 0; k < HARPOON_FX.arcs; k++) {

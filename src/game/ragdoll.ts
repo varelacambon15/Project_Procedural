@@ -133,23 +133,42 @@ export class Ragdoll {
     // (si una articulación falla —cuerpo no válido en el motor—, se deshace todo: las piezas vuelven a su sitio y el enemigo no
   // queda a medio desmontar ni desaparece; quien lo creó cae al método de siempre)
   try { for (const j of plan.joints) this.join(j); } catch (e) { this.dispose(); throw e; }
-    // Impulso inicial en m/s (escalado por masa aquí abajo: si no, las piezas ligeras salían disparadas):
-    // el torso se va en la dirección del disparo y los pies, un poco hacia el lado contrario: cae de espaldas como en
-    //  los shooters, en vez de doblarse en vertical sobre las piernas
+    // (E21) Caída hacia atrás: el muerto vuelca como un cuerpo rígido alrededor del punto de apoyo en el suelo, en
+    // la dirección del disparo. Con solo empujar el torso, los pesados se desplomaban de culo y se quedaban
+    // sentados tambaleándose hasta que el ragdoll se dormía. La velocidad angular no depende de la masa.
     const v0 = kick.clone(); if (launch) v0.setScalar(0); if (v0.length() > KICK_MAX) v0.setLength(KICK_MAX);
     const t = this.segs.get("torso");
-    // (un poco por encima de su centro: empujar muy alto hacía girar al torso como una peonza y el muñeco estallaba;
-    //  con masa real, 0,22 m de brazo eran ~15 rad/s de giro)
-    if (t && v0.length() > 1e-3) {
-      const c = t.body.translation(), k = v0.length() * t.body.mass();
-      this.ph.applyImpulse(t.body, plain(v0.clone().normalize().multiplyScalar(k)), { x: c.x, y: c.y + 0.03, z: c.z });
-    }
     void hitPoint;
     const lows = (["shinL", "shinR"] as const).filter((id) => this.segs.has(id));
     const feet = lows.length ? lows : (["thighL", "thighR"] as const).filter((id) => this.segs.has(id));
-    const back = v0.clone().setY(0).normalize().multiplyScalar(-0.12 * v0.length());
-    for (const id of feet) { const s = this.segs.get(id); if (s) this.ph.applyImpulse(s.body, plain(back.clone().multiplyScalar(s.body.mass()))); }
-    // Despedido por una explosión, una súper o un golpe: el cuerpo entero sale a la vez y volteando (la cabeza se adelanta
+    const flat = v0.clone().setY(0), sp = v0.length();
+    if (t && flat.lengthSq() > 1e-6 && !launch) {
+      const dir = flat.normalize();
+      // Pivote: bajo los pies (o el torso si no hay piernas), a la altura del punto más bajo del ragdoll
+      let base = Infinity;
+      for (const s of this.segs.values()) {
+        const p = s.body.translation(), q = s.body.rotation();
+        base = Math.min(base, p.y - s.low(new THREE.Quaternion(q.x, q.y, q.z, q.w)));
+      }
+      const pivSegs = feet.map((id) => this.segs.get(id)).filter((s): s is Seg => !!s);
+      const src = pivSegs.length ? pivSegs : [t];
+      let px = 0, pz = 0;
+      for (const s of src) { const p = s.body.translation(); px += p.x; pz += p.z; }
+      const pivot = new THREE.Vector3(px / src.length, base, pz / src.length);
+      const w = Math.min(2.4, Math.max(1.4, sp * 0.8));
+      const omega = new THREE.Vector3(0, 1, 0).cross(dir).multiplyScalar(w);
+      for (const s of this.segs.values()) {
+        const p = v(s.body.translation()), vel = omega.clone().cross(p.sub(pivot));
+        // (el tope de velocidad heredada, KICK_MAX, también vale para el vuelco: sin él una escala 2,4 salía disparada)
+        const spd = vel.length(), k = spd > KICK_MAX ? KICK_MAX / spd : 1;
+        this.ph.applyImpulse(s.body, plain(vel.multiplyScalar(s.body.mass() * k)));
+        s.body.setAngvel(plain(omega), true);
+      }
+    } else if (t && v0.length() > 1e-3) {
+      const c = t.body.translation(), k = v0.length() * t.body.mass();
+      this.ph.applyImpulse(t.body, plain(v0.clone().normalize().multiplyScalar(k)), { x: c.x, y: c.y + 0.03, z: c.z });
+    }
+    // (abarrotado por explosión, lanzamiento o empuje: el vector de salida ya trae su dirección e inclinación)
     // a los pies), con cada extremidad algo a su aire; empujar solo el torso lo frenarían las demás piezas
     if (launch && t) {
       const sp = launch.length(), w = new THREE.Vector3(0, 1, 0).cross(launch).setLength(Math.min(4.5, 1.8 + sp * 0.35)), c = v(t.body.translation());
@@ -232,7 +251,8 @@ export class Ragdoll {
     this.coneOver = 0;
     for (const j of this.joints) {
       if (j.kind !== "sphere" || j.cone === undefined) continue;
-      const a = this.segs.get(j.parent)!.body, b = this.segs.get(j.child)!.body;
+      const sa = this.segs.get(j.parent), sb = this.segs.get(j.child); if (!sa || !sb) continue;
+      const a = sa.body, b = sb.body;
       const qa = a.rotation(), qb = b.rotation();
       const pa = v({ x: 0, y: 1, z: 0 }).applyQuaternion(new THREE.Quaternion(qa.x, qa.y, qa.z, qa.w));
       const pb = v({ x: 0, y: 1, z: 0 }).applyQuaternion(new THREE.Quaternion(qb.x, qb.y, qb.z, qb.w));
@@ -322,6 +342,109 @@ export class Ragdoll {
       const t = s.body.translation(), q = s.body.rotation();
       s.pivot.position.set(t.x, t.y, t.z); s.pivot.quaternion.set(q.x, q.y, q.z, q.w);
     }
+  }
+  /** Segmentos que siguen en el ragdoll. */
+  ids(): SegId[] { return [...this.segs.keys()]; }
+  /** Pivotes visibles (raíces de las mallas del ragdoll en la escena), para cortar por plano. */
+  pivots(): THREE.Object3D[] { return [...this.segs.values()].map((s) => s.pivot); }
+  /** Segmento dueño de una malla o nodo (subiendo hasta su pivote), o null si no es de este ragdoll. */
+  segAt(o: THREE.Object3D | null): SegId | null {
+    if (!o) return null;
+    // (una pieza ocultada o desprendida ya no pertenece a ningún segmento vivo, aunque cuelgue de su pivote)
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) { if (!p.visible) return null; for (const s of this.segs.values()) if (s.pivot === p) return s.id; }
+    return null;
+  }
+  /** Rama más alta de un segmento sin contar el torso (brazo→antebrazo, pierna→espinilla): al arrancar se lleva sus hijos. */
+  limbRoot(id: SegId): SegId {
+    let cur = id;
+    for (;;) {
+      const p = SKELETON.find((j) => j.child === cur)?.parent;
+      if (!p || p === "torso" || !this.segs.has(p)) return cur;
+      cur = p;
+    }
+  }
+  /** Segmento y todos sus descendientes vivos (p. ej. brazo → antebrazo), para arrancar la extremidad entera. */
+  treeOf(id: SegId): SegId[] {
+    if (!this.segs.has(id)) return [];
+    const out = new Set<SegId>([id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const j of this.joints) if (out.has(j.parent) && !out.has(j.child) && this.segs.has(j.child)) { out.add(j.child); grew = true; }
+    }
+    return [...out];
+  }
+  /** Punto de unión del segmento (su nodo raíz) en el mundo, para colgar ahí el muñón. */
+  anchorPos(id: SegId): THREE.Vector3 {
+    const s = this.segs.get(id);
+    if (!s) return new THREE.Vector3();
+    s.pivot.updateMatrixWorld(true);
+    return s.nodes[0]?.o.getWorldPosition(new THREE.Vector3()) ?? s.pivot.position.clone();
+  }
+  /** Pivote del segmento padre (donde se une la pieza y cuelga el muñón), o null si no queda ninguno. */
+  holderPivot(id: SegId): THREE.Object3D | null {
+    let p: SegId | undefined = SKELETON.find((j) => j.child === id)?.parent;
+    while (p && !this.segs.has(p)) p = SKELETON.find((j) => j.child === p)?.parent;
+    return p ? this.segs.get(p)!.pivot : null;
+  }
+  /** ¿Le queda alguna malla propia visible a este segmento? (tras cortar por plano, para retirar cuerpos fantasma). */
+  hasVisibleOwn(id: SegId): boolean {
+    const s = this.segs.get(id); if (!s) return false;
+    let seen = false;
+    for (const n of s.nodes) n.o.traverse((o) => {
+      if (seen) return;
+      const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || m.userData?.sliceCap) return;
+      for (let p: THREE.Object3D | null = o; p && p !== s.pivot; p = p.parent) if (!p.visible) return;
+      seen = true;
+    });
+    return seen;
+  }
+  /**
+   * Rehace en un grupo suelto las mallas visibles del segmento (y de sus descendientes si se pide) en su pose actual,
+   * con materiales propios: es la pieza que sale volando al desmembrar un cadáver en ragdoll.
+   */
+  chunkOf(ids: SegId[]): THREE.Group {
+    const chunk = new THREE.Group();
+    for (const id of ids) {
+      const s = this.segs.get(id); if (!s) continue;
+      s.pivot.updateMatrixWorld(true);
+      for (const n of s.nodes) n.o.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || m.userData?.sliceCap) return;
+        for (let p: THREE.Object3D | null = o; p && p !== s.pivot; p = p.parent) if (!p.visible) return;
+        const mat = ([] as THREE.Material[]).concat(m.material).map((x) => { const cl = x.clone(); cl.clippingPlanes = null; return cl; });
+        const c = new THREE.Mesh(m.geometry, mat.length === 1 ? mat[0] : mat);
+        c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder;
+        m.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+        chunk.add(c);
+      });
+    }
+    chunk.updateMatrixWorld(true);
+    return chunk;
+  }
+  /**
+   * Desprende del ragdoll el segmento (y por defecto los que cuelgan de él): quita sus cuerpos y articulaciones,
+   * retira los pivotes y devuelve los nodos originales a su jerarquía y pose de antes del ragdoll (ocultos para
+   * reaparecer bien; el llamador decide la visibilidad). Así `dispose()` ya no los resucita ni quedan cuerpos
+   * fantasma empujando.
+   */
+  detach(id: SegId, withChildren = true): THREE.Object3D[] {
+    const ids = withChildren ? this.treeOf(id) : (this.segs.has(id) ? [id] : []);
+    if (!ids.length) return [];
+    const roots: THREE.Object3D[] = [];
+    for (const sid of ids) {
+      const s = this.segs.get(sid)!;
+      this.ph.remove(s.body);
+      this.scene.remove(s.pivot);
+      for (const n of s.nodes) {
+        n.parent.add(n.o);
+        n.o.position.copy(n.pos); n.o.quaternion.copy(n.quat); n.o.scale.copy(n.scale);
+        n.o.visible = false; roots.push(n.o);
+      }
+      this.segs.delete(sid);
+      this.frozenV.delete(sid);
+    }
+    this.joints = this.joints.filter((j) => !ids.includes(j.parent) && !ids.includes(j.child));
+    return roots;
   }
   /** Deshace el ragdoll: quita los cuerpos y devuelve cada malla a su padre con su transformación original. */
   dispose() {
