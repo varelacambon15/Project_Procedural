@@ -1,51 +1,126 @@
 // Texturas de la estética de simulación (referencias de Coded Arms): baldosas hexagonales con juntas luminosas y
-// paneles holográficos con datos. Todo pixelado y dibujado por código; el brillo va en un mapa emisivo aparte.
+// paneles holográficos con datos. Dibujado por código; el brillo va en un mapa emisivo aparte. (E30) Solo las pantallas
+// y hologramas (dataPanel) siguen pixelados: suelos con filtro lineal y mipmaps.
 import * as THREE from "three";
+import { adoptPainted } from "./paintedtex";
+import { settings } from "./settings";
 
-const tex = (c: HTMLCanvasElement, rep: [number, number], srgb = true) => {
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
-};
 /** Hexágonos de punta arriba: ancho de baldosa W = √3·R y alto 3R (dos filas desplazadas), así se repite sin cortes. */
 const HW = 64, HR = HW / Math.sqrt(3), HH = Math.round(3 * HR);
-const roughCache = new Map<string, THREE.CanvasTexture>();
+/** Generador determinista (mismo dibujo en cada arranque: capturas comparables). */
+function seeded(seed: number) { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** Recorre los hexágonos que tocan un lienzo de `px` periodos horizontales (y uno vertical, dos filas). */
+function forHex(px: number, f: (cx: number, cy: number, id: number) => void) {
+  for (let row = -1; row <= 3; row++) for (let col = -1; col <= px + 1; col++) {
+    const odd = ((row % 2) + 2) % 2, cx = col * HW + (odd ? HW / 2 : 0), cy = row * 1.5 * HR;
+    f(cx, cy, odd * 16 + (((col % px) + px) % px)); // misma celda a ambos lados de la costura: repite sin corte
+  }
+}
+function hexPath(g: CanvasRenderingContext2D, cx: number, cy: number, rad = HR) {
+  g.beginPath();
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + (k * Math.PI) / 3, x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.closePath();
+}
+function hexGrid(g: CanvasRenderingContext2D, px = 1) { forHex(px, (cx, cy) => { hexPath(g, cx, cy); g.stroke(); }); }
+/** Grano por píxel (±am) sobre lo ya dibujado; sin lectura de píxeles (lienzo de pruebas) no hace nada. */
+function grain(g: CanvasRenderingContext2D, w: number, h: number, am: number, r: () => number) {
+  try {
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const v = (r() - 0.5) * am; d[i] += v; d[i + 1] += v; d[i + 2] += v; }
+    g.putImageData(img, 0, 0);
+  } catch { /* lienzo sin getImageData */ }
+}
+/** Mapa de normales (Sobel envolvente) desde un lienzo de alturas en gris. */
+function normalFrom(hc: HTMLCanvasElement, strength: number): HTMLCanvasElement {
+  const w = hc.width, h = hc.height, out = document.createElement("canvas"); out.width = w; out.height = h;
+  try {
+    const src = hc.getContext("2d")!.getImageData(0, 0, w, h).data, go = out.getContext("2d")!, img = go.createImageData(w, h), d = img.data;
+    const at = (x: number, y: number) => src[((((y % h) + h) % h) * w + (((x % w) + w) % w)) * 4] / 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength, l = Math.hypot(dx, dy, 1), j = (y * w + x) * 4;
+      d[j] = (-dx / l * 0.5 + 0.5) * 255; d[j + 1] = (dy / l * 0.5 + 0.5) * 255; d[j + 2] = (1 / l * 0.5 + 0.5) * 255; d[j + 3] = 255;
+    }
+    go.putImageData(img, 0, 0);
+  } catch { const go = out.getContext("2d"); if (go) { go.fillStyle = "rgb(128,128,255)"; go.fillRect(0, 0, w, h); } }
+  return out;
+}
+const hexCache = new Map<string, { map: THREE.CanvasTexture; emissive: THREE.CanvasTexture; rough: THREE.CanvasTexture; normal: THREE.CanvasTexture | null }>();
 /**
- * Variación de rugosidad de la baldosa hexagonal (misma parrilla que el color): junta rugosa, baldosa pulida.
- * Textura pequeña de lienzo, cacheada y compartida por repetición (arena y mazmorras usan la misma).
+ * Suelo de baldosas hexagonales: color, emisivo (juntas), rugosidad (baldosa pulida, junta rugosa) y, salvo en Baja,
+ * normales con bisel en el canto de cada baldosa. (E30) Antes: 64 px con filtro nearest y ruido aleatorio (se veían
+ * los píxeles de cerca). Ahora: lienzo ×4 con dos periodos (4 baldosas distintas: cada una con su tono, manchas
+ * suaves, grano a resolución plena y arañazos), filtro lineal + mipmaps. Baja: la versión ligera (64 px, 1 periodo).
  */
-function hexRough(rep: [number, number]) {
-  const key = rep.join(",");
-  let t = roughCache.get(key);
-  if (!t) {
-    const c = document.createElement("canvas"); c.width = HW; c.height = HH;
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#b4b4b4"; g.fillRect(0, 0, HW, HH); // baldosa: algo pulida
-    for (let i = 0; i < 170; i++) { const v = 168 + Math.floor(Math.random() * 34); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.floor(Math.random() * HW), Math.floor(Math.random() * HH), 1, 1); }
-    g.strokeStyle = "#f2f2f2"; g.lineWidth = 3; hexGrid(g); // junta: más rugosa
-    t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
-    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter;
-    roughCache.set(key, t);
-  }
-  return t;
-}
-function hexGrid(g: CanvasRenderingContext2D) {
-  for (let row = -1; row <= 3; row++) for (let col = -1; col <= 2; col++) {
-    const cx = col * HW + (row % 2 ? HW / 2 : 0), cy = row * 1.5 * HR;
-    g.beginPath();
-    for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + (k * Math.PI) / 3, x = cx + Math.cos(a) * HR, y = cy + Math.sin(a) * HR; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
-    g.closePath(); g.stroke();
-  }
-}
-/** Suelo de baldosas hexagonales: mapa de color (con algo de ruido), mapa emisivo con las juntas y mapa de rugosidad (baldosa pulida, junta rugosa). */
 export function hexFloor(base: string, joint: string, rep: [number, number]) {
-  const c = document.createElement("canvas"); c.width = HW; c.height = HH;
-  const g = c.getContext("2d")!; g.fillStyle = base; g.fillRect(0, 0, HW, HH);
-  for (let i = 0; i < 260; i++) { const v = Math.random() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.07})`; g.fillRect(Math.floor(Math.random() * HW), Math.floor(Math.random() * HH), 1, 1); }
-  g.strokeStyle = joint; g.lineWidth = 3; hexGrid(g);
-  const e = document.createElement("canvas"); e.width = HW; e.height = HH; const ge = e.getContext("2d")!;
-  ge.fillStyle = "#000"; ge.fillRect(0, 0, HW, HH); ge.strokeStyle = "#fff"; ge.lineWidth = 1; hexGrid(ge);
-  return { map: tex(c, rep), emissive: tex(e, rep), rough: hexRough(rep) };
+  const key = `${base}|${joint}|${rep.join(",")}`;
+  const hit = hexCache.get(key); if (hit) return hit;
+  const light = settings.quality === "low", S = light ? 1 : 4, PX = light ? 1 : 2;
+  const W = HW * PX * S, H = HH * S, r = seeded(0x5eed + base.length * 31);
+  const canvas = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+  // ---- color ----
+  const c = canvas(), g = c.getContext("2d")!;
+  g.save(); g.scale(S, S);
+  g.fillStyle = base; g.fillRect(0, 0, HW * PX, HH);
+  const tone = new Map<number, number>();
+  forHex(PX, (cx, cy, id) => {
+    let t = tone.get(id); if (t === undefined) { t = (r() - 0.5) * 0.14; tone.set(id, t); }
+    g.fillStyle = t > 0 ? `rgba(255,255,255,${t})` : `rgba(0,0,0,${-t})`; hexPath(g, cx, cy); g.fill();
+  });
+  // manchas suaves (repetidas en la costura) y desgaste claro en el centro de paso
+  const blots = Array.from({ length: light ? 4 : 10 }, () => ({ x: r() * HW * PX, y: r() * HH, rad: 6 + r() * 16, a: 0.05 + r() * 0.08, dark: r() > 0.3 }));
+  for (const b of blots) for (const ox of [-HW * PX, 0, HW * PX]) for (const oy of [-HH, 0, HH]) {
+    const x = b.x + ox, y = b.y + oy, q = g.createRadialGradient?.(x, y, 0, x, y, b.rad);
+    const col = b.dark ? "20,22,26" : "230,232,236";
+    if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, `rgba(${col},${b.a})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; }
+    else g.fillStyle = `rgba(${col},${b.a * 0.5})`;
+    g.fillRect(x - b.rad, y - b.rad, b.rad * 2, b.rad * 2);
+  }
+  // junta: hueco oscuro y filo claro de bisel
+  g.strokeStyle = joint; g.lineWidth = 3; hexGrid(g, PX);
+  if (!light) { g.strokeStyle = "rgba(255,255,255,0.07)"; g.lineWidth = 0.6; forHex(PX, (cx, cy) => { hexPath(g, cx, cy, HR - 2.2); g.stroke(); }); }
+  g.restore();
+  if (!light) {
+    grain(g, W, H, 14, r);
+    for (let i = 0; i < 70; i++) { // arañazos finos de botas y carros (1 px a resolución plena)
+      const x = r() * W, y = r() * H, l = 8 + r() * 60, a = r() * Math.PI;
+      g.strokeStyle = r() > 0.5 ? `rgba(255,255,255,${0.04 + r() * 0.07})` : `rgba(0,0,0,${0.06 + r() * 0.1})`;
+      g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+  }
+  // ---- emisivo (solo las juntas) ----
+  const e = canvas(), ge = e.getContext("2d")!;
+  ge.fillStyle = "#000"; ge.fillRect(0, 0, W, H); ge.save(); ge.scale(S, S); ge.strokeStyle = "#fff"; ge.lineWidth = 1; hexGrid(ge, PX); ge.restore();
+  // ---- rugosidad: baldosa algo pulida con zonas de paso más lisas; junta rugosa ----
+  const rc = canvas(), gr = rc.getContext("2d")!;
+  gr.save(); gr.scale(S, S);
+  gr.fillStyle = "#b4b4b4"; gr.fillRect(0, 0, HW * PX, HH);
+  forHex(PX, (cx, cy, id) => { const t = tone.get(id) ?? 0; gr.fillStyle = `rgba(${t > 0 ? 255 : 0},${t > 0 ? 255 : 0},${t > 0 ? 255 : 0},${Math.abs(t) * 0.8})`; hexPath(gr, cx, cy); gr.fill(); });
+  for (const b of blots) { gr.fillStyle = b.dark ? "rgba(235,235,235,0.10)" : "rgba(90,90,90,0.12)"; gr.fillRect(b.x - b.rad / 2, b.y - b.rad / 2, b.rad, b.rad); }
+  gr.strokeStyle = "#f2f2f2"; gr.lineWidth = 3; hexGrid(gr, PX);
+  gr.restore();
+  if (!light) grain(gr, W, H, 18, r);
+  // ---- normales: bisel en el canto (alturas por anillos) + micrograno ----
+  let normal: THREE.CanvasTexture | null = null;
+  if (!light) {
+    const hc = canvas(), gh = hc.getContext("2d")!;
+    gh.fillStyle = "#fff"; gh.fillRect(0, 0, W, H); gh.save(); gh.scale(S, S);
+    // bisel en rampa: 14 anillos de ancho decreciente (el escalón de 0,5 px base se suaviza con el desenfoque)
+    for (let i = 13; i >= 0; i--) { const v = Math.round(55 + (i / 13) * 200); gh.strokeStyle = `rgb(${v},${v},${v})`; gh.lineWidth = 3 + i * 0.5; hexGrid(gh, PX); }
+    gh.restore();
+    // desenfoque envolvente (se dibuja el lienzo en 3×3 para que la costura no corte el bisel)
+    const hb = canvas(), gb = hb.getContext("2d")!;
+    if (typeof (gb as { filter?: string }).filter === "string") { gb.filter = `blur(${S * 0.6}px)`; for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) gb.drawImage(hc, ox, oy); gb.filter = "none"; }
+    else gb.drawImage(hc, 0, 0);
+    grain(gb, W, H, 5, r);
+    normal = finish(normalFrom(hb, 2.6), false);
+  }
+  function finish(cv: HTMLCanvasElement, srgb: boolean) {
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0] / PX, rep[1]);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const out = { map: finish(c, true), emissive: finish(e, true), rough: finish(rc, false), normal };
+  hexCache.set(key, out);
+  return out;
 }
 /** Panel holográfico con columnas de números y una cabecera (se usa como mapa emisivo, sobre un plano oscuro). */
 export function dataPanel(color = "#5fe0ff", seed = 1) {
@@ -140,14 +215,14 @@ export function richFloor(base: string, joint: string, accent: string, rep: [num
   for (let i = 0; i < 18; i++) {
     const x = rnd() * S, y = rnd() * S, rr = 4 + rnd() * 16;
     const q = g.createRadialGradient(x, y, 0, x, y, rr);
-    if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, "rgba(0,0,0,0.16)"); q.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = q; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, "rgba(0,0,0,0.10)"); q.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = q; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
     else { g.fillStyle = "rgba(0,0,0,0.08)"; g.fillRect(x - rr / 2, y - rr / 2, rr, rr); }
   }
   // Suciedad en las juntas y esquinas (manchas oscuras pegadas a los cruces)
   for (const [x, y] of [[0, 0], [160, 0], [160, 64], [0, 96], [96, 160], [160, 160], [64, 64]]) {
     for (const [ox, oy] of [[x, y], [S - x, y], [x, S - y], [S - x, S - y]]) {
       const q = g.createRadialGradient(ox, oy, 0, ox, oy, 26);
-      if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, "rgba(12,14,16,0.42)"); q.addColorStop(1, "rgba(12,14,16,0)"); g.fillStyle = q; }
+      if (q && typeof (q as CanvasGradient).addColorStop === "function") { q.addColorStop(0, "rgba(12,14,16,0.24)"); q.addColorStop(1, "rgba(12,14,16,0)"); g.fillStyle = q; }
       else g.fillStyle = "rgba(12,14,16,0.22)";
       g.fillRect(ox - 26, oy - 26, 52, 52);
     }
@@ -160,5 +235,6 @@ export function richFloor(base: string, joint: string, accent: string, rep: [num
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
   };
-  return { map: mk(c, true), emissive: mk(e, true), rough: mk(r, false) };
+  const map = mk(c, true); adoptPainted(map, c, 2); // (E24) relieve de sus propias juntas y rejillas
+  return { map, emissive: mk(e, true), rough: mk(r, false) };
 }

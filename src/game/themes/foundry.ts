@@ -3,15 +3,8 @@
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64, emissive = false) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter;
-  if (!emissive) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export function foundryKit(_pal: ThemePalette): ThemeKit {
   const floors = new Map<string, THREE.MeshStandardMaterial>(), walls = new Map<string, THREE.MeshStandardMaterial>();
@@ -39,7 +32,7 @@ export function foundryKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64);
     g.fillStyle = "#ff7a20"; g.fillRect(0, 28, 64, 2); g.fillRect(0, 34, 64, 2);
     g.fillStyle = "#ffd070"; g.fillRect(0, 30, 64, 1);
-  }, 64, 64, true);
+  }, 64, 64, { emissive: true });
   // --- paredes: ladrillo con viga, ladrillo con horno y caldera roblonada ---
   const brick = (niche: boolean) => tex((g) => {
     g.fillStyle = "#33261f"; g.fillRect(0, 0, 64, 64);
