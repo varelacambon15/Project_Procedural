@@ -57,7 +57,7 @@ export interface RaidRun {
   mods: WaveModifier[]; trait: RaidTrait; name: { es: string; en: string };
   /** Recompensa PROPUESTA al ganar (créditos y rareza del botín final). */ reward: { credits: number; rarity: RarityId };
 }
-const LAYOUTS: readonly NonNullable<RaidOptions["layout"]>[] = ["chain", "chain", "linear", "patio", "open"];
+const LAYOUTS: readonly NonNullable<RaidOptions["layout"]>[] = ["chain", "chain", "linear", "patio", "open", "zigzag", "spiral"];
 
 /** Partida Raid de una semilla: misma semilla → misma partida. */
 export function rollRaid(seed: number): RaidRun {
