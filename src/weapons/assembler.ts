@@ -18,6 +18,7 @@ import { buildLong } from "./longmesh";
 import { block, drumMag, flatWall, fuse, wallOf } from "./detail";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
+import { posts, seat } from "./apoyo";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -1199,6 +1200,15 @@ export class WeaponAssembler {
       // (la linterna/láser se añade después del pase de acabado: se repinta aquí como accesorio montado, encargo 85)
       applyFinish(node, "accessory", spec.paint, legendary, false, spec.era, spec.rarity.id, true);
     }
+    // Nada en el aire: lo colgado sube hasta tocar el arma y las carrilleras bajan (en mm, para los tests)
+    const seated: { id: string; mm: number }[] = []; group.userData.apoyo = seated;
+    const holds = () => parts.filter((p) => !["magazine", "scope", "accessory", "device", "charging", "trigger"].includes(p.role) && !p.from.id.startsWith("add-")).map((p) => p.object);
+    group.updateMatrixWorld(true);
+    for (const p of parts) {
+      if (p.role !== "device" && p.from.id !== "add-cheek") continue;
+      const dy = seat(p.object, holds(), p.role === "device"); if (!dy) continue;
+      p.base.y += dy; seated.push({ id: p.from.id, mm: dy * 1000 }); if (p.role === "device" && mounts.device) mounts.device.y += dy;
+    }
     // Monturas de las ranuras sin pieza montada aún (30j): el punto donde se colgaría el accesorio.
     // Con pieza montada, el centro de su caja (el botón del taller apunta a lo que se ve).
     group.updateMatrixWorld(true);
@@ -1260,6 +1270,12 @@ export class WeaponAssembler {
         const ly = os.lens ? os.lens[1] * size : os.kind === "alza" ? (hole ?? ob.max.y - 0.003) : ob.min.y + (ob.max.y - ob.min.y) * 0.62;
         sight = ly; ironRearX = lx; ownSight = { kind: os.kind, zoom: os.zoom };
       }
+    }
+    // Miras sobre un hueco (guardamanos ajeno más bajo, cañón a la vista): un poste hasta el arma; la mira no se mueve
+    group.updateMatrixWorld(true);
+    for (const p of parts.filter((q) => q.role === "scope" && q.object.visible)) {
+      const at = new THREE.Matrix4().copy(p.object.matrixWorld).invert();
+      for (const m of posts(p.object, holds(), parts.filter((q) => q.role === "scope" && q !== p && q.object.visible).map((q) => q.object))) { seated.push({ id: `poste ${p.from.id}`, mm: m.userData.gap * 1000 }); m.applyMatrix4(at); p.object.add(m); }
     }
     if (sight === null) {
       const own = parts.filter((p) => p.role === "scope" && p.from.id !== "rail" && p.from.id !== "riser" && p.from.pack !== "kit39");
