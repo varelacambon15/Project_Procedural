@@ -11,6 +11,7 @@ import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { clipToLanes, doorLanes } from "./doorclip";
 import { planCorridors } from "./corridorplan";
+import { legGear, type GearMat } from "./corridorgear";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
@@ -746,6 +747,9 @@ export class Raid {
     const ceilMat = kit.ceiling();
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
+    // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
+    const jambMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7d8288).lerp(new THREE.Color(pal.trim), 0.07), metalness: 0.15, roughness: 0.62 }), "painted", 1.4);
+    const frameMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x565c63, metalness: 0.3, roughness: 0.55 }), "steel", 1.0);
     // Luz del techo teñida según el tema (sin luces nuevas: los paneles son emisivos)
     const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: kit.tint, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
     const theme = RAID_THEMES.find((x) => x.id === map.theme) ?? RAID_THEMES[0];
@@ -1088,11 +1092,18 @@ export class Raid {
             : { side: "corridor", x: mc, z: f, len: m, h: WV, alongX: true, inward: -sv, fixed: f, variant: wv }); }
           if (kit.plain) for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, HC - 0.04, panel, false);
         }
+        // Herrajes (corridorgear.ts): sin colisión ni sombra de bala; `mergeStatic` los funde con lo del mismo material
+        const gm: Record<GearMat, THREE.Material> = { dark: rackMat, steel: frameMat, pipe: pipeMat, led: ledB }, gLo = Math.min(uDoorEnd, bnd ? dEnd : u1), gHi = Math.max(uDoorEnd, bnd ? dEnd : u1);
+        for (const q of legGear(leg, W, kit.openSky ? Math.max(WV, 2.4) : HC, !!kit.openSky, !kit.plain, gLo + (bnd ? 0 : 1), gHi - (bnd ? 0 : 1), ci + li)) {
+          const [x, z] = at(q.u, v0 + q.v), me = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? q.lv : q.lu, q.h, alongZ ? q.lu : q.lv), gm[q.m]), sf = gm[q.m].userData.surf;
+          if (sf) projectUV(me.geometry, sf.tile);
+          me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me);
+        }
         // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
         for (const p of leg.pieces) {
           const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);
           if (!p.solid && p.y >= (kit.openSky ? 2.3 : HC - 0.05)) continue; // (dintel por encima de un techo bajo, o en el aire si no hay techo)
-          const mat = p.m === "wall" ? wallFor(Math.max(p.lu, p.lv), h, wv + 1) : p.m === "cover" ? coverMat : p.m === "trim" ? trimMat : p.m === "beam" ? beamMat : alongZ ? floorFor(p.lv, p.lu, ci + li + 1) : floorFor(p.lu, p.lv, ci + li + 1);
+          const mat = p.m === "wall" ? wallFor(Math.max(p.lu, p.lv), h, wv + 1) : p.m === "cover" || (p.m === "beam" && p.solid) ? jambMat : p.m === "trim" ? trimMat : p.m === "beam" ? frameMat : alongZ ? floorFor(p.lv, p.lu, ci + li + 1) : floorFor(p.lu, p.lv, ci + li + 1);
           const me = B(p.lu, p.lv, h, p.u, v0 + p.v, p.y + h / 2, mat, p.solid);
           if (p.m === "trim") me.userData.noBlock = true;
           if (p.m !== "step") continue;
