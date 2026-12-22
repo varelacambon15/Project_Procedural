@@ -5,7 +5,8 @@
 //    bordes de cada cara: 0,5 = sin borde; aquí el canto gastado va en el color de vértice de los biseles);
 //  - bisel claro: es la línea de luz que hace que una arista se lea como metal mecanizado y no como plastilina.
 import * as THREE from "three";
-import type { P2 } from "./loft";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { crease, type P2 } from "./loft";
 
 /** Aclarado del color de vértice en los biseles. */
 const WEAR = 1.45;
@@ -32,11 +33,13 @@ function clean(poly: P2[], ccw: boolean): THREE.Vector2[] {
 
 /** Bloque con el perfil `poly` (plano XY) entre z0 y z1, con todos sus cantos biselados `c` y con huecos pasantes. */
 export function prism(poly: P2[], z0: number, z1: number, name: string, c = 0.0012, holes: P2[][] = []): THREE.Mesh {
-  const t = Math.abs(z1 - z0), b = Math.min(c, t * 0.45);
+  const t = Math.abs(z1 - z0), b = Math.min(c, t * 0.45), round = b >= 0.0021; // (bisel ancho = canto redondo de verdad)
   const s = new THREE.Shape(clean(poly, true)); s.holes = holes.map((h) => new THREE.Path(clean(h, false)));
-  const g = new THREE.ExtrudeGeometry(s, { depth: t - b * 2, bevelEnabled: b > 1e-5, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 1, steps: 1 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: t - b * 2, bevelEnabled: b > 1e-5, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: round ? 3 : 1, curveSegments: 1, steps: 1 });
   g.translate(0, 0, Math.min(z0, z1) + b);
-  return new THREE.Mesh(dress(g, (_x, _y, z) => (Math.abs(z) > 0.25 && Math.abs(z) < 0.95 ? WEAR : 1)), tag(name));
+  if (round || poly.length > 14) crease(g);
+  const k = round ? 1.12 : WEAR;
+  return new THREE.Mesh(dress(g, (_x, _y, z) => (Math.abs(z) > 0.25 && Math.abs(z) < 0.95 ? k : 1)), tag(name));
 }
 export const rectP = (x0: number, y0: number, x1: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 /** Rectángulo con las esquinas achaflanadas (contorno de tapas, ventanas y ranuras). */
@@ -126,4 +129,58 @@ export function band(cut: (x: number) => [number, number] | null, x0: number, x1
   const lo: P2[] = [], hi: P2[] = [];
   for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, c = cut(x); if (!c || c[1] - c[0] < insetLo + insetHi + 0.002) continue; lo.push([x, c[0] + insetLo]); hi.push([x, c[1] - insetHi]); }
   return lo.length < 2 ? [] : [...lo, ...hi.reverse()];
+}
+
+/**
+ * Funde las mallas de una pieza que comparten material en una sola: el detalle son decenas de chapas y tornillos y, sin
+ * esto, cada arma del suelo o del inventario costaría más de cien llamadas de dibujo (en la mano ya se fundían).
+ */
+export function fuse(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), by = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; shadow: boolean }>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const src = m.geometry, g = src.index ? src.toNonIndexed() : src.clone(), n = g.attributes.position.count, mt = m.material as THREE.Material;
+    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(k)) g.deleteAttribute(k);
+    g.morphAttributes = {}; g.clearGroups();
+    if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
+    if (!g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
+    const e = by.get(mt.name) ?? by.set(mt.name, { mat: mt, geos: [], shadow: false }).get(mt.name)!; e.geos.push(g); e.shadow ||= m.castShadow;
+  });
+  root.clear();
+  for (const { mat, geos, shadow } of by.values()) { const g = mergeGeometries(geos, false); if (!g) continue; const m = new THREE.Mesh(g, mat); m.castShadow = shadow; root.add(m); }
+}
+
+/**
+ * Pared exterior real de una pieza: `at(x, v, s)` da la z (o la y, con `axis` "y") de su cara más externa del lado `s` en
+ * ese punto, o null si ahí no hay nada. Las marcas se apoyan en ella en vez de en la caja envolvente (que incluye
+ * guardamontes, miras y resaltes: las marcas quedaban flotando). Recorre los triángulos una vez; cada consulta es barata.
+ */
+export function wallOf(root: THREE.Object3D, axis: "z" | "y" = "z"): (x: number, v: number, s: 1 | -1) => number | null {
+  root.updateMatrixWorld(true);
+  const T: number[] = [], p = new THREE.Vector3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return;
+    const a = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : a.count;
+    for (let i = 0; i < n; i++) { p.fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld); if (axis === "z") T.push(p.x, p.y, p.z); else T.push(p.x, p.z, p.y); }
+  });
+  return (x, v, s) => {
+    let best: number | null = null;
+    for (let t = 0; t < T.length; t += 9) {
+      const x0 = T[t], x1 = T[t + 3], x2 = T[t + 6]; if ((x0 < x && x1 < x && x2 < x) || (x0 > x && x1 > x && x2 > x)) continue;
+      const v0 = T[t + 1], v1 = T[t + 4], v2 = T[t + 7]; if ((v0 < v && v1 < v && v2 < v) || (v0 > v && v1 > v && v2 > v)) continue;
+      const D = (v1 - v2) * (x0 - x2) + (x2 - x1) * (v0 - v2); if (Math.abs(D) < 1e-14) continue;
+      const a = ((v1 - v2) * (x - x2) + (x2 - x1) * (v - v2)) / D, b = ((v2 - v0) * (x - x2) + (x0 - x2) * (v - v2)) / D, c = 1 - a - b;
+      if (a < -1e-6 || b < -1e-6 || c < -1e-6) continue;
+      const d = a * T[t + 2] + b * T[t + 5] + c * T[t + 8]; if (best === null || d * s > best * s) best = d;
+    }
+    return best;
+  };
+}
+/** Cota de la pared si el tramo [x0, x1] a la altura `v` es liso (menos de `tol` de diferencia); si no, null. */
+export function flatWall(at: ReturnType<typeof wallOf>, x0: number, x1: number, v: number, s: 1 | -1, tol = 0.0008): number | null {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i <= 4; i++) { const d = at(x0 + ((x1 - x0) * i) / 4, v, s); if (d === null) return null; lo = Math.min(lo, d); hi = Math.max(hi, d); if (hi - lo > tol) return null; }
+  return s > 0 ? hi : lo;
 }

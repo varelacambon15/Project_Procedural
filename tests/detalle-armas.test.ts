@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { LONG_ARCHES, LONG_MUTATIONS, longArchDesign, longMutationAllowed, type LFamily } from "../src/weapons/longgen";
 import { buildLong } from "../src/weapons/longmesh";
+import { fillet, loftPoly, type P2 } from "../src/weapons/loft";
+import { flatWall, wallOf } from "../src/weapons/detail";
 import { mulberry32 } from "../src/weapons/rng";
 
 const meshes = (o: THREE.Object3D) => { const l: THREE.Mesh[] = []; o.traverse((q) => { if ((q as THREE.Mesh).isMesh) l.push(q as THREE.Mesh); }); return l; };
@@ -24,8 +26,8 @@ describe("detalle de las armas largas por código", () => {
     for (const [k, l] of Object.entries(fam)) {
       const mean = l.reduce((a, b) => a + b, 0) / l.length;
       expect(mean, k).toBeGreaterThan(7000); // (antes 3.700-5.300: cajas y cilindros lisos)
-      expect(mean, k).toBeLessThan(12500);
-      expect(Math.max(...l), k).toBeLessThan(15500);
+      expect(mean, k).toBeLessThan(18500);
+      expect(Math.max(...l), k).toBeLessThan(22500);
     }
   }, 60000);
 
@@ -52,4 +54,29 @@ describe("detalle de las armas largas por código", () => {
     }
     expect(flying).toEqual([]);
   }, 60000);
+});
+
+describe("piezas por secciones", () => {
+  const vol = (g: THREE.BufferGeometry) => { const p = g.attributes.position.array; let v = 0; for (let i = 0; i < p.length; i += 9) v += (p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) - p[i + 1] * (p[i + 3] * p[i + 8] - p[i + 5] * p[i + 6]) + p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6])) / 6; return v; };
+  it("con ondas fuertes y extremos redondeados las caras miran hacia fuera (salían del revés: agujeros en la empuñadura)", () => {
+    const lo: P2[] = [], hi: P2[] = [];
+    for (let i = 0; i <= 24; i++) { lo.push([i / 200, -0.016]); hi.push([i / 200, 0.016 + 0.005 * Math.sin(i * 1.7)]); }
+    const g = loftPoly([...lo, ...hi.reverse()], { half: () => 0.014, rTop: 1, rBot: 1, segs: 3, n: 3, oval: 2.5, soft: 0.004 }), p = g.attributes.position.array;
+    let inward = 0, faces = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const a = new THREE.Vector3().fromArray(p, i), b = new THREE.Vector3().fromArray(p, i + 3), c = new THREE.Vector3().fromArray(p, i + 6), n = b.clone().sub(a).cross(c.clone().sub(a)), m = a.add(b).add(c).divideScalar(3);
+      if (n.length() < 1e-9) continue; faces++; if (n.y * m.y + n.z * m.z < -1e-12 && Math.abs(n.x) < n.length() * 0.7) inward++;
+    }
+    expect(faces).toBeGreaterThan(300); expect(inward).toBe(0); expect(vol(g)).toBeGreaterThan(8e-5);
+  });
+  it("redondear un contorno no lo agranda y quita las esquinas vivas", () => {
+    const r = fillet([[0, 0], [0.1, 0], [0.1, 0.04], [0, 0.04]], 0.01, 3);
+    expect(r.length).toBe(16); for (const [x, y] of r) { expect(x).toBeGreaterThanOrEqual(-1e-9); expect(x).toBeLessThanOrEqual(0.1 + 1e-9); expect(y).toBeGreaterThanOrEqual(-1e-9); expect(y).toBeLessThanOrEqual(0.04 + 1e-9); }
+  });
+  it("las marcas se apoyan en la pared real, no en la caja envolvente", () => {
+    const o = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.02)), b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.06)); b.position.set(0.05, -0.04, 0); o.add(a, b);
+    const at = wallOf(o);
+    expect(flatWall(at, -0.05, 0, 0.0031, 1)).toBeCloseTo(0.01, 6); expect(flatWall(at, -0.05, 0, 0.0031, -1)).toBeCloseTo(-0.01, 6);
+    expect(at(-0.05, -0.04, 1)).toBeNull(); expect(at(0.05, -0.041, 1)).toBeCloseTo(0.03, 6);
+  });
 });

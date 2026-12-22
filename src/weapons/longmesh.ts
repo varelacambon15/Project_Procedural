@@ -6,12 +6,12 @@
 //   sci-fi = carcasas anguladas con juntas de panel y carenados (sin luces salvo en legendarias).
 import * as THREE from "three";
 import { longFeedX, longFrame, longPolys, type LongDesign, type LPoly, type Pt } from "./longgen";
-import { arcPath, cutPoly, guardPath, loftPoly, sweep } from "./loft";
+import { arcPath, cutPoly, fillet, guardPath, loftPoly, sweep } from "./loft";
 import { band, barrelOf, block, cutRect, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
 import type { PartRole } from "./types";
 
-const loft = (p: LPoly, name: string, rTop: number, rBot: number, segs = 2, n = 26, o: Partial<Parameters<typeof loftPoly>[1]> = {}) =>
-  new THREE.Mesh(loftPoly(p.poly, { half: () => p.depth / 2, rTop, rBot, segs, n, wear: 1.3, ...o }), tag(name));
+const loft = (p: LPoly, name: string, rTop: number, rBot: number, segs = 2, n = 26, o: Partial<Parameters<typeof loftPoly>[1]> & { fr?: number } = {}) =>
+  new THREE.Mesh(loftPoly(fillet(p.poly, o.fr ?? 0.006, 2), { half: () => p.depth / 2, rTop, rBot, segs: Math.min(o.oval ? 3 : 4, segs), n, wear: 1.3, ...o }), tag(name));
 const downAxis = (a: number) => Math.atan2(-Math.cos(a), -Math.sin(a));
 /** Caja de un polígono: [x0, x1, y0, y1]. */
 const boxOf = (p: Pt[]): [number, number, number, number] => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
@@ -39,6 +39,26 @@ const frontSight = (g: THREE.Object3D, x: number, y: number, line: number, w = 0
 /** Una ranura alargada (contorno para huecos). */
 const slotP = (x: number, y: number, len: number, h: number): Pt[] => cutRect(x - len / 2, y - h / 2, x + len / 2, y + h / 2, h * 0.42);
 
+/** Suaviza de 0 a 1. */
+const ease = (t: number) => { const q = Math.min(1, Math.max(0, t)); return q * q * (3 - 2 * q); };
+/** Contorno esculpido del cajón, dentro del rectángulo del diseño. */
+function sculpt(d: LongDesign, poly: Pt[], polys: LPoly[]): Pt[] {
+  const f = longFrame(d), H = f.top - f.bot, X = f.x1, bull = d.family === "bullpup", hung = polys.filter((p) => p.role === "mag").map((p) => boxOf(p.poly)).filter((b) => b[2] < f.bot - 0.005);
+  const pistol = d.grip.kind === "pistol", xm = Math.max(pistol ? d.grip.x + 0.07 : 0.066, ...hung.map((b) => b[1] + 0.014)), xr = d.grip.x - 0.022, tubeFed = d.feed.kind === "tube";
+  const rail = d.top === "rail" || d.top === "optic" || d.top === "handle" || d.feed.kind === "pan" || d.feed.kind === "topbox", N = 17, lo: Pt[] = [], hi: Pt[] = [];
+  const k = d.recv.style === "angular" ? 0.8 : 1;
+  for (let i = 0; i <= N; i++) {
+    const x = X * (0.0005 + 0.999 * (i / N)), c = cutPoly(poly, x); if (!c) continue;
+    let y0 = c[0], y1 = c[1];
+    if (X - xm > 0.03) y0 += ease((x - xm) / Math.min(0.07, X - xm)) * H * (tubeFed ? 0.06 : 0.17) * k; // vientre delantero
+    if (!bull && pistol && xr > 0.02) y0 += ease((xr - x) / Math.min(0.045, xr)) * H * 0.13 * k; // por detrás de la empuñadura
+    y1 -= ease((X * (bull ? 0.3 : 0.24) - x) / (X * (bull ? 0.3 : 0.24))) * H * (bull ? 0.1 : 0.12) * k; // caída hacia la culata
+    y1 -= ease((x - X * 0.76) / (X * 0.24)) * H * (rail ? 0.05 : 0.13) * k; // y hacia el cañón
+    lo.push([x, y0]); hi.push([x, Math.max(y1, y0 + H * 0.4)]);
+  }
+  return [...lo, ...hi.reverse()];
+}
+
 export interface BuiltLong { group: THREE.Group; parts: { object: THREE.Object3D; role: PartRole }[]; muzzle: THREE.Vector3; sightY: number; /** X del alza propia (para apuntar a través de ella), si la tiene. */ sightX: number | null; railAt: THREE.Vector3 | null; railLength: number; length: number }
 
 export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): BuiltLong {
@@ -51,9 +71,13 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     furn: era === "classic" ? "procwood" : era === "rustic" ? "procwood" : "proctape",
     grip: era === "classic" ? "proccheck" : era === "rustic" ? "proctape" : "procgrip",
   };
-  const round = d.recv.style === "round" ? 0.75 : d.recv.style === "angular" ? 0.12 : 0.35;
+  const round = d.recv.style === "round" ? 1 : d.recv.style === "angular" ? 0.4 : 0.7;
   let railAt: THREE.Vector3 | null = null, railLength = 0, sightY = f.top + 0.01, sightX: number | null = null;
   const polys = longPolys(d);
+  // Silueta del cajón con forma: lomo que cae hacia la culata y hacia el cañón, y vientre que sube por delante del cargador
+  // y por detrás de la empuñadura. El diseño lo da como un rectángulo y, por muchas piezas que lleve encima, se seguía
+  // leyendo como una caja. Va siempre por dentro del contorno del diseño: ni medidas, ni anclas, ni línea de mira cambian.
+  { const b = polys.find((p) => p.role === "body"); if (b) b.poly = sculpt(d, b.poly, polys); }
   const twin = d.barrel.profile === "sbs" || d.barrel.profile === "ou", bull = d.family === "bullpup", H = f.top - f.bot, old = era === "classic" || era === "rustic";
   const isTwinSbs = d.barrel.profile === "sbs", scifi = era === "scifi";
   let stockN = 0;
@@ -63,7 +87,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       case "stock": stock(p, stockN++); break;
       case "cheek": {
         const g = G("stock"), [x0, x1, y0] = boxOf(p.poly);
-        g.add(loft(p, old ? "procwood" : "proctape", 0.8, 0.3, 3, 8));
+        g.add(loft(p, old ? "procwood" : "proctape", 1, 0.2, 5, 5, { fr: 0.012, soft: 0.005 }));
         for (const x of [x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.75]) { const under = Math.max(...polys.filter((q) => q.role === (bull ? "body" : "stock")).map((q) => cutPoly(q.poly, x)?.[1] ?? -1)), yb = Math.min(y0 - 0.002, Math.max(under, y0 - 0.06)) - 0.003; g.add(rod(0.0045, y0 + 0.004 - yb, [x, yb, 0], "procmetal", 8, "y")); g.add(block(0.018, 0.004, p.depth * 0.7, x, yb + 0.004, 0, "procmetal")); screws2(g, x, y0 + 0.007, p.depth / 2 - 0.0006, 0.0024); }
         break;
       }
@@ -87,8 +111,8 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         const g = G("pump"), [x0, x1, lo, hi] = boxOf(p.poly), n = Math.max(5, Math.floor((x1 - x0 - 0.036) / 0.011)), pitch = (x1 - x0 - 0.036) / n, a0 = x0 + 0.018, ex: number[] = [];
         for (let i = 0; i < n; i++) for (const t of [0.14, 0.3, 0.7, 0.86]) ex.push(a0 + (i + t) * pitch);
         const half = (x: number) => { const u = (x - a0) / pitch; if (u < 0 || u > n) return p.depth / 2; const t = u - Math.floor(u); return p.depth / 2 - (t > 0.25 && t < 0.75 ? 0.0024 : 0); };
-        g.add(loft(p, old ? "procwood" : "proctape", 0.85, 0.85, 2, 3, { half, extraX: ex }));
-        for (const r of [[0, 0.05], [0.95, 1]] as [number, number][]) g.add(loft(p, "procmetal", 0.85, 0.85, 2, 1, { range: r, grow: 0.0008 }));
+        g.add(loft(p, old ? "procwood" : "proctape", 1, 1, 4, 2, { half, extraX: ex, oval: 3, fr: 0.008 }));
+        for (const r of [[0, 0.05], [0.95, 1]] as [number, number][]) g.add(loft(p, "procmetal", 1, 1, 4, 1, { range: r, grow: 0.0008, oval: 3, fr: 0.008 }));
         for (const s of [-1, 1]) g.add(block(x0 - f.x1 + 0.02, 0.007, 0.0026, (x0 + f.x1) / 2, (lo + hi) / 2 + 0.002, s * p.depth * 0.36, "procmetal"));
         break;
       }
@@ -130,7 +154,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
   // ---------- Piezas ----------
   function receiver(p: LPoly) {
     const g = G("receiver"), hw = w / 2;
-    g.add(loft(p, M.body, round, round * 0.6, d.recv.style === "angular" ? 1 : 3, 5));
+    g.add(loft(p, M.body, round, round * 0.6, 4, 2, { fr: d.recv.style === "angular" ? 0.006 : Math.min(0.016, H * 0.24), soft: 0.004 }));
     const topAt = (x: number) => (cutPoly(p.poly, x) ?? [f.bot, f.top])[1], rT = Math.min(round * hw, H * 0.4);
     // Chapas laterales: el costado se parte en piezas con su junta (la línea entre ellas es un hueco real, no una raya)
     const lowTop = bull ? f.bot + 0.006 : f.bot + H * 0.36, hwL = bull ? hw : hw * 1.035;
@@ -138,9 +162,10 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     if (!bull && !twin) {
       // Cajón inferior: bloque macizo con el brocal marcado y la nariz inclinada
       const a = f.x1 * 0.045, b = f.x1 * 0.975;
-      g.add(prism([[a, f.bot + 0.002], [a + 0.003, f.bot - 0.0008], [b - 0.018, f.bot - 0.0008], [b, f.bot + H * 0.16], [b, lowTop], [a + 0.012, lowTop], [a, lowTop - 0.012]], -hwL, hwL, old ? "procmetal" : "proctape", 0.0022));
+      const bel: Pt[] = Array.from({ length: 13 }, (_, i) => { const x = a + ((b - a) * i) / 12; return [x, (cutPoly(p.poly, x) ?? [f.bot, 0])[0] - 0.0008]; });
+      g.add(prism(fillet([...bel, [b, lowTop], [a + 0.012, lowTop], [a, lowTop - 0.012]], 0.007, 3), -hwL, hwL, old ? "procmetal" : "proctape", 0.0042));
       // Muñón: bloque donde entra el cañón, con su tuerca
-      g.add(block(0.022, H * 0.62, w * 0.86, f.x1 + 0.009, (f.top + f.bot) / 2 + H * 0.06, 0, "procmetal", 0.003));
+      g.add(loft({ role: "body", depth: w * 0.86, poly: rectP(f.x1 - 0.002, f.bot + H * 0.25, f.x1 + 0.02, f.top - H * 0.13) } as LPoly, "procmetal", 1, 1, 4, 1, { oval: 3, fr: 0.002, soft: [0, 0.003] }));
       g.add(prism(cutRect(-0.001, f.bot + H * 0.14, 0.012, f.top - Math.max(0.004, d.recv.rearSlope * H * 0.5), 0.004), -w * 0.46, w * 0.46, "procmetal", 0.002)); // tapa trasera
     }
     const yB = twin ? f.bot + 0.012 : bull ? f.bot + 0.012 : lowTop + 0.0024;
@@ -150,11 +175,11 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     const portW = Math.min(0.07, (xb - xa) * 0.34), px0 = Math.max(xa + 0.02, ex - portW / 2), px1 = px0 + portW, slant = scifi || d.recv.style === "angular" ? 0.012 : 0.004;
     if (!twin && yT(px0, px1) - yB > 0.014) {
       const py0 = Math.max(yB + 0.003, -0.007), y1P = yT(px0 - 0.012, px1 + 0.012), py1 = Math.min(y1P - 0.0035, py0 + 0.021);
-      const plate = (x0: number, x1: number, sl: number, sr: number, y1: number): Pt[] => [[x0, yB], [x1, yB], [x1 + sr, y1], [x0 + sl, y1]];
+      const plate = (x0: number, x1: number, sl: number, sr: number, y1: number): Pt[] => fillet([[x0, yB], [x1, yB], [x1 + sr, y1], [x0 + sl, y1]], 0.0045, 2);
       const yR = yT(xa, px0 - 0.012), yF = yT(px1 + 0.012, xb), midX0 = px0 - 0.01, midX1 = px1 + 0.012;
       sides(g, hw - 0.0004, t, (z0, z1, s) => {
         const G2 = new THREE.Group();
-        // Tramo trasero, con estrías de agarre o rejilla
+        // (chapas de esquinas redondeadas) Tramo trasero, con estrías de agarre o rejilla
         if (midX0 - xa > 0.024) {
           const rear = plate(xa, midX0 - 0.0016, bull ? 0 : 0.004, slant, yR);
           const vents = scifi || era === "modern" ? Math.floor((midX0 - xa - 0.03) / 0.012) : 0, hs: Pt[][] = [];
@@ -186,7 +211,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     }
     if (twin) {
       // Acción de bisagra: pletina con forma, eje, palanca de apertura y seguro
-      sides(g, hw - 0.0004, 0.0018, (z0, z1) => prism([[0.004, f.bot + 0.012], [f.x1 * 0.5, f.bot + 0.006], [f.x1 - 0.012, f.bot + 0.014], [f.x1 - 0.008, f.top - H * 0.34], [f.x1 * 0.45, f.top - H * 0.26], [0.008, f.top - H * 0.4]], z0, z1, "procmetal", 0.001));
+      sides(g, hw - 0.0004, 0.0018, (z0, z1) => prism(fillet([[0.004, f.bot + 0.012], [f.x1 * 0.5, f.bot + 0.006], [f.x1 - 0.012, f.bot + 0.014], [f.x1 - 0.008, f.top - H * 0.34], [f.x1 * 0.45, f.top - H * 0.26], [0.008, f.top - H * 0.4]], 0.016, 4), z0, z1, "procmetal", 0.001));
       sides(g, hw + 0.0013, 0.0006, (z0, z1) => prism(cutRect(f.x1 * 0.28, f.bot + H * 0.3, f.x1 * 0.78, f.bot + H * 0.46, 0.003), z0, z1, "procengrave", 0.0003));
       for (const [x, y] of [[0.014, f.bot + 0.018], [f.x1 * 0.55, f.top - H * 0.4], [f.x1 - 0.02, f.bot + 0.022]] as Pt[]) screws2(g, x, y, hw + 0.001, 0.0026);
       g.add(turned([[0, 0], [0, 0.006], [0.0012, 0.0075], [w + 0.0048, 0.0075], [w + 0.006, 0.006], [w + 0.006, 0]], [f.x1 - 0.004, f.bot + 0.008, -w / 2 - 0.003], "procmetal", 14, "z"));
@@ -204,7 +229,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     if (["box", "curved"].includes(d.feed.kind)) {
       // Brocal reforzado, con el labio abocardado, y retén
       const mx = longFeedX(d), half = d.family === "shotgun" ? 0.039 : 0.029;
-      g.add(prism([[mx - half, f.bot + 0.006], [mx - half - 0.002, f.bot - 0.011], [mx + half + 0.002, f.bot - 0.011], [mx + half, f.bot + 0.006]], -Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), old ? "procmetal" : "proctape", 0.0024));
+      g.add(prism(fillet([[mx - half, f.bot + 0.006], [mx - half - 0.002, f.bot - 0.011], [mx + half + 0.002, f.bot - 0.011], [mx + half, f.bot + 0.006]], 0.004, 2), -Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), old ? "procmetal" : "proctape", 0.0024));
       screw(g, mx - half + 0.012, f.bot + 0.012, zl, 1, 0.0045, "procmetal", 0.003);
       sides(g, zl - 0.0004, 0.0016, (z0, z1) => prism(cutRect(mx - half + 0.022, f.bot + 0.007, mx + half - 0.004, f.bot + 0.013, 0.002), z0, z1, old ? "procmetal" : "proctape", 0.0006));
     }
@@ -243,27 +268,29 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     const g = G("stock"), k = d.stock.kind, [x0, x1, , y1] = boxOf(p.poly); let y0 = boxOf(p.poly)[2]; const hw = p.depth / 2, cut = (x: number) => cutPoly(p.poly, x);
     const name = k === "wood" ? M.furn : k === "tube" ? "procmetal" : M.furn === "procwood" ? "proctape" : M.furn;
     if (k === "wood") {
-      g.add(loft(p, name, 0.85, 0.7, 3, 12));
-      const c = cut(x0 + 0.006); if (c) { g.add(prism(rectP(x0 - 0.0035, c[0] - 0.001, x0 + 0.002, c[1] + 0.0005), -hw * 0.9, hw * 0.9, "procmetal", 0.0018)); }
+      // Madera torneada: sección oval que se afina en la garganta y engorda hacia la cantonera, con la silueta en curva
+      const slim = (x: number) => hw * (0.8 + 0.2 * Math.min(1, Math.max(0, (x1 - x) / ((x1 - x0) * 0.55)) ** 1.4)), S = { half: slim, oval: 2.5, fr: 0.03 };
+      g.add(loft(p, name, 1, 1, 4, 9, { ...S, soft: [0.003, 0] }));
+      const c = cut(x0 + 0.006); if (c) g.add(loft({ ...p, poly: rectP(x0 - 0.005, c[0] + 0.002, x0 + 0.002, c[1] - 0.002) }, "procmetal", 1, 1, 4, 1, { half: () => hw * 0.98, oval: 2.6, fr: 0.0005, soft: [0.003, 0] }));
       // Refuerzo metálico en la garganta, tornillo pasante y picado del cuello
-      g.add(loft(p, "procmetal", 0.85, 0.7, 3, 1, { range: [0.955, 1], grow: 0.0007 }));
+      g.add(loft(p, "procmetal", 1, 1, 4, 1, { ...S, range: [0.955, 1], grow: 0.0009 }));
       const xm = x0 + (x1 - x0) * 0.3, cm = cut(xm); if (cm) { g.add(turned([[0, 0.009], [0.0008, 0.0085], [0.0008, 0.005], [0.0003, 0.005], [0.0003, 0]], [xm, (cm[0] + cm[1]) / 2, hw - 0.0002], "procmetal", 16, "z")); g.add(turned([[0, 0.009], [-0.0008, 0.0085], [-0.0008, 0.005], [-0.0003, 0.005], [-0.0003, 0]], [xm, (cm[0] + cm[1]) / 2, -hw + 0.0002], "procmetal", 16, "z")); }
       const xs = x0 + (x1 - x0) * 0.22, cs = cut(xs); if (cs) { g.add(block(0.022, 0.004, 0.012, xs, cs[0], 0, "procmetal")); loop(g, xs, cs[0] - 0.007); }
       return;
     }
     if (k === "solid") {
-      g.add(loft(p, name, 0.45, 0.4, 2, 9));
+      g.add(loft(p, name, 1, 1, 4, 7, { oval: 3.2, fr: 0.022 }));
       buttPad(g, x0 - 0.004, (cut(x0 + 0.004) ?? [y0, y1])[0], (cut(x0 + 0.004) ?? [y0, y1])[1], p.depth * 1.04);
       // Dos chapas laterales con su junta y, en la trasera, ventanas de aligerado
-      const L = x1 - x0, B = (a: number, b: number) => band(cut, x0 + L * a, x0 + L * b, 5, hw * 0.5, hw * 0.52);
+      const L = x1 - x0, B = (a: number, b: number, k = 0.24) => { const b0 = band((x) => { const c = cut(x); return c && [c[0] + (c[1] - c[0]) * k, c[1] - (c[1] - c[0]) * k]; }, x0 + L * a, x0 + L * b, 5, 0, 0); return b0.length ? fillet(b0, 0.008, 3) : b0; };
       const A = B(0.09, 0.52), C = B(0.54, 0.93);
-      sides(g, hw - 0.0004, 0.0018, (z0, z1) => {
+      sides(g, hw - 0.0022, 0.0034, (z0, z1) => {
         const G2 = new THREE.Group();
-        if (A.length) { const hs: Pt[][] = []; for (const q of [0.18, 0.28, 0.38]) { const c = cut(x0 + L * q); if (c && c[1] - c[0] > hw * 1.02 + 0.03) hs.push([[x0 + L * q - 0.007, c[0] + hw * 0.5 + 0.009], [x0 + L * q + 0.004, c[0] + hw * 0.5 + 0.009], [x0 + L * q + 0.009, c[1] - hw * 0.52 - 0.009], [x0 + L * q - 0.002, c[1] - hw * 0.52 - 0.009]]); } G2.add(prism(A, z0, z1, name, 0.0009, hs)); }
+        if (A.length) { const hs: Pt[][] = []; for (const q of [0.18, 0.28, 0.38]) { const c = cut(x0 + L * q); if (c && c[1] - c[0] > 0.05) { const h = c[1] - c[0]; hs.push(fillet([[x0 + L * q - 0.007, c[0] + h * 0.33], [x0 + L * q + 0.004, c[0] + h * 0.33], [x0 + L * q + 0.009, c[1] - h * 0.33], [x0 + L * q - 0.002, c[1] - h * 0.33]], 0.0045, 2)); } } G2.add(prism(A, z0, z1, name, 0.0009, hs)); }
         if (C.length) G2.add(prism(C, z0, z1, name, 0.0009));
         return G2;
       });
-      if (A.length) sides(g, hw - 0.0001, 0.0004, (z0, z1) => prism(band(cut, x0 + L * 0.13, x0 + L * 0.45, 4, hw * 0.5 + 0.006, hw * 0.52 + 0.006), z0, z1, "procpad", 0));
+      if (A.length) sides(g, hw - 0.0001, 0.0004, (z0, z1) => prism(B(0.13, 0.45, 0.31), z0, z1, "procpad", 0));
       const xq = x0 + L * 0.74, cq = cut(xq); if (cq) for (const s of [-1, 1]) screw(g, xq, (cq[0] + cq[1]) / 2, s * (hw + 0.001), s, 0.0055, "procmetal", 0.0016);
       const xs = x0 + L * 0.2, cs = cut(xs); if (cs) { g.add(block(0.02, 0.005, 0.01, xs, cs[0], 0, "procmetal")); loop(g, xs, cs[0] - 0.007); }
       return;
@@ -276,12 +303,12 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         prof.push([L - 0.026, r], [L - 0.025, r * 1.17], [L - 0.016, r * 1.17], [L - 0.014, r * 1.08], [L - 0.012, r * 1.17], [L - 0.002, r * 1.17], [L, r * 1.05], [L, 0]);
         g.add(turned(prof, [x0, y, 0], "procmetal", 16));
       } else if (i === 1) {
-        g.add(prism([[x0, y0], [x1 - 0.004, y0], [x1 + 0.012, y0 + (y1 - y0) * 0.35], [x1 + 0.03, y1 - (y1 - y0) * 0.3], [x1 + 0.03, y1 - 0.004], [x1 + 0.024, y1], [x0, y1]], -hw, hw, "proctape", 0.003));
+        g.add(prism(fillet([[x0, y0], [x1 - 0.004, y0], [x1 + 0.012, y0 + (y1 - y0) * 0.35], [x1 + 0.03, y1 - (y1 - y0) * 0.3], [x1 + 0.03, y1 - 0.004], [x1 + 0.024, y1], [x0, y1]], 0.012, 4), -hw, hw, "proctape", hw * 0.42));
         buttPad(g, x0 - 0.006, y0 - 0.001, y1 + 0.001, p.depth * 1.04);
-        sides(g, hw - 0.0004, 0.0016, (z0, z1) => { const G2 = new THREE.Group(); for (let q = 0; q < 5; q++) { const y = y0 + (y1 - y0) * (0.12 + q * 0.11); G2.add(prism(cutRect(x0 + 0.008, y, x1 + 0.002 + q * 0.002, y + 0.004, 0.0015), z0, z1, "proctape", 0.0006)); } return G2; });
+        sides(g, hw - 0.0004, 0.0016, (z0, z1) => { const G2 = new THREE.Group(); for (let q = 1; q < 6; q++) { const y = y0 + (y1 - y0) * (0.12 + q * 0.11); G2.add(prism(cutRect(x0 + 0.008, y, x1 + 0.002 + q * 0.002, y + 0.004, 0.0015), z0, z1, "proctape", 0.0006)); } return G2; });
         g.add(prism([[x1 + 0.002, y0 + (y1 - y0) * 0.38], [x1 + 0.026, y0 + (y1 - y0) * 0.6], [x1 + 0.022, y0 + (y1 - y0) * 0.62], [x1 - 0.002, y0 + (y1 - y0) * 0.44]], -hw * 0.6, hw * 0.6, "procmetal")); // palanca de ajuste
         loop(g, x0 + 0.012, y0 - 0.006);
-      } else { g.add(loft(p, "proctape", 0.8, 0.3, 3, 6)); for (const x of [x0 + 0.02, x1 - 0.02]) screws2(g, x, (y0 + y1) / 2, hw - 0.0008, 0.0022); }
+      } else { g.add(loft(p, "proctape", 1, 0.2, 4, 4, { fr: 0.008, soft: 0.004 })); for (const x of [x0 + 0.02, x1 - 0.02]) screws2(g, x, (y0 + y1) / 2, hw - 0.0008, 0.0022); }
       return;
     }
     // Marco o plegable: brazos con su chapa hundida, bisagra con nudillos y cantonera estriada
@@ -291,13 +318,13 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       for (const q of polys) if (q.role === "stock") y0 = Math.min(y0, cutPoly(q.poly, x0 + 0.013)?.[0] ?? y0);
       p = { ...p, poly: rectP(x0, y0, x1, y1) };
     }
-    g.add(loft(p, name, 0.45, 0.4, 2, 4));
+    g.add(loft(p, name, 1, 1, 4, 4, { oval: 3.4, fr: k === "folding" && i === 0 ? 0.02 : 0.008 }));
     if (isButt) { buttPad(g, x0 - 0.006, y0 - 0.001, y1 + 0.001, p.depth * 1.04); for (const y of [y0 + 0.012, y1 - 0.012]) screws2(g, (x0 + x1) / 2 + 0.004, y, hw - 0.0005, 0.0028); loop(g, x1 - 0.004, y0 - 0.005); return; }
     if (k === "folding" && i === 0) { const c = cut(x0 + 0.003); if (c) buttPad(g, x0 - 0.006, c[0] - 0.001, c[1] + 0.001, p.depth * 1.06); loop(g, x0 + 0.016, y0 - 0.005); }
     const a0 = x0 + (k === "folding" && i === 0 ? 0.04 : L * 0.07), a1 = x1 - Math.min(0.03, L * 0.1);
     const arm = (x: number) => { const c = cut(x); return c && (k === "folding" && i === 0 ? ([Math.max(c[0], c[1] - 0.036), c[1]] as [number, number]) : c); };
     const n = 5, seg = (a1 - a0) / n;
-    sides(g, hw - 0.0004, 0.0014, (z0, z1) => { const G2 = new THREE.Group(); for (let q = 0; q < n; q++) { const b = band(arm, a0 + seg * q + 0.0016, a0 + seg * (q + 1) - 0.0016, 1, 0.0085, 0.0085); if (b.length) G2.add(prism(b, z0, z1, name, 0.0008)); } return G2; });
+    sides(g, hw - 0.0004, 0.0014, (z0, z1) => { const G2 = new THREE.Group(); for (let q = 0; q < n; q++) { const b = band(arm, a0 + seg * q + 0.0016, a0 + seg * (q + 1) - 0.0016, 1, 0.0095, 0.0095); if (b.length) G2.add(prism(fillet(b, 0.004, 2), z0, z1, name, 0.0008)); } return G2; });
     if (k === "folding" && i === 0) {
       const ht = Math.min(0.05, H * 0.6), hy = f.top - 0.008 - ht;
       g.add(turned([[0, 0], [0, 0.007], [0.001, 0.008], [ht * 0.3, 0.008], [ht * 0.31, 0.0068], [ht * 0.34, 0.0068], [ht * 0.35, 0.008], [ht * 0.65, 0.008], [ht * 0.66, 0.0068], [ht * 0.69, 0.0068], [ht * 0.7, 0.008], [ht - 0.001, 0.008], [ht, 0.007], [ht, 0]], [-0.012, hy, -hw - 0.002], "procmetal", 12, "y"));
@@ -319,14 +346,18 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       return;
     }
     const g = G("grip"), a = d.grip.angle, o: Pt = [(p.poly[0][0] + p.poly[1][0]) / 2, (p.poly[0][1] + p.poly[1][1]) / 2], hw = p.depth / 2, len = d.grip.len;
-    g.add(loft(p, M.grip, 0.9, 0.9, 3, 5, { origin: o, angle: downAxis(a) }));
+    // Perfil anatómico: cola arriba, lomo con la curva de la palma, frente con las ondas de los dedos y talón que se abre
+    { const ax = downAxis(a), c = Math.cos(ax), s = Math.sin(ax), out: Pt[] = [], W = (u: number, v: number): Pt => [o[0] + u * c - v * s, o[1] + u * s + v * c];
+      const back = (t: number) => -0.0165 - 0.0042 * Math.sin(Math.PI * Math.min(1, t * 1.15)) - (t < 0.12 ? (0.12 - t) * 0.045 : 0) - (t > 0.86 ? (t - 0.86) * 0.03 : 0);
+      const face = (t: number) => 0.0158 + (t < 0.16 ? (0.16 - t) * 0.03 : 0) + (t > 0.2 && t < 0.86 ? 0.0017 * Math.sin(((t - 0.2) / 0.22) * Math.PI * 2 - Math.PI / 2) : 0) + (t > 0.86 ? (t - 0.86) * 0.035 : 0);
+      for (let i = 0; i <= 6; i++) out.push(W(len * (i / 6), back(i / 6))); for (let i = 17; i >= 0; i--) out.push(W(len * (i / 17), face(i / 17)));
+      g.add(new THREE.Mesh(loftPoly(out, { origin: o, angle: ax, half: () => hw, rTop: 1, rBot: 1, segs: 3, n: 2, oval: 2.5, wear: 1.2 }), tag(M.grip))); }
     const L = new THREE.Group(); L.position.set(o[0], o[1], 0); L.rotation.z = downAxis(a); // (x local = hacia abajo; y local = hacia delante)
     // Cachas laterales con su marco, medallón y tornillo; lomo en relieve y tres resaltes para los dedos
-    sides(L, hw - 0.0006, 0.0018, (z0, z1) => prism([[len * 0.24, -0.0095], [len * 0.88, -0.0095], [len * 0.92, -0.006], [len * 0.92, 0.0065], [len * 0.88, 0.0095], [len * 0.32, 0.0095], [len * 0.24, 0.004]], z0, z1, M.grip === "procgrip" ? "procgrip" : M.grip, 0.0009));
+    sides(L, hw - 0.0028, 0.0036, (z0, z1) => prism(fillet([[len * 0.24, -0.0095], [len * 0.88, -0.0095], [len * 0.92, -0.006], [len * 0.92, 0.0065], [len * 0.88, 0.0095], [len * 0.32, 0.0095], [len * 0.24, 0.004]], 0.006, 2), z0, z1, M.grip === "procgrip" ? "procgrip" : M.grip, 0.0009));
     for (const s of [-1, 1]) screw(L, len * 0.58, 0, s * (hw + 0.0008), s, 0.0032, "procmetal", 0.0012);
-    for (const u of [0.34, 0.55, 0.76]) L.add(turned([[0, 0], [hw * 0.12, 0.0024], [hw * 0.5, 0.0034], [hw * 0.78, 0.0024], [hw * 0.9, 0]], [len * u, 0.0152, -hw * 0.45], M.grip, 8, "z"));
-    for (let u = 0.3; u < 0.86; u += 0.07) L.add(block(0.0032, 0.0012, hw * 0.55, len * u, -0.0171, 0, "procpad", 0.0005));
-    L.add(prism(rectP(len - 0.001, -0.0185, len + 0.006, 0.0185), -p.depth * 0.53, p.depth * 0.53, "procpad", 0.0016)); L.add(prism(rectP(len - 0.004, -0.0178, len - 0.001, 0.0178), -p.depth * 0.51, p.depth * 0.51, "procmetal", 0.0008));
+    for (let u = 0.3; u < 0.86; u += 0.07) L.add(block(0.0032, 0.0022, hw * 0.6, len * u, -0.0158 - 0.0042 * Math.sin(Math.PI * Math.min(1, u * 1.15)), 0, "procpad", 0.0006));
+    L.add(new THREE.Mesh(loftPoly(fillet([[len - 0.0015, -0.0222], [len + 0.006, -0.0215], [len + 0.006, 0.0212], [len - 0.0015, 0.0218]], 0.002, 2), { half: () => hw * 1.05, rTop: 1, rBot: 1, segs: 3, n: 1, oval: 2.6, soft: [0, 0.003] }), tag("procpad")));
     g.add(L);
     g.add(block(0.042, 0.006, p.depth * 1.08, o[0] + 0.001, f.bot - 0.002, 0, old ? "procmetal" : "proctape", 0.0014)); // collar contra el cajón
   }
@@ -386,26 +417,26 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     const g = G("front"), k = d.fore.kind, [x0, x1, lo, hi] = boxOf(p.poly), L = x1 - x0, h = hi - lo, hw = p.depth / 2, wood = k === "wood" || (k === "vented" && !scifi);
     const skin = wood ? M.furn : k === "heatshield" ? "procmetal" : "proctape";
     if (k === "wood" || k === "tube") {
-      g.add(loft(p, skin, k === "tube" ? 1 : 0.6, k === "tube" ? 1 : 0.7, k === "tube" ? 4 : 3, 6));
+      const G0 = { oval: k === "tube" ? 2.05 : 2.9, fr: 0.012 }; g.add(loft(p, skin, 1, 1, 4, 5, { ...G0, soft: [0, 0.004] }));
       // Casquillos metálicos en los dos extremos y canal para los dedos
-      for (const r of [[0, 0.045], [0.955, 1]] as [number, number][]) g.add(loft(p, "procmetal", k === "tube" ? 1 : 0.6, k === "tube" ? 1 : 0.7, 3, 1, { range: r, grow: 0.0008 }));
+      for (const r of [[0, 0.045], [0.955, 1]] as [number, number][]) g.add(loft(p, "procmetal", 1, 1, 4, 1, { ...G0, range: r, grow: 0.0008 }));
       const y = (lo + hi) / 2 - h * 0.02;
       if (k === "wood") { sides(g, hw - 0.0002, 0.0005, (z0, z1) => prism(slotP((x0 + x1) / 2, y, L * 0.76, 0.0045), z0, z1, "procpad", 0.0002)); for (const x of [x0 + L * 0.02, x1 - L * 0.022]) screws2(g, x, y, hw + 0.0006, 0.0022); }
       else for (let q = 0; q < 3; q++) for (let x = x0 + L * 0.1; x < x1 - L * 0.1; x += 0.028) { const t = new THREE.Group(), m = prism(cutRect(-0.0085, -0.0025, 0.0085, 0.0025, 0.0024), 0, 0.0006, "procpad", 0.0002); hideBack(m, 1); for (const s of [0, 1]) { const c = s ? m.clone() : m; const hh = new THREE.Group(); c.position.z = Math.min(hw, h / 2) - 0.0002; hh.add(c); hh.rotation.x = s * Math.PI + (q - 1) * 0.6; t.add(hh); } t.position.set(x, (lo + hi) / 2, 0); t.scale.set(1, h / 2 / Math.min(hw, h / 2), hw / Math.min(hw, h / 2)); g.add(t); }
-      if (k === "wood") for (const r of [[0.18, 0.2], [0.8, 0.82]] as [number, number][]) g.add(loft(p, "procpad", 0.6, 0.7, 3, 1, { range: r, grow: 0.0004 }));
+      if (k === "wood") for (const r of [[0.18, 0.2], [0.8, 0.82]] as [number, number][]) g.add(loft(p, "procpad", 1, 1, 4, 1, { ...G0, range: r, grow: 0.0004 }));
     } else {
       // Guardamanos hueco: núcleo oscuro, solera y techo, y costados con ventanas pasantes por las que se ve dentro
-      const shell = 0.0032, tH = Math.min(0.012, h * 0.24);
+      const shell = 0.0032, tH = Math.min(hw * 0.95, h * 0.36), cap = (y0: number, y1: number, up: boolean) => loft({ ...p, poly: up ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : [[x0, y0], [x1 - 0.008, y0], [x1, y0 + 0.006], [x1, y1], [x0, y1]] }, skin, up ? 1 : 0, up ? 0 : 1, 4, 1, { fr: 0.003 }); // (techo y solera de media caña)
       g.add(prism(rectP(x0 + 0.003, lo + tH * 0.6, x1 - 0.005, hi - tH * 0.6), -hw + shell, hw - shell, "procpad", 0.001));
-      g.add(prism([[x0, hi - tH], [x1, hi - tH], [x1, hi - 0.003], [x1 - 0.004, hi], [x0, hi]], -hw * 0.96, hw * 0.96, skin, 0.003));
-      g.add(prism([[x0, lo], [x1 - 0.012, lo], [x1, lo + tH * 0.8], [x1, lo + tH], [x0, lo + tH]], -hw * 0.96, hw * 0.96, skin, 0.003));
+      g.add(cap(hi - tH, hi, true));
+      g.add(cap(lo, lo + tH, false));
       const hs: Pt[][] = [], ya = lo + tH + 0.0012, yb = hi - tH - 0.0012, ym = (ya + yb) / 2, hh = yb - ya, a0 = x0 + 0.014, a1 = x1 - 0.012;
       if (k === "heatshield") { const n = Math.max(3, Math.floor((a1 - a0) / 0.02)), s = (a1 - a0) / n; for (let i = 0; i < n; i++) for (const row of hh > 0.02 ? [0.27, 0.73] : [0.5]) hs.push(ringP(a0 + (i + (row > 0.5 ? 0.62 : 0.38)) * s, ya + hh * row, Math.min(0.0045, hh * 0.19), 6)); }
       else if (k === "vented") { const n = Math.max(3, Math.floor((a1 - a0) / 0.02)), s = (a1 - a0) / n; for (let i = 0; i < n; i++) { const x = a0 + (i + 0.5) * s; hs.push([[x - 0.005, ya + hh * 0.22], [x, ya + hh * 0.22], [x + 0.005, yb - hh * 0.22], [x, yb - hh * 0.22]]); } }
       else { const n = Math.max(2, Math.floor((a1 - a0) / 0.034)), s = (a1 - a0) / n; for (let i = 0; i < n; i++) { hs.push(slotP(a0 + (i + 0.5) * s, ym, s * 0.68, Math.min(0.0085, hh * 0.45))); } }
       sides(g, hw - shell - 0.0004, shell + 0.0004, (z0, z1) => prism([[x0, ya], [x1 - 0.002, ya], [x1 - 0.002, yb], [x0, yb]], z0, z1, skin, 0.0012, hs));
-      for (const x of [x0 + 0.007, x1 - 0.007]) { screws2(g, x, hi - tH * 0.5, hw * 0.96 - 0.0006, 0.0022); }
-      g.add(prism(cutRect(x1 - 0.004, lo + 0.003, x1 + 0.0015, hi - 0.002, 0.002), -hw * 0.9, hw * 0.9, "procmetal", 0.0014)); // tapa delantera
+      for (const x of [x0 + 0.007, x1 - 0.007]) { screws2(g, x, hi - tH * 0.8, hw - 0.0008, 0.0022); }
+      g.add(loft({ ...p, poly: rectP(x1 - 0.004, lo + 0.002, x1 + 0.003, hi - 0.0012) }, "procmetal", 1, 1, 5, 1, { half: () => hw * 0.95, fr: 0.0005, soft: [0, 0.0025] })); // tapa delantera
       if (k === "rail") {
         const rl = L * 0.62, rx = x0 + L * 0.2;
         const bot = railStrip(rl, 0.007, 0.02, "procmetal", 0.0125); bot.rotation.x = Math.PI; bot.position.set(rx, lo + 0.0005, 0); g.add(bot);
@@ -413,7 +444,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         if (d.top !== "rail") { const m = railStrip(L * 0.9, 0.007, 0.02, "procmetal"); m.position.set(x0 + L * 0.05, hi - 0.0006, 0); g.add(m); }
       }
     }
-    if (era === "rustic") for (const [a, b, gr] of [[0.28, 0.38, 0.0014], [0.36, 0.47, 0.002], [0.45, 0.55, 0.0015]] as [number, number, number][]) g.add(loft(p, "proctape", 0.6, 0.6, 2, 1, { range: [a, b], grow: gr })); // vueltas de cinta
+    if (era === "rustic") for (const [a, b, gr] of [[0.28, 0.38, 0.0014], [0.36, 0.47, 0.002], [0.45, 0.55, 0.0015]] as [number, number, number][]) g.add(loft(p, "proctape", 1, 1, 4, 1, { range: [a, b], grow: gr, ...(wood ? { oval: 2.9, fr: 0.012 } : {}) })); // vueltas de cinta
   }
 
   function jacket(p: LPoly) {
@@ -434,7 +465,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       const cx = p.poly.reduce((a, q) => a + q[0], 0) / p.poly.length, cy = p.poly.reduce((a, q) => a + q[1], 0) / p.poly.length, R = (x1 - x0) / 2;
       const rim: Pt[] = [[0, 0], [0, R * 0.8], [0.002, R * 0.83], [0.002, R * 0.93], [0.0045, R * 0.99], [0.0045 + p.depth * 0.18, R * 0.99]], half = rim.length;
       const back = rim.slice(0, half).reverse().map(([u, r]) => [p.depth - u, r] as Pt);
-      g.add(turned([...rim, [p.depth * 0.36, R], [p.depth * 0.37, R * 0.965], [p.depth * 0.42, R * 0.965], [p.depth * 0.43, R], [p.depth * 0.57, R], [p.depth * 0.58, R * 0.965], [p.depth * 0.63, R * 0.965], [p.depth * 0.64, R], ...back], [cx, cy, -hw], "magazine", 24, "z"));
+      g.add(turned([...rim, [p.depth * 0.36, R], [p.depth * 0.37, R * 0.965], [p.depth * 0.42, R * 0.965], [p.depth * 0.43, R], [p.depth * 0.57, R], [p.depth * 0.58, R * 0.965], [p.depth * 0.63, R * 0.965], [p.depth * 0.64, R], ...back], [cx, cy, -hw], "magazine", 32, "z"));
       for (const s of [-1, 1]) {
         if (K === "cylinder") for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.add(turned(([[0, R * 0.17], [0.0014, R * 0.155], [0.0014, R * 0.12], [0.0002, R * 0.115], [0.0006, 0]] as Pt[]).map(([u, r]) => [u * s, r] as Pt), [cx + Math.cos(a) * R * 0.6, cy + Math.sin(a) * R * 0.6, s * (hw - 0.0004)], "procsteel", 8, "z")); }
         else for (let i = 0; i < 8; i++) { const h = new THREE.Group(); h.position.set(cx, cy, 0); h.rotation.z = (i / 8) * Math.PI * 2; h.add(prism([[R * 0.3, -0.003], [R * 0.74, -0.0045], [R * 0.76, 0], [R * 0.74, 0.0045], [R * 0.3, 0.003]], s * (hw - 0.0004), s * (hw + 0.0014), "magazine", 0.0007)); g.add(h); }
@@ -447,7 +478,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     if (K === "drum" || K === "cylinder") { g.add(prism(p.poly, -hw, hw, "magazine", 0.0018)); sides(g, hw - 0.0004, 0.0012, (z0, z1) => { const G2 = new THREE.Group(); for (const x of [x0 + 0.01, x1 - 0.01]) G2.add(prism(rectP(x - 0.002, y0 + 0.002, x + 0.002, y1 - 0.004), z0, z1, "magazine", 0.0005)); return G2; }); return; }
     if (K === "belt" && p.poly.length === 5) {
       // Caja de cinta: cuerpo con aspa estampada, tapa con pestillo, asa y la cinta de cartuchos entrando en el cajón
-      g.add(prism(p.poly, -hw, hw, "proctape", 0.0026));
+      g.add(prism(fillet(p.poly, 0.014, 4), -hw, hw, "proctape", 0.0065));
       g.add(prism(cutRect(x0 - 0.002, y1 - 0.009, x1 + 0.002, y1 + 0.001, 0.002), -hw * 1.05, hw * 1.05, "procmetal", 0.0012));
       const ix0 = x0 + 0.012, ix1 = x1 - 0.008, iy0 = y0 + 0.014, iy1 = y1 - 0.018, mx = (ix0 + ix1) / 2, my = (iy0 + iy1) / 2, q = 0.0035;
       sides(g, hw - 0.0004, 0.0016, (z0, z1) => { const G2 = new THREE.Group(); G2.add(prism(cutRect(ix0, iy0, ix1, iy1, 0.004), z0, z1, "proctape", 0.0008, [[[ix0 + 0.004 + q, iy0 + 0.004], [ix1 - 0.004 - q, iy0 + 0.004], [mx, my - q]], [[ix1 - 0.004, iy0 + 0.004 + q], [ix1 - 0.004, iy1 - 0.004 - q], [mx + q, my]], [[ix1 - 0.004 - q, iy1 - 0.004], [ix0 + 0.004 + q, iy1 - 0.004], [mx, my + q]], [[ix0 + 0.004, iy1 - 0.004 - q], [ix0 + 0.004, iy0 + 0.004 + q], [mx - q, my]]])); return G2; });
@@ -465,7 +496,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       return;
     }
     // Cargador de caja (recto, curvo o superior): cuerpo biselado, nervios en relieve, testigos y base con labio
-    g.add(prism(p.poly, -hw, hw, "magazine", Math.min(0.003, hw * 0.25)));
+    g.add(prism(fillet(p.poly, 0.005, 2), -hw, hw, "magazine", Math.min(0.0055, hw * 0.42)));
     const N = p.poly.length, front: Pt[] = N === 4 ? [p.poly[1], p.poly[2]] : N === 14 ? p.poly.slice(0, 7) : [p.poly[1], p.poly[2], p.poly[3]], rear: Pt[] = N === 4 ? [p.poly[0], p.poly[3]] : N === 14 ? p.poly.slice(7).reverse() : [p.poly[0], p.poly[5], p.poly[4]];
     const on = (e: Pt[], t: number): Pt => { const u = Math.min(0.9999, Math.max(0, t)) * (e.length - 1), i = Math.floor(u), q = u - i; return [e[i][0] + (e[i + 1][0] - e[i][0]) * q, e[i][1] + (e[i + 1][1] - e[i][1]) * q]; };
     const at = (t: number, s: number): Pt => { const a = on(rear, t), b = on(front, t); return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; };
@@ -488,18 +519,25 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       // Donde el lomo queda por debajo del raíl (cajón escalonado, guardamanos más bajo) va un puente con ventanas: antes
       // el raíl volaba hasta 3 cm por encima del arma sin apoyarse en nada
       const under = (x: number) => { let t = -Infinity; for (const q of polys) if (q.role === "body" || q.role === "front") { const c = cutPoly(q.poly, x); if (c && c[1] > t) t = c[1]; } return t; };
-      let a = -1, base = 0; const N = Math.ceil((x1 - x0) / 0.006), close = (b: number) => {
-        if (a < 0 || b - a < 0.012 || !Number.isFinite(base)) return;
-        const h = y0 - base, n = h > 0.009 ? Math.floor((b - a - 0.012) / 0.034) : 0, s = (b - a - 0.012) / Math.max(1, n);
-        g.add(prism(rectP(a, base - 0.002, b, y0 + 0.001), -0.0075, 0.0075, "procmetal", 0.0012, Array.from({ length: n }, (_, i) => { const u = a + 0.006 + s * i; return cutRect(u + 0.004, base + 0.001, u + s - 0.004, y0 - 0.002, 0.003); })));
+      // (el puente sigue el lomo punto a punto: así apoya también donde el cajón cae en curva)
+      let run: Pt[] = []; const N = Math.ceil((x1 - x0) / 0.006), close = () => {
+        const a = run[0]?.[0] ?? 0, b = run[run.length - 1]?.[0] ?? 0, r = run; run = [];
+        if (b - a < 0.006) return;
+        const n = Math.max(1, Math.floor((b - a - 0.008) / 0.034)), q = (b - a - 0.008) / n, hs: Pt[][] = [];
+        for (let i = 0; i < n; i++) { const u = a + 0.004 + q * i + 0.004, v = u + q - 0.008, m = Math.max(...r.filter(([x]) => x > u - 0.006 && x < v + 0.006).map(([, y]) => y)); if (v - u > 0.01 && y0 - m > 0.009) hs.push(cutRect(u, m + 0.001, v, y0 - 0.002, 0.003)); }
+        g.add(prism([...r.map(([x, y]) => [x, y - 0.002] as Pt), [b, y0 + 0.001], [a, y0 + 0.001]], -0.0075, 0.0075, "procmetal", 0.0012, hs));
       };
-      for (let i = 0; i <= N; i++) { const x = x0 + ((x1 - x0) * i) / N, t = under(x), gap = y0 - t; if (a >= 0 && (gap < 0.0025 || Math.abs(t - base) > 0.002 || !Number.isFinite(t))) { close(x); a = -1; } if (a < 0 && gap >= 0.0025 && Number.isFinite(t)) { a = x; base = t; } }
-      close(x1);
+      for (let i = 0; i <= N; i++) { const x = x0 + ((x1 - x0) * i) / N, t = under(Math.min(Math.max(x, x0 + 1e-4), x1 - 1e-4)); if (!Number.isFinite(t)) {
+          // (hasta el final exacto de la pieza de debajo, no hasta el último paso de la cuenta)
+          if (run.length) { let ok = run[run.length - 1][0], no = x; for (let k = 0; k < 6; k++) { const m = (ok + no) / 2; if (Number.isFinite(under(m))) ok = m; else no = m; } run.push([ok, Math.min(under(ok), y0)]); }
+          close(); continue;
+        } run.push([x, Math.min(t, y0)]); }
+      close();
       railAt = new THREE.Vector3((x0 + x1) / 2, y1, 0); railLength = x1 - x0; sightY = y1 + 0.008; sightX = x0 + 0.01;
       rearSight(g, x0 + 0.01, y1 - 0.001, sightY); frontSight(g, x1 - 0.01, y1 - 0.001, sightY); // miras abatibles en los extremos
     } else if (d.top === "optic") {
       // Mira integrada en carcasa (tipo óptica de bullpup): visor con su lente
-      G("receiver").add(loft(p, "proctape", 0.7, 0.2, 3, 10)); const y = y1 - 0.016, L = x1 - x0 + 0.01;
+      G("receiver").add(loft(p, "proctape", 1, 0.2, 5, 6, { fr: 0.012, soft: 0.004 })); const y = y1 - 0.016, L = x1 - x0 + 0.01;
       g.add(turned([[0, 0.012], [0, 0.0165], [0.002, 0.018], [0.014, 0.018], [0.016, 0.016], [L - 0.016, 0.016], [L - 0.014, 0.019], [L - 0.001, 0.019], [L, 0.018], [L, 0.0145], [L - 0.006, 0.014]], [x0 - 0.005, y, 0], "procmetal", 20));
       g.add(rod(0.0142, 0.002, [x1 - 0.003, y, 0], "procpad", 16)); g.add(rod(0.012, 0.002, [x0 - 0.003, y, 0], "procpad", 16));
       g.add(rod(0.006, 0.01, [(x0 + x1) / 2, y1 - 0.002, 0], "procmetal", 12, "y")); g.add(rod(0.006, 0.01, [(x0 + x1) / 2, y, 0.014], "procmetal", 12, "z"));

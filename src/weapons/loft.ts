@@ -44,12 +44,61 @@ export interface LoftOpts {
   notch?: { x0: number; x1: number; y: number; depth: number };
   /** Ventana pasante (en coordenadas locales): en ese tramo la pieza se parte en una parte de arriba y otra de abajo. */
   hole?: { x0: number; x1: number; y0: number; y1: number };
+  /** Sección de superelipse con este exponente (2 = elipse, 3-4 = cuadrada de costados abombados) en vez de rectángulo de esquinas redondeadas. */
+  oval?: number;
+  /** Radio (m) con que se redondean los dos extremos de la pieza (inicio y fin del eje): sin tapas planas de canto vivo. */
+  soft?: number | [number, number];
+}
+
+/**
+ * Redondea las esquinas de un contorno: cada vértice con giro de más de 10° se cambia por un arco de `n` tramos que
+ * empieza a `r` metros de él (o al 45 % del lado, si no cabe). Las siluetas dejan de ser de línea recta y pico.
+ */
+export function fillet(poly: P2[], r: number, n = 3): P2[] {
+  const out: P2[] = [], N = poly.length;
+  for (let i = 0; i < N; i++) {
+    const p = poly[i], a = poly[(i + N - 1) % N], b = poly[(i + 1) % N], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    if (la < 1e-6 || lb < 1e-6) continue;
+    const ua: P2 = [(a[0] - p[0]) / la, (a[1] - p[1]) / la], ub: P2 = [(b[0] - p[0]) / lb, (b[1] - p[1]) / lb];
+    if (ua[0] * ub[0] + ua[1] * ub[1] < -0.985) { out.push(p); continue; }
+    const c = Math.min(r, la * 0.45, lb * 0.45), A: P2 = [p[0] + ua[0] * c, p[1] + ua[1] * c], B: P2 = [p[0] + ub[0] * c, p[1] + ub[1] * c];
+    // (control del arco: entre el vértice y la cuerda, para que se parezca a un arco de círculo)
+    for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * p[0] + t * t * B[0], u * u * A[1] + 2 * u * t * p[1] + t * t * B[1]]); }
+  }
+  return out;
+}
+
+/** Normales suavizadas: las caras que se juntan con menos de `angle` radianes comparten normal; las demás guardan su arista. */
+export function crease(g: THREE.BufferGeometry, angle = 0.62): THREE.BufferGeometry {
+  const pos = g.attributes.position.array as ArrayLike<number>, n = g.attributes.position.count, fn = new Float32Array(n), nor = new Float32Array(n * 3), cos = Math.cos(angle), at = new Map<number, number[]>();
+  const F = new Float32Array(n * 3);
+  for (let t = 0; t < n; t += 3) {
+    const i = t * 3, ax = pos[i + 3] - pos[i], ay = pos[i + 4] - pos[i + 1], az = pos[i + 5] - pos[i + 2], bx = pos[i + 6] - pos[i], by = pos[i + 7] - pos[i + 1], bz = pos[i + 8] - pos[i + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z), k = l || 1;
+    for (let v = 0; v < 3; v++) {
+      F[i + v * 3] = x / k; F[i + v * 3 + 1] = y / k; F[i + v * 3 + 2] = z / k; fn[t + v] = l;
+      const key = (Math.round(pos[i + v * 3] * 4e4) + 65536) * 4294967296 + (Math.round(pos[i + v * 3 + 1] * 4e4) + 32768) * 65536 + (Math.round(pos[i + v * 3 + 2] * 4e4) + 32768), q = at.get(key);
+      if (q) q.push(t + v); else at.set(key, [t + v]);
+    }
+  }
+  for (const L of at.values()) for (const v of L) {
+    let x = 0, y = 0, z = 0; const a = F[v * 3], b = F[v * 3 + 1], c = F[v * 3 + 2];
+    for (const u of L) if (F[u * 3] * a + F[u * 3 + 1] * b + F[u * 3 + 2] * c > cos) { x += F[u * 3] * fn[u]; y += F[u * 3 + 1] * fn[u]; z += F[u * 3 + 2] * fn[u]; }
+    const l = Math.hypot(x, y, z); if (l > 0) { nor[v * 3] = x / l; nor[v * 3 + 1] = y / l; nor[v * 3 + 2] = z / l; } else nor[v * 3 + 1] = 1;
+  }
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  return g;
 }
 
 /** Sección (y, z) de un rectángulo de esquinas redondeadas; siempre el mismo número de puntos. */
-function section(y0: number, y1: number, half: number, rT: number, rB: number, segs: number, ySplit?: number): P2[] {
+function section(y0: number, y1: number, half: number, rT: number, rB: number, segs: number, ySplit?: number, oval?: number): P2[] {
+  if (oval && ySplit === undefined) {
+    // (superelipse, en el mismo orden: +z, arriba, -z, abajo)
+    const n = segs * 5, m = (y0 + y1) / 2, a = (y1 - y0) / 2, k = 2 / oval, pw = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), k);
+    return Array.from({ length: n }, (_, i) => { const t = ((i + 0.5) / n) * Math.PI * 2 - Math.PI / 2; return [m + a * pw(Math.sin(t)), half * pw(Math.cos(t))] as P2; });
+  }
   const h = Math.max(1e-5, y1 - y0);
-  const t = Math.min(rT * half, h * 0.5, half), b = Math.min(rB * half, h * 0.5, half);
+  const t = Math.min(rT * half, h * (rB <= 0.03 ? 0.97 : 0.5), half), b = Math.min(rB * half, h * (rT <= 0.03 ? 0.97 : 0.5), half); // (media caña entera si el otro lado va plano)
   const out: P2[] = [];
   const arc = (cy: number, cz: number, r: number, a0: number, a1: number) => { for (let i = 0; i <= segs; i++) { const a = a0 + ((a1 - a0) * i) / segs; out.push([cy + Math.sin(a) * r, cz + Math.cos(a) * r]); } };
   // Esquinas en orden: abajo-derecha (+z), arriba-derecha, arriba-izquierda, abajo-izquierda
@@ -63,9 +112,9 @@ function section(y0: number, y1: number, half: number, rT: number, rB: number, s
 }
 
 /** Construye la malla final: triángulos orientados hacia fuera (respecto al eje de cada estación) y desgaste. */
-function finish(pos: number[], centers: number[], wear: number) {
+function finish(pos: number[], centers: number[] | null, wear: number) {
   // Orientación: cada triángulo debe mirar en sentido contrario a su centro de referencia
-  for (let t = 0; t < pos.length; t += 9) {
+  if (centers) for (let t = 0; t < pos.length; t += 9) {
     const ax = pos[t], ay = pos[t + 1], az = pos[t + 2], bx = pos[t + 3], by = pos[t + 4], bz = pos[t + 5], cx = pos[t + 6], cy = pos[t + 7], cz = pos[t + 8];
     const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     const k = t / 3, rx = (ax + bx + cx) / 3 - centers[k], ry = (ay + by + cy) / 3 - centers[k + 1], rz = (az + bz + cz) / 3 - centers[k + 2];
@@ -73,7 +122,7 @@ function finish(pos: number[], centers: number[], wear: number) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
+  crease(g);
   const nor = g.attributes.normal, col = new Float32Array(nor.count * 3).fill(1);
   for (let i = 0; i < nor.count; i++) { const y = Math.abs(nor.getY(i)), z = Math.abs(nor.getZ(i)); if (y > 0.25 && z > 0.25) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = wear; }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -92,15 +141,22 @@ export function loftPoly(poly: P2[], o: LoftOpts): THREE.BufferGeometry {
   const n = o.n ?? 24, segs = o.segs ?? 2, E = (u1 - u0) * 1e-3;
   const xs = new Set<number>();
   for (let i = 0; i <= n; i++) xs.add(u0 + E + ((u1 - u0 - 2 * E) * i) / n);
-  for (const u of us) for (const d of [-E, E]) if (u + d > u0 && u + d < u1) xs.add(u + d);
+  // (dos estaciones pegadas solo donde hay un canto a plomo; en los demás vértices basta una)
+  local.forEach((p, i) => { const plumb = [local[(i + 1) % local.length], local[(i + local.length - 1) % local.length]].some((q) => Math.abs(q[0] - p[0]) < E * 2); for (const d of plumb ? [-E, E] : [0]) if (p[0] + d > u0 && p[0] + d < u1) xs.add(p[0] + d); });
+  const [s0, s1] = typeof o.soft === "number" ? [o.soft, o.soft] : o.soft ?? [0, 0];
+  for (const k of [0.04, 0.17, 0.38, 0.66, 1]) { if (s0) xs.add(u0 + E + s0 * k); if (s1) xs.add(u1 - E - s1 * k); }
+  /** Cuánto se mete la superficie cerca de un extremo redondeado. */
+  const tuck = (u: number) => { const f = (d: number, r: number) => (r && d < r ? r - Math.sqrt(Math.max(0, r * r - (r - d) * (r - d))) : 0); return Math.max(f(u - u0, s0), f(u1 - u, s1)); };
   for (const u of o.extraX ?? []) if (u > u0 && u < u1) xs.add(u);
   const R = o.range ? [u0 + (u1 - u0) * o.range[0], u0 + (u1 - u0) * o.range[1]] : null;
   if (R) for (const d of [E, -E]) { xs.add(R[0] + d); xs.add(R[1] + d); }
   const gr = o.grow ?? 0;
-  const st = [...xs].filter((u) => !R || (u >= R[0] && u <= R[1])).sort((a, b) => a - b).map((u) => { const c = cutPoly(local, u); return { u, c: c ? ([c[0] - gr, c[1] + gr] as [number, number]) : null }; });
-  const pos: number[] = [], ctr: number[] = [];
+  const st = [...xs].filter((u) => !R || (u >= R[0] && u <= R[1])).sort((a, b) => a - b).map((u) => { const c = cutPoly(local, u); const q = Math.min(tuck(u), c ? (c[1] - c[0]) * 0.45 : 0); return { u, c: c ? ([c[0] - gr + q, c[1] + gr - q] as [number, number]) : null }; });
+  const pos: number[] = [];
   const W = (u: number, v: number, z: number): [number, number, number] => [ox + u * ca - v * sa, oy + u * sa + v * ca, z];
-  const tri = (a: number[], b: number[], c: number[], cen: number[]) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) ctr.push(...cen); };
+  // (la sección va siempre abajo → +z → arriba → -z, así que el sentido de las caras se sabe de antemano; adivinarlo por el
+  //  centro fallaba con pendientes fuertes: las ondas de los dedos salían del revés y parecían agujeros)
+  const tri = (a: number[], b: number[], c: number[]) => { pos.push(...a, ...b, ...c); };
   type St = { u: number; s: P2[]; mid: number };
   let run: St[] = [];
   const flush = () => {
@@ -108,17 +164,16 @@ export function loftPoly(poly: P2[], o: LoftOpts): THREE.BufferGeometry {
       const m = run[0].s.length;
       for (let i = 0; i + 1 < run.length; i++) {
         const A = run[i], B = run[i + 1];
-        const cen = W((A.u + B.u) / 2, (A.mid + B.mid) / 2, 0);
         for (let k = 0; k < m; k++) {
           const k2 = (k + 1) % m;
           const a = W(A.u, A.s[k][0], A.s[k][1]), b = W(B.u, B.s[k][0], B.s[k][1]), c = W(B.u, B.s[k2][0], B.s[k2][1]), d = W(A.u, A.s[k2][0], A.s[k2][1]);
-          tri(a, b, c, cen); tri(a, c, d, cen);
+          tri(a, b, c); tri(a, c, d);
         }
       }
       // Tapas: abanico desde el centro de la sección, mirando hacia fuera del sólido
       for (const [S, out] of [[run[0], -1], [run[run.length - 1], 1]] as const) {
-        const c = W(S.u, S.mid, 0), back = W(S.u - out * 0.01, S.mid, 0);
-        for (let k = 0; k < m; k++) { const k2 = (k + 1) % m; tri(c, W(S.u, S.s[k][0], S.s[k][1]), W(S.u, S.s[k2][0], S.s[k2][1]), back); }
+        const c = W(S.u, S.mid, 0);
+        for (let k = 0; k < m; k++) { const k2 = (k + 1) % m; const p = W(S.u, S.s[k][0], S.s[k][1]), q = W(S.u, S.s[k2][0], S.s[k2][1]); if (out < 0) tri(c, p, q); else tri(c, q, p); }
       }
     }
     run = [];
@@ -128,7 +183,7 @@ export function loftPoly(poly: P2[], o: LoftOpts): THREE.BufferGeometry {
   const NT = o.notch;
   if (NT) for (const x of [NT.x0, NT.x1]) for (const d of [-E, E]) { const u = x + d; if (u > u0 && u < u1) st.push({ u, c: cutPoly(local, u) }); }
   const sec = (y0: number, y1: number, hw: number, rT: number, rB: number, u: number) => {
-    const s2 = section(y0, y1, hw, rT, rB, segs, NT ? NT.y : undefined);
+    const s2 = section(y0, y1, hw, rT, rB, segs, NT ? NT.y : undefined, o.oval);
     if (NT && u > NT.x0 && u < NT.x1) for (const p of s2) if (p[1] > 0 && p[0] >= NT.y - 1e-6) p[1] = Math.min(p[1], hw - NT.depth);
     return s2;
   };
@@ -139,14 +194,14 @@ export function loftPoly(poly: P2[], o: LoftOpts): THREE.BufferGeometry {
   for (const { u, c } of st) {
     const inHole = !!H && u > H.x0 && u < H.x1;
     if (!c) { close("main"); close("up"); close("lo"); continue; }
-    const [wx] = W(u, (c[0] + c[1]) / 2, 0), hw = o.half(wx) + gr;
+    const [wx] = W(u, (c[0] + c[1]) / 2, 0), hw = Math.max(0.0004, o.half(wx) + gr - tuck(u));
     if (!inHole) { close("up"); close("lo"); runs.main.push({ u, s: sec(c[0], c[1], hw, o.rTop, o.rBot, u), mid: (c[0] + c[1]) / 2 }); continue; }
     close("main");
     if (c[1] > H!.y1 + 1e-4) runs.up.push({ u, s: sec(Math.max(c[0], H!.y1), c[1], hw, o.rTop, 0.15, u), mid: (Math.max(c[0], H!.y1) + c[1]) / 2 }); else close("up");
     if (c[0] < H!.y0 - 1e-4) runs.lo.push({ u, s: sec(c[0], Math.min(c[1], H!.y0), hw, 0.15, o.rBot, u), mid: (c[0] + Math.min(c[1], H!.y0)) / 2 }); else close("lo");
   }
   close("main"); close("up"); close("lo");
-  return finish(pos, ctr, o.wear ?? 1.2);
+  return finish(pos, null, o.oval || segs > 2 ? 1 + ((o.wear ?? 1.2) - 1) * 0.3 : o.wear ?? 1.2); // (los redondeos se leen por la luz, no por el canto pintado)
 }
 
 /**
