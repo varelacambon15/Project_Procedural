@@ -148,6 +148,12 @@ function material(f: Paint, slot: Slot, styles: WeaponStyles, bright = 1, tex?: 
   }
   return m;
 }
+/** Vainas de las cintas de munición a la vista: latón mate y algo tiznado, igual en todas las armas y rarezas. */
+function brassCases(f: Paint, styles: WeaponStyles) {
+  const key = `cinta|${styles.quality}|${styles.wear.toFixed(2)}`; let m = cache.get(key);
+  if (!m) { m = material(f, "metal", styles, 1, "brass").clone(); m.name = "cinta"; m.color.setRGB(0.56, 0.42, 0.21, THREE.SRGBColorSpace); m.metalness = 0.5; m.roughness = 0.52; cache.set(key, m); }
+  return m;
+}
 const keep = (m: THREE.Material) => /Lens|Glass|legendvein/i.test(m.name) || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial;
 const isWoodSrc = (m: THREE.Material) => /Wood|Handle|Brown/i.test(m.name);
 const lum = (m: THREE.Material) => { const c = (m as THREE.MeshStandardMaterial).color; return c ? 0.3 * c.r + 0.59 * c.g + 0.11 * c.b : 0.5; };
@@ -174,6 +180,7 @@ export function applyFinish(
   const pick = (m: THREE.Material): THREE.Material => {
     if (kept(m)) return m;
     let s: Slot = slot;
+    if (/laton_cinta/.test(m.name)) return brassCases(f, styles);
     if (/procmetal/.test(m.name)) s = "metal";
     else if (/procpad/.test(m.name)) s = "accent";
     else if (/proctape/.test(m.name)) s = "secondary";

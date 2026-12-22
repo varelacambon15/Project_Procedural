@@ -1,5 +1,6 @@
 // Cambios de fondo en un modelo antes de pulirlo: la pieza pasa a ser otra y se corrigen a la vez sus datos del manifest.
 import { boxOf, profile, r4 } from "../glb-piezas.mjs";
+import { cargadorCinta } from "./cinta.mjs";
 import { caja, lado, prisma, redondo, trozos } from "./rehacer.mjs";
 
 /** Pozos compatibles: las armas del mismo grupo se prestan el cargador aunque sean de tipo distinto. */
@@ -17,7 +18,10 @@ const riel = (x0, x1, y0, y1) => {
   return O;
 };
 
+/** Vainas de las cintas a la vista (`finish.ts` lo reconoce por el nombre). */
+const LATON = { name: "laton_cinta", pbrMetallicRoughness: { baseColorFactor: [0.27, 0.15, 0.04, 1], metallicFactor: 0.5, roughnessFactor: 0.5 } };
 export function adaptar(w, ps) {
+  { const m = ps.filter((p) => p.role === "magazine"), C = m.length ? cargadorCinta(w.id, m.flatMap(sopa)) : null; if (C) { let puesta = false; ps = ps.flatMap((p) => (p.role !== "magazine" ? [p] : puesta ? [] : ((puesta = true), [{ ...p, ...malla(C.O) }, { ...p, mat: LATON, ...malla(C.V) }]))); } }
   for (const [k, l] of Object.entries(POZO)) if (l.includes(w.id)) w.pozo = k;
   // Trozos del cargador que venían en la malla del cajón (nervaduras de la KARHU-62, lomo del tambor de la AA-12): al poner otro
   // cargador se quedaban en el aire. Los de la KARHU se quitan (su cargador se talla de nuevo) y el otro pasa al cargador.
@@ -37,6 +41,15 @@ export function adaptar(w, ps) {
     w.joints.grip = structuredClone(J); w.joints.gripFace = structuredClone(J); const b = caja(S[0]); w.partBounds.grip = { min: b.lo.map(r4), max: b.hi.map(r4) }; const G = { ...g, ...malla(S[0]) }; w.profiles.grip = profile([G]);
     return ps.map((p) => (p === g ? G : p === q ? { ...q, ...malla(sopa(q).concat(S.slice(1).flat())) } : p));
   }
+  // KRAIT: la empuñadura era un ladrillo inclinado hacia la boca, con un aro cuadrado hasta el talón. Una de tamaño y caída normales
+  // (la talla `rehacer`), guardamonte a su altura y gatillo curvo.
+  if (w.id === "x-k-mauler-b") return ps.map((p) => {
+    if (p.role !== "grip") return p; const U = (...q) => redondo(q, 0.0035);
+    const mango = prisma(redondo([[-0.153, 0.02], [-0.1555, -0.01], [-0.1505, -0.028], [-0.1545, -0.056], [-0.169, -0.0875], [-0.1665, -0.0945], [-0.1255, -0.0945], [-0.12, -0.0885], [-0.1135, -0.06], [-0.1085, -0.032], [-0.1055, -0.012], [-0.1055, 0.02]], 0.004), [], 0.0148);
+    const aro = prisma(U([-0.116, -0.0395], [-0.111, -0.0475], [-0.064, -0.0475], [-0.051, -0.038], [-0.0445, -0.02], [-0.0435, -0.004], [-0.116, -0.004]), [U([-0.1085, -0.0165], [-0.1105, -0.038], [-0.106, -0.0432], [-0.0655, -0.0432], [-0.055, -0.0352], [-0.0495, -0.0195], [-0.0495, -0.0165])], 0.0052);
+    const gat = prisma(redondo([[-0.0915, -0.008], [-0.0785, -0.008], [-0.0772, -0.0175], [-0.0732, -0.0285], [-0.0675, -0.0365], [-0.0715, -0.0388], [-0.0795, -0.0335], [-0.0855, -0.0245]], 0.0014), [], 0.0036);
+    return { ...p, ...malla([...mango, ...aro, ...gat]) };
+  });
   // MGP7: entre el bloque del gatillo y el pozo del cargador se veía a través del arma
   if (w.id === "x-mgp7") return ps.map((p) => (p.role === "receiver" ? { ...p, ...malla(sopa(p).concat(prisma([[-0.04, 0.008], [0.02, 0.008], [0.028, 0.024], [0.028, 0.043], [-0.04, 0.043]], [], 0.0125))) } : p));
   // G36 (FALKE-36 y G36C): fuera el asa de transporte; raíl bajo en su sitio, donde se monta cualquier mira

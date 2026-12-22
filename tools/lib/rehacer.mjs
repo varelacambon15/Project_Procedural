@@ -225,7 +225,7 @@ function tornear(P, k = 1) {
 
 const juego = (s) => new Set(s.split(" "));
 // Bloques: se tallan de nuevo
-const MANGO = juego("x-fusil-1 x-fusil-2 x-fusil-3 x-fusil-4 x-fusil-7 x-subfusil-1 x-subfusil-2 x-subfusil-3 x-subfusil-4 x-subfusil-5 x-subfusil-6 x-subfusil-8 x-subfusil-9 x-subfusil-10 x-sniper-0 x-sniper-2 x-pistol-4 x-pistol-5 x-pistol-6 x-p2-dv-762 x-p4-smg-s x-p5-lpm1 x-p5-lpm4 x-p2-ls-556 x-arx-160 x-lib-em-madera x-lib-em-recta x-lib-em-ergonomica x-k-harrow-60 x-shotgun-2");
+const MANGO = juego("x-k-mauler-b x-fusil-1 x-fusil-2 x-fusil-3 x-fusil-4 x-fusil-7 x-subfusil-1 x-subfusil-2 x-subfusil-3 x-subfusil-4 x-subfusil-5 x-subfusil-6 x-subfusil-8 x-subfusil-9 x-subfusil-10 x-sniper-0 x-sniper-2 x-pistol-4 x-pistol-5 x-pistol-6 x-p2-dv-762 x-p4-smg-s x-p5-lpm1 x-p5-lpm4 x-p2-ls-556 x-arx-160 x-lib-em-madera x-lib-em-recta x-lib-em-ergonomica x-k-harrow-60 x-shotgun-2");
 // Ya tienen relieve propio o no son una empuñadura
 const MANGO_NO = juego("x-fusil-6 x-rev-h x-ar70 x-lev-12 x-sniper-1 x-k-negev-b x-k-tidal-12 x-p4-vector w-uzi w-vector x-lib5-ep-kit-2 x-lib5-ep-kit-3 x-lib5-ep-kit-4 x-p6-gseries x-k-helvet-5 x-tar-21 x-shotgun-1 x-fusil-5 x-subfusil-7 x-smg-w x-p4-m2 w-l115 w-m60");
 const CARGADOR = juego("x-tar-21 w-g36 w-vss w-ak47 w-xm8 w-f2000 w-famas w-m16a4 w-scarh w-mp5k w-vector w-uzi x-p4-smg-s x-fusil-2 x-p2-dv-762 x-p2-rd-556 x-p2-vk-45 x-p2-sg-226 x-smg-w x-subfusil-1 x-subfusil-5 x-subfusil-6 x-subfusil-9 x-pistol-1 x-pistol-2 x-pistol-3 x-pistol-5 x-pistol-6 x-ak12 x-arx-160 x-p4-vector x-mp9");
