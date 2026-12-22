@@ -97,7 +97,7 @@ describe("efectos como módulos de datos", () => {
   });
 });
 
-describe("Núcleo Solar (legendaria de esferas, 03/12)", () => {
+describe("Núcleo de Plasma (legendaria de esferas, 03/12)", () => {
   const sun = () => new EffectRunner<string, number>({ effects: [{ id: "suncore", tier: "L", family: "sig", icon: "", color: "" }] } as unknown as WeaponSpec);
   it("dispara esferas, no gasta balas y se sobrecalienta al séptimo disparo seguido", () => {
     const r = sun();
@@ -109,7 +109,7 @@ describe("Núcleo Solar (legendaria de esferas, 03/12)", () => {
   });
   it("solo sale en armas de un proyectil (no escopetas ni francotiradores) y no cambia a las demás", () => {
     const d = effectDef("suncore")!;
-    expect(d.tier).toBe("L"); expect(d.name).toBe("Sun Core");
+    expect(d.tier).toBe("L"); expect(d.name).toBe("Plasma Core");
     expect(legalWith([], d, "rifle")).toBe(true);
     expect(legalWith([], d, "shotgun")).toBe(false); expect(legalWith([], d, "sniper")).toBe(false);
     const other = new EffectRunner<string, number>({ effects: [{ id: "spinup", tier: "L", family: "sig", icon: "", color: "" }] } as unknown as WeaponSpec);

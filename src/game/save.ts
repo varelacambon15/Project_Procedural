@@ -163,7 +163,7 @@ export function parseSave(text: string | null): LoadResult {
   if (!Array.isArray(raw.weapons)) return { ok: false, error: "invalid" };
   const weapons = raw.weapons.filter(validWeapon);
   // Ajuste fino de los accesorios montados: se valida igual que el del banco (las partidas antiguas no lo traen)
-  for (const w of weapons) { sanitizeMountedTune(w.spec); sanitizeUbglAmmo(w.spec); }
+  for (const w of weapons) { if (w.spec.name === "Sun Core") w.spec.name = "Plasma Core"; sanitizeMountedTune(w.spec); sanitizeUbglAmmo(w.spec); }
   // Banco: solo id y kind válidos. El `rarity` de las partidas antiguas se descarta aquí (los accesorios ya no tienen
   // rareza, 83c) sin perder ninguna pieza: los iguales se apilan por id en el taller. uid guardado si es válido;
   // si no viene o no sirve, uno nuevo.

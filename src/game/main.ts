@@ -1450,7 +1450,7 @@ async function boot() {
     // Nivel del arma: dato real del ítem equipado (WeaponSpec.level, lo tira rollWeaponLevel al generar); sin arma, vacío
     $("wlvl").textContent = s?.level ? `${t("pg.lv")} ${s.level}` : "";
     const ammo = $("ammo");
-    // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo Solar no gasta balas (muestra el calor en %)
+    // Calor (armas que se sobrecalientan): barra bajo la munición; el Núcleo de Plasma no gasta balas (muestra el calor en %)
     const hg = gun.heatGauge, heatEl = $("heat");
     heatEl.hidden = !hg;
     if (hg) { heatEl.classList.toggle("over", hg.over); heatEl.style.setProperty("--h", (hg.over ? 1 : hg.heat).toFixed(3)); heatEl.dataset.label = t(hg.over ? "ui.overheat" : "ui.heat"); }

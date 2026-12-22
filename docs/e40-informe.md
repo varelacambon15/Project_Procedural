@@ -34,15 +34,15 @@ Sabueso y Racimo también se reconstruyen ahora en la mano.
 | Bumerán | 1,36/1,73 | 1,82/3,01 |
 | Órbita | 1,29/1,45 | 1,51/1,75 |
 | Recarga detonante | 1,77/2,06 | 3,48/4,08 |
-| Núcleo Solar | **0,54/0,97** | 2,12/2,89 |
+| Núcleo de Plasma | 1,31/1,75 | 2,12/2,89 |
 
-El **Núcleo Solar** ya era la legendaria de esferas; no lo he tocado.
+El **Núcleo de Plasma** (antes «Núcleo Solar») ya era la legendaria de esferas. A petición tuya ahora es de plasma y pega más en automáticas (antes 0,54 en fusil).
 
 ## Verificado
 
 - `tsc` y `vite build`: OK. `effects.test.ts` (aparte): 35/35.
 - Suite: 1.461 pasan, 2 omitidas y **no está en verde**: fallan `search`, `e04` y `materials` (falta `pngjs`). Los tres fallan igual en la 0.26.0 sin mis cambios.
-- Tests nuevos: 19 (`tests/e40-efectos.test.ts`, `tests/e40-dps.test.ts`).
+- Tests nuevos: 19.
 - En el juego (sala de tiro): vuelos, daño y reconstrucción de las tres lanzables; veneno, réplica, rayo, ráfaga, automático y doble recarga.
 
 ## No visto
@@ -52,5 +52,4 @@ El **Núcleo Solar** ya era la legendaria de esferas; no lo he tocado.
 
 ## Para decidir
 
-- ¿Subir el Núcleo Solar en fusil y subfusil?
 - Fallo anterior: los rayos de las armas eléctricas usan el número de objetivos como metros (2-4 m de alcance). Corregirlo cambia el equilibrio.

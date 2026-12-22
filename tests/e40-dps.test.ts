@@ -18,7 +18,7 @@ function dps(id: string | null, type: WeaponType, group: boolean): number {
   try {
     const def = id ? effectDef(id)! : null, mods = recipeStatMods(def ? [{ id: def.id }] : []), base = TYPE_INFO[type as keyof typeof TYPE_INFO].base;
     const stats = { ...base, cargador: Math.max(1, Math.round(base.cargador * mods.cargador)), cadencia: base.cadencia * mods.cadencia };
-    const fx = new EffectRunner<number, number>({ effects: def ? [{ id: def.id, tier: "L", family: def.family, icon: "", color: "", element: def.element }] : [], fireMode: MODE[type]!, stats } as unknown as WeaponSpec);
+    const fx = new EffectRunner<number, number>({ effects: def ? [{ id: def.id, tier: "L", family: def.family, icon: "", color: "", element: def.element }] : [], type, fireMode: MODE[type]!, stats } as unknown as WeaponSpec);
     const n = group ? 3 : 1, hp = Array(n).fill(group ? HP : Infinity) as number[], base0 = stats.dano;
     let total = 0, t = 0, ammo = stats.cargador, heat = 0, shots = 0, hits = 0, last = -9;
     const later: { at: number; run: () => void }[] = [];
@@ -56,7 +56,7 @@ function dps(id: string | null, type: WeaponType, group: boolean): number {
       const orb = fx.orbs(), punch = PUNCH[type] ?? 1;
       for (let p = 0; p < m.pellets; p++) {
         const crit = m.forceCrit || ++hits % 5 === 0, big = !group;
-        const dmg = base0 * m.dmg * punch * (orb ? SUNCORE.direct : 1) * (crit ? m.critMult : 1) * fx.hitMult({ full: hp[0] === HP, big, crit, target: 0, now: t });
+        const dmg = base0 * m.dmg * punch * (orb ? fx.orbDirect() : 1) * (crit ? m.critMult : 1) * fx.hitMult({ full: hp[0] === HP, big, crit, target: 0, now: t });
         deal(0, dmg, crit); run(fx.afterHit({ target: 0, point: 0, dmg, crit, baseDmg: base0, now: t }));
         if (orb) others(0).forEach((i) => deal(i, base0 * m.dmg * SUNCORE.splash));
       }
@@ -83,11 +83,14 @@ function dps(id: string | null, type: WeaponType, group: boolean): number {
 }
 
 describe("E40: DPS de las legendarias", () => {
-  const TYPES: WeaponType[] = ["rifle", "smg", "revolver", "pistol", "sniper", "shotgun"];
+  const TYPES: WeaponType[] = ["rifle", "smg", "lmg", "revolver", "pistol", "sniper", "shotgun"];
   const ids = EFFECTS_L.map((e) => e.id), NEW = ["ghostcannon", "legs", "boomerang", "orbit"];
   const allowed = (id: string, ty: WeaponType) => !effectDef(id)!.only || effectDef(id)!.only!.includes(ty);
   const table = TYPES.map((ty) => { const s0 = dps(null, ty, false), g0 = dps(null, ty, true); return { ty, s0, g0, rows: ids.filter((id) => allowed(id, ty)).map((id) => ({ id, solo: dps(id, ty, false) / s0, group: dps(id, ty, true) / g0 })) }; });
   if (process.env.E40_TABLA) for (const r of table) console.log(`${r.ty} sin efecto: solo ${r.s0.toFixed(0)}, grupo ${r.g0.toFixed(0)}\n` + r.rows.sort((a, b) => b.group - a.group).map((x) => `  ${x.id.padEnd(18)} solo ×${x.solo.toFixed(2)}  grupo ×${x.group.toFixed(2)}`).join("\n"));
+  it("Núcleo de Plasma: en automáticas, un 20-40 % por encima del arma sin efecto contra un jefe", () => {
+    for (const ty of ["rifle", "smg", "lmg"]) { const x = table.find((t) => t.ty === ty)!.rows.find((r) => r.id === "suncore")!; expect(x.solo, ty).toBeGreaterThan(1.2); expect(x.solo, ty).toBeLessThan(1.4); }
+  });
   it("las nuevas mejoran el arma contra un jefe, no la empeoran en grupo y no superan a la mejor de las que ya había", () => {
     for (const { ty, rows } of table) for (const k of ["solo", "group"] as const) {
       const best = Math.max(...rows.filter((r) => !NEW.includes(r.id)).map((r) => r[k]));

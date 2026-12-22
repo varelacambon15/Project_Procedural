@@ -43,7 +43,7 @@ o a la espera de una decisión tuya (abajo).
 | 51 | Puntería creciente | A | `growingaim` | tanda 5 |
 | 52 | Cargador creciente | B | `growingmag` | tanda 4 |
 
-Fuera de la lista de ideas, también existían: **Núcleo Solar** (`suncore`), que ya es la legendaria de esferas de energía con
+Fuera de la lista de ideas, también existían: **Núcleo de Plasma** (`suncore`, antes «Núcleo Solar»), que ya es la legendaria de esferas de energía con
 sobrecalentamiento, y otras dos armas lanzables, **Sabueso** (`bloodhound`) y **Racimo** (`scatterbrain`).
 
 ## Faltaba y se hace aquí

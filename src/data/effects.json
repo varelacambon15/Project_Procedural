@@ -50,7 +50,7 @@
     { "id": "echochamber", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onShot"], "name": "The Echo", "icon": "★" },
     { "id": "alternator", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onReloadEnd", "onHit"], "name": "Two Minds", "icon": "★" },
     { "id": "spinup", "tier": "L", "family": "sig", "tags": [], "cost": 24, "events": ["onShot", "passive"], "params": { "max": 80, "perSecond": 40 }, "name": "Overdrive", "icon": "★" },
-    { "id": "suncore", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onShot"], "only": ["pistol", "revolver", "smg", "rifle", "lmg"], "name": "Sun Core", "icon": "★" },
+    { "id": "suncore", "tier": "L", "family": "sig", "tags": [], "cost": 26, "events": ["onShot"], "only": ["pistol", "revolver", "smg", "rifle", "lmg"], "name": "Plasma Core", "icon": "★" },
     { "id": "highcal", "tier": "A", "family": "caliber", "tags": [], "cost": 8, "events": ["onShot"], "params": { "bonus": 12, "recoil": 15 }, "icon": "⬤" },
     { "id": "executioner", "tier": "A", "family": "finisher", "tags": [], "cost": 8, "events": ["onHit"], "params": { "below": 0.3, "bonus": 30 }, "icon": "✝" },
     { "id": "tactical", "tier": "A", "family": "reload", "tags": [], "cost": 6, "events": ["onReload"], "params": { "faster": 25 }, "icon": "↻" },

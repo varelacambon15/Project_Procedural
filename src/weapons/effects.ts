@@ -35,11 +35,14 @@ const P = (id: string, k: string, d = 0) => effectDef(id)?.params?.[k] ?? d;
 const RARITY_ORDER: RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 
 /**
- * Núcleo Solar (legendaria pedida el 03/12): dispara esferas de energía lentas que estallan al impactar, no gasta balas
+ * Núcleo de Plasma (legendaria pedida el 03/12; «Núcleo Solar» hasta el 22/12, de ahí el id `suncore`, que se conserva
+ * porque está en las partidas guardadas): dispara esferas de plasma lentas que estallan al impactar, no gasta balas
  * y se sobrecalienta (bloqueo largo). `direct` y `splash` multiplican el daño base del arma; `minGap` limita la
  * cadencia (s entre esferas) para que sea un arma de golpes gordos y no una manguera.
  */
 export const SUNCORE = { speed: 34, life: 2.5, direct: 2.4, splash: 1.0, radius: 2.6, heat: 0.15, overheat: 3.0, minGap: 0.3 } as const;
+/** Impacto directo de la esfera por tipo: las automáticas pegan poco por bala y la cadencia de las esferas (`minGap`) las hundía. */
+const PLASMA_DIRECT: Partial<Record<string, number>> = { rifle: 5.8, smg: 7.4, lmg: 8.8 };
 
 /**
  * Perdigonada (E05): revólveres morados o legendarios que disparan como una escopeta. Número de perdigones, daño total
@@ -249,8 +252,10 @@ export class EffectRunner<T, V> {
   heatPerShot() { return this.sig === "suncore" ? SUNCORE.heat : this.tradeoff("heat") ? 0.045 : 0; }
   /** Segundos bloqueada al sobrecalentarse. */
   overheatTime() { return this.sig === "suncore" ? SUNCORE.overheat : 2.2; }
-  /** Dispara esferas de energía en vez de balas (Núcleo Solar). */
+  /** Dispara esferas de energía en vez de balas (Núcleo de Plasma). */
   orbs() { return this.sig === "suncore"; }
+  /** Multiplicador del impacto directo de la esfera, según el tipo de arma. */
+  orbDirect() { return PLASMA_DIRECT[this.spec.type] ?? SUNCORE.direct; }
   /** Fuego automático forzado (modo furia). */
   autoFire() { return this.furyT > 0 || this.breakT > 0; }
   /** Modo de disparo efectivo. Modo por apuntado: ráfaga en cadera y tiro a tiro al apuntar; una ráfaga empezada no cambia. */
