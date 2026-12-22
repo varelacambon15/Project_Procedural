@@ -11,7 +11,7 @@ export const TILE = 0.1;
 export const PIXEL_LEVELS = [32, 48, 64, 96, 128];
 const KEY = "pp.pixel";
 
-let size = (() => { try { const v = Number(localStorage.getItem(KEY)); return PIXEL_LEVELS.includes(v) ? v : 64; } catch { return 64; } })();
+let size = (() => { try { const v = Number(localStorage.getItem(KEY)); return PIXEL_LEVELS.includes(v) ? v : 128; } catch { return 128; } })();
 const uniforms = new Map<string, { value: THREE.DataTexture }>();
 const listeners = new Set<() => void>();
 
@@ -106,7 +106,7 @@ function paint(kind: TexKind, n: number, wear: number): Uint8Array {
 
 function make(kind: TexKind, w: number) {
   const t = new THREE.DataTexture(paint(kind, size, w), size, size, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
   t.needsUpdate = true; t.userData = { kind, wear: w };
   return t;
 }
