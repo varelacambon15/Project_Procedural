@@ -1,6 +1,6 @@
 # E36 · HUD (rama `claude/e36-hud`, desde `sonnet/e36`)
 
-El commit WIP se revisó entero y se queda: hacía lo que decía.
+El WIP se revisó entero y se queda.
 
 | Punto | Estado | Números |
 |---|---|---|
@@ -12,11 +12,11 @@ El commit WIP se revisó entero y se queda: hacía lo que decía.
 | 6. Icono duplicado | **Sin reproducir**; causa posible cerrada | Tras un fallo de dibujo, el icono siguiente tenía 48.565 px pintados (dos piezas) → 21.531, igual que uno limpio |
 | 7. Traducciones `gd.*` | Venía hecho | `e2a7319a` |
 
-**Excepción documentada del punto 4.** No hay lanzacohetes. El único daño propio que queda es la contrapartida de «Carga inestable» a quemarropa, y la carta lo dice en ES y EN.
+**Excepción documentada del punto 4.** No hay lanzacohetes. El único daño propio que queda es la contrapartida de «Carga inestable» a quemarropa, y la carta lo dice.
 
-**Decisiones.** Una barra se oculta si una pared tapa a la vez la cabeza y el centro del enemigo (se comprueba cada 0,15 s). La mejora que enseña todas las barras sigue atravesando muros. Con el enemigo encima, la barra se queda en el borde superior.
+**Decisiones.** Una barra se oculta si una pared tapa a la vez la cabeza y el centro del enemigo (se comprueba cada 0,15 s). La mejora que enseña todas las barras sigue atravesando muros.
 
-**Tests.** `tsc` limpio. Nuevos: `e36-barras` (5) y `e36-explosiones` (3), más los tres del WIP e `i18n-equipo`. Ningún valor esperado cambiado.
+**Tests.** `tsc` limpio. Nuevos: `e36-barras` (5) y `e36-explosiones` (3), más los tres del WIP e `i18n-equipo`. Ningún valor esperado cambiado. `tests/e04` falla aquí por la base: le falta el arreglo `34119cc3` de `integra-20-12`.
 
 **Verificado en el juego** (Chrome con SwiftShader, 960×470 y 1280×720): barras, cifra del escudo e inventario. **No visto:** el punto 6 en una partida normal, el modo táctil y nada con GPU real. Si el icono vuelve a salir doble, hace falta una captura.
 
