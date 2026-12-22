@@ -28,11 +28,11 @@ export function stockProfile(s: ProcStock): Profile {
   return profileFrom(x0, ax, (x) => {
     const t = (ax - x) / s.len; // 0 en la junta, 1 en la cantonera
     const yc = ay - s.drop * t;
-    if (t > 0.94) return [yc - s.h * 0.65, yc + s.h * 0.45]; // cantonera
+    if (t > 0.94) return [yc - s.h * 0.65, s.kind === "polymer" ? ay + tuboR(s) + 0.002 : yc + s.h * 0.45]; // cantonera
     if (s.kind === "tube") return [yc - s.h * 0.3, yc + s.h * 0.32]; // (culata telescópica con cuerpo, no una varilla)
     if (s.kind === "skeleton") return [yc - s.h * (0.4 + 0.2 * t), yc + s.h * 0.35];
     if (s.kind === "folding") return [yc - s.h * (0.15 + 0.45 * t), yc + s.h * 0.3];
-    if (s.kind === "polymer") return [yc - s.h * (0.35 + 0.2 * t), yc + s.h * 0.3];
+    if (s.kind === "polymer") { const r = tuboR(s); return t < 0.3 ? [ay - r, ay + r] : [ay - r - 0.011 + ((yc - s.h * 0.62 - ay + r + 0.011) * Math.max(0, t - 0.4)) / 0.6, ay + r + 0.006]; }
     if (s.kind === "carbine") return [yc - s.h * (0.5 + 0.35 * t), yc + s.h * (0.42 + 0.12 * Math.min(1, t * 2))];
     if (s.kind === "wood") return [yc - s.h * (0.42 + 0.38 * t), yc + s.h * (0.4 + 0.08 * Math.sin(Math.min(1, t * 1.4) * Math.PI))];
     return [yc - s.h * (0.45 + 0.25 * t), yc + s.h * 0.42];
@@ -55,11 +55,13 @@ const bar = (a: THREE.Vector3, b: THREE.Vector3, t: number, w: number) => {
   const len = a.distanceTo(b); const m = softBox(len + t * 0.6, t, w, 0, 0, 0, "procmetal", 0.4);
   m.position.copy(a).add(b).multiplyScalar(0.5); m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); return m;
 };
+/** Radio del tubo de la culata de polímero. */
+const tuboR = (s: ProcStock) => Math.min(0.0145, Math.max(0.0115, s.h * 0.2));
 /** Culata por código (coordenadas del arma). */
 export function buildStock(s: ProcStock): THREE.Group {
   const g = new THREE.Group(); const [ax, ay] = s.at; const bx = ax - s.len, by = ay - s.drop;
   // Cantonera de goma: dorso en curva y ranuras horizontales
-  { const h = s.h * 1.1, cy = by - s.h * 0.1, n = Math.max(5, Math.round(h / 0.009)), back: P2[] = [];
+  { const poli = s.kind === "polymer", yt = poli ? ay + tuboR(s) + 0.002 : by + s.h * 0.45, h = yt - (by - s.h * 0.65), cy = yt - h / 2, n = Math.max(5, Math.round(h / 0.009)), back: P2[] = [];
     for (let i = 0; i <= n * 2; i++) { const t = i / (n * 2); back.push([bx - 0.003 * Math.sin(t * Math.PI) + (i % 2 ? 0.0016 : 0), cy + h / 2 - h * t]); }
     g.add(prism([[bx + 0.014, cy - h / 2], [bx + 0.014, cy + h / 2], ...back], -s.w * 0.525, s.w * 0.525, "procpad", 0.003)); }
   if (s.kind === "tube") {
@@ -97,8 +99,9 @@ export function buildStock(s: ProcStock): THREE.Group {
     // (el brace de polímero se estrecha hacia la cantonera y lleva una ranura grande para la correa del antebrazo)
     // (la de carabina: muñeca estrecha junto a la junta y talón que baja hacia la cantonera)
     const botY = (t: number) => ay - s.drop * t - s.h * (k === "carbine" ? (t < 0.3 ? 0.32 : 0.32 + 0.75 * (t - 0.3)) : k === "polymer" ? 0.3 + 0.12 * t : 0.4 + 0.4 * t);
-    // El brace de polímero va sobre un tubo: el cuerpo empieza a un tercio del largo
-    const t0 = k === "polymer" ? 0.32 : 0;
+    // La de polímero corre sobre un tubo recto que sigue el eje del arma (22/12): vaina, tirante en diagonal hasta el talón y
+    // hueco en triángulo. Antes el tubo caía torcido y el cuerpo, fino, quedaba colgando por debajo.
+    const rt = tuboR(s), t0 = k === "polymer" ? 0.3 : 0;
     if (k === "carbine" || k === "wood") {
       // Carabina y madera con forma: lomo con leve carrillera, talón redondeado, panza curva hasta la muñeca estrecha y un
       // vaciado ovalado detrás (antes la madera larga salía como una tabla plana de bordes rectos: auditoría 22a)
@@ -116,23 +119,26 @@ export function buildStock(s: ProcStock): THREE.Group {
         const hole = new THREE.Path(); hole.absellipse(hx, hy, hw, hh, 0, Math.PI * 2, false, 0); sh.holes.push(hole);
       }
     } else {
-      sh.moveTo(ax - s.len * t0, topY(t0)); for (const t of [0.3, 0.7, 1].filter((t) => t > t0)) sh.lineTo(ax - s.len * t, topY(t));
-      for (const t of [1, 0.6, 0.25, 0].filter((t) => t >= t0)) sh.lineTo(ax - s.len * t, botY(t)); if (t0) sh.lineTo(ax - s.len * t0, botY(t0)); sh.closePath();
+      const X = (t: number) => ax - s.len * t, yT = ay + rt + 0.004, yB = ay - rt - 0.005, toe = by - s.h * 0.62;
+      sh.moveTo(X(t0), yT - 0.002); sh.lineTo(X(0.42), yT); sh.lineTo(X(0.55), yT + 0.004); sh.lineTo(X(0.88), yT + 0.004); sh.lineTo(X(1), yT - 0.002);
+      sh.lineTo(X(1), toe); sh.lineTo(X(0.86), toe + 0.002); sh.lineTo(X(0.4), yB - 0.006); sh.lineTo(X(t0), yB); sh.closePath();
     }
     if (k === "polymer") {
-      g.add(rod(new THREE.Vector3(ax, ay + s.h * 0.02, 0), new THREE.Vector3(ax - s.len * (t0 + 0.08), ay - s.drop * (t0 + 0.08) + s.h * 0.02, 0), Math.max(0.0075, s.h * 0.17), 12));
-      // Nervios laterales del brace
-      for (const t of [0.85, 0.91]) for (const z of [-1, 1]) { const rib = box(0.004, s.h * 0.45, 0.002, ax - s.len * t, ay - s.drop * t, "procmetal"); rib.position.z = z * s.w * 0.36; g.add(rib); }
+      const X = (t: number) => ax - s.len * t, yB = ay - rt - 0.005, toe = by - s.h * 0.62;
+      g.add(rod(new THREE.Vector3(ax, ay, 0), new THREE.Vector3(X(0.8), ay, 0), rt, 18));
+      for (const t of [0.1, 0.17, 0.24]) g.add(box(0.005, 0.003, 0.007, X(t), ay - rt - 0.0008, "procpad")); // muescas de los puntos de ajuste
+      { const a = X(0.5), b = X(0.86), yb = (x: number) => yB - 0.006 + ((toe + 0.008 - yB) * (X(0.4) - x)) / (X(0.4) - X(0.86)), gr = 0.0075; if (yB - 0.004 - (yb(b) + gr) > 0.007) { const sl = new THREE.Path(); sl.moveTo(a, yB - 0.004); sl.lineTo(b, yB - 0.004); sl.lineTo(b, yb(b) + gr); sl.lineTo(a, Math.min(yB - 0.006, yb(a) + gr)); sl.closePath(); sh.holes.push(sl); } }
+      const pal = box(0.03, 0.0045, s.w * 0.34, X(0.47), yB - 0.0045, "procmetal"); g.add(pal); // palanca de ajuste
+      for (const t of [0.6, 0.66, 0.72, 0.78]) for (const z of [-1, 1]) { const rib = box(0.0035, rt * 1.3, 0.0016, X(t), ay + 0.001, "procpad"); rib.position.z = z * s.w * 0.425; g.add(rib); }
     }
-    if (k === "polymer") { const hx = ax - s.len * 0.62, hy = ay - s.drop * 0.62 - s.h * 0.03, sw = s.len * 0.18, shh = s.h * 0.13; /* (dentro del cuerpo: antes se salía por delante y lo partía) */ const sl = new THREE.Path(); sl.moveTo(hx - sw, hy - shh); sl.lineTo(hx + sw, hy - shh); sl.lineTo(hx + sw, hy + shh); sl.lineTo(hx - sw, hy + shh); sl.closePath(); sh.holes.push(sl); }
-    const depth = s.w * (k === "polymer" ? 0.72 : 0.85);
+    const depth = Math.max(s.w * 0.85, k === "polymer" ? rt * 2 + 0.005 : 0);
     // (canto redondo de verdad, un tercio del grueso: antes era una tabla con el borde achaflanado)
     const mn = k === "wood" ? "Wood" : k === "polymer" ? "proctape" : "proc", body = k === "polymer" ? fillet(curveP(sh), 0.008, 3) : curveP(sh, 9), z = depth / 2;
-    const gaps = sh.holes.map((q) => (k === "polymer" ? fillet(curveP(q as THREE.Path), 0.006, 3) : curveP(q as THREE.Path, 12)));
-    g.add(prism(body, -z, z, mn, safeBevel(body, gaps, Math.min(depth * (k === "polymer" ? 0.2 : 0.32), 0.0095)), gaps));
+    const gaps = sh.holes.map((q) => (k === "polymer" ? fillet(curveP(q as THREE.Path), 0.0035, 3) : curveP(q as THREE.Path, 12)));
+    g.add(prism(body, -z, z, mn, safeBevel(body, gaps, Math.min(depth * (k === "polymer" ? 0.24 : 0.32), 0.0095)), gaps));
     // Pasadores de la cantonera y anilla de la correa
-    screws2(g, ax - s.len * 0.93, ay - s.drop * 0.93, z, 0.0028);
-    { const lx = ax - s.len * 0.8, ly = botY(0.8) - 0.002; g.add(new THREE.Mesh(sweep(arcPath(lx, ly - 0.004, 0.0055, 0, Math.PI * 2, 10), 0.0018, 0.0022, { closed: true }), new THREE.MeshStandardMaterial({ name: "procmetal" }))); }
+    screws2(g, ax - s.len * 0.93, ay - (k === "polymer" ? 0.004 : s.drop * 0.93), z, 0.0028);
+    { const lx = ax - s.len * (k === "polymer" ? 0.92 : 0.8), ly = k === "polymer" ? by - s.h * 0.62 + 0.001 : botY(0.8) - 0.002; g.add(new THREE.Mesh(sweep(arcPath(lx, ly - 0.004, 0.0055, 0, Math.PI * 2, 10), 0.0018, 0.0022, { closed: true }), new THREE.MeshStandardMaterial({ name: "procmetal" }))); }
     // Unión a la junta (adaptador de metal)
     g.add(box(0.016, s.h * 0.55, s.w * 0.7, ax - 0.006, ay - s.h * 0.02, "procmetal"));
   } else {
@@ -245,7 +251,7 @@ export function buildCover(x0: number, x1: number, y: number, h: number, w: numb
   sh.moveTo(0, -h / 2); sh.lineTo(L * 0.96, -h / 2); sh.lineTo(L, -h * 0.3); sh.lineTo(L, h * 0.38); sh.lineTo(L * 0.97, h / 2); sh.lineTo(0, h / 2); sh.closePath();
   g.add(prism(fillet(curveP(sh).map(([a, b]) => [a + x0, b + y] as P2), 0.006, 3), -w / 2, w / 2, "proc", Math.min(w * 0.26, 0.007)));
   for (let x = x0 + L * 0.12; x < x1 - L * 0.12; x += Math.max(0.022, L * 0.16)) for (const z of [-1, 1]) {
-    const sl = box(Math.min(0.016, L * 0.1), h * 0.22, 0.002, x, y - h * 0.05, "procpad"); sl.position.z = z * (w / 2 + 0.0008); g.add(sl);
+    const sl = box(Math.min(0.016, L * 0.1), h * 0.22, 0.004, x, y - h * 0.05, "procpad"); sl.position.z = z * (w / 2 - 0.0012); g.add(sl);
   }
   for (let x = x0 + L * 0.2; x < x0 + L * 0.55; x += 0.008) g.add(box(0.004, 0.003, w * 0.5, x, y + h / 2 + 0.002, "procmetal"));
   return g;

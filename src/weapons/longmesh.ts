@@ -139,7 +139,8 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       case "bipod": {
         // Bípode plegado: cabeza con su eje, patas telescópicas con casquillo y pies de goma
         const g = G("front"), [x0, x1, y0] = boxOf(p.poly), y = y0 + 0.001;
-        g.add(prism(cutRect(x1 - 0.022, y - 0.003, x1 + 0.002, y + 0.012, 0.004), -0.013, 0.013, "procmetal")); g.add(rod(0.004, 0.036, [x1 - 0.01, y + 0.003, -0.018], "procmetal", 10, "z"));
+        g.add(prism(cutRect(x1 - 0.022, y - 0.003, x1 + 0.002, y + 0.012, 0.004), -0.013, 0.013, "procmetal"));
+        g.add(prism(cutRect(x1 - 0.019, y + 0.008, x1 - 0.001, y + 0.022, 0.003), -0.0085, 0.0085, "procmetal", 0.0008)); // (cuello: la cabeza cuelga del cañón, no del aire) g.add(rod(0.004, 0.036, [x1 - 0.01, y + 0.003, -0.018], "procmetal", 10, "z"));
         const L = x1 - x0;
         for (const z of [-1, 1]) {
           g.add(turned([[0, 0], [0, 0.0034], [L * 0.45, 0.0034], [L * 0.45, 0.0052], [L * 0.5, 0.0056], [L * 0.55, 0.0052], [L * 0.55, 0.0044], [L - 0.004, 0.0044], [L - 0.004, 0]], [x0 + 0.004, y, z * 0.0125], "procmetal", 9));
@@ -157,7 +158,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     g.add(loft(p, M.body, round, round * 0.6, 4, 2, { fr: d.recv.style === "angular" ? 0.006 : Math.min(0.016, H * 0.24), soft: 0.004 }));
     const topAt = (x: number) => (cutPoly(p.poly, x) ?? [f.bot, f.top])[1], rT = Math.min(round * hw, H * 0.4);
     // Chapas laterales: el costado se parte en piezas con su junta (la línea entre ellas es un hueco real, no una raya)
-    const lowTop = bull ? f.bot + 0.006 : f.bot + H * 0.36, hwL = bull ? hw : hw * 1.035;
+    const lowTop = bull ? f.bot + H * 0.3 : f.bot + H * 0.36, hwL = hw * 1.035;
     const ex = bull ? Math.min(d.feed.x + 0.02, f.x1 - 0.1) : f.x1 * 0.55, t = 0.0016;
     if (!bull && !twin) {
       // Cajón inferior: bloque macizo con el brocal marcado y la nariz inclinada
@@ -168,7 +169,18 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       g.add(loft({ role: "body", depth: w * 0.86, poly: rectP(f.x1 - 0.002, f.bot + H * 0.25, f.x1 + 0.02, f.top - H * 0.13) } as LPoly, "procmetal", 1, 1, 4, 1, { oval: 3, fr: 0.002, soft: [0, 0.003] }));
       g.add(prism(cutRect(-0.001, f.bot + H * 0.14, 0.012, f.top - Math.max(0.004, d.recv.rearSlope * H * 0.5), 0.004), -w * 0.46, w * 0.46, "procmetal", 0.002)); // tapa trasera
     }
-    const yB = twin ? f.bot + 0.012 : bull ? f.bot + 0.012 : lowTop + 0.0024;
+    if (bull) {
+      // Chasis de polímero (22/12): culata, brocal y asiento de la mano en una pieza, con el canto de arriba que baja por
+      // delante de la ventana; encima, el cajón de metal. Antes todo el bullpup era un único bulto liso.
+      const mx = longFeedX(d), a = 0.004, b = f.x1 * 0.985, yr = Math.min(f.bot + H * 0.5, topAt(0.03) - 0.02), low = (x: number) => (cutPoly(p.poly, x) ?? [f.bot, 0])[0];
+      const bel: Pt[] = Array.from({ length: 25 }, (_, i) => { const x = a + ((b - a) * i) / 24; return [x, low(x) - 0.0009]; }), xe = Math.max(0.05, mx - 0.05);
+      g.add(prism(fillet([...bel, [b, lowTop + 0.004], [mx + 0.06, lowTop], [xe + 0.016, lowTop], [xe, yr], [a + 0.004, yr], [a, yr - 0.006]], 0.005, 3), -hwL, hwL, old ? "procwood" : "proctape", 0.0044));
+      // Respiraderos y tornillos de la parte delantera, donde apoya la otra mano
+      const v0 = d.grip.x + 0.072, v1 = f.x1 - 0.012, n = Math.floor((v1 - v0) / 0.015); for (let i = 0; i < n; i++) { const x = v0 + ((v1 - v0) * (i + 0.5)) / n, y0 = low(x) + 0.009, y1 = lowTop - 0.006; if (y1 - y0 > 0.006) sides(g, hwL - 0.0004, 0.0008, (z0, z1) => prism([[x - 0.0042, y0], [x + 0.0008, y0], [x + 0.0042, y1], [x - 0.0008, y1]], z0, z1, "procpad", 0.0003)); }
+      for (const [x, y] of [[mx + 0.038, lowTop - 0.007], [xe - 0.012, yr - 0.009], [0.024, yr - 0.009]]) screws2(g, x, y, hwL - 0.0004, 0.0036);
+      if (!old) sides(g, hwL - 0.0004, 0.0012, (z0, z1) => prism(cutRect(mx - 0.026, low(mx) + 0.012, mx + 0.026, low(mx) + 0.017, 0.0015), z0, z1, "procmetal", 0.0005)); // pletina de refuerzo del brocal
+    }
+    const yB = twin ? f.bot + 0.012 : bull ? lowTop + 0.0026 : lowTop + 0.0024;
     const xa = bull ? 0.036 : twin ? 0.014 : 0.026, xb = f.x1 - (twin ? 0.012 : 0.01);
     // (altura útil: por debajo del redondeo del lomo y del escalón, si lo hay)
     const yT = (x0: number, x1: number) => Math.min(topAt(x0), topAt((x0 + x1) / 2), topAt(x1)) - Math.max(0.004, rT * 0.55);
@@ -219,24 +231,24 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       g.add(block(0.012, 0.003, 0.007, 0.01, f.top - 0.003, 0, "procmetal"));
     }
     // Controles: selector con su dial, retén del cargador, pasadores
-    const zl = bull ? hw : hwL;
+    const zl = hwL;
     if (d.grip.kind === "pistol") {
-      const sx = d.grip.x - 0.012, sy = f.bot + 0.0125;
-      sides(g, zl - 0.0004, 0.0022, (z0, z1, s) => { const G2 = new THREE.Group(); G2.add(turned([[0, 0.0055], [s * 0.0016, 0.0055], [s * 0.0022, 0.0045], [s * 0.0022, 0]], [sx, sy, s > 0 ? z0 : z1], "procmetal", 12, "z")); G2.add(prism([[sx - 0.003, sy - 0.002], [sx + 0.012, sy + 0.001], [sx + 0.013, sy + 0.004], [sx - 0.002, sy + 0.0035]], s > 0 ? z1 - 0.0004 : z0 + 0.0004, s > 0 ? z1 + 0.0018 : z0 - 0.0018, "procmetal", 0.0006)); return G2; });
+      const sx = twin ? Math.max(0.026, d.grip.x - 0.012) : d.grip.x - 0.012, sy = f.bot + (twin ? H * 0.24 : 0.0125); // (en las de bisagra, sobre la pletina: más abajo el cajón ya se redondea)
+      sides(g, twin ? hw + 0.001 : zl - 0.0004, 0.0022, (z0, z1, s) => { const G2 = new THREE.Group(); G2.add(turned([[0, 0.0055], [s * 0.0016, 0.0055], [s * 0.0022, 0.0045], [s * 0.0022, 0]], [sx, sy, s > 0 ? z0 : z1], "procmetal", 12, "z")); G2.add(prism([[sx - 0.003, sy - 0.002], [sx + 0.012, sy + 0.001], [sx + 0.013, sy + 0.004], [sx - 0.002, sy + 0.0035]], s > 0 ? z1 - 0.0004 : z0 + 0.0004, s > 0 ? z1 + 0.0018 : z0 - 0.0018, "procmetal", 0.0006)); return G2; });
       for (const x of [d.grip.x + 0.018, d.grip.x + 0.046]) screws2(g, x, f.bot + 0.008, zl - 0.0004, 0.0024);
       if (!bull) screws2(g, f.x1 * 0.93, f.bot + H * 0.24, zl - 0.0004, 0.0036);
     }
     if (["box", "curved"].includes(d.feed.kind)) {
       // Brocal reforzado, con el labio abocardado, y retén
-      const mx = longFeedX(d), half = d.family === "shotgun" ? 0.039 : 0.029;
-      g.add(prism(fillet([[mx - half, f.bot + 0.006], [mx - half - 0.002, f.bot - 0.011], [mx + half + 0.002, f.bot - 0.011], [mx + half, f.bot + 0.006]], 0.004, 2), -Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), old ? "procmetal" : "proctape", 0.0024));
-      screw(g, mx - half + 0.012, f.bot + 0.012, zl, 1, 0.0045, "procmetal", 0.003);
-      sides(g, zl - 0.0004, 0.0016, (z0, z1) => prism(cutRect(mx - half + 0.022, f.bot + 0.007, mx + half - 0.004, f.bot + 0.013, 0.002), z0, z1, old ? "procmetal" : "proctape", 0.0006));
+      const mx = longFeedX(d), half = d.family === "shotgun" ? 0.039 : 0.029, yb = f.bot - (bull ? 0.013 : 0); // (en el bullpup el cajón baja en el brocal)
+      g.add(prism(fillet([[mx - half, yb + 0.006], [mx - half - 0.002, yb - 0.011], [mx + half + 0.002, yb - 0.011], [mx + half, yb + 0.006]], 0.004, 2), -Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), Math.max(hwL * 0.96, d.feed.w / 2 + 0.004), old ? "procmetal" : "proctape", 0.0024));
+      screw(g, mx - half + 0.012, f.bot + (bull ? 0.002 : 0.012), zl, 1, 0.0045, "procmetal", 0.003);
+      if (!bull) sides(g, zl - 0.0004, 0.0016, (z0, z1) => prism(cutRect(mx - half + 0.022, f.bot + 0.007, mx + half - 0.004, f.bot + 0.013, 0.002), z0, z1, old ? "procmetal" : "proctape", 0.0006));
     }
     if (bull) {
       // Bullpup: carrillera lateral con rejilla, cantonera estriada y anilla
       const c = cutPoly(p.poly, 0.006); if (c) buttPad(g, -0.003, c[0] - 0.002, c[1] - 0.001, w * 1.03, 0.014);
-      const x1 = d.grip.x - 0.15; if (x1 > 0.07) sides(g, hw - 0.0004, 0.002, (z0, z1) => { const b = band((x) => { const q = cutPoly(p.poly, x); return q && [q[0], Math.min(q[1], f.bot + 0.01)]; }, 0.03, x1, 6, 0.008, 0); return b.length ? prism(b, z0, z1, "proctape", 0.001) : null; });
+      const x1 = longFeedX(d) - 0.062; if (x1 > 0.07) sides(g, zl - 0.0004, 0.0016, (z0, z1) => { const b = band((x) => { const q = cutPoly(p.poly, x); return q && [q[0], Math.min(q[1], f.bot + 0.01)]; }, 0.03, x1, 6, 0.008, 0); return b.length ? prism(b, z0, z1, old ? "proccheck" : "procgrip", 0.001) : null; });
       loop(g, 0.03, (c?.[0] ?? f.bot) - 0.004);
     } else if (!twin) { g.add(block(0.01, 0.01, 0.005, 0.006, f.bot + H * 0.3, -(hw + 0.001), "procmetal")); loop(g, -0.004, f.bot + H * 0.3, 0.0075); }
     if (era === "rustic") {
@@ -256,7 +268,12 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     }
     // Palanca de carga con su guía y pomo moleteado
     const ch = G("charging");
-    if (bull) { ch.add(block(0.018, 0.008, 0.008, f.x1 - 0.05, f.top + 0.003, -w * 0.3, "procmetal", 0.0014)); ch.add(turned([[0, 0], [0, 0.004], [-0.002, 0.005], [-0.011, 0.005], [-0.013, 0.0035], [-0.013, 0]], [f.x1 - 0.05, f.top + 0.004, -w * 0.3 - 0.003], "procmetal", 10, "z")); }
+    if (bull) {
+      // (sobre el lomo real, que cae hacia delante: a la altura del techo quedaba en el aire) corredera de la palanca y su pomo
+      const cx = f.x1 - 0.05, cy = topAt(cx) - 0.003;
+      ch.add(prism(cutRect(cx - 0.06, cy - 0.004, cx + 0.022, cy + 0.0042, 0.002), -w * 0.3 - 0.004, -w * 0.3 + 0.004, "procmetal", 0.0008)); ch.add(block(0.016, 0.009, 0.009, cx, cy + 0.004, -w * 0.3 - 0.001, "procmetal", 0.0014));
+      ch.add(turned([[0, 0], [0, 0.004], [-0.002, 0.005], [-0.011, 0.005], [-0.013, 0.0035], [-0.013, 0]], [cx, cy + 0.005, -w * 0.3 - 0.003], "procmetal", 10, "z"));
+    }
     else if (!twin && d.fore.kind !== "pump") {
       const cx = f.x1 * 0.78, cy = 0.004;
       ch.add(block(0.014, 0.008, 0.009, cx, cy, hw + 0.004, "procmetal", 0.0014));
@@ -478,6 +495,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
     if (K === "pan") {
       const cx = (x0 + x1) / 2, R = (x1 - x0) / 2, h = y1 - y0;
       g.add(turned([[0, 0], [0, R * 0.9], [0.002, R * 0.96], [h * 0.4, R], [h * 0.5, R * 0.985], [h * 0.6, R], [h - 0.004, R * 0.97], [h - 0.001, R * 0.84], [h - 0.001, R * 0.36], [h + 0.003, R * 0.33], [h + 0.003, R * 0.12], [h + 0.006, R * 0.1], [h + 0.006, 0]], [cx, y0, 0], "magazine", 28, "y"));
+      g.add(turned([[-0.016, 0], [-0.016, R * 0.4], [-0.006, R * 0.4], [-0.005, R * 0.34], [0.001, R * 0.34], [0.001, 0]], [cx, y0, 0], "procmetal", 24, "y")); // (22/12: el plato gira sobre su pivote; antes quedaba a 4 mm del cajón, en el aire)
       for (let i = 0; i < 12; i++) { const m = prism([[R * 0.4, 0], [R * 0.82, 0], [R * 0.8, 0.002], [R * 0.42, 0.002]], -0.002, 0.002, "magazine", 0.0006), t = new THREE.Group(); t.add(m); t.position.set(cx, y1 - 0.0013, 0); t.rotation.y = (i / 12) * Math.PI * 2; g.add(t); }
       return;
     }

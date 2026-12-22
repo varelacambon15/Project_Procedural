@@ -185,11 +185,14 @@ const MIN_BARREL_D: Record<LFamily, number> = { lmg: 0.025, shotgun: 0.022, bull
  * X efectiva del brocal de las alimentaciones que cuelgan (caja, curva, cinta, tambor, cilindro).
  * Siempre queda por delante del guardamonte: si el cargador nacía sobre la empuñadura atravesaba el
  * guardamonte/empuñadura (notas-bugs, punto 5). La holgura de 3 mm evita también el «pegado».
+ * En el bullpup va detrás de la empuñadura, en la culata (22/12): hasta ahora esta regla lo mandaba delante del gatillo y
+ * el arma no era un bullpup. Se le dejan 42 mm libres detrás del pie de la empuñadura para la muñeca.
  */
 export function longFeedX(d: LongDesign): number {
   const k = d.feed.kind;
   if (k !== "box" && k !== "curved" && k !== "belt" && k !== "drum" && k !== "cylinder") return d.feed.x;
   const halfW = k === "belt" ? 0.06 : k === "drum" || k === "cylinder" ? d.feed.w / 2 : k === "curved" ? 0.025 : d.family === "shotgun" ? 0.035 : 0.025;
+  if (d.family === "bullpup") return Math.max(0.1, Math.min(d.feed.x, d.grip.x - Math.sin(d.grip.angle) * d.grip.len - 0.017 - 0.042 - halfW - (k === "curved" ? 0.16 : 0.04) * d.feed.len * 0.6));
   const guardFront = d.grip.kind === "pistol" ? d.grip.x + 0.062 : 0.06;
   return Math.max(d.feed.x, guardFront + halfW + 0.003);
 }
@@ -201,8 +204,8 @@ export function longPolys(d: LongDesign): LPoly[] {
   const s = R.rearSlope * (top - bot);
   let body: Pt[];
   if (d.family === "bullpup") {
-    const butt = bot - 0.045 - (R.style === "angular" ? 0.01 : 0);
-    body = [[0, butt], [0.012, butt - 0.004], [d.grip.x - 0.13, bot - 0.012], [d.grip.x - 0.04, bot], [x1, bot], [x1, top - (R.style === "angular" ? 0.012 : 0.004)], [x1 - 0.02, top], [0.06, top], [0, top - s]];
+    const mx = longFeedX(d), butt = bot - 0.045 - (R.style === "angular" ? 0.01 : 0);
+    body = [[0, butt], [0.012, butt - 0.004], [mx - 0.05, bot - 0.017], [mx + 0.034, bot - 0.012], [mx + 0.05, bot], [x1, bot], [x1, top - (R.style === "angular" ? 0.012 : 0.004)], [x1 - 0.02, top], [0.06, top], [0, top - s]];
   } else if (R.style === "stepped") {
     body = [[0, bot], [x1, bot], [x1, top - 0.012], [x1 * 0.55, top - 0.012], [x1 * 0.5, top], [0.02, top], [0, top - s]];
   } else if (R.style === "angular") {
@@ -226,6 +229,9 @@ export function longPolys(d: LongDesign): LPoly[] {
 
   // Culata
   const S = d.stock;
+  // (22/12) Con la empuñadura pegada a la trasera del cajón, el tirante de abajo de las culatas de marco la atravesaba:
+  // entonces nace del brazo de arriba, por detrás de la mano
+  const libre = d.grip.kind !== "pistol" ? 1 : d.grip.x - Math.sin(d.grip.angle) * d.grip.len - 0.045;
   if (S.kind !== "integral" && S.kind !== "none") {
     const sx0 = -S.len, by = bot - S.drop, sh = S.h;
     if (S.kind === "wood" || S.kind === "solid") {
@@ -243,16 +249,16 @@ export function longPolys(d: LongDesign): LPoly[] {
     } else if (S.kind === "frame") {
       // Marco rígido de culata: dos brazos gruesos con cantonera (antes un contorno que se cruzaba y se leía como una
       // pletina doblada, auditoría 22a). Cada brazo es una pieza cerrada con volumen.
-      const t = Math.max(0.03, sh * 0.32), yT = top - 0.006, yB = by - sh * 0.6;
+      const t = Math.max(0.03, sh * 0.32), yT = top - 0.006, yB = by - sh * 0.6, xl = Math.max(sx0 * 0.62, libre - 0.075);
       out.push({ role: "stock", depth: w * 0.72, poly: [[0, yT], [sx0, yT - S.drop], [sx0, yT - S.drop - t], [0, yT - t]] });
-      out.push({ role: "stock", depth: w * 0.62, poly: [[0, bot + 0.006], [sx0, yB], [sx0, yB + t], [0, bot + 0.006 + t]] });
+      out.push({ role: "stock", depth: w * 0.62, poly: libre < 0 ? [[xl, yT - (S.drop * xl) / sx0 - t * 1.15], [sx0, yB], [sx0, yB + t], [xl, yT - (S.drop * xl) / sx0 - t * 0.4]] : [[0, bot + 0.006], [sx0, yB], [sx0, yB + t], [0, bot + 0.006 + t]] });
       out.push({ role: "stock", depth: w * 0.8, poly: [[sx0 - 0.012, yT - S.drop], [sx0 + 0.014, yT - S.drop], [sx0 + 0.014, yB + t], [sx0 - 0.012, yB + t]] });
     } else if (S.kind === "folding") {
       // Plegable con cuerpo: barra superior gruesa, cantonera alta y travesaño inferior (triángulo cerrado). Antes era
       // una pletina de 22 mm con un travesaño fino: se leía como una placa doblada (auditoría 22a)
-      const t = 0.034, yT = top - 0.006, yB = by - sh * 0.78;
+      const t = 0.034, yT = top - 0.006, yB = by - sh * 0.78, xl = Math.max(sx0 * 0.62, libre - 0.075);
       out.push({ role: "stock", depth: w * 0.66, poly: [[0, yT], [sx0, yT - S.drop], [sx0, yB], [sx0 + 0.03, yB], [sx0 + 0.03, yT - S.drop - t], [0, yT - t]] });
-      out.push({ role: "stock", depth: w * 0.5, poly: [[sx0 + 0.028, yB + 0.002], [0, bot + 0.002], [0, bot + 0.002 + t * 0.85], [sx0 + 0.028, yB + 0.002 + t * 0.85]] });
+      out.push({ role: "stock", depth: w * 0.5, poly: libre < 0 ? [[sx0 + 0.028, yB + 0.002], [xl, yT - (S.drop * xl) / sx0 - t * 1.05], [xl, yT - (S.drop * xl) / sx0 - t * 0.35], [sx0 + 0.028, yB + 0.002 + t * 0.85]] : [[sx0 + 0.028, yB + 0.002], [0, bot + 0.002], [0, bot + 0.002 + t * 0.85], [sx0 + 0.028, yB + 0.002 + t * 0.85]] });
     } else if (S.kind === "tube") {
       // Tubo con cuerpo (culata telescópica): tubo grueso, carrillera y cantonera ancha (antes una varilla de 26 mm)
       out.push({ role: "stock", depth: 0.038, poly: rect(sx0 + 0.026, BORE - 0.024, 0, BORE + 0.024) });
