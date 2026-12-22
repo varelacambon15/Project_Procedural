@@ -127,7 +127,7 @@ export class Thumbnails {
     return this.flats.get(it.uid)!;
   }
   /** Dibuja un arma una vez (sin guardar nada) para compilar sus materiales antes de la primera miniatura. */
-  warm(obj: THREE.Object3D) { const prev = obj.parent; this.scene.add(obj); this.renderer.render(this.scene, this.camera); this.scene.remove(obj); prev?.add(obj); }
+  warm(obj: THREE.Object3D) { const prev = obj.parent; this.scene.add(obj); try { this.renderer.render(this.scene, this.camera); } finally { this.scene.remove(obj); prev?.add(obj); } }
   /** Foto 3D (la ficha del arma elegida en la tienda). */
   photo(it: Item): Promise<string> {
     if (!this.cache.has(it.uid)) {
@@ -143,10 +143,8 @@ export class Thumbnails {
         this.camera.position.set(c.x, c.y, c.z + 5); this.camera.lookAt(c); this.camera.updateProjectionMatrix();
         // Fondo justo detrás del arma, del tamaño del encuadre (con un pelín de sangrado)
         this.backdrop.position.set(c.x, c.y, c.z - 2); this.backdrop.scale.set(2 * half * aspect * 1.02, 2 * half * 1.02, 1);
-        this.renderer.render(this.scene, this.camera);
-        const url = this.renderer.domElement.toDataURL("image/png");
-        this.scene.remove(g);
-        return url;
+        try { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL("image/png"); }
+        finally { this.scene.remove(g); } // (E36: aunque falle, el arma no se queda en la escena de las fotos)
       });
       this.queue = p.catch(() => undefined);
       this.cache.set(it.uid, p);

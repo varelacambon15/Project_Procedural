@@ -27,6 +27,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 /* Barras de vida de los muñecos */
 .hpbar { width: 150px; display: grid; gap: 3px; text-shadow: 0 1px 2px #000; }
 .hpname { font-size: 11px; white-space: nowrap; text-align: center; }
+.hpbar.far .hpname { display: none; } /* E36: de lejos, solo la franja (ver hpbar.ts) */
 .hpname b { color: var(--amber); font-weight: 500; margin-right: 4px; }
 .hptrack { height: 7px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(0, 0, 0, 0.6); display: grid; grid-auto-flow: row; position: relative; }
 .hptrack i { position: absolute; left: 0; top: 0; bottom: 0; transition: width 80ms linear; }
@@ -215,6 +216,10 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .ptrack i { display: block; height: 100%; width: 100%; transition: width .35s ease; }
 #phealth .ptrack.hp i { background: linear-gradient(180deg, color-mix(in srgb, var(--hud-hp) 62%, white), var(--hud-hp) 52%, color-mix(in srgb, var(--hud-hp) 82%, black)); }
 #phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, #59b8ff); }
+/* E36: columna de cifras: escudo (azul, pequeño) encima de la vida, cada una a la altura de su barra */
+#phealth .pnums { display: grid; justify-items: end; align-content: end; gap: 1px; }
+#phealth #pshnum { font-family: var(--display); font-weight: 400; font-size: 11px; line-height: 1; color: #9fdcff; text-shadow: 0 1px 0 rgba(0,0,0,.95), 0 0 5px rgba(3,9,11,.9); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+#phealth #pshnum[hidden] { display: none; }
 #phealth #phpnum { font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1; color: color-mix(in srgb, var(--hud-hp) 42%, #fff); text-shadow: 0 1px 0 rgba(0,0,0,.95), 0 0 5px rgba(3,9,11,.9); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--hud-hp-num); } /* cifra clareada + halo oscuro fino: sobre suelo claro el cian puro se perdía; sin fondo opaco */
 /* Vida sin celdas, dos variantes alternables por clase en el propio #phealth (la del HTML, hp-v2, es
    la de serie). Ambas conservan la pista 320×16 y el color por estado (--hud-hp). La traza de daño

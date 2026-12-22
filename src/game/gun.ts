@@ -13,7 +13,7 @@ import { isLight, lightKind } from "../weapons/lights";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
-import { EffectRunner, SUNCORE, effectDef, type FxAction } from "../weapons/effects";
+import { EffectRunner, SUNCORE, effectDef, type FxAction, SELF_BLAST_RANGE } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
@@ -3647,8 +3647,9 @@ export class Gun {
         }
         case "selfBlast": {
           this.explode(a.at, a.dmg, "explosive");
-          // Autodaño leve si la explosión es cerca del jugador (contrapartida de la carga inestable)
-          if (a.at.distanceTo(this.camera.getWorldPosition(new THREE.Vector3())) < 4) this.hooks.hurt?.(a.self);
+          // E36: las explosiones propias no hacen daño al jugador. Única excepción: la contrapartida de «Carga inestable»,
+          // y solo a quemarropa (antes, a menos de 4 m: disparar de cerca costaba 6 de vida por bala)
+          if (a.at.distanceTo(this.camera.getWorldPosition(new THREE.Vector3())) < SELF_BLAST_RANGE) this.hooks.hurt?.(a.self);
           break;
         }
       }

@@ -79,7 +79,7 @@ import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
-import { spawnDummies, DamageNumbers, Dummy, KINDS, enemyWeapon, ENEMY_WEAPON_RARITY } from "./dummies";
+import { spawnDummies, DamageNumbers, Dummy, KINDS, enemyWeapon, ENEMY_WEAPON_RARITY, kindName } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
 import { VM_FOV } from "./anim";
@@ -2528,7 +2528,7 @@ async function boot() {
           const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e);
           return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}${e === sel ? " sel" : ""}" data-cpstage="${e}" ${open ? "" : "disabled"} data-nav>
             <b>${e} · ${t(`cp.st.e${e}`)}</b>
-            <span>${t(`cp.sc.${s.theme}`)} · ${t("cp.stageBoss", { b: t(`dummy.${s.boss}`) })}</span>
+            <span>${t(`cp.sc.${s.theme}`)} · ${t("cp.stageBoss", { b: kindName(s.boss) })}</span>
             <span class="cpchcount">${t("cp.chDone", { n: stageChallenges(camp, e) })}</span>
             ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
           </button>`;
@@ -2538,7 +2538,7 @@ async function boot() {
           const open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id);
           const kind = n === LEVELS_PER_STAGE ? "normal" : levelKindAt(sel, n);
           return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${id}" ${open ? "" : "disabled"} ${id === focusId ? 'data-go="1"' : ""} data-nav>
-            <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: t(`dummy.${st.boss}`) }) : t("cp.lvN", { n })}</b>
+            <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: kindName(st.boss) }) : t("cp.lvN", { n })}</b>
             ${n === LEVELS_PER_STAGE ? "" : `<span class="cpkind">${t(`cp.kind.${kind}`)}</span>`}
             ${kind !== "normal" ? `<span class="cpkindw">${t(`cp.kindw.${kind}`)}</span>` : ""}
             <span class="cpchcount">${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}</span>
@@ -2597,6 +2597,8 @@ async function boot() {
     // Escudo del jugador (16-12): barra azul segmentada encima de la vida; se ve solo si las piezas puestas dan escudo
     const shel = $("pshield"), shMax = pshield.cap;
     shel.hidden = shMax <= 0;
+    // E36: cifra del escudo junto a la de vida (arriba, a la altura de su barra); solo si las piezas dan escudo
+    const shn = $("pshnum"); shn.hidden = shMax <= 0; if (shMax > 0) shn.textContent = `${Math.ceil(pshield.value)}`;
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
@@ -2607,7 +2609,7 @@ async function boot() {
     const el = $("cpobj"), cr = raid.campaign, show = state === "play" && raid.active && !!cr;
     el.hidden = !show; if (!show || !cr) return;
     const h = cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
-    if (typeof p.k === "string") p.k = t(`dummy.${p.k}`);
+    if (typeof p.k === "string") p.k = kindName(p.k); // (E36: los de combate se llaman `foe.*`; antes salía «dummy.cyberelite» en crudo)
     el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
     el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p) + (cr.kindHud() ? ` · ${t(cr.kindHud()!.key, cr.kindHud()!.p)}` : "");
     const ch = cr.challengeState(), chEl = el.querySelector<HTMLElement>(".cpch")!;

@@ -30,10 +30,11 @@ export function silhouetteOf(obj: THREE.Object3D, color: string, o: { tight?: bo
   Object.assign(cam, { left: -half * (W / H), right: half * (W / H), top: half, bottom: -half });
   cam.position.set(c.x, c.y, box.max.z + 5); cam.lookAt(c.x, c.y, c.z); cam.updateProjectionMatrix();
   const grab = () => { r.render(scene, cam); const x = canvas2d(); x.drawImage(r.domElement, 0, 0); return x.getImageData(0, 0, W, H).data; };
-  let lit = grab();
-  scene.overrideMaterial = normals; const nor = grab(); scene.overrideMaterial = null;
-  for (const { m, s } of litSide) m.side = s;
-  scene.remove(obj); prev?.add(obj);
+  let lit: Uint8ClampedArray, nor: Uint8ClampedArray;
+  // (E36: pase lo que pase se quita; si el dibujo fallaba a medias, la pieza se quedaba y salía encima en todos los iconos siguientes)
+  try { lit = grab(); scene.overrideMaterial = normals; nor = grab(); }
+  catch (e) { r.dispose(); kit = null; throw e; } // (el renderizador queda a medias: el siguiente icono empieza con uno limpio)
+  finally { scene.overrideMaterial = null; for (const { m, s } of litSide) m.side = s; scene.remove(obj); prev?.add(obj); }
 
   const lum = (i: number) => lit[i] * 0.3 + lit[i + 1] * 0.6 + lit[i + 2] * 0.1;
   const vals: number[] = []; for (let i = 0; i < nor.length; i += 16) if (nor[i + 3] > 128) vals.push(lum(i));
