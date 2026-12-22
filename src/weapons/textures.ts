@@ -40,6 +40,10 @@ const GLYPHS = [[7, 5, 5, 5, 7], [6, 2, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 3, 1, 
 function paint(kind: TexKind, n: number, wear: number): Uint8Array {
   const d = new Uint8Array(n * n * 4);
   const big = noise(n, 4, 11), mid = noise(n, 8, 23), fine = noise(n, Math.max(8, n / 4), 37), grime = noise(n, 6, 51);
+  // Desgaste con borde roto: el ruido de una sola escala cortado a un umbral salía como rombos y pentágonos repetidos. Se tuerce
+  // la rejilla, se suman tres escalas y el paso es suave.
+  const vetas = noise(n, 24, 67), pico = noise(n, 48, 71), paso = (a: number, b: number, q: number) => { const t = Math.max(0, Math.min(1, (q - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const roto = (x: number, y: number) => { const k = n / 128, ax = x + (vetas(x, y) - 0.5) * 9 * k, ay = y + (vetas(y + n * 0.37, x) - 0.5) * 9 * k; return mid(ax * 2, ay * 2) * 0.56 + vetas(ax, ay) * 0.26 + pico(x, y) * 0.18; };
   const r = rng(kind.length * 101 + n);
   const scratches = Array.from({ length: Math.round(n / 10) }, () => ({ x: r() * n, y: r() * n, len: 4 + r() * n * 0.3, a: (r() - 0.5) * 0.5 }));
   const woodish = kind === "wood" || kind === "varnished" || kind === "checker";
@@ -88,17 +92,18 @@ function paint(kind: TexKind, n: number, wear: number): Uint8Array {
       const m = big(x, y) * 0.6 + mid(x, y) * 0.4;
       v = 0.7 + 0.35 * m + (fine(x, y) > 0.78 ? -0.15 : 0); rough = 0.8 + 0.18 * mid(x, y);
     }
+    const chapa = roto(x, y);
     if (bare || woodish) {
       for (const s of scratches) { const dx = x - s.x, dy = y - s.y - dx * s.a; if (dx > 0 && dx < s.len && Math.abs(dy) < 0.7) scuff = Math.max(scuff, 0.75); }
-      if (mid(x * 2, y * 2) > (woodish ? 0.9 : 0.86)) scuff = Math.max(scuff, 0.5);
+      scuff = Math.max(scuff, 0.5 * paso(woodish ? 0.74 : 0.7, woodish ? 0.86 : 0.82, chapa));
     } else if (kind === "engrave") {
       scuff = 0;
     } else {
       scuff = fine(x, y) > 0.94 ? 0.35 : 0; // cerakote/anodizado/polímero: marcas mínimas
     }
-    const dirt = grime(x, y);
-    if (dirt > 1 - wear * 0.6) v *= 0.82;
-    if (wear > 0.4 && mid(x * 2, y * 2) > 0.86) v *= 1.12;
+    const dirt = grime(x, y) * 0.74 + (vetas(x, y) - 0.5) * 0.3 + pico(x, y) * 0.26;
+    v *= 1 - 0.18 * paso(0.95 - wear * 0.6, 1.13 - wear * 0.6, dirt);
+    if (wear > 0.4) v *= 1 + 0.1 * paso(0.7, 0.84, chapa);
     d.set([byte(v * 200), byte(scuff * 255), byte(rough * 255), 255], (y * n + x) * 4);
   }
   return d;
