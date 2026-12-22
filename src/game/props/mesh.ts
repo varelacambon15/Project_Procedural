@@ -1,38 +1,62 @@
-// Pintor del atrezo de escenario: convierte las piezas del catálogo en mallas con volumen (biseles, patas, tiradores,
-// tubos) reutilizando materiales y una geometría unitaria por forma (caja/cilindro). Sin luces nuevas: el acento es
+// Pintor del atrezo de escenario: convierte las piezas del catálogo en mallas (una por material, ver shapes.ts) con textura
+// de metal, madera, goma u hormigón, cantos gastados y suciedad cerca del suelo. Sin luces nuevas: el acento es
 // emisivo, como en el resto de la incursión. El resultado es decoración: no lleva colisión ni para balas.
 import * as THREE from "three";
-import { PROP_DEFS, PROP_KINDS, PROP_VARIANTS, type PropKind, type PropRole } from "./catalog";
+import { PROP_DEFS, PROP_KINDS, PROP_VARIANTS, type PropKind, type PropPart, type PropRole } from "./catalog";
 import type { PropInstance } from "./place";
+import { paintedTex } from "../paintedtex";
+import { surfaceMat, type SurfKind } from "../surfmaps";
+import { partsByRole, propShape } from "./shapes";
+import { settings } from "../settings";
 
+propShape.low = settings.quality === "low";
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
-const torusGeo = new THREE.TorusGeometry(1, 0.16, 6, 20);
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
+/** Acabado de cada papel: color, metal, rugosidad, textura (surfmaps.ts / PBR) y metros por repetición. */
+const FINISH: Partial<Record<PropRole, readonly [color: number, color2: number, metal: number, rough: number, kind: SurfKind, tile: number]>> = {
+  metal: [0x8d959d, 0x868c92, 0.35, 0.5, "steel", 1.1], dark: [0x32383f, 0x32383f, 0.3, 0.6, "steel", 1.1], pipe: [0x707a84, 0x6f6a62, 0.55, 0.45, "steel", 0.6],
+  steel: [0xa9afb5, 0xa9afb5, 0.7, 0.38, "steel", 0.5], warm: [0x9a7a54, 0x7d6b4e, 0, 0.88, "concrete", 0.6], paper: [0xd4cfc0, 0xc4beac, 0, 0.95, "concrete", 0.5],
+  rust: [0x7a4a30, 0x64422f, 0.25, 0.8, "painted", 0.8], wood: [0xa98254, 0x8d7355, 0, 0.82, "wood", 0.8], rubber: [0x1d1f22, 0x1d1f22, 0, 0.85, "rubber", 0.4],
+  concrete: [0x9a968e, 0x87837b, 0, 0.92, "concrete", 0.7], cloth: [0x8a7c5e, 0x77705a, 0, 0.96, "rubber", 0.3], red: [0xa8332a, 0x8c3028, 0.2, 0.5, "steel", 1.1],
+  yellow: [0xd2a02c, 0xb48a30, 0.2, 0.55, "steel", 1.1], blue: [0x4d6b83, 0x55707c, 0.25, 0.55, "steel", 1.1], olive: [0x5f6645, 0x575c42, 0.05, 0.8, "steel", 1.1], white: [0xd9dbd8, 0xc9cac4, 0.05, 0.6, "steel", 1.1],
+};
+const tileOf = (r: PropRole) => FINISH[r]?.[5] ?? (r === "screen" ? 0.5 : 1);
+/** Imagen de pantalla: ventanas, gráfico y texto ilegible (va en el emisivo; el color lo pone el tema). */
+let screenMap: THREE.Texture | null = null;
+const screenTex = () => (screenMap ??= paintedTex((g) => {
+  g.fillStyle = "#1c2226"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#5a666e"; g.fillRect(0, 0, 64, 5); g.fillRect(2, 9, 26, 22); g.fillStyle = "#11161a"; g.fillRect(3, 12, 24, 18);
+  g.fillStyle = "#ffffff"; for (let i = 0; i < 22; i++) g.fillRect(4 + i, 27 - Math.round(6 + 5 * Math.sin(i * 0.7) + (i * 7) % 4), 1, 2);
+  for (let i = 0; i < 9; i++) { g.fillStyle = i % 3 ? "#8b979e" : "#ffffff"; g.fillRect(32, 10 + i * 5, 10 + ((i * 11) % 19), 2); }
+  for (let i = 0; i < 6; i++) { g.fillStyle = "#aab4ba"; g.fillRect(3 + i * 4, 58 - ((i * 5) % 17) - 4, 3, ((i * 5) % 17) + 4); }
+}, 64, 64, { repeat: [1, 1] }));
+
 function mat(role: PropRole, variant: number, accent: number): THREE.MeshStandardMaterial {
-  const key = `${role}:${variant}:${accent}`;
+  const f = FINISH[role], key = f ? `${role}:${variant}` : `${role}:${variant}:${accent}`; // (los acabados no dependen del tema: se comparten)
   const hit = mats.get(key); if (hit) return hit;
   const warm = new THREE.Color(accent).lerp(new THREE.Color(0xd9a24a), 0.55).getHex();
-  const std = (color: number, metalness = 0.35, roughness = 0.65) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
   const emi = (color: number, k = 1.1) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k });
   let m: THREE.MeshStandardMaterial;
-  switch (role) {
-    case "metal": m = std(0x7f8892, 0.55, 0.45); break;
-    case "dark": m = std(0x22272e, 0.45, 0.55); break;
-    case "pipe": m = std(0x5b6570, 0.65, 0.4); break;
-    case "glass": m = new THREE.MeshStandardMaterial({ color: 0x9fdfe8, metalness: 0.1, roughness: 0.15, transparent: true, opacity: 0.45 }); break;
+  if (f) { m = surfaceMat(new THREE.MeshStandardMaterial({ color: f[variant ? 1 : 0], metalness: f[2], roughness: f[3], vertexColors: true }), f[4], f[5]); }
+  else switch (role) {
+    case "glass": m = new THREE.MeshStandardMaterial({ color: 0x9fdfe8, metalness: 0.1, roughness: 0.12, transparent: true, opacity: 0.28, depthWrite: false }); break;
     case "accent": m = emi(variant ? warm : accent, 0.85); break;
-    case "screen": m = emi(new THREE.Color(accent).lerp(new THREE.Color(0xffffff), 0.15).getHex(), 0.35); break;
+    case "screen": { const c = new THREE.Color(accent).lerp(new THREE.Color(0xffffff), 0.15).getHex(); m = new THREE.MeshStandardMaterial({ color: 0x0c1013, emissive: c, emissiveIntensity: 0.8, emissiveMap: screenTex(), roughness: 0.25 }); break; }
     case "glow": m = emi(new THREE.Color(accent).lerp(new THREE.Color(0xffffff), 0.6).getHex(), 0.8); break;
-    case "green": m = std(0x3f7a3a, 0.05, 0.85); break;
-    case "warm": m = std(variant ? 0x515a44 : 0x6a5a40, 0.2, 0.8); break;
     case "tint": m = emi(variant ? warm : accent, variant ? 0.9 : 0.5); break;
-    case "paper": m = std(0xc9c4b4, 0.02, 0.95); break;
-    case "rust": m = std(variant ? 0x4a3a30 : 0x6b4a34, 0.35, 0.75); break;
+    default: m = new THREE.MeshStandardMaterial({ color: role === "wilt" ? 0x8a7442 : 0x4a7d3c, roughness: 0.8, vertexColors: true, side: THREE.DoubleSide }); break; // hojas
   }
+  m.userData.shared = true; // (los ajustes de brillo por tema de raid.ts no lo tocan)
   mats.set(key, m);
   return m;
+}
+
+const geoCache = new Map<string, Map<PropRole, THREE.BufferGeometry>>();
+/** Geometría de una pieza del catálogo, fundida por material (se calcula una vez y se comparte). */
+export function propGeometry(id: PropKind, variant: number): Map<PropRole, THREE.BufferGeometry> {
+  const key = `${id}:${variant}`; let g = geoCache.get(key);
+  if (!g) { const def = PROP_DEFS[id]; g = partsByRole(variant === 1 && def.alt ? def.alt : def.parts, tileOf); geoCache.set(key, g); }
+  return g;
 }
 
 /** Grupo con todas las mallas de una lista de piezas colocadas. `accent` = color del tema/modo. */
@@ -40,32 +64,22 @@ export function propGroup(instances: PropInstance[], accent = 0x66d8ff, castShad
   const g = new THREE.Group();
   g.name = "atrezo";
   for (const p of instances) {
-    const def = PROP_DEFS[p.id]; if (!def) continue;
-    const parts = p.variant === 1 && def.alt ? def.alt : def.parts;
-    const rot = def.id === "poster" || def.id === "screen" || def.id === "neon" ? 0 : 0; // (el giro propio va por instancia)
+    if (!PROP_DEFS[p.id]) continue;
     const one = new THREE.Group();
-    one.position.set(p.x, 0, p.z); one.rotation.y = p.rot + rot;
-    for (const part of parts) {
-      let m: THREE.Mesh;
-      if (part.shape === "box") {
-        m = new THREE.Mesh(boxGeo, mat(part.role, p.variant, accent));
-        m.scale.set(part.w ?? 1, part.h ?? 1, part.d ?? 1);
-      } else if (part.shape === "cyl") {
-        m = new THREE.Mesh(cylGeo, mat(part.role, p.variant, accent));
-        m.scale.set((part.r ?? 0.2) * 2, part.h ?? 1, (part.r ?? 0.2) * 2);
-      } else {
-        m = new THREE.Mesh(torusGeo, mat(part.role, p.variant, accent));
-        const r = part.r ?? 0.5;
-        m.scale.set(r, r, r);
-      }
-      m.position.set(part.x, part.y, part.z);
-      if (part.rot) m.rotation.set(part.rot[0], part.rot[1], part.rot[2]);
+    one.position.set(p.x, 0, p.z); one.rotation.y = p.rot;
+    for (const [role, geo] of propGeometry(p.id, p.variant)) {
+      const m = new THREE.Mesh(geo, mat(role, p.variant, accent));
       m.castShadow = castShadow; m.receiveShadow = false; m.userData.noBlock = true;
       one.add(m);
     }
     g.add(one);
   }
   return g;
+}
+
+/** Herrajes de una cobertura (covergear.ts) como mallas por material, con el origen en el centro de su base. */
+export function coverMeshes(parts: PropPart[], accent: number): THREE.Mesh[] {
+  return [...partsByRole(parts, tileOf)].map(([role, geo]) => { const m = new THREE.Mesh(geo, mat(role, 0, accent)); m.receiveShadow = true; m.userData.noBlock = true; return m; });
 }
 
 /** Hoja de contacto: una parte del catálogo en una rejilla (dos variantes por celda, una detrás de otra),

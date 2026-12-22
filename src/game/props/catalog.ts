@@ -4,13 +4,21 @@
 // rincones y paredes, deja libre el centro y las puertas y tiene volumen real (patas, biseles, tiradores, tubos).
 // Cada pieza tiene dos variantes (color/estado). El colocador (place.ts) y el pintor (mesh.ts) van aparte.
 
-export type PropRole = "metal" | "dark" | "pipe" | "glass" | "accent" | "screen" | "glow" | "green" | "warm" | "tint" | "paper" | "rust";
-export type PropShape = "box" | "cyl" | "torus";
+import { DETAIL } from "./detail";
+
+export type PropRole = "metal" | "dark" | "pipe" | "glass" | "accent" | "screen" | "glow" | "green" | "warm" | "tint" | "paper" | "rust"
+  | "wood" | "steel" | "rubber" | "concrete" | "cloth" | "red" | "yellow" | "blue" | "olive" | "white" | "wilt";
+export type PropShape = "box" | "cyl" | "torus" | "tube" | "chunk" | "leaf";
 export interface PropPart {
   shape: PropShape; role: PropRole;
   x: number; y: number; z: number;
   w?: number; h?: number; d?: number; r?: number; r2?: number;
   rot?: [number, number, number];
+  /** Chaflán de la caja (por defecto, según su grosor). */ c?: number;
+  /** Conicidad (caja y cilindro: tamaño de arriba respecto al de abajo) o caída de la hoja. */ k?: number;
+  /** Lados del cilindro o tramos del tubo. */ seg?: number;
+  /** Puntos por los que pasa un tubo o un cable. */ pts?: [number, number, number][];
+  /** Conjunto al que pertenece: se gira y se desplaza entero después de colocar la pieza (silla volcada, foco caído…). */ grp?: { at: [number, number, number]; rot: [number, number, number] };
 }
 export type PropKind =
   | "desk" | "locker" | "bunk" | "cot" | "shelf" | "vending" | "console" | "barrel" | "pallet" | "cart"
@@ -230,6 +238,9 @@ export const PROP_DEFS: Record<PropKind, PropDef> = {
     alt: [B("tint", 1.3, 0.04, 1.2, 0, 1.4, 0), B("tint", 0.05, 1.4, 0.05, -0.65, 0.7, -0.6), B("tint", 0.05, 1.4, 0.05, 0.65, 0.7, -0.6), B("accent", 0.3, 0.3, 0.3, 0.3, 1.9, -0.2, [0.5, 0.1, 0.3]), B("accent", 0.18, 0.18, 0.18, -0.5, 1.6, 0.3, [0.2, 0.7, 0]), B("glow", 0.7, 0.03, 0.7, 0.2, 0.4, 0.1, [0.2, 0.3, 0.1])],
   },
 };
+
+// (los que se veían más sencillos se rehacen en detail.ts; la huella y la altura son las mismas)
+for (const [id, d] of Object.entries(DETAIL)) Object.assign(PROP_DEFS[id as PropKind], d);
 
 /** Orden estable del catálogo (para la hoja de contacto y las pruebas). */
 export const PROP_KINDS = Object.keys(PROP_DEFS) as PropKind[];
