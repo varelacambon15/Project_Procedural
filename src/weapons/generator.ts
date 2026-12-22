@@ -44,6 +44,7 @@ export function magScaleCap(type: WeaponType, naturalH: number, want: number): n
 const PART_OUT = new Set<string>([
   "x-shotgun-1:grip", "x-subfusil-9:front", "x-subfusil-2:stock", "x-subfusil-5:front",
   "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
+  "x-p4-mosin:stock", // (E35: culata de fusil clásico, sin empuñadura: en la vorona-d y la rpd, que la llevan en la culata, el arma quedaba sin nada que agarrar detrás del gatillo)
   "x-k-helvet-5:front", // (03/12: su frente incluye la falda inclinada del brocal; en otro cajón colgaba como una cuña bajo el arma)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */

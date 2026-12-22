@@ -94,7 +94,15 @@ export function longArchDesign(archId: string, era: LEra): LongDesign {
   // (E15) escopetas y ametralladoras sin óptica integrada (caja y cilindro encima) ni asa de transporte
   if (d.family === "shotgun" && d.top === "optic") d.top = R.rails ? "rail" : "rib";
   if ((d.family === "shotgun" || d.family === "lmg") && d.top === "handle") d.top = R.rails ? "rail" : "iron";
-  if (!R.fores.includes(d.fore.kind)) d.fore.kind = era === "classic" ? (d.family === "shotgun" ? "wood" : "vented") : "none";
+  // (E35) Guardamanos que no es de la era: se cambia por el equivalente de la era, nunca por «none». Antes las demás eras
+  // caían en «none» y el arma quedaba en cajón + cañón pelado («un palo», nota del usuario de la escopeta A7 Ironjaw):
+  // sbox rústica, semi moderna y sci-fi, coach moderna, ldrum rústica, bullpups bhandle/bcarbine/bdmr y spear sci-fi.
+  // (en la rústica el raíl ya pasaba a tubo más abajo, pero el «none» llegaba antes y lo impedía)
+  if (!R.fores.includes(d.fore.kind) && d.fore.kind !== "none") {
+    const want: LongDesign["fore"]["kind"][] = era === "classic" ? [d.family === "shotgun" ? "wood" : "vented"]
+      : era === "rustic" ? (d.fore.kind === "rail" ? ["tube"] : ["wood"]) : d.fore.kind === "jacket" ? ["heatshield"] : ["slot"];
+    d.fore.kind = want.find((k) => R.fores.includes(k)) ?? "none";
+  }
   if (!R.stocks.includes(d.stock.kind)) d.stock.kind = era === "classic" || era === "rustic" ? "wood" : "solid";
   if (era === "classic") { d.extras.vgrip = false; if (d.feed.kind === "box" && d.family === "bullpup") d.feed.kind = "curved"; }
   if (era === "scifi") { d.recv.style = d.recv.style === "round" ? "angular" : d.recv.style; d.recv.rearSlope = Math.max(d.recv.rearSlope, 0.35); }
