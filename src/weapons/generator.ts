@@ -358,6 +358,11 @@ function magSpread(w: AssetEntry) {
   const pb = w.partBounds?.magazine, sz = w.sockets.magazine?.size?.[0];
   return pb && sz ? (pb.max[0] - pb.min[0]) / sz : 1;
 }
+/** ¿El cargador entra por dentro de la empuñadura (subfusiles tipo Uzi, pistolas)? */
+function magInGrip(w: AssetEntry) {
+  const m = w.partBounds?.magazine, g = w.partBounds?.grip, c = m ? (m.min[0] + m.max[0]) / 2 : 0;
+  return !!m && !!g && c > g.min[0] && c < g.max[0];
+}
 /** Peso de cada pack al elegir el cuerpo: los modelos más realistas salen más a menudo. */
 const PACK_WEIGHT: Record<string, number> = { modern: 4, asimov: 2.5, misc: 2.5, wp2: 2.5, zsky: 2, quaternius: 1.5, cosmo: 1 };
 
@@ -557,9 +562,11 @@ export class WeaponGenerator {
         // (forma parecida y también alto parecido: un cargador de caja de ametralladora en un AK quedaba gigante)
         const magH = (w: AssetEntry) => { const pb = w.partBounds?.magazine; return pb ? pb.max[1] - pb.min[1] : 0; };
         const hRatio = (w: AssetEntry) => (magH(base) > 0 ? magH(w) / magH(base) : 1);
-        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => w.type === base.type && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
+        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
-        parts.push({ role: "magazine", from: (swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : base).id });
+        // (E37: el que va por dentro de la empuñadura y el que va por delante no se intercambian: la atravesaba)
+        const sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null;
+        parts.push({ role: "magazine", from: (sitio && magInGrip(sitio) === magInGrip(base) ? sitio : base).id });
       }
     }
     const body = this.byId.get(parts[0].from) ?? ({ id: parts[0].from, pack: "kit", parts: [], sockets: {} } as unknown as AssetEntry);
