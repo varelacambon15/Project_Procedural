@@ -119,6 +119,13 @@ export function spineY(obj: THREE.Object3D, jx: number, jy: number, dir: 1 | -1,
 const REAR_IN_BODY = new Set<string>(["x-k-kestrel-9"]);
 /** El modelo trae sus propias miras de hierro (alza de serie): no se le montan las del catálogo. Una óptica de serie
  *  (punto rojo, holográfica, visor) no cuenta: sin óptica montada se oculta y lleva las de hierro del catálogo. */
+/** Largo del pie de una mira (lo que toca abajo del todo), en X: el taco que la sube llega a todas sus patas (E37: medía siempre 5 cm). */
+const footX = (o: THREE.Object3D, cx: number): [number, number] => {
+  o.updateMatrixWorld(true);
+  const lo = new THREE.Box3().setFromObject(o).min.y + 0.003, v = new THREE.Vector3(); let a = cx - 0.012, b = cx + 0.012;
+  o.traverse((q) => { const g = (q as THREE.Mesh).isMesh ? (q as THREE.Mesh).geometry.attributes.position : null; if (g) for (let i = 0; i < g.count; i++) { v.fromBufferAttribute(g as THREE.BufferAttribute, i).applyMatrix4(q.matrixWorld); if (v.y < lo) { a = Math.min(a, v.x); b = Math.max(b, v.x); } } });
+  return [a, b];
+};
 const ownIrons = (e: { ownSight?: { kind: string } } | undefined) => e?.ownSight?.kind === "alza";
 
 export interface AssembledPart { object: THREE.Object3D; role: PartRole; from: AssetEntry; explode: THREE.Vector3; base: THREE.Vector3 }
@@ -532,8 +539,9 @@ export class WeaponAssembler {
               const cx = (ob.min.x + ob.max.x) / 2, optBottom = ob.min.y + riser;
               const seat = topUnder(cx - 0.03, cx + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
               const bh = Math.max(0.006, optBottom - base);
-              const block = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.05, ob.max.x - ob.min.x), bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
-              block.position.set(cx, (optBottom + base) / 2, 0);
+              const pie = footX(kitOptic, cx);
+              const block = new THREE.Mesh(new THREE.BoxGeometry(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+              block.position.set((pie[0] + pie[1]) / 2, (optBottom + base) / 2, 0);
               add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
             }
           }
@@ -763,6 +771,8 @@ export class WeaponAssembler {
         // ver `pieceScale`): escalado solo por el largo del pozo, uno grueso asomaba por los costados del cajón
         let kz = k; const omb = bodyE.partBounds?.magazine;
         if (omb && mb && magE.id !== bodyE.id) { const r = (omb.max[2] - omb.min[2]) / Math.max(1e-4, mb.max[2] - mb.min[2]); kz = THREE.MathUtils.clamp(THREE.MathUtils.clamp(k, r * 0.7, r * 1.35), 0.55, 1.6); }
+        // (E37) Cargador de otra arma con el mismo pozo: algo más fino que el propio, que si no traspasa la pared del pozo
+        if (omb && mb && magE.id !== bodyE.id && bodyE.pozo && bodyE.pozo === magE.pozo) kz = Math.min(kz, (0.82 * (omb.max[2] - omb.min[2])) / Math.max(1e-4, mb.max[2] - mb.min[2]));
         mag.scale.set(k, ky, kz);
         mag.position.copy(v3(want.pos).sub(v3(have.pos).multiply(new THREE.Vector3(k, ky, kz))));
         add(mag, "magazine", magE, [0, -1.2, 0]);
@@ -955,8 +965,9 @@ export class WeaponAssembler {
         const optBottom = opticTarget.y + riser + bottom;
         const seat = topUnder(opticTarget.x - 0.03, opticTarget.x + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
         const bh = Math.max(0.006, optBottom - base);
-        const block = new THREE.Mesh(new THREE.BoxGeometry(0.05, bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
-        block.position.set(opticTarget.x, (optBottom + base) / 2, 0);
+        const pie = footX(opt, opticTarget.x);
+        const block = new THREE.Mesh(new THREE.BoxGeometry(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+        block.position.set((pie[0] + pie[1]) / 2, (optBottom + base) / 2, 0);
         add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
       }
       opticTarget.y += riser;
@@ -983,8 +994,9 @@ export class WeaponAssembler {
           const cx = opticTarget.x + (ob.isEmpty() ? 0 : (ob.min.x + ob.max.x) / 2), optBottom = opticTarget.y + riser + bottom;
           const seat = topUnder(cx - 0.03, cx + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
           const bh = Math.max(0.006, optBottom - base);
-          const block = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.05, ob.max.x - ob.min.x), bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
-          block.position.set(cx, (optBottom + base) / 2, 0);
+          const pie = footX(opt, cx);
+          const block = new THREE.Mesh(new THREE.BoxGeometry(pie[1] - pie[0], bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+          block.position.set((pie[0] + pie[1]) / 2, (optBottom + base) / 2, 0);
           add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
         }
         add(opt, "scope", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0, 1.4, 0]);
@@ -1096,7 +1108,9 @@ export class WeaponAssembler {
       const rp0 = parts.find((p) => p.role === "receiver" || p.role === "body" || p.role === "frame");
       const rb = rp0 ? new THREE.Box3().setFromObject(rp0.object) : null;
       const thick = rb ? Math.min(0.05, (rb.max.z - rb.min.z) * 0.8) : 0.03;
-      for (const a of spec.tweaks.adds) add(buildAddon(a, thick), ADDON_ROLE[a.kind], proc(`add-${a.kind}`), [0, a.y < 0 ? -0.8 : 0.8, 0]);
+      // (E37) El asa de transporte cae sobre el alza y su barra tapa la vista: con miras de hierro en ese tramo, o detrás, no se pone
+      const tapa = (a: NonNullable<NonNullable<WeaponSpec["tweaks"]>["adds"]>[number]) => a.kind === "handle" && !!ironSet && ironRearX !== null && sight !== null && a.x1 > ironRearX - 0.03 && a.y + a.h > sight - 0.006;
+      for (const a of spec.tweaks.adds) if (!tapa(a)) add(buildAddon(a, thick), ADDON_ROLE[a.kind], proc(`add-${a.kind}`), [0, a.y < 0 ? -0.8 : 0.8, 0]);
     }
     // Marca de fabricación grabada y rareza discreta: una sola malla para todos los rasgos del cajón.
     // En Bajo solo queda la línea de marca (sin números de rareza ni grabado en el cañón).

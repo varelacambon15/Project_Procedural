@@ -35,7 +35,7 @@ function face(objs: THREE.Object3D[], ys: number[], zs: number[], front: boolean
 }
 
 /** Hueco (m) a lo largo del cañón entre la pieza de atrás y la de delante; 0 si se tocan, null si no están enfrentadas. */
-export function gapX(rear: THREE.Object3D[], front: THREE.Object3D[]): number | null {
+export function gapX(rear: THREE.Object3D[], front: THREE.Object3D[], medio = false): number | null {
   const R = new THREE.Box3(), F = new THREE.Box3(); for (const o of rear) R.expandByObject(o); for (const o of front) F.expandByObject(o);
   const y0 = Math.max(R.min.y, F.min.y) + 1e-4, y1 = Math.min(R.max.y, F.max.y) - 1e-4; const z0 = Math.max(R.min.z, F.min.z) + 1e-4, z1 = Math.min(R.max.z, F.max.z) - 1e-4; if (y1 - y0 < 0.004 || z1 - z0 < 0.002) return null;
   const n = Math.max(2, Math.round((y1 - y0) / 0.0025)), ys = Array.from({ length: n + 1 }, (_, i) => y0 + ((y1 - y0) * i) / n), m = Math.max(4, Math.round((z1 - z0) / 0.003)), zs = Array.from({ length: m + 1 }, (_, i) => z0 + ((z1 - z0) * i) / m); // (todo el ancho común: hay culatas que solo tocan por los costados)
@@ -45,12 +45,15 @@ export function gapX(rear: THREE.Object3D[], front: THREE.Object3D[]): number | 
   for (let k = 0; k <= n; k++) { let a = -Infinity, b = Infinity; for (let j = 0; j < nz; j++) { const h = k * nz + j; if (r[h] > a) a = r[h]; if (f[h] < b) b = f[h]; } if (a > -Infinity && b < Infinity) g.push(b - a); }
   if (g.length < 2) return null;
   // Contacto = al menos 6 mm de altura (o el 30 % de la común): una esquirla o una patilla suelta que roza no cuenta
-  g.sort((a, b) => a - b); return Math.max(0, g[Math.min(Math.round(0.006 / Math.max(1e-4, (y1 - y0) / n)), Math.floor(g.length * 0.3))]);
+  g.sort((a, b) => a - b); const c = Math.max(0, g[Math.min(Math.round(0.006 / Math.max(1e-4, (y1 - y0) / n)), Math.floor(g.length * 0.3))]);
+  // (E37) …y con 6 mm de apoyo aún se veía una rendija en el resto de la junta: `medio` pide que cierre la mitad de la altura
+  // (el resto de la pieza entra en la otra; como mucho 1,2 cm más de lo que pide el contacto)
+  return medio ? Math.min(c + 0.012, Math.max(c, g[Math.floor(g.length * 0.5)])) : c;
 }
 
 /** Acerca `move` a `fixed` hasta que se toquen (1 mm de encaje). `dir` = 1: va hacia la boca (culata); -1: hacia atrás. */
 export function glueX(move: THREE.Object3D, fixed: THREE.Object3D, dir: 1 | -1, max = 0.07): number {
   move.updateMatrixWorld(true); fixed.updateMatrixWorld(true);
-  const g = dir === 1 ? gapX([move], [fixed]) : gapX([fixed], [move]); if (g === null || g < 0.002 || g > max) return 0;
+  const g = dir === 1 ? gapX([move], [fixed], true) : gapX([fixed], [move], true); if (g === null || g < 0.002 || g > max) return 0;
   move.position.x += dir * (g + 0.001); move.updateMatrixWorld(true); return g;
 }
