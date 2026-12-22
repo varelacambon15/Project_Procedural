@@ -2,7 +2,7 @@ import "./fakedom"; // lienzo falso para `surfaceMat` (pinta mapas procedurales 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { PBR_SURFACE_CODE, PBR_TILE_M, applyPbrToMaterial, estimatePbrVramMb, matsOld, pbrUrl, tagPbr, transcoderUrl, type PbrCode } from "../src/game/pbrmaterials";
+import { PBR_ALBEDO_MEAN, PBR_DETAIL_K, PBR_SURFACE_CODE, PBR_TILE_M, applyPbrToMaterial, dropTopMip, estimatePbrVramMb, matsOld, pbrAlbedoOf, pbrDetailOf, pbrLum, pbrUrl, tagPbr, transcoderUrl, type PbrCode } from "../src/game/pbrmaterials";
 import { surfaceMat, type SurfKind } from "../src/game/surfmaps";
 import { kitPbrSurface } from "../src/game/hallkit";
 import { genericKit } from "../src/game/themes/generic";
@@ -39,12 +39,14 @@ describe("materiales PBR KTX2 (carga)", () => {
     expect(matsOld("")).toBe(false);
   });
 
-  it("applyPbrToMaterial pone albedo/normal y el ORM en roughness (G), metalness (B) y ao (R) sin tocar el color", () => {
+  it("applyPbrToMaterial pone el albedo como detalle, normal y el ORM en roughness (G), metalness (B) y ao (R) sin tocar el color", () => {
     const tex = (w = 1024, h = 1024) => { const t = new THREE.Texture(); t.image = { width: w, height: h } as never; return t; };
     const albedo = tex(), normal = tex(512, 512), orm = tex();
     const mat = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 0.62, metalness: 0.15 });
-    applyPbrToMaterial(mat, { albedo, normal, orm });
-    expect(mat.map).toBe(albedo);
+    applyPbrToMaterial(mat, { albedo, normal, orm }, "M01");
+    expect(mat.map).toBeNull(); // (E30) el escaneo no impone su tono: entra como detalle de luminancia
+    expect(pbrAlbedoOf(mat)).toBe(albedo);
+    expect(pbrDetailOf(mat)!.pbrInvMean.value).toBeCloseTo(1 / pbrLum(PBR_ALBEDO_MEAN.M01), 5);
     expect(mat.normalMap).toBe(normal);
     expect(mat.roughnessMap).toBe(orm);
     expect(mat.metalnessMap).toBe(orm);
@@ -53,6 +55,43 @@ describe("materiales PBR KTX2 (carga)", () => {
     expect(mat.roughness).toBe(0.62);
     expect(mat.metalness).toBe(0.15);
     expect(mat.color.getHex()).toBe(0x3c4046); // el tono lo sigue mandando el color previo
+  });
+
+  it("(E30) identidad de color: el mapa de diseño se conserva y el procedural de surfmaps pasa a tinte con su media", () => {
+    const tex = () => { const t = new THREE.Texture(); t.image = { width: 8, height: 8 } as never; return t; };
+    const pbr = { albedo: tex(), normal: tex(), orm: tex() };
+    const design = tex(), withDesign = new THREE.MeshStandardMaterial({ map: design });
+    applyPbrToMaterial(withDesign, pbr, "M01");
+    expect(withDesign.map).toBe(design);
+    expect(pbrDetailOf(withDesign)!.pbrTint.value.toArray()).toEqual([1, 1, 1]);
+    const proc = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x808890 }), "concrete", 1);
+    const mean = proc.map!.userData.meanLin as number[];
+    expect(proc.map!.userData.surfmap).toBe(true);
+    applyPbrToMaterial(proc, pbr, "M02");
+    expect(proc.map).toBeNull();
+    expect(pbrDetailOf(proc)!.pbrTint.value.toArray()).toEqual(mean);
+    expect(proc.color.getHex()).toBe(0x808890); // el color (y con él el sonido de impactos) no cambia
+    for (const c of Object.keys(PBR_ALBEDO_MEAN) as PbrCode[]) {
+      expect(pbrLum(PBR_ALBEDO_MEAN[c]), c).toBeGreaterThan(0);
+      expect(PBR_DETAIL_K[c], c).toBeGreaterThan(0); expect(PBR_DETAIL_K[c], c).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("(E30) aplicar dos veces el mismo material no inyecta el shader dos veces", () => {
+    const tex = () => { const t = new THREE.Texture(); t.image = { width: 8, height: 8 } as never; return t; };
+    const mat = new THREE.MeshStandardMaterial();
+    applyPbrToMaterial(mat, { albedo: tex(), normal: tex(), orm: tex() }, "M02");
+    applyPbrToMaterial(mat, { albedo: tex(), normal: tex(), orm: tex() }, "M02");
+    const sh = { uniforms: {}, fragmentShader: "#include <common>\n#include <map_fragment>", vertexShader: "" } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    mat.onBeforeCompile(sh, undefined as never);
+    expect(sh.fragmentShader.match(/uniform sampler2D pbrAlbedo/g)?.length).toBe(1);
+  });
+
+  it("(E30) Baja: dropTopMip deja la versión ligera (mitad de lado) de una textura comprimida", () => {
+    const t = new THREE.CompressedTexture([{ data: new Uint8Array(16), width: 1024, height: 1024 }, { data: new Uint8Array(4), width: 512, height: 512 }, { data: new Uint8Array(1), width: 256, height: 256 }] as never, 1024, 1024);
+    dropTopMip(t);
+    expect(t.mipmaps.length).toBe(2);
+    expect((t.image as { width: number }).width).toBe(512);
   });
 
   it("el kit del hall mapea pieza+material a superficie PBR y respeta los acentos", () => {
@@ -84,14 +123,14 @@ describe("materiales PBR KTX2 (carga)", () => {
     const scene = new THREE.Scene();
     scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
     tuneMaterials(scene, 16, false); // ultra pediría 16: el tope es 8
-    expect(mat.map!.anisotropy).toBe(8);
+    expect(pbrAlbedoOf(mat)!.anisotropy).toBe(8);
     expect(mat.normalMap!.anisotropy).toBe(8);
     expect(mat.roughnessMap!.anisotropy).toBe(8);
     expect(mat.metalnessMap!.anisotropy).toBe(8);
     expect(mat.aoMap!.anisotropy).toBe(8);
     expect(near.anisotropy).toBe(1); // NearestFilter (pixel art del juego) no se toca
     tuneMaterials(scene, 4, false);
-    expect(mat.map!.anisotropy).toBe(4);
+    expect(pbrAlbedoOf(mat)!.anisotropy).toBe(4);
   });
 
   it("la estimación de VRAM cuenta el ORM una sola vez y suma mipmaps", () => {

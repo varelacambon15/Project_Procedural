@@ -7,11 +7,15 @@ import * as THREE from "three";
 export type TexKind = "metal" | "polymer" | "wood" | "fabric" | "rust" | "stipple" | "checker" | "engrave" | "cerakote" | "anodized" | "varnished" | "parkerized" | "brass";
 /** Metros que cubre una repetición de la textura: el tamaño de píxel es TILE / tamaño. */
 export const TILE = 0.1;
-/** Tamaños permitidos del nivel de pixelado (px por lado). */
-export const PIXEL_LEVELS = [32, 48, 64, 96, 128];
-const KEY = "pp.pixel";
+/** Tamaños permitidos del nivel de pixelado (px por lado). (E30) 256 = acabado realista, nuevo valor por defecto. */
+export const PIXEL_LEVELS = [32, 48, 64, 96, 128, 256];
+/** (E30) Desde este tamaño la textura se filtra en lineal con mipmaps (por debajo, el pixelado retro elegido a mano). */
+export const LINEAR_FROM = 128;
+export const DEFAULT_PIXEL = 256;
+// (E30) clave nueva: la antigua guardaba 64 (el valor por defecto de entonces) en todas las partidas, no una elección
+const KEY = "pp.pixel2";
 
-let size = (() => { try { const v = Number(localStorage.getItem(KEY)); return PIXEL_LEVELS.includes(v) ? v : 64; } catch { return 64; } })();
+let size = (() => { try { const v = Number(localStorage.getItem(KEY)); return PIXEL_LEVELS.includes(v) ? v : DEFAULT_PIXEL; } catch { return DEFAULT_PIXEL; } })();
 const uniforms = new Map<string, { value: THREE.DataTexture }>();
 const listeners = new Set<() => void>();
 
@@ -74,8 +78,10 @@ function paint(kind: TexKind, n: number, wear: number): Uint8Array {
       const a = (x + y) % 4, b = (x - y + n * 4) % 4;
       v = grain - (a === 0 || b === 0 ? 0.22 : 0); rough = 0.6 + 0.3 * (a === 0 || b === 0 ? 1 : 0);
     } else if (kind === "engrave") {
-      // Filas de caracteres 3×5 (antes se sobreescribían con la trama de tela y no se veían)
-      const row = Math.floor(y / 9), ry = y % 9 - 2, col = Math.floor(x / 4), rx = x % 4;
+      // Filas de caracteres 3×5 (antes se sobreescribían con la trama de tela y no se veían). (E30) Se dibujan sobre
+      // la rejilla de 64 aunque el lienzo sea mayor: el grabado conserva su tamaño en el arma.
+      const ex = Math.floor((x * 64) / n), ey = Math.floor((y * 64) / n);
+      const row = Math.floor(ey / 9), ry = ey % 9 - 2, col = Math.floor(ex / 4), rx = ex % 4;
       const g = GLYPHS[Math.abs(Math.imul(col * 73856093 ^ row * 19349663, 0x5bd1e995)) % GLYPHS.length];
       const on = ry >= 0 && ry < 5 && rx < 3 && ((g[ry] >> (2 - rx)) & 1) === 1;
       v = on ? 0.58 : 0.98 + 0.02 * fine(x, y); rough = on ? 0.72 : 0.5;
@@ -106,7 +112,11 @@ function paint(kind: TexKind, n: number, wear: number): Uint8Array {
 
 function make(kind: TexKind, w: number) {
   const t = new THREE.DataTexture(paint(kind, size, w), size, size, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (size >= LINEAR_FROM) {
+    // (E30) acabado realista: lineal + mipmaps (sin escalones de píxel en el arma ni parpadeo al alejarla)
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
+  } else { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
   t.needsUpdate = true; t.userData = { kind, wear: w };
   return t;
 }

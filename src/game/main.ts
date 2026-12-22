@@ -1103,7 +1103,7 @@ async function boot() {
     const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
       .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), pixelLevel2: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
   function apply(d: SaveData) {
     rouletteCancel();
@@ -1132,7 +1132,7 @@ async function boot() {
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
     inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
-    replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
+    replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel2 ?? -1); /* (E30) sin `pixelLevel2` (partida antigua: guardaba siempre el 64 por defecto) se queda el nivel actual */
     inGame = true; php.reset(); inv.changed();
   }
   let latestSave: SlotId | null = null;

@@ -38,6 +38,8 @@ export interface SaveData {
   settings: Record<string, unknown>;
   lang: string;
   pixelLevel: number;
+  /** (E30) Nivel de textura de armas elegido con el valor por defecto nuevo (256). `pixelLevel` guardaba siempre 64. */
+  pixelLevel2?: number;
   /** Contratos diarios y semanales (opcional: partidas antiguas no lo tienen). */
   contracts?: import("./contracts").ContractState;
   /** Datos de la ProcNet (DT, moneda de la forja, 03/12). */ data?: number;
@@ -192,7 +194,7 @@ export function parseSave(text: string | null): LoadResult {
     playSeconds: num(raw.playSeconds, 0), credits: Math.max(0, Math.floor(num(raw.credits, 0))), weapons, active: raw.active === 1 ? 1 : 0, bank, shop,
     // Configuraciones con nombre: se validan una a una y las inválidas se descartan (tope de 12); sin el campo, ninguna.
     loadouts: Array.isArray(raw.loadouts) ? (raw.loadouts as unknown[]).map(validateLoadout).filter((l): l is Loadout => !!l).slice(0, LOADOUT_MAX) : undefined,
-    settings: isObj(raw.settings) ? raw.settings : {}, lang: typeof raw.lang === "string" ? raw.lang : "en", pixelLevel: num(raw.pixelLevel, 64),
+    settings: isObj(raw.settings) ? raw.settings : {}, lang: typeof raw.lang === "string" ? raw.lang : "en", pixelLevel: num(raw.pixelLevel, 64), pixelLevel2: typeof raw.pixelLevel2 === "number" ? raw.pixelLevel2 : undefined,
     grenades: Array.isArray(raw.grenades) ? (raw.grenades as SaveData["grenades"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").slice(0, GRENADE_CARRY_MAX) : undefined,
     grenadeActive: typeof raw.grenadeActive === "number" ? raw.grenadeActive : -1,
     gadgets: Array.isArray(raw.gadgets) ? (raw.gadgets as SaveData["gadgets"])!.filter((g) => isObj(g) && typeof (g as Raw).kind === "string").map(refreshGadget).slice(0, 8) : undefined, // (torreta de supresión guardada: daño de apoyo vigente)

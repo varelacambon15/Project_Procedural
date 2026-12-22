@@ -86,6 +86,8 @@ export function buildRange(scene: THREE.Scene): World {
   const floor = new THREE.MeshStandardMaterial({ map: hf.map, roughnessMap: hf.rough, roughness: 0.62, metalness: 0.15 });
   floor.userData.envBoost = 0.15;
   const wallTex = pixelTexture(64, 64, (g) => { speckle(g, 64, 64, "#b9bdc2", 300, 0.06); g.fillStyle = "#8e9297"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); g.fillStyle = "#c6cacf"; g.fillRect(1, 1, 62, 1); }, [24, 2]);
+  // (E30) el panel deja de verse a píxeles de cerca: filtro lineal (el detalle fino lo pone el PBR de la pared)
+  wallTex.magFilter = THREE.LinearFilter; wallTex.minFilter = THREE.LinearMipmapLinearFilter;
   // Paneles de pared con ligera reflectividad (chapa pintada mate, no cemento seco). Igual atenuación parcial.
   const wall = new THREE.MeshStandardMaterial({ map: wallTex, roughnessMap: roughnessTexture("panel", [24, 2]), roughness: 0.72, metalness: 0.12 });
   wall.userData.envBoost = 0.35;
@@ -848,6 +850,7 @@ export function buildRange(scene: THREE.Scene): World {
   const hx = hexFloor("#4a505a", "#2a2e35", [RW / 3.2, (R1 - R0) / 5.5]);
   // Baldosa hexagonal pulida (la junta rugosa va en hx.rough): el entorno y el neón se reflejan en el suelo
   const arenaFloor = new THREE.MeshStandardMaterial({ map: hx.map, emissiveMap: hx.emissive, emissive: 0x3fd0d8, emissiveIntensity: 0.45, roughnessMap: hx.rough, roughness: 0.5, metalness: 0.35 });
+  if (hx.normal) { arenaFloor.normalMap = hx.normal; arenaFloor.normalScale.set(1, 1); } // (E30) bisel de la baldosa (no en Baja)
   const arenaWall = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x8a909a, roughness: 0.72, metalness: 0.22, roughnessMap: roughnessTexture("panel", [24, 2]), emissive: 0xff4a8a, emissiveMap: wallCircuit, emissiveIntensity: 0.35 });
   tagPbr(arenaWall, "pared", [24, 2]); // misma repetición que wallTex; el circuito emisivo se conserva
   const neonPink = new THREE.MeshStandardMaterial({ color: 0xff4a8a, emissive: 0xff4a8a, emissiveIntensity: 1.3 });

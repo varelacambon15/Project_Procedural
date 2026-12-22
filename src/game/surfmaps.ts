@@ -228,6 +228,17 @@ function canvasTex(c: HTMLCanvasElement, srgb: boolean) {
   return t;
 }
 
+/** Media lineal (sRGB decodificado) de un lienzo de color; [0,6]×3 si el lienzo no se puede leer. */
+function meanLinear(c: HTMLCanvasElement): [number, number, number] {
+  try {
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data, lin = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+    const acc = [0, 0, 0]; const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { acc[0] += lin(d[i]); acc[1] += lin(d[i + 1]); acc[2] += lin(d[i + 2]); }
+    const m = acc.map((v) => +(v / n).toFixed(4)) as [number, number, number];
+    return m.every((v) => v > 0.005 && Number.isFinite(v)) ? m : [0.6, 0.6, 0.6];
+  } catch { return [0.6, 0.6, 0.6]; }
+}
+
 const base = new Map<SurfKind, SurfMaps>();
 /** Mapas base (sin repetición) de un tipo: cacheados y compartidos. */
 export function surfaceBase(kind: SurfKind): SurfMaps {
@@ -235,6 +246,8 @@ export function surfaceBase(kind: SurfKind): SurfMaps {
   if (!m) {
     const p = paint(kind);
     m = { map: canvasTex(p.color, true), roughness: canvasTex(p.rough, false), normal: canvasTex(normalCanvas(heights(kind)), false) };
+    // (E30) marca y media lineal del mapa de color: si el PBR lo sustituye, conserva su tono medio como tinte
+    m.map.userData.surfmap = true; m.map.userData.meanLin = meanLinear(p.color);
     base.set(kind, m);
   }
   return m;
