@@ -90,6 +90,10 @@
     { "id": "righthand", "tier": "A", "family": "hand", "tags": [], "cost": 7, "events": ["onEquip", "onShot"], "params": { "bonus": 12 }, "icon": "⇉" },
     { "id": "headcharge", "tier": "A", "family": "supercharge", "tags": [], "cost": 7, "events": ["onKill"], "params": { "charge": 4 }, "overlap": "residue", "icon": "✦" },
     { "id": "aerial", "tier": "A", "family": "airkill", "tags": [], "cost": 7, "events": ["onKill", "onShot"], "params": { "charge": 4, "dmg": 10, "seconds": 2 }, "overlap": "jumpulse", "icon": "⤴" },
-    { "id": "reloadecho", "tier": "A", "family": "ammo", "tags": [], "cost": 6, "events": ["onKill", "onReloadEnd"], "params": { "ammo": 1 }, "icon": "↻" }
+    { "id": "reloadecho", "tier": "A", "family": "ammo", "tags": [], "cost": 6, "events": ["onKill", "onReloadEnd"], "params": { "ammo": 1 }, "icon": "↻" },
+    { "id": "battlebreath", "tier": "A", "family": "rate", "tags": [], "cost": 6, "events": ["onHit", "passive"], "params": { "need": 10, "rate": 6, "gap": 4 }, "overlap": "reflexes", "icon": "≋" },
+    { "id": "thermal", "tier": "B", "family": "mark", "tags": [], "cost": 15, "events": ["onHit"], "params": { "bonus": 35, "seconds": 2 }, "overlap": "tracker", "icon": "♨" },
+    { "id": "killchain", "tier": "B", "family": "multikill", "tags": ["streak"], "cost": 15, "events": ["onKill", "onHit"], "params": { "kills": 3, "window": 3, "targets": 3, "range": 12, "mult": 1.2 }, "overlap": "voltshot", "icon": "ϟ" },
+    { "id": "elemcycle", "tier": "B", "family": "element", "tags": ["element"], "cost": 17, "events": ["onReloadEnd", "onHit"], "overlap": "alternator", "icon": "◬" }
   ]
 }

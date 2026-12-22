@@ -23,6 +23,10 @@ export const EFFECT_DEFS: EffectDef[] = [
   // Recetas (05-C): se suman al catálogo con el mismo formato
   ...RECIPE_DEFS.map((r) => ({ id: r.id, tier: r.tier, family: r.family, tags: r.tags, cost: r.cost, events: r.events, element: r.element, icon: r.icon, color: r.element ? EL_COLOR[r.element] : TIER_COLOR[r.tier], name: r.name, names: r.names, recipe: r.recipe })),
 ];
+/** Conversión elemental: orden en que rota el elemento al recargar. */
+const EL_CYCLE: El[] = ["fuego", "electrico", "explosive"];
+/** Penalización de daño directo por elemento: la misma que aplica computeStats a los elementos fijos. */
+export const EL_DIRECT: Record<El, number> = { fuego: 1, electrico: 0.9, explosive: 0.85 };
 export const effectDef = (id: string) => EFFECT_DEFS.find((e) => e.id === id);
 export const EFFECTS_A = EFFECT_DEFS.filter((e) => e.tier === "A");
 export const EFFECTS_B = EFFECT_DEFS.filter((e) => e.tier === "B");
@@ -72,7 +76,7 @@ export const effectsCost = (effects: Pick<Effect, "id">[]) => effects.reduce((a,
 /** Acciones que pide un efecto; las ejecuta el juego (que sabe de posiciones, rayos y enemigos). */
 export type FxAction<T, V> =
   | { type: "explode"; at: V; dmg: number; element: El | null; except?: T; color?: number }
-  | { type: "chain"; from: T; dmg: number; n: number }
+  | { type: "chain"; from: T; dmg: number; n: number; /** Alcance de cada salto (m). Sin él, la capa de juego usa `n` como metros y salta dos veces, como siempre. */ range?: number }
   | { type: "bounce"; from: T; at: V; dmg: number }
   | { type: "igniteNear"; at: V; radius: number; dmg: number; except?: T }
   | { type: "unstableNear"; at: V; radius: number; seconds: number; except?: T }
@@ -162,6 +166,9 @@ export class EffectRunner<T, V> {
   private jumpT = 0; private airShot = false; private wasAir = false; private doubleT = 0; private ammoLeft = 99; private grow = 0;
   // Tanda 5 (17/12): cierre rápido, gatillo templado, puntería creciente, mano derecha, carga por cabeza, aéreo y eco de recarga
   private quickClose = false; private aimStreak = 0; private aerialT = 0; private echoReload = false; private mainHand = false;
+  // Tanda 6 (E40): aliento de combate, marca de calor, cadena de bajas y conversión elemental
+  private combatT = 0; private combatIdle = 99; private heat = new Map<T, { until: number; shot: number; spent: number }>();
+  private chainN = 0; private chainT = 0; private chainBolt = false; private cycleEl = 0;
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -234,6 +241,7 @@ export class EffectRunner<T, V> {
   /** Elemento actual (el "alternador" cambia entre fuego y eléctrico en cada cargador). */
   element(): El | null {
     if (this.sig === "alternator") return this.altFire ? "fuego" : "electrico";
+    if (this.has("elemcycle")) return EL_CYCLE[this.cycleEl];
     return (this.spec.effects.find((e) => e.element)?.element as El | undefined) ?? null;
   }
 
@@ -245,6 +253,9 @@ export class EffectRunner<T, V> {
     this.tallyT = dec(this.tallyT); if (this.tallyT <= 0) this.tally = 0;
     this.reflexT = dec(this.reflexT); this.quarryT = dec(this.quarryT); this.doubleT = dec(this.doubleT); this.jumpT = dec(this.jumpT);
     this.aerialT = dec(this.aerialT);
+    // Aliento de combate: cuenta mientras haya impactos recientes; se pierde al recibir daño o al salir del combate
+    this.combatIdle += dt; this.combatT = this.combatIdle <= P("battlebreath", "gap", 4) ? this.combatT + dt : 0;
+    this.chainT = dec(this.chainT); if (this.chainT <= 0) this.chainN = 0;
     if (!c.firing) this.aimStreak = Math.max(0, this.aimStreak - P("growingaim", "decay", 60) * dt); // puntería creciente: se enfría al soltar
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
     for (const [k, b] of this.buffs) { b.t -= dt; if (b.t <= 0) this.buffs.delete(k); }
@@ -276,15 +287,16 @@ export class EffectRunner<T, V> {
     let m = 1;
     if (this.frenzyT > 0) m *= 1 + P("frenzy", "rate", 50) / 100;
     if (this.reflexT > 0) m *= 1 + P("reflexes", "rate", 15) / 100;
+    if (this.has("battlebreath") && this.combatT >= P("battlebreath", "need", 10)) m *= 1 + P("battlebreath", "rate", 6) / 100;
     if (this.quickClose) m *= 1 + P("quickclose", "faster", 20) / 100;
     if (this.sig === "spinup") m *= 1 + this.spin / 100;
     const rb = this.statBonus("rate"); if (rb) m *= 1 + rb / 100;
-    if (explosiveAuto(this.spec)) m *= EXPLOSIVE_AUTO_RATE;
+    if (explosiveAuto(this.spec) || (this.spec.fireMode === "auto" && this.has("elemcycle") && this.element() === "explosive")) m *= EXPLOSIVE_AUTO_RATE;
     return m;
   }
 
   /** El jugador recibe daño (reflejos: más cadencia un momento). */
-  hurt() { if (this.has("reflexes")) this.reflexT = P("reflexes", "seconds", 2); }
+  hurt() { this.combatT = 0; if (this.has("reflexes")) this.reflexT = P("reflexes", "seconds", 2); }
   /** Bonus de la presa abatida en curso (s), para la interfaz y las pruebas. */
   get quarryBonus() { return this.quarryT; }
 
@@ -327,6 +339,7 @@ export class EffectRunner<T, V> {
     }
     if (this.has("righthand") && this.mainHand) m.dmg *= 1 + P("righthand", "bonus", 12) / 100;
     if (this.aerialT > 0) m.dmg *= 1 + P("aerial", "dmg", 10) / 100;
+    if (this.has("elemcycle") && this.sig !== "alternator") m.dmg *= EL_DIRECT[EL_CYCLE[this.cycleEl]];
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
     m.pierce = Math.max(overPierce, this.has("piercing") ? 3 : this.has("pierce") ? 2 : 1);
@@ -371,11 +384,18 @@ export class EffectRunner<T, V> {
     if (this.has("heavyhit")) m *= 1 + P("heavyhit", "bonus", 8) / 100;
     if (t.target != null && t.now != null && (this.tracked.get(t.target) ?? 0) > t.now) m *= 1 + P("tracker", "bonus", 15) / 100;
     if (t.target != null && t.now != null) { const r = this.rupture.get(t.target); if (r && r.until > t.now) m *= 1 + (r.n * P("rupture", "perStack", 6)) / 100; }
+    if (t.target != null && t.now != null && this.heatReady(t.target, t.now)) m *= 1 + P("thermal", "bonus", 35) / 100;
     if (this.has("instigator") && t.full) m *= 1 + P("instigator", "bonus", 20) / 100;
     if (this.has("giantslayer") && t.big) m *= 1 + P("giantslayer", "bonus", 25) / 100;
     // Recetas "contra objetivos grandes" (daño; el crítico se aplica si el impacto es crítico)
     if (t.big) for (const { r } of this.recipes) if (r.cond === "big" && r.action === "stat") { if (r.stat === "dmg") m *= 1 + r.value / 100; if (r.stat === "crit" && t.crit) m *= 1 + r.value / 200; }
     return m;
+  }
+
+  /** Marca de calor que aprovecha este disparo: la dejó uno anterior o la está gastando este mismo (todos sus perdigones cuentan). */
+  private heatReady(target: T, now: number) {
+    const h = this.heat.get(target);
+    return !!h && (h.spent === this.shotN || (h.spent < 0 && h.shot < this.shotN && h.until > now));
   }
 
   /** Acciones tras un impacto a un enemigo. */
@@ -386,6 +406,13 @@ export class EffectRunner<T, V> {
     if (el === "explosive" && !this.has("timedpayload") && !this.has("unstable")) out.push({ type: "explode", at: h.point, dmg: h.dmg * 0.4, element: "explosive", except: h.target });
     if (this.has("timedpayload")) out.push({ type: "later", delay: P("timedpayload", "delay", 0.6), action: { type: "explode", at: h.point, dmg: h.dmg * 0.55, element: "explosive" } });
     if (el === "electrico") out.push({ type: "chain", from: h.target, dmg: h.dmg * 0.4, n: 2 });
+    this.combatIdle = 0;
+    // Térmica: un disparo marca y el siguiente gasta la marca (no la renueva), así que el bonus llega en disparos alternos
+    if (this.has("thermal")) {
+      if (this.heatReady(h.target, h.now)) this.heat.get(h.target)!.spent = this.shotN;
+      else if (this.heat.get(h.target)?.shot !== this.shotN) this.heat.set(h.target, { until: h.now + P("thermal", "seconds", 2), shot: this.shotN, spent: -1 });
+    }
+    if (this.chainBolt) { this.chainBolt = false; out.push({ type: "chain", from: h.target, dmg: h.baseDmg * P("killchain", "mult", 1.2), n: P("killchain", "targets", 3), range: P("killchain", "range", 12) }); }
     if (this.volt) { out.push({ type: "chain", from: h.target, dmg: h.baseDmg * 0.8, n: P("voltshot", "targets", 3) }); this.volt = false; }
     if (this.has("rebote")) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
     if (this.has("magbounce") && this.ammoLeft > 0 && this.ammoLeft <= P("magbounce", "shots", 5)) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
@@ -430,6 +457,10 @@ export class EffectRunner<T, V> {
       if (this.doubleT > 0) { out.push({ type: "super", n: P("doublekill", "charge", 6) / 100 }); this.doubleT = 0; }
       else this.doubleT = P("doublekill", "window", 2);
     }
+    if (this.has("killchain")) {
+      this.chainN++; this.chainT = P("killchain", "window", 3);
+      if (this.chainN >= P("killchain", "kills", 3)) { this.chainN = 0; this.chainBolt = true; }
+    }
     if (this.has("scavenger")) out.push({ type: "ammo", n: 1 });
     if (this.has("frenzy")) this.frenzyT = P("frenzy", "seconds", 5);
     if (this.has("rampage")) { this.rampage = Math.min(P("rampage", "max", 3), this.rampage + 1); this.rampageT = P("rampage", "seconds", 4); }
@@ -447,7 +478,7 @@ export class EffectRunner<T, V> {
     if (this.has("reloadecho")) this.echoReload = true;
     if (this.has("coldhead") && k.head) out.push({ type: "ammo", n: Math.ceil(k.mag * P("coldhead", "refill", 50) / 100) });
     if (this.sig === "quarry" && this.quarry === k.target) { this.quarry = null; this.quarryT = P("quarry", "seconds", 8); out.push({ type: "refill" }); }
-    this.tracked.delete(k.target); this.rupture.delete(k.target);
+    this.tracked.delete(k.target); this.rupture.delete(k.target); this.heat.delete(k.target);
     if (this.sig === "deadhand") this.deadhand = true;
     if (this.sig === "stormcaller") out.push({ type: "strike", target: k.target, radius: 8, dmg: k.baseDmg * 1.2 });
     for (const { id, r } of this.recipes) {
@@ -522,6 +553,7 @@ export class EffectRunner<T, V> {
     if (this.reloadAfterKill && this.has("killclip")) this.killclipT = P("killclip", "seconds", 4);
     if (this.reloadAfterKill && this.has("voltshot")) { this.volt = true; this.voltT = P("voltshot", "seconds", 5); }
     if (this.sig === "alternator") this.altFire = !this.altFire;
+    this.cycleEl = (this.cycleEl + 1) % EL_CYCLE.length;
     for (const { id, r } of this.recipes) if (r.cond === "afterreload" || (r.trigger === "onReloadEnd" && r.action === "buff")) this.startBuff(id, r);
     return out;
   }

@@ -172,6 +172,11 @@ const en: Dict = {
   "fx.headcharge": "Head Charge", "fx.headcharge.d": "Headshot kills charge 4% of your Super.",
   "fx.aerial": "Aerial", "fx.aerial.d": "Mid-air kills charge 4% of your Super and grant +10% damage for 2 s.",
   "fx.reloadecho": "Reload Echo", "fx.reloadecho.d": "After a kill, your next reload restores 1 extra round.",
+  // Tanda 6 de efectos (E40)
+  "fx.battlebreath": "Battle Breath", "fx.battlebreath.d": "After 10 s of combat without taking damage: +6% fire rate.",
+  "fx.thermal": "Thermal Rounds", "fx.thermal.d": "Hits leave a 2 s heat mark. The next shot spends it for +35% damage.",
+  "fx.killchain": "Kill Chain", "fx.killchain.d": "3 kills, each within 3 s of the last: your next hit chains lightning to 3 enemies within 12 m.",
+  "fx.elemcycle": "Elemental Shift", "fx.elemcycle.d": "Each reload shifts the element: fire, electric, explosive.",
 };
 
 const es: Dict = {
@@ -339,6 +344,11 @@ const es: Dict = {
   "fx.headcharge": "Carga por cabeza", "fx.headcharge.d": "Las bajas a la cabeza cargan un 4 % de la súper.",
   "fx.aerial": "Aéreo", "fx.aerial.d": "Las bajas en el aire cargan un 4 % de la súper y dan +10 % de daño durante 2 s.",
   "fx.reloadecho": "Eco de recarga", "fx.reloadecho.d": "Tras una baja, la próxima recarga recupera 1 bala extra.",
+  // Tanda 6 de efectos (E40)
+  "fx.battlebreath": "Aliento de combate", "fx.battlebreath.d": "Tras 10 s en combate sin recibir daño: +6 % de cadencia.",
+  "fx.thermal": "Munición térmica", "fx.thermal.d": "Los impactos dejan una marca de calor de 2 s. El siguiente disparo la gasta y hace +35 % de daño.",
+  "fx.killchain": "Cadena de bajas", "fx.killchain.d": "3 bajas seguidas, con menos de 3 s entre ellas: tu próximo impacto lanza un rayo que salta a 3 enemigos a menos de 12 m.",
+  "fx.elemcycle": "Conversión elemental", "fx.elemcycle.d": "Cada recarga cambia el elemento: fuego, eléctrico, explosivo.",
 };
 
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";
