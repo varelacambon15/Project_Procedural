@@ -1186,7 +1186,9 @@ export class HandV2 {
    * girando la mano lo justo. `pivot` es el centro de la palma; `free`, dedos que no tienen que apoyarse (índice recto
    * fuera del gatillo, que se alinea con el cañón); se calcula a trozos (un `yield` por tanteo) para no frenar el juego; `thumbSide`, lado por el que debe acabar el pulgar (−1 izquierda).
    */
-  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; seed?: GripResolved } = {}): Generator<void, GripResolved> {
+  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; /** (E32) Altura mínima de la yema del pulgar (espacio del arma); por debajo cuesta 1,2 por mm: en
+   *  pistolas el pulgar se doblaba hacia abajo cruzando la cacha en vez de ir a lo largo del armazón. */ thumbLow?: number;
+    /** (E32) Peso del apoyo de las yemas de medio, anular y meñique (por defecto 0,5 por mm). */ grasp?: number; seed?: GripResolved } = {}): Generator<void, GripResolved> {
     const bone = this.fingers[0][0].parent!;
     bone.updateWorldMatrix(true, true);
     const toM = inv.clone().multiply(bone.matrixWorld), scale = toM.getMaxScaleOnAxis();
@@ -1214,7 +1216,7 @@ export class HandV2 {
         ch.forEach((b, k) => b.quaternion.copy(held[k])); // (la mano se ve: nunca se deja a medias entre fotogramas)
         yield;
       }
-      jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : 0.5, stray: loose ? (o.along ? 4 : 12) : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
+      jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : f > 0 ? o.grasp ?? 0.5 : 0.5, stray: loose ? (o.along ? 4 : 12) : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
         bias: o.wide ? (_x, y) => Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
     }
     {
@@ -1232,7 +1234,7 @@ export class HandV2 {
       }
       const ts = o.thumbSide;
       jobs.push({ poses, want, radius: 0.0088 * scale, contact: 0.8, stray: 4,
-        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200
+        bias: o.along ? (x, _y, z) => Math.max(0, -z * 1000) * 0.8 - Math.max(0, x - pivot.x) * 250 : ts ? (x, y, z) => (o.wide ? 0 : Math.max(0, 8 - z * ts * 1000) * 3 + Math.max(0, z * ts * 1000 - 22) * 4 - Math.max(-0.02, Math.min(0.05, x - pivot.x)) * 200) + Math.max(0, y - (o.thumbTop ?? 9)) * 2200 + Math.max(0, (o.thumbLow ?? -9) - y) * 1200
           // (fp-dedos) Apoyo bajo el guardamanos: el pulgar no sube por encima del lomo (salía como un cuerno).
           : o.thumbTop !== undefined ? supportThumbBias(o.thumbTop) : undefined });
     }
