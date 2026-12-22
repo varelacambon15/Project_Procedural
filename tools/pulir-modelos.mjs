@@ -37,7 +37,7 @@ function apuntar(w, ps) {
 const parte = args.find((a) => a.startsWith("--parte="))?.slice(8).split("/").map(Number);
 if (!only && !parte) {
   const n = args.includes("--manifest") ? 0 : Math.max(1, cpus().length); await Promise.all(Array.from({ length: n }, (_, i) => new Promise((ok, no) => spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), `--parte=${i}/${n}`], { stdio: "inherit" }).on("exit", (c) => (c ? no(new Error("parte " + i)) : ok())))));
-  if (write) { for (const w of man.weapons) { adaptar(w, parse(src(w.file))); const ps = parse(readFileSync(path.join(DEST, w.file))); w.triangles = ps.reduce((a, p) => a + p.idx.length / 3, 0); const N = apuntar(w, ps); if (N.length) console.log("  caja nueva (mm):", w.id, N.join(", ")); } writeFileSync(path.join(DEST, "manifest.json"), JSON.stringify(man, null, 1) + "\n"); }
+  if (write) { for (const w of man.weapons) { if (w.origen === "importada") continue; adaptar(w, parse(src(w.file))); const ps = parse(readFileSync(path.join(DEST, w.file))); w.triangles = ps.reduce((a, p) => a + p.idx.length / 3, 0); const N = apuntar(w, ps); if (N.length) console.log("  caja nueva (mm):", w.id, N.join(", ")); } writeFileSync(path.join(DEST, "manifest.json"), JSON.stringify(man, null, 1) + "\n"); }
   process.exit(0);
 }
 let n = 0, A = 0, B = 0; const t0 = Date.now();
@@ -45,6 +45,7 @@ let n = 0, A = 0, B = 0; const t0 = Date.now();
 const kit = readdirSync(path.join(ROOT, "assets/weapons/kit")).filter((f) => f.endsWith(".glb") && !man.weapons.some((w) => w.file === `kit/${f}`)).map((f) => ({ id: f.slice(0, -4), file: `kit/${f}` }));
 for (const [wi, w] of [...man.weapons, ...kit].entries()) {
   if (only ? !only.includes(w.id) : wi % parte[1] !== parte[0]) continue;
+  if (w.origen === "importada") continue; // (las de `importar-modelo.mjs` ya salen pulidas y no están en la copia de git)
   if (w.id === "x-k-tidal-12") { if (write) writeFileSync(path.join(DEST, w.file), src(w.file)); continue; } // (retirada, y con las normales al revés: se queda como venía)
   let ps; try { ps = parse(src(w.file)); if (w.partBounds) ps = adaptar(w, ps); } catch (e) { console.log(w.id, "se salta:", e.message.slice(0, 80)); continue; }
   const area = ps.map((p) => { let a = 0; for (let t = 0; t < p.idx.length; t += 3) { const [i, j, k] = [p.idx[t] * 3, p.idx[t + 1] * 3, p.idx[t + 2] * 3], q = (c, o) => p.P[c + o] - p.P[i + o]; a += Math.hypot(q(j, 1) * q(k, 2) - q(j, 2) * q(k, 1), q(j, 2) * q(k, 0) - q(j, 0) * q(k, 2), q(j, 0) * q(k, 1) - q(j, 1) * q(k, 0)); } return Math.sqrt(a); }), S = area.reduce((a, b) => a + b, 0);

@@ -71,6 +71,7 @@ if (args[0] === "--tree") {
     manifest.weapons.push(entry);
     console.log(`✓ ${rel.padEnd(52)} ${String(out.triangles).padStart(6)} tris  ${out.parts.map((p) => p.role).join(",")}`);
   }
+  if (!only) for (const w of JSON.parse(await readFile(path.join(ROOT, "assets/weapons/manifest.json"), "utf8")).weapons) if (w.origen === "importada") manifest.weapons.push(w); // (las de tools/importar-modelo.mjs)
   // Conversión parcial: se actualizan solo esas entradas del manifest existente, conservando el orden.
   let out = manifest;
   if (only) {
