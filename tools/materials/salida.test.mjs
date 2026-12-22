@@ -108,7 +108,7 @@ describe('SALIDA.json: lote completo M01-M12', () => {
       if (e.status !== 'ok') continue;
       for (const map of ['albedo', 'normal', 'orm']) {
         const f = e.files[map];
-        const abs = join(repoRoot, f.path.replaceAll('/', '\\'));
+        const abs = join(repoRoot, f.path);
         if (!existsSync(abs)) continue;
         expect(statSync(abs).size, `${code}/${map} en disco`).toBe(f.bytes);
         checked++;

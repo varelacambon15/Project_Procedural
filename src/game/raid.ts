@@ -12,6 +12,7 @@ import { corridorDecor, type DecorMat } from "./corridordecor";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
+import { ALBEDO_CAP, dressPainted, paintedTex } from "./paintedtex";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
 import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
 import { startAmbience, stopAmbience } from "./audio";
@@ -51,6 +52,8 @@ export interface RaidHooks {
   onLook?(theme: string | null): void;
   /** Calidad Baja activa: desactiva el barrido de materialización de sala (07). */
   low?(): boolean;
+  /** Materiales nuevos del mapa montados: main aplica los PBR KTX2 (pbrmaterials.ts) a los etiquetados. */
+  applyPbr?(): void;
 }
 /** Temas con suelo/emisivos que se quemaban en blanco (notas): se atenúan reflejos y emisivos, y bajan bloom/exposición. */
 const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
@@ -111,13 +114,11 @@ const propBevel = (w: number, h: number, d: number) => {
   return mn >= 0.55 && mx <= 6.5 ? Math.min(0.06, mn * 0.1) : 0;
 };
 /** Suelo de energía del foso: franjas diagonales y vetas (pixelado). */
-function hazardTex() {
-  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!;
+function hazardTex() { return paintedTex((g) => {
   g.fillStyle = "#401a08"; g.fillRect(0, 0, 32, 32);
   for (let i = -32; i < 32; i += 8) { g.fillStyle = "#ffffff"; for (let k = 0; k < 32; k++) g.fillRect((i + k) & 31, k, 3, 1); }
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`; g.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+}, 32, 32, { repeat: [6, 6] }); }
 /** Retícula holográfica del barrido de materialización de sala (07): rejilla blanca sobre transparente, repetible. */
 function scanTex() {
   const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
@@ -127,7 +128,7 @@ function scanTex() {
   for (const p of [1, 17, 33, 49]) { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 64); g.moveTo(0, p); g.lineTo(64, p); g.stroke(); }
   g.fillStyle = "rgba(255,255,255,1)";
   for (const x of [17, 33, 49]) for (const y of [17, 33, 49]) g.fillRect(x - 2, y - 2, 4, 4);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado, como el resto). */
 
@@ -720,6 +721,9 @@ export class Raid {
     const shot0 = this.hooks.shootables.length;
     this.buildMap(map);
     this.shot = this.hooks.shootables.slice(shot0);
+    // Los materiales del mapa acaban de crearse (surfaceMat y kit): hay que vestirlos de PBR, porque la pasada
+    // del arranque (applyPbrSurfaces) ya se ejecutó. Es idempotente y usa la caché de texturas.
+    this.hooks.applyPbr?.();
   }
   private buildMap(map: RaidMap) {
     const pal = PALETTES[map.palette];
@@ -1105,10 +1109,13 @@ export class Raid {
       const m = o as THREE.Mesh;
       if (!m.isMesh || Array.isArray(m.material)) return;
       const mat = m.material as THREE.MeshStandardMaterial;
-      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.dressed || !mat.map || mat.transparent || mat.emissive.getHex() !== 0) return;
+      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.dressed || !mat.map || mat.transparent) return;
       seen.add(mat);
       const flat = (m.geometry as THREE.BufferGeometry).type === "PlaneGeometry" && Math.abs(m.rotation.x) > 1;
       const kind = flat ? (m.rotation.x < 0 ? "tile" : "ceiling") : "painted";
+      // (E24) los dibujos de los kits traen su propio relieve y rugosidad; también los suelos con canal emisivo
+      if (dressPainted(mat, flat && m.rotation.x < 0 ? ALBEDO_CAP.floor : ALBEDO_CAP.wall)) { mat.userData.dressed = true; return; }
+      if (mat.emissive.getHex() !== 0) return;
       dress(mat, kind, mat.map.repeat.x || 1, mat.map.repeat.y || 1);
     });
     // Atrezo y coberturas de los kits (madera, piedra, chapa) que iban en color plano: también con rugosidad y

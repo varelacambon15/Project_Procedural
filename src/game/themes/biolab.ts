@@ -4,14 +4,8 @@
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
 /** Manchas irregulares de moho/verdín: no repite el dibujo recto de los temas industriales. */
@@ -45,8 +39,12 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#4a4034"; g.fillRect(0, 0, 64, 64);
     for (let i = 0; i < 320; i++) { const v = 40 + Math.random() * 60; g.fillStyle = `rgb(${v + 20},${v},${v - 20})`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1); }
     // raíces serpenteando
-    g.strokeStyle = "#6a5238"; g.lineWidth = 2;
-    for (let i = 0; i < 5; i++) { g.beginPath(); const x0 = Math.random() * 64; g.moveTo(x0, 0); for (let y = 0; y < 64; y += 8) g.lineTo(x0 + Math.sin(y * 0.4 + i) * 7, y); g.stroke(); }
+    // (E24: curva de verdad, cerrada al repetir y de grosor y tono distintos; a 256 px el zigzag de 8 px se veía como un rayo)
+    for (let i = 0; i < 6; i++) {
+      const x0 = Math.random() * 64, ph = Math.random() * 6.28, w = 0.5 + Math.random() * 1.1;
+      g.strokeStyle = i % 2 ? "rgba(96,78,56,0.8)" : "rgba(38,32,25,0.75)"; g.lineWidth = w;
+      for (const ox of [-64, 0, 64]) { g.beginPath(); for (let y = 0; y <= 64; y += 2) { const a = (y / 64) * Math.PI * 2; g.lineTo(x0 + ox + Math.sin(a + ph) * 5 + Math.sin(a * 3 + ph * 2) * 1.8, y); } g.stroke(); }
+    }
     moss(g, 20, 0.2);
   });
   // --- paredes: azulejo sucio, muro reventado y mampara de laboratorio ---
