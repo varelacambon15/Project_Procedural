@@ -26,7 +26,7 @@ export interface ArenaCenter { kind: ArenaCenterKind; x: number; z: number; w: n
 export interface ArenaEvent { kind: ArenaEventKind; x: number; z: number; w: number; d: number }
 export interface ArenaLayout {
   seed: number; stage: number; accent: number; covers: ArenaCover[];
-  theme: ArenaThemeId; lanes: number[]; center: ArenaCenter | null; dressing: ArenaDressing[]; event: ArenaEvent | null;
+  theme: ArenaThemeId; lanes: number[]; center: ArenaCenter | null; dressing: ArenaDressing[]; event: ArenaEvent | null; /** Reparto de las coberturas (solo con tema). */ pattern?: ArenaPattern;
 }
 /** Zona útil de la arena (en coordenadas del mundo; ver world.ts `wavesRoom`). */
 export interface ArenaBounds { x0: number; x1: number; z0: number; z1: number }
@@ -108,11 +108,39 @@ function dressingFor(theme: ArenaThemeId, b: ArenaBounds, covers: ArenaCover[], 
   return out;
 }
 
-function centerFor(theme: ArenaThemeId, b: ArenaBounds): ArenaCenter {
-  const mid = (b.x0 + b.x1) / 2, z = b.z0 + 31; // (a la vista desde la entrada: landmark central, no al fondo)
+function centerFor(theme: ArenaThemeId, b: ArenaBounds, r: () => number): ArenaCenter {
+  // (a la vista desde la entrada, pero no siempre en el mismo sitio: de lado a lado y más o menos lejos)
+  const mid = (b.x0 + b.x1) / 2 + (r() - 0.5) * (b.x1 - b.x0) * 0.3, z = b.z0 + 27 + r() * Math.min(18, (b.z1 - b.z0) * 0.22);
   return theme === "ruin" ? { kind: "tower", x: mid, z, w: 6.4, d: 4.6, h: 6.8 }
     : theme === "hangar" ? { kind: "gantry", x: mid, z, w: 8.4, d: 4.4, h: 7.2 }
       : { kind: "transformer", x: mid, z, w: 6.2, d: 4.4, h: 5.4 };
+}
+
+/**
+ * Reparto de las coberturas de una arena con tema. calles = filas rectas entre las tres calles (el de siempre);
+ * damero = filas alternas corridas media calle; diagonal = filas que se van desplazando; anillo = dos cercos alrededor
+ * de la pieza central; islas = grupos de tres o cuatro piezas con claros grandes en medio.
+ */
+export const ARENA_PATTERNS = ["calles", "damero", "diagonal", "anillo", "islas"] as const;
+export type ArenaPattern = typeof ARENA_PATTERNS[number];
+
+/** Puntos donde se intenta poner cobertura (x, z, alta) según el reparto. */
+function patternSpots(kind: ArenaPattern, b: ArenaBounds, c: ArenaCenter, r: () => number): [number, number, boolean][] {
+  const out: [number, number, boolean][] = [], mid = (b.x0 + b.x1) / 2, w = b.x1 - b.x0, lanes = arenaLanes(b), flip = r() < 0.5 ? -1 : 1;
+  const j = (a: number) => (r() - 0.5) * 2 * a;
+  if (kind === "anillo") {
+    for (const [rx, rz, n] of [[9.5, 9.5, 7], [w * 0.36, 20, 13]] as const) { const a0 = r() * 6.28; for (let k = 0; k < n; k++) { const a = a0 + (k / n) * Math.PI * 2; out.push([c.x + Math.cos(a) * rx + j(1), c.z + Math.sin(a) * rz + j(1), k % 2 === 0]); } }
+    for (let k = 0; k < 10; k++) out.push([mid + j(w * 0.4), b.z1 - 17 - r() * 16, r() < 0.4]);
+  } else if (kind === "islas") {
+    for (let k = 0; k < 9; k++) { const x = mid + j(w * 0.38), z = b.z0 + 19 + r() * (b.z1 - b.z0 - 37), a0 = r() * 6.28, n = 3 + Math.floor(r() * 2); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; out.push([x + Math.cos(a) * 3.9, z + Math.sin(a) * 3.9, i === 0]); } }
+  } else {
+    const gap = 7.6 + r() * 2;
+    for (let z = b.z0 + 19 + r() * 3, k = 0; z <= b.z1 - 16; z += gap, k++) {
+      const shift = kind === "damero" ? (k % 2 ? flip * 4.6 : 0) : kind === "diagonal" ? flip * (((k * 3.1) % 12.4) - 6.2) : 0;
+      for (const li of [1, 0, 2]) for (const sd of [-1, 1]) { if (r() < 0.16) continue; out.push([lanes[li] + shift + sd * 4.8 + j(kind === "calles" ? 0.7 : 1.2), z + j(1.4), (k + (r() < 0.25 ? 1 : 0)) % 2 === 1]); }
+    }
+  }
+  return out;
 }
 
 /**
@@ -126,22 +154,20 @@ export function generateArena(seed: number, b: ArenaBounds, count = 22, theme?: 
     for (let tries = 0; covers.length < count && tries < 400; tries++) { const c = piece(r, b); if (fits(c, covers, b)) covers.push(c); }
     return { seed, stage: 0, accent: ACCENTS[Math.floor(r() * ACCENTS.length)], covers, theme: "ruin", lanes: [], center: null, dressing: [], event: null };
   }
-  const lanes = arenaLanes(b), center = centerFor(theme, b), covers: ArenaCover[] = [];
-  const rows: number[] = [];
-  for (let z = b.z0 + 19; z <= b.z1 - 17; z += 8.6) rows.push(z);
-  // Intercalado por fila: una pareja por calle y fila, alternando altura para leer las dos alturas.
-  for (let k = 0; k < rows.length && covers.length < count; k++) {
-    const high = k % 2 === 1, order = [1, 0, 2];
-    for (const li of order) for (const side of [-1, 1]) {
-      const c = themedCover(theme, lanes[li], side, rows[k], high, r);
-      const inside = c.x - c.w / 2 > b.x0 + 2.5 && c.x + c.w / 2 < b.x1 - 4.8 && c.z - c.d / 2 > b.z0 + 16 && c.z + c.d / 2 < b.z1 - 15;
-      if (inside && !clash(c, covers) && !hitsCenter(c, center)) covers.push(c);
-      if (covers.length >= count) break;
-    }
-  }
+  const lanes = arenaLanes(b), center = centerFor(theme, b, r), covers: ArenaCover[] = [];
+  const pattern = ARENA_PATTERNS[Math.floor(r() * ARENA_PATTERNS.length)], mid = (b.x0 + b.x1) / 2;
+  const put = (x: number, z: number, high: boolean) => {
+    const c = themedCover(theme, 0, 1, z, high, r);
+    c.x = x; if (pattern !== "calles" && r() < 0.4) [c.w, c.d] = [c.d, c.w];
+    const inside = c.x - c.w / 2 > b.x0 + 2.5 && c.x + c.w / 2 < b.x1 - 4.8 && c.z - c.d / 2 > b.z0 + 16 && c.z + c.d / 2 < b.z1 - 15;
+    if (inside && covers.length < count && !clash(c, covers) && !hitsCenter(c, center)) covers.push(c);
+  };
+  for (const [x, z, high] of patternSpots(pattern, b, center, r)) put(x, z, high);
+  // (repartos que dejan pocas piezas: se completa al azar hasta un mínimo jugable)
+  for (let t = 0; covers.length < Math.min(count, 18) && t < 160; t++) put(mid + (r() - 0.5) * (b.x1 - b.x0 - 9), b.z0 + 18 + r() * (b.z1 - b.z0 - 34), r() < 0.45);
   return {
     seed, stage: 0, accent: ARENA_THEME_ACCENT[theme], covers, theme, lanes, center,
-    dressing: dressingFor(theme, b, covers, r), event: null,
+    dressing: dressingFor(theme, b, covers, r), event: null, pattern,
   };
 }
 
@@ -166,7 +192,7 @@ export function mutateArena(prev: ArenaLayout, b: ArenaBounds, mode: ArenaMode =
   }
   covers = covers.slice(0, prev.covers.length + 2);
   let accent = prev.accent; while (accent === prev.accent) accent = ACCENTS[Math.floor(r() * ACCENTS.length)];
-  return { seed: prev.seed, stage, accent, covers, theme: prev.theme, lanes: prev.lanes, center: prev.center, dressing: prev.dressing, event };
+  return { seed: prev.seed, stage, accent, covers, theme: prev.theme, lanes: prev.lanes, center: prev.center, dressing: prev.dressing, event, pattern: prev.pattern };
 }
 
 const inZone = (c: ArenaCover, e: ArenaEvent) => Math.abs(c.x - e.x) < (c.w + e.w) / 2 + 1 && Math.abs(c.z - e.z) < (c.d + e.d) / 2 + 1;
