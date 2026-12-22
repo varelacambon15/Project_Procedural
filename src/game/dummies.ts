@@ -18,6 +18,7 @@ import { gore, sideOf } from "./gore";
 import { DEATH_BIT_BUDGET, deathBitCount, deathChunkCount } from "./dismember";
 import { settings } from "./settings";
 import { layoutBossBars } from "./bossbar";
+import { BAR_FAR, barHeight, barPoint, barScale, NAME_FAR } from "./hpbar";
 /** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
 const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento", "mat_visor"]);
 let dummyNum = 0;
@@ -858,6 +859,7 @@ export class Dummy {
 
   /** Segundos que quedan de "combate" (el jefe solo enseña su barra mientras se le está atacando). */
   engagedT = 0;
+  private barLos = false; private barLosT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
   get health() { return this.layers[this.layers.length - 1].value; }
   relabel() { this.bar.querySelector(".nm")!.textContent = kindName(this.kind.key); }
@@ -2024,19 +2026,25 @@ export class Dummy {
       if (b.parentElement) layoutBossBars(b.parentElement); else b.style.display = want ? "" : "none";
       return;
     }
-    const top = this.group.localToWorld(new THREE.Vector3(0, (this.kind.top ?? 2.45) * (this.kind.scale ?? 1), 0));
-    const dist = top.distanceTo(camera.position);
-    top.project(camera);
+    const top = this.group.localToWorld(new THREE.Vector3(0, barHeight(this.kind), 0));
+    const at = barPoint(top, camera, viewW, viewH), dist = at?.dist ?? Infinity;
     // La sala de oleadas está detrás de la pared del fondo: solo se ven las barras de la sala en la que está el jugador
     const sameRoom = (camera.position.z > WAVES_ROOM_Z) === (this.group.position.z > WAVES_ROOM_Z);
     // Como en Borderlands o Destiny: la barra solo se ve al mirar al enemigo o tras dañarlo, y se desvanece al acabar
     this.engagedT = Math.max(0, this.engagedT - dt);
-    const aim = this.alive && sameRoom && dist < 70 && Math.hypot(top.x * viewW / viewH, top.y) < 0.05 && top.z < 1; // cerca del centro de la mira
-    if (aim || (Dummy.showAllBars && this.alive && sameRoom && dist < 30 && top.z < 1)) this.engagedT = Math.max(this.engagedT, 1.5);
-    const visible = top.z < 1 && dist < 70 && this.alive && sameRoom && this.engagedT > 0;
+    const aim = !!at && this.alive && sameRoom && dist < BAR_FAR && Math.hypot(at.nx * viewW / viewH, at.ny) < 0.05; // cerca del centro de la mira
+    const eye = Dummy.showAllBars && this.alive && sameRoom && dist < 30; // (la mejora que enseña todas las barras sí atraviesa muros)
+    // E36: detrás de una pared no hay barra (antes, apuntar hacia un muro enseñaba la de cualquiera a 70 m al otro lado)
+    if (aim || this.engagedT > 0) {
+      this.barLosT -= Math.max(dt, 1 / 240);
+      if (this.barLosT <= 0) { this.barLosT = 0.15; const e = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld); this.barLos = this.group.visible && (!segmentBlocked(e, top) || !segmentBlocked(e, this.center)); }
+    } else this.barLosT = 0;
+    if ((aim && this.barLos) || eye) this.engagedT = Math.max(this.engagedT, 1.5);
+    const visible = !!at && dist < BAR_FAR && this.alive && sameRoom && this.engagedT > 0 && (this.barLos || eye);
     b.style.opacity = String(Math.min(1, this.engagedT / 0.8));
     b.style.display = visible ? "" : "none";
-    if (visible) b.style.transform = `translate(${(top.x * 0.5 + 0.5) * viewW}px, ${(-top.y * 0.5 + 0.5) * viewH}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(14 / dist, 0.55, 1)})`;
+    if (visible) b.classList.toggle("far", dist > NAME_FAR);
+    if (visible) b.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) scale(${barScale(dist)})`;
   }
 }
 
