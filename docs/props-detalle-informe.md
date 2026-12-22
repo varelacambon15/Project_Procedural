@@ -15,10 +15,10 @@ Base: unión local de las ramas ya subidas (`claude/mundo-base` no existe en el 
 |---|---|
 | Taquilla | 72 → 752 |
 | Consola | 116 → 2.216 |
-| Bidón | 592 → 1.120 |
+| Bidón | 592 → 896 |
 | Generador | 240 → 2.832 |
 | Mesa | 260 → 1.946 |
-| Tubería | 464 → 2.704 |
+| Tubería | 464 → 2.504 |
 
 Todos por debajo de 3.000; huellas y colisiones, iguales.
 
