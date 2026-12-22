@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EffectRunner, effectDef, isTediore } from "../src/weapons/effects";
-import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "../src/game/tediore";
+import { EffectRunner, effectDef, isThrownGun } from "../src/weapons/effects";
+import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "../src/game/thrownguns";
 import { hasKey } from "../src/i18n";
 import type { FireMode, WeaponSpec } from "../src/weapons/types";
 
@@ -100,14 +100,14 @@ describe("E40 · tanda 8 (legendarias)", () => {
     expect(after(7)).toEqual([{ type: "ghost", dmg: 100, range: 120 }]); expect(after(7, true)).toEqual([]);
     shot(r, { pellets: 8 }); expect(after(14)).toEqual([{ type: "ghost", dmg: 800, range: 120 }]);
   });
-  it("familia Tediore: explosión proporcional a las balas que quedaban y recarga un 40 % más rápida", () => {
+  it("familia de armas lanzables: explosión proporcional a las balas que quedaban y recarga un 40 % más rápida", () => {
     const base = 40 * (2 + 0.5 * 10); // (la de Usar y tirar)
     expect(mk("throwaway").reloadStart(10, 40)).toEqual([{ type: "throwGun", dmg: base }]);
     expect(mk("legs").reloadStart(10, 40)).toEqual([{ type: "throwGun", mode: "legs", dmg: base * 0.5, aux: { shot: 18, every: 0.25, seconds: 5, range: 25, speed: 3.5 } }]);
     expect(mk("boomerang").reloadStart(10, 40)).toEqual([{ type: "throwGun", mode: "boomerang", dmg: base * 0.6, aux: { shot: 14, every: 0.2, range: 10, targets: 3 } }]);
     expect(mk("orbit").reloadStart(10, 40)).toEqual([{ type: "throwGun", mode: "orbit", dmg: base, aux: { seconds: 6, range: 30, speed: 8 } }]);
-    for (const id of ["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]) { expect(isTediore(id)).toBe(true); expect(mk(id).reloadMult(0)).toBeCloseTo(0.6); }
-    expect(isTediore("partingshot")).toBe(false); expect(isTediore(null)).toBe(false);
+    for (const id of ["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]) { expect(isThrownGun(id)).toBe(true); expect(mk(id).reloadMult(0)).toBeCloseTo(0.6); }
+    expect(isThrownGun("partingshot")).toBe(false); expect(isThrownGun(null)).toBe(false);
   });
   it("bumerán: sale de la mano, llega a 9 m, abre 3 m a cada lado y explota de vuelta a unos 3 m", () => {
     expect(boomerangAt(0)).toEqual({ fwd: 0, side: 0 });

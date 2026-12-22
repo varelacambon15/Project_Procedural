@@ -74,13 +74,13 @@ export function tradeoffCount(defs: EffectDef[]) {
 export const effectsCost = (effects: Pick<Effect, "id">[]) => effects.reduce((a, e) => a + (effectDef(e.id)?.cost ?? 0), 0);
 
 /**
- * Familia Tediore: al recargar se lanza el arma y otra se construye en la mano (recarga «digistruct», E14).
+ * Familia de armas lanzables: al recargar se lanza el arma y otra se construye en la mano (recarga «digistruct», E14).
  * `ThrowAux` lleva los números de los modos que disparan o persiguen.
  */
 export type ThrowMode = "seek" | "cluster" | "legs" | "boomerang" | "orbit";
 export interface ThrowAux { shot?: number; every?: number; seconds?: number; range: number; targets?: number; speed?: number }
-const TEDIORE = new Set(["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]);
-export const isTediore = (sig: string | null | undefined) => !!sig && TEDIORE.has(sig);
+const THROWN_GUNS = new Set(["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]);
+export const isThrownGun = (sig: string | null | undefined) => !!sig && THROWN_GUNS.has(sig);
 
 /** Acciones que pide un efecto; las ejecuta el juego (que sabe de posiciones, rayos y enemigos). */
 export type FxAction<T, V> =
@@ -564,7 +564,7 @@ export class EffectRunner<T, V> {
     let m = moduleReloadMult(this.spec.tweaks?.light?.id);
     if (this.has("tactical") && ammoFrac > 0) m *= 1 - P("tactical", "faster", 25) / 100;
     if (this.has("emptyreload") && ammoFrac <= 0) m *= 1 - P("emptyreload", "faster", 20) / 100;
-    if (isTediore(this.sig) || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
+    if (isThrownGun(this.sig) || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia

@@ -13,8 +13,8 @@ import { isLight, lightKind } from "../weapons/lights";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
-import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./tediore";
-import { EffectRunner, SUNCORE, effectDef, isTediore, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
+import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
+import { EffectRunner, SUNCORE, effectDef, isThrownGun, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
@@ -1175,7 +1175,7 @@ export class Gun {
     }
     const startFx = this.fx && this.item.ammo >= 0 ? this.fx.reloadStart(this.item.ammo, s.stats.dano) : []; // (arma de usar y tirar)
     // E14: la Throwaway no se recarga: se lanza al final de la preparación (digistruct.ts) y un arma nueva se construye en la mano
-    const digiGun = isTediore(this.fx?.sig); // (E40: toda la familia, no solo la Throwaway)
+    const digiGun = isThrownGun(this.fx?.sig); // (E40: toda la familia, no solo la Throwaway)
     if (digiGun) { this.anim.reloadOverride = null; this.reloadAmmo = 0; this.breakEjected = false; }
     if (!digiGun) this.runFx(startFx, 0);
     time *= (this.fx?.reloadMult(this.item.ammo / this.magCap) ?? 1) * Math.max(0.5, 1 - this.perks.reload); // (armadura: recarga más rápida)
@@ -1471,7 +1471,7 @@ export class Gun {
     return solidFirst(this.floatRay.intersectObjects(this.world, false))?.distance ?? max;
   }
 
-  /** Bumerán, Patas y Órbita (E40): copia del arma que vuela o corre por su cuenta y acaba explotando (trayectorias en tediore.ts). */
+  /** Bumerán, Patas y Órbita (E40): copia del arma que vuela o corre por su cuenta y acaba explotando (trayectorias en thrownguns.ts). */
   private flyers: { obj: THREE.Object3D; mode: "legs" | "boomerang" | "orbit"; dmg: number; aux: ThrowAux; t: number; cd: number; vel: THREE.Vector3; yaw: number; from: THREE.Vector3; fwd: THREE.Vector3; right: THREE.Vector3; reach: number; width: number; extra?: THREE.Object3D }[] = [];
   private startFlyer(obj: THREE.Object3D, mode: "legs" | "boomerang" | "orbit", dmg: number, aux: ThrowAux, dir: THREE.Vector3) {
     const up = new THREE.Vector3(0, 1, 0), fwd = dir.clone().normalize();
@@ -1644,7 +1644,7 @@ export class Gun {
   private digiArm() {
     for (const [mat, prev] of this.digiMats) mat.clippingPlanes = prev;
     this.digiMats = [];
-    if (!this.model || !isTediore(this.fx?.sig)) return;
+    if (!this.model || !isThrownGun(this.fx?.sig)) return;
     this.digiPlane.constant = 1e6;
     for (const mat of digiMaterials(this.model.group)) { this.digiMats.push([mat, mat.clippingPlanes]); mat.clippingPlanes = [this.digiPlane]; }
   }

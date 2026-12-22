@@ -43,7 +43,7 @@ El **Núcleo Solar** ya era la legendaria de esferas; no lo he tocado.
 - `tsc` y `vite build`: OK. `effects.test.ts` (aparte): 35/35.
 - Suite: 1.461 pasan, 2 omitidas y **no está en verde**: fallan `search`, `e04` y `materials` (falta `pngjs`). Los tres fallan igual en la 0.26.0 sin mis cambios.
 - Tests nuevos: 19 (`tests/e40-efectos.test.ts`, `tests/e40-dps.test.ts`).
-- En el juego (sala de tiro): vuelos, daño y reconstrucción de las tres Tediore; veneno, réplica, rayo, ráfaga, automático y doble recarga.
+- En el juego (sala de tiro): vuelos, daño y reconstrucción de las tres lanzables; veneno, réplica, rayo, ráfaga, automático y doble recarga.
 
 ## No visto
 

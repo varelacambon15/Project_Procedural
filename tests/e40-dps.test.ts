@@ -3,11 +3,11 @@
 // a menos de 3 m, que se reponen al morir (el daño de sobra no cuenta). Sirve para comparar entre sí, no como DPS real.
 // Ver la tabla: E40_TABLA=1 npx vitest run tests/e40-dps.test.ts
 import { describe, expect, it } from "vitest";
-import { EFFECTS_L, EffectRunner, SUNCORE, effectDef, isTediore, recipeStatMods, type FxAction } from "../src/weapons/effects";
+import { EFFECTS_L, EffectRunner, SUNCORE, effectDef, isThrownGun, recipeStatMods, type FxAction } from "../src/weapons/effects";
 import { PELLETS, TYPE_INFO } from "../src/weapons/generator";
 import { PUNCH, reloadTime } from "../src/game/gunfeel";
 import { digiPlan } from "../src/game/digistruct";
-import { BOOMERANG } from "../src/game/tediore";
+import { BOOMERANG } from "../src/game/thrownguns";
 import type { FireMode, WeaponSpec, WeaponType } from "../src/weapons/types";
 
 const HP = 450, TIME = 60;
@@ -72,7 +72,7 @@ function dps(id: string | null, type: WeaponType, group: boolean): number {
       if (ammo <= 0) {
         run(fx.reloadStart(0, base0));
         const time = reloadTime(type, stats.manejo, true) * fx.reloadMult(0);
-        wait(isTediore(fx.sig) ? digiPlan(time).total : time, false); ammo = stats.cargador; run(fx.reloadEnd()); continue;
+        wait(isThrownGun(fx.sig) ? digiPlan(time).total : time, false); ammo = stats.cargador; run(fx.reloadEnd()); continue;
       }
       ammo -= Math.min(ammo, fx.ammoPerShot()); const gap = Math.max(60 / (stats.cadencia * fx.rateMult()), fx.orbs() ? SUNCORE.minGap : 0);
       heat += fx.heatPerShot(); fire();

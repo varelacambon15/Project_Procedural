@@ -69,10 +69,10 @@ actual tras este lote.
 | 43 | Sombra | L (D) | ❌ | requiere IA de detección |
 | 44 | Tirada del destino | L (M) | ❌ | choca con guardado (aparcada) |
 | 45 | Recarga detonante | L (D) | ✅ | `partingshot` — `weapons/effects.ts:450,467`; `game/gun.ts` (`floatGun`) |
-| 46 | Lanzada (Tediore) | L (D) | ✅ | `throwaway` — `weapons/effects.ts:450,464` |
-| 47 | Patas (Tediore) | L (D) | ❌ | `throwGun` no tiene modo «patas» |
-| 48 | Bumerán (Tediore) | L (D) | ❌ | `throwGun` no tiene modo «bumerán» |
-| 49 | Órbita (Tediore) | L (D) | ❌ | `throwGun` no tiene modo «órbita» |
+| 46 | Lanzada (lanzable) | L (D) | ✅ | `throwaway` — `weapons/effects.ts:450,464` |
+| 47 | Patas (lanzable) | L (D) | ❌ | `throwGun` no tiene modo «patas» |
+| 48 | Bumerán (lanzable) | L (D) | ❌ | `throwGun` no tiene modo «bumerán» |
+| 49 | Órbita (lanzable) | L (D) | ❌ | `throwGun` no tiene modo «órbita» |
 | 50 | Rebote crítico | L (B en la idea) | ✅ | receta `rc-l-critricochet` — `data/recipes.json:843` |
 | 51 | Puntería creciente | A (F) | ❌ | — |
 | 52 | Cargador creciente | B (M) | ✅ | `growingmag` — `weapons/effects.ts:433-442`; `game/gun.ts:746,3168-3326`; `game/main.ts:1345,1442` |
@@ -82,14 +82,14 @@ actual tras este lote.
 Recuento: **24 hechas**, **1 parcial** y **26 faltan** de las 51 ideas. La tanda 4
 (este lote) añade 5: 2, 8, 16, 36 y 52.
 
-## 3. Tediore ×3 y «Cargador creciente»
+## 3. Lanzables ×3 y «Cargador creciente»
 
-- **Tediore de usar y tirar (PLAN §6, «Tediore ×3»):** ya estaban completas antes de este
+- **Armas lanzables de usar y tirar (PLAN §6, «lanzables ×3»):** ya estaban completas antes de este
   lote: `throwaway` (Lanzada), `bloodhound` (Sabueso, modo `seek`) y `scatterbrain`
   (Racimo, modo `cluster`), más `partingshot` (Recarga detonante) de la tanda 3. La
   tanda 1 las dejó «para otra tanda» y la tanda 2 las cerró; el PLAN está actualizado en
   la línea 70.
-- **Faltan de la familia Tediore en el sentido de `IDEAS_EFECTOS.md` §45–49:** Patas,
+- **Faltan de la familia de armas lanzables en el sentido de `IDEAS_EFECTOS.md` §45–49:** Patas,
   Bumerán y Órbita. En `weapons/effects.ts:462-467` `reloadStart` solo emite
   `throwGun` con `mode: "seek" | "cluster"` o `floatGun`; los tres modos nuevos
   (correr con patas, arco de bumerán, esfera que persigue) exigen vuelo propio en
@@ -151,7 +151,7 @@ Resultado (17/12/2026, worktree remoto): `npx tsc --noEmit` salida 0; `vitest ru
 | 39 | Modo de ruptura | contador de impactos y cambio temporal de modo de disparo (semiautomática/ráfaga) en `Gun` |
 | 53 | Modo por apuntado | rama de `fire()` según `aimT`/ADS; cambio de modo y daño |
 
-### Fase 3 — Tediore (D, requiere física/vuelo nuevos)
+### Fase 3 — Armas lanzables (D, requiere física/vuelo nuevos)
 
 | # | Idea | Notas |
 |---:|---|---|

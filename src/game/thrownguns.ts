@@ -1,5 +1,5 @@
 /**
- * Vuelos de la familia Tediore (E40): Bumerán, Patas y Órbita. Solo matemática, sin Three.js: `gun.ts` mueve la copia
+ * Vuelos de la familia de armas lanzables (E40): Bumerán, Patas y Órbita. Solo matemática, sin Three.js: `gun.ts` mueve la copia
  * del arma, dispara y explota con lo que sale de aquí.
  */
 export interface P3 { x: number; y: number; z: number }

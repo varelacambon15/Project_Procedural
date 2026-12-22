@@ -63,7 +63,7 @@ El usuario aprobó 1, 3, 4, 5, 6 y 7 de la propuesta. El asalto a jefes (2) qued
   - **A:** Calibre alto (+12 % daño, +15 % retroceso), Ejecutor (+30 % por debajo del 30 % de vida), Recarga táctica (−25 % de tiempo con balas en el cargador), Recuperación (+6 de vida por baja), Munición disruptora (+25 % contra máquinas).
   - **B:** Munición fragmentaria (los críticos sueltan 3 esquirlas del 30 %), Rastreador (marca 4 s: +15 % contra el marcado), Golpe pesado (+8 % y empuja).
   - **L:** Throwaway / Usar y tirar (al recargar lanzas el arma, que explota con más fuerza cuantas más balas le quedan; recarga un 40 % más rápida), Overcharge / Sobrecarga (2,5 s sin disparar: siguiente disparo ×3, eléctrico y atraviesa 3), Hoarder / Acaparador (cada baja suma una bala por encima del cargador, hasta +50 %).
-  - Las otras dos legendarias de usar y tirar (Tediore ×3) quedan para otra tanda; reconocimiento y botín extra también.
+  - Las otras dos legendarias de usar y tirar (lanzables ×3) quedan para otra tanda; reconocimiento y botín extra también.
 - ✅ **Tanda 2 (04/12), 8 efectos:**
   - **A:** Culatazo rápido (+60 % cuerpo a cuerpo), Escáner (apuntar 0,5 s revela lo que tienes delante a 30 m durante 3 s, a través de las paredes), Botín extra (15 % de tirada de botín extra por baja).
   - **B:** Reconocimiento (las bajas revelan a los enemigos a 20 m durante 5 s), Doble gatillo (pistola, revólver, fusil y francotirador: dos disparos por pulsación al 60 %), Cañón al rojo (+2,5 % por disparo seguido, hasta +25 %).

@@ -38,7 +38,7 @@ o a la espera de una decisión tuya (abajo).
 | 41 | Ataque orbital por racha | L | `rc-l-orbital` | receta |
 | 42 | Cazador-asesino | L | `rc-l-hunterkiller` | receta |
 | 45 | Recarga detonante | L | `partingshot` | tanda 3 |
-| 46 | Lanzada (Tediore) | L | `throwaway` | tanda 1; reconstrucción en mano en E14 |
+| 46 | Lanzada (lanzable) | L | `throwaway` | tanda 1; reconstrucción en mano en E14 |
 | 50 | Rebote crítico | L | `rc-l-critricochet` | receta |
 | 51 | Puntería creciente | A | `growingaim` | tanda 5 |
 | 52 | Cargador creciente | B | `growingmag` | tanda 4 |
@@ -60,9 +60,9 @@ sobrecalentamiento, y otras dos armas lanzables, **Sabueso** (`bloodhound`) y **
 | 39 | Modo de ruptura | B | `breakmode` | 7 |
 | 53 | Modo por apuntado | B | `aimmode` | 7 |
 | 28 | Cañón fantasma | L | `ghostcannon` | 8 |
-| 47 | Patas (Tediore) | L | `legs` | 8 |
-| 48 | Bumerán (Tediore) | L | `boomerang` | 8 |
-| 49 | Órbita (Tediore) | L | `orbit` | 8 |
+| 47 | Patas (lanzable) | L | `legs` | 8 |
+| 48 | Bumerán (lanzable) | L | `boomerang` | 8 |
+| 49 | Órbita (lanzable) | L | `orbit` | 8 |
 
 Ninguna de las 13 se podía hacer solo con datos: todas necesitan un estado propio (temporizador, marca, contador o vuelo).
 Por eso se ordenan de menos a más código: la tanda 6 solo toca `src/weapons/effects.ts`, la 7 añade acciones al juego y la 8,

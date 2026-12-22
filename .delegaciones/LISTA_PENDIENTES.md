@@ -24,7 +24,7 @@ commit que lo haga; no está comprobado en el juego.
 13. Caída hacia atrás de los enemigos grandes (hay tambaleo, no caída).
 14. Efectos de combate: fogonazo, casquillos, trazadoras, impactos por material.
 15. Fichas de súper cada 5 niveles y Spirit Nova secreta (con sus umbrales: decisión del usuario).
-16. Las 4 legendarias de mecánica nueva (Tediore ×3, cargador creciente); efectos A/B: ~21 de ~38.
+16. Las 4 legendarias de mecánica nueva (lanzables ×3, cargador creciente); efectos A/B: ~21 de ~38.
 17. Montura de raíl instalable.
 18. Donantes M4A1, AK15, AR-15 Hera y el LAM del MK23 (los silenciadores ya están).
 19. Reclasificar 5 tipos de equipamiento a granadas; cuarto slot de Gear; animaciones de lanzar y activar equipamiento.
@@ -102,7 +102,7 @@ Ruleta de armas; 6 legendarias nuevas con contador (22 firmas); taller estilo Gu
 17. Lanzadores bajo el cañón (lanzagranadas, masterkey, lanzabolas), legendarios, con recarga propia. L.
 18. Accesorios nuevos (~11: bocas de revólver, pistola y escopeta, chokes, bípode) y quitar los duplicados de «Bajo el cañón». M. **En cola (29/11): encargos 77a (Blender) y 77b (integración).**
 19. Variedad real de ópticas (hoy 5 perfiles de estadísticas) y montura de raíl instalable (más adelante). M.
-20. Efectos de arma (29/11, legendaria nueva pedida por el usuario: arma que dispara esferas de energía de mucho daño y se sobrecalienta; ver también las ideas de habilidades del punto 16): ~38 efectos A/B/L nuevos + las 4 legendarias que faltan (Tediore ×3 y cargador creciente; esta familia es mecánica nueva). L–XL.
+20. Efectos de arma (29/11, legendaria nueva pedida por el usuario: arma que dispara esferas de energía de mucho daño y se sobrecalienta; ver también las ideas de habilidades del punto 16): ~38 efectos A/B/L nuevos + las 4 legendarias que faltan (lanzables ×3 y cargador creciente; esta familia es mecánica nueva). L–XL.
 21. Armas donantes y accesorios de los duplicados (M4A1, AK15, AR-15 Hera; LAM y silenciador del MK23; supresor y holográfica del SMGSUPP). M.
 22. Auditoría de armas deformes (continuación) y revisión de las bases. M.
 

@@ -1,5 +1,5 @@
 /**
- * Recarga «digistruct» de la legendaria Throwaway (estilo Tediore; encargo E14).
+ * Recarga «digistruct» de la legendaria Throwaway (encargo E14).
  * El jugador lanza el arma y otra nueva se construye en su mano. Aquí solo hay tiempos y fases,
  * sin Three.js: `gun.ts` las pinta (aparta el arma, la lanza y levanta la nueva con un plano de recorte).
  */
