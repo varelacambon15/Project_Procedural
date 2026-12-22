@@ -12,6 +12,8 @@ import { lado, rehacer } from "./lib/rehacer.mjs";
 import { airSide, biselar, sombra } from "./lib/biselar.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), man = JSON.parse(execFileSync("git", ["show", "86eb2b3e:assets/weapons/manifest.json"], { cwd: ROOT, maxBuffer: 1 << 28 }).toString("utf8"));
+// (las importadas no están en esa copia: se traen del catálogo actual para no perderlas al escribirlo)
+for (const w of JSON.parse(readFileSync(path.join(ROOT, "assets/weapons/manifest.json"), "utf8")).weapons) if (w.origen === "importada") man.weapons.push(w);
 const args = process.argv.slice(2), write = args.includes("--write"), fi = args.indexOf("--from"), from = fi >= 0 ? args.splice(fi, 2)[1] : null;
 /** Carpeta de salida (`--out`): para probar sin tocar los modelos del juego. */
 const oi = args.indexOf("--out"), DEST = oi >= 0 ? path.resolve(args.splice(oi, 2)[1]) : path.join(ROOT, "assets/weapons"), only = args.find((a) => !a.startsWith("--"))?.split(",");
