@@ -23,6 +23,9 @@ import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } fro
 import { coverMeshes, propGroup } from "./props/mesh";
 import { COVER_STYLE, coverGear } from "./props/covergear";
 import { Gate, gateSinks, GATE_T } from "./gates";
+import { settings } from "./settings";
+import { surfPlan, type Patch } from "./surfgear";
+import { decalMesh, liftMat, patchGeometry } from "./surfmesh";
 import { enemyGround } from "./ground";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
@@ -757,7 +760,12 @@ export class Raid {
     const screenMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 97) });
     const beamMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.6, roughness: 0.5 }), "steel", 1.6);
     const lineMat = new THREE.MeshBasicMaterial({ color: pal.trim, transparent: true, opacity: 0.55 });
-    const ceilMat = kit.ceiling();
+    const ceilMat = kit.ceiling() as THREE.MeshStandardMaterial;
+    // Techos de color liso y casi negro: placas con textura, un punto más claras (en laberinto y nexo el techo no se ve a propósito)
+    if (kit.id !== "labyrinth" && kit.id !== "nexus" && !kit.openSky && ceilMat.isMeshStandardMaterial && !ceilMat.userData.up) {
+      ceilMat.userData.up = true; if (!ceilMat.map) { ceilMat.color.multiplyScalar(2.2); surfaceMat(ceilMat, "ceiling", 2.4); }
+      ceilMat.emissive.copy(ceilMat.color).multiplyScalar(ceilMat.map && ceilMat.color.r > 0.9 ? 0.16 : 0.3); ceilMat.emissiveMap = ceilMat.map; ceilMat.emissiveIntensity = 1;
+    }
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
@@ -845,10 +853,19 @@ export class Raid {
         const made = parts.map((q) => box(q.x1 - q.x0, bh, q.z1 - q.z0, (q.x0 + q.x1) / 2, y, (q.z0 + q.z1) / 2, m, col));
         return made[0] ?? new THREE.Mesh(); // (entera en la boca: no se construye)
       } };
-      plane(w, d, cx, 0, cz, floorFor(w, d, room.i));
       const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
+      // Suelo y techo en paños con juntas, instalaciones y desgaste propios del tema (surfgear.ts)
+      const nv = Math.max(1, kit.floorVariants), surf = surfPlan(kit.id, w, d, H, { variants: nv, variant: room.i % nv, sky: kit.openSky, low: settings.quality === "low", top: Math.max(0, ...room.covers.filter(isSurface).map(topOf)), solid: room.covers.filter((c) => (c.y ?? 0) < 0.2).map((c) => ({ x: c.x - cx, z: c.z - cz, w: c.w, d: c.d })) }, rng(room.i * 6151 + map.seed * 31 + 17));
+      const paved = (list: readonly Patch[], y: number, mat: THREE.Material, up: boolean) => {
+        const m = new THREE.Mesh(patchGeometry(list, w, d, up, (mat as THREE.MeshStandardMaterial).userData?.surf?.tile), mat);
+        (m.geometry as { type: string }).type = "PlaneGeometry"; // (el acabado de abajo distingue suelo y techo por el tipo)
+        m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + cx, y, O.z + cz); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m);
+      };
+      for (let v = 0; v < nv; v++) { const l = surf.floor.filter((p) => p.variant === v); if (l.length) paved(l, 0, floorFor(w, d, v), true); }
+      const hung = coverMeshes(surf.hung, pal.accent); for (const m of hung) m.material = liftMat(m.material as THREE.MeshStandardMaterial);
+      for (const m of [...coverMeshes(surf.parts, pal.accent), ...hung, decalMesh(surf.decals, H)]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
       if (!kit.openSky) {
-        plane(w, d, cx, H, cz, ceilMat, false);
+        paved(surf.ceil, H, ceilMat, false);
         for (let z = cz - d / 2 + 4; z < cz + d / 2; z += 8) for (let x = cx - w / 2 + 5; x < cx + w / 2; x += 10) box(4, 0.06, 1.2, x, H - 0.05, z, panel, false);
       }
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
