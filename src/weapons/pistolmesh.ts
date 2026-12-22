@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { boreY, designPolys, guardDims, gripCorners, magFrame, muzzleOf, revFrame, type PistolDesign, type Pt } from "./pistolgen";
 import type { PartRole } from "./types";
-import { barrelOf, block, cutRect, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
+import { barrelOf, block, cutRect, drumMag, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
 import { arcPath, cutPoly, fillet, guardPath, loftPoly, sweep, type LoftOpts } from "./loft";
 
 /** Pieza por secciones (loft.ts) con su material. */
@@ -496,15 +496,9 @@ function buildCylinder(g: THREE.Object3D, d: PistolDesign, poly: Pt[], look: Pis
 /** Cargador: cuerpo con costados en relieve y testigos, y base con labio; el de tambor, torneado con radios y llave. */
 function buildMag(g: THREE.Object3D, d: PistolDesign, poly: Pt[], depth: number) {
   const hw = depth / 2, K = d.mag.kind;
-  if (K === "drum" && poly.length > 10) {
-    const cx = poly.reduce((s, q) => s + q[0], 0) / poly.length, cy = poly.reduce((s, q) => s + q[1], 0) / poly.length, R = Math.hypot(poly[0][0] - cx, poly[0][1] - cy);
-    const half: Pt[] = [[0, 0], [0, R * 0.78], [0.0016, R * 0.8], [0.0016, R * 0.92], [0.004, R], [depth * 0.4, R], [depth * 0.42, R * 0.96]];
-    g.add(turned([...half, ...half.slice().reverse().map(([u, r]) => [depth - u, r] as Pt)], [cx, cy, -hw], "magazine", 24, "z"));
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 6; i++) { const o = new THREE.Group(), m = prism([[R * 0.28, -0.0028], [R * 0.7, -0.0042], [R * 0.73, 0], [R * 0.7, 0.0042], [R * 0.28, 0.0028]], s * (hw - 0.0003), s * (hw + 0.0013), "magazine", 0.0006); hideBack(m, s as 1 | -1); o.add(m); o.position.set(cx, cy, 0); o.rotation.z = (i / 6) * Math.PI * 2 + 0.2; g.add(o); }
-      g.add(turned(([[0, R * 0.22], [0.0022, R * 0.2], [0.0022, R * 0.13], [0.001, R * 0.12], [0.001, 0]] as Pt[]).map(([u, r]) => [u * s, r] as Pt), [cx, cy, s * hw], "procmetal", 12, "z"));
-    }
-    const key = prism(cutRect(-R * 0.3, -0.002, R * 0.3, 0.002, 0.0015), -hw - 0.0042, -hw - 0.0012, "procmetal", 0.0007); key.position.set(cx, cy, 0); key.rotation.z = 0.6; g.add(key);
+  if (K === "drum" && poly.length === 8) {
+    const cx = poly.reduce((s, q) => s + q[0], 0) / 8, cy = poly.reduce((s, q) => s + q[1], 0) / 8, m = drumMag(depth / 2, 0.036, 0, "magazine", 28);
+    m.position.set(cx, cy, 0); m.rotation.z = -magFrame(d).a; g.add(m);
     return;
   }
   const quad = poly.length === 4;

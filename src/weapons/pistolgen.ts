@@ -338,12 +338,11 @@ export function designPolys(d: PistolDesign): PartPoly[] {
   const down = (t: number): Pt => [mf.top[0] - Math.sin(a) * t, mf.top[1] - Math.cos(a) * t];
   if (d.mag.kind === "drum") {
     // Tambor unido por un cuello a la base de la empuñadura (nada flotando)
-    // Como los tambores reales de pistola: cuello largo (el cargador asoma) y disco grande adelantado hacia el guardamonte
-    const R = 0.031, neck = 0.03, d0 = down(neck + R * 0.55), fwd = R * 0.7, poly: Pt[] = [];
-    const c: Pt = [d0[0] + Math.cos(a) * fwd, d0[1] - Math.sin(a) * fwd];
+    // Eje paralelo al cañón, como los cartuchos: de costado se ve el canto; el disco, de frente (antes iba girado 90°)
+    const R = 0.031, T = 0.036, neck = 0.026, m = down(neck + R * 0.9), c: Pt = [m[0] + Math.cos(a) * 0.004, m[1] - Math.sin(a) * 0.004];
     out.push({ role: "mag", depth: w * 0.62, poly: quadAlong(down(-0.004), down(neck + 0.008), mw * 0.9, a) });
-    for (let i = 0; i < 14; i++) { const t = (i / 14) * Math.PI * 2; poly.push([c[0] + Math.cos(t) * R, c[1] + Math.sin(t) * R]); }
-    out.push({ role: "mag", depth: w * 1.35, poly });
+    const at = (u: number, v: number): Pt => [c[0] + Math.cos(a) * u - Math.sin(a) * v, c[1] - Math.sin(a) * u - Math.cos(a) * v], h = T / 2, k = 0.004;
+    out.push({ role: "mag", depth: R * 2, poly: [at(-h + k, -R), at(h - k, -R), at(h, -R + k), at(h, R - k), at(h - k, R), at(-h + k, R), at(-h, R - k), at(-h, -R + k)] });
   } else if (d.mag.kind === "curved") {
     // Petaca curva que se dobla hacia delante
     const n = 6, len = d.mag.len, fr: Pt[] = [], bk: Pt[] = [];

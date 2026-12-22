@@ -107,3 +107,19 @@ describe("piezas por secciones", () => {
     expect(safeBevel(fillet(rectP(0, 0, 0.1, 0.1), 0.004, 3), [], 0.05)).toBeLessThan(0.004);
   });
 });
+
+describe("cargadores de tambor", () => {
+  it("van con el eje paralelo al cañón: de costado se ve el canto y de frente el disco", () => {
+    const size = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+    let n = 0;
+    for (const id of ["ldrum", "sdrum"]) for (const era of LONG_ARCHES.find((a) => a.id === id)!.eras) {
+      const s = size(buildLong(longArchDesign(id, era)).parts.find((p) => p.role === "magazine")!.object);
+      expect(s.z, `${id} ${era}`).toBeGreaterThan(s.x * 1.2); n++;
+    }
+    for (const a of PISTOL_ARCHES.filter((q) => q.family !== "revolver")) {
+      const d = archDesign(a.id, a.eras[0]); d.mag.kind = "drum"; const s = size(buildPistol(d).parts.find((p) => p.role === "magazine")!.object);
+      expect(s.z, a.id).toBeGreaterThan(0.055); n++;
+    }
+    expect(n).toBeGreaterThan(6);
+  });
+});

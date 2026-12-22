@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { longFeedX, longFrame, longPolys, type LongDesign, type LPoly, type Pt } from "./longgen";
 import { arcPath, cutPoly, fillet, guardPath, loftPoly, sweep } from "./loft";
-import { band, barrelOf, block, cutRect, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
+import { band, barrelOf, block, cutRect, drumMag, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
 import type { PartRole } from "./types";
 
 const loft = (p: LPoly, name: string, rTop: number, rBot: number, segs = 2, n = 26, o: Partial<Parameters<typeof loftPoly>[1]> & { fr?: number } = {}) =>
@@ -460,21 +460,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
 
   function magazine(p: LPoly) {
     const g = G("magazine"), [x0, x1, y0, y1] = boxOf(p.poly), hw = p.depth / 2, K = d.feed.kind;
-    if (p.poly.length >= 16) {
-      // Tambor: caja torneada con llanta, radios en relieve, buje y (en el giratorio) sus recámaras
-      const cx = p.poly.reduce((a, q) => a + q[0], 0) / p.poly.length, cy = p.poly.reduce((a, q) => a + q[1], 0) / p.poly.length, R = (x1 - x0) / 2;
-      const rim: Pt[] = [[0, 0], [0, R * 0.8], [0.002, R * 0.83], [0.002, R * 0.93], [0.0045, R * 0.99], [0.0045 + p.depth * 0.18, R * 0.99]], half = rim.length;
-      const back = rim.slice(0, half).reverse().map(([u, r]) => [p.depth - u, r] as Pt);
-      g.add(turned([...rim, [p.depth * 0.36, R], [p.depth * 0.37, R * 0.965], [p.depth * 0.42, R * 0.965], [p.depth * 0.43, R], [p.depth * 0.57, R], [p.depth * 0.58, R * 0.965], [p.depth * 0.63, R * 0.965], [p.depth * 0.64, R], ...back], [cx, cy, -hw], "magazine", 32, "z"));
-      for (const s of [-1, 1]) {
-        if (K === "cylinder") for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.add(turned(([[0, R * 0.17], [0.0014, R * 0.155], [0.0014, R * 0.12], [0.0002, R * 0.115], [0.0006, 0]] as Pt[]).map(([u, r]) => [u * s, r] as Pt), [cx + Math.cos(a) * R * 0.6, cy + Math.sin(a) * R * 0.6, s * (hw - 0.0004)], "procsteel", 8, "z")); }
-        else for (let i = 0; i < 8; i++) { const h = new THREE.Group(); h.position.set(cx, cy, 0); h.rotation.z = (i / 8) * Math.PI * 2; h.add(prism([[R * 0.3, -0.003], [R * 0.74, -0.0045], [R * 0.76, 0], [R * 0.74, 0.0045], [R * 0.3, 0.003]], s * (hw - 0.0004), s * (hw + 0.0014), "magazine", 0.0007)); g.add(h); }
-        g.add(turned(([[0, R * 0.26], [0.002, R * 0.24], [0.002, R * 0.16], [0.005, R * 0.14], [0.005, 0]] as Pt[]).map(([u, r]) => [u * s, r] as Pt), [cx, cy, s * (hw - 0.0003)], "procmetal", 14, "z"));
-        for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * Math.PI * 2; screw(g, cx + Math.cos(a) * R * 0.88, cy + Math.sin(a) * R * 0.88, s * (hw - 0.002), s, 0.0021); }
-      }
-      { const key = prism([[-R * 0.17, -0.003], [R * 0.17, -0.003], [R * 0.17, 0.003], [-R * 0.17, 0.003]], hw + 0.0044, hw + 0.0075, "procmetal", 0.0009); key.rotation.z = 0.5; key.position.set(cx, cy, 0); g.add(key); }
-      return;
-    }
+    if ((K === "drum" || K === "cylinder") && p.poly.length === 8) { const m = drumMag(p.depth / 2, x1 - x0, K === "cylinder" ? 8 : 0); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); g.add(m); return; }
     if (K === "drum" || K === "cylinder") { g.add(prism(p.poly, -hw, hw, "magazine", 0.0018)); sides(g, hw - 0.0004, 0.0012, (z0, z1) => { const G2 = new THREE.Group(); for (const x of [x0 + 0.01, x1 - 0.01]) G2.add(prism(rectP(x - 0.002, y0 + 0.002, x + 0.002, y1 - 0.004), z0, z1, "magazine", 0.0005)); return G2; }); return; }
     if (K === "belt" && p.poly.length === 5) {
       // Caja de cinta: cuerpo con aspa estampada, tapa con pestillo, asa y la cinta de cartuchos entrando en el cajón

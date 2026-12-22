@@ -220,3 +220,29 @@ export function safeBevel(poly: P2[], holes: P2[][], c: number): number {
   }
   return Math.max(0.0004, b);
 }
+
+/**
+ * Cargador de tambor de radio `R` y grueso `T`, centrado en el origen y con el eje en X (paralelo al cañón, como los
+ * cartuchos): llanta torneada con acanaladuras, radios en relieve, buje, tornillos y llave de cuerda. `chambers` > 0 =
+ * cilindro giratorio de escopeta, con sus recámaras a la vista en lugar de los radios.
+ */
+export function drumMag(R: number, T: number, chambers = 0, name = "magazine", seg = 26): THREE.Group {
+  const o = new THREE.Group(), g = new THREE.Group(), hw = T / 2;
+  const rim: P2[] = [[0, 0], [0, R * 0.8], [0.002, R * 0.83], [0.002, R * 0.93], [0.0045, R * 0.99], [T * 0.2, R * 0.99]];
+  const band: P2[] = []; for (const u of [0.24, 0.42, 0.6]) band.push([T * u, R], [T * (u + 0.012), R * 0.955], [T * (u + 0.12), R * 0.955], [T * (u + 0.132), R]);
+  g.add(turned([...rim, ...band, ...rim.slice().reverse().map(([u, r]) => [T - u, r] as P2)], [0, 0, -hw], name, seg, "z"));
+  const cap = (p: P2[], s: number): P2[] => p.map(([u, r]) => [u * s, r]);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      if (chambers) g.add(turned(cap([[0, R * 0.17], [0.0014, R * 0.155], [0.0014, R * 0.12], [0.0002, R * 0.115], [0.0006, 0]], s), [Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, s * (hw - 0.0004)], "procsteel", 10, "z"));
+      else { const h = new THREE.Group(), m = prism([[R * 0.3, -0.003], [R * 0.74, -0.0045], [R * 0.76, 0], [R * 0.74, 0.0045], [R * 0.3, 0.003]], s * (hw - 0.0004), s * (hw + 0.0014), name, 0.0007); hideBack(m, s as 1 | -1); h.rotation.z = a; h.add(m); g.add(h); }
+    }
+    g.add(turned(cap([[0, R * 0.26], [0.002, R * 0.24], [0.002, R * 0.16], [0.005, R * 0.14], [0.005, 0]], s), [0, 0, s * (hw - 0.0003)], "procmetal", 16, "z"));
+    for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * Math.PI * 2; screw(g, Math.cos(a) * R * 0.88, Math.sin(a) * R * 0.88, s * (hw - 0.002), s, 0.0021); }
+  }
+  // Llave de cuerda, en la cara de delante
+  const key = prism([[-R * 0.17, -0.003], [R * 0.17, -0.003], [R * 0.17, 0.003], [-R * 0.17, 0.003]], hw + 0.0044, hw + 0.0075, "procmetal", 0.0009); key.rotation.z = 0.5; g.add(key);
+  g.rotation.y = Math.PI / 2; o.add(g);
+  return o;
+}

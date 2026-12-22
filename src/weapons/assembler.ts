@@ -15,7 +15,7 @@ import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { flatWall, fuse, wallOf } from "./detail";
+import { block, drumMag, flatWall, fuse, wallOf } from "./detail";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 /** Despiece de las pistolas generadas por código. */
@@ -636,11 +636,7 @@ export class WeaponAssembler {
         // Cargador de tambor (pieza cilíndrica, como los reales) en el pozo
         const d = drumOf(bodyE);
         const drum = new THREE.Group();
-        const can = new THREE.Mesh(new THREE.CylinderGeometry(d.R, d.R, d.w, 24), new THREE.MeshStandardMaterial({ name: "drum" }));
-        can.rotation.x = Math.PI / 2; drum.add(can);
-        const neck = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.05, d.R), 0.03, d.w * 0.55), new THREE.MeshStandardMaterial({ name: "drum" }));
-        neck.position.set(0, d.R, 0); drum.add(neck);
-        for (const z of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(d.R * 0.45, d.R * 0.45, 0.004, 16), new THREE.MeshStandardMaterial({ name: "drum" })); cap.rotation.x = Math.PI / 2; cap.position.z = z * (d.w / 2 + 0.002); drum.add(cap); }
+        drum.add(drumMag(d.R, d.w, 0, "drum"), block(Math.min(0.044, d.w * 0.95), 0.03, 0.026, 0, d.R, 0, "drum", 0.002));
         drum.position.set(d.x, d.y, 0);
         add(drum, "magazine", { id: "drum", label: "Drum", pack: "proc" } as AssetEntry, [0, -1.2, 0]);
       } else if (magPick && bodyE.sockets.magazine) {

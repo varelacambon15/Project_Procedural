@@ -181,7 +181,7 @@ const MIN_BARREL_D: Record<LFamily, number> = { lmg: 0.025, shotgun: 0.022, bull
 export function longFeedX(d: LongDesign): number {
   const k = d.feed.kind;
   if (k !== "box" && k !== "curved" && k !== "belt" && k !== "drum" && k !== "cylinder") return d.feed.x;
-  const halfW = k === "belt" ? 0.06 : k === "drum" || k === "cylinder" ? d.feed.len : k === "curved" ? 0.025 : d.family === "shotgun" ? 0.035 : 0.025;
+  const halfW = k === "belt" ? 0.06 : k === "drum" || k === "cylinder" ? d.feed.w / 2 : k === "curved" ? 0.025 : d.family === "shotgun" ? 0.035 : 0.025;
   const guardFront = d.grip.kind === "pistol" ? d.grip.x + 0.062 : 0.06;
   return Math.max(d.feed.x, guardFront + halfW + 0.003);
 }
@@ -317,10 +317,11 @@ export function longPolys(d: LongDesign): LPoly[] {
     const p0: Pt = [A.x, top - 0.004];
     out.push({ role: "mag", depth: A.w, poly: [[p0[0] - 0.03, p0[1]], [p0[0] + 0.03, p0[1]], [p0[0] + 0.05, p0[1] + A.len * 0.5], [p0[0] + 0.075, p0[1] + A.len], [p0[0] + 0.02, p0[1] + A.len + 0.006], [p0[0] - 0.008, p0[1] + A.len * 0.5]] });
   } else if (A.kind === "drum" || A.kind === "cylinder") {
-    const R0 = A.len, cx = longFeedX(d), cy = bot - R0 * 0.85 - 0.01, poly: Pt[] = [];
-    for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; poly.push([cx + Math.cos(t) * R0, cy + Math.sin(t) * R0]); }
-    out.push({ role: "mag", depth: A.w, poly });
-    out.push({ role: "mag", depth: A.w * 0.5, poly: rect(cx - 0.022, cy + R0 * 0.6, cx + 0.022, bot + 0.004) });
+    // El tambor va con el eje paralelo al cañón, como los cartuchos que lleva dentro: el disco se ve de frente y, de
+    // costado, solo su canto (22/12, nota del usuario: estaban girados 90°). `len` es el radio y `w`, el grueso.
+    const R0 = A.len, cx = longFeedX(d), cy = bot - R0 * 0.85 - 0.01, t = A.w / 2, c = 0.005;
+    out.push({ role: "mag", depth: R0 * 2, poly: [[cx - t + c, cy - R0], [cx + t - c, cy - R0], [cx + t, cy - R0 + c], [cx + t, cy + R0 - c], [cx + t - c, cy + R0], [cx - t + c, cy + R0], [cx - t, cy + R0 - c], [cx - t, cy - R0 + c]] });
+    out.push({ role: "mag", depth: Math.min(0.036, R.w * 0.75), poly: rect(cx - 0.022, cy + R0 * 0.6, cx + 0.022, bot + 0.004) });
   } else if (A.kind === "belt") {
     const bx0 = longFeedX(d) - 0.06, by1 = bot - 0.004;
     out.push({ role: "mag", depth: A.w, poly: [[bx0, by1], [bx0 + A.len, by1], [bx0 + A.len, by1 - A.len * 0.9], [bx0 + 0.01, by1 - A.len * 0.95], [bx0, by1 - A.len * 0.85]] });

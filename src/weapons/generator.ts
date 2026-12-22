@@ -802,7 +802,7 @@ export class WeaponGenerator {
     }
     const magPick = parts.find((p) => p.role === "magazine");
     if (magPick && base.sockets.magazine) {
-      if (tw.drum) { const d = drumOf(base); boxes.push({ x0: d.x - d.R, x1: d.x + d.R, y0: d.y - d.R, y1: d.y + d.R }); }
+      if (tw.drum) { const d = drumOf(base); boxes.push({ x0: d.x - d.w / 2, x1: d.x + d.w / 2, y0: d.y - d.R, y1: d.y + d.R }); }
       else {
         const m = this.byId.get(magPick.from); const prof = m?.profiles?.magazine; const have = m?.sockets.magazine, want = base.sockets.magazine;
         if (prof && have) {
@@ -1558,7 +1558,7 @@ export const bodyZones = (prof: { x0: number; x1: number }, t: Tweaks): Stretch[
   if ((t.stock ?? 1) !== 1) out.push(midZone(prof.x0, prof.x0 + L * 0.34, t.stock, 0.12, 0.25, true));
   return out;
 };
-/** Cargador de tambor en el pozo del cargador: centro y radio. */
+/** Cargador de tambor en el pozo del cargador: centro, radio y grueso (a lo largo del cañón: el eje va paralelo a él). */
 export function drumOf(base: AssetEntry) {
   const m = base.sockets.magazine!; const h = m.size?.[1] ?? 0.1;
   const R = Math.min(0.07, Math.max(0.045, h * 0.42));
