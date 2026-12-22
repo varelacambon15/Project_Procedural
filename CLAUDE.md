@@ -30,6 +30,7 @@ Looter-shooter FPS procedural. TypeScript + Three.js r160 + Vite + Vitest; Elect
 ## Estructura útil
 - `src/game/` juego (dummies = enemigos, gun = arma en primera persona, arms = brazos, raidgen/hackgen/arenagen = niveles, save = guardado, ui/ = menús y taller).
 - `src/weapons/` generador procedural de armas. `src/data/` datos. `tests/` tests. `raw/pack*` modelos GLB propios y donantes. `assets/` recursos del juego.
+- **Modelos de Tripo u otros (GLB):** `node tools/importar-modelo.mjs` (skill `importar-modelo`, guía `docs/TRIPO.md`). Recetas en `raw/tripo/`; no se editan a mano ni el manifest ni el GLB de salida.
 - `.delegaciones/` notas de trabajo: `PROGRESO.md`, `TRASPASO_COMPLETO_24-11.md`, `PLAN_ENEMIGOS.md`, `PLAN_COMBATE_Y_CAMPANA.md`, `LISTA_PENDIENTES.md`, `encargos/` (47–59), tablas de poses, referencias. `docs/` documentación (`ESTADO.md`, `DISENO.md`, `ECONOMIA.md`).
 - Trabajo asignado a esta sesión: `docs/BRIEFS_OPUS.md`. **Empieza por la tarea 13 (posición de armas, animaciones y gunplay)**; el resto de tareas (1–12) van después, en el orden recomendado.
 - El juego expone `window.__game` (en `src/game/main.ts`) para pruebas con Playwright; dev server `npm run dev` (puerto 5199).

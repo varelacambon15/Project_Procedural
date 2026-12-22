@@ -1,0 +1,84 @@
+# Meter en el juego modelos de Tripo
+
+Sirve para armas, enemigos, robots, jefes y objetos hechos en Tripo (o en Meshy, Blender…). Un solo comando lo orienta, lo pone a su tamaño, quita la ondulación, lo separa en piezas, lo baja de triángulos y lo da de alta.
+
+## 1. Cómo pedirlo en Tripo
+
+### Armas
+1. **Parte de una imagen**, no de un texto. Vista lateral pura, arma entera, fondo liso, luz suave.
+2. **Que no salga nada más**: ni manos, ni correa, ni mira, ni silenciador, ni linterna, ni bípode. El juego monta los suyos encima.
+3. **Las piezas, bien separadas a la vista**: hueco entre la empuñadura y el cargador, y el cargador asomando por debajo.
+4. **Diseño propio.** Mezcla ideas; si se reconoce una marca o un modelo real, cámbialo antes de generar.
+5. **Detalle grande y claro** (raíles, tornillos, ventanas, nervios). El relieve de menos de 1 mm se pierde. Sin letras.
+6. Genera **sin textura**: el juego pinta las armas con sus propios acabados, así que ahí la textura es crédito tirado.
+7. **Separa en piezas** (segmentación) y, si te lo ofrece, **completa las piezas** después: tapa los huecos que deja el corte.
+8. Exporta en **GLB**, con **100.000–200.000 caras**. Sin «quad» (sale en FBX) y sin «low poly»: de bajar los triángulos se encarga la herramienta.
+
+Texto que puedes pegar en el generador de imágenes, cambiando lo que va entre corchetes:
+
+> Side view, perfectly orthographic, of an original fictional [assault rifle], [modern military / rustic / sci-fi] style, realistic proportions, highly detailed machined metal and polymer, clearly separated stock, receiver, handguard, pistol grip and magazine, no optics, no sling, no hands, no suppressor, no text, no logos, plain light grey background, even studio lighting, full weapon in frame.
+
+### Soldados y otros humanoides
+1. Imagen de **frente**, de cuerpo entero, brazos separados del cuerpo (en T o en A) y **manos vacías**: el arma la pone el juego.
+2. Colores planos y pocos: ropa, chaleco, partes oscuras, un color de acento y un **visor de color vivo**. El juego cambia esos colores según el tipo de enemigo.
+3. Aquí **sí** hace falta textura (de ella se sacan los colores).
+4. Pulsa **Auto Rig** (humanoide). Vale cualquier formato de huesos: Tripo, Mixamo, Unity o Unreal. Para eso Tripo admite hasta 100.000 caras.
+5. Exporta en **GLB con esqueleto**. No hacen falta animaciones: el juego usa las suyas.
+
+### Robots, jefes y objetos
+Con textura. Si algo se mueve (patas, cabeza, puerta), **separa en piezas**; si no, vale entero. GLB.
+
+### Antes de publicar el juego
+La licencia comercial depende del plan de Tripo: míralo en tu cuenta. Tripo borra los archivos a los pocos días, así que descárgalos en cuanto los tengas.
+
+## 2. Meterlo
+
+Sube el `.glb` al chat y di «importa esta arma, es un fusil y se llama X». Lo que hace el chat (o tú, a mano):
+
+```bash
+node tools/importar-modelo.mjs fusil.glb --id halcon --tipo rifle --nombre "HALCÓN-5" --era modern --accion automatica
+```
+
+Tipos: `rifle`, `bullpup`, `smg`, `lmg`, `sniper`, `shotgun`, `pistol`, `revolver`, `humanoide`, `robot`, `jefe`, `objeto`. `--ayuda` enseña todas las opciones.
+
+Deja tres cosas:
+- `raw/tripo/<id>.glb` y `raw/tripo/<id>.json`: el original y su **receta** (todo lo que se corrige queda ahí; se puede repetir cuando se quiera).
+- `raw/tripo/hojas/<id>.png`: la **hoja de revisión**.
+- El arma en `assets/weapons/kit39/x-t-<id>.glb` y en el catálogo, **sin salir en el botín** hasta aprobarla.
+
+## 3. Mirar la hoja y corregir
+
+Hay que mirar siempre la hoja. Arriba, original y resultado; abajo, las piezas separadas por color y una regla en metros.
+
+| Lo que se ve | Cómo se arregla |
+|---|---|
+| Boca abajo o mirando atrás | `--voltear arriba` · `--voltear boca` (y `--giro x,y,z` en grados para casos raros) |
+| El cargador coge de más o de menos | `--corte cargador=x0,x1,y` leyendo la regla (de x0 a x1, todo lo que quede por debajo de y) |
+| La empuñadura, igual | `--corte empunadura=x0,x1,y` |
+| La culata o el guardamanos empiezan mal | `--corte culata=x` · `--corte guardamanos=x` |
+| No lleva alguna de esas piezas | `--corte cargador=no` |
+| Una malla suelta en la pieza equivocada | `--pieza tripo_part_3=guardamanos` (`fuera` la quita; `cortar` la reparte por zonas) |
+| Se ha perdido relieve | `--alisar 0.4` |
+| Sigue ondulada | `--alisar 1.6` |
+| Tamaño raro | `--largo 0.82` (metros) |
+
+Ejemplo: `node tools/importar-modelo.mjs halcon --corte cargador=-0.08,0.06,0.03`. Se dice solo lo que cambia; lo demás ya está en la receta. Con `--quitar cortes` se vuelve al reparto automático.
+
+Si la malla viene muy abierta, con piezas fundidas entre sí o con la forma mal, **es más rápido volver a generarla en Tripo** que corregirla.
+
+## 4. Ponerlo en juego
+
+- **Arma:** `node tools/importar-modelo.mjs halcon --aprobar`. Entra en el botín y sus piezas se mezclan con las demás. Al crecer el catálogo cambia el sorteo de armas nuevas; las guardadas no. `--retirar` la saca.
+- **Enemigo o robot:** se le dice a qué modelo reemplaza: `--sustituye enemigos/soldado_base --aprobar`. Si le falta alguna pieza que el juego mueve, avisa y no lo cambia.
+- **Piezas móviles** de un robot: `--movil mov_pata_1=tripo_part_2` (los nombres tienen que ser los del modelo al que sustituye; robot mirando a +X, con `--giro` si hace falta).
+- **Punto débil** de un robot: el juego lo reconoce por el nombre de la malla. Separa la cabeza en Tripo y renómbrala (`--renombrar tripo_part_3=craneo` en el sabueso; los demás nombres están en `zoneOf`, en `src/game/enemymodels.ts`). Los soldados no lo necesitan.
+- Un enemigo u objeto **nuevo**, que no sustituye a ninguno, sale en `raw/tripo/salida/` y hay que programarlo aparte.
+
+Después de aprobar: `npx vitest run tests/importar-modelo.test.ts tests/armas_pack.test.ts tests/miras_ads.test.ts` y una captura del arma montada.
+
+## Límites conocidos
+- Probado con modelos de prueba fabricados aquí a imitación de los de Tripo (una malla, ondulada, girada, con 200.000–660.000 triángulos), no con un archivo real de Tripo. El primero puede pedir algún ajuste.
+- El reparto automático acierta casi siempre en fusiles, subfusiles y ametralladoras; en pistolas, revólveres y formas raras hay que mirarlo con más cuidado.
+- En las pistolas el cargador va dentro de la empuñadura: si no viene suelto, se fabrica uno.
+- Triángulos: armas largas 12.000, cortas 9.000, soldados 4.000, robots 3.500, objetos 3.000, jefes 6.000 (`--triangulos` lo cambia).
+- La hoja de revisión y la lectura de texturas necesitan Playwright con Chromium (en los chats en la nube ya está).
