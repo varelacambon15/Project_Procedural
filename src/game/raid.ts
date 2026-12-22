@@ -9,6 +9,7 @@ import { disposeObject3D } from "./dispose";
 import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
 import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
+import { clipToLanes, doorLanes } from "./doorclip";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
@@ -805,6 +806,13 @@ export class Raid {
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
+      // Lo que el kit construye alrededor de la sala se corta en las bocas de las puertas (doorclip.ts)
+      const lanes = doorLanes(map, room);
+      const skin: ThemeWorld = { ...world, box: (bw, bh, bd, x, y, z, m, col = true) => {
+        const parts = clipToLanes({ x0: x - bw / 2, x1: x + bw / 2, y0: y - bh / 2, y1: y + bh / 2, z0: z - bd / 2, z1: z + bd / 2 }, lanes);
+        const made = parts.map((q) => box(q.x1 - q.x0, bh, q.z1 - q.z0, (q.x0 + q.x1) / 2, y, (q.z0 + q.z1) / 2, m, col));
+        return made[0] ?? new THREE.Mesh(); // (entera en la boca: no se construye)
+      } };
       plane(w, d, cx, 0, cz, floorFor(w, d, room.i));
       const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
       if (!kit.openSky) {
@@ -837,7 +845,7 @@ export class Raid {
         }
         // Relieve propio del kit (vigas, petos, hornos...) a lo largo de este lado
         const inward = s === "n" || s === "e" ? -1 : 1;
-        kit.wallRelief?.(world, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
+        kit.wallRelief?.(skin, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
       };
       (["n", "s", "e", "w"] as const).forEach((s, si) => side(s, si));
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
@@ -969,10 +977,10 @@ export class Raid {
         }
       }
       // Geometría propia del kit: cerchas de nave, torres lejanas, equipos de azotea...
-      kit.shell?.(world, room, H, doors);
+      kit.shell?.(skin, room, H, doors);
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
-      kit.emblem?.(world, room, doors, H);
-      if (SIGNATURE_HAZARDS) kit.signature?.(world, room, doors, hazardAt);
+      kit.emblem?.(skin, room, doors, H);
+      if (SIGNATURE_HAZARDS) kit.signature?.(skin, room, doors, hazardAt);
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
       // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
