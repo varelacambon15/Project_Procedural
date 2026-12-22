@@ -152,7 +152,7 @@ export class InventoryScreen {
   open(storage = false) {
     this.storageMode = storage; this.isOpen = true; this.el.hidden = false; if (storage) this.tab = "gear";
     // E36: la entrada de los paneles (sube 10 px y aparece) solo al abrir, no en cada redibujo
-    this.el.classList.add("opening"); clearTimeout(this.openT); this.openT = window.setTimeout(() => this.el.classList.remove("opening"), 600);
+    this.el.classList.add("opening"); clearTimeout(this.openT); this.openT = setTimeout(() => this.el.classList.remove("opening"), 600);
     this.drawn = "";
     this.el.classList.toggle("storage-mode", storage);
     this.el.querySelector("h1")!.textContent = t(storage ? "ui.storage" : "ui.inventory");
@@ -160,7 +160,7 @@ export class InventoryScreen {
     if (!this.selected || (!storage && w?.area === "storage")) this.sel = this.inv.current?.uid ?? this.inv.carried[0]?.uid ?? (storage ? this.inv.all[0]?.uid : null) ?? null;
     this.render();
   }
-  private openT = 0;
+  private openT: ReturnType<typeof setTimeout> | undefined;
   close() { this.isOpen = false; this.el.hidden = true; this.el.classList.remove("storage-mode"); this.el.querySelector("h1")!.textContent = t("ui.inventory"); this.hooks.close(); }
   /** Tras quitar el arma elegida: la equipada, o la primera que se vea. */
   private reselect() { this.sel = this.inv.current?.uid ?? (this.storageMode ? this.inv.all : this.inv.carried)[0]?.uid ?? null; }
