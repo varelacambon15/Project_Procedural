@@ -1455,6 +1455,8 @@ export class WeaponAssembler {
       for (const p of parts) if (p.role === "scope" && p.from.id !== "rail" && p.from.id !== "riser") { const bb = new THREE.Box3().setFromObject(p.object); if (!bb.isEmpty() && bb.min.x > ironRearX + 0.08 && bb.max.x > bx) { bx = bb.max.x; best = bb; } }
       if (best && Math.abs(best.max.y - 0.0015 - sight) < 0.006) sight = best.max.y - 0.0015;
     }
+    // (la cinta de la era rústica sobresale un poco de la culata: en culatas altas asomaba en la línea de mira; ahí no se pone)
+    if (sight !== null) for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (p.from.id !== "era-tape") continue; p.object.updateWorldMatrix(true, true); if (new THREE.Box3().setFromObject(p.object).max.y > sight - 0.002) { group.remove(p.object); parts.splice(i, 1); } }
     // X de la lente trasera de la óptica visible (montada o propia del modelo), sin contar miras de hierro, raíles ni bases
     let opticX: number | undefined;
     if (ironRearX === null) {
