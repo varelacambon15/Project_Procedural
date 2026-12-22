@@ -34,7 +34,7 @@ function run(key: string, seed: number, range: number, speed: number, boxes = bo
 const start = (seed: number) => { let s = seed * 7919 + 13; const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff); return { x: -22 + rnd() * 44, z: 78 + rnd() * 10 }; };
 const N = 60;
 describe("los enemigos rodean los obstáculos", () => {
-  it.each([["basic", 1.9, 3.4], ["cybergrenadier", 2.4, 3], ["cyberrifle", 16, 3.2], ["hound", 1.8, 5]] as const)("%s llega a atacar", (key, range, speed) => {
+  it.each([["basic", 1.9, 3.4], ["cybershotgun", 2.4, 3], ["cyberrifle", 16, 3.2], ["hound", 1.8, 5]] as const)("%s llega a atacar", (key, range, speed) => {
     const r = Array.from({ length: N }, (_, i) => run(key, i + 1, range, speed)), ok = r.filter((x) => x.ok).length;
     if (process.env.NUM) { console.log(key, "ataca", ok, "/", N, "· parado", (r.reduce((a, x) => a + x.still, 0) / N).toFixed(2), "s · tarda", (r.filter((x) => x.ok).reduce((a, x) => a + x.t, 0) / Math.max(1, ok)).toFixed(1), "s"); return; }
     expect(ok / N).toBeGreaterThanOrEqual(0.95); expect(r.every((x) => !x.inside)).toBe(true);
