@@ -18,10 +18,11 @@ import { kitFor } from "./themes";
 import { ALBEDO_CAP, dressPainted, paintedTex } from "./paintedtex";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
 import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
-import { startAmbience, stopAmbience } from "./audio";
+import { gateSound, startAmbience, stopAmbience } from "./audio";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
 import { coverMeshes, propGroup } from "./props/mesh";
 import { COVER_STYLE, coverGear } from "./props/covergear";
+import { Gate, gateSinks, GATE_T } from "./gates";
 import { enemyGround } from "./ground";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
@@ -63,6 +64,8 @@ export interface RaidHooks {
 const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
 /** Temas que seguían apagados: se les levanta la lectura del mapa con un emisivo suave sobre la propia textura. */
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
+/** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
+const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
 interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -148,6 +151,9 @@ export class Raid {
   private scanState: MaterializeState = newMaterializeState();
   private boxes: THREE.Box3[] = [];
   private states: RoomState[] = [];
+  /** Compuertas de cada sala (gates.ts) y las cajas de las que se están abriendo: dejan pasar cuando el hueco ya es ancho. */
+  private gates = new Map<number, Gate[]>();
+  private releasing: { box: THREE.Box3; mesh: THREE.Mesh; t: number }[] = [];
   /**
    * Blancos que añadió este mapa (04/12, «paredes invisibles»): al fusionar lo estático, las piezas salen del grupo pero
    * siguen en la lista de blancos como molde del impacto; end() no las encontraba al recorrer el grupo y se quedaban en
@@ -202,6 +208,7 @@ export class Raid {
   private populate(player: THREE.Vector3) {
     this.populated = true;
     for (const st of this.states) {
+      if (!st.cleared && !st.started && this.lockdown(st)) for (const gate of this.gates.get(st.room.i) ?? []) gate.prepare(); // (las hojas, solo donde se cierra)
       if (st.cleared || st.started || !st.room.enemies.length || this.lockdown(st)) continue;
       st.pre = true;
       for (const k of st.room.enemies) {
@@ -287,7 +294,8 @@ export class Raid {
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; }
-    for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
+    for (const b of [...this.states.flatMap((st) => st.barriers), ...this.releasing]) this.dropBarrier(b);
+    this.releasing = []; this.gates.clear();
     // Todos los recursos del mapa (geometrías, materiales y texturas, incluidas las de líneas, puntos y sprites) se
     // liberan en un solo sitio (dispose.ts). Antes solo se recorrían mallas: cada visita dejaba basura en la GPU.
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
@@ -918,6 +926,13 @@ export class Raid {
         else for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DW / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DW / 2 + 0.12), accentMat, false); }
         if (!kit.doorFrame) { if (alongX) box(DW + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DW + 0.5, pos, CH + 0.12, cz, accentMat, false); }
       }
+      // Compuerta de cada puerta, en el grueso del muro (en las azoteas no hay muro: las hojas suben del suelo)
+      this.gates.set(room.i, doors.map((sd) => {
+        const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 + 0.5 : sd === "s" ? cz - d / 2 - 0.5 : sd === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
+        const DW = doorWidth(map, room, sd), gate = new Gate(DW, kit.id === "skyline" || gateSinks(alongX ? w : d, DW));
+        gate.group.position.set(O.x + (alongX ? cx : pos), 0, O.z + (alongX ? pos : cz)); if (!alongX) gate.group.rotation.y = Math.PI / 2;
+        g.add(gate.group); return gate;
+      }));
       if (kit.plain) this.dress(room, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
       if (kit.plain && (room.kind === "fight" || room.kind === "boss")) {
@@ -1319,6 +1334,7 @@ export class Raid {
     if (!this.active || !this.map) return;
     this.playerPos.copy(player);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
+    this.updateGates(dt, player);
     this.terrain(dt, player);
     const here = this.roomAt(player);
     if (here) this.current = here;
@@ -1477,13 +1493,14 @@ export class Raid {
     }
     else if (!st.pre) this.hooks.announce(`rd.goal.${g}`, { s: st.room.limit });
     if (st.pre) return; // (ya poblada: ni barreras ni refuerzos)
-    // Barreras de energía en las puertas (no se sale hasta acabar)
-    const r = st.room, O = RAID_ORIGIN, mat = new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // Las compuertas se cierran (no se sale hasta acabar). La caja que corta el paso y la que para las balas, desde ya.
+    const r = st.room, O = RAID_ORIGIN;
+    for (const gate of this.gates.get(r.i) ?? []) gate.set("closed");
     for (const s of doorsOf(this.map!, r)) {
       const alongX = s === "n" || s === "s", pos = s === "n" ? r.cz + r.d / 2 + 0.5 : s === "s" ? r.cz - r.d / 2 - 0.5 : s === "e" ? r.cx + r.w / 2 + 0.5 : r.cx - r.w / 2 - 0.5;
-      const DW = doorWidth(this.map!, r, s), m = new THREE.Mesh(new THREE.PlaneGeometry(DW, CH), mat);
-      if (alongX) m.position.set(O.x + r.cx, CH / 2, O.z + pos); else { m.position.set(O.x + pos, CH / 2, O.z + r.cz); m.rotation.y = Math.PI / 2; }
-      this.group.add(m);
+      const DW = doorWidth(this.map!, r, s), m = new THREE.Mesh(new THREE.BoxGeometry(DW, CH, 0.16), GATE_STOP);
+      m.position.set(O.x + (alongX ? r.cx : pos), CH / 2, O.z + (alongX ? pos : r.cz)); if (!alongX) m.rotation.y = Math.PI / 2;
+      m.updateMatrixWorld(true); this.group.add(m); this.hooks.shootables.push(m);
       const box = new THREE.Box3().setFromCenterAndSize(m.position, alongX ? new THREE.Vector3(DW, CH, 1.2) : new THREE.Vector3(1.2, CH, DW));
       this.hooks.colliders.push(box); st.barriers.push({ mesh: m, box });
     }
@@ -1558,10 +1575,20 @@ export class Raid {
     for (const s of this.states) if (s.chest?.userData.campaign && s.chest.userData.open && !run.chest) { run.chest = true; this.hooks.announce("cp.done.chest"); }
     // (campaña acabada por jefe: la victoria la da clear() de la sala del jefe)
   }
-  /** Quita las barreras de energía de una sala (sin darla por despejada). */
+  /** Abre las compuertas de una sala (sin darla por despejada). El paso se libera cuando las hojas van por la mitad. */
   private openBarriers(st: RoomState) {
-    for (const b of st.barriers) { this.group.remove(b.mesh); const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
+    if (st.barriers.length) for (const gate of this.gates.get(st.room.i) ?? []) gate.set("open");
+    for (const b of st.barriers) this.releasing.push({ ...b, t: GATE_T.unlock + GATE_T.open * 0.45 });
     st.barriers = [];
+  }
+  private dropBarrier(b: { mesh: THREE.Mesh; box: THREE.Box3 }) {
+    this.group.remove(b.mesh); b.mesh.geometry.dispose();
+    for (const [list, x] of [[this.hooks.colliders, b.box], [this.hooks.shootables, b.mesh]] as [unknown[], unknown][]) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }
+  }
+  /** Compuertas en marcha, su sonido (según la distancia) y el paso que se libera. */
+  private updateGates(dt: number, player: THREE.Vector3) {
+    for (const list of this.gates.values()) for (const gate of list) { const s = gate.update(dt); if (s) gateSound(s, gate.group.position.distanceTo(player)); }
+    this.releasing = this.releasing.filter((b) => { if ((b.t -= dt) > 0) return true; this.dropBarrier(b); return false; });
   }
   /**
    * Una sala cerrada se puede completar siempre: si sus enemigos vivos se han ido de ella (atravesaron un muro o

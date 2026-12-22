@@ -156,7 +156,7 @@ export function datacoreKit(_pal: ThemePalette): ThemeKit {
         const [x, y, z] = at(s * half, h / 2, 0.1);
         if (d.alongX) box(0.34, h, 0.26, x, y, z, metal); else box(0.26, h, 0.34, x, y, z, metal);
         const [x2, y2, z2] = at(s * half, 1.9, 0.2);
-        if (d.alongX) box(0.12, 0.5, 0.14, x2, y2, z2, world.glow(0x5aff9a, 0.9)); else box(0.14, 0.5, 0.12, x2, y2, z2, world.glow(0x5aff9a, 0.9));
+        if (d.alongX) box(0.12, 0.5, 0.14, x2, y2, z2, world.glow(0xcfe6f2, 0.7)); else box(0.14, 0.5, 0.12, x2, y2, z2, world.glow(0xcfe6f2, 0.7));
       }
       const [lx, ly, lz] = at(0, h + 0.16, 0.1);
       if (d.alongX) { box(d.width + 0.9, 0.32, 0.3, lx, ly, lz, metal); box(d.width + 0.8, 0.06, 0.34, lx, ly - 0.2, lz, world.glow(0x3ad8ff, 0.6)); }
