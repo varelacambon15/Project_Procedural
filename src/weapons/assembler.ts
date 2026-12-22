@@ -78,18 +78,34 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
 }
 
 /**
- * Borde real (arriba con `dir` = 1, abajo con -1) de unas piezas en la columna x, con rayos verticales en z = 0 y ±6 mm
- * (las caras grandes de los modelos de pocos polígonos no tienen vértices en mitad del tramo). Null si no hay malla ahí.
- * Las matrices de las piezas tienen que estar al día.
+ * Altura del lomo de una pieza junto a la junta (x = jx, hacia `dir`): mediana, en columnas entre 6 y 60 mm, del techo del
+ * cuerpo macizo que pasa a la altura `jy`. Un asa de transporte (con aire debajo) o un alza suelta no cuentan. Corta los
+ * triángulos con el plano de cada columna en vez de lanzar rayos: hay modelos con las caras de arriba del revés
+ * (x-p5-esc1), que un rayo atraviesa. Con `outer`, el punto más alto de cada columna, asas incluidas.
  */
-function edgeY(objs: THREE.Object3D[], x: number, dir: 1 | -1): number | null {
-  const ray = new THREE.Raycaster(), d = new THREE.Vector3(0, -dir, 0); let best: number | null = null;
-  for (const z of [0, -0.006, 0.006]) {
-    ray.set(new THREE.Vector3(x, dir * 5, z), d);
-    const h = ray.intersectObjects(objs, true).find((q) => (q.object as THREE.Mesh).isMesh);
-    if (h && (best === null || dir * h.point.y > dir * best)) best = h.point.y;
+export function spineY(obj: THREE.Object3D, jx: number, jy: number, dir: 1 | -1, outer = false): number | null {
+  const xs = Array.from({ length: 10 }, (_, i) => jx + dir * 0.006 * (i + 1)), cuts: [number, number][][] = xs.map(() => []), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => {
+    const m = o as THREE.Mesh, p = (m.isMesh ? m.geometry.attributes.position : null) as THREE.BufferAttribute | null; if (!p) return;
+    const ix = m.geometry.index, n = ix ? ix.count : p.count;
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);
+      const x0 = Math.min(v[0].x, v[1].x, v[2].x), x1 = Math.max(v[0].x, v[1].x, v[2].x);
+      xs.forEach((x, c) => {
+        if (x < x0 || x > x1 || x0 === x1) return; let lo = Infinity, hi = -Infinity;
+        for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3]; if ((a.x - x) * (b.x - x) > 0 || a.x === b.x) continue; const y = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+        if (hi >= lo) cuts[c].push([lo, hi]);
+      });
+    }
+  });
+  const ys: number[] = [];
+  for (const c of cuts) {
+    if (!c.length) continue; if (outer) { ys.push(Math.max(...c.map((q) => q[1]))); continue; } c.sort((a, b) => a[0] - b[0]);
+    const solid: [number, number][] = []; for (const [lo, hi] of c) { const l = solid[solid.length - 1]; if (l && lo <= l[1] + 0.006) l[1] = Math.max(l[1], hi); else solid.push([lo, hi]); } // (menos de 6 mm de aire es una ranura)
+    const far = (q: [number, number]) => Math.max(0, q[0] - jy, jy - q[1]); ys.push(solid.reduce((a, b) => (far(b) < far(a) ? b : a))[1]);
   }
-  return best;
+  ys.sort((a, b) => a - b); return ys.length ? ys[ys.length >> 1] : null;
 }
 
 /**
@@ -566,12 +582,17 @@ export class WeaponAssembler {
             const want = bocaY(bodyE), have = bocaY(donor);
             if (want != null && have != null) {
               const off = want - (node.position.y + have * sv.y);
-              if (Math.abs(off) > 0.012) {
-                const sh = THREE.MathUtils.clamp(off, -0.035, 0.035), jx = J.front.pos[0];
-                node.updateMatrixWorld(true); recv.updateMatrixWorld(true);
-                const rTop = edgeY([recv], jx - 0.008, 1), fTop = edgeY([node], jx + 0.008, 1);
-                if (rTop === null || fTop === null || Math.abs(fTop + sh - rTop) < Math.abs(fTop - rTop) - 0.002) { node.position.y += sh; node.userData.boreShift = sh; }
+              const bore = Math.abs(off) > 0.012 ? THREE.MathUtils.clamp(off, -0.035, 0.035) : 0, jx = J.front.pos[0];
+              const jy = J.front.pos[1], step = (outer: boolean) => { const a = spineY(recv, jx, jy, -1, outer), b = spineY(node, jx, jy, 1, outer); return a === null || b === null ? null : b - a; };
+              const solid = step(false), out = step(true); // (> 0: el guardamanos queda más alto que el cajón)
+              let sh = bore;
+              if (solid !== null && out !== null) {
+                // El peor de los dos escalones, el del cuerpo macizo y el del perfil: se mueve solo si mejora (> 2 mm). Si ni
+                // quieto ni con la boca alineada queda seguido, se prueba a igualar el lomo (también como mucho 3,5 cm)
+                const cost = (d: number) => Math.max(Math.abs(solid + d), Math.abs(out + d)), top = THREE.MathUtils.clamp(-solid, -0.035, 0.035);
+                sh = cost(bore) < cost(0) - 0.002 ? bore : 0; if (cost(sh) > 0.012 && cost(top) < cost(sh) - 0.002) sh = top;
               }
+              if (sh) { node.position.y += sh; node.userData.boreShift = sh; }
             }
           }
           add(node, role, donor, explode);
