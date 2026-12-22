@@ -122,6 +122,61 @@ export interface AssembledWeapon {
 const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
 /**
+ * (E35) Quita del guardamanos las «tapas de corte» sueltas: al despiezar el modelo, el corte entre cajón y guardamanos
+ * quedó cerrado con una cara plana (grosor nulo a lo largo del cañón) con la silueta del cajón original, más alta que
+ * el propio guardamanos. Dentro de su cajón no se ve; montada en otro cajón asoma por encima: de lado no se ve (está de
+ * canto), pero al apuntar tapa el centro de la vista con una mancha negra (AT-762, «bloque negro de mira»), y el ajuste
+ * de las miras de hierro subía alza y punto hasta 12 cm para pasar por encima (TSF-6845N, «alza alta que tapa»).
+ * Se quita una pieza conexa si es plana en X (< 1,5 mm), mide más de 12 mm de alto y de ancho, y sobresale más de 5 mm
+ * por encima del resto del guardamanos a ±1 cm de ella. Una tapa normal (el final de un tubo) no sobresale y se queda.
+ * Casos en el manifiesto (auditoría de todas las piezas «front»): x-k-krone-sg y x-k-tundra-7.
+ */
+export function sinTapasDeCorte(mesh: THREE.Mesh): number {
+  const geo = mesh.geometry, pos = geo.attributes.position as THREE.BufferAttribute | undefined;
+  if (!pos || pos.count < 8 || geo.groups.length > 1 || Object.keys(geo.morphAttributes).length) return 0;
+  if (Object.values(geo.attributes).some((a) => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return 0;
+  const nv = pos.count, index = geo.index, nt = index ? index.count / 3 : nv / 3;
+  const vi = (t: number, k: number) => (index ? index.getX(t * 3 + k) : t * 3 + k);
+  // Vértices soldados por posición (el modelo los duplica por normal/uv) y piezas conexas por triángulos
+  const par = new Int32Array(nv); for (let i = 0; i < nv; i++) par[i] = i;
+  const find = (x: number) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const join = (a: number, b: number) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+  const seen = new Map<string, number>();
+  for (let i = 0; i < nv; i++) { const k = `${pos.getX(i).toFixed(5)},${pos.getY(i).toFixed(5)},${pos.getZ(i).toFixed(5)}`; const o = seen.get(k); if (o === undefined) seen.set(k, i); else join(o, i); }
+  for (let t = 0; t < nt; t++) { join(vi(t, 0), vi(t, 1)); join(vi(t, 0), vi(t, 2)); }
+  const box = new Map<number, number[]>(); // raíz → [minX, maxX, minY, maxY, minZ, maxZ]
+  for (let i = 0; i < nv; i++) {
+    const r = find(i); let b = box.get(r); if (!b) box.set(r, (b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]));
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z); b[5] = Math.max(b[5], z);
+  }
+  if (box.size < 2) return 0;
+  const drop = new Set<number>();
+  for (const [r, b] of box) {
+    if (!(b[1] - b[0] < 0.0015 && b[3] - b[2] > 0.012 && b[5] - b[4] > 0.012)) continue;
+    let roof = -Infinity;
+    for (let i = 0; i < nv; i++) if (find(i) !== r && Math.abs(pos.getX(i) - b[0]) < 0.01) roof = Math.max(roof, pos.getY(i));
+    if (Number.isFinite(roof) && b[3] - roof > 0.005) drop.add(r);
+  }
+  if (!drop.size) return 0;
+  // Geometría nueva solo con los vértices que siguen en uso (las cajas y los barridos por vértices no deben ver la tapa)
+  const remap = new Int32Array(nv).fill(-1), used: number[] = [], keep: number[] = [];
+  for (let t = 0; t < nt; t++) {
+    if (drop.has(find(vi(t, 0)))) continue;
+    for (let k = 0; k < 3; k++) { const i = vi(t, k); if (remap[i] < 0) { remap[i] = used.length; used.push(i); } keep.push(remap[i]); }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) {
+    const arr = new (a.array.constructor as new (n: number) => THREE.TypedArray)(used.length * a.itemSize);
+    for (let j = 0; j < used.length; j++) for (let c = 0; c < a.itemSize; c++) arr[j * a.itemSize + c] = a.array[used[j] * a.itemSize + c];
+    g.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+  }
+  g.setIndex(keep); g.computeBoundingBox(); g.computeBoundingSphere();
+  mesh.geometry = g;
+  return drop.size;
+}
+
+/**
  * Centro del hueco de una mira (mira de hierro o ventana de una óptica), en coordenadas locales de la pieza.
  * Rayos a lo largo del arma (local +X, z = 0): se buscan los tramos sin material; el que cuenta es el más alto
  * que está cerrado por material arriba y abajo (el agujero del alza, no el hueco de debajo de su base). Cristales,
@@ -178,6 +233,9 @@ export class WeaponAssembler {
       // Modelos del usuario (u-…): superficie con mucho ruido fino; normales suavizadas con pliegue (las aristas de
       // verdad, por encima de ~40°, siguen marcadas) para que no se vean como papel arrugado
       if (entry.id.startsWith("u-")) p = p.then((sc) => { sc.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, 0.7); }); return sc; });
+      // (E35) Tapas de corte sueltas en el guardamanos (ver sinTapasDeCorte)
+      const fr = entry.parts.find((q) => q.role === "front");
+      if (fr) p = p.then((sc) => { const n = sc.getObjectByName(fr.node); if (n) n.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) sinTapasDeCorte(m); }); return sc; });
       this.cache.set(entry.id, p);
     }
     return this.cache.get(entry.id)!;

@@ -150,9 +150,11 @@ export const PISTOL_MUTATIONS: Mutation[] = [
   { id: "grip-shape", structural: true, run: (d, r) => { d.grip.shape = other(r, ["straight", "flared", "hump", "raked", "bird"] as const, d.grip.shape); if (d.grip.shape === "raked") d.grip.angle = Math.max(d.grip.angle, 0.42); } },
   { id: "guard", structural: true, run: (d, r) => (d.frame.guard = other(r, d.family === "revolver" ? (["round", "square"] as const) : (["round", "square", "hook"] as const), d.frame.guard)) },
   { id: "top", structural: true, run: (d, r) => {
-    // (E15) la pistola ametralladora no lleva visor integrado (el bloque grande de `top = "optic"`): se queda en miras y raíl
-    const list: PistolDesign["slide"]["top"][] = d.era === "classic" ? ["iron", "high", "rib"]
-      : d.arch === "machine" ? ["iron", "high", "rail", "rib"] : ["iron", "high", "rail", "rib", "optic"];
+    // (E15) la pistola ametralladora no lleva visor integrado (el bloque grande de `top = "optic"`): se queda en miras y raíl.
+    // (E35) Ninguna pistola lo lleva: el bloque macizo sobre la corredera no se lee como mira (nota del usuario de la
+    //  PC-10C: «¿qué es eso de arriba?»). Salía por esta mutación en las eras moderna y rústica (en sci-fi el diseño ya
+    //  lo cambiaba a raíl). Una mira de verdad se monta como accesorio en el raíl.
+    const list: PistolDesign["slide"]["top"][] = d.era === "classic" ? ["iron", "high", "rib"] : ["iron", "high", "rail", "rib"];
     d.slide.top = other(r, list, d.slide.top);
   } },
   { id: "compact", structural: true, run: (d, _r, a) => { const k = Math.max(0.62, 1 - 0.2 * a); d.slide.len = Math.max(0.12, d.slide.len * k); d.grip.len = Math.max(0.064, d.grip.len * k); d.barrel.ext *= 0.5; } },
