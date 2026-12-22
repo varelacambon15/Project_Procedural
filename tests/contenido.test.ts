@@ -102,7 +102,7 @@ describe("campaña: variantes de élite por etapa", () => {
     expect(seen.size).toBeGreaterThan(1);
   });
   it("applyEliteMix cambia élites por variantes de la etapa y no toca al resto", () => {
-    const out = applyEliteMix(["basic", "elite", "sniper", "elite"], 2, 0);
+    const out = applyEliteMix(["basic", "cyberelite", "sniper", "cyberelite"], 2, 0);
     expect(out[0]).toBe("basic"); expect(out[2]).toBe("sniper");
     expect(mixKinds(2)).toContain(out[1]); expect(mixKinds(2)).toContain(out[3]);
     expect(applyEliteMix(["basic"], 2)).toEqual(["basic"]);

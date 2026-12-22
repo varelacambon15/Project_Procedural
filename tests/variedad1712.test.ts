@@ -57,7 +57,7 @@ describe("17/12: el granadero entra en el plantel (D6/D2)", () => {
     expect(humanoidFor("medic")).toBe("soldado_base");
     // (soldado_base pasa de 3 tipos a 2: el Ametrallador ya no es un clon más de Básico/Médico)
     const base = Object.keys(HUMANOID_FOR_KIND).filter((k) => HUMANOID_FOR_KIND[k] === "soldado_base");
-    expect(base.sort()).toEqual(["basic", "medic"]);
+    expect(base.sort()).toEqual(["basic", "cyberrifle", "medic"]); // E12: el fusilero cibernético usa el modelo base
   });
 
   it("el granadero trae sus piezas propias colgadas del hueso que las anima", () => {
