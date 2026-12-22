@@ -51,6 +51,21 @@ const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg"
 // (notas 19/12, «esta linterna está muy intensa»: 0,42 → 0,23, el 55 %, y el haz de 5,2 m a 4,2 m: deslumbraba en primera persona)
 const LAMP_CONE_OPACITY = 0.23; // haz de la linterna (antes 0.14, luego 0.42)
 const LAMP_CONE_LEN = 4.2;
+/** (E33) Radio (fracción del alto de pantalla) del centro que una pieza entre el ojo y el alza debe tapar para que el
+ *  plano cercano la corte al apuntar con miras de hierro (~14 px a 720p: el blanco). */
+export const NEAR_CUT_CENTER = 0.02;
+/** (E33) ¿Alguna malla visible de `root` cruza el centro de la vista de la cámara del arma (`VM_BACK` tras `cam`) antes
+ *  de `far` (distancia desde esa cámara)? Rayos al centro y a `NEAR_CUT_CENTER` del alto arriba, abajo y a los lados. */
+export function centerCoveredBefore(root: THREE.Object3D, cam: THREE.Object3D, far: number): boolean {
+  cam.updateMatrixWorld(); root.updateMatrixWorld(true);
+  const o = cam.localToWorld(new THREE.Vector3(0, 0, VM_BACK)), k = 2 * NEAR_CUT_CENTER * Math.tan(THREE.MathUtils.degToRad(VM_FOV / 2));
+  const rc = new THREE.Raycaster(); rc.near = 0.02; rc.far = far; rc.layers.enableAll();
+  const shown = (x: THREE.Object3D | null) => { for (; x; x = x.parent) { if (!x.visible) return false; if (x === root) return true; } return true; };
+  return ([[0, 0], [k, 0], [-k, 0], [0, k], [0, -k]] as const).some(([x, y]) => {
+    rc.set(o, new THREE.Vector3(x, y, -1).normalize().transformDirection(cam.matrixWorld));
+    return rc.intersectObject(root, true).some((h) => shown(h.object));
+  });
+}
 /** Datos del objetivo para los efectos que dependen de él (vida que le queda, robot o humano, marcas del rastreador). */
 const hitCtx = (d: Dummy, big: boolean, crit: boolean) => ({ full: d.health >= d.layers[0].max, big, crit, frac: d.health / d.layers[0].max, mech: (d.kind.shape ?? "humanoid") !== "humanoid", armored: !!(d.armored || d.kind.shield), target: d, now: performance.now() / 1000 });
 const REVEAL_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.6, 1); // (rombo de enemigo revelado)
@@ -812,7 +827,24 @@ export class Gun {
     // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
     const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
     const d = -p.z, far = this.spec?.type === "bullpup" ? (d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02) : Math.max(0.02, d - 0.05); // (13/12) siempre hasta el alza: lo que queda entre el ojo y ella tapaba el blanco
+    // (E33, nota WWT62 «al apuntar la cámara queda dentro del arma») Desde el 13/12 el ojo va 16 cm tras el alza y el
+    // plano queda ~8 cm antes de ella: ya no quita el alza, solo corta culata y cajón bajo el ojo, que se veían huecos
+    // por dentro (x-subfusil-8, x-k-krone-7; barrido de 200 largas: 71 de las 107 que cortaban partían malla). Solo se
+    // corta si algo de esa franja tapa de verdad el centro; si no, el plano no avanza (como en las de lomo). El bullpup,
+    // como estaba.
+    if (this.spec?.type !== "bullpup" && !this.cutCovers(m, far)) return 0.02;
     return THREE.MathUtils.lerp(0.02, far, THREE.MathUtils.smoothstep(this.aimT, 0.55, 0.95));
+  }
+  /** (E33) Por modelo, medido una vez al apuntar del todo: ¿alguna pieza más cerca que el corte (`far`, desde la cámara
+   *  del arma) cruza el centro de la vista (rayos al centro y a `NEAR_CUT_CENTER` del alto alrededor)? Hasta medirlo,
+   *  no. */
+  private nearCover: { m: AssembledWeapon; covers: boolean } | null = null;
+  private cutCovers(m: AssembledWeapon, far: number): boolean {
+    if (this.nearCover?.m === m) return this.nearCover.covers;
+    if (this.aimT < 0.95) return false;
+    const covers = centerCoveredBefore(m.group, this.camera, far);
+    this.nearCover = { m, covers };
+    return covers;
   }
   /** Apertura visual de la retícula al disparar (0 en reposo; se suma en ráfaga). */
   crossKick = 0;
