@@ -9,6 +9,7 @@ import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
 import { applyFinish, currentFinishQuality, WEAPON_MAX_ENV, WEAPON_MIN_ROUGH } from "./finish";
+import { glueX } from "./pegar";
 import { brassDetail, qualityProfile, rarityTicks } from "./finish-data";
 import { roughnessTexture } from "./textures";
 import { contactAO, contactAOAsync } from "./ao";
@@ -17,7 +18,6 @@ import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
-import { glueX } from "./pegar";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
