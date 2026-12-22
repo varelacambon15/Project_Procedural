@@ -254,7 +254,7 @@ export class EffectRunner<T, V> {
       case "ignite": return [{ type: "igniteNear", at, radius: r.radius ?? 4, dmg: baseDmg * r.value * 2, except }];
       case "shards": return [{ type: "shards", at, n: r.targets ?? 3, dmg: baseDmg * r.value }];
       case "strike": return [{ type: "strikeAt", at, radius: r.radius ?? 6, dmg: baseDmg * r.value }];
-      case "pull": return [{ type: "pull", at, radius: r.radius ?? 8, seconds: Math.min(1.2, r.value), then: baseDmg * 1.5 }];
+      case "pull": return [{ type: "pull", at, radius: r.radius ?? 8, seconds: Math.min(2, r.value), then: baseDmg * 1.5 }];
       default: return [];
     }
   }

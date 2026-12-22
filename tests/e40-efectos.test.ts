@@ -145,3 +145,15 @@ describe("E40 · rayos encadenados", () => {
     expect(hops([0, 5.5, -1], 3)).toEqual([2]); expect(hops([0, 9], 3, 12)).toEqual([1]);
   });
 });
+
+describe("E40 · ancla de gravedad", () => {
+  const fire = (r: R, n: number) => { let out: unknown[] = []; for (let i = 0; i < n; i++) { shot(r); out = out.concat(r.afterShot({ shotCount: i, firstHit: 5, echo: false, baseDmg: 40, hitAny: true, firstTarget: "a" })); } return out; };
+  it("cada 10 disparos, pozo de 6 m y 2 s que acaba en un estallido de ×1,5; no se repite antes de 6 s", () => {
+    const r = mk("rc-l-anchor");
+    expect(fire(r, 9)).toEqual([]);
+    expect(fire(r, 1)).toEqual([{ type: "pull", at: 5, radius: 6, seconds: 2, then: 60 }]);
+    tick(r, 5.9); expect(fire(r, 10)).toEqual([]);
+    tick(r, 0.2); expect(fire(r, 10)).toHaveLength(1);
+  });
+  it("Event Horizon conserva su tope de 1,2 s", () => expect(hit(mk("rc-l-horizon"))).toEqual([{ type: "pull", at: 0, radius: 8, seconds: 1.2, then: 60 }]));
+});

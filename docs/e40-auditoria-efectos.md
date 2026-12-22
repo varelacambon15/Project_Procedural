@@ -4,7 +4,7 @@ Cruce de `.delegaciones/IDEAS_EFECTOS.md` (51 ideas: la numeración salta la 25,
 `src/data/recipes.json`, `src/weapons/effects.ts` y `git log -i --grep="efectos"`. Pone al día la del 17/12
 (`docs/AUDITORIA-EFECTOS-ARMA-17-12.md`), que se escribió antes de la tanda 5.
 
-**Resumen al empezar:** 31 hechas, 1 parcial, 19 sin hacer. De esas 20, esta tarea hace 13; las otras 7 quedan descartadas
+**Resumen al empezar:** 31 hechas, 1 parcial, 19 sin hacer. De esas 20, esta tarea hace 14; las otras 6 quedan descartadas
 o a la espera de una decisión tuya (abajo).
 
 ## Hecho antes de esta tarea (no se toca)
@@ -63,8 +63,9 @@ sobrecalentamiento, y otras dos armas lanzables, **Sabueso** (`bloodhound`) y **
 | 47 | Patas (lanzable) | L | `legs` | 8 |
 | 48 | Bumerán (lanzable) | L | `boomerang` | 8 |
 | 49 | Órbita (lanzable) | L | `orbit` | 8 |
+| 34 | Ancla de gravedad | L | `rc-l-anchor` | aprobada el 22/12 |
 
-Ninguna de las 13 se podía hacer solo con datos: todas necesitan un estado propio (temporizador, marca, contador o vuelo).
+Salvo el Ancla de gravedad (una receta), ninguna se podía hacer solo con datos: necesitan un estado propio (temporizador, marca, contador o vuelo).
 Por eso se ordenan de menos a más código: la tanda 6 solo toca `src/weapons/effects.ts`, la 7 añade acciones al juego y la 8,
 vuelos nuevos.
 
@@ -75,7 +76,6 @@ vuelos nuevos.
 | — | Segunda oportunidad, Aliado del vacío, Pacto de sangre | Descartadas por ti (22/11): los efectos de arma no curan, reviven ni invocan |
 | 14 | Escarcha | Ralentizar y congelar son estados de control pendientes de tu decisión (`controlStates` en `recipes.json`) |
 | 33 | Quiebre del tiempo | Igual: ralentiza a los enemigos |
-| 34 | Ancla de gravedad | Solo aprobaste la atracción para Event Horizon, y `tests/recipes.test.ts` lo exige |
 | 24 | Pantalla de humo | La puntería de los enemigos no distingue zonas |
 | 43 | Sombra | Necesita IA de detección |
 | 40 | Prueba de talla | Cambia los accesorios del arma durante la incursión: choca con el guardado |

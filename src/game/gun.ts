@@ -174,7 +174,7 @@ export class Gun {
   private orbShots: { core: THREE.Mesh; halo: THREE.Mesh; vel: THREE.Vector3; t: number; dmg: number; critMult: number; fx: EffectRunner<Dummy, THREE.Vector3> }[] = [];
   /** Calor del arma para el HUD (null si no se sobrecalienta). */
   get heatGauge() { const fx = this.fx; return fx && fx.heatPerShot() ? { heat: this.heat, over: this.overheatT > 0, orbs: fx.orbs() } : null; }
-  /** Atracciones activas (Event Horizon). */
+  /** Atracciones activas (Event Horizon y Ancla de gravedad). */
   private pulls: { at: THREE.Vector3; radius: number; t: number }[] = [];
   reloadT = 0; private reloadDur = 1;
   private triggerHeld = false;
@@ -1845,8 +1845,8 @@ export class Gun {
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
     if (this.overheatT > 0) { this.overheatT -= dt; if (this.overheatT <= 0) this.heat = 0.3; } else if (!c.fire) this.heat = Math.max(0, this.heat - dt * 0.3);
-    // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope)
-    for (const pl of this.pulls) { pl.t -= dt; for (const d of this.hooks.dummies()) { if (!d.alive) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, 6 * dt)); } }
+    // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope); los fijos no se mueven y los jefes apenas
+    for (const pl of this.pulls) { pl.t -= dt; if (Math.random() < dt * 30) { const a = Math.random() * Math.PI * 2, r = pl.radius * (0.3 + Math.random() * 0.5); this.combat.beam(pl.at.clone().add(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.8, Math.sin(a) * r)), pl.at, 0x8060ff, 0.12); } for (const d of this.hooks.dummies()) { if (!d.alive || d.kind.fixed) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, (d.kind.boss ? 1.8 : 6) * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
     const busy = this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
     const canAim = !!s && !c.sprinting && this.reloadT <= 0;
@@ -3750,7 +3750,7 @@ export class Gun {
           break;
         }
         case "pull": {
-          // Atracción (Event Horizon): tope de duración y de fuerza; al terminar, explota en el centro
+          // Atracción (Event Horizon y Ancla de gravedad): tope de duración y de fuerza; al terminar, explota en el centro
           this.pulls.push({ at: a.at.clone(), radius: a.radius, t: a.seconds });
           const item = it; setTimeout(() => { if (this.item === item) this.explode(a.at, a.then, null, undefined, 0x8060ff); }, a.seconds * 1000);
           break;
