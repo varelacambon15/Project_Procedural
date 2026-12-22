@@ -67,9 +67,14 @@ import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorMod
 void loadArmorModels();
 import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
+import { nearContacts, RADAR_RANGE, radarBlips, wrapPi, type RadarContact } from "./radarblips";
+import { objMarkAt } from "./objmark";
+import { hubArrival, hubLootSpot, hubSpot, type HubArrival } from "./hubflow";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
-import { CloneHunt } from "./clonehunt";
+import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
+import { hubZone } from "./hubatmo";
+import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan } from "./floorplan";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
@@ -85,10 +90,11 @@ import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } fr
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
 import { Inventory, makeItem, type Item } from "./inventory";
 import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces";
-import type { PhysicsLayer } from "./physworld";
+import { pickRemoteShot } from "./sounds";
+import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast } from "./audio";
+import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound } from "./audio";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
@@ -104,6 +110,7 @@ import { preloadEnemyModels } from "./enemymodels";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
+import { grenadeIcon } from "./grenadeicons";
 import { mountHallKit } from "./hallkit";
 import { applyPbrSurfaces, estimatePbrVramMb, matsOld } from "./pbrmaterials";
 import { gore } from "./gore";
@@ -219,6 +226,7 @@ function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legenda
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
 void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
+  ...(["rifle", "pistol", "shotgun"] as const).flatMap((w) => (m.tipos[w]?.disparo ?? []).slice(0, 3)), // (disparos de los soldados cibernéticos)
   ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? [])); });
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
 const grabShot = async (): Promise<string | null> => {
@@ -476,7 +484,7 @@ async function boot() {
   /** Bajas hechas cuerpo a cuerpo (puños o patada), para el desafío «solo cuerpo a cuerpo». */
   const meleeKilled = new WeakSet<object>();
   /** Variantes de élite de la campaña (enemigos normales reconvertidos por elitevariants.ts). */
-  const ELITE_KINDS = new Set(["elite", "guardian", "hound", "repairer", "gunroller"]);
+  const ELITE_KINDS = new Set(["cyberelite", "cybercaptain", "guardian", "hound", "repairer", "gunroller"]);
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
     contracts = refreshContracts(contracts, new Date());
     if (dailyRun.active && e.type === "kill") dailyRun.kills++;
@@ -488,7 +496,9 @@ async function boot() {
     // (02/12: Raycaster no hereda la visibilidad del padre; los blancos ocultos quedan fuera también de los impactos)
     dummies: () => dummies.filter((d) => d.group.visible),
     lunge: (dir, dist) => player.lunge(dir, dist),
-    shotDmg: () => afx.shotDmg(), onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano)
+    // (E18: los casquillos rebotan y suenan en el suelo que pisa el jugador, no siempre a la altura 0)
+    floorY: () => player.pos.y,
+    shotDmg: () => afx.shotDmg(), inCombat: () => performance.now() / 1000 - lastFightT < 1.5, onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano; lanzador: regenera fuera de combate)
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
       if (!d.respawn) dmg *= impulse.damageMult;
@@ -516,6 +526,10 @@ async function boot() {
         else if (kind === "limbSever") { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
         else if (kind === "blowApart") { d.blowApart(point, dmg >= d.maxHp ? 3 : 2, 1.4); punchKill(d, 1.2, false, false); goreBlast(d.mech); }
         // "char" y "stiff" los lanza ya die() al morir; "fall" (disparo normal y cuerpo a cuerpo) no despideza: solo cae.
+      } else if (!d.alive && d.ragdolled && element === "cortante" && settings.impactFx) {
+        // (cadáver ya en ragdoll: el filo lo desmiembra en su pose física actual)
+        if (zone === "head") { d.deathCut("head", point, 1.1); punchKill(d, 1.1, false, false); slashCutSfx(); }
+        else { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
       }
       const now = performance.now() / 1000;
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
@@ -588,6 +602,7 @@ async function boot() {
     },
     heal: (n) => { php.value = n == null ? php.max : Math.min(php.max, php.value + n); },
     levitate: (sec, h) => player.levitate(sec, h),
+    flash: (strength, color) => superFlash(strength, color ?? 0xffffff),
     sig: (id) => superSig(id),
     hand: (): THREE.Vector3 => camera.localToWorld(new THREE.Vector3(0.04, -0.14, -0.55)),
     dash(dist) {
@@ -619,7 +634,8 @@ async function boot() {
     vortex: { f0: 300, f1: 60, wave: "sawtooth", len: 1.2, noise: 0.3, lp: 1200, vol: 0.12, chord: [0.75] },
     sentry: { f0: 500, f1: 900, wave: "square", len: 0.3, noise: 0.1, lp: 2500, vol: 0.06, chord: [1.5] },
     zerog: { f0: 200, f1: 800, wave: "sine", len: 1.4, noise: 0.1, lp: 3000, vol: 0.14, chord: [1.5, 2] },
-    timestop: { f0: 55, f1: 900, wave: "sine", len: 0.9, noise: 0.15, lp: 3000, vol: 0.22, chord: [1.5, 2] },
+    // (E09: ya no hay barrido ascendente: un golpecito grave que se hunde; el reloj que se para lo pone `timeSnd`)
+    timestop: { f0: 70, f1: 28, wave: "sine", len: 0.6, noise: 0.05, lp: 700, vol: 0.18 },
     leech: { f0: 140, f1: 90, wave: "sawtooth", len: 0.9, noise: 0.2, lp: 900, vol: 0.12, chord: [1.06] },
     decoy: { f0: 700, f1: 1100, wave: "triangle", len: 0.6, noise: 0.05, lp: 4000, vol: 0.08, chord: [1.33] },
     spirit: { f0: 70, f1: 30, wave: "sawtooth", len: 2.2, noise: 0.6, lp: 1400, vol: 0.32, chord: [1.5, 2] },
@@ -633,21 +649,8 @@ async function boot() {
   let wasInZone = false;
   let wasInHall = false; // (para avisar al asistente al entrar al hall con pocos créditos)
   let wasStopped = false, tsInvT = 0, tsTick = 0;
-  /** Parada del tiempo: zumbido grave que sube y se corta en seco, tictac de reloj y reanudación con un barrido que cae. */
-  function timeSnd(k: "stop" | "tick" | "resume") {
-    try {
-      const a = audio(), t0 = a.currentTime, g = a.createGain(); g.connect(out());
-      const osc = (type: OscillatorType, f0: number, f1: number, len: number, vol: number, at = 0) => {
-        const o = a.createOscillator(), gg = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t0 + at); o.frequency.exponentialRampToValueAtTime(f1, t0 + at + len);
-        gg.gain.setValueAtTime(0.0001, t0 + at); gg.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.02); gg.gain.exponentialRampToValueAtTime(0.0005, t0 + at + len);
-        o.connect(gg); gg.connect(g); o.start(t0 + at); o.stop(t0 + at + len + 0.05);
-      };
-      g.gain.value = 1;
-      if (k === "stop") { osc("sawtooth", 60, 1400, 0.55, 0.12); osc("sine", 40, 1800, 0.6, 0.2); osc("triangle", 880, 110, 1.6, 0.18, 0.58); osc("sine", 55, 50, 2.2, 0.3, 0.58); osc("square", 1760, 1700, 0.05, 0.1, 0.58); }
-      else if (k === "tick") { osc("square", 2400, 1800, 0.035, 0.1); osc("sine", 900, 700, 0.06, 0.08); }
-      else { osc("sine", 1600, 60, 0.9, 0.2); osc("sawtooth", 900, 40, 0.7, 0.07); osc("sine", 50, 45, 0.6, 0.25, 0.05); }
-    } catch { /* sin audio */ }
-  }
+  /** Parada del tiempo (E09): reloj que se frena y se para, tictac mientras dura y reanudación con estruendo (`audio.ts`). */
+  function timeSnd(k: "stop" | "tick" | "resume") { timeStopSound(k); }
   function superSig(id: SuperId) {
     try {
       const a = audio(), t0 = a.currentTime, s = SIG[id], g = a.createGain(), f = a.createBiquadFilter();
@@ -732,7 +735,7 @@ async function boot() {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
     el.style.color = GRENADE_RARITY[g.rarity].color;
     el.title = t(`gr.${g.kind}`);
-    el.innerHTML = `${eqIcon(grenadeGlyph(g.kind))}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = `${grenadeIcon(g.kind)}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces).
@@ -762,7 +765,7 @@ async function boot() {
   }
   const pickups = new Pickups(scene, asm, world.colliders);
   const gadgets = new GadgetFx(scene, {
-    enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive)],
+    enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive || d.ragdolled)],
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
     colliders: world.colliders, shootables: world.shootables,
     view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }),
@@ -1494,6 +1497,7 @@ async function boot() {
   /** Módulo de información montado en el arma (o null). */
   const infoModId = (): string | null => { const id = gun.item?.spec.tweaks?.light?.id; return isInfoModule(id) ? id : null; };
   /** Enemigo bajo la retícula al apuntar: el más centrado en pantalla con línea de visión directa (id o null). */
+  let aimSenseT = 0, aimSenseId: string | null = null;
   function aimedEnemy(): string | null {
     if (!gun.item || gun.aimT < 0.35) return null;
     const eye = camera.getWorldPosition(_modV);
@@ -1532,8 +1536,7 @@ async function boot() {
       camera.getWorldDirection(_modF);
       const targets = dummies.map((d) => ({ id: d.id, x: d.group.position.x, z: d.group.position.z, alive: d.alive }));
       const blips = heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), ph = heart.phase(now);
-      modHud.drawHeart(blips, ph);
-      gun.drawInfoHeart(blips, ph); // (la misma foto, también en la pantallita lateral del arma)
+      gun.drawInfoHeart(blips, ph); // (solo en la pantallita lateral del arma: sin icono duplicado en el HUD de la izquierda)
     } else if (mod === "mod-targetmark") {
       const aimed = aimedEnemy();
       const st = tmark.update(dt, aimed);
@@ -1661,6 +1664,18 @@ async function boot() {
     lastDmgFlash = now;
     const el = $("dmgflash"); el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
+  /** Disparo de un soldado cibernético (E06): muestra del arma, atenuada por la distancia y más baja que la del jugador. */
+  function enemyShot(weapon: "rifle" | "pistol" | "shotgun", at: THREE.Vector3) {
+    const l = soundManifest?.tipos[weapon]?.disparo; if (!l?.length) return;
+    playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.95 + Math.random() * 0.1 });
+  }
+  /** Destello de pantalla de los súperes (intensidad 0..1 y color); con «Reducir destellos» la CSS lo va suave. */
+  function superFlash(strength: number, color: number) {
+    const el = $("superflash"), c = new THREE.Color(color);
+    el.style.setProperty("--sf-op", String(Math.max(0, Math.min(1, strength))));
+    el.style.setProperty("--sf-c", `${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`);
+    el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+  }
   let waveHurt = false;
   void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
@@ -1676,7 +1691,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1790,7 +1805,7 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });
   mobs.playerLevel = () => inv.progress.level;
@@ -1955,22 +1970,25 @@ async function boot() {
     sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
+  /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
+  let hubBack: HubArrival = "modes";
   function returnHub(won: boolean) {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
+    hubBack = hubArrival(run?.mode);
     raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
-    const pc = world.interactables.find((i) => i.id === "raid")!.position;
-    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
-    loot.forEach((p, i) => { p.root.position.set(pc.x - 4.5, 1.1, pc.z - 2 + i * 0.9); p.vel.set(0, 0, 0); p.resting = false; });
+    const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.vel.set(0, 0, 0); p.resting = false; });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
-  /** Al hall, junto al ordenador de modos (sin tocar la incursión). */
-  function toHall() {
-    const pc = world.interactables.find((i) => i.id === "raid")!.position;
-    player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
+  /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
+  function toHall(kind: HubArrival = "modes") {
+    const at = hubSpot(kind, world.interactables.find((i) => i.id === "raid")!.position);
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
   }
   // ---------- Supervivencia: oleadas sin fin en la arena cerrada (se entra desde el ordenador de modos) ----------
   function rouletteRarity(): RarityId { let r = Math.random() * 100; for (const [id, w] of ROULETTE_RARITY) { if ((r -= w) < 0) return id; } return "comun"; }
@@ -2117,8 +2135,13 @@ async function boot() {
     hurt: (dmg, from) => hurtPlayer(dmg, "orb", from),
     tracer: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
     shotSound: (at, type) => {
-      const l = type === "zip" ? soundManifest?.efectos.lanzar_granada : soundManifest?.tipos[type === "bullpup" ? "rifle" : type]?.disparo; if (!l?.length) return;
-      const eye = camera.getWorldPosition(new THREE.Vector3()); playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.55, at, eye, camera.getWorldQuaternion(new THREE.Quaternion()));
+      const eye = camera.getWorldPosition(new THREE.Vector3()), quat = camera.getWorldQuaternion(new THREE.Quaternion());
+      if (type === "zip") { const l = soundManifest?.efectos.lanzar_granada; if (l?.length) playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.55, at, eye, quat); return; }
+      // (E17: de 10 a 24 m se mezcla y desde 24 m suena solo el eco de distancia `lejano` del pack, que no se usaba;
+      //  antes todo disparo del clon iba con la muestra seca, que a 24-80 m quedaba 20-31 dB por debajo de uno cercano)
+      const p = soundManifest ? pickRemoteShot(soundManifest, type, at.distanceTo(eye), Math.random) : null;
+      if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, quat, { rate: p.rate });
+      if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, quat, { rate: p.rate, rolloff: p.rolloff });
     },
     toast: (m) => toast(m), t: (k, v) => t(k, v),
     onWin: () => { if (hunt.active) { raidReturnT = -1; setTimeout(() => { if (hunt.active) huntEnd("won"); }, 3500); toast(t("hu.won")); } },
@@ -2596,57 +2619,121 @@ async function boot() {
     bar.hidden = h.frac === null;
     if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
   }
-  // Marcador discreto del objetivo de campana: rombo con distancia; se queda en el borde si el objetivo queda fuera de camara.
+  // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
+  // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
-    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
-    const off = v.z > 1 || sx < 44 || sx > W - 44 || sy < 44 || sy > H - 96;
-    if (off) { sx = Math.max(44, Math.min(W - 44, sx)); sy = Math.max(44, Math.min(H - 96, sy)); }
+    const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
-    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = off ? "0.9" : "0.72";
-    objMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
-    objMark.innerHTML = `<span style="font-size:12px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.55);border:1px solid currentColor;padding:1px 6px">${dist} m</span>`;
+    objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
+    objMark.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
+    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
   }
 
-  // Minirradar (dirección B): disco fino arriba a la derecha, regla de brújula y puntos de enemigos.
-  // Solo transforma porcentuales (barato, sin canvas ni luces); refresco a 30 Hz y sin barridos.
+  // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
+  // el ajuste `minimap` apagado (o sin planta para el modo), el minirradar de siempre (dirección B): disco fino, regla de
+  // brújula y puntos de enemigos.
+  // Refresco a 30 Hz; el mapa es un lienzo pequeño (264²) sin luces ni barridos.
   const radarEl = $("radarhud");
   const rTape = radarEl.querySelector<HTMLElement>(".rtape")!, rBlips = radarEl.querySelector<HTMLElement>(".rblips")!;
+  const rMap = radarEl.querySelector<HTMLCanvasElement>(".rmap")!, rMapCtx = rMap.getContext("2d")!;
   const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
   const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
-  const RADAR_RANGE = 45; // metros mostrados en el disco
-  const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
-  let radarT = 1;
+  let radarT = 1, radarWasMap = false;
+  /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
+  function floorPlanNow(): FloorPlan | null {
+    const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
+    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i);
+    if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
+    if (waves.active) return arenaPlan(world.wavesRoom, pose);
+    if (hubZone(pose)) return hubPlan(pose);
+    return null;
+  }
+  /** Dibuja la planta; `contacts` son los enemigos del radar (E07), que van encima con la misma transformación. */
+  function drawFloorPlan(plan: FloorPlan, contacts: readonly RadarContact[]) {
+    const g = rMapCtx, S = rMap.width, pad = 16, b = plan.bounds;
+    g.clearRect(0, 0, S, S);
+    const bw = Math.max(1, b.maxX - b.minX), bd = Math.max(1, b.maxZ - b.minZ);
+    const sc = Math.min((S - pad * 2) / bw, (S - pad * 2) / bd);
+    const ox = (S - bw * sc) / 2, oz = (S - bd * sc) / 2;
+    const X = (x: number) => ox + (x - b.minX) * sc, Z = (z: number) => oz + (z - b.minZ) * sc;
+    // Pasillos (debajo de las salas)
+    g.lineCap = "round"; g.lineJoin = "round";
+    for (const p of plan.paths) {
+      g.strokeStyle = "rgba(127,230,236,.13)"; g.lineWidth = Math.max(4, p.w * sc);
+      g.beginPath(); g.moveTo(X(p.x0), Z(p.z0));
+      if (p.bend) g.lineTo(X(p.bend[0]), Z(p.bend[1]));
+      g.lineTo(X(p.x1), Z(p.z1)); g.stroke();
+    }
+    // Salas / zonas / edificios
+    for (const r of plan.rects) {
+      const x = X(r.x - r.w / 2), z = Z(r.z - r.d / 2), w = Math.max(2, r.w * sc), d = Math.max(2, r.d * sc);
+      if (r.kind === "building") { g.fillStyle = "rgba(127,230,236,.10)"; g.fillRect(x, z, w, d); g.strokeStyle = "rgba(127,230,236,.22)"; g.lineWidth = 2; g.strokeRect(x, z, w, d); continue; }
+      g.fillStyle = r.current ? "rgba(127,230,236,.20)" : "rgba(10,20,24,.62)";
+      g.fillRect(x, z, w, d);
+      g.strokeStyle = r.current ? "#7fe6ec" : "rgba(127,230,236,.34)"; g.lineWidth = r.current ? 3 : 2;
+      g.strokeRect(x, z, w, d);
+    }
+    // Salidas y marcas: puertas (cuadro), terminales (punto), extracción (rombo verde), jefe (rombo ámbar)
+    for (const e of plan.exits) {
+      const ex = X(e.x), ez = Z(e.z);
+      g.fillStyle = e.kind === "extract" ? "#7affc8" : e.kind === "goal" ? "#ffcf6a" : e.kind === "terminal" ? "#59b8ff" : "#7fe6ec";
+      if (e.kind === "door") g.fillRect(ex - 5, ez - 5, 10, 10);
+      else if (e.kind === "goal" || e.kind === "extract") { g.save(); g.translate(ex, ez); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
+      else { g.beginPath(); g.arc(ex, ez, 5, 0, Math.PI * 2); g.fill(); }
+    }
+    // Enemigos del radar (E07) encima de la planta (E08): los mismos que en el disco (cercanos y a la altura del jugador,
+    // criterio de radarblips.ts) y con su mismo brillo según la distancia. La planta es el mundo trasladado: la pose del
+    // jugador va en las coordenadas de la planta, así que ese desplazamiento vale para cualquier punto.
+    const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
+    for (const c of nearContacts(player.pos, contacts)) {
+      g.globalAlpha = 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE);
+      g.fillStyle = c.boss ? "#f2a541" : "#ff4a5a";
+      g.beginPath(); g.arc(X(c.x + offX), Z(c.z + offZ), c.boss ? 5 : 4, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    // Jugador: punta en el sentido de la vista (yaw 0 mira a -Z)
+    const px = Math.max(10, Math.min(S - 10, X(plan.player.x))), pz = Math.max(10, Math.min(S - 10, Z(plan.player.z)));
+    g.save(); g.translate(px, pz); g.rotate(-plan.player.yaw);
+    g.fillStyle = "#eafcff"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill();
+    g.restore();
+  }
+  // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
+  // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
+  const rContacts: RadarContact[] = [];
+  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss }); };
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
     radarEl.hidden = !show; if (!show) { radarT = 1; return; }
+    const plan = settings.minimap ? floorPlanNow() : null, mapOn = !!plan;
+    radarEl.classList.toggle("map", mapOn);
+    rMap.hidden = !mapOn;
+    if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
     if (radarT < 1 / 30) return; radarT = 0;
+    rContacts.length = 0;
+    for (const d of mobs.list) if (d.alive && d.group.visible) rCollect(d);
+    for (const d of waves.list) if (d.alive && d.group.visible) rCollect(d);
+    for (const d of dummies) if (d.alive && d.group.visible) rCollect(d);
+    if (plan) { drawFloorPlan(plan, rContacts); return; } // con el mapa encendido, los enemigos van pintados sobre la planta
     const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
     for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
-    const px = player.pos.x, pz = player.pos.z, r2 = RADAR_RANGE * RADAR_RANGE; let n = 0;
-    const put = (d: Dummy) => {
-      if (n >= 24) return;
-      const p = d.group.position, dx = p.x - px, dz = p.z - pz;
-      if (dx * dx + dz * dz > r2) return;
-      const ang = wrapPi(Math.atan2(dx, -dz) - face), rho = Math.min(1, Math.hypot(dx, dz) / RADAR_RANGE) * 44;
+    const blips = radarBlips(player.pos, face, rContacts);
+    for (let n = 0; n < blips.length; n++) {
+      const b = blips[n];
       let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
-      el.hidden = false; el.className = d.kind.boss ? "boss" : "";
-      el.style.left = `${50 + Math.sin(ang) * rho}%`; el.style.top = `${50 - Math.cos(ang) * rho}%`;
-      el.style.opacity = (0.55 + 0.45 * (1 - rho / 44)).toFixed(2);
-      n++;
-    };
-    for (const d of mobs.list) if (d.alive && d.group.visible) put(d);
-    for (const d of waves.list) if (d.alive && d.group.visible) put(d);
-    for (const d of dummies) if (d.alive && d.group.visible) put(d);
-    for (let i = n; i < rPool.length; i++) rPool[i].hidden = true;
+      el.hidden = false; el.className = b.boss ? "boss" : "foe";
+      el.style.left = `${b.left}%`; el.style.top = `${b.top}%`;
+      el.style.opacity = b.alpha.toFixed(2);
+    }
+    for (let i = blips.length; i < rPool.length; i++) rPool[i].hidden = true;
   }
 
   // ---------- Botín de enemigos ----------
@@ -3076,6 +3163,7 @@ async function boot() {
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
       if (sp) camera.fov += sp.fov;
+      camera.fov += sfx.cinemaFov; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego
     } else if (state === "furnmode") {
@@ -3107,11 +3195,13 @@ async function boot() {
       }
       if (!dialog.isOpen && nav.current === null && document.activeElement?.closest("#dialog") === null) nav.setRoot($(state === "pause" || state === "title" ? "start" : state === "workbench" ? "workbench" : state));
     }
+    { const carry = gun.takeRecoilCarry(); if (carry) player.pitch = Math.min(1.45, Math.max(-1.45, player.pitch + carry)); } // (ADS: parte del retroceso queda en la mirada)
     player.applyCamera(camera, gun.recoil);
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
     { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
+    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
     if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
     shakeSeen = shake;
@@ -3152,7 +3242,7 @@ async function boot() {
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
       syncGadget(); gpouch.update(dt); gadgets.update(state === "play" ? dt : 0); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
-      physicsTick(dt);
+      physicsTick(bodyDt(dt, ts)); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
         if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
@@ -3202,7 +3292,11 @@ async function boot() {
     // (pausa, inventario y demás menús paran el mundo: los enemigos no se mueven ni atacan)
     const stop = (state === "play" && hitstop > 0) || state !== "play"; hitstop = Math.max(0, hitstop - dt);
     rangeDummyLos(dt, raid.active);
-    for (const d of dummies) d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight);
+    if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
+    for (const d of dummies) {
+      d.aimed = d.id === aimSenseId;
+      d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight);
+    }
     numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);
     if (state === "shop") shop.update(dt);
@@ -3257,7 +3351,7 @@ async function boot() {
     return g;
   };
   (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
-    debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves,
+    debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,

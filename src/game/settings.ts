@@ -22,6 +22,7 @@ export interface Settings {
   /** Escala de resolución del render (1 = nativa; menos = más rápido en equipos flojos). */ renderScale: number;
   /** Calidad gráfica (Bajo/Medio/Alto/Ultra), ver `Quality`. */ quality: Quality;
   /** Contador de fotogramas por segundo en pantalla. */ showFps: boolean;        // resplandor del neón y de los fogonazos (postproceso)
+  /** Mapa 2D de la sala/zona actual arriba a la derecha (false = el minirradar de siempre). */ minimap: boolean;
   /** Destellos (12/12): atenúa fogonazos, brillos de impacto, velo de daño, estrobos, parpadeos y grano. Activado por defecto. */
   reduceFlash: boolean;
   /** Violencia gráfica (15/12): `false` = normal; `true` = reducida (los despedazamientos se sustituyen por desvanecer). */
@@ -50,7 +51,7 @@ function defaultQuality(): Quality {
     return bodyTouch || coarse ? "low" : "medium";
   } catch { return "medium"; }
 }
-const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: true, hitArrows: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, arms: true, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, padSens: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
+const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: true, hitArrows: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, arms: true, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, padSens: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 const listeners = new Set<(s: Settings) => void>();
 
 function load(): Settings {

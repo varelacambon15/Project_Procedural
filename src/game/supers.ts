@@ -19,6 +19,8 @@ export interface Timeline {
   vuln?: number; guard?: number; crit?: number;
   /** Enjambre: misiles. Vórtice: radio de atracción y daño de cada tic. */
   count?: number; pull?: number; tick?: number;
+  /** Detonación de núcleo: número de oleadas de choque y segundos entre ellas. Enjambre: número de salvas. */
+  waves?: number; waveDelay?: number; salvos?: number;
   /** Sanguijuela: fracción del daño drenado que cura. Gravedad cero: altura. Dilatación: velocidad del resto. */ heal?: number; lift?: number; slow?: number;
   /** Gravedad cero: daño de la caída como fracción de la vida máxima (jefes aparte) y altura a la que flotas tú. */ frac?: number; bossFrac?: number; float?: number;
   right: HandKey[]; left: HandKey[]; fov: [number, number][]; roll: [number, number][]; lower: [number, number][];
@@ -44,6 +46,26 @@ export function sampleHand(keys: HandKey[], t: number): Omit<HandKey, "t"> {
   const last = keys[keys.length - 1]; if (t >= last.t) return pick(last, last, 0); // (exacto al final: sin error de redondeo)
   for (let i = 1; i < keys.length; i++) if (t <= keys[i].t) return pick(keys[i - 1], keys[i], ease((t - keys[i - 1].t) / (keys[i].t - keys[i - 1].t)));
   const l = keys[keys.length - 1]; return pick(l, l, 0);
+}
+
+/**
+ * Oleadas de la Detonación de núcleo: `waves` pulsos de choque escalonados cada `waveDelay` s desde el impacto.
+ * El daño total en el centro se reparte entre las oleadas (igual que el golpe único de antes) y el radio crece
+ * un 12 % por oleada, así las lejanas siguen recibiendo algo. `t` es relativo al instante del impacto.
+ */
+export function coreWaves(tl: Pick<Timeline, "damage" | "radius" | "waves" | "waveDelay">): { t: number; dmg: number; r: number }[] {
+  const n = Math.max(1, Math.round(tl.waves ?? 3)), delay = Math.max(0.05, tl.waveDelay ?? 0.4), base = tl.damage ?? 900, r0 = tl.radius ?? 13;
+  return Array.from({ length: n }, (_, i) => ({ t: i * delay, dmg: base / n, r: r0 * (1 + 0.12 * i) }));
+}
+/**
+ * Salvas del Enjambre de buscadores: los `count` misiles salen en `salvos` oleadas (por defecto 2) desde el
+ * lanzamiento; dentro de cada salva se escalonan 0,05 s. Devuelve los tramos en orden, con su retardo y cuántos
+ * misiles lleva cada uno (suman `count`).
+ */
+export function seekerSalvos(tl: Pick<Timeline, "count" | "salvos">): { delay: number; count: number }[] {
+  const n = Math.max(1, Math.round(tl.count ?? 10)), s = Math.max(1, Math.min(n, Math.round(tl.salvos ?? 2)));
+  const per = Math.floor(n / s);
+  return Array.from({ length: s }, (_, i) => ({ delay: i * 0.32, count: i < s - 1 ? per : n - per * (s - 1) }));
 }
 
 /** Medidor del súper: sube con las bajas (y un poco con el tiempo) y se gasta al invocarlo. */

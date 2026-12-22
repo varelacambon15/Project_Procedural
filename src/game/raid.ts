@@ -18,6 +18,7 @@ import { startAmbience, stopAmbience } from "./audio";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
 import { propGroup } from "./props/mesh";
 import { enemyGround } from "./ground";
+import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
@@ -94,7 +95,7 @@ const PALETTES = [
   { floor: "#45383a", wall: "#57474a", trim: 0xff3a3a, accent: 0xffa040 },  // alerta roja
 ];
 /** Enemigos que se apuestan en alto cuando la sala tiene balcones o azoteas. */
-const PERCHERS: readonly string[] = ["sniper", "gunner", "turret", "caster", "basic", "commander"];
+const PERCHERS: readonly string[] = ["sniper", "cybergrenadier", "cyberrifle", "turret", "caster", "commander"];
 /** Objetivos nuevos (encargo «objetivos variados»): sellan la sala como hack/destroy. */
 const NEW_OBJECTIVES: readonly Objective["type"][] = ["escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 /** Lo que no se tapa con atrezo ni columnas: pasarelas, escaleras, recortes, balcones, edificios, impulsores y fosos. */
@@ -291,7 +292,7 @@ export class Raid {
     this.scene.remove(this.group); this.group = new THREE.Group();
     this.scan = null; resetMaterializeState(this.scanState);
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
-    this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null;
+    this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null; enemyGround.climb = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
     this.ally = null; this.failedSent = false; this.convoy = null;
   }
@@ -418,12 +419,12 @@ export class Raid {
     switch (ev.kind) {
       case "ambush": case "reinforcements": {
         const n = ev.kind === "ambush" ? 4 + this.opt.difficulty : 3 + this.opt.difficulty;
-        for (let i = 0; i < n; i++) st.queue.push(extra()[0] ?? "basic");
+        for (let i = 0; i < n; i++) st.queue.push(extra()[0] ?? "cyberpistol");
         break;
       }
       case "secret": case "stash": {
         if (!st.chest) { st.chest = this.chest(new THREE.Vector3(O.x + r.cx, 0, O.z + r.cz), 0xffd040); st.chest.userData.campaign = true; }
-        if (ev.kind === "stash") for (let i = 0; i < 4; i++) st.queue.push(extra()[0] ?? "basic");
+        if (ev.kind === "stash") for (let i = 0; i < 4; i++) st.queue.push(extra()[0] ?? "cyberpistol");
         break;
       }
       case "lowgrav": case "blackout": case "merchant":
@@ -1152,6 +1153,8 @@ export class Raid {
     g.add(this.scan);
     this.hooks.onLook?.(map.theme);
     enemyGround.at = this.surfaces.length ? (x, z, y) => this.floorAt(x, z, y) : null;
+    const climbBoxes = this.surfaces.map((b) => ({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, top: b.max.y }));
+    enemyGround.climb = climbBoxes.length ? (from, to) => climbWaypoint(from, to, climbBoxes) : null;
     this.scene.add(g);
   }
 
@@ -1473,7 +1476,7 @@ export class Raid {
     const want = f < 0.33 ? 3 : f < 0.66 ? 2 : 1;
     if (want <= this.bossPhase) return;
     this.bossPhase = want; this.hooks.onBossPhase?.(want); this.hooks.announce(`rd.phase${want}`);
-    const adds = ["guardian", "gunner", "drone", "spider", "caster", "elite"], n = 2 + this.opt.difficulty + (want === 3 ? 2 : 0);
+    const adds = ["guardian", "cybergrenadier", "drone", "spider", "caster", "cyberelite"], n = 2 + this.opt.difficulty + (want === 3 ? 2 : 0);
     for (let i = 0; i < n; i++) st.queue.push(adds[Math.floor(Math.random() * adds.length)]);
     void player;
   }
@@ -1487,7 +1490,7 @@ export class Raid {
       const seen = this.hooks.mobs.list.some((d) => d.alive && !d.kind.boss && d.group.position.distanceTo(player) < 18);
       if (run.stealthTick(dt, seen)) {
         this.hooks.announce("cp.alarmFull");
-        const st = this.current; if (st) for (let i = 0; i < 4 + this.opt.difficulty; i++) st.queue.push(roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty)[0] ?? "basic");
+        const st = this.current; if (st) for (let i = 0; i < 4 + this.opt.difficulty; i++) st.queue.push(roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty)[0] ?? "cyberpistol");
       }
     }
     // Convoy: el dron aliado sigue al jugador y encaja daño de los enemigos cercanos; si cae, el nivel se pierde.

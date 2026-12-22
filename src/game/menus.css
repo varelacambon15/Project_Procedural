@@ -27,6 +27,12 @@
 @keyframes scrFade { from { opacity: 0; } }
 @keyframes scrRise { from { opacity: 0; transform: translateY(6px); } }
 .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.16) 2px 3px); }
+/* 20/12 (E11): menos ruido de barrido y una viñeta de cuadrícula que ordena la composición sin ensuciar el texto. */
+.screen.title::after { opacity: 0.55; background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0, 0, 0, 0.1) 3px 4px); }
+.screen::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 38%, transparent 38%, rgba(2, 5, 6, 0.62) 100%),
+    repeating-linear-gradient(to right, var(--t-grid) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(to bottom, var(--t-grid) 0 1px, transparent 1px 46px); }
 .screen:not(.title):not(.modal) { background: radial-gradient(ellipse at 50% 40%, rgba(5, 10, 12, 0.86), rgba(2, 4, 5, 0.96)); }
 .screen.modal { z-index: 40; background: rgba(2, 4, 5, 0.78); }
 .screen h1, .screen h2, .screen h3 { margin: 0; font-family: var(--display); font-weight: 400; }
@@ -171,31 +177,53 @@ body.touch .actions .btn kbd { display: none !important; }
 .card.empty { color: var(--t-dim); }
 
 /* ---------- Inicio / pausa ---------- */
-.startwrap { grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr); grid-template-rows: minmax(0, 1fr) auto; height: min(100%, 860px); align-content: stretch; }
+.startwrap { grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr); grid-template-rows: minmax(0, 1fr) auto; height: min(100%, 860px); align-content: stretch; padding-block: clamp(14px, 2.2vh, 26px); }
 .startwrap .foot { grid-column: 1 / -1; }
-.brandcol { display: grid; grid-template-rows: auto 1fr auto; gap: clamp(14px, 3vh, 34px); align-content: start; padding: 4px 4px 0 0; }
-.brand { display: grid; gap: 8px; }
+/* 20/12 (E11): aire a la izquierda y marcas de composición: la marca respira y el showcase se lee como panel. */
+.brandcol { position: relative; z-index: 1; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(14px, 3vh, 34px); align-content: start; padding: clamp(12px, 2vw, 26px) clamp(18px, 3vw, 40px) 4px clamp(6px, 1.4vw, 18px); }
+.brandcol::before { content: ""; position: absolute; left: clamp(6px, 1.4vw, 18px); top: clamp(10px, 2vh, 22px); bottom: 10px; width: 2px; background: linear-gradient(to bottom, var(--amber), transparent 72%); opacity: 0.55; }
+.brand { display: grid; gap: 10px; }
 .simline { display: flex; gap: 10px; align-items: baseline; }
-.simline #start-mode { font-family: var(--display); font-size: 20px; color: var(--t-dim); text-transform: uppercase; }
-.brand h1 { font-size: 50px; color: var(--t-ink); text-shadow: 0 0 18px rgba(143, 230, 236, 0.25); }
-.brand .ver { color: var(--t-dim); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
-.mainmenu { display: grid; gap: 4px; align-content: start; }
-.mi { display: flex; align-items: center; gap: 10px; text-align: left; font-family: var(--display); font-size: 20px; text-transform: uppercase; padding: 6px 10px; background: transparent; border: 1px solid transparent; color: var(--t-ink); cursor: pointer; transition: background-color .1s, border-color .1s, color .1s; }
-.mi .caret { color: var(--amber); opacity: 0; transition: opacity .1s; }
-.mi:hover, .mi:focus-visible, .mi.on { background: rgba(143, 230, 236, 0.08); border-color: var(--t-line2); }
-.mi:hover .caret, .mi:focus-visible .caret, .mi.on .caret { opacity: 1; }
+.simline #start-mode { font-family: var(--display); font-size: 20px; color: var(--t-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.brand h1 { font-size: 50px; line-height: 1.12; padding-bottom: 0.12em; color: var(--t-ink); text-shadow: 0 0 18px rgba(143, 230, 236, 0.25); }
+.brand .ver { color: var(--t-dim); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+.mainmenu { display: grid; gap: 6px; align-content: start; }
+.mi { position: relative; display: flex; align-items: center; gap: 12px; text-align: left; font-family: var(--display); font-size: 20px; text-transform: uppercase; padding: 9px 14px 9px 16px; background: transparent; border: 1px solid transparent; border-left: 2px solid transparent; color: var(--t-ink); cursor: pointer; transition: background-color .12s, border-color .12s, color .12s, transform .12s, box-shadow .12s; }
+.mi .caret { color: var(--amber); opacity: 0; transition: opacity .12s, transform .12s; transform: translateX(-4px); }
+.mi:hover, .mi:focus-visible, .mi.on { background: rgba(143, 230, 236, 0.12); border-color: var(--t-line2); border-left-color: var(--amber); color: var(--sim); box-shadow: 0 0 0 1px rgba(143, 230, 236, 0.12), 0 6px 18px -10px rgba(143, 230, 236, 0.5); transform: translateX(3px); }
+.mi:hover .caret, .mi:focus-visible .caret, .mi.on .caret { opacity: 1; transform: translateX(0); }
+/* Foco por teclado/mando: reutiliza el anillo ámbar global, más visible sobre el panel */
+.mi:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .mi.on { color: var(--sim); }
+.mi[disabled] { opacity: 0.42; cursor: default; box-shadow: none; transform: none; border-left-color: transparent; }
+.mi[disabled]:hover { background: transparent; border-color: transparent; color: var(--t-ink); }
 .sub { display: grid; align-content: start; gap: 12px; overflow: auto; }
 .sub[data-panel="show"] { padding: 0; overflow: hidden; align-content: stretch; }
-.showcase { position: relative; height: 100%; min-height: 320px; }
+.showcase { position: relative; height: 100%; min-height: 320px; border: 1px solid var(--t-line); background: linear-gradient(180deg, rgba(10, 18, 21, 0.55), rgba(6, 11, 13, 0.78)); overflow: hidden; }
+.showcase::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(195deg, transparent 55%, rgba(3, 6, 7, 0.72) 100%); }
+/* Esquinas recortadas (marca SIM//): coherente con .panel::before/::after */
+.showcase::after { content: ""; position: absolute; inset: -1px; pointer-events: none; z-index: 1;
+  background:
+    linear-gradient(var(--amber), var(--amber)) left 0 top 0 / 18px 2px,
+    linear-gradient(var(--amber), var(--amber)) left 0 top 0 / 2px 18px,
+    linear-gradient(var(--amber), var(--amber)) right 0 bottom 0 / 18px 2px,
+    linear-gradient(var(--amber), var(--amber)) right 0 bottom 0 / 2px 18px;
+  background-repeat: no-repeat; opacity: 0.7; }
 .viewport { position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--c, var(--sim)) 14%, transparent), transparent 70%); }
 .viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .viewport canvas:active { cursor: grabbing; }
 .showcase .viewport { position: absolute; inset: 0; }
-.showcap { position: absolute; left: 16px; bottom: 14px; right: 16px; display: grid; gap: 4px; pointer-events: none; }
+.showcap { position: absolute; left: 16px; bottom: 14px; right: 16px; display: grid; gap: 4px; pointer-events: none; z-index: 2; }
 .showcap .rar { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
 .showcap b { font-family: var(--display); font-weight: 400; font-size: 30px; }
-.showcap p { max-width: 62ch; color: #c9d6d8; margin: 6px 0 0; line-height: 1.5; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+.showcap p { max-width: 62ch; color: #dce8ea; margin: 6px 0 0; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
+/* Hueco mientras se ensambla el arma del panel derecho: holograma en construcción, nunca rectángulo vacío. */
+.showwait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--t-dim); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+.showwait i { width: 54px; height: 54px; border: 1px solid var(--t-line2); background: radial-gradient(circle, color-mix(in srgb, var(--sim) 18%, transparent), transparent 70%); animation: showwaitPulse 1.2s ease-in-out infinite; }
+.showcase.ready .showwait { display: none; }
+@keyframes showwaitPulse { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .showwait i { animation: none; } }
 .settings { display: grid; gap: 4px; max-width: 760px; }
 .settings .row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 2fr) 7ch; align-items: center; gap: 12px; padding: 6px 4px; border-bottom: 1px dashed var(--t-line); }
 .settings .row > span { color: var(--t-ink); }
@@ -389,8 +417,6 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .capsule i { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .capsule span { position: absolute; bottom: -34px; font-family: var(--display); font-size: 20px; color: var(--t-dim); white-space: nowrap; }
 .capsule.open { animation: none; border-style: dashed; opacity: 0.6; }
-.capsule img { position: absolute; inset: 14px 8px; width: calc(100% - 16px); height: calc(100% - 28px); object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 0 6px rgba(255,255,255,.25)); }
-.capsule img.ready { opacity: .92; }
 @keyframes shake { 50% { transform: translateX(1px) rotate(0.6deg); } }
 /* «Reducir destellos» (12/12): sin animaciones infinitas de parpadeo ni temblor */
 body.reduce-flash .screen h1::after,
@@ -398,7 +424,7 @@ body.reduce-flash .capsule,
 body.reduce-flash #savedot::before { animation: none; }
 .reveal .skip { font-size: 11px; color: var(--t-dim); margin: 40px 0 0; text-align: center; }
 .reveal .result { display: grid; gap: 10px; }
-/* Icono del arma en la cápsula abierta: aparece cuando la miniatura está lista. */
+/* Icono del arma en la cápsula abierta (una sola vez, en la ficha): aparece cuando la miniatura está lista. */
 .revealimg { display: grid; place-items: center; height: 120px; }
 .revealimg img { max-width: 100%; max-height: 120px; object-fit: contain; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
 .revealimg img.ready { opacity: 1; }

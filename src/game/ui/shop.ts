@@ -6,10 +6,10 @@ import { RARITIES, type WeaponGenerator } from "../../weapons/generator";
 import type { WeaponSpec, RarityId } from "../../weapons/types";
 import { t } from "../../i18n";
 import { displayName } from "../../weapons/naming";
-import { GRENADE_RARITY, canCarryGrenade, makeGrenade, type GrenadeKind, type GrenadeRarity } from "../grenades";
+import { GRENADE_RARITY, canCarryGrenade, makeGrenade, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "../grenades";
 import { grenadeThumb } from "../grenademodel";
 import { armorCard, gadgetCard, grenadeCard } from "./common";
-import { GADGET_RARITY, makeGadget, type GadgetRarity } from "../gadgets";
+import { GADGET_RARITY, makeGadget, type GadgetRarity, type GadgetSpec } from "../gadgets";
 import { ACCESSORIES, accessory } from "../../weapons/accessories";
 import { MODULES } from "../../weapons/modules";
 import { newAcc, type AccKind } from "../../weapons/accbank";
@@ -23,6 +23,29 @@ import { $, esc, keyHint, weaponCard, type Thumbnails } from "./common";
 
 const color = (r: RarityId) => RARITIES.find((x) => x.id === r)!.color;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** Lo que revela una cápsula: arma, armadura, granada o equipamiento (misma animación de apertura para todo). */
+export type RevealItem =
+  | { kind: "weapon"; spec: WeaponSpec }
+  | { kind: "armor"; spec: ArmorSpec }
+  | { kind: "grenade"; spec: GrenadeSpec }
+  | { kind: "gadget"; spec: GadgetSpec };
+
+/** Rareza (id y color) de lo revelado: color de la cápsula y nivel del sonido al abrirla. */
+export function revealRarity(it: RevealItem): { id: RarityId; color: string } {
+  if (it.kind === "weapon") return { id: it.spec.rarity.id, color: it.spec.rarity.color };
+  if (it.kind === "armor") return { id: it.spec.rarity, color: ARMOR_RARITY[it.spec.rarity].color };
+  if (it.kind === "grenade") return { id: it.spec.rarity, color: GRENADE_RARITY[it.spec.rarity].color };
+  return { id: it.spec.rarity, color: GADGET_RARITY[it.spec.rarity].color };
+}
+
+/** Atributo de la foto (`data-*-thumb`) que corresponde a lo que ha salido. La foto va en la ficha (`.revealimg`), nunca en la cápsula (E08). */
+export function revealThumbAttr(it: RevealItem): string {
+  if (it.kind === "armor") return `data-armorthumb="${it.spec.slot}:${it.spec.variant}:${it.spec.rarity}"`;
+  if (it.kind === "grenade") return `data-nadethumb="${it.spec.kind}:${it.spec.rarity}"`;
+  if (it.kind === "gadget") return `data-gadgetthumb="${it.spec.kind}:${it.spec.rarity}"`;
+  return "data-reveal-thumb";
+}
 
 export interface ShopHooks {
   close(): void; toast(m: string): void;
@@ -44,7 +67,7 @@ export interface ShopHooks {
 export class ShopScreen {
   private el = $("shop");
   isOpen = false;
-  private reveal: { t: number; spec: WeaponSpec; where: string; done: boolean } | null = null;
+  private reveal: { t: number; item: RevealItem; where: string; done: boolean } | null = null;
   private sel = -1;
   private stock: { key: string; specs: WeaponSpec[] } | null = null;
   private timerAcc = 0;
@@ -218,7 +241,7 @@ export class ShopScreen {
     if (this.reveal) {
       if (!this.reveal.done) { this.skip(); return; }
       const a = target.closest<HTMLElement>("[data-act]")?.dataset.act;
-      if (a === "equip") { this.hooks.equipNow(this.reveal.spec); this.reveal = null; this.render(); }
+      if (a === "equip" && this.reveal.item.kind === "weapon") { this.hooks.equipNow(this.reveal.item.spec); this.reveal = null; this.render(); }
       else if (a === "ok") { this.reveal = null; this.render(); }
       return;
     }
@@ -298,7 +321,7 @@ export class ShopScreen {
       this.inv.credits -= r.price;
       const got = this.hooks.deliverSpec(structuredClone(spec));
       record(this.state(), { tier: `shop:${i}`, rarity: spec.rarity.id, name: spec.name, price: r.price, at: Date.now() });
-      this.show(got, true); return;
+      this.show({ kind: "weapon", spec: got.spec }, got.where, true); return;
     }
     const crateBtn = target.closest<HTMLElement>("[data-crate]");
     if (crateBtn) {
@@ -309,7 +332,7 @@ export class ShopScreen {
       this.inv.credits -= r.price; this.state().spent += r.price;
       const got = this.hooks.deliver(r.rarity);
       record(this.state(), { tier: `crate:${id}`, rarity: r.rarity, name: got.spec.customName || got.spec.name, price: r.price, at: Date.now() });
-      this.show(got, false); return;
+      this.show({ kind: "weapon", spec: got.spec }, got.where, false); return;
     }
     const tile = target.closest<HTMLElement>("[data-slot]");
     if (tile) { this.sel = Number(tile.dataset.slot); this.render(); }
@@ -326,14 +349,14 @@ export class ShopScreen {
       if (!kind) { this.hooks.toast(t("shop.err.gearFull")); return; }
       const r = openCrate(st, this.inv.credits, id, Math.random); if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
       const seed = Math.floor(Math.random() * 2 ** 31);
-      let name = "";
-      if (kind === "grenade") { const g = makeGrenade(seed, undefined, r.rarity as GrenadeRarity); this.inv.grenades.push(g); if (this.inv.grenadeActive < 0) this.inv.grenadeActive = this.inv.grenades.length - 1; name = t(`gr.${g.kind}`); }
-      else if (kind === "gadget") { const g = makeGadget(seed, undefined, r.rarity as GadgetRarity); this.inv.gadgets.push(g); if (this.inv.gadgetActive < 0) this.inv.gadgetActive = this.inv.gadgets.length - 1; name = t(`gd.${g.kind}`); }
-      else { const a = makeArmor(seed, undefined, r.rarity as ArmorRarity); this.inv.armors.push(a); if (this.inv.worn[a.slot] == null) { this.inv.worn[a.slot] = a.uid; this.hooks.armorChanged?.(); } name = t(`ar.name.${a.slot}.${a.variant}`); }
+      let name = "", item: RevealItem;
+      if (kind === "grenade") { const g = makeGrenade(seed, undefined, r.rarity as GrenadeRarity); this.inv.grenades.push(g); if (this.inv.grenadeActive < 0) this.inv.grenadeActive = this.inv.grenades.length - 1; name = t(`gr.${g.kind}`); item = { kind: "grenade", spec: g }; }
+      else if (kind === "gadget") { const g = makeGadget(seed, undefined, r.rarity as GadgetRarity); this.inv.gadgets.push(g); if (this.inv.gadgetActive < 0) this.inv.gadgetActive = this.inv.gadgets.length - 1; name = t(`gd.${g.kind}`); item = { kind: "gadget", spec: g }; }
+      else { const a = makeArmor(seed, undefined, r.rarity as ArmorRarity); this.inv.armors.push(a); if (this.inv.worn[a.slot] == null) { this.inv.worn[a.slot] = a.uid; this.hooks.armorChanged?.(); } name = t(`ar.name.${a.slot}.${a.variant}`); item = { kind: "armor", spec: a }; }
       this.inv.credits -= r.price; st.spent += r.price;
       record(st, { tier: `crate:${id}`, rarity: r.rarity, name, price: r.price, at: Date.now() });
-      this.hooks.chime(Math.max(0, RARITIES.findIndex((x) => x.id === r.rarity) - 1));
-      this.hooks.toast(t("shop.gotGear", { n: name, r: t(`rarity.${r.rarity}`) })); this.render(); return;
+      // (nota del usuario: las otras cápsulas —armaduras, granadas y equipamiento— también abren con animación)
+      this.show(item, "pack", false); return;
     }
     // Piezas: el catálogo que se puede montar (ópticas, bocachas, bajo el cañón y módulos), sin legendarias ni miras de hierro
     const owned = new Set(this.inv.bank.map((b) => b.id));
@@ -361,8 +384,8 @@ export class ShopScreen {
     return this.poolCache;
   }
   /** Muestra lo conseguido: las cajas con revelación corta (saltable); el escaparate, directo. */
-  private show(got: { spec: WeaponSpec; where: string }, direct: boolean) {
-    this.reveal = { t: 0, spec: got.spec, where: got.where, done: false };
+  private show(item: RevealItem, where: string, direct: boolean) {
+    this.reveal = { t: 0, item, where, done: false };
     this.render();
     if (direct) this.finish(); else this.drawReveal(0);
   }
@@ -378,27 +401,34 @@ export class ShopScreen {
   skip() { if (this.reveal && !this.reveal.done) this.finish(); }
   private finish() {
     const r = this.reveal!; r.done = true;
-    const lvl = RARITIES.findIndex((x) => x.id === r.spec.rarity.id); this.hooks.chime(lvl);
+    const lvl = RARITIES.findIndex((x) => x.id === revealRarity(r.item).id); this.hooks.chime(lvl);
     this.drawReveal(SHOP.revealSeconds);
   }
   private drawReveal(time: number) {
     const r = this.reveal; if (!r) return;
     const k = Math.min(1, time / SHOP.revealSeconds), el = $("shop-reveal");
-    const c = r.spec.rarity.color;
+    const c = revealRarity(r.item).color;
     const cycle = RARITIES[Math.min(RARITIES.length - 1, Math.floor((time * 9) % RARITIES.length))].color;
     el.style.setProperty("--c", r.done ? c : k > 0.75 ? c : cycle);
     el.classList.toggle("open", r.done);
+    const item = r.item;
+    const card = item.kind === "weapon" ? weaponCard(item.spec, this.inv.current?.spec ?? null, t("shop.got"), { wide: true })
+      : item.kind === "armor" ? armorCard(item.spec)
+      : item.kind === "grenade" ? grenadeCard(item.spec)
+      : gadgetCard(item.spec);
     el.innerHTML = r.done
-      ? `<div class="capsule open"><i></i><img data-capsule-thumb alt=""></div><div class="result"><div class="revealimg"><img data-reveal-thumb alt=""></div>${weaponCard(r.spec, this.inv.current?.spec ?? null, t("shop.got"), { wide: true })}
+      ? `<div class="capsule open"><i></i></div><div class="result"><div class="revealimg"><img data-reveal-thumb alt=""></div>${card}
           <p class="note">${t(`shop.where.${r.where}`)}</p>
-          <div class="actions">${r.where !== "tray" ? `<button type="button" class="btn" data-act="equip">${t("shop.equipNow")}</button>` : ""}<button type="button" class="btn ghost" data-act="ok">${t("ui.continue")}</button></div></div>`
+          <div class="actions">${item.kind === "weapon" && r.where !== "tray" ? `<button type="button" class="btn" data-act="equip">${t("shop.equipNow")}</button>` : ""}<button type="button" class="btn ghost" data-act="ok">${t("ui.continue")}</button></div></div>`
       : `<div class="capsule" style="--k:${k.toFixed(3)}"><i></i><span>${t("shop.sealed")}</span></div><p class="skip">${t("shop.skipHint")}</p>`;
     if (r.done) {
-      // (la cápsula abierta y la ficha enseñan el icono del arma que ha salido)
-      const urlP = this.thumbs.get({ uid: -(Math.abs(r.spec.seed) % 1e9) - 1, spec: r.spec, ammo: 0 } as Item);
-      for (const img of el.querySelectorAll<HTMLImageElement>("img[data-reveal-thumb], img[data-capsule-thumb]")) {
-        void urlP.then((url) => { img.src = url; img.classList.add("ready"); }).catch(() => undefined);
-      }
+      // (E08: la foto sale una sola vez, en la ficha (.revealimg); la cápsula abierta queda vacía. E10: la armadura, la
+      //  granada y el equipamiento pasan por la misma revelación y usan ese mismo hueco, con su propia foto)
+      const photo = el.querySelector<HTMLImageElement>(".revealimg img")!;
+      if (item.kind === "weapon") {
+        const urlP = this.thumbs.get({ uid: -(Math.abs(item.spec.seed) % 1e9) - 1, spec: item.spec, ammo: 0 } as Item);
+        void urlP.then((url) => { photo.src = url; photo.classList.add("ready"); }).catch(() => undefined);
+      } else { photo.outerHTML = `<img ${revealThumbAttr(item)} alt="">`; fillNadeThumbs(el); fillArmorThumbs(el); fillGadgetThumbs(el); }
       el.querySelector<HTMLElement>("[data-act]")?.focus({ preventScroll: true });
     }
   }

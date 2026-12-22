@@ -61,7 +61,7 @@ export function reforgeCost(w: WeaponSpec): Cost {
 export function reforgePool(w: WeaponSpec, i: number) {
   const e = w.effects[i]; if (!e || e.tier === "L") return [];
   const others = w.effects.filter((_, j) => j !== i);
-  return (e.tier === "A" ? EFFECTS_A : EFFECTS_B).filter((d) => d.id !== e.id && legalWith(others, d, w.type));
+  return (e.tier === "A" ? EFFECTS_A : EFFECTS_B).filter((d) => d.id !== e.id && legalWith(others, d, w.type, w.rarity.id));
 }
 export const canReforge = (w: WeaponSpec, i: number) => reforgePool(w, i).length > 0;
 
@@ -93,7 +93,7 @@ export function upgradeRarity(w: WeaponSpec): boolean {
   const have = w.effects.map((e) => e.tier);
   for (const tier of rar.tiers) {
     const i = have.indexOf(tier); if (i >= 0) { have.splice(i, 1); continue; }
-    const pool = (tier === "A" ? EFFECTS_A : EFFECTS_B).filter((d) => legalWith(w.effects, d, w.type));
+    const pool = (tier === "A" ? EFFECTS_A : EFFECTS_B).filter((d) => legalWith(w.effects, d, w.type, to));
     if (pool.length) w.effects.push(rollEffect(r, pick(r, pool)));
   }
   if (!Object.keys(w.bonus ?? {}).length) {                 // (común: sin reparto; se tira como en el generador)

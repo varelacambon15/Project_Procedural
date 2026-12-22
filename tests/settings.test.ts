@@ -41,4 +41,11 @@ describe("ajustes guardados sin «Reducir destellos»", () => {
     const s = await loadWith(JSON.stringify({ sensitivity: 1, mapV: 2, reduceFlash: false }));
     expect(s.reduceFlash).toBe(false);
   });
+
+  it("el mapa de sala (E08) viene activado por defecto y respeta el radar si se apaga", async () => {
+    const old = await loadWith(JSON.stringify({ sensitivity: 1, mapV: 2 }));
+    expect(old.minimap).toBe(true);
+    const off = await loadWith(JSON.stringify({ sensitivity: 1, mapV: 2, minimap: false }));
+    expect(off.minimap).toBe(false);
+  });
 });

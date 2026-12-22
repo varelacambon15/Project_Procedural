@@ -440,7 +440,7 @@ export function playRendered(key: string, render: () => Float32Array, gain: numb
   }
   return playSample(buf, gain, rate);
 }
-export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number }
+export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number; rolloff?: number }
 
 /**
  * Igual que `playSample` pero posicional: un PannerNode atenúa por distancia y reparte izquierda/derecha según la
@@ -453,7 +453,7 @@ export function playSampleAt(buf: AudioBuffer | null, gain: number, pos: Vec3, l
     const a = audio(), src = a.createBufferSource(), g = a.createGain(), p = a.createPanner();
     const rate = opts.rate ?? 1, fadeIn = opts.fadeIn ?? 0.02;
     src.buffer = buf; src.playbackRate.value = rate;
-    p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 3; p.rolloffFactor = 0.7; p.maxDistance = 80;
+    p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 3; p.rolloffFactor = opts.rolloff ?? 0.7; p.maxDistance = 80;
     const place = (pp: Vec3, ll: Vec3, qq: Quat) => {
       const v = listenerSpace(pp, ll, qq);
       p.positionX.value = v.x; p.positionY.value = v.y; p.positionZ.value = v.z;
@@ -513,3 +513,53 @@ export function hurtCue(heavy: boolean, pan = 0) {
   } catch { /* sin audio */ }
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------
+// Parada del tiempo (E09, el usuario: «más contundentes, menos cutres o de dibujos animados»): un reloj que se para.
+// Tres recetas puras (golpe grave, mecanismo que se va frenando con tictac cada vez más lento y cierre metálico al
+// pararse; tictac mientras dura; reanudación con el mecanismo arrancando y un estruendo) y un reproductor que las
+// suena. Sintetizado, sin ficheros nuevos, igual que los impactos y las bajas.
+export interface SoundEvent { wave: OscillatorType | "noise"; f0: number; f1: number; at: number; len: number; vol: number; filter?: BiquadFilterType; q?: number }
+/** Un tic de reloj: chasquido seco de banda estrecha y una nota corta (más grave en el toc). */
+const tick = (at: number, vol: number, tock = false): SoundEvent[] => [
+  { wave: "noise", f0: 3200, f1: 2500, at, len: 0.028, vol, filter: "bandpass", q: 3 },
+  { wave: "sine", f0: tock ? 1650 : 2150, f1: tock ? 1350 : 1750, at, len: 0.03, vol: vol * 0.45 },
+];
+/** Golpe seco de chapa (cierres y encajes). */
+const clunk = (at: number, vol: number): SoundEvent[] => [
+  { wave: "sine", f0: 96, f1: 44, at, len: 0.24, vol },
+  { wave: "square", f0: 430, f1: 110, at, len: 0.06, vol: vol * 0.22 },
+  { wave: "noise", f0: 2600, f1: 420, at, len: 0.05, vol: vol * 0.65, filter: "lowpass" },
+];
+export const TIME_STOP: Record<"stop" | "tick" | "resume", SoundEvent[]> = {
+  // El tiempo se para: golpe grave y aire que se cierra, el mecanismo baja de tono mientras el tictac se espacia
+  // (0,14 → 0,18 → 0,25 → 0,36 s entre tic y tic), encaje metálico y un fino zumbido agudo mientras todo está quieto
+  stop: [
+    { wave: "sine", f0: 130, f1: 32, at: 0, len: 0.5, vol: 0.5 },
+    { wave: "noise", f0: 2000, f1: 120, at: 0, len: 0.25, vol: 0.3, filter: "lowpass" },
+    { wave: "triangle", f0: 660, f1: 42, at: 0.02, len: 1.15, vol: 0.17 },
+    { wave: "square", f0: 1320, f1: 84, at: 0.02, len: 1.15, vol: 0.04 },
+    ...tick(0.05, 0.2), ...tick(0.19, 0.2, true), ...tick(0.37, 0.19), ...tick(0.62, 0.18, true), ...tick(0.98, 0.17),
+    ...clunk(1.22, 0.42),
+    { wave: "sine", f0: 2640, f1: 2600, at: 1.25, len: 2.2, vol: 0.028 },
+  ],
+  tick: tick(0, 0.22, true),
+  // Se reanuda: el encaje suelta, el mecanismo arranca subiendo de tono, el reloj vuelve a tictac y el mundo entra de golpe
+  resume: [
+    { wave: "square", f0: 210, f1: 940, at: 0, len: 0.05, vol: 0.12 },
+    { wave: "noise", f0: 1900, f1: 3600, at: 0, len: 0.045, vol: 0.24, filter: "bandpass", q: 2 },
+    { wave: "triangle", f0: 42, f1: 900, at: 0.03, len: 0.45, vol: 0.2 },
+    ...tick(0.3, 0.17), ...tick(0.39, 0.17, true), ...tick(0.49, 0.16),
+    { wave: "sine", f0: 96, f1: 28, at: 0.3, len: 0.55, vol: 0.5 },
+    { wave: "noise", f0: 2600, f1: 140, at: 0.3, len: 0.32, vol: 0.36, filter: "lowpass" },
+  ],
+};
+export function timeStopSound(kind: keyof typeof TIME_STOP) {
+  try {
+    const a = audio(), t0 = a.currentTime;
+    for (const e of TIME_STOP[kind]) {
+      if (e.wave === "noise") noiseBurst(a, t0 + e.at, e.len, e.filter ?? "lowpass", e.f0, e.f1, e.vol, e.q ?? 1);
+      else tone(a, e.wave, e.f0, e.f1, t0 + e.at, e.len, e.vol);
+    }
+  } catch { /* sin audio */ }
+}

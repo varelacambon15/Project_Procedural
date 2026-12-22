@@ -7,6 +7,7 @@ import { disposeLoose } from "./dispose";
 import { blastDamage, pickHealTarget, separation, strikePattern } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad } from "./squad";
+import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
 import type { Radio } from "./radio";
 import { enemyDamageMult, enemyHealthMult, enemyLevel } from "./progress";
 import {
@@ -26,6 +27,8 @@ export interface WaveEvents {
   onSelfDestruct?(d: Dummy): void;
   /** Explosión enemiga (bomba, misil) en `at` con radio `r`: solo el efecto; el daño al jugador ya lo pone `Waves`. */
   onBlast?(at: THREE.Vector3, r: number): void;
+  /** Un soldado cibernético dispara desde `at` (el sonido del arma lo pone quien escucha). */
+  onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
 }
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
@@ -33,14 +36,20 @@ const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 export type { WaveModifier };
 
 /** Oleada generada n (1, 2, 3…) tras las de diseño: más pequeños y normales, y grandes cada vez más a menudo. */
-function extraWave(n: number, wave: number): Record<string, number> {
+export function extraWave(n: number, wave: number): Record<string, number> {
   // Más variedad: lanzadores, resistentes y élites según avanza; cada `bossEvery` oleadas, el jefe con escolta corta
-  if (wave % data.bossEvery === 0) return { warden: 1, basic: 2 + Math.floor(n / 2), caster: 1 + Math.floor(n / 3) };
-  const w: Record<string, number> = { small: 3 + Math.floor(n * 0.8), basic: 3 + n, caster: 1 + Math.floor(n / 2), large: Math.floor(n / 2), drone: 1 + Math.floor(n / 2), roller: Math.floor((n + 1) / 2) };
+  if (wave % data.bossEvery === 0) return { warden: 1, cyberpistol: 2 + Math.floor(n / 2), caster: 1 + Math.floor(n / 3) };
+  const w: Record<string, number> = { cyberpistol: 4 + Math.floor(n * 1.4), caster: 1 + Math.floor(n / 2), drone: 1 + Math.floor(n / 2), roller: Math.floor((n + 1) / 2) };
   if (n >= 2) w.spider = 1 + Math.floor(n / 3);
   if (n >= 3) w.turret = Math.floor(n / 3);
-  w.gunner = 1 + Math.floor(n / 2);
+  // E12: ya no salen maniquis (small, basic, large, sturdy, elite) ni tirador: los ocupa la plantilla cibersoldado (raso, asalto, CQC, granadero, elite, capitan)
   if (n >= 2) w.sniper = Math.floor(n / 3) + 1;
+  // Soldados cibernéticos (E06): pesos moderados, cada variante entra en su oleada generada
+  w.cyberrifle = 1 + Math.floor(n / 2) + Math.max(1, Math.floor(n / 2));
+  if (n >= 2) w.cybershotgun = 1 + Math.floor(n / 3) + Math.floor(n / 3);
+  if (n >= 3) w.cybergrenadier = Math.floor(n / 3);
+  if (n >= 2) w.cyberelite = Math.floor(n / 2) + Math.floor(n / 4);
+  if (n >= 5) w.cybercaptain = 1 + Math.floor((n - 5) / 5);
   if (n >= 4) w.guardian = Math.floor(n / 4);
   if (n >= 2) w.medic = 1 + Math.floor(n / 4);
   if (n >= 3) w.glitch = Math.floor(n / 3);
@@ -53,14 +62,14 @@ function extraWave(n: number, wave: number): Record<string, number> {
   if (n >= 2) w.swarmling = 6 + n; // (enjambre: muchas y frágiles)
   if (n >= 3) w.bomber = 1 + Math.floor(n / 5);
   if (n >= 4 && n % 2 === 0) w.mech = 1; // (mini-jefe cada dos oleadas a partir de la 4.ª generada)
-  if (n >= 2) w.sturdy = 1 + Math.floor(n / 3);
-  if (n >= 4) w.elite = Math.floor(n / 4);
+
+
   return w;
 }
 
 /** Esfera de energía lanzada por un enemigo: va en línea recta hacia donde estaba el jugador; se puede esquivar. */
-interface Orb { mesh: THREE.Mesh; v: THREE.Vector3; t: number; dmg: number; core?: boolean }
-const orbGeo = new THREE.SphereGeometry(0.22, 12, 8), orbHalo = new THREE.SphereGeometry(0.38, 10, 6);
+interface Orb { mesh: THREE.Mesh; v: THREE.Vector3; t: number; dmg: number; core?: boolean; boom?: number }
+const boltGeo = new THREE.BoxGeometry(0.1, 0.1, 0.7), boltHalo = new THREE.BoxGeometry(0.24, 0.24, 0.9), orbGeo = new THREE.SphereGeometry(0.22, 12, 8), orbHalo = new THREE.SphereGeometry(0.38, 10, 6);
 const shellGeo = new THREE.CylinderGeometry(0.09, 0.12, 0.42, 8);
 const bulletGeo = new THREE.BoxGeometry(0.04, 0.04, 0.5), laserGeo = new THREE.BoxGeometry(0.012, 0.012, 1);
 /** Haz del núcleo: rayo fino (Ø 0,11 m el halo y 0,036 m el núcleo blanco) de largo 1 que se estira hasta el suelo. */
@@ -71,6 +80,13 @@ const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
 const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo]);
+/** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
+const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
+function tracerGeo(gm: GunmanProfile) {
+  const key = `${gm.tracer.len}/${gm.tracer.thick}`; let g = TRACER_GEO.get(key);
+  if (!g) { g = { core: new THREE.BoxGeometry(gm.tracer.thick, gm.tracer.thick, gm.tracer.len), halo: new THREE.BoxGeometry(gm.tracer.thick * 3, gm.tracer.thick * 3, gm.tracer.len * 0.8) }; TRACER_GEO.set(key, g); SHARED_GEO.add(g.core); SHARED_GEO.add(g.halo); }
+  return g;
+}
 const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
 
 /** Cada cuántas oleadas sale el jefe (y la arena cambia al vencerlo). */
@@ -113,8 +129,11 @@ export class Waves {
   /** Modificador de la oleada en curso. */ mod: WaveModifier | null = null;
   private volleys: { d: Dummy; every: number; t: number; speed: number; dmg: number }[] = [];
   /** Ráfagas de los soldados (balas que quedan) y punterías del francotirador (láser antes de disparar). */
-  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number }[] = [];
+  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number; gm?: GunmanProfile }[] = [];
   private aims: { d: Dummy; t: number; line: THREE.Mesh; speed: number; dmg: number }[] = [];
+  /** Fase 2: cúpulas de escudo del sanitario sobre su aliado y minas del francotirador. */
+  private domes: { d: Dummy; m: THREE.Mesh; t: number }[] = [];
+  private mines: { at: THREE.Vector3; r: number; dmg: number; arm: number; t: number; mesh: THREE.Mesh }[] = [];
   /** Nivel del jugador (los enemigos se ajustan a él). Sin asignar, los de diseño (sin escalar). */
   playerLevel: (() => number) | null = null;
   /** Señuelo (súper): si hay uno, los enemigos van a por él en lugar de a por el jugador. */
@@ -150,6 +169,8 @@ export class Waves {
     this.bursts = []; for (const a of this.aims) disposeLoose(a.line, SHARED_GEO); this.aims = [];
     for (const b of this.beams) disposeLoose(b.m, SHARED_GEO); this.beams = [];
     for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); disposeLoose(s.fill, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
+    for (const d of this.domes) { disposeLoose(d.m); if (d.d.alive) d.d.domeShield = 0; } this.domes = [];
+    for (const m of this.mines) disposeLoose(m.mesh); this.mines = [];
     for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = [];
   }
 
@@ -163,7 +184,7 @@ export class Waves {
     const boss = "warden" in w;
     this.mod = boss ? null : this.forceMod && this.index >= 1 ? this.forceMod // (reto diario: el modificador del día en todas)
       : this.index >= 2 && Math.random() < 0.4 ? MOD_LIST[Math.floor(Math.random() * MOD_LIST.length)] : null;
-    if (this.mod) for (let i = 0; i < WAVE_MODIFIERS[this.mod].extraSmall; i++) this.queue.push("small");
+    if (this.mod) for (let i = 0; i < WAVE_MODIFIERS[this.mod].extraSmall; i++) this.queue.push("cyberpistol");
     this.spawnT = 0;
     this.ev.onWaveStart?.(this.index, this.mod);
   }
@@ -178,7 +199,7 @@ export class Waves {
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
     const d = new Dummy({ ...k, health: hp, level: lv }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
-    if (kind === "basic") this.unpainted.add(d);
+    const smg = kind === "cyberpistol" && Math.random() < 0.5; // (cibersoldado raso: la mitad sale con subfusil)
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
     // (los que disparan a distancia solo lo hacen con línea de visión; médicos y reparadores curan, no disparan, y el
@@ -198,6 +219,9 @@ export class Waves {
         if (kind === "medic") { this.healBeam(d); return; }
         if (kind === "repairer") { this.healBeam(d, 0.05, 9); return; }
         if (kind === "sentinel" && rg) { for (const s of [-0.07, 0, 0.07]) this.orb(d, rg.orbSpeed, od, s); return; } // (tres esferas en abanico)
+        if (kind === "cybergrenadier" && rg) { this.bolt(d, rg.orbSpeed, od, 3); return; }
+        const gm = gunmanOf(kind, smg);
+        if (gm && rg) { this.bursts.push({ d, n: gm.shots, t: 0, speed: rg.orbSpeed, dmg: od, gm }); return; }
         if (k.gun === "rifle" && rg) { this.bursts.push({ d, n: 3, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "gunroller" && rg) { this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "bomber") { this.bomb(d, x); return; }
@@ -217,18 +241,59 @@ export class Waves {
   get living() { return this.alive.filter((d) => d.alive).length; }
 
   /** Lanza una esfera desde el pecho del enemigo hacia el jugador (con un poco de dispersión). */
-  private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false) {
-    if (!from.alive) return;
+  private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false, gm?: GunmanProfile): THREE.Vector3 | null {
+    if (!from.alive) return null;
     const core = (from as unknown as { toCore?: boolean }).toCore && this.core ? this.core.pos : null;
     const at = from.center.clone(), target = (core ?? this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, core ? 1.2 : 1.4, 0));
     if (bullet) at.y += 0.05 * (from.kind.scale ?? 1); // (las balas salen del arma, a la altura del pecho)
     const dir = target.sub(at).normalize(); if (spread) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spread).normalize();
     // (sin luz: el número de luces de la escena es fijo; brillo con material básico y un halo aditivo)
-    const m = new THREE.Mesh(bullet ? bulletGeo : orbGeo, new THREE.MeshBasicMaterial({ color: bullet ? 0xffe2a0 : 0xc8f4ff }));
-    if (bullet) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    const m = gm ? this.tracerMesh(gm) : new THREE.Mesh(bullet ? bulletGeo : orbGeo, new THREE.MeshBasicMaterial({ color: bullet ? 0xffe2a0 : 0xc8f4ff }));
+    if (bullet || gm) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     else m.add(new THREE.Mesh(orbHalo, new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
     m.position.copy(at).addScaledVector(dir, 0.6 * (from.kind.scale ?? 1));
     this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 5, dmg, core: !!core });
+    return m.position.clone();
+  }
+
+  /** Cibergranadero: virote explosivo LENTO (se ve venir y se esquiva); estalla al chocar o al agotarse, en un radio `boom`. */
+  private bolt(from: Dummy, speed: number, dmg: number, boom: number) {
+    if (!from.alive) return;
+    const at = from.center.clone(), target = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.2, 0));
+    const dir = target.sub(at).normalize(), m = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: 0xb6ff3a }));
+    m.add(new THREE.Mesh(boltHalo, new THREE.MeshBasicMaterial({ color: 0x7aff3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    m.position.copy(at).addScaledVector(dir, 0.7 * (from.kind.scale ?? 1));
+    this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 7, dmg, boom });
+    this.flash(m.position.clone(), 0xb6ff3a, 0.3);
+    this.ev.onEnemyShot?.("shotgun", m.position.clone());
+  }
+
+  /** Estela de bala cibernética: núcleo claro y halo tenue aditivos (largo y grosor del perfil), distinta de la línea del artillero. */
+  private tracerMesh(gm: GunmanProfile): THREE.Mesh {
+    const g = tracerGeo(gm), mat = (o: number) => new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+    const m = new THREE.Mesh(g.core, mat(1));
+    m.add(new THREE.Mesh(g.halo, mat(0.28)));
+    return m;
+  }
+  /** Disparo de un soldado cibernético: fogonazo en la boca del arma, sonido y los perdigones del patrón. */
+  private gunShot(d: Dummy, speed: number, dmg: number, gm: GunmanProfile) {
+    let first: THREE.Vector3 | null = null;
+    for (const a of pelletAngles(gm)) { const p = this.orb(d, speed, dmg, a + (Math.random() - 0.5) * 2 * gm.jitter, true, gm); first ??= p; }
+    if (!first) return;
+    this.flash(first, gm.flash.color, gm.flash.size);
+    this.ev.onEnemyShot?.(gm.weapon, first);
+  }
+  /** Estallido del virote: bola de fuego verde y daño al jugador si queda dentro del radio (menos cuanto más lejos). */
+  private blast(at: THREE.Vector3, r: number, dmg: number, eye: THREE.Vector3) {
+    this.flash(at.clone(), 0xb6ff3a, r * 0.7); this.flash(at.clone(), 0xffffff, r * 0.3);
+    const d = eye.distanceTo(at); if (d < r) this.ev.onPlayerHit(dmg * (1 - 0.5 * d / r), "explosive", at.clone());
+  }
+  /** Fogonazo de boca: una esfera aditiva que crece y se apaga en 0,07 s (reutiliza los chispazos). */
+  private flash(at: THREE.Vector3, color: number, size: number) {
+    const g = new THREE.Group(), m = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(m); g.position.copy(at); g.scale.setScalar(size);
+    this.scene.add(g); this.puffs.push({ m: g, t: 0.07, max: 0.07, parts: [{ m, base: 0.95 }], s0: size, grow: size * 0.6 });
   }
 
   /** Médico: cura al aliado más herido cerca (rayo verde visible). */
@@ -249,7 +314,7 @@ export class Waves {
   }
   private beams: { m: THREE.Mesh; t: number }[] = [];
   /** Chispazos de los proyectiles al dar en un obstáculo (se apagan en un par de décimas). */
-  private puffs: { m: THREE.Object3D; t: number; max: number; parts: { m: THREE.Mesh; base: number }[] }[] = [];
+  private puffs: { m: THREE.Object3D; t: number; max: number; parts: { m: THREE.Mesh; base: number }[]; s0?: number; grow?: number }[] = [];
   /** Chispazo en el punto de impacto: el proyectil muere ahí, sin daño (fogonazo con halo). */
   private spark(at: THREE.Vector3) {
     const g = new THREE.Group();
@@ -264,7 +329,7 @@ export class Waves {
   private updatePuffs(dt: number) {
     for (const f of [...this.puffs]) {
       f.t -= dt; const k = 1 - Math.max(0, f.t) / f.max;
-      f.m.scale.setScalar(0.45 + k * 2.6);
+      f.m.scale.setScalar((f.s0 ?? 0.45) + k * (f.grow ?? 2.6));
       const fade = Math.max(0, 1 - k);
       for (const p of f.parts) (p.m.material as THREE.MeshBasicMaterial).opacity = p.base * fade;
       if (f.t <= 0) { disposeLoose(f.m, SHARED_GEO); this.puffs.splice(this.puffs.indexOf(f), 1); }
@@ -305,15 +370,15 @@ export class Waves {
     }
     return out;
   }
-  /** Escuadra: roles y destinos, granadas telegrafiadas (gunner y comandante) y avisos por radio. */
+  /** Escuadra: roles y destinos, granadas telegrafiadas (élite, capitán y comandante), mini-torretas del capitán y avisos por radio. */
   private squadTick(dt: number) {
     this.clock += dt;
     const hum = this.alive.filter((d) => (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !(d as unknown as { toCore?: boolean }).toCore && !d.gone && d.chase);
-    if (!hum.length) return;
+    if (!hum.length) { this.squad.resetCombat(); return; }
     const t0 = performance.now();
     const pl = this.decoy?.() ?? this.player();
     const ranged = (data.ranged as Record<string, { range: number }>);
-    const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))) })), { x: pl.x, z: pl.z }, () => this.covers());
+      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers());
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
       d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null;
@@ -324,10 +389,63 @@ export class Waves {
       // (granada de mano: aviso rojo en el suelo 1,4 s, radio 3,5 m; la lanza desde la mano, por encima del hombro)
       this.strike(new THREE.Vector3(g.at.x, 0, g.at.z), 3.5, 1.4, d.chase!.damage * 1.6, d.center.clone().add(new THREE.Vector3(0, 0.7, 0)));
     }
+    for (const t of out.turrets) {
+      // (fase 2: torreta del comandante, algo más pequeña y con su anillo de despliegue en el suelo; E12: las
+      //  mini-torretas del cibercapitán salen igual, por la misma cola)
+      const d = this.spawnAt("turret", new THREE.Vector3(t.at.x, 0, t.at.z));
+      d.group.scale.multiplyScalar(0.8);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.2, 28), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring);
+    }
+    for (const dm of out.domes) {
+      const d = hum.find((x) => x.num === dm.target && x.alive); if (!d) continue;
+      const prev = this.domes.find((x) => x.d === d);
+      if (prev) { disposeLoose(prev.m); this.domes.splice(this.domes.indexOf(prev), 1); } // (se renueva la cúpula)
+      const r = 1.4 * (d.kind.scale ?? 1);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      m.position.set(d.group.position.x, d.group.position.y + 0.12, d.group.position.z);
+      this.scene.add(m); this.domes.push({ d, m, t: dm.seconds });
+      d.domeShield = Math.max(d.domeShield, d.maxHp * dm.frac);
+    }
+    for (const mn of out.mines) {
+      const d = hum.find((x) => x.num === mn.num); if (!d) continue;
+      if (this.mines.some((x) => Math.hypot(x.at.x - mn.at.x, x.at.z - mn.at.z) < 1.2)) continue;
+      // (fase 3: mina del francotirador; marca ámbar en el suelo, arma a los 0,6 s y estalla si te acercas)
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, 0.05, mn.at.z); this.scene.add(mesh);
+      this.mines.push({ at: new THREE.Vector3(mn.at.x, 0, mn.at.z), r: 2.6, dmg: d.chase!.damage * 1.4, arm: 0.6, t: 18, mesh });
+    }
     const L = this.radio && out.callouts.length ? this.listener?.() : null;
     if (L) for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d) this.radio!.say(c.situacion, d.num, d.center, L.pos, L.quat, this.clock); }
     if (Math.random() < 0.02) this.squad.prune(new Set(hum.map((d) => d.num)));
     this.squadMs += (performance.now() - t0 - this.squadMs) * 0.05;
+  }
+  /** Cúpulas y minas: siguen a su portador/parpadean y se limpian solas (al caducar, romperse, morir o estallar). */
+  private updateDomesMines(dt: number) {
+    const pl = this.decoy?.() ?? this.player();
+    for (const dm of [...this.domes]) {
+      dm.t -= dt;
+      const d = dm.d;
+      const k = Math.max(0, dm.t) / 6;
+      dm.m.position.set(d.group.position.x, d.group.position.y + 0.12, d.group.position.z);
+      (dm.m.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.1 * k + 0.03 * Math.sin(this.clock * 12);
+      if (dm.t <= 0 || !d.alive || d.domeShield <= 0) {
+        disposeLoose(dm.m); this.domes.splice(this.domes.indexOf(dm), 1);
+        if (d.alive && dm.t <= 0) d.domeShield = 0;
+      }
+    }
+    for (const mn of [...this.mines]) {
+      mn.t -= dt; mn.arm = Math.max(0, mn.arm - dt);
+      const mat = mn.mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = mn.arm > 0 ? 0.35 : 0.55 + 0.3 * Math.abs(Math.sin(this.clock * 6));
+      if (mn.t > 0 && !(mn.arm <= 0 && Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z) <= 1.6)) continue;
+      const trigger = mn.t > 0; // (si caduca sin que nadie pise, se desactiva sin explosionar)
+      disposeLoose(mn.mesh); this.mines.splice(this.mines.indexOf(mn), 1);
+      if (!trigger) continue;
+      this.ev.onBlast?.(mn.at.clone().setY(0.3), mn.r);
+      const hurt = blastDamage(Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z), mn.r, mn.dmg);
+      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", mn.at);
+    }
   }
   /** Separa a los enemigos que van a pie para que no se amontonen en el mismo punto (empuje suave, ≤2,2 m/s). */
   private keepApart(dt: number) {
@@ -374,11 +492,13 @@ export class Waves {
       // el mismo tramo hay una pared antes que el jugador, gana la pared.
       const hitT = segmentHitsPlayer(_vp, p, eye);
       const len = _vp.distanceTo(p) || 1;
-      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { this.spark(wall); disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
+      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { if (o.boom) this.blast(wall, o.boom, o.dmg, eye); else this.spark(wall); disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
       const hit = hitT !== null;
       const coreHit = o.core && this.core && p.distanceTo(this.core.pos.clone().setY(1.2)) < 1.4;
       if (coreHit) this.core!.hit(o.dmg);
-      else if (hit) this.ev.onPlayerHit(o.dmg, "orb", _vp.copy(p).sub(o.v)) /* de dónde venía: al final del paso puede haber rebasado al jugador */;
+      else if (hit && o.boom) this.blast(p, o.boom, o.dmg, eye);
+      else if (hit) this.ev.onPlayerHit(o.dmg, "orb", _vp.copy(p).sub(o.v));
+      if (!hit && o.boom && (o.t <= 0 || p.y < 0)) this.blast(p, o.boom, o.dmg, eye);
       if (hit || coreHit || o.t <= 0 || p.y < 0) { disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); }
     }
     this.updatePuffs(dt);
@@ -386,10 +506,12 @@ export class Waves {
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
+    this.updateDomesMines(dt);
     this.keepApart(dt);
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }
+      if (b.gm) { b.n--; b.t = b.gm.gap; this.gunShot(b.d, b.speed, b.dmg, b.gm); continue; }
       b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
     }
     for (const a of [...this.aims]) {
@@ -398,7 +520,7 @@ export class Waves {
       a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(end, 0.5); a.line.lookAt(end);
       (a.line.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * (1 - a.t / 1.2) * (Math.sin(a.t * 40) > -0.3 ? 1 : 0.4);
       // (si al disparar hay una pared en medio, no dispara: el aviso nunca atraviesa la geometría)
-      if (a.t <= 0 || !a.d.alive) { disposeLoose(a.line, SHARED_GEO); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) this.orb(a.d, a.speed, a.dmg, 0, true); }
+      if (a.t <= 0 || !a.d.alive) { disposeLoose(a.line, SHARED_GEO); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) { this.orb(a.d, a.speed, a.dmg, 0, true); a.d.shotsFired++; } }
     }
     for (const s of [...this.strikes]) {
       s.t -= dt; const k = 1 - Math.max(0, s.t) / s.max;

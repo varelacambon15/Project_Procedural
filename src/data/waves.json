@@ -16,6 +16,12 @@
     "turret": 0,
     "guardian": 1.5,
     "gunner": 2.6,
+    "cyberrifle": 2.4,
+    "cyberpistol": 3.2,
+    "cybershotgun": 2.0,
+    "cybergrenadier": 2.0,
+    "cyberelite": 2.6,
+    "cybercaptain": 2.4,
     "sniper": 2.2,
     "medic": 2.6,
     "commander": 2.4,
@@ -43,6 +49,12 @@
     "turret": 7,
     "guardian": 24,
     "gunner": 5,
+    "cyberrifle": 4,
+    "cyberpistol": 3,
+    "cybershotgun": 3,
+    "cybergrenadier": 4,
+    "cyberelite": 5,
+    "cybercaptain": 4,
     "sniper": 28,
     "medic": 6,
     "commander": 20,
@@ -63,26 +75,26 @@
   "pauseBetween": 4,
   "waves": [
     {
-      "small": 4,
-      "basic": 2
+      "cyberpistol": 4,
+      "cybershotgun": 2
     },
     {
-      "small": 3,
-      "basic": 4,
+      "cyberpistol": 3,
+      "cyberrifle": 4,
       "caster": 1
     },
     {
-      "basic": 4,
-      "large": 1,
+      "cyberpistol": 4,
+      "cybergrenadier": 1,
       "caster": 2
     },
     {
-      "small": 4,
-      "sturdy": 2,
+      "cyberpistol": 4,
+      "cyberelite": 2,
       "caster": 2
     },
     {
-      "basic": 3,
+      "cyberpistol": 3,
       "caster": 2,
       "warden": 1
     }
@@ -122,6 +134,42 @@
       "range": 16,
       "interval": 2.2,
       "orbSpeed": 38,
+      "orbDamage": 5
+    },
+    "cyberrifle": {
+      "range": 20,
+      "interval": 1.8,
+      "orbSpeed": 70,
+      "orbDamage": 4
+    },
+    "cyberpistol": {
+      "range": 14,
+      "interval": 0.9,
+      "orbSpeed": 55,
+      "orbDamage": 3.5
+    },
+    "cybershotgun": {
+      "range": 8,
+      "interval": 2.6,
+      "orbSpeed": 45,
+      "orbDamage": 2.5
+    },
+    "cybergrenadier": {
+      "range": 22,
+      "interval": 3.4,
+      "orbSpeed": 13,
+      "orbDamage": 16
+    },
+    "cyberelite": {
+      "range": 24,
+      "interval": 1.8,
+      "orbSpeed": 75,
+      "orbDamage": 3.5
+    },
+    "cybercaptain": {
+      "range": 16,
+      "interval": 1,
+      "orbSpeed": 60,
       "orbDamage": 5
     },
     "sniper": {

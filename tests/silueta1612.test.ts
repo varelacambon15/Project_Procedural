@@ -56,8 +56,8 @@ const MEMO = new Map<string, Medida>();
 const medida = (k: string) => { const m = MEMO.get(k) || medir(k); MEMO.set(k, m); return m; };
 
 describe("PASO 2: silueta y proporciones por tipo", () => {
-  it("los 18 humanoides tienen tabla, transformadas sanas y equipo puesto", () => {
-    expect(TIPOS.length).toBe(18);
+  it("los 24 humanoides tienen tabla, transformadas sanas y equipo puesto", () => {
+    expect(TIPOS.length).toBe(24); // (18 + los tres soldados cibernéticos de E06 + los tres de la plantilla E12)
     for (const k of TIPOS) {
       expect(HUMANOID_SILUETA[k], `sin tabla de silueta: ${k}`).toBeTruthy();
       const b = buildHumanoid(shapeDe(k) as never);

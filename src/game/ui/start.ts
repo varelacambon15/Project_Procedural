@@ -58,8 +58,11 @@ export class StartScreen {
     sub.dataset.panel = this.panel;
     if (this.panel === "show") {
       const w = this.hooks.current();
-      sub.innerHTML = `<div class="showcase"><div class="viewport" id="start-view"></div><div class="showcap">${w ? `<span class="rar" style="color:${w.rarity.color}">${t(`rarity.${w.rarity.id}`)}</span><b style="color:${w.rarity.color}">${esc(w.customName || w.name)}</b>` : ""}<p>${t(pause ? "ui.pauseIntro" : "ui.intro")}</p></div></div>`;
-      this.view.attach($("start-view")); this.view.autoSpin = true; this.view.showcase = true; this.view.zoom = 1.35; void this.view.show(w);
+      sub.innerHTML = `<div class="showcase"><div class="viewport" id="start-view"></div><div class="showwait"><i></i><span>${t("ui.showcaseLoad")}</span></div><div class="showcap">${w ? `<span class="rar" style="color:${w.rarity.color}">${t(`rarity.${w.rarity.id}`)}</span><b style="color:${w.rarity.color}">${esc(w.customName || w.name)}</b>` : ""}<p>${t(pause ? "ui.pauseIntro" : "ui.intro")}</p></div></div>`;
+      this.view.attach($("start-view")); this.view.autoSpin = true; this.view.showcase = true; this.view.zoom = 1.35;
+      // El aviso «montando arma…» tapa el hueco hasta que el modelo entra en escena (o si no se pudo montar).
+      const sc = sub.querySelector<HTMLElement>(".showcase");
+      void this.view.show(w).then(() => sc?.classList.add("ready"), () => sc?.classList.add("ready"));
     } else if (this.panel === "settings") sub.innerHTML = this.settingsHTML();
     else if (this.panel === "controls") sub.innerHTML = this.controlsHTML();
     else sub.innerHTML = this.savesHTML(pause);
@@ -80,7 +83,7 @@ export class StartScreen {
       ${range("volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}
       ${range("music", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}
       <label class="row"><span>${t("set.playerName")}</span><input type="text" maxlength="18" data-name value="${esc(s.playerName ?? "")}" placeholder="${t("set.playerNameHint")}"></label>${toggle("botVoice")}
-      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("screenShake")}${toggle("hitArrows")}${toggle("padRumble")}${toggle("arms")}${toggle("night")}${toggle("bloom")}${toggle("reduceFlash")}${toggle("goreReduced")}
+      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("screenShake")}${toggle("hitArrows")}${toggle("minimap")}${toggle("padRumble")}${toggle("arms")}${toggle("night")}${toggle("bloom")}${toggle("reduceFlash")}${toggle("goreReduced")}
       <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
       ${range("renderScale", 0.5, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}${toggle("showFps")}
       <div class="row"><span>${t("ui.language")}</span><div class="seg">${LANGS.map((l) => `<button type="button" class="chip ${l.id === getLang() ? "on" : ""}" data-lang="${l.id}">${l.name}</button>`).join("")}</div></div>

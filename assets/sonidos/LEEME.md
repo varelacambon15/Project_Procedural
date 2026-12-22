@@ -5,7 +5,7 @@ Formato: OGG Vorbis mono 44,1 kHz (3 MB en total). Todo se describe en `manifest
 ## Estructura de `manifest.json`
 - `tipos.<tipo_juego>` para pistol, revolver, smg, rifle, shotgun, sniper, lmg y crossbow:
   - `disparo`: varias muestras; elegir una al azar en cada tiro.
-  - `silenciado`: usar si hay bocacha de tipo silenciador montada.
+  - `silenciado`: usar si hay bocacha de tipo silenciador montada. Las que figuran en `SILENCIADAS_ATIPICAS` (`src/game/sounds.ts`) se saltan: medidas como chillonas o sin ataque; siguen aquí para no borrar archivos.
   - `grave`: capa de graves; mezclar ~0,5 junto al disparo.
   - `lejano`: eco de distancia; solo para disparos de enemigos o lejanos.
   - `seco`: gatillo sin munición (`empty`).

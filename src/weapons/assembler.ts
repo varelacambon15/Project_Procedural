@@ -83,6 +83,9 @@ function vgripAnchor(parts: { object: THREE.Object3D; role: PartRole }[]): THREE
  * kestrel-9)—; se apunta por el lomo, por encima de esas orejas.
  */
 const REAR_IN_BODY = new Set<string>(["x-k-kestrel-9"]);
+/** El modelo trae sus propias miras de hierro (alza de serie): no se le montan las del catálogo. Una óptica de serie
+ *  (punto rojo, holográfica, visor) no cuenta: sin óptica montada se oculta y lleva las de hierro del catálogo. */
+const ownIrons = (e: { ownSight?: { kind: string } } | undefined) => e?.ownSight?.kind === "alza";
 
 export interface AssembledPart { object: THREE.Object3D; role: PartRole; from: AssetEntry; explode: THREE.Vector3; base: THREE.Vector3 }
 /** Punto de anclaje de cada ranura de accesorio (óptica, boca, bajo el cañón y módulo), en coordenadas del grupo;
@@ -193,8 +196,20 @@ export class WeaponAssembler {
     return gltf.scene;
   }
 
-  /** Carga de antemano todas las piezas del kit (son pequeñas): así las armas del kit se montan al instante. */
-  preloadKit() { for (const p of this.gen.kit.parts) if (!this.cache.has(p.id)) this.cache.set(p.id, this.fetchModel(this.baseUrl + p.file)); }
+  /** Carga de antemano todas las piezas del kit (son pequeñas): así las armas del kit se montan al instante.
+   *  Por tandas cortas: si se lanzan todas a la vez, satura la cola de red y el arma que se está mostrando
+   *  (menú principal, taller) se queda esperando detrás de ~150 piezas sin aparecer. */
+  preloadKit() {
+    const parts = [...this.gen.kit.parts];
+    const LANZAMIENTOS = 4;
+    const next = () => {
+      const p = parts.pop();
+      if (!p) return;
+      if (!this.cache.has(p.id)) this.cache.set(p.id, this.fetchModel(this.baseUrl + p.file));
+      void this.cache.get(p.id)!.then(next, next);
+    };
+    for (let i = 0; i < LANZAMIENTOS; i++) next();
+  }
 
   /** Pieza del kit: sus mallas con el acabado común (el cristal de las miras se conserva). */
   /**
@@ -356,6 +371,7 @@ export class WeaponAssembler {
       // Kit modular: cada pieza en su socket, recorriendo el árbol desde la plataforma
       const { placements, muzzle: mz, opticAt } = kitPlacements(this.gen.kit, spec);
       let frontSightTop: number | null = null;
+      let kitOptic: THREE.Object3D | null = null;
       // Todas las piezas se cargan a la vez (en paralelo), y luego se colocan en orden
       // El punto de mira del pack se lee como un "4" de perfil: se usa uno limpio hecho a medida
       const nodes = await Promise.all(placements.map((pl) => (pl.part.id === "k-ironsight-front-556barrel-01" ? Promise.resolve(buildFrontSight()) : this.kitNode(pl.part))));
@@ -374,6 +390,7 @@ export class WeaponAssembler {
         const role: PartRole = pl.role === "sight" ? "scope" : pl.role;
         add(node, role, { id: pl.part.id, label: kitLabel(pl.part.id), pack: "kit" } as AssetEntry, KIT_EXPLODE[pl.role] ?? [0, 0.6, 0]);
         if (pl.role === "scope") {
+          kitOptic = node;
           // Mira del kit: la línea de mira pasa por el centro del cristal
           node.updateMatrixWorld(true);
           const lens = node.children.find((c) => /lens/i.test(c.name)) ?? node;
@@ -402,6 +419,31 @@ export class WeaponAssembler {
         const host = free.placements.find((pl) => pl.part.sockets.Device?.length);
         const s = host?.part.sockets.Device![0];
         if (dev && host && s) { dev.position.set(host.pos[0] + s[0] * host.stretch, host.pos[1] + s[1] + 0.002, host.pos[2] + s[2]); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+      }
+      // Mira del kit: su borde inferior real se apoya sobre el techo medido del arma (antes bastaba con que el centro
+      // de la lente quedara sobre él, y la mitad baja del tubo quedaba dentro del cajón)
+      if (kitOptic && sightKit !== null) {
+        group.updateMatrixWorld(true);
+        const ob = new THREE.Box3().setFromObject(kitOptic);
+        if (!ob.isEmpty()) {
+          const local = topUnder(ob.min.x - 0.2, ob.max.x);
+          const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
+          const riser = Math.max(0, top + 0.004 - ob.min.y);
+          if (riser > 0.001) {
+            kitOptic.position.y += riser; sightKit += riser;
+            if (mounts.optic) mounts.optic.y += riser;
+            if (riser > 0.002) {
+              // Columna desde el apoyo real hasta el borde inferior de la óptica (si el techo de la franja está más alto,
+              // la pieza no queda flotando): ancho = huella de la mira, fondo = techo medido bajo su centro
+              const cx = (ob.min.x + ob.max.x) / 2, optBottom = ob.min.y + riser;
+              const seat = topUnder(cx - 0.03, cx + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
+              const bh = Math.max(0.006, optBottom - base);
+              const block = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.05, ob.max.x - ob.min.x), bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+              block.position.set(cx, (optBottom + base) / 2, 0);
+              add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
+            }
+          }
+        }
       }
       if (mz) { muzzle = v3(mz); muzzleDiameter = spec.type === "shotgun" ? 0.026 : spec.type === "pistol" ? 0.014 : 0.018; }
       if (opticAt) mounts.optic = v3(opticAt); // socket de la mira del kit (con o sin óptica montada)
@@ -668,7 +710,7 @@ export class WeaponAssembler {
     // Miras de hierro de serie: un arma larga sin mira (ni accesorio ni la propia del modelo) monta las de su era en el
     // raíl, para apuntar a través de ellas en vez de con un simple zoom. No cuentan como accesorio (no cambian el arma).
     const handgunT = spec.type === "pistol" || spec.type === "revolver";
-    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || (spec.tweaks?.long?.top === "rib" && spec.type === "bullpup")) && !this.gen.byId.get(spec.parts[0].from)?.ownSight && !REAR_IN_BODY.has(spec.parts[0].from)
+    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || (spec.tweaks?.long?.top === "rib" && spec.type === "bullpup")) && !ownIrons(this.gen.byId.get(spec.parts[0].from)) && !REAR_IN_BODY.has(spec.parts[0].from)
       ? (() => { const all = (this.gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id)); const era = all.filter((j) => j.eras.includes(spec.era ?? "modern")); const l = era.length ? era : all; return l.length ? l[(spec.seed >>> 0) % l.length] : undefined; })()
       : undefined;
     const ironSet = isIron(spec.optic) ? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;
@@ -786,11 +828,21 @@ export class WeaponAssembler {
       //  puede asomar sobre la línea; antes solo se miraba el techo justo bajo la mira)
       const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
       const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
-      const riser = Math.max(0, top + 0.006 - (opticTarget.y + sightHeight));
-      opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser - 0.002, 0));
+      // La elevación se mide por el borde inferior real de la pieza, no por el centro de la lente
+      opt.updateMatrixWorld(true);
+      const ob0 = new THREE.Box3().setFromObject(opt);
+      const bottom = ob0.isEmpty() ? 0 : ob0.min.y;
+      const riser = Math.max(0, top + 0.004 - (opticTarget.y + bottom));
+      opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
       if (riser > 0.002) {
-        const block = new THREE.Mesh(new THREE.BoxGeometry(0.05, riser + 0.004, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
-        block.position.y = -riser / 2; opt.add(block);
+        // Columna desde el apoyo real hasta el borde inferior de la óptica (si el techo de la franja está más alto,
+        // la pieza no queda flotando): fondo = techo medido bajo su centro
+        const optBottom = opticTarget.y + riser + bottom;
+        const seat = topUnder(opticTarget.x - 0.03, opticTarget.x + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
+        const bh = Math.max(0.006, optBottom - base);
+        const block = new THREE.Mesh(new THREE.BoxGeometry(0.05, bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+        block.position.set(opticTarget.x, (optBottom + base) / 2, 0);
+        add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
       }
       opticTarget.y += riser;
       group.add(opt);
@@ -801,17 +853,24 @@ export class WeaponAssembler {
       const kp = this.gen.kit.byId.get(spec.optic);
       if (kp) {
         const opt = await this.kitNode(kp);
+        opt.updateMatrixWorld(true);
+        const ob = new THREE.Box3().setFromObject(opt);
+        const bottom = ob.isEmpty() ? kp.bounds.min[1] : ob.min.y;
         const lens = opt.children.find((c) => /lens/i.test(c.name));
         const lb = lens ? new THREE.Box3().setFromObject(lens) : null;
         const lensY = kp.lens ? kp.lens[1] : lb ? (lb.min.y + lb.max.y) / 2 : kp.bounds.max[1] * 0.6;
         const half = Math.max(0.03, (kp.bounds.max[0] - kp.bounds.min[0]) / 2);
         const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
         const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
-        const riser = Math.max(0, top + 0.004 - (opticTarget.y + lensY));
+        const riser = Math.max(0, top + 0.004 - (opticTarget.y + bottom));
         opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
         if (riser > 0.002) {
-          const block = new THREE.Mesh(new THREE.BoxGeometry(0.05, riser + 0.004, 0.022), new THREE.MeshStandardMaterial({ name: "riser" }));
-          block.position.set(opticTarget.x, opticTarget.y + riser / 2, 0); add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
+          const cx = opticTarget.x + (ob.isEmpty() ? 0 : (ob.min.x + ob.max.x) / 2), optBottom = opticTarget.y + riser + bottom;
+          const seat = topUnder(cx - 0.03, cx + 0.03), base = (Number.isFinite(seat) ? Math.min(top, seat) : top) - 0.002;
+          const bh = Math.max(0.006, optBottom - base);
+          const block = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.05, ob.max.x - ob.min.x), bh, 0.022), new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 }));
+          block.position.set(cx, (optBottom + base) / 2, 0);
+          add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
         }
         add(opt, "scope", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0, 1.4, 0]);
         sight = opticTarget.y + riser + lensY; zoom = kp.zoom ?? accessory(spec.optic)?.zoom ?? 1;
@@ -1159,17 +1218,23 @@ export class WeaponAssembler {
         const sc = await this.nodes(be, "scope");
         if (sc.children.length) { if (size !== 1) { sc.scale.setScalar(size); } add(sc, "scope", be, [0, 1.4, 0]); decor.push({ object: sc }); }
       } }
-    if (spec.optic) for (const p of decor) p.object.visible = false;
-    // Sin mira montada se apunta por la de serie del modelo (su alza o su óptica), si la tiene
-    let ownSight: { kind: string; zoom: number } | undefined;
+    // Óptica de serie del modelo (punto rojo, holográfica, visor) sin óptica montada: no se ve ni se apunta por ella;
+    // el arma lleva sus miras de hierro (defaultIron) y la óptica se monta como accesorio desmontable (nota del usuario:
+    // «o tengan mira de hierro, o miras desmontables»; antes el taller decía «óptica vacía» con una óptica a la vista)
     const os = this.gen.byId.get(spec.parts[0].from)?.ownSight;
-    if (!spec.optic && os && decor.length) {
+    if (spec.optic || (os && !ownIrons(this.gen.byId.get(spec.parts[0].from)))) for (const p of decor) p.object.visible = false;
+    // Sin mira montada se apunta por la de serie del modelo (su alza), si la tiene
+    let ownSight: { kind: string; zoom: number } | undefined;
+    if (!spec.optic && os && os.kind === "alza" && decor.length) {
       const ob = new THREE.Box3(); for (const p of decor) ob.expandByObject(p.object);
       if (!ob.isEmpty()) {
         const lx = os.lens ? os.lens[0] * size : os.kind === "alza" ? ob.min.x : (ob.min.x + ob.max.x) / 2;
         // Alza de serie: la línea pasa por el agujero real de la mira (no por el borde de su caja); si es una
         // muesca abierta, por su borde alto, como antes.
         const hole = os.kind === "alza" && !os.lens ? apertureCenter(decor[0].object) : null;
+        // Alza de mirilla (hueco cerrado) que es solo el alza (no alza y punto en una pieza): como las mirillas del
+        // catálogo, se oculta al apuntar del todo (gun.ts) para que el aro no tape la vista (nota del usuario, ELL6537)
+        if (hole !== null && ob.max.x - ob.min.x < 0.12) decor[0].object.userData.ironRear = "mirilla";
         const ly = os.lens ? os.lens[1] * size : os.kind === "alza" ? (hole ?? ob.max.y - 0.003) : ob.min.y + (ob.max.y - ob.min.y) * 0.62;
         sight = ly; ironRearX = lx; ownSight = { kind: os.kind, zoom: os.zoom };
       }

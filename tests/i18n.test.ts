@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import { hasKey, setLang, t } from "../src/i18n";
+import { FINISHES } from "../src/weapons/finish";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const files: string[] = [];
 const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith(".ts")) files.push(p); } };
@@ -23,6 +24,8 @@ const fam: Record<string, string[]> = {
   "stat.short": ["precision", "alcance", "manejo", "cadencia", "dano", "cargador"],
   acc: ["reflex", "foregrip", "flashlight", "laser", "laserlight", "factory", "quiet", "same", "noFit", "wrongType", "caliber", "noForegrip", "band", "bandLow", "empty", "noIntegrated"],
 };
+// `paint.${p.id}` (paintName) no es una clave literal y el rastreo de arriba no la ve: cada acabado necesita su nombre en los dos idiomas.
+fam.paint = FINISHES.map((p) => p.id);
 for (const k of ["ui.useShop","ui.pauseIntro","ui.scrappedAcc","ui.scrappedCr","c.toggles","ui.wavesStart","ui.wavesStop","ui.inspect","ui.useBench","ui.workbench","ui.inventory","ui.yourWeapons","ui.equipped","ui.backpack","ui.preview","ui.finish","ui.title","ui.pause","ui.resume","ui.language","ui.kbm","ui.pad","c.move","c.look","c.fire","c.reload","c.swap","c.sprint","c.inspect","c.use","c.inv","c.pause","c.sticks","c.menus.d","ui.equippedNow","ui.compared","ui.empty","ui.noWeapons","ui.packFull","ui.dropped","ui.equippedTo","ui.storedIn","ui.pickup","ui.lootDrop","label.level","label.damage","unit.rpm","unit.m"]) keys.add(k);
 for (const [k, v] of Object.entries(fam)) for (const x of v) keys.add(`${k}.${x}`);
 describe("idiomas", () => {

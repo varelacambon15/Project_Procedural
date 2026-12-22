@@ -16,6 +16,8 @@ function element(): any {
   createElement: () => element(),
   createElementNS: () => element(),
   getElementById: () => element(),
+  documentElement: element(),
+  querySelectorAll: () => [],
   body: { classList: { contains: () => false } },
 };
 

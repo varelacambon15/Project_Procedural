@@ -147,7 +147,10 @@ export const TYPE_INFO: Record<BaseType, TypeInfo> = {
     { id: "auto", mode: "auto", w: 3 },
     { id: "burst", mode: "burst", w: 2, dano: 1.1, cadencia: 1.2, precision: 6 },
   ] },
-  shotgun: { letter: "E", base: { dano: 15, cadencia: 75, precision: 34, alcance: 14, manejo: 58, cargador: 6 }, calibers: ["12", "16", "20", "410"], archetypes: [
+  // E05 (nota del usuario: «mejora en alcance» y «un poco más de daño»): +25 % de alcance y +15 % de daño por perdigón.
+  // Todo lo demás de la escopeta es relativo a esta base (poder, presupuesto de rareza, barras de la ficha), así que
+  // sube el arma entera y no suelta casos; la curva de caída por distancia sigue siendo la de gun.ts.
+  shotgun: { letter: "E", base: { dano: 17.25, cadencia: 75, precision: 34, alcance: 17.5, manejo: 58, cargador: 6 }, calibers: ["12", "16", "20", "410"], archetypes: [
     { id: "pump", mode: "pump", w: 4, dano: 1.15 },
     { id: "semi", mode: "semi", w: 3, dano: 0.85, cadencia: 2.2 },
     { id: "auto", mode: "auto", w: 1, dano: 0.7, cadencia: 3.6, cargador: 1.4 },
@@ -418,6 +421,8 @@ export class WeaponGenerator {
 
   opticOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
     const procedural = () => ACCESSORIES.filter((a) => a.kind === "optic" && (!a.for || a.for.includes(spec.type))).map((a) => a.id);
+    // (E15) pistolas ametralladoras generadas (pp-machine-*): solo punto rojo o reflex, nunca visores de aumento
+    const onlyMachine = (opts: string[]) => (/^pp-machine-/.test(spec.parts[0]?.from ?? "") ? opts.filter((id) => /reddot|reflex/.test(id)) : opts);
     // Las miras reales (Flat Gun Attachments) sustituyen a las hechas por código; se conservan solo las de aumento sin equivalente
     if (isKit(spec.parts[0].from)) return kitOpticOptions(this.kit, spec, spec.type === "pistol" ? ["acc:reddot"] : procedural());
     const body = this.byId.get(spec.parts[0].from);
@@ -427,10 +432,10 @@ export class WeaponGenerator {
     // Mira de modelo (p. ej. el kit del usuario): se cambia por la de otro modelo del mismo pack, como al generar
     // Packs del usuario (kit39): solo miras del pool (su pieza "mira" es decorativa) y las de serie del modelo
     if (body?.pack === "kit39") return spec.type === "launcher" || spec.type === "flamethrower" ? [] : [...new Set([...serie(this.kit, body, "miras"), ...realOptics(this.kit, spec.type), ...procedural(), ...this.ironOptions(spec)])];
-    if (body?.parts.some((p) => p.role === "scope")) return this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id);
+    if (body?.parts.some((p) => p.role === "scope")) return onlyMachine(this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id));
     if (!body?.sockets.rail || spec.type === "launcher" || spec.type === "flamethrower") return [];
     // Miras reales (preferidas al generar) y las hechas por código como alternativa
-    return [...realOptics(this.kit, spec.type), ...procedural()];
+    return onlyMachine([...realOptics(this.kit, spec.type), ...procedural()]);
   }
   muzzleOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
     const type = spec.type, bodyId = spec.parts[0]?.from;
@@ -595,6 +600,12 @@ export class WeaponGenerator {
       const alt = regular.filter((a) => a.mode !== "pump");
       if (alt.length) arch = weighted(r, alt, (a) => a.w);
     }
+    // (19-12: la basculante de dos cañones solo sale en cuerpos que lo son —pista «double»—; por sorteo caía también en
+    //  escopetas automáticas con cargador o tambor, que entonces recargaban abriendo unos cañones que no tienen)
+    if (arch.id === "double" && hint?.arch !== "double") {
+      const alt = regular.filter((a) => a.id !== "double" && (layout !== "proc-long" || a.mode !== "pump" || tweaks.long?.fore.kind === "pump"));
+      if (alt.length) arch = weighted(r, alt, (a) => a.w);
+    }
     // Rareza (antes que el modo: los modos raros son exclusivos de moradas y legendarias)
     // La tirada se hace siempre (misma secuencia aleatoria); el botín y la tienda pueden fijar la rareza.
     const rolled = rollRarity(r);
@@ -645,7 +656,7 @@ export class WeaponGenerator {
     const take = (def: EffectDef) => effects.push({ id: def.id, tier: def.tier, family: def.family, element: def.element, icon: def.icon, color: def.color, value: def.range ? def.range[0] + Math.floor(r() * (def.range[1] - def.range[0] + 1)) : undefined });
     for (const tier of rarity.tiers) {
       // Reglas de combinación: familias distintas, un solo efecto de racha, uno de multiplicar daño y un elemento
-      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type));
+      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type, rarity.id));
       if (pool.length) take(pick(r, pool));
     }
 
@@ -1164,7 +1175,7 @@ export class WeaponGenerator {
     // Añadidos grandes (cambian de verdad la silueta): asa, camisa y carrillera
     if (layout !== "kit") {
       // (sin asa en fusiles tipo AK: el cajón con tapa no la lleva y quedaba como una montura rara)
-      if ((type === "rifle" || type === "bullpup" || type === "lmg") && !/ak|kalash|assaultrifle-2/i.test(parts[0].from)) wantAdd("handle");
+      if ((type === "rifle" || type === "bullpup") && !/ak|kalash|assaultrifle-2/i.test(parts[0].from)) wantAdd("handle");
       if (type === "lmg" || (type === "smg" && layout === "modular-long")) wantAdd("jacket");
       if ((type === "sniper" || type === "rifle") && layout === "modular-long") wantAdd("cheek");
     }
@@ -1867,12 +1878,22 @@ export function computeStats(spec: WeaponSpec): Stats {
   for (const k of Object.keys(s) as StatKey[]) s[k] *= 0.97 + v() * 0.06;
   s.precision = Math.min(95, Math.max(5, s.precision));
   s.manejo = Math.min(95, Math.max(5, s.manejo));
+  // Revólver de tambor reducido: más daño por disparo (E05); antes del presupuesto de rareza: lo decide el diseño del arma
+  if (smallCylinder(spec.type, s)) s.dano *= SMALL_CYLINDER.dmg;
   // Rareza: el presupuesto se reparte entre las estadísticas elegidas para que el poder suba exactamente `budget`
   applyBudget(s, spec);
   s.precision = Math.min(100, s.precision); s.manejo = Math.min(100, s.manejo);
   s.cargador = Math.max(1, Math.round(s.cargador));
   return s;
 }
+
+/**
+ * Revólver de tambor reducido (E05, nota del usuario: «el revólver pesado de cargador reducido debería hacer mucho más
+ * daño»): 5 balas o menos y cadencia baja (mágnum y super, de 5 y 4 balas). Gana daño por disparo a cambio de balas y
+ * cadencia; no llega al golpe de un francotirador (lo comprueba tests/balance-e05.test.ts).
+ */
+export const SMALL_CYLINDER = { mag: 5, rpm: 120, dmg: 1.3 } as const;
+export const smallCylinder = (type: string, s: Stats) => type === "revolver" && Math.round(s.cargador) <= SMALL_CYLINDER.mag && s.cadencia <= SMALL_CYLINDER.rpm;
 
 /** Aplica el presupuesto de la rareza: sube las estadísticas elegidas hasta que el poder crece un `budget`. */
 function applyBudget(s: Stats, spec: WeaponSpec) {

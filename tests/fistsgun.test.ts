@@ -24,6 +24,7 @@ function rig(zone = "body") {
     alive: true, health: 100, layers: [{ max: 100 }], center: new THREE.Vector3(0, 0, -1.5),
     hitboxes: [mesh], kind: { boss: false, shield: false },
     push: (_dir: unknown, force: number) => { pushes.push(force); },
+    impactSound: () => "body", // (E09: sonido del puñetazo por blindaje; este muñeco falso va sin chaleco)
   };
   mesh.userData.dummy = dummy; mesh.userData.zone = zone;
   // Modelo mínimo del arma (una caja) para probar la ruta del arma sin cargar GLB.

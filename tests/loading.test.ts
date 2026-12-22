@@ -59,7 +59,7 @@ describe("pickTip", () => {
   });
 
   it("todos los consejos y textos de carga existen en inglés y en español", () => {
-    const keys = ["load.title", "load.dest", "load.tipLabel", "load.dest.hall", "load.dest.raid", "load.dest.survival",
+    const keys = ["load.title", "load.dest", "load.tipLabel", "load.step", "load.dest.hall", "load.dest.raid", "load.dest.survival",
       "load.dest.defense", "load.dest.campaign", "load.dest.hack", "load.phase.world", "load.phase.assets",
       "load.phase.shaders", "load.phase.ready", "load.phase.failed", "load.error",
       ...Array.from({ length: LOAD_TIP_COUNT }, (_, i) => `load.tip.${i}`)];

@@ -69,7 +69,7 @@ describe("una sola mira por arma (encargos 84 y 86)", () => {
     expect(ok).toBeGreaterThan(0);
   }, 300000);
 
-  it("con óptica montada la mira de serie del cuerpo queda oculta (pieza kit39); sin óptica se ve", async () => {
+  it("con óptica montada la mira de serie del cuerpo queda oculta (pieza kit39); sin óptica se ve si es un alza", async () => {
     const asm = new WeaponAssembler(gen, "./weapons/");
     const visible = (p: { object: { visible: boolean; traverse: (f: (c: { isMesh?: boolean; visible: boolean }) => void) => void } }) => {
       let n = 0;
@@ -87,11 +87,12 @@ describe("una sola mira por arma (encargos 84 y 86)", () => {
       if (!piece) continue;
       kit++;
       expect(piece.object.visible, `${w.name} con ${w.optic}`).toBe(false);
-      // Sin óptica: la de serie se ve (y se apunta por ella)
+      // Sin óptica: el alza de serie se ve (y se apunta por ella); una óptica de serie (punto rojo, holográfica,
+      // visor) no: el arma lleva miras de hierro y la óptica es desmontable (notas del usuario, miras_fijas.test.ts)
       const bare = structuredClone(w); bare.optic = null;
       const without = await asm.assemble(bare);
       const piece2 = without.parts.find((p) => p.role === "scope" && p.from.id === body.id);
-      expect(piece2 && visible(piece2), `${w.name} sin óptica`).toBeTruthy();
+      expect(!!(piece2 && visible(piece2)), `${w.name} sin óptica`).toBe(body.ownSight?.kind === "alza");
     }
     expect(kit).toBeGreaterThan(0);
   }, 300000);

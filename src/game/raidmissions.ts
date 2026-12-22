@@ -84,19 +84,19 @@ export const dailyRaid = (day: string) => rollRaid(hash(`raid-day:${day}`));
 // ---------------- misiones ----------------
 export type MissionKind = "kills" | "headshots" | "elites" | "noReloadRooms" | "timedRooms" | "bosses" | "raidsWon" | "kindKills";
 /** Enemigos que pueden pedirse por tipo: TODOS salen en la tabla de `roomEnemies` (raidgen.ts). */
-export const MISSION_KIND_SUBJECTS = ["drone", "spider", "roller", "turret", "gunner", "sniper", "medic", "glitch", "sturdy", "guardian"] as const;
+export const MISSION_KIND_SUBJECTS = ["drone", "spider", "roller", "turret", "cybergrenadier", "sniper", "medic", "glitch", "cybershotgun", "guardian"] as const;
 export type MissionSubject = (typeof MISSION_KIND_SUBJECTS)[number];
 /**
  * Cuota de cada tipo en la tabla de `roomEnemies` (raidgen.ts) y bajas por incursión media (medido: ~35 con el
  * generador). La meta de «abate N de X» sale de aquí: pedir 11 torretas cuando salen ~1,7 por incursión no es una
  * diaria. (caster, 2 %, queda fuera: demasiado raro para pedirlo.)
  */
-export const SUBJECT_SHARE: Record<MissionSubject, number> = { drone: 0.10, spider: 0.08, roller: 0.07, turret: 0.05, gunner: 0.05, sniper: 0.03, medic: 0.03, glitch: 0.03, sturdy: 0.05, guardian: 0.04 };
+export const SUBJECT_SHARE: Record<MissionSubject, number> = { drone: 0.10, spider: 0.08, roller: 0.07, turret: 0.05, cybergrenadier: 0.05, sniper: 0.03, medic: 0.03, glitch: 0.03, cybershotgun: 0.05, guardian: 0.04 };
 export const KILLS_PER_RAID = 30;
 /** Incursiones medias que pide una misión de «abate N de X»: [mín, máx] por periodo. */
 const KIND_RAIDS = { daily: [1.2, 2.5], weekly: [7, 12] } as const;
 /** Cuentan como «élite» (la tabla de raidgen y las variantes que lo sustituyen en elitevariants.ts). */
-export const ELITE_KINDS = ["elite", "large"] as const;
+export const ELITE_KINDS = ["cyberelite", "cybercaptain"] as const;
 
 export interface Mission {
   id: string; period: "daily" | "weekly"; kind: MissionKind; subject?: MissionSubject; goal: number;
@@ -176,8 +176,8 @@ export function expiresAt(m: Mission, now: Date): Date {
 // ---------------- textos ES/EN ----------------
 const SUBJECT_NAME: Record<MissionSubject, [string, string]> = {
   drone: ["drones", "drones"], spider: ["arañas", "spiders"], roller: ["rodadores", "rollers"], turret: ["torretas", "turrets"],
-  gunner: ["artilleros", "gunners"], sniper: ["francotiradores", "snipers"], medic: ["médicos", "medics"], glitch: ["glitches", "glitches"],
-  sturdy: ["robustos", "sturdies"], guardian: ["guardianes", "guardians"],
+  cybergrenadier: ["cibergranaderos", "cyber grenadiers"], sniper: ["francotiradores", "snipers"], medic: ["médicos", "medics"], glitch: ["glitches", "glitches"], cybershotgun: ["cibersoldados CQC", "CQC soldiers"],
+  guardian: ["guardianes", "guardians"],
 };
 const TEXT: Record<MissionKind, [string, string]> = {
   kills: ["Abate {n} enemigos en incursiones", "Kill {n} enemies in raids"],

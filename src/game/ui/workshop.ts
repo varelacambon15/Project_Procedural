@@ -175,7 +175,7 @@ export class WorkshopScreen {
       $("ws-side").innerHTML = !s ? "" : this.inspect
         ? `<div class="inspect-summary" style="--c:${s.rarity.color}">${weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"))}</div>
           <h2>${t("ui.accessories")}</h2>
-          <div class="inspect-accs">${ACC_KINDS.map((k) => { const id = mountedAcc(s, k); return `<div class="accrow ${id ? "" : "empty"}"><span>${t(`zone.${k}`)}</span>${id ? `<span class="an">${accName(id)} <span class="mods">${mods(id)}</span></span>` : `<span class="ak">${t("ui.emptyZone")}</span>`}</div>`; }).join("")}</div>
+          <div class="inspect-accs">${ACC_KINDS.map((k) => { const id = mountedAcc(s, k); return `<div class="accrow ${id ? "" : "empty"}"><span>${t(`zone.${k}`)}</span>${id ? `<span class="an">${accName(id)} <span class="mods">${mods(id)}</span></span>` : `<span class="ak">${t("ui.emptyZone")}${k === "optic" && !s.optic ? ` · ${t("acc.iron")}` : ""}</span>`}</div>`; }).join("")}</div>
           <div class="actions"><button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button></div>`
         : this.side(s);
       fillAccIcons($("ws-side"));
@@ -211,7 +211,7 @@ export class WorkshopScreen {
       const detWhy = det && !det.ok ? t(det.reason!) : "";
       return `<div class="zone ${has ? "" : "off"} ${has && this.bankKind === k ? "sel" : ""}" ${has ? `role="button" data-zone="${k}" tabindex="0" data-nav` : ""}>
         <b>${t(`zone.${k}`)}</b>
-        <span class="zv">${!has ? `<span class="why">${t(k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`)}</span>` : id ? `<span class="acc">${accName(id)}</span><span class="mods">${mods(id)}</span>${detWhy ? `<span class="why">${detWhy}</span>` : ""}` : `<span class="empty">${t("ui.emptyZone")}</span>`}</span>
+        <span class="zv">${!has ? `<span class="why">${t(k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`)}</span>` : id ? `<span class="acc">${accName(id)}</span><span class="mods">${mods(id)}</span>${detWhy ? `<span class="why">${detWhy}</span>` : ""}` : `<span class="empty">${t("ui.emptyZone")}${k === "optic" && !s.optic ? ` · ${t("acc.iron")}` : ""}</span>`}</span>
         ${id ? `<button type="button" class="btn ghost sm" data-detach="${k}" ${det!.ok ? "" : "disabled"} title="${det!.ok ? "" : detWhy}">${t("ui.detach")}</button>` : ""}
       </div>`;
     }).join("");

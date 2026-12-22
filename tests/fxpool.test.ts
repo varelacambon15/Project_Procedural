@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pool, fxCaps, FX_CAPS_MEDIUM, TRACER_EVERY, TRACER_NEUTRAL, tracerColor, impactMaterial, impactColor, flashKindFor, FlashLimiter, type FxResource } from "../src/game/fxpool";
+import { Pool, fxCaps, FX_CAPS_MEDIUM, IMPACT_COLORS, TRACER_EVERY, TRACER_NEUTRAL, tracerColor, tracerDue, impactMaterial, impactColor, flashKindFor, flashProfile, flashSize, FlashLimiter, type FxResource } from "../src/game/fxpool";
 
 describe("pools de efectos: topes y reciclaje", () => {
   it("nunca superan el tope: acquire devuelve null al llenarse", () => {
@@ -92,16 +92,40 @@ describe("topes por calidad", () => {
     expect(TRACER_EVERY.high).toBeLessThan(TRACER_EVERY.medium);
     expect(TRACER_EVERY.medium).toBeLessThan(TRACER_EVERY.low);
   });
+  it("cada N balas: la primera de cada grupo lleva trazadora (una de cada 4 en Medio, de cada 8 en Bajo)", () => {
+    const seq = (every: number, n = 12) => Array.from({ length: n }, (_, i) => tracerDue(i + 1, every) ? 1 : 0);
+    expect(seq(4)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+    expect(seq(8).filter(Boolean).length).toBe(2);
+    expect(seq(1).every((v) => v === 1)).toBe(true); // every = 1: todas
+    expect(seq(0).filter(Boolean).length).toBe(12); // un cero no apaga el efecto
+    // 20 disparos con subfusil automático en Medio: 5 trazadoras (antes, una por disparo)
+    expect(Array.from({ length: 20 }, (_, i) => tracerDue(i + 1, TRACER_EVERY.medium)).filter(Boolean).length).toBe(5);
+  });
 });
 
 describe("impactos por material", () => {
-  it("clasifica metal, hormigón y carne", () => {
+  it("clasifica metal, hormigón, carne, robot y escudo", () => {
     expect(impactMaterial({ metal: true })).toBe("metal");
-    expect(impactMaterial({ zone: "shield" })).toBe("concrete");
+    // el escudo frontal va aparte (chispa energética), aunque el guardián cuente como blindado
+    expect(impactMaterial({ metal: true, zone: "shield" })).toBe("shield");
+    expect(impactMaterial({ zone: "shield" })).toBe("shield");
     expect(impactMaterial({ zone: "head" })).toBe("flesh");
     expect(impactMaterial({ zone: "body" })).toBe("flesh");
     expect(impactMaterial({ zone: "limb" })).toBe("flesh");
+    // robot sin blindaje: aceite; con blindaje (placa), chispas de metal como antes
+    expect(impactMaterial({ robot: true, zone: "body" })).toBe("robot");
+    expect(impactMaterial({ robot: true, metal: true, zone: "body" })).toBe("metal");
+    expect(impactMaterial({ robot: true })).toBe("robot");
     expect(impactMaterial({})).toBe("concrete");
+  });
+  it("robot y escudo tienen paleta propia: aceite oscuro y chispa energética clara y azulada", () => {
+    const oil = IMPACT_COLORS.robot, spark = IMPACT_COLORS.shield;
+    expect(oil.length).toBeGreaterThanOrEqual(3);
+    expect(spark.length).toBeGreaterThanOrEqual(3);
+    const r = (c: number) => (c >> 16) & 255, g = (c: number) => (c >> 8) & 255, b = (c: number) => c & 255;
+    for (const c of oil) expect(Math.max(r(c), g(c), b(c))).toBeLessThan(0x80); // oscuro: se dibuja sin aditivo
+    for (const c of spark) { expect(Math.max(r(c), g(c), b(c))).toBeGreaterThan(0xd0); expect(b(c)).toBeGreaterThanOrEqual(r(c)); }
+    expect(spark.some((c) => b(c) > r(c))).toBe(true); // (el núcleo blanco es neutro; el resto tira a azul)
   });
 
   it("elige colores de la paleta de forma determinista con un rng inyectado", () => {
@@ -134,6 +158,24 @@ describe("fogonazos: tipo y tope por segundo", () => {
     expect(flashKindFor({ element: "electrico" })).toBe("electric");
     expect(flashKindFor({ element: "fuego" })).toBe("fire");
     expect(flashKindFor({ element: "explosive" })).toBe("normal");
+  });
+
+  it("el tamaño y la duración cambian por tipo de arma (silenciador siempre pequeño)", () => {
+    const rifle = flashSize("normal", "rifle"), pistol = flashSize("normal", "pistol"), sniper = flashSize("normal", "sniper");
+    expect(pistol).toBeLessThan(rifle);
+    expect(sniper).toBeGreaterThan(rifle);
+    // cualquier arma sin entrada propia cae en el tamaño de su tipo de fogonazo
+    expect(flashSize("normal", "rifle")).toBe(flashSize("normal", "harpoon"));
+    expect(flashSize("shotgun", "shotgun")).toBeGreaterThan(flashSize("normal", "rifle"));
+    // silenciado: muy reducido en todas las armas, también en las de cañón largo
+    expect(flashSize("suppressed", "sniper")).toBeLessThan(pistol);
+    expect(flashSize("suppressed", "rifle")).toBeLessThan(flashSize("normal", "rifle"));
+    // la duración solo se alarga en el francotirador
+    const pf = flashProfile({ type: "sniper" }), pr = flashProfile({ type: "rifle" }), pp = flashProfile({ type: "pistol" });
+    expect(pf.kind).toBe("normal");
+    expect(pf.life).toBeGreaterThan(pr.life);
+    expect(pr.life).toBe(pp.life);
+    expect(flashProfile({ quiet: true, type: "sniper" })).toEqual({ kind: "suppressed", life: pf.life, scale: expect.any(Number) });
   });
 
   it("la puerta deja pasar como mucho 3 fogonazos en cualquier ventana de 1 s", () => {

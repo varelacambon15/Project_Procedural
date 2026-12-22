@@ -33,9 +33,9 @@ export function hackChoices(seed: number, depth: number): HackNode[] {
 export function hackEnemies(node: HackNode): string[] {
   const r = rng(node.seed), d = node.depth;
   if (node.kind === "loot") return [];
-  if (node.kind === "guardian") return ["warden", ...Array.from({ length: 2 + Math.floor(d / 4) }, () => (r() < 0.5 ? "elite" : "guardian"))];
-  if (node.kind === "elite") return ["elite", ...(d > 5 ? ["elite"] : []), ...Array.from({ length: 2 + Math.floor(d / 3) }, () => (r() < 0.5 ? "gunner" : "sturdy"))];
-  const n = 4 + Math.floor(d * 1.2) + Math.floor(r() * 3), kinds = ["small", "basic", "basic", "drone", "spider", "roller", "gunner", "sniper", "caster", "sturdy", "glitch", "guardian"];
+  if (node.kind === "guardian") return ["warden", ...Array.from({ length: 2 + Math.floor(d / 4) }, () => (r() < 0.5 ? "cyberelite" : "guardian"))];
+  if (node.kind === "elite") return ["cyberelite", ...(d > 5 ? ["cyberelite"] : []), ...Array.from({ length: 2 + Math.floor(d / 3) }, () => (r() < 0.5 ? "cybergrenadier" : "cybershotgun"))];
+  const n = 4 + Math.floor(d * 1.2) + Math.floor(r() * 3), kinds = ["cyberpistol", "cyberpistol", "cyberpistol", "drone", "spider", "roller", "cybergrenadier", "cyberrifle", "sniper", "caster", "cybershotgun", "glitch", "guardian", "cyberelite", "cybercaptain"];
   return Array.from({ length: n }, () => kinds[Math.floor(r() * Math.min(kinds.length, 6 + d))]);
 }
 

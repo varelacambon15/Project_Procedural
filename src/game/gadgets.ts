@@ -20,7 +20,7 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   orb: { power: 340, duration: 0, radius: 4, charges: 2, recharge: 12, color: 0xb070ff },       // bola de energía: proyectil que estalla
   hook: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 7, color: 0x9fe8ff },        // gancho estilo Just Cause: cualquier superficie, sin gastar cargas (main.ts)
   mine: { power: 420, duration: 30, radius: 3.5, charges: 2, recharge: 14, color: 0xff4040 },   // mina de proximidad
-  gravity: { power: 60, duration: 4, radius: 7, charges: 1, recharge: 20, color: 0xa070ff },    // generador de gravedad: atrae a un punto
+  gravity: { power: 0, duration: 4, radius: 7, charges: 1, recharge: 20, color: 0xa070ff },     // pozo de gravedad: control (atrae y ralentiza, sin daño)
   slowfield: { power: 0.35, duration: 8, radius: 6, charges: 1, recharge: 18, color: 0x9fe8ff },// campo de ralentización
   jump: { power: 11, duration: 20, radius: 1.4, charges: 2, recharge: 10, color: 0xf2c040 },     // plataforma de salto
   beacon: { power: 0, duration: 8, radius: 30, charges: 1, recharge: 16, color: 0xff7a2a },     // baliza de pulso: marca enemigos a través de paredes
@@ -40,7 +40,7 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   dampener: { power: 0.5, duration: 6, radius: 2.5, charges: 1, recharge: 20, color: 0x88b8ff }, // amortiguador: reduce el daño recibido un rato
   hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
   barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
-  suppress: { power: 18, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: dispara y frena al objetivo
+  suppress: { power: 10, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
 // y su duración al lanzarlos desde GADGET_KIND_LIST no intervienen: el equipamiento generable son los otros 15.
@@ -68,17 +68,39 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
   const d = GADGET_KINDS[k], q = GADGET_RARITY[ra], v = () => 0.94 + r() * 0.12;
   return {
     uid: uid++, kind: k, rarity: ra, seed,
-    power: k === "dome" || k === "slowfield" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" ? d.power : Math.round(d.power * q.mult * v()),
+    // (suppress conserva el daño de apoyo fijo en todas las rarezas: la rareza le mejora duración, radio, cargas y recarga)
+    power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" ? d.power : Math.round(d.power * q.mult * v()),
     duration: +(d.duration * q.dur * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
     charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
 export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
 
+/**
+ * Equipamiento de una partida guardada con los datos vigentes. La torreta de supresión pasó el 19/12 a un daño de
+ * apoyo fijo (10 por disparo; antes 18 o más según rareza): las partidas guardadas antes conservaban ese daño y al
+ * cargar pasan al valor actual. El resto de equipos no se toca.
+ */
+export function refreshGadget(g: GadgetSpec): GadgetSpec {
+  return g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
+}
+
 /** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
 export function gadgetSpecForGrenade(g: GrenadeSpec): GadgetSpec {
   const kind = g.kind as GadgetGrenadeKind; // (solo se llama para los 5 tipos de GADGET_GRENADE_KINDS)
   return { uid: g.uid, kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: GADGET_KINDS[kind].duration, charges: g.charges, recharge: g.recharge };
+}
+
+/**
+ * Pozo de gravedad: control puro, sin daño (la que atrae y estalla es la granada singularity). Mientras dura arrastra a
+ * los enemigos del radio hacia el centro a `pull` m/s y los deja a `slow` de su velocidad (0,5 = la mitad).
+ */
+export const GRAVITY_WELL = { pull: 4, slow: 0.5 } as const;
+/** Segundos entre disparos de las torretas automáticas (mini torreta, dron y torreta de supresión). */
+export const TURRET_INTERVAL = 0.22;
+/** Segundos que tarda una torreta en matar a un enemigo de `hp` de vida disparando cada `TURRET_INTERVAL` (el primer disparo sale al instante). */
+export function turretKillTime(hp: number, power: number): number {
+  return power > 0 ? (Math.ceil(hp / power) - 1) * TURRET_INTERVAL : Infinity;
 }
 
 /**
@@ -90,17 +112,20 @@ export function gadgetSpecForGrenade(g: GrenadeSpec): GadgetSpec {
  * - `guard`: reduce el daño recibido mientras dura (amortiguador).
  * - `hook`: enganche como el gancho normal, con sus cargas.
  * - `barrier`: muro desplegable delante (igual que el escudo, con más vida).
+ * - `gravity`: control sin daño: atrae y ralentiza (pozo de gravedad).
  */
 export type GadgetEffect =
   | { type: "turret"; suppress: boolean }
   | { type: "heal"; perSec: number }
   | { type: "guard"; reduction: number }
   | { type: "hook" }
-  | { type: "barrier" };
+  | { type: "barrier" }
+  | { type: "gravity"; slow: number };
 export function gadgetEffect(kind: GadgetKind): GadgetEffect | null {
   switch (kind) {
     case "drone": return { type: "turret", suppress: false };
     case "suppress": return { type: "turret", suppress: true };
+    case "gravity": return { type: "gravity", slow: GRAVITY_WELL.slow };
     case "healgen": return { type: "heal", perSec: GADGET_KINDS.healgen.power };
     case "dampener": return { type: "guard", reduction: GADGET_KINDS.dampener.power };
     case "hook2": return { type: "hook" };

@@ -66,6 +66,11 @@ export function recoilShake(type: string, dano = 0, cal = 1): number {
   return h.shake * dmgKick(dano, h.ref) * clamp(cal, 0.5, 1.8);
 }
 
+/** Retroceso visual al apuntar (por unidad de muelle): subida del arma entera (m) y cabeceo residual (rad). El cabeceo
+ *  es mínimo para que la línea de mira no se separe del eje de la vista (< 0,5° en el pico más alto del muelle). */
+export const ADS_KICK_LIFT = 0.007;
+export const ADS_KICK_PITCH = 0.005;
+
 export function phaseAt(phases: [string, number][], p: number): Phase {
   let acc = 0;
   for (let i = 0; i < phases.length; i++) { const [id, d] = phases[i]; if (p <= acc + d) return { id, t: clamp((p - acc) / d, 0, 1), index: i }; acc += d; }
@@ -230,7 +235,7 @@ export class ViewAnimator {
     const hipY = p.gripAnchor && i.gripY !== undefined ? p.hip[1] - i.gripY : p.hip[1];
     const h0: V3 = i.hip ? i.hip.pos : [p.hip[0], hipY, hipZ];
     const pos: V3 = [lerp(h0[0], tgt[0], e), lerp(h0[1], tgt[1], e), lerp(h0[2], tgt[2], e)];
-    if (i.fit) { const f = 1 - e; pos[0] += i.fit[0] * f; pos[1] += i.fit[1] * f; pos[2] += i.fit[2] * f; } // (arreglo 16-12, paso 1: el offset del encuadre por caja se suma también a la pose de objetivos (hipSol): el solver lo calculó contra esa pose base y se desvanece al apuntar; con FIT_ENABLED=false el único emisor de `fit` es `computeBoxFit`)
+    if (i.fit && !i.hip) { const f = 1 - e; pos[0] += i.fit[0] * f; pos[1] += i.fit[1] * f; pos[2] += i.fit[2] * f; }
     const rest = p.rest ?? [0, 0, 0];
     // Convergencia de cadera de la clase (encargo 51): la boca gira hacia el centro y el arma cabecea un poco, con el
     // perfil y la cara superior a la vista. Se suma al giro en reposo y se desvanece al apuntar (ADS no cambia).
@@ -264,8 +269,15 @@ export class ViewAnimator {
     this.wasGrounded = i.grounded; this.landT = Math.max(0, this.landT - dt);
     pos[1] += clamp(-i.vy * 0.004, -0.02, 0.02) - (this.landT > 0 ? tri(1 - this.landT / 0.25, 0, 1) * 0.025 : 0);
     // Retroceso visual (curva del muelle): atrás, arriba, cabeceo y giro
+    // (notas 19/12, «como en Call of Duty»: al apuntar, el cabeceo giraba el arma sobre su origen y la línea alza-punto
+    //  se separaba del eje de la vista —el punto de mira subía y el disparo no—. En ADS el arma ENTERA sube y retrocede
+    //  sin apenas cabecear —su mira sigue alineada— y el retroceso real lo pone la cámara (`adsCamKick`, gunfeel.ts).
+    //  En cadera, exactamente como antes.)
     const kick = this.kx;
-    pos[2] += kick * p.kick.back * (1 - ads * 0.4); pos[1] += kick * p.kick.up; rot[0] += kick * p.kick.pitch; rot[2] += this.roll;
+    pos[2] += kick * p.kick.back * (1 - ads * 0.4);
+    pos[1] += kick * lerp(p.kick.up, ADS_KICK_LIFT, e);
+    rot[0] += kick * lerp(p.kick.pitch, ADS_KICK_PITCH, e);
+    rot[2] += this.roll * (1 - 0.6 * e);
 
     // Piezas móviles
     const parts: Record<MovingPart, number> = { slide: 0, pump: 0, charging: 0 };
@@ -430,6 +442,16 @@ export function gestureCurve(kind: GestureKind, t: number): GestureCurve {
   // (los dedos cierran al coger el objeto y se abren al soltarlo)
   const grip = p.curl * ease(seg(x, 0, 0.18)) * (1 - ease(seg(x, 0.7, 0.95)));
   return { out, hit, grip };
+}
+/**
+ * Hueco para lanzar (0..1): el arma NO sale de la pantalla (corrección de E13, estilo Infinite Warfare). Se queda
+ * sujeta por la mano derecha y solo baja unos centímetros y canta hacia la derecha/abajo para dejar sitio a la mano
+ * que lanza. Entra pronto y sale tarde: ya está apartada cuando la mano sube con la granada, y vuelve cuando el
+ * gesto acaba. Solo depende del progreso del gesto (lanzamiento de granada y de gadget).
+ */
+export function throwClearance(t: number): number {
+  const x = clamp(t, 0, 1);
+  return ease(seg(x, 0.02, 0.22)) * (1 - ease(seg(x, 0.82, 0.98)));
 }
 /**
  * Estado de un gesto de mano: solo tiempo. Avanza con `update(dt)` y no atiende a nada más, así que el daño recibido
