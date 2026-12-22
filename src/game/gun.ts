@@ -20,7 +20,7 @@ import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
-import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
+import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
@@ -2827,15 +2827,33 @@ export class Gun {
     if (support) key += `~${Math.round(THREE.MathUtils.clamp(ads, 0, 1) * 10)}`; // (el cierre de los dedos se reajusta por cada 10 % de giro, no cada fotograma)
     const frame = buildGripFrame(section, side, PALM_HALF, support, support ? THREE.MathUtils.degToRad(90) * THREE.MathUtils.clamp(ads, 0, 1) : 0);
     if (side > 0 && (best?.kind ?? near?.kind) === "grip") {
+      limitGripRake(section, frame);
       seatGripHand(section, frame);
       // (bloque 7, 04/12) La palma de disparo nunca sube a la altura de la corredera: en empuñaduras que arrancan justo
       // bajo el cajón (kit del usuario: x-pistol-1, x-mp9, x-subfusil-1/2…) el encaje la subía y el puño tapaba la mira
       // al apuntar. Como en las pistolas buenas (Sparrow: 2 cm), su centro queda ≥ PALM_BELOW_SLIDE bajo el cajón.
-      const cap = this.palmCap(m);
+      // (22/12) Con guardamonte medido, la altura es la de un agarre real: medio, anular y meñique cierran por debajo de él y
+      // el índice queda a la altura del gatillo. Sin guardamonte, el tope de siempre bajo el cajón.
+      const guard = this.gripGuard(m, section), cap = guard ? null : this.palmCap(m);
+      if (guard) seatUnderGuard(section, frame, guard);
+      // (22/12) Armas cortas de perfil bajo: el dorso no llega a la línea de miras (la mano cede unos milímetros hacia el pie).
+      if (this.spec?.type === "pistol" || this.spec?.type === "revolver") {
+        const lim = (m.sightY ?? Infinity) - PALM_BELOW_SIGHT;
+        if (frame.pos.y > lim) frame.pos.y = Math.max(lim, frame.pos.y - 0.02);
+      }
       if (cap && frame.pos.y > cap.top) frame.pos.y = Math.max(cap.top, Math.min(frame.pos.y, cap.floor));
     }
     frame.pos.add(delta);
     return { key, hand: side > 0 ? this.arms.rightHand : this.arms.leftHand, section, delta, frame };
+  }
+  /** Guardamonte y pie de la empuñadura sobre su eje (una vez por arma, con las piezas en reposo). */
+  private gripGuard(m: AssembledWeapon, s: GripSection): { guard: number; foot: number } | null {
+    const ud = m.group.userData as { gripGuard?: { guard: number; foot: number } | null };
+    if (ud.gripGuard !== undefined) return ud.gripGuard;
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert();
+    this.gripTris ??= m.parts.flatMap((q) => objectTris(q.object, inv)); // (los mismos que usa después `clearGrip`)
+    return ud.gripGuard = guardHeight(s, this.gripTris);
   }
   /**
    * Altura máxima del centro de la palma de disparo (espacio del arma): `top` = bajo del cajón o la corredera en la
@@ -2887,7 +2905,7 @@ export class Gun {
     };
   }
   /** Resuelve el agarre de una mano quieta contra el volumen del arma (y de la otra mano si se toca con ella). */
-  private clearGrip(m: AssembledWeapon, key: string, side: 1 | -1, p: HandPose, o: { free?: number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; along?: boolean; trigger?: boolean }, other = false) {
+  private clearGrip(m: AssembledWeapon, key: string, side: 1 | -1, p: HandPose, o: { free?: number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; along?: boolean; trigger?: boolean; tips?: { side: 1 | -1; at: number } }, other = false) {
     const hand = side > 0 ? this.arms.rightHand : this.arms.leftHand;
     if (!(hand instanceof HandV2)) return;
     m.group.updateMatrixWorld(true);
@@ -3281,14 +3299,15 @@ export class Gun {
       // Solo el candidato definitivo encola su ajuste por falanges; las pruebas ADS no ensucian la caché.
       leftPose = { ...(geoPose(-1, bestAt, loose, true, true, true) ?? best), support: true };
     } else if (left && this.leftLocal) { const g = geoPose(-1, this.leftLocal, loose, leftRest); leftPose = g ? { ...g, anchored: leftRest } : { ...pose(this.leftLocal, L, loose), anchored: leftRest }; } // (4c: sin sección medida —empuñadura vertical lejana de ametralladora— el hombro fijo no llegaba y la mano se quedaba junto a la derecha)
-    if (leftPose && kind === "wrap" && handgun && this.drawIn <= 0 && this.inspectIn === null) {
+    // (22/12) A dos manos también la compacta sin sitio delante de la empuñadura (`supportWrap`): antes la izquierda abrazaba el
+    //  cajón por encima y los dedos tapaban la vista.
+    const wrap = (kind === "wrap" && handgun) || (h.supportWrap && kind === "under" && leftRest && sNow === "front");
+    if (leftPose && wrap && this.drawIn <= 0 && this.inspectIn === null) {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
-      const hp = V(...handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y));
-      // (91) Referencias: dedos adelante-arriba cubriendo los de la derecha, palma contra la cacha izquierda y pulgares paralelos.
-      // (fp-dedos) Dedos hacia abajo-delante y a la derecha, por debajo del guardamonte y sobre los de la de disparo, como
-      //  en el agarre en C de las referencias. Con los dedos casi paralelos al cañón (0,9; −0,12; 0,42) no podían cerrarse
-      //  sin meterse en la otra mano y quedaban como una garra (falange media ~0,4-0,56 rad).
-      hp.add(V(-0.012, -0.012, -0.014));
+      // (22/12) Pulgares adelante, como en los shooters modernos: la palma contra la cacha izquierda, en el hueco que dejan los
+      //  dedos de la derecha, y los suyos por delante, bajo el guardamonte, encima de los otros.
+      const anchor = handgunSupportAnchor([r.x, r.y, r.z] as SupportVec, m.sightY ?? h.charge.y);
+      const hp = V(r.x + WRAP_AT.x, Math.min(r.y + WRAP_AT.y, anchor[1] + 0.012), WRAP_AT.z);
       const orient = gq.clone().multiply(handBasis(WRAP_FINGERS, WRAP_BACK));
       // Palma hacia la derecha y dedos sobre los de la de disparo; si entra en la mira baja y sale un poco a la izquierda.
       // (notas2 13:36) El pulgar de la mano de apoyo asomaba como un cuerno por detrás de la empuñadura: menos giro
@@ -3336,7 +3355,9 @@ export class Gun {
     // al cambiar de piezas (`forget`) o de mano (el valor guarda la mano con la que se resolvió).
     const adsKey = this.aimT > 0.5 ? 1 : 0;
     const wid = `${this.item?.uid ?? 0}:`;
-    const keyR = `${wid}R${adsKey}${onTrig ? 1 : 0}`, keyL = `${wid}L${adsKey}${kind === "wrap" ? "w" : ""}`;
+    const keyR = `${wid}R${adsKey}${onTrig ? 1 : 0}`, keyL = `${wid}L${adsKey}${wrap ? "w" : ""}`;
+    /** Altura del centro de una palma en el espacio del arma. */
+    const palmY = (p: HandPose) => m.group.worldToLocal(this.camera.localToWorld(p.pos.clone())).y;
     const rightIn = right, leftIn = leftPose;
     const cleared = (p: HandPose, key: string, hand: unknown): HandPose => {
       // (E33, nota 48V «los dedos de abajo desaparecen al disparar») Al disparar en cadera el índice pasa al gatillo y la
@@ -3405,7 +3426,13 @@ export class Gun {
     if (gesturingR) right = { ...right, anchored: false };
     if (leftPose) leftPose = { ...leftPose, anchored: (!!leftPose.support || !!leftPose.anchored) && !gesturingL };
     // Rhino (nota t≈1140): una sola mano en reposo/apuntando/cadera; la izquierda solo entra a recargar o en gestos.
-    const leftOut = this.oneHand && this.reloadT <= 0 && !ph && !gesturingL && !this.keyed?.track.left && this.helmetEqT < 0 ? null : leftPose;
+    let leftOut = this.oneHand && this.reloadT <= 0 && !ph && !gesturingL && !this.keyed?.track.left && this.helmetEqT < 0 ? null : leftPose;
+    // (22/12) Armas cortas apuntando: los antebrazos suben desde las esquinas de abajo hasta la empuñadura, como en los
+    //  shooters modernos; con el IK libre quedaban casi horizontales, como dos alas, y la manga tapaba media pantalla.
+    if (shortGun && k > 0 && !ph) {
+      const w = (p: HandPose, side: number) => (p.anchored ? { ...p, foreWant: HG_FORE_ADS.clone().multiply(V(side, 1, 1)), foreWantK: k } : p);
+      right = w(right, 1); if (leftOut) leftOut = w(leftOut, -1);
+    }
     const doneR = this.helmetEqHand(this.v2Clean(right), 1);
     this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt, shoulder, ads: k });
     // (encargo 68) Cierres por falanges: una vez por anclaje y mano, con la mano ya puesta en su marco. El resultado
@@ -3421,8 +3448,8 @@ export class Gun {
     if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < 2.5) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
     if (this.clearWait >= 20) {
       if (this.clearJob) { /* (en marcha) */ }
-      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: h.grip.y + (tipo === "revolver" ? 0.034 : 0.044) }), trigger: onTrig }); this.clearWait = 0; }
-      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: kind === "wrap", thumbSide: kind === "wrap" ? -1 : undefined, thumbTop: kind === "wrap" ? h.grip.y + 0.045 : this.supportThumbTop(m, leftIn) }, kind === "wrap"); this.clearWait = 0; }
+      else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: Math.min(palmY(rightIn) + (tipo === "revolver" ? 0.034 : 0.044), shortGun ? (m.sightY ?? 9) - 0.022 : 9) }), trigger: onTrig, tips: { side: -1, at: 0.012 } }); this.clearWait = 0; }
+      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: wrap, thumbSide: wrap ? -1 : undefined, thumbTop: wrap ? Math.min(palmY(rightIn) + 0.036, (m.sightY ?? 9) - 0.026) : this.supportThumbTop(m, leftIn), tips: wrap ? { side: 1, at: 0.006 } : leftIn.support ? { side: 1, at: 0.012 } : undefined }, wrap); this.clearWait = 0; }
     }
   }
 
@@ -3845,10 +3872,14 @@ export class Gun {
 /** Mano respecto al arma al apuntar con arma corta. */
 const ADS_HAND = 0.87;
 const HG_FORE = new THREE.Vector3(0.3, -0.88, 0.38);
+/** Antebrazo derecho al apuntar con un arma corta (codo→muñeca, espacio de la cámara; el izquierdo, en espejo). */
+const HG_FORE_ADS = new THREE.Vector3(-0.5, 0.52, -0.69).normalize();
 /** (fp-dedos) Distancia mínima del pulgar de apoyo bajo el lomo del guardamanos (m). */
 const SUPPORT_THUMB_BELOW_TOP = 0.01;
 /** (fp-dedos) Agarre en C de las armas cortas (espacio del arma): dirección de los dedos y del dorso de la mano de apoyo. */
-export const WRAP_FINGERS = new THREE.Vector3(0.55, -0.65, 0.5), WRAP_BACK = new THREE.Vector3(-0.75, 0.1, -0.6);
+export const WRAP_FINGERS = new THREE.Vector3(0.67, -0.6, 0.44), WRAP_BACK = new THREE.Vector3(-0.32, 0.25, -0.91);
+/** Centro de la palma de apoyo a dos manos: adelante y abajo respecto a la de disparo, y a la izquierda del plano medio (m). */
+const WRAP_AT = new THREE.Vector3(0.02, -0.014, -0.036);
 /** Perfil de apoyo efectivo: la empuñadura vertical inalcanzable (o de la doble cañón) pasa al guardamanos y, en armas
  *  cortas, el cargador delantero pasa a las dos manos juntas (fp-cortas, P6). */
 export function normSupport(s: Support | undefined, handgun: boolean, vgripToFront: boolean): Support | undefined {
@@ -3891,6 +3922,8 @@ const C = (f: number, t: number): Curl => ({ fingers: [f, f + 0.04, f + 0.06, f 
 /** Orientación (dedos, dorso), desplazamiento de la palma respecto al anclaje y cierre de cada agarre. */
 /** Centro de la palma de disparo bajo el cajón o la corredera, como mínimo (m). */
 const PALM_BELOW_SLIDE = 0.02;
+/** …y bajo la línea de miras en armas cortas (media mano y un dedo de aire). */
+const PALM_BELOW_SIGHT = 0.056;
 const GRIPS: Record<HandKind | "right" | "rightHandgun", HandGrip> = {
   // Empuñadura: dorso a la derecha, dedos rodeando el frente; la palma sigue la inclinación de la empuñadura
   right: { q: rx(-0.3).multiply(handBasis(V(-0.33, -0.1, -0.94), V(0.97, 0.24, 0))), off: V(0.019, 0.012, 0.012), curl: C(1.05, 0.7) },

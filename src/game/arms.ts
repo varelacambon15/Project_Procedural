@@ -48,7 +48,7 @@ export interface Curl {
    *  fuera y hacia la palma para que el pulgar llegue a cruzar por delante de índice y corazón. */
   thumbShift?: readonly [number, number, number];
 }
-export interface HandPose { pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Codo abierto hacia fuera, 0..1 (recarga de pistola: el antebrazo no tapa el brocal). */ open?: number; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean; /** Pendiente mínima del antebrazo derecho anclado (codo bajo la muñeca); sin él, `ELBOW_DROP`. Pistolas y revólveres la llevan baja: el brazo se eleva y la muñeca no se tuerce de lado (notas 04/12). */ elbowDrop?: number; /** Dirección pedida del antebrazo (codo→muñeca, cámara) y su peso 0..1: el golpe de puños lo estira en diagonal desde su esquina. */ foreDir?: THREE.Vector3; foreMix?: number }
+export interface HandPose { /** Mano anclada: hacia dónde debería ir el antebrazo (codo→muñeca, espacio de la cámara) y cuánto manda (0..1) sobre el del IK; la muñeca lo recorta, con algo más de desviación (`FORE_WANT_DEV`). */ foreWant?: THREE.Vector3; foreWantK?: number; pos: THREE.Vector3; orient: THREE.Quaternion; curl: Curl; /** Codo abierto hacia fuera, 0..1 (recarga de pistola: el antebrazo no tapa el brocal). */ open?: number; /** Mano anclada al arma (encargo 90: agarre por geometría en reposo): su posición y orientación son EXACTAS; cede el antebrazo (su dirección se recorta a los límites de muñeca respecto a la mano) y el hombro se desplaza hasta conservar el largo del brazo. Sin él, el de siempre (muñeca recortada, hombro fijo): recargas, gestos. */ anchored?: boolean; /** Muñeca recta: el antebrazo sigue el eje de la mano (0 = no, 1 = del todo; pistolas). */ straight?: number; /** Abre el codo de la mano de apoyo hacia fuera (0 = el de siempre): el antebrazo sale en diagonal por el borde inferior, sin quedar como un poste vertical (cerrojos, ametralladoras y bullpup). */ flare?: number; /** Grosor del antebrazo (1 = el de siempre; <1 lo afina): el francotirador lo lleva más fino para que el tubo de la manga no domine la vista. */ girth?: number; /** Giro del pulgar en el plano de la palma (rad; 0 = el del modelo): los puños lo cruzan sobre los dedos. */ thumbTurn?: number; /** Giro del pulgar hacia la palma (rad, eje Y de su base en el GLB): lo pliega sobre los dedos del puño. */ thumbSwing?: number; /** Escala de la mano (1 = la de siempre): los puños la llevan algo mayor. */ handScale?: number; /** Dirección del antebrazo desde la muñeca hacia el codo (cámara), si la pose la fija (puños en guardia: hacia la esquina de su lado). */ fore?: THREE.Vector3; /** Apoyo anclado por geometría (88): polo abajo-afuera y sin la retirada vertical 68e. */ support?: boolean; /** Pendiente mínima del antebrazo derecho anclado (codo bajo la muñeca); sin él, `ELBOW_DROP`. Pistolas y revólveres la llevan baja: el brazo se eleva y la muñeca no se tuerce de lado (notas 04/12). */ elbowDrop?: number; /** Dirección pedida del antebrazo (codo→muñeca, cámara) y su peso 0..1: el golpe de puños lo estira en diagonal desde su esquina. */ foreDir?: THREE.Vector3; foreMix?: number }
 export interface HandTargets { right: HandPose; left: HandPose | null; dt?: number; /** Desplazamiento de los hombros (movimientos rápidos del arma). */ shoulder?: THREE.Vector3; /** Factor de apuntado 0..1 (1 = ADS cerrado): los brazos v2 bajan y abren el hombro y sacan el codo hacia abajo. */ ads?: number }
 
 /** IK de dos huesos: devuelve la posición del codo. */
@@ -261,6 +261,64 @@ export function seatGripHand(s: GripSection, frame: { pos: THREE.Vector3; orient
   // (cachas finas de revólver: retrocede menos, o el índice no llega al gatillo)
   const want = front - Math.min(SEAT_BACK, 0.012 + 0.6 * (front - back)), now = frame.pos.clone().sub(s.center).dot(a);
   if (want < now) frame.pos.addScaledVector(a, Math.max(-0.045, want - now));
+}
+/**
+ * Altura del guardamonte sobre el eje de la empuñadura (22/12): el dedo medio va JUSTO debajo de él, como en un agarre
+ * real; con la palma colgada del cajón (2 cm) el medio chocaba con el guardamonte y los dedos se quedaban estirados por el
+ * costado. Recorre la empuñadura de abajo arriba y busca lo primero que ocupa el sitio del dedo (de 5 a 20 mm por delante
+ * de la cara delantera). `tris`, arma entera en el espacio de la sección. Devuelve la altura (m) sobre el eje desde el
+ * centro de la sección y el pie de la empuñadura, o null si no hay nada delante (culata de tablón, arma sin guardamonte).
+ */
+export function guardHeight(s: GripSection, tris: readonly (readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3])[]): { guard: number; foot: number } | null {
+  const ax = s.axis.clone().normalize(), d = new THREE.Vector3(1, 0, 0).addScaledVector(ax, -ax.x);
+  if (d.lengthSq() < 0.05) return null;
+  d.normalize();
+  const w = new THREE.Vector3().crossVectors(ax, d), T0 = -0.09, T1 = 0.07, ST = 0.003, N = Math.round((T1 - T0) / ST) + 1;
+  const rows: number[][] = Array.from({ length: N }, () => []);
+  const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const tr of tris) {
+    let lo = Infinity, hi = -Infinity, near = false;
+    for (let k = 0; k < 3; k++) { const v = q[k].copy(tr[k]).sub(s.center), t = v.dot(ax), a = v.dot(d), b = v.dot(w); q[k].set(t, a, b); lo = Math.min(lo, t); hi = Math.max(hi, t); if (Math.abs(a) < 0.12) near = true; }
+    if (!near || hi < T0 || lo > T1) continue;
+    for (let i = Math.max(0, Math.ceil((lo - T0) / ST)); i < N && T0 + i * ST <= hi; i++) {
+      const t = T0 + i * ST; const cut: [number, number][] = [];
+      for (let e = 0; e < 3; e++) { const A = q[e], B = q[(e + 1) % 3]; if ((A.x < t) !== (B.x < t)) { const f = (t - A.x) / (B.x - A.x); cut.push([A.y + (B.y - A.y) * f, A.z + (B.z - A.z) * f]); } }
+      if (cut.length < 2) continue;
+      // (segmento del corte: se muestrea y se queda lo que pasa por el plano medio del arma, que es donde está el guardamonte)
+      const n = Math.max(1, Math.ceil(Math.hypot(cut[1][0] - cut[0][0], cut[1][1] - cut[0][1]) / 0.004));
+      for (let j = 0; j <= n; j++) { const a = cut[0][0] + (cut[1][0] - cut[0][0]) * j / n, b = cut[0][1] + (cut[1][1] - cut[0][1]) * j / n; if (Math.abs(b) < 0.011 && a > -0.045 && a < 0.09) rows[i].push(a); }
+    }
+  }
+  // (cara delantera de cada altura: lo más adelantado que aún es empuñadura; más allá de 4,5 cm es el cargador)
+  const front = rows.map((r) => r.reduce((m, a) => (a < 0.045 && a > m ? a : m), -Infinity));
+  const at = (t: number) => Math.max(0, Math.min(N - 1, Math.round((t - T0) / ST)));
+  let foot = at(0); while (foot > 0 && front[foot - 1] > -Infinity) foot--;
+  // Salto hacia delante respecto a la cara de las filas de justo debajo (mediana): así una empuñadura inclinada o con
+  // panza no cuenta como guardamonte
+  // (con menos de 4 cm de empuñadura por debajo no caben los dedos: lo que asoma ahí es el pie o la base del cargador)
+  for (let i = Math.max(foot + 13, at(-0.045)); i < N - 1; i++) {
+    const F = front.slice(i - 6, i - 1).sort((a, b) => a - b)[2];
+    const hit = (j: number) => rows[j].some((a) => a > F + 0.006 && a < F + 0.02);
+    if (hit(i) && hit(i + 1)) return { guard: T0 + i * ST, foot: T0 + foot * ST };
+  }
+  return null;
+}
+/** Inclinación máxima (rad, desde la vertical) que sigue la mano de disparo. */
+export const GRIP_RAKE_MAX = THREE.MathUtils.degToRad(20);
+/** Empuñaduras muy tumbadas (revólveres, culatas de rifle): los dedos las cruzan en diagonal y la muñeca queda baja, como en
+ *  un agarre real. Perpendicular al eje, la muñeca subía por encima de las miras y tapaba la vista al apuntar. */
+export function limitGripRake(s: GripSection, frame: { orient: THREE.Quaternion }, max = GRIP_RAKE_MAX): void {
+  const ax = s.axis.y < 0 ? s.axis.clone().negate() : s.axis, r = Math.atan2(ax.x, ax.y);
+  if (r > max) frame.orient.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), r - max));
+}
+/** Radio del dedo con guante (m) y distancia del dedo medio al centro de la palma, a lo ancho de la mano. */
+const FINGER_R = 0.0085, MIDDLE_OFF = 0.0113;
+/** Sube o baja la palma por el eje de la empuñadura hasta que el dedo medio queda pegado al guardamonte por debajo; con
+ *  empuñaduras cortas manda que el anular aún tenga dónde agarrar. */
+export function seatUnderGuard(s: GripSection, frame: { pos: THREE.Vector3 }, g: { guard: number; foot: number }): void {
+  const ax = s.axis.clone().normalize(), now = frame.pos.clone().sub(s.center).dot(ax);
+  const want = Math.max(g.guard - FINGER_R - MIDDLE_OFF, g.foot + 0.026);
+  frame.pos.addScaledVector(ax, THREE.MathUtils.clamp(want - now, -0.05, 0.05));
 }
 /** Retroceso del centro de la palma respecto a la cara delantera de la empuñadura (m). */
 const SEAT_BACK = 0.048;
@@ -1186,7 +1244,7 @@ export class HandV2 {
    * girando la mano lo justo. `pivot` es el centro de la palma; `free`, dedos que no tienen que apoyarse (índice recto
    * fuera del gatillo, que se alinea con el cañón); se calcula a trozos (un `yield` por tanteo) para no frenar el juego; `thumbSide`, lado por el que debe acabar el pulgar (−1 izquierda).
    */
-  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; seed?: GripResolved } = {}): Generator<void, GripResolved> {
+  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; /** Lado del arma (−1 izquierda, 1 derecha) al que tienen que llegar las yemas de los dedos que agarran, y a cuánto del plano medio (m). */ tips?: { side: 1 | -1; at: number }; seed?: GripResolved } = {}): Generator<void, GripResolved> {
     const bone = this.fingers[0][0].parent!;
     bone.updateWorldMatrix(true, true);
     const toM = inv.clone().multiply(bone.matrixWorld), scale = toM.getMaxScaleOnAxis();
@@ -1215,7 +1273,8 @@ export class HandV2 {
         yield;
       }
       jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : 0.5, stray: loose ? (o.along ? 4 : 12) : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
-        bias: o.wide ? (_x, y) => Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : undefined });
+        bias: loose || (o.trigger && f === 0) || (!o.wide && !o.tips) ? undefined
+          : (_x, y, z) => (o.wide ? Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : 0) + (o.tips ? Math.max(0, o.tips.at - z * o.tips.side) * 1600 : 0) });
     }
     {
       const ch = this.thumb, poses: ChainPose[] = [];
@@ -1586,7 +1645,9 @@ export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: H
   const fIk = wrist.clone().sub(ik);
   if (fIk.lengthSq() < 1e-8) fIk.set(0, 1, 0); else fIk.normalize();
   // El antebrazo cede: su dirección, recortada a los límites de muñeca respecto a la mano
-  let f = forearmWithinWrist(fIk, W_hDes);
+  let f = p.foreWant && p.foreWantK
+    ? forearmWithinWrist(fIk.lerp(p.foreWant, p.foreWantK).normalize(), W_hDes, WRIST_FLEX, THREE.MathUtils.lerp(WRIST_DEV, FORE_WANT_DEV, p.foreWantK))
+    : forearmWithinWrist(fIk, W_hDes);
   if (wrist.z < ARM_CLEAR_Z) {
     const fz = (wrist.z - ARM_CLEAR_Z) / ARM_V2_LENGTHS.fore; // (codo con z ≤ ARM_CLEAR_Z ⇔ f.z ≥ fz)
     // (90c) Solo se toca si ese antebrazo SE VE de cerca: uno que sale del encuadre por abajo o por el lado puede venir
@@ -1625,6 +1686,8 @@ export function solveArmV2Anchored(shoulderIn: THREE.Vector3, side: 1 | -1, p: H
   return { shoulder, wrist, elbow, stretch: 1, W_f, W_u, rel, ang: wristAngles(rel), handRel: rel };
 }
 
+/** Desviación de muñeca (rad) que se admite al empuñar un arma corta a dos manos: los puños se bloquean hacia abajo. */
+export const FORE_WANT_DEV = THREE.MathUtils.degToRad(50);
 /** Componente vertical mínima del antebrazo derecho (el codo queda al menos a un 45 % de su largo bajo la muñeca). */
 export const ELBOW_DROP = 0.45;
 /** `f` (antebrazo, codo→muñeca, unitario) con el codo por debajo de la muñeca al menos `ELBOW_DROP`. */
