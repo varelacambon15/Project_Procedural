@@ -3,15 +3,17 @@
 // para añadir escudo o armadura más adelante.
 import * as THREE from "three";
 import { climbStep, groundY } from "./ground";
-import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
+import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
-import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
-import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
+import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
+import { guardShield, spiderShell } from "./enemyparts";
+import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
-import { segmentBlocked, unstickPoint } from "./projblock";
+import { blockers, segmentBlocked, unstickPoint } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts, Ragdoll } from "./ragdoll";
 import { gore, sideOf } from "./gore";
@@ -113,9 +115,9 @@ export const KINDS: Record<string, Kind> = {
   cyberelite: { key: "cyberelite", health: 1000, level: 15, scale: 1.1, gun: "rifle", cy: 1.09, top: 1.93 },
   cybercaptain: { key: "cybercaptain", health: 900, level: 14, scale: 1.08, gun: "pistol", cy: 1.09, top: 1.93 },
   // Apoyo y anomalías
-  medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
-  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
-  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
+  medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xb9c0c4, dark: 0x232b28, vest: 0x47544e } },
+  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0x4a3f2c } },
+  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x2c3a46, dark: 0x11171c, vest: 0x4c7078 } },
 };
 
 const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060", cortante: "#dfe9ff" };
@@ -143,33 +145,34 @@ const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0
 /** Color del visor por tipo. */
 const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
- *  silueta del modelo. El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
+ *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
+ *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
 const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; accent: number; visor: number }> = {
-  small: { suit: 0x6b5a3a, dark: 0x2c3036, vest: 0x4a4f58, accent: 0xffd040, visor: 0xffd040 },
+  small: { suit: 0x6b5f48, dark: 0x2c3036, vest: 0x4a4b46, accent: 0x8f7a3a, visor: 0xffd040 },
   basic: { suit: 0xd2702e, dark: 0x3a3f45, vest: 0x5c5e4a, accent: 0xe8a040, visor: 0xff3a1e },
-  large: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
-  sturdy: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
-  elite: { suit: 0x6a2a3a, dark: 0x2c3036, vest: 0x5a0f22, accent: 0xff4a12, visor: 0xff4a12 },
-  caster: { suit: 0x23304a, dark: 0x141a26, vest: 0x2c3a58, accent: 0x8fd8ff, visor: 0x8fd8ff },
-  boss: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
-  warden: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
-  guardian: { suit: 0x3a4a5a, dark: 0x232a32, vest: 0x4a5a6a, accent: 0x46b8ff, visor: 0x46b8ff },
+  large: { suit: 0x4d5054, dark: 0x24282c, vest: 0x5a5749, accent: 0x8a5430, visor: 0xff7a2a },
+  sturdy: { suit: 0x4d5054, dark: 0x24282c, vest: 0x5a5749, accent: 0x8a5430, visor: 0xff7a2a },
+  elite: { suit: 0x4e3a3a, dark: 0x26282c, vest: 0x4a2a2a, accent: 0x7e3626, visor: 0xff4a12 },
+  caster: { suit: 0x39424f, dark: 0x1a1f28, vest: 0x4a5564, accent: 0x7d95a3, visor: 0x8fd8ff },
+  boss: { suit: 0x3e2e2c, dark: 0x1c1616, vest: 0x553530, accent: 0x7c3a30, visor: 0xff4a3a },
+  warden: { suit: 0x3e2e2c, dark: 0x1c1616, vest: 0x553530, accent: 0x7c3a30, visor: 0xff4a3a },
+  guardian: { suit: 0x434b54, dark: 0x232a32, vest: 0x56606a, accent: 0x4c7088, visor: 0x46b8ff },
   gunner: { suit: 0x4f5a44, dark: 0x2c3028, vest: 0x6a5a40, accent: 0xb08a3a, visor: 0xff3a1e },
-  sniper: { suit: 0x3a4a2a, dark: 0x24281c, vest: 0x4a5a3a, accent: 0xff2a1a, visor: 0xff2a1a },
-  cyberrifle: { suit: 0x2a3a4e, dark: 0x12181f, vest: 0x3a5068, accent: 0x6ad8ff, visor: 0x6ad8ff },
-  cyberpistol: { suit: 0x24403e, dark: 0x0e1a19, vest: 0x2f5a56, accent: 0x4affe0, visor: 0x4affe0 },
-  cybershotgun: { suit: 0x4a3426, dark: 0x1c1410, vest: 0x6a4a2e, accent: 0xff9a3a, visor: 0xff9a3a },
+  sniper: { suit: 0x4a5038, dark: 0x24281c, vest: 0x5a5c46, accent: 0x6e4034, visor: 0xff2a1a },
+  cyberrifle: { suit: 0x3c4753, dark: 0x171c22, vest: 0x57646f, accent: 0x5e8494, visor: 0x6ad8ff },
+  cyberpistol: { suit: 0x3a4846, dark: 0x141c1b, vest: 0x546460, accent: 0x4f8078, visor: 0x4affe0 },
+  cybershotgun: { suit: 0x4e4236, dark: 0x1f1914, vest: 0x6a5844, accent: 0x94663a, visor: 0xff9a3a },
   cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
-  cyberelite: { suit: 0x1c1e26, dark: 0x0a0b0f, vest: 0x32343e, accent: 0xffcc33, visor: 0xffcc33 },
-  cybercaptain: { suit: 0x3a2656, dark: 0x120c1c, vest: 0x5a3a82, accent: 0xe040ff, visor: 0xe040ff },
-  medic: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a, accent: 0x4aff9a, visor: 0x4aff9a },
-  commander: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e, accent: 0xffb040, visor: 0xffb040 },
-  glitch: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8, accent: 0x3fd0ff, visor: 0x3fd0ff },
+  cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },
+  cybercaptain: { suit: 0x3d384a, dark: 0x18161e, vest: 0x57506a, accent: 0x7a4a86, visor: 0xe040ff },
+  medic: { suit: 0xa3a7a4, dark: 0x2a302d, vest: 0x5e6a62, accent: 0x4a7f66, visor: 0x4aff9a },
+  commander: { suit: 0x3a3e44, dark: 0x181b20, vest: 0x5a4e3a, accent: 0x9a7436, visor: 0xffb040 },
+  glitch: { suit: 0x2c3a46, dark: 0x11171c, vest: 0x4c7078, accent: 0x5a92a2, visor: 0x3fd0ff },
   // Jefes de etapa (stageboss.ts): carroña verdosa, verdugo de hierro y clon/espejo cian frente al polymorph violeta
   carrion: { suit: 0x4a5a2a, dark: 0x141c10, vest: 0x6a7a30, accent: 0xaaff4a, visor: 0xaaff4a },
-  butcher: { suit: 0x2e2a2a, dark: 0x0e0c0c, vest: 0x4a2020, accent: 0xff5a2a, visor: 0xff5a2a },
-  polymorph: { suit: 0x2a2a4a, dark: 0x101018, vest: 0x4a3a6a, accent: 0xb07aff, visor: 0xb07aff },
-  mirror: { suit: 0x1a4a4a, dark: 0x0a1616, vest: 0x2a7a7a, accent: 0x4affff, visor: 0x4affff },
+  butcher: { suit: 0x3a3534, dark: 0x141212, vest: 0x50302e, accent: 0x84442e, visor: 0xff5a2a },
+  polymorph: { suit: 0x34344a, dark: 0x15151e, vest: 0x50466a, accent: 0x6e5a94, visor: 0xb07aff },
+  mirror: { suit: 0x2c4646, dark: 0x121c1c, vest: 0x446a6a, accent: 0x4c8e8e, visor: 0x4affff },
 };
 /** Venas de luz (los «víricos» de la simulación): lanzadores, élites y fallos de código. */
 function veinMat(kind: { key: string }) {
@@ -178,7 +181,8 @@ function veinMat(kind: { key: string }) {
 }
 // Robots: chapa clara, metal oscuro y piezas negras (las luces de cada uno van aparte)
 const crossbowBolt = new THREE.MeshStandardMaterial({ color: 0xb6ff3a, emissive: 0xb6ff3a, emissiveIntensity: 1.2, roughness: 0.5 });
-const robotPlate = new THREE.MeshStandardMaterial({ color: 0xb4bcc6, roughness: 0.45, metalness: 0.55 }), robotMetal = new THREE.MeshStandardMaterial({ color: 0x4a525c, roughness: 0.4, metalness: 0.75 }), robotDark = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.5, metalness: 0.6 });
+const spiderPlate = new THREE.MeshStandardMaterial({ name: "robot_arana", color: 0x59626d, roughness: 0.5, metalness: 0.6, flatShading: true });
+const robotPlate = new THREE.MeshStandardMaterial({ name: "robot_chapa", color: 0xb4bcc6, roughness: 0.45, metalness: 0.55 }), robotMetal = new THREE.MeshStandardMaterial({ name: "robot_metal", color: 0x4a525c, roughness: 0.4, metalness: 0.75 }), robotDark = new THREE.MeshStandardMaterial({ name: "robot_oscuro", color: 0x1c2026, roughness: 0.5, metalness: 0.6 });
 /** Variante de aspecto de un enemigo de oleada. */
 export interface DummyLook { suit: number; dark: number; vest: number; bulk: number; extras: ("helmet" | "vest" | "pack" | "visor" | "pads")[] }
 const SUITS = [0xd2702e, 0x4f7a5c, 0x5b6f8a, 0x8a4a4a, 0xb0a070, 0x6a5a86, 0x3c4a54];
@@ -840,8 +844,9 @@ export class Dummy {
       }
       m.material = cache.get(src)!;
     });
-    this.fuseSegments();
+    this.fuseSegments(); const solo = this.detailSolo();
     for (const m of cache.values()) if ((m as THREE.MeshStandardMaterial).emissive) this.mats.push(m as THREE.MeshStandardMaterial);
+    if (solo) this.mats.push(solo);
     if (this.blink) this.blink = (cache.get(this.blink) as THREE.MeshStandardMaterial) ?? this.blink;
     this.glowSkip = new Set(this.mats.filter((m) => m.emissiveIntensity > 1)); this.baseEm = this.mats.map((m) => m.emissive.clone());
     if (!this.model) this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.zone === "head") this.heads.push({ m, z: m.position.z }); });
@@ -1059,23 +1064,36 @@ export class Dummy {
       if (!ok(m)) return;
       const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
     });
-    let mat: VertexPbrMaterial | null = null;
+    let mat: VertexPbrMaterial | null = null; const detail = !AS_IS.test(this.kind.key);
     for (const ms of groups.values()) {
-      if (ms.length < 2) continue;
+      if (ms.length < (detail ? 1 : 2)) continue;
       if (!mat) {
         mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] });
         // (16/12 pase 3: el humanoide fundido comparte la textura de tela — una instancia para los 18 tipos,
         // 0 llamadas extra; los robots no se tocan porque su fusión no dependía del `map`)
-        if (md.humanoid) mat.map = texturaAcabado("tela");
+        // (y con detalle propio —camuflaje, relieve y desgaste en metros— no hace falta: `enemydetail.ts`)
+        if (detail) mat.detail = true; else if (md.humanoid) mat.map = texturaAcabado("tela");
         gore.warm(mat);
       }
       const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
-      const f = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor"); if (!f) continue;
+      const f = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", detail); if (!f) continue;
       const gone = new Set<THREE.Object3D>(ms);
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
     }
     if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
+  }
+
+  /** Robots hechos por código y escudo del guardián: el mismo acabado (`enemydetail.ts`), con un solo material para todos. */
+  private detailSolo(): VertexPbrMaterial | null {
+    if (AS_IS.test(this.kind.key)) return null;
+    let mat: VertexPbrMaterial | null = null, n = 0;
+    this.body.traverse((o) => {
+      const m = o as THREE.Mesh, sm = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || !/^(robot_|mat_escudo$|escudo_marco$)/.test(sm.name)) return;
+      if (!mat) { mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip], detail: true }); gore.warm(mat); }
+      m.userData.debris ??= sm.color.getHex(); applyVertexPbr(m, mat, n++);
+    });
+    return mat;
   }
 
   /**
@@ -1086,7 +1104,8 @@ export class Dummy {
   private escudoAcento() {
     const T = HUMANOID_TINT[this.kind.key];
     return new THREE.MeshStandardMaterial({
-      name: "mat_acento", color: T?.accent ?? 0xb4bcc6,
+      // (pintura gastada: el acento puro del tipo, tan saturado, lo dejaba como una losa de plástico azul)
+      name: "mat_escudo", color: new THREE.Color(T?.accent ?? 0xb4bcc6).lerp(new THREE.Color(T?.suit ?? 0x3a4a5a), 0.72),
       roughness: 0.46, metalness: 0.55, map: texturaAcabado("metal"),
     });
   }
@@ -1171,12 +1190,7 @@ export class Dummy {
     // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan—; va en la raíz del
     //  modelo, vertical delante del torso, como el de la ruta procedural, no en el antebrazo que lo tumbaba)
     if (this.kind.shield && m.humanoid) {
-      const g = new THREE.Group();
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.08), this.escudoAcento());
-      plate.userData.zone = "shield"; plate.castShadow = true;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }));
-      strip.position.set(0, 0.45, 0.05); strip.userData.noHit = true;
-      g.add(plate, strip);
+      const g = guardShield(this.escudoAcento());
       g.position.set(-0.05, 1.3, 0.42);
       m.root.add(g);
     }
@@ -1190,7 +1204,7 @@ export class Dummy {
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
-    if (late) this.fuseSegments();
+    if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } }
   }
   /** Generador de la campaña: base, columna con aletas de radiador, núcleo que late (cabeza) y antena. */
   private buildPylon() {
@@ -1438,8 +1452,9 @@ export class Dummy {
       this.add(at(cyl(0.035, 0.035, 0.3, robotDark).rotateX(Math.PI / 2), 0, -0.16, 0.18), B, "body");
     } else if (shape === "spider") {
       // Araña robot: abdomen y cabeza con dos ojos rojos (punto débil), seis patas articuladas que dan pasos
-      this.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), robotPlate), 0, 0.58, -0.18), B, "body").scale.set(1, 0.7, 1.2);
-      this.add(at(box(0.34, 0.2, 0.34, robotMetal), 0, 0.56, 0.2), B, "body");
+      const sh = spiderShell();
+      for (const [g, m] of [[sh.plate, spiderPlate], [sh.metal, robotMetal], [sh.dark, robotDark]] as const) this.add(new THREE.Mesh(g, m), B, "body");
+      B.add(new THREE.Mesh(sh.glow, eyeMat));
       const head = this.add(at(box(0.22, 0.15, 0.18, robotDark), 0, 0.58, 0.44), B, "head");
       // (visor continuo en lugar de dos ojos)
       this.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.02), eyeMat), 0, 0.02, 0.095), head, "head");
@@ -1715,6 +1730,19 @@ export class Dummy {
    * quedado dentro de una, lo proyecta a la cara más cercana. Se llama tras moverlo hacia el objetivo porque el
    * avance es directo, sin física propia: sin esto se metían en los muros y acababan fuera del mapa.
    */
+  private navT = Math.random() * 0.4; private navPt: P2 | null = null;
+  /**
+   * Dirección (unitaria) para ir hacia `to` (vector relativo) sin quedarse empujando una caja: si la recta está tapada,
+   * apunta al siguiente punto del rodeo (enemypath.ts). El camino se revisa cada 0,4–0,6 s, desfasado entre enemigos.
+   */
+  private steer(to: THREE.Vector3, dt: number): THREE.Vector3 {
+    if (AS_IS.test(this.kind.key)) return to.clone().normalize();
+    const p = this.group.position, sc = this.kind.scale ?? 1;
+    this.navT -= dt;
+    if (this.navPt && Math.hypot(this.navPt.x - p.x, this.navPt.z - p.z) < 0.25) this.navT = 0;
+    if (this.navT <= 0) { this.navT = 0.4 + Math.random() * 0.2; this.navPt = detour(p, { x: p.x + to.x, z: p.z + to.z }, blockers(), 0.32 * sc, p.y, 1.5 * sc); }
+    return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
+  }
   private unstick() {
     unstickPoint(this.group.position, 0.32 * (this.kind.scale ?? 1), 1.5 * (this.kind.scale ?? 1));
   }
@@ -1807,7 +1835,7 @@ export class Dummy {
       if (dodging) {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
-      } else if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
+      } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
       if (dodging || sqMove || this.squadHold) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
       else if (climbTo) {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
@@ -1818,9 +1846,10 @@ export class Dummy {
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
         goal.set(w.x - p.x, 0, w.z - p.z);
         const gl = Math.hypot(goal.x, goal.z);
-        if (gl > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(gl, sp * dt)); moving = 1; }
+        if (gl > 0.05) { goal = this.steer(goal, dt); this.group.position.addScaledVector(goal, Math.min(gl, sp * dt)); moving = 1; }
       }
-      else if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
+      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       if (inReach && (!sqMove || d <= c.range || dodging)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
@@ -1837,7 +1866,8 @@ export class Dummy {
             this.strafeDir = !seen ? 0 : Math.random() < 0.38 ? 0 : Math.random() < 0.5 ? -1 : 1;
           }
           if (!seen) {
-            this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt));
+            // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
+            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt));
             moving = 1;
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
@@ -1851,7 +1881,7 @@ export class Dummy {
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
           // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
-          this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt)); moving = 1;
+          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
@@ -1875,7 +1905,7 @@ export class Dummy {
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
-        const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
+        const face = this.model?.humanoid && inReach && c.range > 3 && (this.seesPlayer || !this.needsLos) ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
         // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave; en la
         //  reacción de alerta mira al jugador de golpe: el torso gira a 16 rad/s y la cabeza adelanta con `rel`)
         this.group.rotation.y = turnToward(this.group.rotation.y, this.alertT > 0 ? this.aimYaw : face, dt * (this.alertT > 0 ? 16 : this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));

@@ -107,6 +107,7 @@ import { TextDialog } from "./ui/dialog";
 import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type SaveData, type SlotId } from "./save";
 import { platformStorage } from "./storage";
 import { preloadEnemyModels } from "./enemymodels";
+import { enemyRelief } from "./enemydetail";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
@@ -129,6 +130,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundid
 renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulación
 // (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
 let gfx = gfxPlan(settings.quality);
+enemyRelief.on = settings.quality !== "low"; // (el relieve de los enemigos es una lectura de textura más por píxel)
 renderer.setPixelRatio(pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1));
 renderer.shadowMap.enabled = gfx.shadows; renderer.shadowMap.type = gfx.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
