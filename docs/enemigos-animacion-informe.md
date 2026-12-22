@@ -10,20 +10,19 @@ Cada pie se planta en un punto del suelo y no se mueve hasta levantarse; la pier
 |---|---|---|
 | Andar, 1,2 m/s | 29 | 0,0 |
 | Paso vivo, 2,4 m/s | 25 | 0,3 |
-| Correr, 4,5 m/s | 17 | 0,1 |
-| De lado y de espaldas | las piernas no se movían: patinaba todo el trayecto | 0,0-0,2 |
+| Correr, 4,5 m/s | 19 | 0,1 |
+| De lado, 2 m/s | 19 (piernas de andar de frente) | 0,0 |
+| De espaldas, 1,8 m/s | 0,9 | 0,1 |
 | Grande, 1,6 m/s | 38 | 0,6 |
-| Pequeño, 3,6 m/s | 16 | 0,1 |
-| Jefe, 2 m/s | 37 (y flotaba 9 cm) | 0,7 |
+| Pequeño, 3,6 m/s | 15 | 0,1 |
+| Jefe, 2 m/s | 38 (y flotaba 9 cm) | 0,5 |
 
-Se mide el punto de la bota que toca el suelo, fotograma a fotograma.
 
 ## Lo demás
 
 - **Caída hacia atrás**: grande, recio y guardián caen de espaldas si pierden el 30 % de la vida de frente en unos 0,8 s. Caen en 0,5 s, quedan tendidos 0,55 s y se levantan en 1 s. Como mucho, una vez cada 9 s.
 - **Recarga**: la izquierda suelta el cargador, baja al cinto y mete otro. Cabe en la pausa que ya tenían, así que la cadencia no cambia.
 - **Cubrirse**: en su cobertura se agachan 30 cm y se levantan medio segundo antes de disparar.
-- **Apuntar**: pie izquierdo adelantado; el francotirador, más bajo.
 - **Impactos**: el tirón de torso y brazo sigue como estaba, ahora con los pies clavados.
 
 ## Cambios de juego que debes saber
