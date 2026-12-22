@@ -5,9 +5,11 @@
  * del cañón, entre las dos mallas, y se cierra.
  */
 import * as THREE from "three";
+import { tag } from "./detail";
+import { guardPath, sweep } from "./loft";
 
 /** Cara más adelantada (`front`) o más atrasada de unas mallas en cada celda (y, z); NaN donde no hay nada. */
-function face(objs: THREE.Object3D[], ys: number[], zs: number[], front: boolean): Float64Array {
+function face(objs: THREE.Object3D[], ys: number[], zs: number[], front: boolean, vert = false): Float64Array {
   const nz = zs.length, out = new Float64Array(ys.length * nz).fill(NaN), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), y0 = ys[0], y1 = ys[ys.length - 1], dy = (y1 - y0) / Math.max(1, ys.length - 1), dz = (zs[nz - 1] - zs[0]) / Math.max(1, nz - 1);
   for (const o of objs) o.traverse((q) => {
     const m = q as THREE.Mesh, p = (m.isMesh ? m.geometry.attributes.position : null) as THREE.BufferAttribute | null; if (!p) return;
@@ -22,6 +24,7 @@ function face(objs: THREE.Object3D[], ys: number[], zs: number[], front: boolean
     };
     for (let i = 0; i < n; i += 3) {
       a.fromBufferAttribute(p, at(i)).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(p, at(i + 1)).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(p, at(i + 2)).applyMatrix4(m.matrixWorld);
+      if (vert) for (const q of [a, b, c]) { const x = q.x; q.x = q.y; q.y = x; } // (mirando de abajo arriba)
       const lo = Math.min(a.y, b.y, c.y), hi = Math.max(a.y, b.y, c.y); if (hi < y0 - dy / 2 || lo > y1 + dy / 2) continue;
       edge(a, b); edge(b, c); edge(c, a);
       const d = (b.z - c.z) * (a.y - c.y) + (c.y - b.y) * (a.z - c.z); if (Math.abs(d) < 1e-12) continue;
@@ -56,4 +59,63 @@ export function glueX(move: THREE.Object3D, fixed: THREE.Object3D, dir: 1 | -1, 
   move.updateMatrixWorld(true); fixed.updateMatrixWorld(true);
   const g = dir === 1 ? gapX([move], [fixed], true) : gapX([fixed], [move], true); if (g === null || g < 0.002 || g > max) return 0;
   move.position.x += dir * (g + 0.001); move.updateMatrixWorld(true); return g;
+}
+
+/**
+ * Sube la empuñadura hasta que su cabeza toca el cajón (22/12): con la junta del manifiesto alguna prestada colgaba a un
+ * centímetro. Se mide, franja a franja, la altura entre lo alto de la empuñadura y los bajos del cajón que tiene encima.
+ */
+export function glueUp(grip: THREE.Object3D, recv: THREE.Object3D, max = 0.045): number {
+  grip.updateMatrixWorld(true); recv.updateMatrixWorld(true);
+  const G = new THREE.Box3().setFromObject(grip), R = new THREE.Box3().setFromObject(recv), x0 = Math.max(G.min.x, R.min.x) + 5e-4, x1 = Math.min(G.max.x, R.max.x) - 5e-4; if (x1 - x0 < 0.01) return 0;
+  const n = Math.max(6, Math.round((x1 - x0) / 0.002)), xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n), zs = Array.from({ length: 9 }, (_, i) => -0.012 + i * 0.003), g = face([grip], xs, zs, true, true), r = face([recv], xs, zs, false, true), top: number[] = [];
+  for (let k = 0; k <= n; k++) { let t = -Infinity, b = Infinity; for (let j = 0; j < 9; j++) { const h = k * 9 + j; if (g[h] > t) t = g[h]; if (r[h] < b) b = r[h]; } if (t > G.max.y - 0.022 && b < Infinity) top.push(b - t); }
+  if (top.length < 4) return 0; top.sort((a, b) => a - b);
+  const d = top[Math.floor(top.length * 0.55)]; if (d < 0.0015 || d > max) return 0;
+  grip.position.y += d + 0.0015; grip.updateMatrixWorld(true); return d;
+}
+
+/**
+ * Gatillo y guardamonte cuando no los trae ni el cajón ni la empuñadura (22/12: varias armas de pack los llevaban en su propia
+ * empuñadura y al montarles otra se quedaban sin ellos). Mira de verdad delante de la empuñadura, a la altura del dedo, y si
+ * no hay nada construye los dos entre ella y `tope` (el cargador). Null si ya tiene o no hay sitio.
+ */
+export function gatillo(recv: THREE.Object3D, grip: THREE.Object3D, tope: number): THREE.Group | null {
+  recv.updateMatrixWorld(true); grip.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(), D = new THREE.Vector3(1, 0, 0), arriba = new THREE.Vector3(0, 1, 0), b = new THREE.Box3().setFromObject(grip), da = (o: THREE.Object3D[], x: number, y: number, d: THREE.Vector3, far: number, zs = [0.0004, 0.0021, -0.0021]) => {
+    let m: number | null = null; for (const z of zs) { ray.set(new THREE.Vector3(x, y, z), d); ray.far = far; for (const h of ray.intersectObjects(o, true)) m = m === null ? h.distance : Math.min(m, h.distance); } return m;
+  };
+  const suelo = (x: number) => { const l = [0.014, 0.024].map((d) => da([recv], x + d, b.min.y - 0.02, arriba, 0.2, [0.0135, -0.0135])).filter((q): q is number => q !== null); return l.length ? b.min.y - 0.02 + Math.max(...l) : null; }, frente = (y: number) => { const f = da([grip], b.max.x + 0.01, y, new THREE.Vector3(-1, 0, 0), 0.25, [0.0072, -0.0072]); return f === null ? null : b.max.x + 0.01 - f; };
+  // (el suelo se mide a 13 mm del centro: los guardamontes que ya hay son más estrechos; y el frente, justo por debajo de él)
+  let x0 = frente(b.max.y - (b.max.y - b.min.y) * 0.4), y0: number | null = null; for (let i = 0; i < 2; i++) { if (x0 === null) return null; y0 = suelo(x0); if (y0 === null) return null; x0 = frente(y0 - 0.014); } if (x0 === null || y0 === null) return null;
+  const L = Math.min(0.05, tope - x0 - 0.002); if (L < 0.02 || b.min.y > y0 - 0.03) return null;
+  for (const dy of [0.006, 0.01, 0.014, 0.019]) { const d = da([recv, grip], x0 + 0.001, y0 - dy, D, Math.max(L - 0.002, 0.045)); if (d !== null && d > 0.006) return null; }
+  const g = new THREE.Group(), yb = y0 - 0.029, met = (geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, tag("procmetal")); m.castShadow = true; g.add(m); };
+  met(sweep([[x0 - 0.006, yb + 0.004], ...guardPath(x0, x0 + L - 0.002, y0 + 0.002, yb, 0.003, 0.011).slice(3)], 0.0026, 0.0095, { segs: 1 }));
+  met(sweep([[x0 + L * 0.52, y0 + 0.003], [x0 + L * 0.53, y0 - 0.006], [x0 + L * 0.47, y0 - 0.012], [x0 + L * 0.49, y0 - 0.018], [x0 + L * 0.58, y0 - 0.0225]], 0.0042, 0.0062, { segs: 1 }));
+  g.name = "gatillo"; return g;
+}
+
+type Isla = { t: number[]; b: [number, number, number, number] };
+const islasDe = new WeakMap<THREE.BufferGeometry, Isla[]>();
+function islas(g: THREE.BufferGeometry): Isla[] {
+  let R = islasDe.get(g); if (R) return R; const p = g.attributes.position, ix = g.index, n = p.count, N = ix ? ix.count : n, par = Int32Array.from({ length: n }, (_, i) => i), at = (i: number) => (ix ? ix.getX(i) : i), F = (i: number) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map<string, number>();
+  for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`, q = m.get(k); if (q === undefined) m.set(k, i); else par[F(i)] = F(q); }
+  for (let i = 0; i < N; i += 3) { par[F(at(i))] = F(at(i + 1)); par[F(at(i + 1))] = F(at(i + 2)); }
+  const M = new Map<number, Isla>(); for (let i = 0; i < N; i += 3) { const r = F(at(i)); let e = M.get(r); if (!e) M.set(r, (e = { t: [], b: [9, -9, 9, -9] })); e.t.push(i); for (let k = 0; k < 3; k++) { const x = p.getX(at(i + k)), y = p.getY(at(i + k)); e.b = [Math.min(e.b[0], x), Math.max(e.b[1], x), Math.min(e.b[2], y), Math.max(e.b[3], y)]; } }
+  R = [...M.values()].sort((a, b) => b.t.length - a.t.length); islasDe.set(g, R); return R;
+}
+/**
+ * Quita el guardamonte y el gatillo que una empuñadura prestada trae sueltos por delante (22/12: en un cajón que ya tiene los
+ * suyos salían dos, uno detrás de otro; si el cajón no los tiene, los pone `gatillo`). Devuelve los triángulos quitados.
+ */
+export function sinGuarda(grip: THREE.Object3D): number {
+  let n = 0; const ms: THREE.Mesh[] = []; grip.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry.attributes.position) ms.push(m); });
+  let cuerpo: Isla | null = null; for (const m of ms) { const c = islas(m.geometry)[0]; if (c && (!cuerpo || c.t.length > cuerpo.t.length)) cuerpo = c; } if (!cuerpo) return 0; const X = cuerpo.b[1], alto = cuerpo.b[3] - cuerpo.b[2];
+  for (const m of ms) {
+    const I = islas(m.geometry), fuera = I.filter((e) => e !== cuerpo && e.b[1] > X + 0.006 && (e.b[0] + e.b[1]) / 2 > X - 0.02 && e.b[2] > cuerpo!.b[2] + alto * 0.15); if (!fuera.length) continue;
+    const g0 = m.geometry, ix = g0.index, out: number[] = [], at = (i: number) => (ix ? ix.getX(i) : i); for (const e of I) if (!fuera.includes(e)) for (const t of e.t) out.push(at(t), at(t + 1), at(t + 2)); for (const e of fuera) n += e.t.length;
+    if (g0.groups.length > 1) continue; const g = g0.clone(); g.setIndex(out); if (g.groups.length === 1) { g.clearGroups(); g.addGroup(0, out.length, g0.groups[0].materialIndex); } m.geometry = g;
+  }
+  return n;
 }

@@ -9,14 +9,15 @@ import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
 import { applyFinish, currentFinishQuality, WEAPON_MAX_ENV, WEAPON_MIN_ROUGH } from "./finish";
-import { glueX } from "./pegar";
+import { embocadura, tapaTrasera } from "./encaje";
+import { gatillo, glueUp, glueX, sinGuarda } from "./pegar";
 import { brassDetail, qualityProfile, rarityTicks } from "./finish-data";
 import { roughnessTexture } from "./textures";
 import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { buildLong } from "./longmesh";
-import { block, drumMag, flatWall, fuse, wallOf } from "./detail";
+import { block, cutRect, drumMag, flatWall, fuse, prism, railStrip, turned, wallOf } from "./detail";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 import { posts, seat } from "./apoyo";
@@ -45,20 +46,23 @@ function dressHandguard(node: THREE.Object3D) {
   node.updateMatrixWorld(true);
   const b = new THREE.Box3(); node.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox!.clone().applyMatrix4(m.matrix)); } });
   if (b.isEmpty()) return;
-  const L = b.max.x - b.min.x, H = b.max.y - b.min.y, W = b.max.z - b.min.z, cy = (b.min.y + b.max.y) / 2;
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, name: string) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ name })); m.position.set(x, y, z); m.castShadow = true; node.add(m); };
-  const x0 = b.min.x + L * 0.04, x1 = b.max.x - L * 0.06;
-  // Raíl superior con dientes
-  box(x1 - x0, 0.004, W * 0.42, (x0 + x1) / 2, b.max.y + 0.0015, 0, "rail");
-  for (let x = x0 + 0.004; x < x1 - 0.003; x += 0.011) box(0.005, 0.004, W * 0.5, x, b.max.y + 0.0045, 0, "rail");
-  // Ranuras alargadas a los lados (tipo M-LOK)
-  const n = Math.max(2, Math.floor((x1 - x0) / 0.045));
-  for (let i = 0; i < n; i++) {
-    const x = x0 + ((i + 0.5) / n) * (x1 - x0);
-    for (const z of [-1, 1]) box(Math.min(0.026, (x1 - x0) / n * 0.6), H * 0.16, 0.002, x, cy - H * 0.05, z * (W / 2 + 0.0004), "vent");
+  // (22/12) El guardamanos es un cono: el raíl y las ranuras salían rectos, pegados a la caja, y por delante quedaban en el
+  // aire. Ahora siguen la malla: alma entre el raíl y el lomo, ranuras a ras de la pared y boca torneada.
+  const cuerpo = new THREE.Group(); node.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const c = new THREE.Mesh(m.geometry); c.applyMatrix4(m.matrix); cuerpo.add(c); } }); // (la malla del kit sola, en sus ejes)
+  const cy = (b.min.y + b.max.y) / 2, L = b.max.x - b.min.x, v = new THREE.Vector3(), pts: [number, number, number][] = [];
+  node.traverse((o) => { const m = o as THREE.Mesh, p = m.isMesh ? m.geometry.getAttribute("position") : null; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(m.matrix); pts.push([v.x, v.y - cy, Math.abs(v.z)]); } });
+  const cab = (x0: number, x1: number, k: 1 | 2) => pts.reduce((a, p) => (p[0] >= x0 && p[0] <= x1 ? Math.max(a, p[k]) : a), 0);
+  const at = [0.16, 0.9].map((t) => { const x = b.min.x + L * t; let r = L * 0.03, y = 0, z = 0; while (!(y > 0.004 && z > 0.004) && r < L) { y = cab(x - r, x + r, 1); z = cab(x - r, x + r, 2); r *= 1.5; } return [x, y, z]; });
+  const de = (x: number, k: 1 | 2) => at[0][k] + ((at[1][k] - at[0][k]) * (x - at[0][0])) / (at[1][0] - at[0][0]), top = (x: number) => cy + Math.min(b.max.y - cy, de(x, 1));
+  const x0 = b.min.x + L * 0.05, x1 = b.max.x - L * 0.06, yR = b.max.y + 0.0045, w = Math.max(0.018, (b.max.z - b.min.z) * 0.42);
+  const rail = railStrip(x1 - x0, 0.0062, w, "rail", 0.0105); rail.position.set(x0, yR - 0.0026, 0); node.add(rail);
+  node.add(prism([[x0 + 0.001, top(x0) - 0.004], [x1 - 0.001, top(x1) - 0.004], [x1 - 0.001, yR - 0.0025], [x0 + 0.001, yR - 0.0025]], -w * 0.3, w * 0.3, "rail", 0.0008));
+  const muro = wallOf(cuerpo), n = Math.max(3, Math.floor((x1 - x0) / 0.036)), hs = (b.max.y - b.min.y) * 0.075;
+  for (let i = 0; i < n; i++) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    const x = x0 + ((i + 0.5) / n) * (x1 - x0), l = ((x1 - x0) / n) * 0.34, y0 = cy - hs + y * hs * 1.7, w0 = muro(x - l * 0.7, y0, z as 1 | -1), w1 = muro(x + l * 0.7, y0, z as 1 | -1), u = muro(x, y0 + hs * 0.6, z as 1 | -1), d = muro(x, y0 - hs * 0.6, z as 1 | -1); if (w0 === null || w1 === null || u === null || d === null) continue;
+    const m = prism(cutRect(-l, -hs, l, hs, hs * 0.8), -0.0016, 0.0016, "vent", 0.0004); m.position.set(x, y0, (w0 + w1) / 2 - z * 0.0009); m.rotation.set(Math.atan2(d - u, hs * 1.2) * -1, -Math.atan2(w1 - w0, l * 1.4), 0); node.add(m);
   }
-  // Remate delantero (anillo de metal)
-  box(0.006, H * 0.86, W * 0.9, b.max.x - 0.003, cy, 0, "procmetal");
+  const rb = Math.min(de(b.max.x, 1), de(b.max.x, 2)); node.add(turned([[0, rb * 0.6], [0, rb * 1.02], [0.0012, rb * 1.06], [0.0068, rb * 1.06], [0.008, rb * 1.0], [0.008, rb * 0.6]], [b.max.x - 0.006, cy, 0], "procmetal", 22));
 }
 
 /**
@@ -677,7 +681,11 @@ export class WeaponAssembler {
           add(node, role, donor, explode);
           return { donor, k, node, sv, zone };
         };
-        if (tw.pstock && !tw.nostock) add(buildStock(tw.pstock), "stock", { id: `proc-stock-${tw.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
+        if (tw.pstock && !tw.nostock) {
+          const st = buildStock(tw.pstock); add(st, "stock", { id: `proc-stock-${tw.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
+          // (22/12: el cajón de pack está abierto por detrás y la culata por código no lo tapaba ni lo tocaba)
+          group.updateMatrixWorld(true); const t = tapaTrasera(recv, J.rear.pos[0]); if (t) { add(t.g, "receiver", bodyE, [-0.4, 0, 0]); const d = t.x + 0.003 - tw.pstock.at[0]; if (d > 0.002 && d < 0.07) { st.position.x += d; glued("stock", st, d); } }
+        }
         else if (bodyE.noStock) { /* sin ranura de culata */ }
         else if (!tw.nostock) {
           const st = await attach("stock", "rear", "stockFace", [-1.2, 0, 0]);
@@ -703,7 +711,16 @@ export class WeaponAssembler {
           add(pf.barrel, "barrel", { id: "proc-barrel", label: "Barrel", pack: "proc" } as AssetEntry, [1.6, 0, 0]);
           muzzle = pf.muzzle; muzzleDiameter = tw.pfront.d;
         } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE && spec.type !== "pistol" && spec.type !== "revolver") glued("front", fr.node, glueX(fr.node, recv, -1)); }
-        if (spec.parts.some((p) => p.role === "grip")) await attach("grip", "grip", "gripFace", [0, -1, 0]);
+        // (22/12) Donde el guardamanos o la culata no tienen la sección del cajón, una embocadura hace la transición: sin escalones secos
+        if (spec.type !== "pistol" && spec.type !== "revolver") {
+          group.updateMatrixWorld(true); const mag = bodyE.sockets.magazine, stk = parts.find((p) => p.role === "stock");
+          const pone = (pieza: THREE.Object3D | undefined, jx: number, dir: 1 | -1, sitio: number, own: boolean) => { const e = pieza && embocadura(recv, pieza, jx, dir, { sitio, min: own ? 0.006 : 0.003 }); if (e) add(e, "receiver", bodyE, [dir * 0.5, 0, 0]); };
+          if (fr) pone(fr.node, J.front.pos[0], 1, mag ? J.front.pos[0] - mag.pos[0] - (mag.size?.[0] ?? 0.03) / 2 - 0.006 : 0.02, fr.donor === bodyE);
+          if (stk && !tw.fold && stk.from.pack !== "proc") pone(stk.object, J.rear.pos[0], -1, 0.012, stk.from === bodyE);
+        }
+        if (spec.parts.some((p) => p.role === "grip")) { const gp = await attach("grip", "grip", "gripFace", [0, -1, 0]); if (gp.donor !== bodyE && spec.type !== "pistol" && spec.type !== "revolver") {
+          if (bodyE.id !== "x-subfusil-3") sinGuarda(gp.node); /* (ese cajón tiene gatillo pero no guardamonte: vale el prestado) */ glued("grip", gp.node, glueUp(gp.node, recv));
+        } }
         { const a = bodyE.anchors?.["raíl_superior"]; if (a) railTop = new THREE.Vector3(a[0], a[1], 0); }
         // Arma corta: la corredera (propia o ajena) puede tapar el raíl del armazón; la mira se apoya en lo más alto de verdad
         if (railTop && fr && (spec.type === "pistol" || spec.type === "revolver")) {
@@ -1090,11 +1107,20 @@ export class WeaponAssembler {
       muzzle = new THREE.Vector3(acc.position.x + (accE.bounds.max[0] - accE.bounds.min[0]) * k, muzzle.y, 0);
     }
 
+    // Gatillo y guardamonte cuando la empuñadura prestada venía sin ellos (con el cargador ya en su sitio: marca el tope)
+    {
+      const rc = parts.find((p) => p.role === "receiver"), gp = parts.find((p) => p.role === "grip"), mg = parts.find((p) => p.role === "magazine");
+      if (rc && gp && gp.from !== rc.from && rc.from.pack !== "proc" && !/^(k-platform|x-p4-sr25$)/.test(rc.from.id) && spec.type !== "pistol" && spec.type !== "revolver" && spec.type !== "bullpup") {
+        group.updateMatrixWorld(true); const g = gatillo(rc.object, gp.object, mg ? new THREE.Box3().setFromObject(mg.object).min.x : Infinity); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
+      }
+    }
     // Acabado único por rol (descarta colores y texturas de origen)
     // Añadidos de era y de kits de modernización (biblioteca común), con sus adaptadores
     const ea = spec.tweaks?.eraAdds;
     const proc = (id: string) => ({ id, label: id, pack: "proc" } as AssetEntry);
     if (ea) {
+      // (22/12: las placas van a ras de la pared de verdad; con el medio ancho de la caja quedaban en el aire)
+      let muro: ReturnType<typeof wallOf> | null = null; const pared = (x: number, y: number, m: number, lado: number) => { group.updateMatrixWorld(true); muro ??= wallOf(group); let z = 0; const s = lado < 0 ? -1 : 1; for (const dx of [-m, 0, m]) for (const dy of [-0.007, 0, 0.007]) z = Math.max(z, (muro(x + dx, y + dy, s) ?? 0) * s); return z > 0.004 && z < Math.abs(lado) + 0.004 ? z * s : null; };
       if (ea.cover) add(buildCover(ea.cover[0], ea.cover[1], ea.cover[2], ea.cover[3], ea.cover[4]), "front", proc("era-cover"), [1, 0.4, 0]);
       if (ea.cell) {
         // La celda sustituye al cargador
@@ -1102,10 +1128,10 @@ export class WeaponAssembler {
         if (mi >= 0) { group.remove(parts[mi].object); parts.splice(mi, 1); }
         add(buildCell([ea.cell[0], ea.cell[1]], ea.cell[2], ea.cell[3]), "magazine", proc("era-cell"), [0, -1.2, 0]);
       }
-      if (ea.display) add(buildDisplay([ea.display[0], ea.display[1]], ea.display[2]), "charging", proc("era-display"), [0, 0.6, 1]);
+      if (ea.display) add(buildDisplay([ea.display[0], ea.display[1]], pared(ea.display[0], ea.display[1], 0.015, ea.display[2]) ?? ea.display[2]), "charging", proc("era-display"), [0, 0.6, 1]);
       for (const a of ea.adapters ?? []) add(buildAdapter(a[0], a[1], a[2]), "charging", proc("era-adapter"), [0, 0.5, 0]);
       for (const t of ea.tapes ?? []) add(buildTape(t[0], t[1], t[2], t[3], t[4]), "stock", proc("era-tape"), [0, 0.5, 0]);
-      for (const p of ea.patches ?? []) add(buildPatch(p[0], p[1], p[2]), "charging", proc("era-patch"), [0, 0, 1]);
+      for (const p of ea.patches ?? []) add(buildPatch(p[0], p[1], pared(p[0], p[1], 0.014, p[2]) ?? p[2]), "charging", proc("era-patch"), [0, 0, 1]);
     }
     // Añadidos estructurales (banda, tetón, cubrecañón, bípode, asa…), en la caja que usó la silueta
     if (spec.tweaks?.adds?.length) {

@@ -46,9 +46,14 @@ const PART_OUT = new Set<string>([
   "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
   "x-p4-mosin:stock", // (E35: culata de fusil clásico, sin empuñadura: en la vorona-d y la rpd, que la llevan en la culata, el arma quedaba sin nada que agarrar detrás del gatillo)
   "x-k-helvet-5:front", // (03/12: su frente incluye la falda inclinada del brocal; en otro cajón colgaba como una cuña bajo el arma)
+  "x-k-tundra-7:grip", "x-p4-m24:grip", "x-sniper-1:grip", "x-subfusil-7:grip", "x-fusil-5:grip", "x-fusil-6:grip", "x-p4-m2:grip", "x-p4-ssg69:grip", "x-p4-vector:grip", "x-p6-gseries:grip", "x-arx-160:grip", "x-lev-12:grip", "x-smg-w:grip",
+  "x-tar-21:grip", "x-p4-m249:grip", "x-p5-mg4hk:grip", "x-p5-esc1:grip", "x-p4-g36c:grip", "w-l115:grip", "x-k-mauler-b:grip", "x-k-drava-76:grip", // (22/12: traen pegado el guardamonte, el brocal o un trozo de caja, o son una garganta de culata: en otro cajón quedaban colgando y con dos gatillos)
+  "x-k-shryke-b:front", // (22/12: lleva el asa del cañón de pie y su puño largo: en un fusil, dos postes sin sentido)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
 const BASE_OUT = new Set<string>(["x-k-whisper-6" /* (04/12, bloque 7: su cañón, fino y largo, va en el cajón y solo lo tapa su propia corredera; con cualquier otra asomaba como una varilla) */, "x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
+/** Culatas de taco: tan cortas (< 10 cm) que solo tienen sentido en su propio cajón; prestadas dejaban el arma cortada por detrás. (En bullpup son lo normal.) */
+export const culataTaco = (w: { type: string; partBounds?: AssetEntry["partBounds"] }) => { const b = w.partBounds?.stock; return !!b && w.type !== "bullpup" && b.max[0] - b.min[0] < 0.1; };
 export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${role}`);
 /**
  * Bases cuya empuñadura va integrada en la culata/cajón (no hay pieza `empuñadura` separable): quedan siempre como
@@ -723,7 +728,7 @@ export class WeaponGenerator {
         // Puertas por razón de secciones de unión (más estrechas que antes): con juntas al borde, las piezas se escalaban
         // hasta quedar desproporcionadas con el cajón (frente de 80 mm sobre cajón de 186 mm, auditoría 22a)
         // (las culatas sueltas son de fusil: en un subfusil quedaban como una placa)
-        const stocks = donors("stock", (w) => (w.donor ? cls(type) === "long" : cls(w.type) === cls(type))).filter(fit("rear")).filter(libOk("rear"));
+        const stocks = donors("stock", (w) => (w.donor ? cls(type) === "long" : cls(w.type) === cls(type))).filter(fit("rear")).filter(libOk("rear")).filter((w) => !!w.donor || !culataTaco(w));
         const fronts = donors("front", (w) => (!!w.donor && type !== "sniper") || w.type === type || (cls(w.type) === cls(type) && type !== "sniper" && w.type !== "sniper")).filter(fit("front")).filter(libOk("front"));
         const grips = donors("grip", () => true).filter(fit("grip")).filter(libOk("grip"));
         // Piezas sueltas de la biblioteca: menos frecuentes que las de armas reales (son muchas y más sencillas) y solo
@@ -741,7 +746,7 @@ export class WeaponGenerator {
           // (en el kit del usuario la variedad viene de sus piezas: se cambian más a menudo)
           const kp = base.pack === "kit39" ? 0.75 : 0.5;
           // (guardamanos y culata primero: son las que más cambian la silueta; la empuñadura, menos a menudo)
-          const c = { stock: r() < kp + 0.1 ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
+          const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
         }
