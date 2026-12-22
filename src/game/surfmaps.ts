@@ -1,9 +1,12 @@
 // Texturas PBR procedurales para las superficies del mundo (encargo «texturas»): color casi neutro (se multiplica por
 // el color del material), rugosidad que varía dentro de la superficie y un mapa de normales suave con juntas, remaches
-// y chapa. Todo en lienzos pequeños, con filtro nearest, deterministas y cacheados: se comparte una textura por tipo y
-// repetición, nunca una por malla. Sin luces nuevas.
+// y chapa. Deterministas y cacheados: se comparte una textura por tipo y repetición, nunca una por malla. Sin luces
+// nuevas. (E24 paso 3): lienzo a 256 px con filtro lineal y mipmaps (la calidad Baja se queda en la versión ligera de
+// 64 px), la estructura dibujada a mayor resolución y a resolución plena el detalle de cerca (grano y arañazos), el
+// desgaste de bordes y la suciedad de esquinas.
 import * as THREE from "three";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
+import { settings } from "./settings";
 
 /** Tipos de superficie con textura propia. */
 export type SurfKind = "concrete" | "painted" | "steel" | "tile" | "ceiling" | "crate" | "rubber" | "wood";
@@ -21,7 +24,10 @@ const PBR_OF_KIND: Record<SurfKind, PbrSurface> = {
   ceiling: "techo", crate: "madera", rubber: "goma", wood: "madera",
 };
 
-const N = 64;
+/** Resolución del lienzo (cuadrado): la calidad Baja usa la versión ligera. El resto, 4× más definición. */
+const N = settings.quality === "low" ? 64 : 256;
+/** Diseño base (rejilla de 64 en la que están pensadas las juntas) y su escala al lienzo real. */
+const B = 64, S = N / B;
 /** Un juego de mapas: color (multiplica al color del material), rugosidad y normales. */
 export interface SurfMaps { map: THREE.CanvasTexture; roughness: THREE.CanvasTexture; normal: THREE.CanvasTexture }
 
@@ -33,14 +39,18 @@ function rng(seed: number) {
 const clamp = (v: number, lo = 36, hi = 236) => Math.max(lo, Math.min(hi, Math.round(v)));
 const gray = (v: number) => { const k = clamp(v); return `rgb(${k},${k},${k})`; };
 
-/** Alturas (0..1) del mapa de normales por tipo: juntas, remaches y grano. */
+/**
+ * Alturas (0..1) del mapa de normales por tipo: juntas, remaches y grano. La estructura se calcula en la rejilla base
+ * de 64 y se amplía al lienzo real con interpolación bilineal (juntas suaves, sin escalones); el grano fino que se
+ * añade después a resolución plena es el detalle de cerca.
+ */
 function heights(kind: SurfKind): Float32Array {
-  const h = new Float32Array(N * N), r = rng(kind.length * 977 + 31);
+  const h = new Float32Array(B * B), r = rng(kind.length * 977 + 31);
   // ruido fino común (grano de la superficie)
-  const grain = new Float32Array(N * N);
+  const grain = new Float32Array(B * B);
   for (let i = 0; i < h.length; i++) grain[i] = r() - 0.5;
-  const at = (x: number, y: number) => grain[((y + N) % N) * N + ((x + N) % N)];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  const at = (x: number, y: number) => grain[((y + B) % B) * B + ((x + B) % B)];
+  for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
     let v = 0.5;
     if (kind === "concrete") {
       // encofrado: tablas horizontales con junta hundida y tapones
@@ -78,12 +88,21 @@ function heights(kind: SurfKind): Float32Array {
       if (x % 24 < 1) v -= 0.1;
     } else {
       // goma: relieve de rombos suave
-      const dx = (x + y) % 8, dy = (x - y + N * 8) % 8;
+      const dx = (x + y) % 8, dy = (x - y + B * 8) % 8;
       v += 0.03 * Math.sin(dx * 0.8) * Math.sin(dy * 0.8) + 0.02 * at(x, y);
     }
-    h[y * N + x] = v;
+    h[y * B + x] = v;
   }
-  return h;
+  if (S === 1) return h;
+  // ampliación bilineal al lienzo real + grano fino (detalle de cerca, resolución plena)
+  const up = new Float32Array(N * N), fine = rng(kind.length * 313 + 17);
+  const atB = (x: number, y: number) => h[(((y % B) + B) % B) * B + (((x % B) + B) % B)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const fx = x / S - 0.5, fy = y / S - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const v = (atB(x0, y0) * (1 - tx) + atB(x0 + 1, y0) * tx) * (1 - ty) + (atB(x0, y0 + 1) * (1 - tx) + atB(x0 + 1, y0 + 1) * tx) * ty;
+    up[y * N + x] = v + (fine() - 0.5) * 0.022;
+  }
+  return up;
 }
 
 /** Convierte alturas en un mapa de normales RGB (Sobel envolvente: la textura repite sin costura). */
@@ -104,7 +123,12 @@ function normalCanvas(h: Float32Array): HTMLCanvasElement {
   return c;
 }
 
-/** Color y rugosidad por tipo, con manchas, arañazos y suciedad que nunca llegan a negro ni blanco puros. */
+/**
+ * Color y rugosidad por tipo, con manchas, arañazos y suciedad que nunca llegan a negro ni blanco puros. La estructura
+ * (juntas, remaches, manchas) se dibuja en la rejilla base ampliada ×S (mismo patrón de siempre, con más definición);
+ * el grano fino y los arañazos van a resolución plena (detalle de cerca). Se añade desgaste de bordes (el filo de
+ * cada placa se pule: más claro y más liso) y suciedad de esquinas (en los cruces de las juntas: más oscura y rugosa).
+ */
 function paint(kind: SurfKind): { color: HTMLCanvasElement; rough: HTMLCanvasElement } {
   const cc = document.createElement("canvas"); cc.width = cc.height = N;
   const rc = document.createElement("canvas"); rc.width = rc.height = N;
@@ -114,22 +138,29 @@ function paint(kind: SurfKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
     ceiling: [186, 210], crate: [198, 220], rubber: [150, 176], wood: [190, 214],
   };
   const [lo, hi] = base[kind];
-  g.fillStyle = gray((lo + hi) / 2); g.fillRect(0, 0, N, N);
-  for (let i = 0; i < 900; i++) { const v = (lo + hi) / 2 + (r() - 0.5) * (hi - lo); g.fillStyle = gray(v); g.fillRect(Math.floor(r() * N), Math.floor(r() * N), 1, 1); }
+  const roughBase: Record<SurfKind, [number, number]> = {
+    concrete: [216, 246], painted: [150, 205], steel: [78, 132], tile: [150, 214],
+    ceiling: [200, 240], crate: [200, 238], rubber: [190, 225], wood: [150, 220],
+  };
+  const [rlo, rhi] = roughBase[kind];
+  // ---- estructura en la rejilla base (×S al lienzo real) ----
+  g.save(); g.scale(S, S); rg.save(); rg.scale(S, S);
+  g.fillStyle = gray((lo + hi) / 2); g.fillRect(0, 0, B, B);
+  rg.fillStyle = gray((rlo + rhi) / 2); rg.fillRect(0, 0, B, B);
   // manchas amplias de suciedad (cuadros suaves: el lienzo de pruebas no soporta degradados)
   for (let i = 0; i < 9; i++) {
-    const x = Math.floor(r() * N), y = Math.floor(r() * N), rad = Math.round(3 + r() * 9);
+    const x = Math.floor(r() * B), y = Math.floor(r() * B), rad = Math.round(3 + r() * 9);
     g.fillStyle = "rgba(60,58,54,0.10)"; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     g.fillStyle = "rgba(60,58,54,0.10)"; g.fillRect(x - rad + 2, y - rad + 2, rad * 2 - 4, rad * 2 - 4);
   }
   // juntas y detalles oscuros/claros según el tipo (coinciden con el mapa de normales)
   g.fillStyle = "rgba(40,40,42,0.32)";
-  if (kind === "concrete") { for (let y = 0; y < N; y += 16) g.fillRect(0, y, N, 1); }
-  else if (kind === "painted" || kind === "steel") { for (let y = 0; y < N; y += 32) g.fillRect(0, y, N, 1); g.fillRect(0, 0, N, 1); }
-  else if (kind === "tile") { for (let k = 0; k < N; k += 32) { g.fillRect(0, k, N, 2); g.fillRect(k, 0, 2, N); } }
-  else if (kind === "ceiling") { for (let k = 0; k < N; k += 32) { g.fillRect(0, k, N, 1); g.fillRect(k, 0, 1, N); } }
-  else if (kind === "crate" || kind === "wood") { for (let y = 0; y < N; y += 12) g.fillRect(0, y, N, 1); }
-  else { for (let k = 0; k < N; k += 8) { g.fillStyle = "rgba(40,40,42,0.12)"; g.fillRect(0, k, N, 1); } }
+  if (kind === "concrete") { for (let y = 0; y < B; y += 16) g.fillRect(0, y, B, 1); }
+  else if (kind === "painted" || kind === "steel") { for (let y = 0; y < B; y += 32) g.fillRect(0, y, B, 1); g.fillRect(0, 0, B, 1); }
+  else if (kind === "tile") { for (let k = 0; k < B; k += 32) { g.fillRect(0, k, B, 2); g.fillRect(k, 0, 2, B); } }
+  else if (kind === "ceiling") { for (let k = 0; k < B; k += 32) { g.fillRect(0, k, B, 1); g.fillRect(k, 0, 1, B); } }
+  else if (kind === "crate" || kind === "wood") { for (let y = 0; y < B; y += 12) g.fillRect(0, y, B, 1); }
+  else { for (let k = 0; k < B; k += 8) { g.fillStyle = "rgba(40,40,42,0.12)"; g.fillRect(0, k, B, 1); } }
   // remaches (punto oscuro con brillo arriba)
   if (kind === "painted" || kind === "steel" || kind === "concrete") {
     for (const [x, y] of kind === "concrete" ? [[6, 6], [30, 6], [54, 6], [6, 38], [54, 38]] : [[5, 5], [27, 5], [5, 27], [27, 27]]) {
@@ -137,35 +168,62 @@ function paint(kind: SurfKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
       g.fillStyle = "rgba(235,235,235,0.16)"; g.fillRect(x, y, 1, 1);
     }
   }
-  // arañazos finos (rayas de 2-7 px)
-  for (let i = 0; i < 7; i++) {
-    const x = r() * N, y = r() * N, len = 2 + r() * 6, a = (r() - 0.5) * 0.6;
+  if (kind === "steel") { for (let y = 0; y < B; y += 2) { rg.fillStyle = gray(rlo + r() * (rhi - rlo)); rg.fillRect(0, y, B, 1); } }
+  if (kind === "painted") { for (let i = 0; i < 6; i++) { const x = Math.floor(r() * B), y = Math.floor(r() * B), rad = Math.round(2 + r() * 6); rg.fillStyle = "rgba(90,90,90,0.25)"; rg.fillRect(x - rad, y - rad, rad * 2, rad * 2); rg.fillStyle = "rgba(90,90,90,0.25)"; rg.fillRect(x - rad + 1, y - rad + 1, rad * 2 - 2, rad * 2 - 2); } }
+  // juntas rugosas
+  rg.fillStyle = gray(250);
+  if (kind === "concrete") { for (let y = 0; y < B; y += 16) rg.fillRect(0, y, B, 1); }
+  else if (kind === "tile") { for (let k = 0; k < B; k += 32) { rg.fillRect(0, k, B, 2); rg.fillRect(k, 0, 2, B); } }
+  else if (kind === "ceiling") { for (let k = 0; k < B; k += 32) { rg.fillRect(0, k, B, 1); rg.fillRect(k, 0, 1, B); } }
+  else if (kind === "painted" || kind === "steel") { for (let y = 0; y < B; y += 32) rg.fillRect(0, y, B, 1); }
+  // desgaste de bordes (filo de placa pulido) y suciedad de esquinas (mugre en los cruces de las juntas)
+  const grid: Record<SurfKind, [number | null, number | null]> = {
+    concrete: [null, 16], painted: [32, 32], steel: [null, 32], tile: [32, 32],
+    ceiling: [32, 32], crate: [null, 12], wood: [24, null], rubber: [null, null],
+  };
+  const [gx, gy] = grid[kind], jw = kind === "tile" ? 2 : 1;
+  const rim = (x: number, y: number, w: number, h: number) => {
+    g.fillStyle = "rgba(238,238,238,0.10)"; g.fillRect(x, y, w, h);
+    rg.fillStyle = "rgba(70,70,70,0.15)"; rg.fillRect(x, y, w, h); // filo pulido: menos rugoso
+  };
+  const grime = (x: number, y: number, rad: number) => {
+    g.fillStyle = "rgba(28,26,24,0.15)"; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    rg.fillStyle = "rgba(215,215,215,0.16)"; rg.fillRect(x - rad, y - rad, rad * 2, rad * 2); // mugre: más rugosa
+  };
+  if (gx) for (let k = 0; k < B; k += gx) { rim(k + jw, 0, 1, B); rim(k + gx - 1, 0, 1, B); }
+  if (gy) for (let k = 0; k < B; k += gy) { rim(0, k + jw, B, 1); rim(0, k + gy - 1, B, 1); }
+  if (gx && gy) for (let x = 0; x < B; x += gx) for (let y = 0; y < B; y += gy) grime(x + jw + 1, y + jw + 1, 2 + Math.round(r() * 2));
+  else if (gy) for (let y = 0; y < B; y += gy) grime(6 + Math.round(r() * (B - 12)), y + jw + 1, 2 + Math.round(r() * 2));
+  else if (gx) for (let x = 0; x < B; x += gx) grime(x + jw + 1, 6 + Math.round(r() * (B - 12)), 2 + Math.round(r() * 2));
+  g.restore(); rg.restore();
+  // ---- detalle de cerca a resolución plena: grano fino y arañazos (1 px de ancho) ----
+  grainPass(g, N, (hi - lo) * 0.55, r);
+  grainPass(rg, N, (rhi - rlo) * 0.35, r);
+  for (let i = 0; i < 7 * S; i++) {
+    const x = r() * N, y = r() * N, len = (2 + r() * 6) * S, a = (r() - 0.5) * 0.6;
     g.fillStyle = `rgba(${r() > 0.5 ? 230 : 70},${r() > 0.5 ? 230 : 70},${r() > 0.5 ? 230 : 70},0.16)`;
     for (let k = 0; k < len; k++) g.fillRect(Math.floor(x + k), Math.floor(y + k * a), 1, 1);
   }
-  // ---- rugosidad (claro = rugoso), distinta por tipo: el rasgo que quita el plástico ----
-  const roughBase: Record<SurfKind, [number, number]> = {
-    concrete: [216, 246], painted: [150, 205], steel: [78, 132], tile: [150, 214],
-    ceiling: [200, 240], crate: [200, 238], rubber: [190, 225], wood: [150, 220],
-  };
-  const [rlo, rhi] = roughBase[kind];
-  rg.fillStyle = gray((rlo + rhi) / 2); rg.fillRect(0, 0, N, N);
-  for (let i = 0; i < 1200; i++) { const v = rlo + r() * (rhi - rlo); rg.fillStyle = gray(v); rg.fillRect(Math.floor(r() * N), Math.floor(r() * N), 1, 1); }
-  if (kind === "steel") { for (let y = 0; y < N; y += 2) { rg.fillStyle = gray(rlo + r() * (rhi - rlo)); rg.fillRect(0, y, N, 1); } }
-  if (kind === "painted") { for (let i = 0; i < 6; i++) { const x = Math.floor(r() * N), y = Math.floor(r() * N), rad = Math.round(2 + r() * 6); rg.fillStyle = "rgba(90,90,90,0.25)"; rg.fillRect(x - rad, y - rad, rad * 2, rad * 2); rg.fillStyle = "rgba(90,90,90,0.25)"; rg.fillRect(x - rad + 1, y - rad + 1, rad * 2 - 2, rad * 2 - 2); } }
-  // juntas rugosas
-  rg.fillStyle = gray(250);
-  if (kind === "concrete") { for (let y = 0; y < N; y += 16) rg.fillRect(0, y, N, 1); }
-  else if (kind === "tile") { for (let k = 0; k < N; k += 32) { rg.fillRect(0, k, N, 2); rg.fillRect(k, 0, 2, N); } }
-  else if (kind === "ceiling") { for (let k = 0; k < N; k += 32) { rg.fillRect(0, k, N, 1); rg.fillRect(k, 0, 1, N); } }
-  else if (kind === "painted" || kind === "steel") { for (let y = 0; y < N; y += 32) rg.fillRect(0, y, N, 1); }
   return { color: cc, rough: rc };
+}
+
+/** Grano fino a resolución plena (detalle de cerca): variación de ±`am` por píxel sobre lo ya dibujado. */
+function grainPass(g: CanvasRenderingContext2D, n: number, am: number, r: () => number) {
+  const img = g.getImageData(0, 0, n, n), d = img.data;
+  for (let i = 0; i < n * n; i++) {
+    const v = (r() - 0.5) * am, j = i * 4;
+    d[j] = Math.max(0, Math.min(255, d[j] + v));
+    d[j + 1] = Math.max(0, Math.min(255, d[j + 1] + v));
+    d[j + 2] = Math.max(0, Math.min(255, d[j + 2] + v));
+  }
+  g.putImageData(img, 0, 0);
 }
 
 function canvasTex(c: HTMLCanvasElement, srgb: boolean) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter;
+  // (E24 paso 3) filtro lineal con mipmaps en lugar de nearest: sin dientes al alejarse y sin píxeles al acercarse
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -233,16 +291,28 @@ export function dress(mat: THREE.MeshStandardMaterial, kind: SurfKind, rx: numbe
  * UV en metros (proyección por caja según la normal dominante) para una geometría cuyas caras van en el espacio local.
  * Con el material vestido a `tile` metros por repetición, todas las piezas de la escena tienen el mismo píxel por metro.
  * Aviso: solo tiene sentido si la geometría no se reutiliza con otro material con otro `tile`.
+ * (E24 paso 3: los cilindros se estiraban con la proyección por caja —barriles, pilares y conductos— y van por su
+ * arco: u = ángulo·radio, v = altura; las tapas, por plano (x, z). Es el triplanar «donde se estira» del encargo.)
  */
 export function projectUV(geo: THREE.BufferGeometry, tile: number) {
   const pos = geo.attributes.position as THREE.BufferAttribute | undefined;
   const nor = geo.attributes.normal as THREE.BufferAttribute | undefined;
   if (!pos || !nor) return geo;
   const uv = new Float32Array(pos.count * 2);
+  const cyl = geo.type === "CylinderGeometry";
   for (let i = 0; i < pos.count; i++) {
     const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const u = nx >= ny && nx >= nz ? z : x, v = ny >= nx && ny >= nz ? z : y;
+    let u: number, v: number;
+    if (cyl && ny < 0.7) {
+      // cara lateral: arco por altura. Ángulo en [0, 2π) siguiendo el θ de CylinderGeometry (x = r·sin θ, z = r·cos θ):
+      // con atan2 en (-π, π] la columna de θ = π saltaba de +πr a -πr y la textura entera se comprimía en un segmento.
+      // (la última columna, θ = 2π, da sin θ ≈ -2e-16 → a ≈ 2π: continua con la anterior)
+      let a = Math.atan2(x, z); if (a < 0) a += Math.PI * 2;
+      u = a * Math.hypot(x, z); v = y;
+    }
+    else if (cyl) { u = x; v = z; } // tapas: plano (x, z)
+    else { u = nx >= ny && nx >= nz ? z : x; v = ny >= nx && ny >= nz ? z : y; }
     uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
   }
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
