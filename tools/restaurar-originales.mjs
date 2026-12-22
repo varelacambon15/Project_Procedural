@@ -57,8 +57,8 @@ for (const id of [...KEEP, ...OWN, ...TURN]) {
     if (role === "scope") {
       const f = b.length && trisOf(b) > 60 ? parse(git("show", `${SIGHT}:assets/weapons/${g.file}`)).filter((p) => p.role === "scope") : [];
       log.push(`mira ${trisOf(b)}→${f.length ? trisOf(f) : trisOf(b)}`); if (f.length) fit(f, boxOf(f), boxOf(b)); out.push(...(f.length ? f : b));
-      // El aro de esta alza quedaba 4,5 mm a un lado: al eje, que es por donde se apunta
-      if (id === "x-p3-m4a4") { for (const p of f) for (let i = 2; i < p.P.length; i += 3) p.P[i] += 0.0045; redo.add("scope"); }
+      // El aro de esta alza no estaba en el eje del cañón (z = -3,2 mm en este modelo), que es por donde se apunta
+      if (id === "x-p3-m4a4") { for (const p of f) for (let i = 2; i < p.P.length; i += 3) p.P[i] += 0.0013; redo.add("scope"); }
       continue;
     }
     if (!b.length) { log.push(`${role}: SOLO EN LA ORIGINAL`); continue; }
