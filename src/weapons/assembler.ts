@@ -1023,23 +1023,27 @@ export class WeaponAssembler {
         }
       }
     }
-    // Numeración grabada en el cañón (o en la corredera de las pistolas), alineada con la del cajón.
-    if (fqp.details) {
+    // Numeración grabada en el cañón (o en la corredera de las pistolas), en su costado. (22/12: se ponía en lo más alto de
+    // la caja de la pieza, que con el punto de mira queda 1-2 cm por encima del cañón: dos rayitas flotando en el aire.
+    // Ahora se mide con un rayo dónde está de verdad el costado; si a esa x no hay pared, no se graba.)
+    // (las largas por código traen su propio grabado en la malla del cañón)
+    if (fqp.details && spec.layout !== "proc-long") {
       const ep = parts.find((p) => p.role === "barrel") ?? parts.find((p) => p.role === "slide");
       if (ep) {
-        ep.object.updateMatrixWorld(true);
+        group.updateMatrixWorld(true);
         const eb = new THREE.Box3().setFromObject(ep.object);
         if (!eb.isEmpty()) {
-          const ec = eb.getCenter(new THREE.Vector3());
-          const toLocal = (v: THREE.Vector3) => ep.object.worldToLocal(v.clone());
-          const lc = toLocal(ec), s = Math.max(0.2, ep.object.scale.x);
-          const len = Math.min(0.045, (eb.max.x - eb.min.x) * 0.24) / s;
-          const zPos = toLocal(new THREE.Vector3(ec.x, eb.max.y, eb.max.z)), zNeg = toLocal(new THREE.Vector3(ec.x, eb.max.y, eb.min.z));
-          const y = Math.max(zPos.y, zNeg.y) - 0.001 / s;
-          ep.object.add(markMesh([
-            { w: len, h: 0.0007, d: 0.0006, x: lc.x, y, z: zPos.z + 0.0005 / s },
-            { w: len * 0.72, h: 0.0007, d: 0.0006, x: lc.x, y, z: zNeg.z - 0.0005 / s },
-          ], "procengrave"));
+          const cx = (eb.min.x + eb.max.x) / 2, len = Math.min(0.045, (eb.max.x - eb.min.x) * 0.24), s = Math.max(0.2, ep.object.scale.x), rc = new THREE.Raycaster();
+          const at = (z: number, y: number) => { rc.set(new THREE.Vector3(cx, y, z > 0 ? eb.max.z + 0.05 : eb.min.z - 0.05), new THREE.Vector3(0, 0, z > 0 ? -1 : 1)); return rc.intersectObject(ep.object, true).find((h) => (h.object as THREE.Mesh).isMesh)?.point; };
+          const stamps: Stamp[] = [];
+          for (const [z, k] of [[1, 1], [-1, 0.72]]) {
+            let hit: THREE.Vector3 | undefined;
+            for (const q of [0.7, 0.55, 0.4]) { hit = at(z, eb.min.y + (eb.max.y - eb.min.y) * q); if (hit) break; }
+            if (!hit) continue;
+            const l = ep.object.worldToLocal(hit.clone().add(new THREE.Vector3(0, 0, z * 0.0002)));
+            stamps.push({ w: (len * k) / s, h: 0.0007, d: 0.0006, x: l.x, y: l.y, z: l.z });
+          }
+          if (stamps.length) ep.object.add(markMesh(stamps, "procengrave"));
         }
       }
     }
