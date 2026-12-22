@@ -59882,10 +59882,10 @@
     "muzzle": {
      "pos": [
       0.5,
-      0.0913,
-      0.0002
+      0.0779,
+      0
      ],
-     "diameter": 0.0799,
+     "diameter": 0.0525,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -63861,10 +63861,10 @@
     "muzzle": {
      "pos": [
       0.2661,
-      0.064,
-      -0.0002
+      0.0604,
+      0
      ],
-     "diameter": 0.032,
+     "diameter": 0.0262,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -64496,10 +64496,10 @@
     "muzzle": {
      "pos": [
       0.2376,
-      0.054,
-      0.0017
+      0.045,
+      0.0012
      ],
-     "diameter": 0.0198,
+     "diameter": 0.0185,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -65042,10 +65042,10 @@
     "muzzle": {
      "pos": [
       0.2601,
-      0.0334,
-      -0.001
+      0.0299,
+      0
      ],
-     "diameter": 0.0236,
+     "diameter": 0.0188,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -67503,10 +67503,10 @@
     "muzzle": {
      "pos": [
       0.2333,
-      0.0124,
-      0.0004
+      0.0175,
+      0
      ],
-     "diameter": 0.0169,
+     "diameter": 0.0148,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -79686,10 +79686,10 @@
     "muzzle": {
      "pos": [
       0.455,
-      0.0971,
+      0.1304,
       0
      ],
-     "diameter": 0.1069,
+     "diameter": 0.041,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -82404,10 +82404,10 @@
     "muzzle": {
      "pos": [
       0.5797,
-      0.0772,
+      0.068,
       0
      ],
-     "diameter": 0.0438,
+     "diameter": 0.0155,
      "type": "barrel_thread"
     },
     "top": {
@@ -85159,10 +85159,10 @@
     "muzzle": {
      "pos": [
       0.6,
-      0.0779,
-      0.0002
+      0.0707,
+      0.0001
      ],
-     "diameter": 0.0399,
+     "diameter": 0.0256,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -96958,10 +96958,10 @@
     "muzzle": {
      "pos": [
       0.52,
-      0.0042,
+      0.0162,
       0.0005
      ],
-     "diameter": 0.0507,
+     "diameter": 0.0301,
      "type": "barrel_thread"
     },
     "top": {
@@ -99804,10 +99804,10 @@
     "muzzle": {
      "pos": [
       0.1265,
-      0.0542,
+      0.0465,
       0
      ],
-     "diameter": 0.0311,
+     "diameter": 0.0159,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -104643,10 +104643,10 @@
     "muzzle": {
      "pos": [
       0.435,
-      0.041,
+      0.0533,
       0
      ],
-     "diameter": 0.0455,
+     "diameter": 0.018,
      "type": "barrel_thread"
     },
     "top": {
@@ -105011,10 +105011,10 @@
     "muzzle": {
      "pos": [
       0.435,
-      0.0854,
-      0
+      0.0787,
+      -0.0001
      ],
-     "diameter": 0.0432,
+     "diameter": 0.0282,
      "type": "barrel_thread"
     },
     "top": {
@@ -107348,10 +107348,10 @@
     "muzzle": {
      "pos": [
       0.0957,
-      0.0446,
+      0.0503,
       0
      ],
-     "diameter": 0.0319,
+     "diameter": 0.0113,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -107807,10 +107807,10 @@
     "muzzle": {
      "pos": [
       0.0986,
-      0.0453,
-      -0.0001
+      0.0508,
+      0
      ],
-     "diameter": 0.0367,
+     "diameter": 0.0131,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -108266,10 +108266,10 @@
     "muzzle": {
      "pos": [
       0.0957,
-      0.0518,
-      0.0004
+      0.0573,
+      0.0006
      ],
-     "diameter": 0.0415,
+     "diameter": 0.0152,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -111154,10 +111154,10 @@
     "muzzle": {
      "pos": [
       0.3915,
-      0.0796,
-      0
+      0.0656,
+      0.0005
      ],
-     "diameter": 0.0532,
+     "diameter": 0.0198,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -121283,10 +121283,10 @@
     "muzzle": {
      "pos": [
       0.5273,
-      0.0479,
-      0.0005
+      0.0609,
+      -0.0005
      ],
-     "diameter": 0.0241,
+     "diameter": 0.0188,
      "type": "barrel_thread"
     },
     "magazine": {
@@ -124930,10 +124930,10 @@
     "muzzle": {
      "pos": [
       0.1082,
-      0.0472,
+      0.0418,
       -0.0005
      ],
-     "diameter": 0.0222,
+     "diameter": 0.0126,
      "type": "barrel_thread"
     },
     "magazine": {
