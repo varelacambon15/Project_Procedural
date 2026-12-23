@@ -1,6 +1,6 @@
 # Sonido de los enemigos
 
-**Nadie lo ha oído todavía.** Todo son medidas y simulaciones.
+**Nadie lo ha oído todavía.** Son medidas y simulaciones.
 
 | | Antes | Ahora |
 |---|---|---|
@@ -23,12 +23,12 @@ Volumen a 5 m (LUFS, máximo momentáneo; tu fusil −15, tus pasos −36):
 - 50 enemigos simulados: máximo 16 voces, 88 nodos fijos, sin saturar.
 - Margen mínimo sobre pasos, motores y voces: avisos 18 dB (5 antes de ajustar), tu fusil 33. No incluye los disparos enemigos.
 - Procesador con 16 voces en movimiento: del 29 % de un núcleo al 6–12 % (cifra ruidosa: máquina cargada). Memoria: 8 MB.
-- Juego real, 50 enemigos: máximo 10 voces, sin errores, nada sonando al parar; a unos 3 fotogramas por segundo (dibujo por software).
+- Juego real, 50 enemigos: máximo 10 voces, sin errores, nada suena al parar; a unos 3 fotogramas por segundo (dibujo por software).
 - 19 tests nuevos y 102 vecinos, verdes.
 
 ## No visto en juego
 
-- Cómo suena, y si se distingue delante de detrás.
+- Cómo suena; si distingues delante de detrás.
 - El compás de los pasos a velocidad normal (sí en tests).
 - Rendimiento en un ordenador real.
 
@@ -49,5 +49,5 @@ Dos avisos iguales en menos de 60 ms suenan como uno. Las pisadas de `enemigos-a
 
 ## Encontrado de paso (sin tocar)
 
-- La radio enemiga solo está grabada en inglés.
+- La radio enemiga solo está en inglés.
 - El modelo de reserva del centinela falla si su GLB no ha cargado (`enemymodels.ts`, línea 600; mismo código en la 549).
