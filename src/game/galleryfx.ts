@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { t } from "../i18n";
 import { GALLERY, GalleryRound, type GKind, type GSpawn } from "./gallery";
 import type { Interactable } from "./world";
-import { mergeStatic } from "./merge";
+import { Bin } from "./rangekit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export interface GalleryHooks {
@@ -34,12 +34,17 @@ export class GalleryFx {
     const ringGeo = new THREE.TorusGeometry(0.17, 0.025, 6, 20);
     const faceGeo = mergeGeometries([plateGeo.clone().translate(0, 0.86, -0.03), headGeo.clone().translate(0, 1.21, -0.03)])!;
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const bases = new THREE.Group(); bases.name = "galeria_bases"; scene.add(bases);
+    const base = new Bin(); // (las bases no se mueven: salen fundidas, una malla por material)
     for (let i = 0; i < GALLERY.slots; i++) {
       const x = -14 + (28 / (GALLERY.slots - 1)) * i, d = 5.5 + (i % 3) * 1.5;
       const root = new THREE.Group(); root.position.copy(rangePt(x, -d)); scene.add(root);
-      // (rendimiento) las bases no se mueven: van a un grupo comun que se funde en una sola malla al final
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 0.34), dark); base.position.copy(root.position).y += 0.07; base.castShadow = base.receiveShadow = true; bases.add(base);
+      // Mecanismo: bastidor atornillado, eje con rodamientos, motorreductor, pistón de retorno y chapa blindada delante
+      { const X = x, Z = -d;
+        base.b("dark", 0.72, 0.05, 0.46, X, 0.025, Z); for (const e of [-0.32, 0.32]) for (const f of [-0.19, 0.19]) base.c("steel", 0.014, 0.02, X + e, 0.058, Z + f, 0, 0, 0, 6);
+        base.b("paint", 0.74, 0.24, 0.03, X, 0.13, Z + 0.22, -0.28); base.b("orange", 0.74, 0.035, 0.034, X, 0.235, Z + 0.192, -0.28); for (const e of [-0.31, 0.31]) base.b("steel", 0.03, 0.16, 0.16, X + e, 0.12, Z + 0.13);
+        base.c("steel", 0.018, 0.5, X, 0.14, Z, 0, 0, Math.PI / 2, 8); for (const e of [-0.14, 0.14]) { base.b("dark", 0.05, 0.13, 0.09, X + e, 0.1, Z); base.c("steel", 0.034, 0.055, X + e, 0.14, Z, 0, 0, Math.PI / 2, 10); }
+        base.c("dark", 0.055, 0.16, X + 0.25, 0.115, Z - 0.02, 0, 0, Math.PI / 2, 12); base.c("steel", 0.06, 0.02, X + 0.18, 0.115, Z - 0.02, 0, 0, Math.PI / 2, 12); base.b("orange", 0.09, 0.05, 0.08, X + 0.25, 0.185, Z - 0.02);
+        base.c("steel", 0.012, 0.16, X - 0.23, 0.1, Z - 0.07, 1.25, 0, 0, 8); base.c("dark", 0.02, 0.1, X - 0.23, 0.08, Z - 0.13, 1.25, 0, 0, 8); base.c("rubber", 0.009, 0.3, X + 0.3, 0.035, Z - 0.14, Math.PI / 2, 0, 0, 6); base.b("led", 0.03, 0.014, 0.02, X - 0.3, 0.056, Z - 0.17); }
       const pivot = new THREE.Group(); pivot.position.y = 0.14; root.add(pivot);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.05), steel); post.position.y = 0.43; pivot.add(post);
       const mat = new THREE.MeshStandardMaterial({ color: KIND_COLOR.plate, emissive: KIND_COLOR.plate, emissiveIntensity: 0.12, roughness: 0.7, metalness: 0.1 });
@@ -55,7 +60,7 @@ export class GalleryFx {
       shootables.push(plate, head);
       this.slots.push(s);
     }
-    mergeStatic(bases); // 12 bases -> 1 llamada de dibujo
+    { const bases = base.build("galeria_bases"), o = rangePt(0, 0), f = rangePt(0, -1).sub(o); bases.position.copy(o); bases.rotation.y = Math.atan2(-f.x, -f.z); scene.add(bases); }
     // Puesto de la galería: atril detrás de la línea de tiro, a la derecha de la entrada al campo
     const at = rangePt(9.5, 2.0), con = new THREE.Group(); con.position.copy(at); con.rotation.y = Math.PI; scene.add(con);
     const ped = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.05, 0.55), dark); ped.position.y = 0.52; ped.castShadow = true; con.add(ped);
