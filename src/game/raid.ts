@@ -984,8 +984,25 @@ export class Raid {
     };
     // Herramientas que el kit usa para construir su geometría (mismas piezas que el resto del mapa).
     const glowCache = new Map<number, THREE.MeshStandardMaterial>();
+    /** Pieza con cuerpo (chapa, madera u hormigón con textura) para los colores apagados que los temas pedían como luz. */
+    const bodyCache = new Map<number, THREE.MeshStandardMaterial>();
+    const bodyMat = (color: number) => {
+      let m = bodyCache.get(color);
+      if (!m) {
+        const c = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); const woody = hsl.h > 0.04 && hsl.h < 0.14 && hsl.s > 0.2 && kit.id === "archive", stony = hsl.s < 0.12 && hsl.l > 0.3;
+        c.setHSL(hsl.h, hsl.s * 0.9, Math.min(0.7, hsl.l * 1.25 + 0.05));
+        m = surfaceMat(new THREE.MeshStandardMaterial({ color: c, emissive: color, emissiveIntensity: 0.12, metalness: woody || stony ? 0 : 0.3, roughness: woody || stony ? 0.85 : 0.6 }), woody ? "wood" : stony ? "concrete" : "steel", woody ? 1 : 1.4);
+        m.userData.body = true; bodyCache.set(color, m);
+      }
+      return m;
+    };
+    /** Tapa encendida sobre un mueble (de 0,25 a 3,4 m): solo su filo. Entera era una placa plana que deslumbraba. */
+    const trimBox: typeof box = (w, h, d, x, y, z, mat, collide = true) => {
+      const m = mat as THREE.MeshStandardMaterial; if (collide || h > 0.12 || Math.min(w, d) < 0.5 || y < 0.25 || y > 3.4 || !m.isMeshStandardMaterial || m.transparent || !(m.emissiveIntensity >= 0.3 && m.emissive.getHex()) || m.userData.body || m.map) return box(w, h, d, x, y, z, mat, collide);
+      const e = 0.06; box(w, h, e, x, y, z - d / 2 + e / 2, mat, false); box(e, h, d - 2 * e, x - w / 2 + e / 2, y, z, mat, false); box(e, h, d - 2 * e, x + w / 2 - e / 2, y, z, mat, false); return box(w, h, e, x, y, z + d / 2 - e / 2, mat, false);
+    };
     const world: ThemeWorld = {
-      O, g, box, plane,
+      O, g, box: trimBox, plane,
       solid: (w, h, d, x, y, z, mat) => {
         const mesh = box(w, h, d, x, y, z, mat, true);
         const collider = this.boxes[this.boxes.length - 1];
@@ -996,7 +1013,11 @@ export class Raid {
       player: () => this.playerPos,
       launch: (vy, vx, vz) => this.hooks.launch?.(vy, vx, vz),
       toast: (m) => this.hooks.toast(m),
-      glow: (color, intensity = 1) => {
+      glow: (color, intensity) => {
+        // Solo brilla lo que pide intensidad o tiene color de luz. Postes, marcos, bancos y paneles grises salían planos y sin
+        // sombra: los 109 usos sin intensidad de los temas eran colores apagados.
+        if (Math.max(color >> 16 & 255, color >> 8 & 255, color & 255) < (intensity === undefined ? 0xc8 : 0x60)) return bodyMat(color);
+        intensity ??= 1;
         const key = ((color & 0xffffff) * 16) + Math.round(intensity * 4);
         let m = glowCache.get(key);
         if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); glowCache.set(key, m); }
@@ -1005,17 +1026,9 @@ export class Raid {
     };
     // Las coberturas de los temas pedían su cuerpo como material emisivo (bloques que brillan solos, de dibujo): aquí el color
     // sin intensidad es chapa, madera u hormigón con textura; solo brilla lo que pide intensidad (filos, pilotos).
-    const bodyCache = new Map<number, THREE.MeshStandardMaterial>();
     const coverWorld: ThemeWorld = { ...world, glow: (color, intensity) => {
       if (intensity !== undefined) return world.glow(color, intensity);
-      let m = bodyCache.get(color);
-      if (!m) {
-        const c = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); const woody = hsl.h > 0.04 && hsl.h < 0.14 && hsl.s > 0.2 && kit.id === "archive", stony = hsl.s < 0.12 && hsl.l > 0.3;
-        c.setHSL(hsl.h, hsl.s * 0.9, Math.min(0.7, hsl.l * 1.25 + 0.05));
-        m = surfaceMat(new THREE.MeshStandardMaterial({ color: c, emissive: color, emissiveIntensity: 0.12, metalness: woody || stony ? 0 : 0.3, roughness: woody || stony ? 0.85 : 0.6 }), woody ? "wood" : stony ? "concrete" : "steel", woody ? 1 : 1.4);
-        bodyCache.set(color, m);
-      }
-      return m;
+      return bodyMat(color);
     } };
     const lum = new LumBatch(), signs = new SignSheet(); // (luminarias de todo el mapa: tres mallas de luz y sus carcasas por material)
     world.lamp = (kind, opt, x, y, z, yaw, o, tilt) => lum.put(kind, opt, O.x + x, y, O.z + z, yaw, o, tilt).at;
@@ -1371,6 +1384,7 @@ export class Raid {
     });
     // Atrezo y coberturas de los kits (madera, piedra, chapa) que iban en color plano: también con rugosidad y
     // normales, con UV en metros. Los emisivos, cristales y pantallas no se tocan.
+    g.traverse((o) => { const m = o as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial; if (m.isMesh && mt?.userData?.body && m.geometry.type !== "BufferGeometry") projectUV(m.geometry, mt.userData.surf?.tile ?? 1); }); // (las que no pasan por `box`)
     dressObject(g, 0.9);
     // Cartelería: se mide sobre las mallas sueltas, antes de fundirlas. (Las plantas del ascensor y la
     // defensa son una sola sala con su cabina: ahí no hay por dónde perderse)
