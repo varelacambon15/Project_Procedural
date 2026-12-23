@@ -160,4 +160,27 @@ anade("x-p4-m82", "receiver", "colaGuarda", (g, c) => prisma(g, [[-0.359, -0.037
   }
 }
 anade("x-k-cobb-500", "receiver", "asientoPistolete", (g, c) => prisma(g, [[-0.379, 0.0095], [-0.334, 0.0035], [-0.334, 0.0105], [-0.377, 0.0148]], -0.0125, 0.0125, c)); // (cuña de aire entre el lomo del pistolete y el cajón)
+// Tapa de alimentación del x-k-bastion-l: no existía y el raíl y el alza quedaban en el aire, a 16 mm del cajón. Cuerpo con faldón, caja
+// ancha sobre la bandeja de cartuchos, nervios estampados, eje de la bisagra y pestillos.
+anade("x-k-bastion-l", "receiver", "tapaAlimentacion", (g, c) => {
+  const o = c.map((q) => q * 0.8), P = (P, z, q = c) => prisma(g, P.map(([x, y]) => [x / 1e3, y / 1e3]), -z / 1e3, z / 1e3, q), dos = (P, z0, z1, q = c) => { for (const s of [-1, 1]) prisma(g, P.map(([x, y]) => [x / 1e3, y / 1e3]), (s > 0 ? z0 : -z1) / 1e3, (s > 0 ? z1 : -z0) / 1e3, q); };
+  P([[-198, 89], [50, 80], [50, 104], [46, 108], [-194, 108], [-198, 104]], 14.5); // lomo, bajo el raíl
+  P([[-197, 89], [-30, 89], [-30, 104.5], [-193, 104.5], [-197, 101]], 17.4);
+  P([[-196, 89], [-38, 89], [-38, 98], [-41, 100.5], [-192, 100.5], [-196, 97]], 19.6); // faldón
+  P([[-48, 88], [-24, 80.5], [50, 80.5], [50, 98], [46, 103], [-40, 103], [-48, 97]], 21.5); // caja sobre la bandeja
+  P([[-42, 88], [-22, 82], [47, 82], [47, 95.5], [44, 99], [-38, 99], [-42, 95]], 24);
+  for (let k = 0; k < 4; k++) dos([[-182 + k * 34, 92.5], [-156 + k * 34, 92.5], [-153 + k * 34, 95], [-156 + k * 34, 97.5], [-182 + k * 34, 97.5], [-185 + k * 34, 95]], 19.2, 20.6); // nervios estampados
+  for (const x of [-30, -4, 22]) dos([[x, 86.5], [x + 16, 86.5], [x + 18, 88.5], [x + 18, 93], [x + 16, 95], [x, 95], [x - 2, 93], [x - 2, 88.5]], 23.4, 24.9, o);
+  dos([[-201, 91], [-189, 91], [-187.5, 94], [-189, 99.5], [-198, 99.5], [-201, 97]], 18.6, 22.2, o); // pestillos traseros
+  for (let k = 0; k < 3; k++) dos([[-199.5 + k * 3.6, 92.5], [-198 + k * 3.6, 92.5], [-198 + k * 3.6, 98], [-199.5 + k * 3.6, 98]], 21.8, 23.1, o);
+  P(Array.from({ length: 12 }, (_, i) => [47 + 4.4 * Math.cos((i / 12) * Math.PI * 2), 83.5 + 4.4 * Math.sin((i / 12) * Math.PI * 2)]), 25.6, o); // eje de la bisagra
+});
+anade("x-k-bastion-l", "receiver", "patillaGuarda", (g, c) => prisma(g, [[-0.1016, -0.0145], [-0.0998, -0.0145], [-0.0998, 0.004], [-0.1016, 0.004]], -0.0082, 0.0074, c)); // (el arco moría 1 cm por debajo del cajón)
+// Carrillera volada de x-lib-cu-polimero-carrillera: solo apoyaba por detrás. Cuña y dos pilares hasta el lomo.
+anade("x-lib-cu-polimero-carrillera", "stock", "apoyoCarrillera", (g, c) => { prisma(g, [[-0.178, 0.033], [-0.153, 0.0215], [-0.1275, 0.0215], [-0.1365, 0.0355], [-0.178, 0.0355]], -0.0078, 0.0078, c.map((q) => q * 0.85)); prisma(g, [[-0.1245, 0.0205], [-0.1165, 0.0205], [-0.1175, 0.0355], [-0.1255, 0.0355]], -0.0062, 0.0062, c.map((q) => q * 0.7)); });
+// x-ar70: medio guardamonte y la palanca del retén iban en el cargador (al prestarlo, encogía a la mitad) y el otro medio, en el mango. Al cajón.
+pasa("x-ar70", "magazine", "receiver", "retenEnCajon", (b) => b[1] < -0.078, (e) => { const b = e.partBounds.magazine, z = e.sockets.magazine; z.pos[0] = r4((b.min[0] + b.max[0]) / 2); z.size[0] = r4(b.max[0] - b.min[0]); });
+pasa("x-ar70", "grip", "receiver", "guardaEnCajon", (b) => b[0] > -0.1435 && b[2] > -0.0165 && b[3] < 0);
+// x-p4-mosin: su «cargador» era el gatillo y un tornillo (al recargar se quitaba el gatillo, y a otras armas se lo prestaba). Todo al cajón, y sin cargador suelto, como los demás de cerrojo.
+pasa("x-p4-mosin", "magazine", "receiver", "gatilloEnCajon", () => true, (e) => { for (const o of [e.partBounds, e.profiles, e.sockets]) if (o) delete o.magazine; e.parts = e.parts.filter((p) => p.role !== "magazine"); e.approved = e.approved.filter((r) => r !== "magazine"); });
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

@@ -789,7 +789,7 @@ export class WeaponAssembler {
         drum.position.set(d.x, d.y, 0);
         add(drum, "magazine", { id: "drum", label: "Drum", pack: "proc" } as AssetEntry, [0, -1.2, 0]);
       } else if (magPick && bodyE.sockets.magazine) {
-        const magE = get(magPick.from);
+        const magS = get(magPick.from), magE = magS.sockets.magazine ? magS : bodyE; // (partidas guardadas con un cargador que ya no existe: el suyo)
         const mag = await this.nodes(magE, "magazine");
         const want = bodyE.sockets.magazine, have = magE.sockets.magazine!;
         const k = THREE.MathUtils.clamp((want.size?.[0] ?? 1) / (have.size?.[0] ?? 1), 0.6, 1.6);
