@@ -319,6 +319,14 @@ saca("x-p6-gseries", "receiver", "sinTripas", [[32, 134, 64.6, 85.2], [-28.7, 13
 saca("x-p6-gseries", "magazine", "sinTripas2", [[80.7, 105.9, -18.8, -12.1]]);
 { const e = MAN.weapons.find((w) => w.id === "x-p6-gseries"), ps = parse(readFileSync(DIR + e.file)); e.sinTripas = e.sinTripas2 = true;
   for (const rol of ["receiver", "magazine"]) { const p = ps.find((q) => q.role === rol), B = boxOf([{ ...p, P: [...p.idx].flatMap((v) => [p.P[v * 3], p.P[v * 3 + 1], p.P[v * 3 + 2]]), idx: p.idx.map((_, i) => i) }]); e.partBounds[rol] = { min: B.lo.map(r4), max: B.hi.map(r4) }; } }
+// tundra-7: varilla suelta bajo la culata y 2 mm de aire entre su tubo y la bisagra del cajón: fuera la varilla, y un casquillo que los une.
+saca("x-k-tundra-7", "stock", "casquillo", [[-392.6, -278.4, -97.6, -68.5]]);
+anade("x-k-tundra-7", "stock", "casquillo", (g, c) => bisel(g, mm([[-306, 1.2], [-303, -0.8], [-281, -0.8], [-279.5, 1.2], [-279.5, 18.4], [-281, 20.4], [-303, 20.4], [-306, 18.4]]), -0.0135, 0.0078, 0.0022, c));
+// skarn-61: la culata de alambre no tenía dónde apoyar el hombro (de lado, un gancho): cantonera nervada entre las dos varillas.
+anade("x-k-skarn-61", "stock", "cantonera", (g, c) => {
+  tira(g, curva(mm([[-218, -39], [-223.5, -26], [-228.5, -10], [-231.5, 4], [-229, 15]])), 0.0036, 0.0135, oscuro(c));
+  for (const [x, y] of [[-221.4, -34], [-224.6, -25], [-227.6, -15.5], [-230.3, -6], [-232.4, 3.5]]) tira(g, mm([[x - 1.6, y - 1.8], [x - 2.6, y + 1.8]]), 0.0024, 0.0115, oscuro(c));
+});
 // Recuento de triángulos al día en todos los modelos (los cortes y traspasos lo cambian).
 for (const e of MAN.weapons) if (e.file && e.triangles !== undefined) {
   const b = readFileSync(DIR + e.file), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), t = Math.round(j.meshes.flatMap((m) => m.primitives).reduce((q, p) => q + j.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0));
