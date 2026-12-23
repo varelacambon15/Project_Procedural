@@ -78,6 +78,8 @@ export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = 
 };
 /** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
 export const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
+/** Corte por el que el mango entra en el armazón del revólver: lomo plano, diagonal o bloque recto (el del mp412rex, con aletas, solo vale para el suyo). */
+const CORTE_REV: Record<string, "plano" | "diagonal" | "bloque"> = { "x-p4-nagant": "plano", "x-p5-magnum": "plano", "x-k-orsini-6": "plano", "x-p3-rev-45lc": "plano", "x-k-desperado": "diagonal", "x-k-judge-44": "diagonal", "x-rev-h": "bloque", "x-p2-rb-454": "bloque" };
 export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "front" | "grip"): boolean {
   const [lo, hi] = JOINT_RANGE[joint];
   // Armas cortas: cañón/corredera y empuñadura solo entre armas del mismo tipo
@@ -88,6 +90,8 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   // (17-12: las 3 combinaciones de una base cambian ≥2 piezas; el revólver solo prestaba el frente, así que su
   // empuñadura se presta ahora entre revólveres con las mismas puertas de sección y silueta; la pistola sigue sin prestarla)
   if (hg(recv) && joint === "grip" && recv.type !== "revolver") return recv.id === donor.id;
+  // (23/12) La cabeza del mango de revólver está hecha para la forma del armazón: solo se presta entre los del mismo corte
+  if (hg(recv) && joint === "grip" && recv.id !== donor.id && (!CORTE_REV[recv.id] || recv.id === "x-p6-mp412rex" ? CORTE_REV[donor.id] !== "plano" : CORTE_REV[recv.id] !== CORTE_REV[donor.id])) return false;
   if (joint === "rear" && (recv.noStock || donor.noStock)) return recv.id === donor.id;
   // Culata con empuñadura incorporada solo en cajones sin empuñadura propia, y al revés; la de bullpup (con el cargador
   // dentro) solo entre bullpups
@@ -1762,7 +1766,7 @@ function shapeOk(recv: AssetEntry, donor: AssetEntry, role: "stock" | "front" | 
   if (role === "grip") {
     // Empuñadura: largo y ancho parecidos a la original
     const len = (db.max[1] - db.min[1]) * sy, wid = (db.max[0] - db.min[0]) * sx;
-    return len < H * 1.25 && len > H * 0.7 && wid < (own.max[0] - own.min[0]) * 1.35;
+    return len < H * (recv.type === "revolver" ? 1.4 : 1.25) && len > H * 0.7 && wid < (own.max[0] - own.min[0]) * (recv.type === "revolver" ? 1.45 : 1.35);
   }
   // Culata y guardamanos: ni por encima ni por debajo de la original más de un 25-35% de su alto
   return top <= own.max[1] + H * 0.25 && bottom >= own.min[1] - H * (role === "stock" ? 0.35 : 0.3);

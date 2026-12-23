@@ -12,9 +12,10 @@ function cortes(G, y, aire = 0.003) {
   const L = []; for (let i = 0; i < G.idx.length; i += 3) { const x = []; for (let k = 0; k < 3; k++) { const a = G.idx[i + k] * 3, c = G.idx[i + ((k + 1) % 3)] * 3, d0 = G.P[a + 1] - y, d1 = G.P[c + 1] - y; if (d0 * d1 < 0) x.push(G.P[a] + ((G.P[c] - G.P[a]) * d0) / (d0 - d1)); } if (x.length === 2) L.push([Math.min(...x), Math.max(...x)]); }
   L.sort((a, b) => a[0] - b[0]); const R = []; for (const s of L) { const u = R[R.length - 1]; if (u && s[0] <= u[1] + aire) u[1] = Math.max(u[1], s[1]); else R.push([...s]); } return R.sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0] ?? null;
 }
+const REV_IDS = new Set(["x-p4-nagant", "x-p3-rev-45lc", "x-p5-magnum", "x-p6-mp412rex", "x-k-orsini-6", "x-k-judge-44", "x-k-desperado"]);
 let n = 0;
 for (const e of MAN.weapons) {
-  if (!e.id.startsWith("x-") || !e.file || e.noGrip || !e.joints?.gripFace || !e.partBounds?.grip || A_MANO[e.id] === null) continue;
+  if (!e.id.startsWith("x-") || !e.file || e.noGrip || !e.joints?.gripFace || !e.partBounds?.grip || A_MANO[e.id] === null || REV_IDS.has(e.id)) continue;
   const G = parse(readFileSync(DIR + e.file)).find((p) => p.role === "grip"); if (!G) continue; const top = boxOf([G]).hi[1], C = [];
   for (let d = 0.004; d < 0.03; d += 0.003) { let c = cortes(G, top - d); if (c && c[1] - c[0] < 0.03) c = cortes(G, top - d, 0.014); if (c) C.push([d, ...c]); } if (C.length < 4) continue;
   const w = (c) => c[2] - c[1], hondo = C.filter((c) => c[0] > 0.012).map(w).sort((a, b) => a - b), med = hondo[Math.floor(hondo.length / 2)], c = C.find((q) => w(q) >= med * 0.92 && w(q) <= med * 1.12) ?? C[Math.floor(C.length / 2)];
@@ -22,4 +23,8 @@ for (const e of MAN.weapons) {
   console.log(e.id.padEnd(18), "x", J.pos[0], "->", r4(x), "· ancho", J.size[0], "->", r4(s)); n++;
   for (const j of [J, F]) { j.pos = [r4(x), j.pos[1], 0]; j.size = [r4(s), 0]; }
 }
-console.log(n, "juntas de mango"); if (!VER) writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
+// Revólveres: la cabeza del mango encaja en una esquina (lomo plano + pared del guardamonte) o en un corte en diagonal. La junta es ese
+// punto, en el armazón y en el mango, y el ancho el mismo en todos: son mangos a tamaño real y se prestan sin escalar. [armazón x, y, mango x, y] (mm)
+const REV = { "x-p4-nagant": [-46, 14.4, -46, 14.4], "x-p3-rev-45lc": [-57, 14, -57, 13], "x-p5-magnum": [-65, 2, -65, 2], "x-p6-mp412rex": [-54, -2, -55, -3], "x-k-orsini-6": [-50, 14, -50, 14], "x-k-judge-44": [-72.5, 7.5, -76, 5], "x-k-desperado": [-97, 5, -97, 5] };
+for (const [id, [x, y, u, v]] of Object.entries(REV)) { const e = MAN.weapons.find((w) => w.id === id), J = e.joints.grip, F = e.joints.gripFace; J.pos = [r4(x / 1e3), r4(y / 1e3), 0]; F.pos = [r4(u / 1e3), r4(v / 1e3), 0]; J.size = [0.042, 0]; F.size = [0.042, 0]; }
+console.log(n, "juntas de mango y", Object.keys(REV).length, "de revólver"); if (!VER) writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
