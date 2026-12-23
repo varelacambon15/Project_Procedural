@@ -7,7 +7,7 @@ import { ALBEDO_CAP, dressPainted, metricUV, paintedTex } from "./paintedtex";
 import { dataPanel as holoData, hexFloor, richFloor } from "./simtex";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { t, getLang } from "../i18n";
+import { t, getLang, onLang } from "../i18n";
 import { buildNightCity } from "./nightcity";
 import { mergeList, mergeStatic } from "./merge";
 import { roughnessTexture } from "../weapons/textures";
@@ -424,8 +424,9 @@ export function buildRange(scene: THREE.Scene): World {
   const chest = new THREE.Group(); // (colocado con `station` al final de su montaje)
   const term = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.8), wall); term.position.y = 0.8; term.castShadow = true; chest.add(term);
   const screenCanvas = document.createElement("canvas"); screenCanvas.width = 64; screenCanvas.height = 40;
-  { const g = screenCanvas.getContext("2d")!; g.fillStyle = "#081013"; g.fillRect(0, 0, 64, 40); g.fillStyle = "#3fd0d8"; g.font = "bold 9px monospace"; g.fillText("ARMORY", 6, 14); g.fillText("MODULE", 6, 26); g.fillRect(6, 31, 52, 2); }
+  const paintScreen = () => { const g = screenCanvas.getContext("2d")!; g.fillStyle = "#081013"; g.fillRect(0, 0, 64, 40); g.fillStyle = "#3fd0d8"; g.font = "bold 9px monospace"; g.fillText(t("zone.armory"), 6, 14, 52); g.fillText(t("sign.shop"), 6, 26, 52); g.fillRect(6, 31, 52, 2); }; paintScreen();
   const screenTex = new THREE.CanvasTexture(screenCanvas); screenTex.magFilter = THREE.NearestFilter; screenTex.colorSpace = THREE.SRGBColorSpace;
+  onLang(() => { paintScreen(); screenTex.needsUpdate = true; });
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.62), new THREE.MeshBasicMaterial({ map: screenTex })); screen.position.set(0, 1.25, 0.41); chest.add(screen);
   // "Tapa": la bandeja de salida, que se abre al compilar un arma
   const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.62, 0.4); chest.add(lidPivot);
