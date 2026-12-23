@@ -149,4 +149,15 @@ anade("x-p4-lvoa-c", "receiver", "gatilloNuevo", (g, c) => tira(g, curva([[-0.10
 anade("x-fusil-3", "receiver", "rendija", (g, c) => prisma(g, [[-0.0775, 0.009], [-0.053, 0.009], [-0.053, 0.0125], [-0.0775, 0.0125]], -0.017, 0.017, c)); // (medio milímetro de aire entre el cajón y la guarda, de lado a lado)
 // Colas de guardamonte que mueren justo en su empuñadura: 1,5 cm más hacia dentro, para que con otra más estrecha no queden al aire
 anade("x-p4-m82", "receiver", "colaGuarda", (g, c) => prisma(g, [[-0.359, -0.0375], [-0.335, -0.0375], [-0.335, -0.0285], [-0.356, -0.0285]], -0.0052, 0.0102, c));
+{ // --- x-k-cobb-500: lo que traía como culata es un pistolete. Como culata se estiraba y llevaba forro y carrillera; ahora es su empuñadura ---
+  const e = MAN.weapons.find((w) => w.id === "x-k-cobb-500"); if (!e.noStock) {
+    const ps = parse(readFileSync(DIR + e.file)), a = (o, x = "stock", y = "grip") => { if (o?.[x]) { o[y] = o[x]; delete o[x]; } }, J = e.joints;
+    for (const p of ps) if (p.role === "stock") p.role = "grip"; for (const p of e.parts) if (p.role === "stock") p.role = p.node = "grip";
+    a(e.partBounds); a(e.profiles); e.approved = e.approved.map((r) => (r === "stock" ? "grip" : r)); delete e.noGrip; e.noStock = true;
+    J.grip = { pos: [-0.33, 0.0035, 0], size: [0.0394, 0], type: "grip_mount" }; J.gripFace = { ...J.grip, pos: [...J.grip.pos] };
+    J.rear = { pos: [-0.3909, 0.035, 0], size: [0, 0], type: "stock_mount" }; J.stockFace = { ...J.rear, pos: [...J.rear.pos] };
+    writeFileSync(DIR + e.file, build(ps)); console.log("x-k-cobb-500: pistolete como empuñadura");
+  }
+}
+anade("x-k-cobb-500", "receiver", "asientoPistolete", (g, c) => prisma(g, [[-0.379, 0.0095], [-0.334, 0.0035], [-0.334, 0.0105], [-0.377, 0.0148]], -0.0125, 0.0125, c)); // (cuña de aire entre el lomo del pistolete y el cajón)
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

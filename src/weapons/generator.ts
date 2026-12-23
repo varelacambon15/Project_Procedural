@@ -65,7 +65,7 @@ export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${
 export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
 const ARO_MAX = 0.975;
 /** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el aro del Mauler, del talón al cajón): solo les vale el suyo, y a otro cajón no se presta. */
-const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b"]);
+const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -98,7 +98,7 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   if (joint === "rear" && (sinCambioEmpunadura(recv) !== sinCambioEmpunadura(donor) || (recv.type === "bullpup") !== (donor.type === "bullpup"))) return false;
   if (joint === "grip" && (sinCambioEmpunadura(recv) || sinCambioEmpunadura(donor))) return recv.id === donor.id;
   // Subfusil con el cargador por dentro del mango (tipo Uzi o MP7): uno ajeno no tiene el hueco en su sitio y el cargador lo atravesaba
-  if (joint === "grip" && ((recv.type === "smg" && magInGrip(recv)) || MANGO_PROPIO.has(recv.id))) return recv.id === donor.id;
+  if (joint === "grip" && ((recv.type === "smg" && magInGrip(recv)) || MANGO_PROPIO.has(recv.id) || donor.id === "x-k-cobb-500")) return recv.id === donor.id;
   // (corredera sobre armazón: la sección se adapta a la junta y admite más diferencia que un guardamanos)
   if (hg(recv) && joint === "front") return within(jointScale(recv, donor, joint), 0.7, recv.type === "revolver" ? 1.25 : 1.42);
   return within(jointScale(recv, donor, joint), lo, hi);

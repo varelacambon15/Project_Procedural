@@ -1596,12 +1596,13 @@ export class WeaponAssembler {
     let grip = new THREE.Vector3(box.min.x + L * (handgun ? 0.35 : 0.38), box.min.y + H * 0.3, 0);
     const gp = part("grip") ?? part("frame");
     const gpart = part("grip");
+    const pistolete = !handgun && !!gpart && !part("stock") && !spec.tweaks?.pstock; // (arma larga con empuñadura y sin culata: cobb-500, qb327)
     const whole = gp ?? part("body");
     if (!gpart && spec.type === "revolver" && whole) {
       // Revólver: el armazón (o el modelo entero) es todo el arma (cañón, tambor y culata); la empuñadura es su parte baja trasera
       const b = boxOf(whole.object);
       if (b) { const w = b.max.x - b.min.x, hh = b.max.y - b.min.y; grip = new THREE.Vector3(b.min.x + w * 0.13, b.min.y + hh * 0.3, 0); }
-    } else if (gp) { const b = boxOf(gp.object); if (b) grip = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * 0.35, 0); }
+    } else if (gp) { const b = boxOf(gp.object); if (b) grip = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * (pistolete ? 0.27 : 0.35), 0); }
     else if (spec.type === "pistol" && spec.layout === "body" && part("body") && boxOf(part("body")!.object)) {
       // (91d) Pistola de una pieza: la empuñadura se mide en su propio cuerpo (con culata, la caja entera la bajaba y la echaba atrás)
       const b = boxOf(part("body")!.object)!;
@@ -1614,7 +1615,8 @@ export class WeaponAssembler {
     else if (spec.type === "smg") grip = gripFromShape(parts, box) ?? grip;
     // Largo de tiro: en un arma de hombro la mano de disparo está a ≥ 30 cm del talón de la culata (si sale menos, el
     // punto estaba en la culata: «disparar con la culata»)
-    if (!handgun && spec.type !== "bullpup" && spec.type !== "smg" && grip.x < box.min.x + 0.3 && L > 0.8) grip.x = box.min.x + Math.min(0.36, L * 0.3);
+    // (23/12: con pistolete y sin culata no hay talón: la mano salía por delante del mango)
+    if (!handgun && spec.type !== "bullpup" && spec.type !== "smg" && grip.x < box.min.x + 0.3 && L > 0.8 && !pistolete) grip.x = box.min.x + Math.min(0.36, L * 0.3);
     // Ninguna coordenada puede salir NaN/Infinity (una pieza sin malla daba cajas vacías y la empuñadura se perdía)
     if (![grip.x, grip.y, grip.z].every(Number.isFinite)) grip = new THREE.Vector3(box.min.x + L * (handgun ? 0.35 : 0.38), box.min.y + H * 0.3, 0);
     const fp = part("pump") ?? part("front");
