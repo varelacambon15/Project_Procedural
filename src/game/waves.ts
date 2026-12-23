@@ -162,7 +162,7 @@ export class Waves {
   stop() {
     this.active = false; this.queue = [];
     for (const d of this.alive) this.remove(d);
-    this.alive = [];
+    this.alive = []; this.unpainted.clear(); this.lastDead = null;
     for (const o of this.orbs) disposeLoose(o.mesh, SHARED_GEO);
     this.orbs = [];
     this.volleys = []; // (si no, el jefe ya retirado seguía lanzando ráfagas)

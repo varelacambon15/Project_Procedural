@@ -62,7 +62,7 @@
     return { geoGPU: i.memory.geometries, texGPU: i.memory.textures, matGPU: debe.m, programas: i.programs.length, bufGL: gl.Buffer, vaoGL: gl.VertexArray, texGL: gl.Texture, fboGL: gl.Framebuffer,
       geoVivas: viv.g, matVivos: viv.m, texVivas: viv.t, dianasVivas: viv.r, objEscena: obj, hijosEscena: g.scene.children.length, luces, sombras,
       colisionadores: g.world.colliders.length, disparables: g.world.shootables.length, enemigos: g.dummies.length, enSuelo: g.pickups.list.length, cuerpos: ph ? ph.bodies.len() : 0, cajasFis: ph ? ph.colliders.len() : 0,
-      domVivo: document.getElementsByTagName("*").length, oyentes, espera: vivos.size + (V?.q.size ?? 0), cadaTanto: cada.size, resubidas: T.resubidas };
+      domVivo: document.getElementsByTagName("*").length, oyentes, espera: vivos.size + (V?.q.size ?? 0), cadaTanto: cada.size, resubidas: T.resubidas, armas: g.inv.all.length, modelosArma: g.gun.cache.size };
   };
   /** Sombreadores nuevos desde la partida `desde`, con lo que cambia respecto al más parecido de los de antes. */
   const nacido = new Map();

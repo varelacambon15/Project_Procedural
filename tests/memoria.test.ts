@@ -1,6 +1,7 @@
 // Que la memoria no crezca de una partida a otra: lo que se retira del juego se libera, lo compartido no se toca y las
 // colisiones del nivel anterior no se quedan. La medida con el juego de verdad (20 partidas) es tools/memoria/medir.mjs.
 import "./cortesdom";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { WaveArena } from "../src/game/arena";
@@ -91,6 +92,17 @@ describe("memoria: enemigos", () => {
     gpu.draw(scene); expect(gpu.n[0]).toBeGreaterThan(base[0]);
     for (let i = 0; i < 60 * 30; i++) g.update(1 / 60);
     expect(g.counts.chunks).toBe(0); expect(gpu.n).toEqual(base);
+  });
+});
+
+describe("memoria: nadie guarda enemigos retirados", () => {
+  it("parar las oleadas olvida también a los que estaban sin teñir y al último muerto", () => {
+    const list: Dummy[] = [], w = new Waves(new THREE.Scene(), list, overlay(), () => new THREE.Vector3(), () => {}, {} as ConstructorParameters<typeof Waves>[5]);
+    for (let i = 0; i < 4; i++) w.spawnAt("basic", new THREE.Vector3(i, 0, 0)); w["lastDead"] = list[0]; w.stop();
+    expect([w["alive"].length, w["unpainted"].size, w["lastDead"]]).toEqual([0, 0, null]);
+  });
+  it("el cronómetro de bajas no retiene a los heridos que quedaron vivos", () => {
+    expect(readFileSync("src/game/main.ts", "utf8")).toMatch(/firstHit: new WeakMap</);
   });
 });
 

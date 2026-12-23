@@ -472,7 +472,7 @@ async function boot() {
     if (e.code === "KeyP") { const i = PIXEL_LEVELS.indexOf(pixelLevel()); setPixelLevel(PIXEL_LEVELS[(i + 1) % PIXEL_LEVELS.length]); toast(t("ui.pixelLevel", { n: pixelLevel() })); }
   });
   // Estadísticas de la sala (cuadro de datos de la pared)
-  const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new Map<Dummy, number>(), lastShot: -100 };
+  const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new WeakMap<Dummy, number>(), lastShot: -100 };
   let shake = 0;
   // 4d (04/12): golpe de cámara al aterrizar (baja y cabecea un poco, en 0,28 s; mayor cuanto más alta la caída) y
   // vibración del mando, que sigue al temblor de pantalla (impactos, explosiones, jefes) y a cada disparo.
@@ -1996,6 +1996,7 @@ async function boot() {
     if (gun.item) mine.add(gun.item.uid);
     for (const uid of [...gun["cache"].keys()]) if (!mine.has(uid)) gun.forget(uid);
     thumbs.keepOnly(mine);
+    gun["unstable"].clear(); // (enemigos marcados que ya no existen: si no, se quedan enteros en memoria)
     sweepGpu(scene);
   }
   /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
