@@ -146,4 +146,7 @@ anade("x-p4-welrod", "receiver", "cuello", (g, c) => prisma(g, [[-0.0865, 0.0041
 anade("x-subfusil-4", "receiver", "guardaCerrada", (g, c) => prisma(g, [[-0.1035, -0.0355], [-0.0745, -0.0355], [-0.0745, -0.0285], [-0.1015, -0.0285]], -0.008, 0.008, c)); // (la guarda era un muñón de 1 cm delante del gatillo)
 anade("x-subfusil-5", "receiver", "guardaCerrada", (g, c) => tira(g, curva([[-0.108, -0.0125], [-0.095, -0.0137], [-0.076, -0.0135], [-0.056, -0.0118]]), 0.0042, 0.011, c)); // (gatillo sin guardamonte)
 anade("x-p4-lvoa-c", "receiver", "gatilloNuevo", (g, c) => tira(g, curva([[-0.1035, 0.031], [-0.104, 0.018], [-0.1012, 0.0075], [-0.096, 0.0005]]), 0.0045, 0.0065, c.map((q) => q * 0.8))); // (eran dos alambres)
+anade("x-fusil-3", "receiver", "rendija", (g, c) => prisma(g, [[-0.0775, 0.009], [-0.053, 0.009], [-0.053, 0.0125], [-0.0775, 0.0125]], -0.017, 0.017, c)); // (medio milímetro de aire entre el cajón y la guarda, de lado a lado)
+// Colas de guardamonte que mueren justo en su empuñadura: 1,5 cm más hacia dentro, para que con otra más estrecha no queden al aire
+anade("x-p4-m82", "receiver", "colaGuarda", (g, c) => prisma(g, [[-0.359, -0.0375], [-0.335, -0.0375], [-0.335, -0.0285], [-0.356, -0.0285]], -0.0052, 0.0102, c));
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

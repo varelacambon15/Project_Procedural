@@ -1178,7 +1178,7 @@ export class WeaponAssembler {
     // Gatillo y guardamonte cuando la empuñadura prestada venía sin ellos (con el cargador ya en su sitio: marca el tope)
     {
       const rc = parts.find((p) => p.role === "receiver"), gp = parts.find((p) => p.role === "grip"), mg = parts.find((p) => p.role === "magazine");
-      if (rc && gp && gp.from !== rc.from && rc.from.pack !== "proc" && !/^(k-platform|x-p4-sr25$)/.test(rc.from.id) && spec.type !== "pistol" && spec.type !== "revolver" && (spec.type !== "bullpup" || rc.from.id === "x-tar-21" /* (lo lleva en la empuñadura) */)) {
+      if (rc && gp && gp.from !== rc.from && rc.from.pack !== "proc" && rc.from.id === "x-tar-21" /* (los demás cajones ya traen los suyos: tools/cortar-mangos.mjs) */) {
         group.updateMatrixWorld(true); const mb = mg ? new THREE.Box3().setFromObject(mg.object) : null, gb = new THREE.Box3().setFromObject(gp.object);
         const g = gatillo(rc.object, gp.object, mb && mb.max.x > gb.max.x ? mb.min.x : Infinity); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
       }

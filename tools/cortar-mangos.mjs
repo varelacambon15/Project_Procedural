@@ -5,7 +5,7 @@
 // llevarse el guardamonte ni el gatillo) y se recalculan cajas, perfiles y junta.
 import { readFileSync, writeFileSync } from "node:fs";
 import { nuevo } from "./lib/torno.mjs";
-import { curva, tira } from "./lib/empunadura.mjs";
+import { curva, empunadura, tira } from "./lib/empunadura.mjs";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
 const DIR = "assets/weapons/", MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8")), LEJOS = 900;
 /** Tramos convexos (mm) a la izquierda de la frontera delantera `F` ([x, y] de arriba abajo); el primer punto da la altura de la tapa. */
@@ -41,6 +41,7 @@ const AL_CAJON = {
   "x-p5-lpm1": [caja(-75.5, -25, -55, 8)], "x-p4-m24": [caja(-206.5, -30, -180, 40)], "x-arx-160": [[[-30, 12], [10, 12], [10, -16], [-42.3, -16]], [[-42.3, -16], [10, -16], [10, -31.5], [-60.5, -31.5]], [[-60.5, -31.5], [10, -31.5], [10, -90], [-71, -90], [-71, -40.5]]],
   "x-sniper-0": [[[-256.2, -46.5], [-190, -46.5], [-190, -95], [-257.2, -95]]], "x-sniper-2": [caja(-239, -30, -190, -1), [[-239, -30], [-190, -30], [-190, -80], [-247, -80], [-245, -48]]],
   "x-ak12": [caja(-214, -20, -140, 40)], "x-k-mauler-b": [caja(-105, -100, -40, 0), [[-107.8, -3], [-105, -3], [-105, -17.5], [-110, -17.5]], caja(-117.5, -100, -105, -84)], "x-k-falke-36": [caja(-169, -40, -140, -20)], "x-k-tundra-7": [caja(-218.5, -60, -195, -33.5)],
+  "x-fusil-5": [caja(-330, 15.2, -120, 26), caja(-181, -65, -120, -42)], "x-pistol-6": [caja(29, -32, 80, 1)], "x-k-volkov-30": [caja(-119.9, 25, -90, 41)], "x-k-drava-76": [[[-198.6, -14], [-180, -14], [-180, -30], [-196, -30]]],
   "x-p4-m82": [caja(-341, -45, -325, -27.5), caja(-337, -5, -325, 3)], "x-p4-g36c": [[[-49.5, 1.5], [20, 3.5], [20, -60], [-49.5, -60]], caja(-61.2, -45, -49.5, -18)], "x-p5-esc1": [[[-221, 12.5], [-120, 12.5], [-120, -18], [-209.5, -18]], caja(-209.5, -25, -120, -18)],
   "x-pistol-2": [[[-25, 11], [20, 11], [20, -15], [-29.7, -15], [-29.7, -3.5]]], "x-p4-lvoa-c": [caja(-123.5, -10, -100, 28)], "x-zc57": [[[-24, 8], [-15, 8], [-15, -4], [-30.5, -4]]],
 };
@@ -89,4 +90,34 @@ for (const [id, R] of Object.entries(CORTES)) {
     if (p.role === "stock") { if (!(x > -0.141 && y < -0.0215 + (x + 0.12) * 0.44) && !t.every((v) => Math.abs(v[2]) < 0.0181 && v[0] > -0.1415 && v[1] < 0.03)) K.push(t); } else if (!t.every((v) => Math.abs(v[2]) < 0.0181 && v[0] < -0.0185 && v[1] < 0.0341)) L.push(t); } } // (el arco venía partido entre el cajón y la culata, y sin gatillo: fuera, y uno entero nuevo)
   const st = ps.find((p) => p.role === "stock"), g = nuevo(), col = [0, 1, 2].map((c) => re.C.d[c] * 0.8); tira(g, curva([[-0.012, 0.004], [-0.015, -0.012], [-0.021, -0.028], [-0.033, -0.0385], [-0.05, -0.0415], [-0.067, -0.0395], [-0.077, -0.031], [-0.0795, -0.018], [-0.079, 0.002]]), 0.0042, 0.013, col); tira(g, curva([[-0.052, 0.006], [-0.0525, -0.006], [-0.0505, -0.016], [-0.0455, -0.0255], [-0.0425, -0.0285]]), 0.0055, 0.0075, col.map((q) => q * 0.75)); const T = ref(g); for (let i = 0; i < g.idx.length; i += 3) L.push([0, 1, 2].map((c) => [...T(g.idx[i + c]), ...(re.C.k === 4 ? [1] : [])]));
   const C = arma(re, L), Q = arma(st, K), sal = ps.filter((p) => p.role !== "grip").map((p) => (p === re ? C : p === st ? Q : p)), b = boxOf([C]); writeFileSync(DIR + e.file, build(sal)); e.partBounds.receiver = { min: b.lo.map(r4), max: b.hi.map(r4) }; delete e.partBounds.grip; if (e.profiles) { e.profiles.receiver = profile([C]); delete e.profiles.grip; } for (const j of ["grip", "gripFace"]) e.joints[j].size = [0, 0]; { const b = boxOf([Q]), T = boxOf(sal); e.partBounds.stock = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profiles) e.profiles.stock = profile([Q]); e.bounds = { min: T.lo.map(r4), max: T.hi.map(r4) }; } e.approved = e.approved.filter((r) => r !== "grip"); e.triangles = Math.round(sal.reduce((a, p) => a + p.idx.length / 3, 0)); e.parts = e.parts.filter((p) => p.role !== "grip"); e.noGrip = true; console.log("x-shotgun-1: guardamonte al cajón, sin mango suelto"); } }
+// Arreglos sueltos tras el corte. `mango`: empuñadura nueva entera (los «fusiles» grandes del pack traían mangos de 17-25 cm de alto,
+// el doble de uno de verdad, y el de la x-fusil-6 era un marco cerrado de cuatro palos). `fuera`: islas del cajón que sobran. `restos`: triángulos del cajón que caen enteros en la caja. `cajon`: lo que se le añade.
+/** Prisma de perfil `P` (x, y; convexo) entre z0 y z1. */
+function prisma(g, P, z0, z1, c) {
+  const s = giro(P), t = (a, b, d) => { const u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); for (const v of [a, b, d]) g.pon([...v, ...n.map((q) => q / l), ...c]); }, Q = s > 0 ? P : [...P].reverse();
+  for (let i = 1; i + 1 < Q.length; i++) { t([...Q[0], z1], [...Q[i], z1], [...Q[i + 1], z1]); t([...Q[0], z0], [...Q[i + 1], z0], [...Q[i], z0]); } for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; t([...a, z0], [...b, z0], [...b, z1]); t([...a, z0], [...b, z1], [...a, z1]); }
+}
+const T2 = (g, P, gr, w, c, k = 1) => tira(g, curva(P), gr, w, c.map((q) => q * k)), ARREGLOS = {
+  "x-sniper-1": { cajon: (g, c) => T2(g, [[-0.288, -0.0612], [-0.2965, -0.0565], [-0.306, -0.053], [-0.314, -0.052]], 0.0036, 0.0145, c) }, // (la guarda moría justo en su mango: 1,5 cm más hacia dentro, para que con otro más estrecho no quede al aire)
+  "x-fusil-1": { restos: [[-188.5, -59, -164, -10]], mango: (g, c) => empunadura(g, { arriba: { x0: -0.217, x1: -0.163, y: 0.036 }, abajo: { x0: -0.247, x1: -0.189, y0: -0.083, y1: -0.1 }, w: 0.0185, palma: 0.0055, dedos: 0.0022, n: 2.5 }, c) },
+  "x-fusil-5": { techo: 0.0155, cajon: (g, c) => prisma(g, [[-0.137, 0.0265], [0.025, 0.0265], [0.025, 0.0785], [-0.137, 0.0785]], -0.0125, 0.0075, c.map((q) => q * 0.45)) }, // (por las ranuras del costado se veía el cielo: detrás, el cierre)
+  "x-subfusil-1": { cajon: (g, c) => prisma(g, [[-0.112, -0.0275], [-0.0885, -0.0275], [-0.0885, -0.0178], [-0.109, -0.0178]], -0.012, 0.0105, c) },
+  "x-fusil-4": { mango: (g, c) => empunadura(g, { arriba: { x0: -0.195, x1: -0.14, y: -0.011 }, abajo: { x0: -0.236, x1: -0.178, y0: -0.118, y1: -0.135 }, w: 0.0185, palma: 0.0055, dedos: 0.0022, n: 2.5 }, c) },
+  "x-fusil-6": { mango: (g, c) => empunadura(g, { arriba: { x0: -0.236, x1: -0.178, y: 0.0015 }, abajo: { x0: -0.275, x1: -0.215, y0: -0.112, y1: -0.129 }, w: 0.0185, palma: 0.0055, dedos: 0.0024, n: 2.6 }, c),
+    cajon: (g, c) => { T2(g, [[-0.094, 0.004], [-0.0955, -0.018], [-0.104, -0.033], [-0.125, -0.0385], [-0.16, -0.0385], [-0.2, -0.0365], [-0.21, -0.036]], 0.0042, 0.014, c); T2(g, [[-0.15, 0.004], [-0.1508, -0.008], [-0.1475, -0.019], [-0.1415, -0.028]], 0.005, 0.0075, c, 0.75); } },
+  "x-shotgun-2": { mango: (g, c) => empunadura(g, { arriba: { x0: -0.47, x1: -0.41, y: 0.031 }, abajo: { x0: -0.496, x1: -0.4355, y0: -0.097, y1: -0.111 }, w: 0.0195, palma: 0.0055, dedos: 0.0024, n: 2.6 }, c), cajon: (g, c) => T2(g, [[-0.396, -0.0245], [-0.41, -0.022], [-0.43, -0.021]], 0.0052, 0.012, c) },
+  "x-k-harrow-60": { fuera: [[-279, -48, -208, -29]], cajon: (g, c) => { T2(g, [[-0.2125, -0.03], [-0.2135, -0.05], [-0.222, -0.0635], [-0.24, -0.068], [-0.272, -0.0665], [-0.302, -0.062]], 0.0036, 0.0125, c); T2(g, [[-0.25, -0.03], [-0.2505, -0.041], [-0.2475, -0.0505], [-0.242, -0.0585]], 0.0045, 0.007, c, 0.8); } }, // (una pletina pegada a los bajos hacía de guardamonte y no había gatillo)
+  "x-arx-160": { cajon: (g, c) => T2(g, [[-0.0165, 0.013], [-0.0178, 0.001], [-0.0158, -0.0095], [-0.0112, -0.0175]], 0.0042, 0.0068, c, 0.8) }, // (el hueco del guardamonte estaba vacío)
+};
+for (const [id, A] of Object.entries(ARREGLOS)) {
+  const e = MAN.weapons.find((w) => w.id === id); if (e.arregloMango) continue; const ps = parse(readFileSync(DIR + e.file)), sin = (p) => { const k = p.C?.k ?? 0; return k ? [0, 1, 2].map((i) => { const v = p.C.d.filter((_, j) => j % k === i).sort((a, b) => a - b); return v[v.length >> 1]; }) : [0.3, 0.3, 0.3]; };
+  const suma = (p, L, g) => { const k = p.C?.k ?? 0, V = ref(g); for (let i = 0; i < g.idx.length; i += 3) L.push([0, 1, 2].map((c) => { const v = V(g.idx[i + c]); return k ? [...v, ...(k === 4 ? [1] : [])] : v.slice(0, 6); })); return arma(p, L); };
+  const sal = ps.map((p) => {
+    if (p.role === "grip" && A.mango) { const g = nuevo(); A.mango(g, sin(p)); return suma(p, [], g); }
+    if (p.role !== "receiver" || !(A.cajon || A.fuera || A.restos)) return p; const c = sin(p); for (const b of A.fuera ?? []) quita(p, b); const V = ref(p), L = [], g = nuevo(); for (let i = 0; i < p.idx.length; i += 3) { const t = [0, 1, 2].map((q) => V(p.idx[i + q])); if (!(A.restos ?? []).some((b) => t.every((v) => v[0] * 1e3 > b[0] && v[0] * 1e3 < b[2] && v[1] * 1e3 > b[1] && v[1] * 1e3 < b[3]))) L.push(t); } A.cajon?.(g, c); return suma(p, L, g);
+  });
+  for (const rol of ["grip", "receiver"]) { const q = sal.find((p) => p.role === rol), b = boxOf([q]); e.partBounds[rol] = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profiles?.[rol]) e.profiles[rol] = profile([q]); }
+  if (A.techo !== undefined) for (const j of ["grip", "gripFace"]) e.joints[j].pos[1] = A.techo; // (altura a la que asoma el mango)
+  const B = boxOf(sal), antes = e.triangles; writeFileSync(DIR + e.file, build(sal)); e.bounds = { min: B.lo.map(r4), max: B.hi.map(r4) }; e.triangles = Math.round(sal.reduce((a, p) => a + p.idx.length / 3, 0)); e.arregloMango = true; console.log(id, "arreglo:", antes, "->", e.triangles, "tri");
+}
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

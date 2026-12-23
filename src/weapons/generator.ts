@@ -46,8 +46,8 @@ const PART_OUT = new Set<string>([
   "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
   "x-p4-mosin:stock", // (E35: culata de fusil clásico, sin empuñadura: en la vorona-d y la rpd, que la llevan en la culata, el arma quedaba sin nada que agarrar detrás del gatillo)
   "x-k-helvet-5:front", // (03/12: su frente incluye la falda inclinada del brocal; en otro cajón colgaba como una cuña bajo el arma)
-  "x-k-tundra-7:grip", "x-p4-m24:grip", "x-sniper-1:grip", "x-subfusil-7:grip", "x-fusil-5:grip", "x-fusil-6:grip", "x-p4-m2:grip", "x-p4-ssg69:grip", "x-p4-vector:grip", "x-p6-gseries:grip", "x-arx-160:grip", "x-lev-12:grip", "x-smg-w:grip",
-  "x-tar-21:grip", "x-p4-vector:grip", "x-p4-m249:grip", "x-p5-mg4hk:grip", "x-p5-esc1:grip", "x-p4-g36c:grip", "w-l115:grip", "x-k-mauler-b:grip", "x-k-drava-76:grip", // (22/12: traen pegado el guardamonte, el brocal o un trozo de caja, o son una garganta de culata: en otro cajón quedaban colgando y con dos gatillos)
+  "x-k-tundra-7:grip", "x-p4-m24:grip", "x-subfusil-7:grip", "x-fusil-5:grip", "x-p4-m2:grip", "x-p4-ssg69:grip", "x-p4-vector:grip", "x-p6-gseries:grip", "x-arx-160:grip", "x-lev-12:grip", "x-smg-w:grip",
+  "x-tar-21:grip", "x-p4-vector:grip", "x-p4-m249:grip", "x-p5-esc1:grip", "x-p4-g36c:grip", "w-l115:grip", "x-k-mauler-b:grip", "x-k-drava-76:grip", // (22/12: traen pegado el guardamonte, el brocal o un trozo de caja, o son una garganta de culata: en otro cajón quedaban colgando y con dos gatillos)
   "x-k-shryke-b:front", // (22/12: lleva el asa del cañón de pie y su puño largo: en un fusil, dos postes sin sentido)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
@@ -60,8 +60,9 @@ export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${
  * «sin cambio de empuñadura» aunque su manifiesto no traiga `noGrip`.
  */
 export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
-/** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el arco del Mauler, del talón del mango al cajón): solo les vale el suyo, y a otro cajón no se presta. */
-const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-k-mauler-b"]);
+const ARO_MAX = 0.975;
+/** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal): solo les vale el suyo, y a otro cajón no se presta. */
+const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5"]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -489,11 +490,13 @@ export class WeaponGenerator {
       const snub = w.type === "revolver" && w.layout === "body" && (w.tweaks.body ?? 1) < 0.8 && sim <= SNUB_MAX_SIMILARITY;
       // Arma corta despiezada: con corredera o cañón ajenos la silueta cambia poco, pero ya es una mezcla de piezas
       const shortMix = (w.type === "pistol" || w.type === "revolver") && w.layout === "modular-long" && sim <= SHORT_MIX_MAX && w.parts.some((p) => p.role === "front" && p.from !== w.parts[0].from);
+      // El aro del Mauler (del talón del mango al brocal) es ya del cajón y pesa casi todo su perfil: con guardamanos ajeno es otra arma
+      const aro = w.parts[0].from === "x-k-mauler-b" && sim <= ARO_MAX && w.parts.some((p) => p.role === "front" && p.from !== w.parts[0].from);
       // No repetir la silueta de la semilla anterior. Se exige misma base: entre bases distintas la repetición es
       // de silueta, no un clon, y recortaría la variedad sin necesidad.
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
-      if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix) && !twin) return k ? { ...w, seed } : w;
+      if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }
     return { ...best!, seed };
