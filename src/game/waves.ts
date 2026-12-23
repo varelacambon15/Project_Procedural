@@ -77,6 +77,7 @@ const beamHaloGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 1, true);
 const beamCoreGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true);
 const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
 /** Chispazo pequeño del proyectil al dar en un obstáculo (sin daño). Geometría propia: se escala y se desvanece. */
+const _mz = new THREE.Vector3(), _md = new THREE.Vector3(), _mf = new THREE.Vector3(0, 0, 1);
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
 const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo]);
@@ -199,7 +200,7 @@ export class Waves {
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
     const d = new Dummy({ ...k, health: hp, level: lv }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
-    const smg = kind === "cyberpistol" && Math.random() < 0.5; // (cibersoldado raso: la mitad sale con subfusil)
+    const smg = kind === "cyberpistol" && Math.random() < 0.5; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: la mitad sale con subfusil, y se le ve)
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
     // (los que disparan a distancia solo lo hacen con línea de visión; médicos y reparadores curan, no disparan, y el
@@ -240,18 +241,22 @@ export class Waves {
   get list() { return this.alive.filter((d) => d.alive); }
   get living() { return this.alive.filter((d) => d.alive).length; }
 
+  /** Boca del arma, si la lleva y no asoma al otro lado de una pared (entonces, como antes: desde el pecho). */
+  private muzzle(d: Dummy, out: THREE.Vector3): boolean { return d.muzzlePos(out) && !segmentBlocked(d.center, out); }
   /** Lanza una esfera desde el pecho del enemigo hacia el jugador (con un poco de dispersión). */
   private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false, gm?: GunmanProfile): THREE.Vector3 | null {
     if (!from.alive) return null;
     const core = (from as unknown as { toCore?: boolean }).toCore && this.core ? this.core.pos : null;
-    const at = from.center.clone(), target = (core ?? this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, core ? 1.2 : 1.4, 0));
-    if (bullet) at.y += 0.05 * (from.kind.scale ?? 1); // (las balas salen del arma, a la altura del pecho)
+    const armed = bullet && this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = (core ?? this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, core ? 1.2 : 1.4, 0));
+    if (bullet && !armed) at.y += 0.05 * (from.kind.scale ?? 1); // (las balas salen del arma, a la altura del pecho)
     const dir = target.sub(at).normalize(); if (spread) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spread).normalize();
     // (sin luz: el número de luces de la escena es fijo; brillo con material básico y un halo aditivo)
     const m = gm ? this.tracerMesh(gm) : new THREE.Mesh(bullet ? bulletGeo : orbGeo, new THREE.MeshBasicMaterial({ color: bullet ? 0xffe2a0 : 0xc8f4ff }));
     if (bullet || gm) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     else m.add(new THREE.Mesh(orbHalo, new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
-    m.position.copy(at).addScaledVector(dir, 0.6 * (from.kind.scale ?? 1));
+    m.position.copy(at).addScaledVector(dir, armed ? 0.04 : 0.6 * (from.kind.scale ?? 1));
+    if (armed && !gm) this.flash(at, 0xffd080, from.kind.gun === "sniper" ? 0.5 : 0.3, dir); // (artillero y francotirador también enseñan el fogonazo)
+    if (armed) from.recoil(gm?.weapon === "shotgun" || from.kind.gun === "sniper" ? 1.2 : 0.55);
     this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 5, dmg, core: !!core });
     return m.position.clone();
   }
@@ -259,11 +264,12 @@ export class Waves {
   /** Cibergranadero: virote explosivo LENTO (se ve venir y se esquiva); estalla al chocar o al agotarse, en un radio `boom`. */
   private bolt(from: Dummy, speed: number, dmg: number, boom: number) {
     if (!from.alive) return;
-    const at = from.center.clone(), target = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.2, 0));
+    const armed = this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.2, 0));
+    if (armed) from.recoil(0.9);
     const dir = target.sub(at).normalize(), m = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: 0xb6ff3a }));
     m.add(new THREE.Mesh(boltHalo, new THREE.MeshBasicMaterial({ color: 0x7aff3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-    m.position.copy(at).addScaledVector(dir, 0.7 * (from.kind.scale ?? 1));
+    m.position.copy(at).addScaledVector(dir, armed ? 0.06 : 0.7 * (from.kind.scale ?? 1));
     this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 7, dmg, boom });
     this.flash(m.position.clone(), 0xb6ff3a, 0.3);
     this.ev.onEnemyShot?.("shotgun", m.position.clone());
@@ -281,7 +287,7 @@ export class Waves {
     let first: THREE.Vector3 | null = null;
     for (const a of pelletAngles(gm)) { const p = this.orb(d, speed, dmg, a + (Math.random() - 0.5) * 2 * gm.jitter, true, gm); first ??= p; }
     if (!first) return;
-    this.flash(first, gm.flash.color, gm.flash.size);
+    this.flash(first, gm.flash.color, gm.flash.size, d.barrelDir(_md) ? _md : undefined);
     this.ev.onEnemyShot?.(gm.weapon, first);
   }
   /** Estallido del virote: bola de fuego verde y daño al jugador si queda dentro del radio (menos cuanto más lejos). */
@@ -290,10 +296,15 @@ export class Waves {
     const d = eye.distanceTo(at); if (d < r) this.ev.onPlayerHit(dmg * (1 - 0.5 * d / r), "explosive", at.clone());
   }
   /** Fogonazo de boca: una esfera aditiva que crece y se apaga en 0,07 s (reutiliza los chispazos). */
-  private flash(at: THREE.Vector3, color: number, size: number) {
+  private flash(at: THREE.Vector3, color: number, size: number, dir?: THREE.Vector3) {
     const g = new THREE.Group(), m = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-    g.add(m); g.position.copy(at); g.scale.setScalar(size);
-    this.scene.add(g); this.puffs.push({ m: g, t: 0.07, max: 0.07, parts: [{ m, base: 0.95 }], s0: size, grow: size * 0.6 });
+    g.add(m); g.position.copy(at); g.scale.setScalar(size); const parts = [{ m, base: 0.95 }];
+    // Con dirección: llamarada alargada que sale de la boca y dos lenguas a los lados, con el centro casi blanco
+    if (dir) {
+      g.quaternion.setFromUnitVectors(_mf, dir); m.scale.set(0.5, 0.5, 1.5); m.position.z = 0.38;
+      for (const [sx, sy, sz, z, c, o] of [[1.25, 0.2, 0.3, 0.12, color, 0.7], [0.2, 0.9, 0.3, 0.12, color, 0.6], [0.28, 0.28, 0.7, 0.18, 0xffffff, 0.95]] as const) { const e = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); e.scale.set(sx, sy, sz); e.position.z = z; g.add(e); parts.push({ m: e, base: o }); }
+    }
+    this.scene.add(g); this.puffs.push({ m: g, t: 0.07, max: 0.07, parts, s0: size, grow: size * 0.6 });
   }
 
   /** Médico: cura al aliado más herido cerca (rayo verde visible). */
@@ -515,7 +526,7 @@ export class Waves {
       b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
     }
     for (const a of [...this.aims]) {
-      a.t -= dt; const from = a.d.center.add(new THREE.Vector3(0, 0.05, 0)), to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
+      a.t -= dt; const from = this.muzzle(a.d, _mz) ? _mz.clone() : a.d.center.add(new THREE.Vector3(0, 0.05, 0)), to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
       const wall = segmentBlocked(from, to), end = wall ?? to, len = from.distanceTo(end); // (el láser se corta en la pared)
       a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(end, 0.5); a.line.lookAt(end);
       (a.line.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * (1 - a.t / 1.2) * (Math.sin(a.t * 40) > -0.3 ? 1 : 0.4);

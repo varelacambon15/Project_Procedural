@@ -8,6 +8,7 @@ import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
 import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
 import { guardShield, spiderShell } from "./enemyparts";
@@ -202,6 +203,7 @@ const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: tr
  *  cacheados por color. `gore.dropChunk` no libera nada, así que crearlos por pieza fugaba GPU en cada muerte. */
 const FRAG_GEO = new THREE.BoxGeometry(1, 1, 1);
 const fragMats = new Map<number, THREE.MeshBasicMaterial>();
+const _gm = new THREE.Matrix4(), _gv = new THREE.Vector3(), _gt = new THREE.Vector3();
 const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMats.set(color, m = new THREE.MeshBasicMaterial({ color })); return m; };
 
 /** Rareza con la que se arma a los enemigos (16/12, PASO 3): común, sin accesorios → sin linternas ni focos nuevos. */
@@ -1013,7 +1015,23 @@ export class Dummy {
   }
 
   /** Fábrica que conecta `main.ts` (armas generadas): da grupo + punto de agarre por tipo de enemigo. */
-  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3 } | null>) | null = null;
+  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; short?: boolean } | null>) | null = null;
+  /** Arma empuñada a dos manos (gunpose.ts): medidas, su nodo, peso de la postura, retroceso y último resultado. */
+  private held: HeldGun | null = null; private heldNode: THREE.Object3D | null = null; private holdW = 0; private kick = 0; private weaponKey = "";
+  grip: GripResult | null = null;
+  /** Blanco al que encara el arma (mundo) y su dirección suavizada en el marco del modelo. */
+  readonly aimPt = new THREE.Vector3(); private aimDir = new THREE.Vector3(1, 0, 0); private hasAim = false;
+  /** Boca del arma en el mundo; false si no lleva arma de fuego a la vista (sigue saliendo del pecho). */
+  muzzlePos(out: THREE.Vector3): boolean {
+    if (!this.kind.gun || !this.held || !this.heldNode || this.ragdolled) return false;
+    this.heldNode.updateWorldMatrix(true, false); out.copy(this.held.muzzle).applyMatrix4(this.heldNode.matrixWorld); return true;
+  }
+  /** Dirección real del cañón (mundo). */
+  barrelDir(out: THREE.Vector3): boolean { if (!this.held || !this.heldNode) return false; this.heldNode.updateWorldMatrix(true, false); out.set(1, 0, 0).transformDirection(this.heldNode.matrixWorld); return true; }
+  /** Culatazo de cada disparo. */
+  recoil(k = 1) { this.kick = Math.min(1.3, this.kick + k); }
+  /** Cambia el modelo del arma (cibersoldado con subfusil). */
+  armWith(key: string) { this.weaponKey = key; const wrist = this.gunWrist; if (wrist && Dummy.weaponProvider) void Dummy.weaponProvider(key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist && this.weaponKey === key) this.setWeapon(w.group, w.grip, w); }); }
 
   /**
    * 16/12 (PASO 3): pone el arma generada en la mano derecha del humanoide. El generador modela las armas mirando
@@ -1021,7 +1039,7 @@ export class Dummy {
    * punto de agarre del ensamblado (`handles.grip`) caiga exactamente sobre el origen de la muñeca: agarre anclado
    * al hueso, no arma flotando. Sustituye a la reserva de primitivas si ya estaba puesta.
    */
-  setWeapon(group: THREE.Group, grip: THREE.Vector3) {
+  setWeapon(group: THREE.Group, grip: THREE.Vector3, info?: { muzzle?: THREE.Vector3; support?: THREE.Vector3; short?: boolean }) {
     const wrist = this.gunWrist; if (!wrist) return;
     // (la reserva de primitivas: geometrías al colector. Las del arma generada NO: son clones que comparten
     //  geometría y material con la del cache del tipo, destruirlas dejaría sin arma a los demás enemigos)
@@ -1036,6 +1054,7 @@ export class Dummy {
       held.add(cb);
     }
     wrist.add(held);
+    if (info?.muzzle && info.support) { this.held = heldGun(group, grip, info.muzzle, info.support, !!info.short); this.heldNode = wrist; if (this.kind.gun === "crossbow") this.held.muzzle.set(0.56, 0.08, 0); }
   }
 
   /**
@@ -1183,9 +1202,10 @@ export class Dummy {
         g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
         g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
         wrist.add(g);
+        // (mientras llega el arma del generador, la de reserva se empuña igual)
+        const far = this.kind.gun === "sniper" || this.kind.gun === "crossbow"; this.held = { support: new THREE.Vector3(0.24, -0.03, 0), muzzle: new THREE.Vector3(far ? 0.81 : 0.52, 0.02, 0), stock: 0.38, short: false }; this.heldNode = wrist;
       }
-      const provider = Dummy.weaponProvider;
-      if (provider) void provider(this.kind.key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist) this.setWeapon(w.group, w.grip); });
+      this.armWith(this.weaponKey || this.kind.key);
     }
     // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan—; va en la raíz del
     //  modelo, vertical delante del torso, como el de la ruta procedural, no en el antebrazo que lo tumbaba)
@@ -1323,6 +1343,22 @@ export class Dummy {
     const k = this.kind.key;
     return k === "small" || k === "glitch" ? 0.16 : /^(large|sturdy|boss|warden)$/.test(k) ? 0.5 : k === "guardian" ? 0.38 : k === "elite" || k === "commander" ? 0.26 : 0.3;
   }
+  /** Postura del arma: quien dispara la lleva siempre a dos manos; quien pega de cerca, solo entre golpe y golpe. */
+  private holdWeapon(moving: number) {
+    const wrist = this.gunWrist, g = this.held; if (!wrist || !g) return;
+    const melee = !this.kind.gun; if (melee && (g.short || this.kind.shield || this.kind.boss)) return;
+    const busy = this.windT > 0 || this.attackT > 0 || this.looseW > 0.02 || this.landW > 0.05;
+    this.holdW += ((busy && (melee || this.looseW > 0.02) ? 0 : 1) - this.holdW) * (busy ? 0.35 : 0.12); if (this.holdW > 0.99) this.holdW = 1;
+    if (this.holdW < 0.02) { wrist.matrixAutoUpdate = true; const t = this.model!.rig.get("mov_torso"), r = t?.userData.rest as { r: THREE.Euler } | undefined; if (t && r) t.rotation.copy(r.r); return; }
+    const inner = this.model!.rig.get("mov_torso")?.parent; if (!inner) return;
+    if (this.hasAim && this.aimW > 0.02) {
+      // (desde la boca, no desde el pecho: así el cañón y la bala van en la misma línea)
+      inner.updateWorldMatrix(true, false); const to = _gt.copy(this.aimPt).applyMatrix4(_gm.copy(inner.matrixWorld).invert()).sub(this.grip?.muzzle ?? _gv.set(0.5, 1.4, 0)); const yaw = Math.max(-1, Math.min(1, Math.atan2(to.z, to.x))), pit = Math.max(-0.9, Math.min(0.9, Math.atan2(to.y, Math.hypot(to.x, to.z))));
+      _gt.set(Math.cos(yaw) * Math.cos(pit), Math.sin(pit), Math.sin(yaw) * Math.cos(pit)); this.aimDir.lerp(_gt, 0.3).normalize();
+    }
+    const sway = Math.sin(this.walkT * 2) * 0.012 * moving, hitK = this.hitArmT > 0 ? Math.sin(Math.min(1, this.hitArmT / 0.42) * Math.PI) : 0;
+    this.grip = holdGun(this.model!.rig, wrist, g, this.aimDir, this.kind.gun ? this.aimW : 0, Math.min(1, this.kick), hitK + sway * 6, this.holdW, this.hitArmSide < 0 ? hitK * 0.7 : 0);
+  }
   private animHumanoid(moving: number, a: number, glow: (k: number) => void) {
     const rig = this.model!.rig;
     // (04/12: el antebrazo y la espinilla cuelgan ya del brazo y del muslo —enemymodels `wrap`—; sus ángulos de aquí
@@ -1409,6 +1445,7 @@ export class Dummy {
     }
     rot("mov_brazo_izq", 0, 0, bL); rot("mov_brazo_der", 0, 0, bR);
     rot("mov_antebrazo_izq", 0, 0, fL); rot("mov_antebrazo_der", 0, 0, fR);
+    this.holdWeapon(moving);
     // Cabeza: mira al jugador mientras le persigue; el cabezazo de los impactos la echa hacia atrás
     const rel = this.chase ? Math.atan2(Math.sin(this.aimYaw - this.group.rotation.y), Math.cos(this.aimYaw - this.group.rotation.y)) : 0;
     rot("mov_cabeza", this.headKick * 0.8, Math.max(-0.8, Math.min(0.8, rel * 0.8)), 0);
@@ -1884,7 +1921,8 @@ export class Dummy {
           goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
-        const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
+        // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
+        const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < arc;
         if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range);
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; }
@@ -1892,6 +1930,7 @@ export class Dummy {
         }
       }
       this.aimYaw = Math.atan2(to.x, to.z);
+      if (this.kind.gun) { this.aimPt.copy(tgt).y += (this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4; this.hasAim = true; }
       // Alerta (D3): justo al GANAR visión (flanco de subida de `seesPlayer`, el dato real de LOS) arranca una
       // reacción corta: giro rápido del torso/cabeza al jugador y respingo de postura de 5 cm en 0,3 s. Sin
       // destellos ni luces nuevas; sin audio nuevo (la escuadra ya suelta su «spot» por radio en el mismo flanco).
@@ -1999,6 +2038,7 @@ export class Dummy {
     this.bossShakeT = Math.max(0, this.bossShakeT - dt); this.bossPause = Math.max(0, this.bossPause - dt);
     this.headKickV += -140 * this.headKick * dt; this.headKickV *= Math.max(0, 1 - 16 * dt); this.headKick = Math.min(0.12, this.headKick + this.headKickV * dt);
     if (!this.ragdolled) for (const h of this.heads) h.m.position.z = h.z - this.headKick;
+    this.kick *= Math.exp(-14 * dt);
     this.limpT = Math.max(0, this.limpT - dt); const limp = Math.sin(Math.min(1, this.limpT / 0.45) * Math.PI);
     // Muerte: cae hacia donde le dispararon (rodillas que ceden, golpe contra el suelo con un pequeño rebote)
     const topples = !this.kind.shape || String(this.kind.shape) === "mech", heavy = topples && (!!this.kind.boss || !!this.kind.shape); // los robots grandes de suelo tambien caen
