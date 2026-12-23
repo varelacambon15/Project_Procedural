@@ -69,6 +69,7 @@ export interface CampaignLevel {
   events?: LevelEvent[];
   /** Registro recogible de la etapa (`e1`..`e10`). */
   record?: string;
+  /** El nivel escrito a mano dibuja una sala secreta: se coloca siempre que quepa. */ secret?: boolean;
 }
 
 export interface StageReward { /** Créditos del nivel 1; cada nivel sube `creditsStep`. */ credits: number; creditsStep: number; rarity: RarityId; /** Multiplica los créditos la primera vez. */ firstBonus: number }
@@ -383,7 +384,7 @@ export function campaignRaidOptions(seed: number, level: CampaignLevel): RaidOpt
   const layout = kind === "tower" || kind === "platform" ? undefined : layouts[Math.floor(lr() * layouts.length)];
   return {
     rooms: level.rooms + (hasBoss ? 1 : 2), difficulty: level.difficulty, theme: level.theme, layout,
-    vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign",
+    vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign", secrets: level.secret ? "always" : true,
   };
 }
 
@@ -398,7 +399,7 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
   fightRooms.forEach((room, k) => {
     const o = plan.rooms.find((r) => r.room === k + 1)?.objective ?? null;
     room.kind = o?.type === "boss" ? "boss" : "fight";
-    if (o) { room.goal = "purge"; room.limit = 0; }
+    if (o) { room.goal = "purge"; room.limit = 0; room.sealed = true; }
     // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián
     // de siempre lleva escolta)
     if (o?.type === "boss") room.enemies = o.boss === "core" || (STAGE_BOSS_KINDS as readonly string[]).includes(o.boss ?? "")

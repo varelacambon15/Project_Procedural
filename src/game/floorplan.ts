@@ -2,6 +2,7 @@
 // Pura (sin Three.js ni DOM): se construye desde los datos de sala/geometría que ya existen
 // (hubatmo, raidgen, districtgen) y `main.ts` la proyecta al canvas. El radar de siempre queda como
 // alternativa con el ajuste `minimap` desactivado.
+import { secretOuter } from "./secretplan";
 import { HUB_HALL, HUB_RANGE, HUB_ROOM, hubZone, type HubZone } from "./hubatmo";
 import type { District } from "./districtgen";
 import { doorsOf, type DoorSide, type RaidMap } from "./raidgen";
@@ -79,9 +80,11 @@ export function raidPlan(map: RaidMap, player: PlanPose, currentRoom?: number, m
   const cur = rooms.find((r) => r.i === currentRoom) ?? inside
     ?? rooms.slice().sort((a, b) => Math.hypot(player.x - a.cx, player.z - a.cz) - Math.hypot(player.x - b.cx, player.z - b.cz))[0];
   const rects: PlanRect[] = rooms.map((r) => ({ x: r.cx, z: r.cz, w: r.w, d: r.d, kind: "room", current: !!cur && r.i === cur.i, ...(marks ? { state: marks.seen[r.i] ?? "unseen", role: r.kind, n: r.i + 1 } : {}) }));
-  const paths: PlanPath[] = map.corridors.map((c) => ({ x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1, w: c.width, bend: c.bend }));
+  const paths: PlanPath[] = map.corridors.filter((c) => !c.service || c.open).map((c) => ({ x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1, w: c.width, bend: c.bend }));
+  // Sala secreta: en el mapa solo cuando ya la has abierto (y el atajo, arriba, igual)
+  const secret = map.extras?.secret; if (secret?.open) { const q = secretOuter(secret); rects.push({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, w: q.x1 - q.x0 - 2, d: q.z1 - q.z0 - 1, kind: "room", current: false }); }
   const exits: PlanExit[] = [];
-  if (cur) for (const side of doorsOf(map, cur)) exits.push({ ...wallPoint(cur, side), kind: marks?.locked ? "locked" : "door" });
+  if (cur) for (const side of doorsOf(map.corridors.some((c) => c.service && !c.open) ? { ...map, corridors: map.corridors.filter((c) => !c.service || c.open) } : map, cur)) exits.push({ ...wallPoint(cur, side), kind: marks?.locked ? "locked" : "door" });
   const boss = rooms.find((r) => r.kind === "boss");
   if (boss && (!cur || boss.i !== cur.i)) exits.push({ x: boss.cx, z: boss.cz, kind: "goal" });
   if (marks) {

@@ -413,5 +413,15 @@ export const GATE_SOUND: Record<"slam" | "bolt" | "unlock", SoundEvent[]> = {
   bolt: [...clunk(0, 0.26), ...clunk(0.07, 0.2)],
   unlock: [...clunk(0, 0.24), { wave: "noise", f0: 3800, f1: 900, at: 0.05, len: 0.3, vol: 0.09, filter: "bandpass", q: 1 }, { wave: "sawtooth", f0: 48, f1: 92, at: 0.26, len: 0.6, vol: 0.05 }, { wave: "noise", f0: 420, f1: 700, at: 0.26, len: 0.62, vol: 0.1, filter: "bandpass", q: 2 }],
 };
+/** Salas secretas y atajos (raidextras.ts): golpeteo hueco detrás de la pared, mecanismo, quejido, recorrido y tope. */
+export const SECRET_SOUND: Record<"knock" | "trigger" | "groan" | "move" | "stop" | "dull", SoundEvent[]> = {
+  knock: [0, 0.19, 0.5].flatMap((at, i) => [{ wave: "sine" as const, f0: 168 - i * 14, f1: 88, at, len: 0.13, vol: 0.2 }, { wave: "noise" as const, f0: 900, f1: 260, at, len: 0.05, vol: 0.11, filter: "lowpass" as const }]),
+  trigger: [...clunk(0, 0.3), ...tick(0.12, 0.16), ...tick(0.21, 0.16, true), ...clunk(0.36, 0.34)],
+  groan: [{ wave: "noise", f0: 300, f1: 120, at: 0, len: 0.42, vol: 0.34, filter: "lowpass" }, { wave: "sawtooth", f0: 62, f1: 47, at: 0, len: 0.4, vol: 0.07 }, { wave: "sine", f0: 70, f1: 38, at: 0.02, len: 0.4, vol: 0.36 }],
+  move: [{ wave: "noise", f0: 210, f1: 420, at: 0, len: 1.85, vol: 0.3, filter: "lowpass" }, { wave: "noise", f0: 1500, f1: 1900, at: 0.15, len: 1.6, vol: 0.05, filter: "bandpass", q: 2 }, { wave: "sine", f0: 44, f1: 58, at: 0, len: 1.8, vol: 0.26 }],
+  stop: [{ wave: "sine", f0: 82, f1: 28, at: 0, len: 0.5, vol: 0.46 }, { wave: "noise", f0: 1300, f1: 90, at: 0, len: 0.3, vol: 0.28, filter: "lowpass" }, ...clunk(0.13, 0.14)],
+  dull: [{ wave: "sine", f0: 190, f1: 96, at: 0, len: 0.2, vol: 0.22 }, { wave: "triangle", f0: 142, f1: 88, at: 0.13, len: 0.26, vol: 0.14 }],
+};
+export function secretSound(kind: keyof typeof SECRET_SOUND, dist: number) { if (dist < 30) playEvents(SECRET_SOUND[kind], Math.min(1, 4 / Math.max(1, dist))); }
 /** A `dist` metros: pleno hasta 4 m y fuera de oído a partir de 45. */
 export function gateSound(kind: keyof typeof GATE_SOUND, dist: number) { const k = Math.min(1, 4 / Math.max(1, dist)); if (dist < 45) playEvents(GATE_SOUND[kind], k); }
