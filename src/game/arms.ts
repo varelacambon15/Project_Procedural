@@ -273,7 +273,7 @@ export function guardHeight(s: GripSection, tris: readonly (readonly [THREE.Vect
   const ax = s.axis.clone().normalize(), d = new THREE.Vector3(1, 0, 0).addScaledVector(ax, -ax.x);
   if (d.lengthSq() < 0.05) return null;
   d.normalize();
-  const w = new THREE.Vector3().crossVectors(ax, d), T0 = -0.09, T1 = 0.07, ST = 0.003, N = Math.round((T1 - T0) / ST) + 1;
+  const w = new THREE.Vector3().crossVectors(ax, d), T0 = -0.09, T1 = 0.07, ST = 0.0015, N = Math.round((T1 - T0) / ST) + 1;
   const rows: number[][] = Array.from({ length: N }, () => []);
   const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (const tr of tris) {
@@ -295,9 +295,10 @@ export function guardHeight(s: GripSection, tris: readonly (readonly [THREE.Vect
   let foot = at(0); while (foot > 0 && front[foot - 1] > -Infinity) foot--;
   // Salto hacia delante respecto a la cara de las filas de justo debajo (mediana): así una empuñadura inclinada o con
   // panza no cuenta como guardamonte
+  // (23/12: filas cada 1,5 mm; cada 3 se saltaba guardamontes finos, de 4 mm, según cómo cayeran —gseries, smg:11—)
   // (con menos de 4 cm de empuñadura por debajo no caben los dedos: lo que asoma ahí es el pie o la base del cargador)
-  for (let i = Math.max(foot + 13, at(-0.045)); i < N - 1; i++) {
-    const F = front.slice(i - 6, i - 1).sort((a, b) => a - b)[2];
+  for (let i = Math.max(foot + 26, at(-0.025)); i < N - 1; i++) {
+    const F = front.slice(i - 12, i - 2).sort((a, b) => a - b)[5];
     const hit = (j: number) => rows[j].some((a) => a > F + 0.006 && a < F + 0.02);
     if (hit(i) && hit(i + 1)) return { guard: T0 + i * ST, foot: T0 + foot * ST };
   }

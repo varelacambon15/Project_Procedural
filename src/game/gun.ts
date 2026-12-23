@@ -2837,8 +2837,22 @@ export class Gun {
       // al apuntar. Como en las pistolas buenas (Sparrow: 2 cm), su centro queda ≥ PALM_BELOW_SLIDE bajo el cajón.
       // (22/12) Con guardamonte medido, la altura es la de un agarre real: medio, anular y meñique cierran por debajo de él y
       // el índice queda a la altura del gatillo. Sin guardamonte, el tope de siempre bajo el cajón.
-      const guard = this.gripGuard(m, section), cap = guard ? null : this.palmCap(m);
+      let guard = this.gripGuard(m, section), cap = this.palmCap(m);
+      // (por encima del bajo del cajón no hay guardamonte que valga: es otra cosa —w-l115, culata de una pieza—)
+      if (guard && cap && section.center.y + guard.guard * section.axis.clone().normalize().y > cap.top + PALM_BELOW_SLIDE + 0.012) guard = null;
+      if (guard) cap = null;
       if (guard) seatUnderGuard(section, frame, guard);
+      // (23/12) Cajón bajo sobre una empuñadura tumbada (vector: 3,5 cm): perpendicular a ella, el pulgar pasaba por encima del
+      // raíl. La mano se endereza sobre los dedos (hasta 14°) y, si aún asoma, baja hasta 16 mm.
+      if (guard && LOW_RECEIVER.has(this.spec?.type ?? "") && m.parts.some((q) => q.role === "grip")) {
+        const lack = THUMB_ROOM - this.roomAbove(m, frame.pos);
+        if (lack > 0.004) {
+          const turn = Math.min(THREE.MathUtils.degToRad(14), lack / 0.045), z = new THREE.Vector3(0, 0, 1), piv = section.center.clone().addScaledVector(section.axis.clone().normalize(), guard.guard - 0.02).add(new THREE.Vector3(section.width / 2, 0, 0));
+          const qz = new THREE.Quaternion().setFromAxisAngle(z, turn);
+          frame.orient.premultiply(qz); frame.pos.sub(piv).applyQuaternion(qz).add(piv);
+          frame.pos.addScaledVector(section.axis.clone().normalize(), -Math.min(0.016, Math.max(0, lack - turn * 0.02)));
+        }
+      }
       // (22/12) Armas cortas de perfil bajo: el dorso no llega a la línea de miras (la mano cede unos milímetros hacia el pie).
       if (this.spec?.type === "pistol" || this.spec?.type === "revolver") {
         const lim = (m.sightY ?? Infinity) - PALM_BELOW_SIGHT;
@@ -2848,6 +2862,19 @@ export class Gun {
     }
     frame.pos.add(delta);
     return { key, hand: side > 0 ? this.arms.rightHand : this.arms.leftHand, section, delta, frame };
+  }
+  /** Lo que sube el arma (cajón y culata, sin miras) por encima de la palma, en su columna (m). */
+  private roomAbove(m: AssembledWeapon, p: THREE.Vector3): number {
+    const ud = m.group.userData as { roomAbove?: number };
+    if (ud.roomAbove !== undefined) return ud.roomAbove - p.y;
+    m.group.updateMatrixWorld(true);
+    const inv = m.group.matrixWorld.clone().invert(); let top = -Infinity;
+    for (const q of m.parts) if (q.role === "receiver" || q.role === "stock") for (const tr of objectTris(q.object, inv)) for (let e = 0; e < 3; e++) {
+      const A = tr[e], B = tr[(e + 1) % 3];
+      for (const dx of [-0.01, 0, 0.01, 0.02]) { const x = p.x + dx; if ((A.x < x) === (B.x < x)) continue; const k = (x - A.x) / (B.x - A.x); if (Math.abs(A.z + (B.z - A.z) * k) < 0.02) top = Math.max(top, A.y + (B.y - A.y) * k); }
+    }
+    ud.roomAbove = top;
+    return top - p.y;
   }
   /** Guardamonte y pie de la empuñadura sobre su eje (una vez por arma, con las piezas en reposo). */
   private gripGuard(m: AssembledWeapon, s: GripSection): { guard: number; foot: number } | null {
@@ -3925,6 +3952,10 @@ const C = (f: number, t: number): Curl => ({ fingers: [f, f + 0.04, f + 0.06, f 
 /** Orientación (dedos, dorso), desplazamiento de la palma respecto al anclaje y cierre de cada agarre. */
 /** Centro de la palma de disparo bajo el cajón o la corredera, como mínimo (m). */
 const PALM_BELOW_SLIDE = 0.02;
+/** Cajón que hace falta por encima de la palma (m) para que el pulgar descanse en su costado y no por encima. */
+const THUMB_ROOM = 0.078;
+/** Tipos con empuñadura separada bajo el cajón (en cerrojos y escopetas el pulgar por encima de la muñeca es lo natural). */
+const LOW_RECEIVER = new Set(["smg", "rifle", "bullpup", "lmg"]);
 /** …y bajo la línea de miras en armas cortas (media mano y un dedo de aire). */
 const PALM_BELOW_SIGHT = 0.056;
 const GRIPS: Record<HandKind | "right" | "rightHandgun", HandGrip> = {
