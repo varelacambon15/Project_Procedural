@@ -799,11 +799,12 @@ export class WeaponAssembler {
         // (E31) Grosor del cargador ajeno: entre ×0,7 y ×1,35 del cargador propio del cajón (como culata y guardamanos,
         // ver `pieceScale`): escalado solo por el largo del pozo, uno grueso asomaba por los costados del cajón
         let kz = k; const omb = bodyE.partBounds?.magazine;
-        if (omb && mb && magE.id !== bodyE.id) { const r = (omb.max[2] - omb.min[2]) / Math.max(1e-4, mb.max[2] - mb.min[2]); kz = THREE.MathUtils.clamp(THREE.MathUtils.clamp(k, r * 0.7, r * 1.35), 0.55, 1.6); }
+        if (omb && mb && magE.id !== bodyE.id) { const r = (omb.max[2] - omb.min[2]) / Math.max(1e-4, mb.max[2] - mb.min[2]); kz = THREE.MathUtils.clamp(THREE.MathUtils.clamp(k, r * 0.7, r), 0.5, 1.6); } // (nunca más grueso que el propio: con ×1,35 atravesaba el brocal)
         // (E37) Cargador de otra arma con el mismo pozo: algo más fino que el propio, que si no traspasa la pared del pozo
         if (omb && mb && magE.id !== bodyE.id && bodyE.pozo && bodyE.pozo === magE.pozo) kz = Math.min(kz, (0.82 * (omb.max[2] - omb.min[2])) / Math.max(1e-4, mb.max[2] - mb.min[2]));
         mag.scale.set(k, ky, kz);
         mag.position.copy(v3(want.pos).sub(v3(have.pos).multiply(new THREE.Vector3(k, ky, kz))));
+        if (magE.id !== bodyE.id) encajarCargador(mag, await this.nodes(bodyE, "magazine"), parts.map((p) => p.object), group);
         add(mag, "magazine", magE, [0, -1.2, 0]);
       }
       // Detalles añadidos: raíl superior y accesorio real del pack modular bajo el guardamanos
@@ -2101,4 +2102,23 @@ function jsonToGlb(json: { buffers?: { uri?: string; byteLength: number }[] }): 
   if (bin.length) { const o = 20 + jLen; dv.setUint32(o, bLen, true); dv.setUint32(o + 4, 0x004e4942, true); out.set(bin, o + 8); }
   jsonBytes = new Uint8Array(0);
   return out.buffer;
+}
+
+/** Cargador ajeno: donde asoma del brocal se centra con el propio del cajón (a lo largo y a lo ancho) y, si se queda corto, sube hasta tocar. */
+function encajarCargador(mag: THREE.Object3D, propio: THREE.Object3D, cajon: THREE.Object3D[], group: THREE.Object3D) {
+  group.updateMatrixWorld(true); mag.updateMatrixWorld(true); propio.updateMatrixWorld(true);
+  const puntos = (o: THREE.Object3D) => { const P: THREE.Vector3[] = []; o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const g = m.geometry, a = g.attributes.position, ix = g.index, n = ix ? ix.count : a.count; for (let i = 0; i < n; i++) P.push(new THREE.Vector3().fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld)); }); return P; };
+  // sección horizontal de la malla a la altura y: [x0, x1, z0, z1]
+  const corte = (P: THREE.Vector3[], y: number) => { let x0 = 9, x1 = -9, z0 = 9, z1 = -9; for (let i = 0; i < P.length; i += 3) for (let e = 0; e < 3; e++) { const a = P[i + e], b = P[i + ((e + 1) % 3)]; if (a.y < y === b.y < y) continue; const t = (y - a.y) / (b.y - a.y), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return x1 > x0 ? [x0, x1, z0, z1] : null; };
+  const O = puntos(propio), M = puntos(mag); if (!O.length || !M.length) return;
+  const oy = O.reduce((r, p) => [Math.min(r[0], p.y), Math.max(r[1], p.y)], [9, -9]), rc = new THREE.Raycaster(), Z = new THREE.Vector3(0, 0, -1);
+  const tapa = (x: number, y: number) => { rc.set(new THREE.Vector3(x, y, 0.4), Z); return rc.intersectObjects(cajon, true).length > 0; };
+  // boca del brocal: lo más bajo del cajón que todavía tapa el cargador propio
+  let boca = oy[1]; for (let y = oy[1] - 0.004; y > oy[0] + 0.02; y -= 0.004) { const c = corte(O, y); if (c && [0.3, 0.5, 0.7].some((u) => tapa(c[0] + (c[1] - c[0]) * u, y))) boca = y; }
+  const y = Math.max(oy[0] + 0.01, boca - 0.006), a = corte(O, y), b = corte(M, y);
+  if (a && b) { const dx = (a[0] + a[1] - b[0] - b[1]) / 2, dz = (a[2] + a[3] - b[2] - b[3]) / 2; if (Math.abs(dx) < 0.045) mag.position.x += dx; if (Math.abs(dz) < 0.01) mag.position.z += dz; }
+  // hueco por arriba: del techo del cargador al bajo del cajón, en el tercio central
+  mag.updateMatrixWorld(true); const caja = new THREE.Box3().setFromObject(mag), arriba = new THREE.Vector3(0, 1, 0), abajo = new THREE.Vector3(0, -1, 0); let hueco = 0;
+  for (const u of [0.3, 0.4, 0.5, 0.6, 0.7]) { const x = caja.min.x + (caja.max.x - caja.min.x) * u, cz = (caja.min.z + caja.max.z) / 2; rc.set(new THREE.Vector3(x, caja.max.y + 0.01, cz), abajo); const t = rc.intersectObject(mag, true)[0]; if (!t || t.point.y < caja.max.y - 0.03) continue; rc.set(new THREE.Vector3(x, t.point.y - 0.004, cz), arriba); const h = rc.intersectObjects(cajon, true)[0]; if (h) hueco = Math.max(hueco, h.point.y - t.point.y); }
+  if (hueco > 0.0005 && hueco < 0.04) mag.position.y += hueco + 0.003;
 }
