@@ -97,6 +97,13 @@ function prisma(g, P, z0, z1, c) {
   const s = giro(P), t = (a, b, d) => { const u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); for (const v of [a, b, d]) g.pon([...v, ...n.map((q) => q / l), ...c]); }, Q = s > 0 ? P : [...P].reverse();
   for (let i = 1; i + 1 < Q.length; i++) { t([...Q[0], z1], [...Q[i], z1], [...Q[i + 1], z1]); t([...Q[0], z0], [...Q[i + 1], z0], [...Q[i], z0]); } for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; t([...a, z0], [...b, z0], [...b, z1]); t([...a, z0], [...b, z1], [...a, z1]); }
 }
+/** Como `prisma`, con las aristas de los costados matadas (`b`, a 45°): el perfil entero por dentro y encogido `b` en las dos caras. */
+function bisel(g, P, z0, z1, b, c) {
+  const Q = giro(P) > 0 ? P : [...P].reverse(), n = Q.length, L = Q.map((p, i) => { const q = Q[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }), R = Q.map((p, i) => { const a = L[(i + n - 1) % n], d = L[i], k = 1 + a[0] * d[0] + a[1] * d[1]; return [p[0] - (b * (a[1] + d[1])) / k, p[1] + (b * (a[0] + d[0])) / k]; });
+  const t = (a, u, d) => { const v = u.map((q, i) => q - a[i]), w = d.map((q, i) => q - a[i]), m = [v[1] * w[2] - v[2] * w[1], v[2] * w[0] - v[0] * w[2], v[0] * w[1] - v[1] * w[0]], l = Math.hypot(...m) || 1; for (const q of [a, u, d]) g.pon([...q, ...m.map((x) => x / l), ...c]); }, qd = (a, u, d, e) => { t(a, u, d); t(a, d, e); };
+  for (let i = 1; i + 1 < n; i++) { t([...R[0], z1], [...R[i], z1], [...R[i + 1], z1]); t([...R[0], z0], [...R[i + 1], z0], [...R[i], z0]); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; qd([...Q[i], z0 + b], [...Q[j], z0 + b], [...Q[j], z1 - b], [...Q[i], z1 - b]); qd([...Q[i], z1 - b], [...Q[j], z1 - b], [...R[j], z1], [...R[i], z1]); qd([...R[i], z0], [...R[j], z0], [...Q[j], z0 + b], [...Q[i], z0 + b]); }
+}
 const T2 = (g, P, gr, w, c, k = 1) => tira(g, curva(P), gr, w, c.map((q) => q * k)), ARREGLOS = {
   "x-sniper-1": { cajon: (g, c) => T2(g, [[-0.288, -0.0612], [-0.2965, -0.0565], [-0.306, -0.053], [-0.314, -0.052]], 0.0036, 0.0145, c) }, // (la guarda moría justo en su mango: 1,5 cm más hacia dentro, para que con otro más estrecho no quede al aire)
   "x-fusil-1": { restos: [[-188.5, -59, -164, -10]], mango: (g, c) => empunadura(g, { arriba: { x0: -0.217, x1: -0.163, y: 0.036 }, abajo: { x0: -0.247, x1: -0.189, y0: -0.083, y1: -0.1 }, w: 0.0185, palma: 0.0055, dedos: 0.0022, n: 2.5 }, c) },
@@ -108,6 +115,15 @@ const T2 = (g, P, gr, w, c, k = 1) => tira(g, curva(P), gr, w, c.map((q) => q * 
   "x-subfusil-3": { mango: (g, c) => empunadura(g, { arriba: { x0: -0.1055, x1: -0.0525, y: 0.0161 }, abajo: { x0: -0.1255, x1: -0.0755, y0: -0.0765, y1: -0.0905 }, w: 0.0188, palma: 0.005, dedos: 0.0022, n: 2.5 }, c) }, // (medía 8 cm de fondo: un tonel)
   "x-shotgun-2": { mango: (g, c) => empunadura(g, { arriba: { x0: -0.47, x1: -0.41, y: 0.031 }, abajo: { x0: -0.496, x1: -0.4355, y0: -0.097, y1: -0.111 }, w: 0.0195, palma: 0.0055, dedos: 0.0024, n: 2.6 }, c), cajon: (g, c) => T2(g, [[-0.396, -0.0245], [-0.41, -0.022], [-0.43, -0.021]], 0.0052, 0.012, c) },
   "x-k-harrow-60": { fuera: [[-279, -48, -208, -29]], cajon: (g, c) => { T2(g, [[-0.2125, -0.03], [-0.2135, -0.05], [-0.222, -0.0635], [-0.24, -0.068], [-0.272, -0.0665], [-0.302, -0.062]], 0.0036, 0.0125, c); T2(g, [[-0.25, -0.03], [-0.2505, -0.041], [-0.2475, -0.0505], [-0.242, -0.0585]], 0.0045, 0.007, c, 0.8); } }, // (una pletina pegada a los bajos hacía de guardamonte y no había gatillo)
+  // (mango, brocal, guardamonte y gatillo eran una sola malla arrugada y con grietas, partida a medias: todo nuevo y cada cosa en su pieza)
+  "x-p6-gseries": { techo: 0.0465, junta: [0.0005, 0.043], restos: [[-29, 24, 128, 58.4]], mango: (g, c) => empunadura(g, { arriba: { x0: -0.0215, x1: 0.0215, y: 0.0475 }, abajo: { x0: -0.0485, x1: -0.0035, y0: -0.036, y1: -0.049 }, w: 0.0182, palma: 0.0052, dedos: 0.0022, n: 2.5 }, c),
+    cajon: (g, c) => { const z = -0.0008, B = (P, h, b, k = 1) => bisel(g, P.map((p) => p.map((q) => q / 1e3)), z - h, z + h, b, c.map((q) => q * k));
+      B([[-19, 46], [68, 46], [68, 60], [-26, 60]], 0.0125, 0.0018); B([[66, 27.5], [116, 27.5], [116, 63], [66, 63]], 0.0196, 0.0024); B([[72, 34], [110, 34], [110, 55], [104, 60], [72, 60]], 0.0206, 0.0008, 0.88); for (const k of [0, 1, 2, 3]) B([[79 + k * 7, 38], [82.4 + k * 7, 38], [88.4 + k * 7, 55], [85 + k * 7, 55]], 0.0211, 0.0004, 0.45);
+      B([[71, -20], [108.6, -23], [127.4, 31], [66, 31], [66, 8]], 0.0134, 0.002); B([[68.6, -27], [107.4, -30], [110.2, -21.5], [70.4, -18.5]], 0.0149, 0.0014, 0.9); B([[74, -25], [102, -28.6], [103, -30.4], [73, -27.4]], 0.0095, 0.0004, 0.2);
+      B([[78, -9], [105.5, -11.3], [115.5, 18], [106, 24], [78, 24]], 0.0142, 0.0009, 0.86); for (const k of [0, 1, 2, 3]) B([[83 + k * 6.6, -4 + k * 0.2], [85.6 + k * 6.6, -4.2 + k * 0.2], [91.2 + k * 6.6, 18], [88.6 + k * 6.6, 18]], 0.0148, 0.0004, 0.6); B([[60.5, 27], [67, 25], [67, 47], [62.5, 47]], 0.0072, 0.0014);
+      T2(g, [[0.0655, 0.0275], [0.054, 0.0232], [0.036, 0.0228], [0.024, 0.0262], [0.0165, 0.031]], 0.0036, 0.0135, c); T2(g, [[0.043, 0.048], [0.0424, 0.0405], [0.0442, 0.0335], [0.0487, 0.0275]], 0.0048, 0.0072, c, 0.7); } },
+  "x-p2-rd-556": { techo: 0.0407, cajon: (g, c) => { bisel(g, [[-0.1985, 0.0395], [-0.1265, 0.0395], [-0.1245, 0.0505], [-0.2005, 0.0505]], -0.0146, 0.0146, 0.0016, c); bisel(g, [[-0.131, 0.0265], [-0.119, 0.0265], [-0.119, 0.0415], [-0.133, 0.0415]], -0.0085, 0.0085, 0.0014, c);
+    T2(g, [[-0.125, 0.0285], [-0.1275, 0.0175], [-0.1355, 0.0105], [-0.15, 0.0085], [-0.1655, 0.01], [-0.1755, 0.0165]], 0.0036, 0.0135, c); T2(g, [[-0.15, 0.042], [-0.1506, 0.033], [-0.1486, 0.0245], [-0.1436, 0.0172]], 0.005, 0.0072, c, 0.7); } },
   "x-arx-160": { cajon: (g, c) => T2(g, [[-0.0165, 0.013], [-0.0178, 0.001], [-0.0158, -0.0095], [-0.0112, -0.0175]], 0.0042, 0.0068, c, 0.8) }, // (el hueco del guardamonte estaba vacío)
 };
 for (const [id, A] of Object.entries(ARREGLOS)) {
@@ -118,6 +134,7 @@ for (const [id, A] of Object.entries(ARREGLOS)) {
     if (p.role !== "receiver" || !(A.cajon || A.fuera || A.restos)) return p; const c = sin(p); for (const b of A.fuera ?? []) quita(p, b); const V = ref(p), L = [], g = nuevo(); for (let i = 0; i < p.idx.length; i += 3) { const t = [0, 1, 2].map((q) => V(p.idx[i + q])); if (!(A.restos ?? []).some((b) => t.every((v) => v[0] * 1e3 > b[0] && v[0] * 1e3 < b[2] && v[1] * 1e3 > b[1] && v[1] * 1e3 < b[3]))) L.push(t); } A.cajon?.(g, c); return suma(p, L, g);
   });
   for (const rol of ["grip", "receiver"]) { const q = sal.find((p) => p.role === rol), b = boxOf([q]); e.partBounds[rol] = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profiles?.[rol]) e.profiles[rol] = profile([q]); }
+  if (A.junta) for (const j of ["grip", "gripFace"]) { e.joints[j].pos[0] = A.junta[0]; e.joints[j].size = [A.junta[1], 0]; }
   if (A.techo !== undefined) for (const j of ["grip", "gripFace"]) e.joints[j].pos[1] = A.techo; // (altura a la que asoma el mango)
   const B = boxOf(sal), antes = e.triangles; writeFileSync(DIR + e.file, build(sal)); e.bounds = { min: B.lo.map(r4), max: B.hi.map(r4) }; e.triangles = Math.round(sal.reduce((a, p) => a + p.idx.length / 3, 0)); e.arregloMango = true; console.log(id, "arreglo:", antes, "->", e.triangles, "tri");
 }
