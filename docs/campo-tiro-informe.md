@@ -24,7 +24,7 @@ Líneas, rótulos, focos, dianas y muñecos usan el mismo cero. El error máximo
 - **Cinta de distancias:** tres en el suelo, con una marca por metro y doce números.
 - **Fondo:** parabalas de lamas de acero, talud de goma y rótulo.
 - **Zona trasera:** bancos, panel de cascos, normas y cubo de vainas.
-- **Suelo:** hormigón. Sobre las losas del vestíbulo no se leían las líneas.
+- **Suelo:** hormigón, para que se lean las líneas.
 
 Textos en español e inglés. Sin luces reales.
 
@@ -35,7 +35,7 @@ Desde el puesto 4: de 367 a unas 420 llamadas de dibujo.
 ## Cambios que debes saber
 
 - El fondo jugable acaba 2,8 m antes, por el parabalas.
-- Los separadores frenan el paso entre puestos. Se sigue saliendo a la zona de tiro por los dos lados.
+- Los separadores frenan el paso entre puestos. Se sale por los dos lados.
 
 ## Verificado
 
