@@ -3,7 +3,7 @@
 // mismos huesos, mismas medidas. La forma se modela por distancias (tools/lib/sdf.mjs), se reduce a la malla del juego y el
 // detalle fino (costuras, pliegues, refuerzos, correa) se hornea en dos texturas compartidas por los dos brazos.
 //   node tools/brazos-fp.mjs            → assets/equipo3d/brazo_v2_{R,L}.glb
-//   node tools/brazos-fp.mjs --paleta grafito|topo|coyote|negro|pizarra → otra combinación de colores (por defecto, negro)
+//   node tools/brazos-fp.mjs --paleta negro|topo|coyote|grafito|pizarra → otra combinación de colores (por defecto, grafito, la que eligió el usuario)
 //   node tools/brazos-fp.mjs --texturas → además brazo_v2_{color,normal}.webp (con el Chromium de Playwright)
 // Marco de trabajo = hueso `hand` de la derecha: +X índice, +Y dedos, +Z palma (metros, muñeca en el origen).
 import { readFileSync, writeFileSync } from "node:fs";
@@ -233,7 +233,7 @@ const MANO = orienta(cuerpo(G.P, G.N, G.T, uvGuante(G.P, G.T), (x, y, z) => peso
 const junta = (...L) => { const o = { P: [], N: [], U: [], W: [], T: [] }; for (const q of L) { const b = o.P.length / 3; for (const k of ["P", "N", "U"]) o[k] = o[k].concat(q[k]); o.W = o.W.concat(q.W); o.T = o.T.concat(q.T.map((i) => i + b)); } return o; }, vacia = () => ({ P: [], N: [], U: [], W: [], T: [] });
 const mat = (n, hex, r, m = 0) => ({ name: n, pbrMetallicRoughness: { baseColorFactor: [...new THREE.Color(hex).toArray(), 1], metallicFactor: m, roughnessFactor: r } });
 /** Combinaciones de color: manga, guante, piezas duras y parche. (23/12: el usuario pidió brazos más oscuros y sin azul; «pizarra» es la anterior.) */
-const PALETA = { negro: [0x232325, 0x3a2f24, 0x161618, 0xc2601e], grafito: [0x2f2f30, 0x2a2520, 0x17181a, 0xc2601e], topo: [0x38322c, 0x211e1c, 0x17171a, 0xc2601e], coyote: [0x4a3b2a, 0x25221e, 0x18181a, 0xc2601e], pizarra: [0x4b5462, 0x43392f, 0x2c2f34, 0xe07a2a] }, iP = process.argv.indexOf("--paleta"), TONO = PALETA[iP > 0 ? process.argv[iP + 1] : "negro"];
+const PALETA = { negro: [0x232325, 0x3a2f24, 0x161618, 0xc2601e], grafito: [0x2f2f30, 0x2a2520, 0x17181a, 0xc2601e], topo: [0x38322c, 0x211e1c, 0x17171a, 0xc2601e], coyote: [0x4a3b2a, 0x25221e, 0x18181a, 0xc2601e], pizarra: [0x4b5462, 0x43392f, 0x2c2f34, 0xe07a2a] }, iP = process.argv.indexOf("--paleta"), TONO = PALETA[iP > 0 ? process.argv[iP + 1] : "grafito"];
 if (!TONO) throw new Error("paletas: " + Object.keys(PALETA).join(", "));
 /** La pantalla del reloj va en el material de la manga: se aclara por vértice para que se lea con cualquier paleta. */
 const claro = (o, lcd) => { const k = 0.092 / new THREE.Color(TONO[0]).g, q = junta(o, lcd); q.C = []; for (let i = 0; i < q.P.length / 3; i++) { const v = i < o.P.length / 3 ? 1 : k; q.C.push(v, v, v); } return q; };

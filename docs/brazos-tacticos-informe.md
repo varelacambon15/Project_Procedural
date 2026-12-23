@@ -19,7 +19,7 @@ Rama `claude/brazos-tacticos`, sobre `claude/encaje-piezas`. **Toca la primera p
 - Manga de camisa de combate: ripstop, costados elásticos, codera acolchada, velcro con el parche naranja bordado y puño con lengüeta.
 - Reloj digital en la izquierda y cincha con hebilla en la derecha.
 - El parche y el reloj están en la cara que ve el jugador; antes el parche quedaba escondido.
-- **Colores nuevos, a petición del usuario** (más oscuros y sin azul): manga `#232325`, guante `#3a2f24`, piezas duras `#161618`, parche `#c2601e`. Otras paletas: `node tools/brazos-fp.mjs --paleta grafito|topo|coyote|pizarra`.
+- **Colores nuevos, a petición del usuario** (más oscuros y sin azul): paleta grafito, elegida por el usuario: manga `#2f2f30`, guante `#2a2520`, piezas duras `#17181a`, parche `#c2601e`. Otras paletas: `node tools/brazos-fp.mjs --paleta negro|topo|coyote|pizarra`.
 - 3.896 → 3.990 triángulos por brazo (tope 4.000); mismos huesos y cuatro materiales; texturas de 1024.
 
 ## Comprobado
