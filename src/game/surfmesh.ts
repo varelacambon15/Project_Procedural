@@ -18,11 +18,11 @@ export function patchGeometry(patches: readonly Patch[], w: number, d: number, u
 }
 
 let decalMat: THREE.MeshBasicMaterial | null = null;
-const CELL: Record<DecalKind, [number, number]> = { stain: [0, 0], crack: [1, 0], puddle: [0, 1], scorch: [1, 1] };
-/** Lámina 2×2 con mancha, grieta, charco seco y quemado (transparente). */
+const CELL: Record<DecalKind, [number, number]> = { stain: [0, 0], crack: [1, 0], puddle: [0, 1], scorch: [1, 1], joint: [0, 2] };
+/** Lámina 2×3 con mancha, grieta, charco seco, quemado y junta (transparente). */
 function decalSheet(): THREE.MeshBasicMaterial {
   if (decalMat) return decalMat;
-  const S = 128, c = document.createElement("canvas"); c.width = c.height = S * 2; const g = c.getContext("2d")!;
+  const S = 128, c = document.createElement("canvas"); c.width = S * 2; c.height = S * 3; const g = c.getContext("2d")!;
   let a = 7; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
   const blob = (ox: number, oy: number, n: number, rad: number, col: string, al: number) => { for (let i = 0; i < n; i++) { const t = r() * 6.283, q = r() ** 0.7 * 40, x = ox + S / 2 + Math.cos(t) * q, y = oy + S / 2 + Math.sin(t) * q, R = rad * (0.4 + r()) * (1 - q / 75); const f = g.createRadialGradient(x, y, 0, x, y, R); f.addColorStop(0, `rgba(${col},${al})`); f.addColorStop(1, `rgba(${col},0)`); g.fillStyle = f; g.fillRect(x - R, y - R, R * 2, R * 2); } };
   blob(0, 0, 46, 17, "10,9,8", 0.13);
@@ -31,7 +31,8 @@ function decalSheet(): THREE.MeshBasicMaterial {
   crack(S + 14, S * 0.45, 0.1, 27, 2.2); crack(S + S / 2, S * 0.5, 1.9, 13, 1.5); crack(S + S * 0.6, S * 0.45, -1.1, 10, 1.3);
   blob(0, S, 30, 22, "12,16,18", 0.16); blob(0, S, 10, 9, "150,165,170", 0.05); // charco seco con cerco
   blob(S, S, 60, 14, "4,3,3", 0.2); blob(S, S, 16, 26, "40,24,14", 0.08);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  for (let y = 2; y < S - 2; y++) { const k = Math.abs(y - S / 2) / (S / 2), al = k < 0.13 ? 0.82 : k < 0.18 ? 0.5 : 0.2 * (1 - k) ** 2; g.fillStyle = `rgba(8,8,9,${al.toFixed(3)})`; g.fillRect(0, S * 2 + y, S * 2, 1); if (k > 0.15 && k < 0.21 && y > S / 2) { g.fillStyle = "rgba(210,215,220,0.22)"; g.fillRect(0, S * 2 + y, S * 2, 1); } } // (junta: ranura oscura, canto iluminado y suciedad)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   decalMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); decalMat.userData.shared = true; return decalMat;
 }
 /** Todas las calcomanías de una sala en una malla (origen en el centro de la sala; `H` = altura del techo). */
@@ -39,7 +40,7 @@ export function decalMesh(decals: readonly Decal[], H: number): THREE.Mesh | nul
   if (!decals.length) return null;
   const list = decals.map((q, i) => {
     const g = new THREE.PlaneGeometry(q.w, q.d), [cx, cy] = CELL[q.kind], uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, (cx + uv.getX(k)) / 2, 1 - (cy + 1 - uv.getY(k)) / 2);
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, q.kind === "joint" ? 0.05 + uv.getX(k) * 0.9 : (cx + uv.getX(k)) / 2, 1 - (cy + 1 - uv.getY(k)) / 3);
     g.rotateZ(q.rot).rotateX(q.up ? Math.PI / 2 : -Math.PI / 2).translate(q.x, q.up ? H - 0.012 - i * 0.0004 : 0.013 + i * 0.0004, q.z); return g;
   });
   const m = new THREE.Mesh(mergeGeometries(list)!, decalSheet()); for (const g of list) g.dispose();

@@ -7,7 +7,7 @@ import type { PropPart, PropRole } from "./props/catalog";
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** Paño de suelo o techo: rectángulo (coordenadas de sala, centro en 0), variante, cuartos de giro y desfase en metros. */
 export interface Patch extends Rect { variant: number; turn: 0 | 1 | 2 | 3; du: number; dv: number }
-export type DecalKind = "stain" | "crack" | "puddle" | "scorch";
+export type DecalKind = "stain" | "crack" | "puddle" | "scorch" | "joint";
 export interface Decal { x: number; z: number; w: number; d: number; rot: number; kind: DecalKind; up: boolean }
 export interface SurfPlan { floor: Patch[]; ceil: Patch[]; parts: PropPart[]; /** Lo que cuelga del techo (se pinta algo más claro para que se lea). */ hung: PropPart[]; decals: Decal[]; /** Piezas por zona, para contar repeticiones. */ marks: { x: number; z: number; r: number; id: string; up: boolean }[] }
 
@@ -54,11 +54,12 @@ export function surfPlan(theme: string, w: number, d: number, H: number, o: { va
   const free = (x: number, z: number, bw: number, bd: number) => Math.abs(x) + bw / 2 < w / 2 - 0.3 && Math.abs(z) + bd / 2 < d / 2 - 0.3 && !o.solid.some((c) => Math.abs(c.x - x) < (c.w + bw) / 2 + 0.05 && Math.abs(c.z - z) < (c.d + bd) / 2 + 0.05);
 
   // ---------- Suelo ----------
-  // Juntas en los bordes interiores de los paños
+  // Juntas en los bordes interiores de los paños. Pintadas (se difuminan con la distancia): como piezas de 7 cm, de lejos
+  // no llegaban a un píxel y se veían a rayas.
   for (const p of floor) {
     const W2 = p.x1 - p.x0, D2 = p.z1 - p.z0;
-    if (p.x1 < w / 2 - 0.01) B(st.joint, 0.07, 0.01, D2, p.x1, 0.005, (p.z0 + p.z1) / 2);
-    if (p.z1 < d / 2 - 0.01) B(st.joint, W2, 0.01, 0.07, (p.x0 + p.x1) / 2, 0.0055, p.z1);
+    if (p.x1 < w / 2 - 0.01) decals.push({ x: p.x1, z: (p.z0 + p.z1) / 2, w: D2, d: 0.44, rot: Math.PI / 2, kind: "joint", up: false });
+    if (p.z1 < d / 2 - 0.01) decals.push({ x: (p.x0 + p.x1) / 2, z: p.z1, w: W2, d: 0.44, rot: 0, kind: "joint", up: false });
   }
   const nf = Math.min(o.low ? 5 : 12, Math.round((w * d) / 34));
   for (let i = 0, tries = 0; i < nf && tries < nf * 5; tries++) {
