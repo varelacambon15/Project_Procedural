@@ -5,7 +5,7 @@
 // en hackgen.ts): es una penalización de botín aún no cobrado, distinta de esta, y NO convierte al ProcNet en
 // zona de tensión (no se apilan ambas al morir dentro del hack).
 import { t } from "../i18n";
-import { audio, out } from "./audio";
+import { audio, cueOut } from "./audio";
 import type { Item } from "./inventory";
 import type { RarityId } from "../weapons/types";
 
@@ -146,7 +146,7 @@ export function playTensionSound() {
       g.gain.setValueAtTime(0.0001, now);
       g.gain.exponentialRampToValueAtTime(i ? 0.075 : 0.035, now + 0.09);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
-      o.connect(g); g.connect(out()); o.start(now); o.stop(now + 1.2);
+      o.connect(g); g.connect(cueOut()); o.start(now); o.stop(now + 1.2);
     });
   } catch { /* sin audio */ }
 }
