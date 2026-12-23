@@ -7,6 +7,7 @@ import { SHOWCASE, showcasePrice } from "./shop";
 import type { RarityId } from "../weapons/types";
 import * as THREE from "three";
 import { setFoeTheme } from "./enemyvariant";
+import { buildSigns, type Signage } from "./signage";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
@@ -189,6 +190,8 @@ export class Raid {
   private burnT = 0;
   /** Kit de ambientación del tema y estado previo de fondo/niebla (se restaura al desmontar). */
   private kit: ThemeKit | null = null;
+  /** Cartelería del mapa montado (signage.ts). */
+  signs: Signage | null = null;
   private prevBg: THREE.Scene["background"] = null;
   private prevFog: THREE.Scene["fog"] = null;
   /** Animaciones de la etapa (aspas, cadenas, chispas, rachas). */
@@ -325,7 +328,7 @@ export class Raid {
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
     disposeObject3D(this.group);
     this.scene.remove(this.group); this.group = new THREE.Group();
-    this.scan = null; resetMaterializeState(this.scanState);
+    this.signs = null; this.scan = null; resetMaterializeState(this.scanState);
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null; enemyGround.climb = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
@@ -1331,6 +1334,9 @@ export class Raid {
     // Atrezo y coberturas de los kits (madera, piedra, chapa) que iban en color plano: también con rugosidad y
     // normales, con UV en metros. Los emisivos, cristales y pantallas no se tocan.
     dressObject(g, 0.9);
+    // Cartelería: se mide sobre las mallas sueltas, antes de fundirlas. (Las plantas del ascensor y la
+    // defensa son una sola sala con su cabina: ahí no hay por dónde perderse)
+    if (map.rooms.length > 2) this.signs = buildSigns(map, { O, group: g, accent: pal.accent, openSky: !!kit.openSky, wallH: (r) => kit.parapet ?? r.h * kit.heightScale, doorH: CH });
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));

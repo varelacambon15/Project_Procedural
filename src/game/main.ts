@@ -893,7 +893,7 @@ async function boot() {
       autosave();
     },
   });
-  onLang(() => { renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); if (state === "forge") openForge(); });
+  onLang(() => { raid.signs?.repaint(); renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); if (state === "forge") openForge(); });
 
   function openScreen(s: "inventory" | "workbench" | "shop", storage = false) {
     state = s; input.unlock();

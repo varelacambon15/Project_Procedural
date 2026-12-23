@@ -35,6 +35,7 @@ const en: Dict = {
   "fx.echochamber": "Echo Chamber", "fx.echochamber.d": "Every 4th shot echoes twice.",
   // Rarezas y tipos
   "ui.lootDrop": "{r} drop: {n}", "ui.lootAcc": "Accessory found: {n}",
+  "sg.sector": "SECTOR", "sg.main": "Main route", "sg.side": "Side section", "sg.back": "Back to the entrance", "sg.plan": "SITE PLAN", "sg.here": "You are here", "sg.goal": "Final sector",
   "rarity.comun": "Common", "rarity.poco": "Uncommon", "rarity.rara": "Rare", "rarity.epica": "Epic", "rarity.legendaria": "Legendary",
   "type.pistol": "Pistol", "type.revolver": "Revolver", "type.smg": "SMG", "type.rifle": "Rifle", "type.bullpup": "Rifle",
   "type.shotgun": "Shotgun", "type.sniper": "Sniper Rifle", "type.launcher": "Launcher", "type.flamethrower": "Flamethrower", "type.lmg": "Machine Gun", "type.harpoon": "Harpoon Launcher",
@@ -238,6 +239,7 @@ const es: Dict = {
   "fx.verdict": "Veredicto final", "fx.verdict.d": "Los impactos de precisión explotan.",
   "fx.echochamber": "Cámara de eco", "fx.echochamber.d": "Cada 4.º disparo se repite dos veces.",
   "ui.lootDrop": "Botín {r}: {n}", "ui.lootAcc": "Accesorio encontrado: {n}",
+  "sg.sector": "SECTOR", "sg.main": "Ruta principal", "sg.side": "Sección lateral", "sg.back": "Hacia la entrada", "sg.plan": "PLANO DEL CENTRO", "sg.here": "Estás aquí", "sg.goal": "Sector final",
   "rarity.comun": "Común", "rarity.poco": "Poco común", "rarity.rara": "Rara", "rarity.epica": "Épica", "rarity.legendaria": "Legendaria",
   "type.pistol": "Pistola", "type.revolver": "Revólver", "type.smg": "Subfusil", "type.rifle": "Fusil", "type.bullpup": "Fusil",
   "type.shotgun": "Escopeta", "type.sniper": "Francotirador", "type.launcher": "Lanzacohetes", "type.flamethrower": "Lanzallamas", "type.lmg": "Ametralladora", "type.harpoon": "Lanza arpones",
