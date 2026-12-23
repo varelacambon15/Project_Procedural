@@ -35,7 +35,11 @@ const enTabla = (T, v) => { if (v <= T[0][0]) return T[0].slice(1); for (let i =
 const manguito = (x, y, z) => { const [a, b] = enTabla(PUNO, y), k = Math.hypot(x / a, z / b), g = Math.hypot(x / (a * a), z / (b * b)) || 1e-6; return Math.max(k > 1e-4 ? k * (k - 1) / g : -b, y - 0.02, -0.07 - y); };
 const pulgar = (x, y, z) => une(une(pg[0](x, y, z), pg[1](x, y, z), 0.002), pgNudo(x, y, z), 0.004);
 const palma = (x, y, z) => { let d = meta[0](x, y, z); for (let i = 1; i < 4; i++) d = une(d, meta[i](x, y, z), 0.013); d = une(d, hipo(x, y, z), 0.013); d = quita(d, hueco(x, y, z), 0.012); d = une(d, membrana(x, y, z), 0.012); d = une(d, tenar(x, y, z), 0.016); return une(d, manguito(x, y, z), 0.018); };
-const guante = (x, y, z) => { let d = palma(x, y, z); let f = Infinity; for (const g of dedo) f = une(f, g(x, y, z), 0.0025); d = une(d, f, 0.007); return une(d, pulgar(x, y, z), 0.007); };
+// (23/12) Los dedos rectos casi se tocan y los nudillos quedaban soldados en la malla: al separar el índice hacia el gatillo, esas
+// soldaduras se estiraban en puntas. Pasada la membrana, cada dedo se corta 0,9 mm antes del plano medio con el de al lado.
+const SEPARA = DEDOS.slice(1).map(([, x, , r], i) => (DEDOS[i][1] - DEDOS[i][2 + 1][0] + x + r[0]) / 2);
+const suelto = (i, x, y, z) => { const o = lerp(-0.006, 0.0009, suave(NUD + 0.005, NUD + 0.013, y)); let d = dedo[i](x, y, z); if (i > 0) d = Math.max(d, x - SEPARA[i - 1] + o); if (i < 3) d = Math.max(d, SEPARA[i] - x + o); return d; };
+const guante = (x, y, z) => { let d = palma(x, y, z); let f = Infinity; for (let i = 0; i < 4; i++) f = y > NUD + 0.009 ? Math.min(f, suelto(i, x, y, z)) : une(f, suelto(i, x, y, z), 0.0025); d = une(d, f, 0.007); return une(d, pulgar(x, y, z), 0.007); };
 // Protección de nudillos: una pieza moldeada con un lóbulo por nudillo, asentada sobre el dorso.
 const LOBULO = DEDOS.map(([, x], i) => ({ x: x * 0.985, y: 0.0742 - (i === 3 ? 0.005 : i === 0 ? 0.002 : 0), w: 0.0097 - (i === 3 ? 0.0009 : 0), l: 0.0142 - (i === 3 ? 0.0016 : 0) }));
 const GUARDA = (() => {
