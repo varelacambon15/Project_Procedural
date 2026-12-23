@@ -1180,7 +1180,7 @@ export class WeaponAssembler {
       const rc = parts.find((p) => p.role === "receiver"), gp = parts.find((p) => p.role === "grip"), mg = parts.find((p) => p.role === "magazine");
       if (rc && gp && gp.from !== rc.from && rc.from.pack !== "proc" && rc.from.id === "x-tar-21" /* (los demás cajones ya traen los suyos: tools/cortar-mangos.mjs) */) {
         group.updateMatrixWorld(true); const mb = mg ? new THREE.Box3().setFromObject(mg.object) : null, gb = new THREE.Box3().setFromObject(gp.object);
-        const g = gatillo(rc.object, gp.object, mb && mb.max.x > gb.max.x ? mb.min.x : Infinity); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
+        const g = gatillo(rc.object, gp.object, mb && mb.max.x > gb.max.x ? mb.min.x : Infinity, true); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
       }
     }
     // Acabado único por rol (descarta colores y texturas de origen)

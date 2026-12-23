@@ -78,21 +78,22 @@ export function glueUp(grip: THREE.Object3D, recv: THREE.Object3D, max = 0.045):
 /**
  * Gatillo y guardamonte cuando no los trae ni el cajón ni la empuñadura (22/12: varias armas de pack los llevaban en su propia
  * empuñadura y al montarles otra se quedaban sin ellos). Mira de verdad delante de la empuñadura, a la altura del dedo, y si
- * no hay nada construye los dos entre ella y `tope` (el cargador). Null si ya tiene o no hay sitio.
+ * no hay nada construye los dos entre ella y `tope` (el cargador). Null si ya tiene o no hay sitio
+ * (`seguro`: se sabe que el cajón no los trae; no se mira).
  */
-export function gatillo(recv: THREE.Object3D, grip: THREE.Object3D, tope: number): THREE.Group | null {
+export function gatillo(recv: THREE.Object3D, grip: THREE.Object3D, tope: number, seguro = false): THREE.Group | null {
   recv.updateMatrixWorld(true); grip.updateMatrixWorld(true);
   const ray = new THREE.Raycaster(), D = new THREE.Vector3(1, 0, 0), arriba = new THREE.Vector3(0, 1, 0), b = new THREE.Box3().setFromObject(grip), da = (o: THREE.Object3D[], x: number, y: number, d: THREE.Vector3, far: number, zs = [0.0004, 0.0021, -0.0021]) => {
     let m: number | null = null; for (const z of zs) { ray.set(new THREE.Vector3(x, y, z), d); ray.far = far; for (const h of ray.intersectObjects(o, true)) m = m === null ? h.distance : Math.min(m, h.distance); } return m;
   };
-  const suelo = (x: number) => { const l = [0.014, 0.024].map((d) => da([recv], x + d, b.min.y - 0.02, arriba, 0.32, [0.0135, -0.0135])).filter((q): q is number => q !== null); return l.length ? b.min.y - 0.02 + Math.max(...l) : null; }, frente = (y: number) => { const f = da([grip], b.max.x + 0.01, y, new THREE.Vector3(-1, 0, 0), 0.25, [0.0072, -0.0072]); return f === null ? null : b.max.x + 0.01 - f; };
+  const suelo = (x: number) => { const l = [0.014, 0.024].map((d) => da([recv], x + d, b.min.y - 0.02, arriba, 0.32, [0.0135, -0.0135])).filter((q): q is number => q !== null); return l.length ? b.min.y - 0.02 + Math.max(...l) : null; }, frente = (y: number) => { const f = [[0.0072, -0.0072], [0.003, -0.003, 0.0104, -0.0104]].reduce<number | null>((q, z) => q ?? da([grip], b.max.x + 0.01, y, new THREE.Vector3(-1, 0, 0), 0.25, z), null); return f === null ? null : b.max.x + 0.01 - f; };
   // (el suelo se mide a 13 mm del centro: los guardamontes que ya hay son más estrechos; y el frente, justo por debajo de él)
   let x0 = frente(b.max.y - (b.max.y - b.min.y) * 0.4), y0: number | null = null; for (let i = 0; i < 2; i++) { if (x0 === null) return null; y0 = suelo(x0); if (y0 === null) return null; x0 = frente(y0 - 0.014); } if (x0 === null || y0 === null) return null;
   let L = Math.min(0.05, tope - x0 - 0.002);
   // (el brocal del cargador, ancho y a plomo, es una pared que acorta el hueco; un gatillo que ya estuviera es estrecho)
   { const w = [0.006, 0.014, 0.022].flatMap((dy) => [0.0095, -0.0095].map((z) => da([recv], x0 + 0.001, y0! - dy, D, 0.05, [z]))); if (w.every((d) => d !== null)) L = Math.min(L, Math.min(...(w as number[])) - 0.0005); }
   if (L < 0.018 || b.min.y > y0 - 0.03) return null;
-  for (const dy of [0.006, 0.01, 0.014, 0.019]) { const d = da([recv, grip], x0 + 0.001, y0 - dy, D, L < 0.045 ? L - 0.002 : 0.045); if (d !== null && d > 0.006) return null; }
+  if (!seguro) for (const dy of [0.006, 0.01, 0.014, 0.019]) { const d = da([recv, grip], x0 + 0.001, y0 - dy, D, L < 0.045 ? L - 0.002 : 0.045); if (d !== null && d > 0.006) return null; }
   const g = new THREE.Group(), yb = y0 - 0.029, met = (geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, tag("procmetal")); m.castShadow = true; g.add(m); };
   met(sweep([[x0 - 0.006, yb + 0.004], ...guardPath(x0, x0 + L - 0.002, y0 + 0.002, yb, 0.003, 0.011).slice(3)], 0.0026, 0.0095, { segs: 1 }));
   met(sweep([[x0 + L * 0.52, y0 + 0.003], [x0 + L * 0.53, y0 - 0.006], [x0 + L * 0.47, y0 - 0.012], [x0 + L * 0.49, y0 - 0.018], [x0 + L * 0.58, y0 - 0.0225]], 0.0042, 0.0062, { segs: 1 }));
