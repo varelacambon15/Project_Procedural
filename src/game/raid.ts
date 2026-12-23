@@ -218,7 +218,8 @@ export class Raid {
       for (const k of st.room.enemies) {
         const d = this.spawnIn(st, player, k), c = d.chase; if (!c) continue;
         const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
-        c.target = () => { const p = base(); return new THREE.Vector3(THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx), p.y, THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz)); };
+        const clamp = (p: THREE.Vector3) => { p.x = THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz); };
+        c.target = () => { const p = base().clone(); clamp(p); return p; }; c.clamp = clamp;
         this.sleepers.set(d, { st, chase: c }); d.chase = null;
       }
     }

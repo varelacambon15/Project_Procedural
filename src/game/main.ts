@@ -1814,7 +1814,8 @@ async function boot() {
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
-  });
+  });  waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
+
   mobs.playerLevel = () => inv.progress.level;
   // Radio de la escuadra (02/12): una para todo el juego; voces en assets/sonidos/voces (si faltan, queda muda)
   const radio = new Radio(); void radio.load();

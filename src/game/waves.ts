@@ -4,9 +4,9 @@ import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose } from "./dispose";
-import { blastDamage, pickHealTarget, separation, strikePattern } from "./enemyai";
+import { blastDamage, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
-import { Squad } from "./squad";
+import { Squad, type SquadEnv } from "./squad";
 import type { WarnKind } from "./warnsfx";
 import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
 import type { Radio } from "./radio";
@@ -258,7 +258,7 @@ export class Waves {
   private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false, gm?: GunmanProfile): THREE.Vector3 | null {
     if (!from.alive) return null;
     const core = (from as unknown as { toCore?: boolean }).toCore && this.core ? this.core.pos : null;
-    const armed = bullet && this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = (core ?? this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, core ? 1.2 : 1.4, 0));
+    const armed = bullet && this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = (core ?? from.suppressAt ?? this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, core ? 1.2 : 1.4, 0));
     if (bullet && !armed) at.y += 0.05 * (from.kind.scale ?? 1); // (las balas salen del arma, a la altura del pecho)
     const dir = target.sub(at).normalize(); if (spread) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spread).normalize();
     // (sin luz: el número de luces de la escena es fijo; brillo con material básico y un halo aditivo)
@@ -401,6 +401,16 @@ export class Waves {
     const line = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(line); this.aims.push({ d, t: 1.2, line, speed, dmg }); this.ev.onWarn?.("beam", d.center, 1.2, true);
   }
+  /** Granadas del jugador en juego (las pone el juego): la escuadra se aparta de ellas. */
+  threats?: () => { id: number; at: THREE.Vector3; r: number; age: number }[];
+  private squadEnv(): SquadEnv {
+    const pl = this.decoy?.() ?? this.player(), at = (p: P2, y: number, o: THREE.Vector3) => o.set(p.x, pl.y + y, p.z);
+    return {
+      threats: this.threats?.().map((g) => ({ id: g.id, at: { x: g.at.x, z: g.at.z }, r: g.r, age: g.age })),
+      los: (a, b) => !segmentBlocked(at(a, 1.3, _va), at(b, 1.4, _vb)),
+      open: (a, b) => !segmentBlocked(at(a, 0.7, _va), at(b, 0.7, _vb)),
+    };
+  }
   /** Coberturas para la escuadra: cajas de colisión de altura de pecho y huella de caja o columna (sin suelos ni muros largos). */
   private covers() {
     const out: { min: { x: number; z: number }; max: { x: number; z: number } }[] = [];
@@ -418,11 +428,15 @@ export class Waves {
     const t0 = performance.now();
     const pl = this.decoy?.() ?? this.player();
     const ranged = (data.ranged as Record<string, { range: number }>);
-      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers());
+      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers(), this.squadEnv());
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
-      d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null;
+      d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null; if (d.squadGoal && d.chase?.clamp) d.chase.clamp(d.squadGoal);
+      d.squadRun = out.running.has(d.num);
       d.squadHold = !!g && out.holding.has(d.num);
+      // (a ciegas solo si la línea sale limpia: nunca contra la pared que tiene delante)
+      const sup = d.alive ? out.suppress.get(d.num) : undefined; d.suppressAt = null;
+      if (sup) { const p = new THREE.Vector3(sup.x, pl.y, sup.z), e = p.clone().setY(p.y + 1.4); if (!segmentBlocked(d.center, _va.copy(d.center).lerp(e, 0.55))) d.suppressAt = p; }
     }
     for (const g of out.grenades) {
       const d = hum.find((x) => x.num === g.num); if (!d) continue;

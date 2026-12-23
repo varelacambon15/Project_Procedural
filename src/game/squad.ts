@@ -3,13 +3,20 @@
 import type { P2 } from "./enemyai";
 import {
   assignRoles, assignTactics, baseTactic, CHARGERS, DOME_COOLDOWN, DOME_MAX_FRAC, DOME_SECONDS, eliteDownAlert,
-  escortPoint, flankTarget, medicPost, pickCover, pickDomeTarget, retreatPoint, roleTelegraph, shouldThrowGrenade, sniperMine,
+  escortPoint, flankTarget, medicPost, pickDomeTarget, retreatPoint, roleTelegraph, shouldThrowGrenade, sniperMine,
   sniperRelocate, sniperPost, SNIPER_MINE_COOLDOWN, SNIPER_RELOAD_SHOTS, wantsTurret,
-  GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, RETREAT_SECONDS, type Role, type Tactic, type TacticMember, type TacticOrder,
+  FLUSH_AFTER, FLUSH_UNTIL, GRENADE_REACT, grenadeReaction, HURT_RETREAT_SECONDS, MAX_SUPPRESSING, PEEK_HIDE, PEEK_OUT, peekPoints, pickCoverSpot, wantsHurtRetreat, wantsSuppress,
+  GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, RETREAT_SECONDS, type CoverBox, type CoverSpot, type Role, type Tactic, type TacticMember, type TacticOrder,
 } from "./squadai";
 
 /** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). `shots`: disparos hechos (francotirador). */
 export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number; shots?: number }
+/** Lo que la escuadra sabe del sitio. Todo es opcional: sin ello se comporta como en campo abierto. */
+export interface SquadEnv {
+  /** Granadas del jugador a punto de estallar (`age`: segundos a la vista). */ threats?: readonly { id: number; at: P2; r: number; age: number }[];
+  /** ¿Se ve al jugador de pie en `p` desde `from`? */ los?(from: P2, p: P2): boolean;
+  /** ¿Se puede correr en línea recta? */ open?(from: P2, to: P2): boolean;
+}
 export interface Callout { situacion: string; num: number }
 export interface SquadOut {
   /** Destino de escuadra por miembro (null: persecución normal). */ goals: Map<number, P2 | null>;
@@ -20,6 +27,8 @@ export interface SquadOut {
   /** Cúpulas de escudo del sanitario sobre un aliado malherido (`target` = número de miembro). */
   domes: { num: number; target: number; at: P2; seconds: number; frac: number }[];
   /** Minas que deja el francotirador al acercarse el jugador. */ mines: { num: number; at: P2 }[];
+  /** Fuego de supresión: a qué punto dispara cada uno aunque no te vea. */ suppress: Map<number, P2>;
+  /** Los que corren (granada a los pies o malheridos): no se paran a disparar. */ running: Set<number>;
   /** Avisos de este paso, por prioridad (Waves los pasa a la radio, que filtra con su puerta). */ callouts: Callout[];
 }
 
@@ -52,10 +61,13 @@ export class Squad {
   private peak = 0; private lastSaid = false;
   private suppressSaid = new Set<number>();
   private orderSig = "";
+  /** Dónde vio la escuadra al jugador por última vez y desde cuándo no lo ve nadie (Infinity: nunca). */ private lastSeen: P2 | null = null; private lostT = Infinity; private lostSaid = true;
+  private spots = new Map<number, CoverSpot>(); private peek = new Map<number, { t: number; out: boolean; at: P2 | null }>();
+  private hurtT = new Map<number, number>(); private hurtDone = new Set<number>(); private hurtGoal = new Map<number, P2>(); private fleeing = new Map<string, P2>();
 
   /** Un paso. `covers` solo se pide al repartir roles (cada 0,5 s). */
-  tick(dt: number, now: number, members: SquadMember[], player: P2, covers: () => { min: P2; max: P2 }[]): SquadOut {
-    const out: SquadOut = { goals: this.goals, holding: new Set(), grenades: [], turrets: [], domes: [], mines: [], callouts: [] };
+  tick(dt: number, now: number, members: SquadMember[], player: P2, covers: () => CoverBox[], env: SquadEnv = {}): SquadOut {
+    const out: SquadOut = { goals: this.goals, holding: new Set(), grenades: [], turrets: [], domes: [], mines: [], suppress: new Map(), running: new Set(), callouts: [] };
     const alive = members.filter((m) => m.alive);
     const tm: TacticMember[] = members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key, hurt: m.hurt }));
     if (!alive.length) this.resetCombat();
@@ -67,11 +79,17 @@ export class Squad {
     for (const [k, v] of this.fleeT) this.fleeT.set(k, v - dt);
     if (this.retreatT > 0) this.retreatT = Math.max(0, this.retreatT - dt);
 
+    // Memoria compartida: el último sitio donde alguien vio al jugador
+    if (alive.some((m) => m.sees)) { this.lastSeen = { x: player.x, z: player.z }; this.lostT = 0; this.lostSaid = false; } else this.lostT += dt;
+    for (const [k, v] of this.hurtT) this.hurtT.set(k, v - dt);
+
     // Roles y destinos (cada 0,5 s)
     this.roleT -= dt;
     if (this.roleT <= 0) {
       this.roleT = ROLE_EVERY;
       this.roles = assignRoles(members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key })), player);
+      // (quien está asomándose sigue en su cobertura: ese paso de lado lo convertía en flanco y la abandonaba)
+      for (const [k, r] of this.roles) if (r.role === "flank" && this.peek.has(k) && this.spots.has(k)) this.roles.set(k, { role: "suppress" });
       this.tactics = assignTactics(tm, player);
       const boxes = alive.length > 1 ? covers() : [], taken: P2[] = [];
       this.goals = new Map();
@@ -79,10 +97,12 @@ export class Squad {
         const r = this.roles.get(m.num);
         const t = this.tactics.get(m.num);
         let g: P2 | null = null;
+        if (r?.role !== "suppress" && r?.role !== "hold") { this.spots.delete(m.num); this.peek.delete(m.num); }
         if (r?.role === "flank" && r.side) g = flankTarget(m.pos, player, r.side);
         else if ((r?.role === "suppress" || r?.role === "hold") && (m.reach ?? 0) > 0) {
-          g = pickCover(m.pos, player, boxes, taken);
+          const sp = pickCoverSpot(m.pos, player, boxes, taken, 12, this.spots.get(m.num)?.box); g = sp?.at ?? null;
           if (g && d2(g, player) > (m.reach ?? 0)) g = null; // (desde ahí no llegaría a disparar)
+          if (sp && g) this.spots.set(m.num, sp); else { this.spots.delete(m.num); this.peek.delete(m.num); }
           if (g) taken.push(g);
         }
         // Papeles especialistas (LISTA 28): cada tipo hace lo suyo, no solo «avanzar o cubrirse».
@@ -167,7 +187,17 @@ export class Squad {
         out.callouts.push({ situacion: "order_suppress", num: m.num });
       }
     }
-    for (const m of alive) { const g = this.goals.get(m.num); if (g && (this.roles.get(m.num)?.role === "suppress" || this.roles.get(m.num)?.role === "hold") && d2(m.pos, g) < 0.8) out.holding.add(m.num); }
+    this.peekTick(dt, alive, player, env);
+    this.hurtTick(alive, player, covers, out);
+    this.threatTick(alive, tm, env, out);
+    for (const m of alive) { if (out.running.has(m.num)) continue; const g = this.goals.get(m.num); if (g && (this.roles.get(m.num)?.role === "suppress" || this.roles.get(m.num)?.role === "hold") && d2(m.pos, g) < 0.8) out.holding.add(m.num); }
+
+    // Supresión: mientras nadie te ve, uno o dos fijan el último sitio donde estabas y los demás se mueven
+    if (this.lastSeen && this.lostT > 0) {
+      const at = this.lastSeen, can = alive.filter((m) => !out.running.has(m.num) && this.roles.get(m.num)?.role !== "flank" && wantsSuppress(m.key, m.sees, this.lostT, d2(m.pos, at), m.reach ?? 0)).sort((a, b) => d2(a.pos, at) - d2(b.pos, at));
+      for (const m of can.slice(0, MAX_SUPPRESSING)) { out.suppress.set(m.num, at); if (!this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); } }
+      if (!this.lostSaid && this.lostT > 1) { this.lostSaid = true; const t = alive.find((m) => !MUTE.has(m.key) && !out.suppress.has(m.num)); if (t) out.callouts.push({ situacion: "lost", num: t.num }); }
+    }
 
     // Avisos
     const talkers = alive.filter((m) => !MUTE.has(m.key));
@@ -186,7 +216,7 @@ export class Squad {
       if (m.sees && !prev && !MUTE.has(m.key) && now - (this.lastSpot.get(m.num) ?? -Infinity) > SPOT_GAP) { out.callouts.push({ situacion: "spot", num: m.num }); this.lastSpot.set(m.num, now); }
       this.seeing.set(m.num, m.sees);
       if ((m.key === "cyberrifle" || m.key === "gunner") && out.holding.has(m.num) && m.sees && !this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); }
-      if (!out.holding.has(m.num)) this.suppressSaid.delete(m.num);
+      if (!out.holding.has(m.num) && !out.suppress.has(m.num)) this.suppressSaid.delete(m.num);
     }
     this.peak = Math.max(this.peak, alive.length);
     if (alive.length === 1 && this.peak >= 3 && !this.lastSaid && !MUTE.has(alive[0].key)) { out.callouts.push({ situacion: "last", num: alive[0].num }); this.lastSaid = true; }
@@ -195,7 +225,13 @@ export class Squad {
     // Granadas: cyelite, cibercapitan y comandante que ven al jugador quieto
     const friendlyNear = alive.some((m) => d2(m.pos, player) < 4);
     for (const m of alive) {
-      if (!THROWERS.has(m.key) || !m.sees) continue;
+      if (!THROWERS.has(m.key) || out.running.has(m.num)) continue;
+      if (!m.sees) { // (escondido y quieto: una granada al último sitio donde te vieron, no a donde estés ahora)
+        const at = this.lastSeen; if (!at || this.lostT < FLUSH_AFTER || this.lostT > FLUSH_UNTIL) continue;
+        if (!shouldThrowGrenade({ dist: d2(m.pos, at), playerStillFor: 0, playerInCover: true, squadCooldown: this.squadCd, selfCooldown: this.selfCd.get(m.num) ?? 0, friendlyNearTarget: alive.some((o) => d2(o.pos, at) < 4) })) continue;
+        out.grenades.push({ num: m.num, at: { ...at } }); this.squadCd = GRENADE_SQUAD_COOLDOWN; this.selfCd.set(m.num, GRENADE_SELF_COOLDOWN);
+        break;
+      }
       if (shouldThrowGrenade({ dist: d2(m.pos, player), playerStillFor: this.still, playerInCover: false, squadCooldown: this.squadCd, selfCooldown: this.selfCd.get(m.num) ?? 0, friendlyNearTarget: friendlyNear })) {
         out.grenades.push({ num: m.num, at: { x: player.x, z: player.z } });
         this.squadCd = GRENADE_SQUAD_COOLDOWN; this.selfCd.set(m.num, GRENADE_SELF_COOLDOWN);
@@ -213,16 +249,65 @@ export class Squad {
     return out;
   }
 
+  /** Cobertura alta: quien está detrás y no ve al jugador se asoma por el canto desde el que sí, dispara y vuelve. */
+  private peekTick(dt: number, alive: SquadMember[], player: P2, env: SquadEnv) {
+    if (!env.los) return;
+    for (const m of alive) {
+      const sp = this.spots.get(m.num), g = this.goals.get(m.num);
+      if (!sp || !g || (m.reach ?? 0) <= 0 || !m.alive) { this.peek.delete(m.num); continue; }
+      let p = this.peek.get(m.num);
+      if (!p) { if (m.sees || d2(m.pos, sp.at) > 0.8) continue; p = { t: PEEK_HIDE * 0.5, out: false, at: null }; this.peek.set(m.num, p); }
+      p.t -= dt;
+      if (p.t <= 0) {
+        p.out = !p.out; p.t = p.out ? PEEK_OUT : PEEK_HIDE; p.at = null;
+        if (p.out) { const ok = peekPoints(sp, player).filter((q) => env.los!(q, player) && (env.open?.(m.pos, q) ?? true)).sort((a, b) => d2(a, m.pos) - d2(b, m.pos)); if (ok[0]) p.at = ok[0]; else p.out = false; }
+      }
+      this.goals.set(m.num, p.out && p.at ? p.at : sp.at);
+    }
+  }
+  /** Malherido y con compañeros: se retira a una cobertura lejos del jugador (o junto al sanitario) y luego vuelve. */
+  private hurtTick(alive: SquadMember[], player: P2, covers: () => CoverBox[], out: SquadOut) {
+    for (const m of alive) {
+      if (wantsHurtRetreat(m.key, m.hurt ?? 0, alive.length - 1, this.hurtDone.has(m.num))) {
+        this.hurtDone.add(m.num); this.hurtT.set(m.num, HURT_RETREAT_SECONDS);
+        const med = alive.find((o) => o.key === "medic" && d2(o.pos, m.pos) < 14), far = d2(m.pos, player);
+        const boxes = covers().filter((b) => Math.hypot((b.min.x + b.max.x) / 2 - player.x, (b.min.z + b.max.z) / 2 - player.z) > Math.max(8, far - 1));
+        this.hurtGoal.set(m.num, med ? retreatPoint(med.pos, player, d2(med.pos, player) + 1.2) : pickCoverSpot(m.pos, player, boxes, [...this.hurtGoal.values()], 14)?.at ?? retreatPoint(m.pos, player, Math.max(far, 12) + 4));
+        if (!MUTE.has(m.key)) out.callouts.push({ situacion: "order_retreat", num: m.num });
+      }
+      if ((this.hurtT.get(m.num) ?? 0) > 0) { const g = this.hurtGoal.get(m.num)!; this.goals.set(m.num, g); this.peek.delete(m.num); if (d2(m.pos, g) > 0.8) out.running.add(m.num); }
+      else if (this.hurtGoal.delete(m.num)) this.hurtT.delete(m.num);
+    }
+  }
+  /** Granada del jugador a los pies: tras un instante, los que están en su radio salen corriendo por el lado despejado. */
+  private threatTick(alive: SquadMember[], tm: TacticMember[], env: SquadEnv, out: SquadOut) {
+    const th = env.threats ?? []; if (!th.length) { this.fleeing.clear(); return; }
+    for (const g of th) {
+      if (g.age < GRENADE_REACT) continue;
+      for (const e of grenadeReaction(tm, g.at, g.r)) {
+        const m = alive.find((x) => x.num === e.id); if (!m || m.key === "guardian" || m.key === "warden" || m.key === "boss") continue; // (el escudo aguanta; los jefes no huyen)
+        const id = `${g.id}:${m.num}`; let to = this.fleeing.get(id);
+        if (!to) {
+          const a0 = Math.atan2(e.flee.z - g.at.z, e.flee.x - g.at.x), R = g.r + 1.5;
+          for (const da of [0, 0.7, -0.7, 1.4, -1.4]) { const q = { x: g.at.x + Math.cos(a0 + da) * R, z: g.at.z + Math.sin(a0 + da) * R }; if (env.open?.(m.pos, q) ?? true) { to = q; break; } }
+          this.fleeing.set(id, to ??= e.flee);
+        }
+        this.goals.set(m.num, to); this.peek.delete(m.num); out.running.add(m.num);
+      }
+    }
+  }
+
   /** Sin humanoides vivos (fin de combate): se reinician los despliegues de un solo uso y la retirada. */
   resetCombat() {
     this.turretDone.clear(); this.sniperReloc.clear(); this.relocDone.clear(); this.mineCd.clear(); this.fleeT.clear();
     this.turretCd.clear(); // (E12: en un combate nuevo el cibercapitán vuelve a esperar sus 6 s para la primera mini-torreta)
-    this.retreatT = 0;
+    this.retreatT = 0; this.lastSeen = null; this.lostT = Infinity; this.lostSaid = true;
+    this.spots.clear(); this.peek.clear(); this.hurtT.clear(); this.hurtDone.clear(); this.hurtGoal.clear(); this.fleeing.clear();
   }
 
   /** Olvida a los que ya no están (para que los mapas no crezcan sin fin). */
   prune(keep: Set<number>) {
-    const maps: { keys(): IterableIterator<number>; delete(k: number): boolean }[] = [this.selfCd, this.seeing, this.lastSpot, this.wasAlive, this.turretDone, this.turretCd, this.domeCd, this.mineCd, this.fleeT, this.relocDone, this.snipeSide, this.chargeSaid, this.sniperReloc];
+    const maps: { keys(): IterableIterator<number>; delete(k: number): boolean }[] = [this.selfCd, this.seeing, this.lastSpot, this.wasAlive, this.turretDone, this.turretCd, this.domeCd, this.mineCd, this.fleeT, this.relocDone, this.snipeSide, this.chargeSaid, this.sniperReloc, this.spots, this.peek, this.hurtT, this.hurtDone, this.hurtGoal];
     for (const m of maps) for (const k of [...m.keys()]) if (!keep.has(k)) m.delete(k);
   }
 }
