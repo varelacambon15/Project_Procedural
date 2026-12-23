@@ -1,0 +1,101 @@
+# Fallos de Proving Grounds
+
+Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiempos se refieren a inicio.webm salvo indicación expresa.
+
+## Agente A
+
+### Molesta mucho
+
+#### AST-012 · La mano ocupa el centro de la mira del Raven 7 · A
+
+**Molesta mucho.** Banco de armas, sin sala. `662b36898e67c02cedf6d511f4fdfb5f3450a8db`. Generar sniper 12, Raven 7, cinco cartuchos, alza de hierro, apoyo frontal. Cámara del arma a 640 × 360, VM_FOV y VM_BACK del juego. Equipar, esperar 350 pasos de 1/60 s y mantener apuntado. Dos de dos repeticiones largas, además del caso inicial.
+
+[A 0,750 y 4,083 s de apuntado](03/03-raven.webp). El centro queda sobre el guante incluso con aimT prácticamente 1. Se esperaba ver el blanco entre las referencias de hierro. En el banco hubo 404 sin relación demostrada. **Sospecha** en `src/game/gun.ts:3314-3325`, selección de postura y penalización por cruzar la línea de tiro. Comprobar la pose final tras el ajuste. No se midió dónde impacta la bala.
+
+#### AST-013 · El revólver dispara con el índice separado del gatillo · A
+
+**Molesta mucho.** Mismo banco y commit de AST-012. Generar revolver, equipar lleno, esperar 360 pasos a 60 Hz en reposo y activar fire un paso. Vista de control desde el lateral del guardamonte. 6/6 con hueco visible y consumo de una bala. Se esperaba que la yema llegase al gatillo al disparar. Sin excepción asociada, hubo un 404 de origen sin confirmar.
+
+[Primer paso de disparo, +0,017 s](03/03-tiro.webp). En orden de lectura, Bushwhack 1, Gravedigger 357 Mk II 12, Bushwhack 23, Sheriff 34, Rattler 57 Mk III 45 y Bushwhack Mk III 56. [En reposo](03/03-indices.webp) también se aprecia en las pistolas M-674H O Mk III 67 y P72 Wasp 100. No sumo estas últimas como disparos comprobados.
+
+**Sospecha** en `src/game/gun.ts:2971-2973`. El objetivo se calcula con un desplazamiento fijo desde el guardamonte. Comparar contra la posición de cada gatillo.
+
+### Se nota
+
+#### AST-014 · En el primer equipamiento la mano tarda en alcanzar el guardamonte · A
+
+**Se nota.** Mismo banco y commit, V7309-RCGP, pistol 1, partida aislada sin escena de mundo. Crear Gun y equipar directamente como primera arma con caché fría. Dejarla quieta. [A 1,667 s y 11,667 s simulados](03/03-ajuste.webp). A los 100 pasos el índice queda detrás del guardamonte, 2/2. En la repetición larga ya está dentro a los 340 pasos y mantiene la postura a los 700. Se esperaba conservar un apoyo aproximado desde el primer encuadre. Sin error atribuible.
+
+**Sospecha** en `src/game/gun.ts:3495-3500`. La búsqueda seguía activa a los 100 pasos. Usa un presupuesto de reloj real, por lo que la duración en una partida normal puede variar. No se ha medido en GPU física.
+
+#### AST-011 · La comprobación de apoyo rechaza un ancla separada del cargador · A
+
+**Se nota en la suite.** Unión local `022f2d59c52b6dfaf9a5a2a91157383d7b617169`, sin sala. Ejecuta `npx vitest run tests/grip_support.test.ts --testTimeout=120000`. Subfusil Jackal O, semilla 518, apoyo envolvente. Falla 2/2. Consola, «el ancla de apoyo cae sobre el cargador (x=-0.006, mag -0.026..0.064)».
+
+[Proyección de la comprobación estática](01/jackal.webp). A partir de la geometría ensamblada, el triángulo más próximo de los 1584 del cargador dista 31,40 mm del ancla. El punto está en la caja, en el hueco que deja la curva. La prueba debería distinguir esa situación del contacto real. No prueba dónde están los dedos.
+
+**Sospecha** en `tests/grip_support.test.ts:92-94`. Solo contrasta las coordenadas contra la caja. Comprobar la sección a la altura de la mano antes de dar por mala la postura.
+
+## Agente B
+
+### Bloquea
+
+#### AST-008 · La primera escritura del registro cierra Vite · B
+
+**Bloquea el servidor de desarrollo.** Hall, puños, sin semilla. Node 24.22.3. Activa el registro, inicia partida y pulsa F8 antes del primer volcado. 1/1. En bajo.webm, F8 a 00:56,440, [registro activo a 00:59,185](01/registro.webp), `net::ERR_CONNECTION_REFUSED` a 01:05,120. La pestaña sigue funcionando, pero recargar falla. F10 recuperó una captura y, al repetir tras el volcado, también eventos desde memoria.
+
+Aislado 1/1 sin juego. Tras GET / con 200, POST JSON a `/__session/write` con `{"rel":"prueba-astra/eventos.jsonl","b64":"e30K"}` cierra la conexión y el proceso sale con código 1. Se esperaba guardar tres bytes y mantener el servidor. Terminal, `TypeError [ERR_INVALID_ARG_TYPE]: The "cb" argument must be of type function. Received undefined` en `mkdir`.
+
+Sospecha en `vite.config.ts:2,31-32`. El código usa promesas con dos funciones de callbacks. Revisar la importación de `mkdir` y `writeFile` desde `node:fs/promises`.
+
+### Se nota
+
+#### AST-001 · El cambio de idioma deja rótulos del hall y la carga en inglés · B
+
+**Se nota.** 1/1 cambio de idioma. Inicio y hall, puños, sin semilla. Arranca con perfil vacío en inglés, pulsa «Language», elige «Nueva partida» y mira al frente y a la izquierda. En la misma sesión, «INITIALISING» y «INICIALIZANDO» conviven. El HUD y el aviso están en español, pero siguen «FIRING RANGE», «MISSION CONTROL» y «CONTRACTS». Deberían leerse «CAMPO DE TIRO», «SALA DE MANDO» y «CONTRATOS» al cambiar el idioma. Sin error de consola asociado.
+
+En `inicio.webm`, [carga a 02:56,330](01/fase.webp), [entrada a 03:11,210](01/entrada.webp) y [lateral a 03:45,365](01/lateral.webp). Sospecha en `src/game/loading.ts:83` y `src/game/world.ts:350,501,585`. Se construyen con el idioma inicial. Revisar la actualización de `src/game/main.ts:886`.
+
+#### AST-002 · Se ve el destino antes de su pantalla de carga · B
+
+**Se nota.** 2/2 entradas. Menú inicial → Nueva partida → hall, puños, sin semilla. En `inicio.webm` se ven [manos y HUD a 02:53,422](01/carga.webp), [carga al 16 % a 02:56,330](01/fase.webp) y el hall de nuevo a 03:03,391. La carga debería cubrir la transición desde el menú hasta el primer fotograma jugable. Sin excepción asociada al cambio de pantalla. La duración está condicionada por el renderizado por software. Sospecha en `src/game/main.ts:842,1074,1605-1610`, por el orden de reanudación, montaje y presentación.
+
+#### AST-003 · La copia de prueba pide texturas KTX2 ausentes · B
+
+**Se nota.** 2/2 arranques. Arranque limpio y hall, antes de equipar arma. Arranca Vite desde la mezcla indicada en [01](01.md) y abre sin parámetros. En consola, `materiales PBR: M03 no disponible, se mantiene el anterior Error: Missing KTX 2.0 identifier.` También M01, M02, M04, M05, M08, M09 y M11. [Hall con materiales de reserva, 03:11,210](01/entrada.webp). El primer aviso precede al vídeo. La presencia del fallo se comprueba por consola y árbol de Git. La imagen sola no identifica qué mapa ha fallado.
+
+Se esperaría cargar los mapas o elegir directamente la alternativa prevista. Sospecha en `.gitignore:17` y `src/game/pbrmaterials.ts:45,173-179`. Hay 0 KTX2 en la mezcla y 36 en `claude/e24-graficos` (28405633ff7708de75bc065fd905376a02afa7e3). Comprobar inclusión antes de atribuirlo al cargador.
+
+#### AST-006 · El terminal tapa su propio rótulo y su pantalla · B
+
+**Se nota.** Hall, puños, sin semilla. Desde el centro, acércate al terminal entre la forja y el taller. Al aparecer «E Terminal expendedor», el copete oculta el texto del cartel y la pantalla queda gris. [Vídeo inicio, 09:57,677](01/terminal.webp). Deberían leerse el rótulo y la pantalla desde el punto de uso. Sin aviso de consola relacionado. 1/1.
+
+Sospecha en `src/game/world.ts:416-418,428,431,491-501`. El plano de la pantalla está a 0,41 m y la caja del marco alcanza 0,42 m, un centímetro por delante. El cartel está en la pared detrás del copete.
+
+#### AST-007 · La primera cápsula anuncia 120 CR cuando es gratis · B
+
+**Se nota.** Hall → tienda, puños, sin semilla, primera apertura de una partida nueva a 960 × 540. Desplázate hasta ver la cápsula común. Indica [120 CR a 10:31,321](01/precio.webp). Sigue bajando hasta [«Abrir · Gratis» a 11:26,823](01/gratis.webp) y abre. [Saldo de 150 CR a 11:45,140](01/revolver.webp). 1/1. El cobro es correcto. El precio visible debería indicar «Primera gratis / First one free» mientras se aplique. Sin error de consola asociado. Sospecha en `src/game/ui/shop.ts:122,131`. Solo el botón consulta `isFree`.
+
+#### AST-010 · Las capas de música dejan de estar sincronizadas cerca del final · B
+
+**Se nota.** Director musical aislado, sin sala, arma ni semilla. Precargar los OGG de jefe en Chromium. Activar fase 1, situar j1 en 116,500 s, esperar a seeked y cambiar a fase 2. Repetir en incursión de exploración a alerta. [Captura de los relojes en el cambio y 160 ms después](01/desfase.webp). Sin error en consola.
+
+j2 entra a 115,026 en vez de 116,500 s (3/3), igual que i2 (1/1). A los 60 s ambas parejas coinciden (2/2). El desfase medido no demuestra un corte audible.
+
+**Sospecha** en `src/game/music.ts:171`. Limita el inicio a duración menos cinco segundos aunque la capa anterior aún no haya empezado el bucle.
+
+### Detalle
+
+#### AST-004 · La limpieza del muñeco de precarga deja un cuerpo activo · B
+
+**Detalle.** 2/2 entradas. Nueva partida, carga del hall, puños, sin semilla. Abre consola y entra con física predeterminada. A los 176,18 s del registro, `precalentado del ragdoll TypeError: Cannot read properties of null (reading 'add')`. [Escena durante el aviso, 02:56,114](01/carga.webp). El juego continúa. No he medido un coste atribuible a este cuerpo.
+
+Reproducción aislada en 3/3 instancias nuevas de `PhysicsLayer` con escena y lista de blancos vacías, cámara nueva y objetos de prueba desactivados. Tras cargar Rapier quedan 1 cuerpo dinámico, 1 nodo y 0 muñecos registrados. Se esperan 0 dinámicos y 0 nodos. Sospecha en `src/game/physworld.ts:64-73` y `src/game/ragdoll.ts:195,453-454`. El grupo raíz nace sin padre y la restitución llama a `n.parent.add` antes de retirar el último cuerpo.
+
+#### AST-005 · La ayuda del nombre se corta en mitad de una palabra · B
+
+**Detalle.** 1/1 cambio de idioma. Menú inicial, sin sala, arma ni semilla. A 960 × 540 cambia inglés a español, abre Ajustes y deja «Tu nombre» vacío. Se ve «¿Cómo quieres que te llame el asist…» sin llegar a «del hall?». [Vídeo inicio, 00:31,815](01/ajustes.webp). Sin error de consola. Debería caber completo. Propuesta ES «¿Cómo te llamo?», EN «What should I call you?», o usar texto auxiliar con salto de línea. Sospecha en `src/game/ui/start.ts:85` y `src/i18n-menus.ts:183`.
+
+#### AST-009 · REC se superpone al contador de triángulos · B
+
+**Detalle.** 1/1. Activa contador de FPS y registro a la vez. Entra al hall a 960 × 540 con los puños, sin semilla. En [bajo.webm a 00:59,185](01/registro.webp) las letras rojas de REC tapan la última cifra y la unidad en la esquina superior derecha. Deberían ocupar líneas distintas. Sin aviso de consola relacionado. Sospecha en `src/game/main.ts:201,269` y `src/game/game.css:420`. Ambos elementos tienen posición fija a 6 y 10 px del borde superior.
