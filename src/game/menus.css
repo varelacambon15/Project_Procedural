@@ -231,6 +231,26 @@ body.touch .actions .btn kbd { display: none !important; }
 .settings input[type="text"]::placeholder { color: var(--t-dim); opacity: 1; }
 .settings output { font-family: var(--display); font-size: 20px; text-align: right; color: var(--sim); }
 .settings .row .tog, .settings .row .seg { grid-column: 2 / span 2; justify-self: start; }
+.settings h3 { margin: 14px 0 2px; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--amber); }
+.settings > .note { margin: 4px; }
+.settings output small { display: block; font-family: var(--mono); font-size: 12px; line-height: 1.15; color: var(--t-dim); }
+/* Daltonismo: muestra de los colores con significado, con la marca de forma que los acompaña */
+.cblegend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 4px 8px; border-bottom: 1px dashed var(--t-line); font-size: 14px; }
+.cblegend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cblegend svg { width: 1em; height: 1em; flex: none; }
+.pips { display: inline-flex; gap: 2px; align-items: center; }
+.pips b { width: 5px; height: 5px; background: currentColor; transform: rotate(45deg); }
+/* Sticks en directo: el cuadro es el recorrido, lo oscuro es la zona muerta y el punto, dónde está el stick */
+.sticks { display: flex; align-items: center; gap: 14px; padding: 8px 4px; }
+.stick { position: relative; width: 84px; height: 84px; flex: none; overflow: hidden; border: 1px solid var(--t-line2); background: rgba(127, 230, 236, 0.1); }
+.stick .band, .stick .core { position: absolute; background: rgba(4, 8, 10, 0.55); }
+.stick .band.h { left: 0; right: 0; top: 50%; height: var(--dead); transform: translateY(-50%); }
+.stick .band.v { top: 0; bottom: 0; left: 50%; width: var(--dead); transform: translateX(-50%); }
+.stick .core { left: 50%; top: 50%; width: var(--dead); height: var(--dead); transform: translate(-50%, -50%); outline: 1px dashed var(--t-dim); }
+.stick .dot { position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--t-ink); }
+.stick.live .dot { background: var(--sim); border-color: var(--sim); }
+.sticks.off .stick { opacity: 0.45; }
+.sticks .note { white-space: pre-line; margin: 0; }
 input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; width: 100%; cursor: pointer; }
 input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--t-line2), var(--t-line2)); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; margin-top: -7px; background: var(--sim); border: 0; }

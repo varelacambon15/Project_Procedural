@@ -53,7 +53,8 @@ import { DEFAULT_BINDS, DEFAULT_PAD, Input, PAD_NAMES } from "./input";
 import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
-import { onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
+import { watchColorMode } from "./colorblind";
+import { lookScale, onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
@@ -198,6 +199,8 @@ const weaponDarkness = (spec: WeaponSpec | null | undefined) => {
 };
 const applyLook = () => { world.setNight(settings.night); rim.intensity = (settings.night ? 1.5 : 0.55) + darkBoost * 1.1; rim.color.set(settings.night ? 0xc8b0ff : 0xbfd8ff); fill.intensity = settings.night ? 0.5 : 0; envI = envIntensityFor(settings.quality, settings.night); applyEnvIntensity(scene, envI); post.setQuality(settings.quality); post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); renderer.toneMappingExposure = settings.night ? 1.25 : 1.0; document.body.classList.toggle("reduce-flash", !!settings.reduceFlash); };
 applyLook(); onSettings(applyLook);
+// (en los menús nadie recalcula el campo de visión: así se ve al momento detrás de Ajustes)
+{ let last = settings.fov; onSettings((s) => { if (s.fov !== last) { last = s.fov; if (state !== "play") { camera.fov = s.fov; camera.updateProjectionMatrix(); } } }); }
 // Resolución del render (ajuste) y contador de FPS
 const applyScale = () => { const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
 const fpsEl = (() => { const e = document.createElement("div"); e.id = "fps"; e.style.cssText = "position:fixed;top:6px;right:8px;z-index:50;font:12px monospace;color:#7affc8;background:rgba(0,0,0,0.5);padding:2px 6px;pointer-events:none"; e.hidden = true; document.body.appendChild(e); return e; })();
@@ -382,10 +385,14 @@ const saves = new SaveManager(platformStorage());
 onLang(() => dummies.forEach((d) => d.relabel()));
 const applySens = () => {
   input.sensitivity = 0.0022 * settings.sensitivity; input.padSensitivity = 3.2 * settings.sensitivity * settings.padSens;
-  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY;
+  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY; input.deadL = settings.padDeadL; input.deadR = settings.padDeadR;
   input.binds = { ...DEFAULT_BINDS, ...settings.binds }; input.padBinds = { ...DEFAULT_PAD, ...settings.padBinds };
 };
 applySens(); onSettings(applySens);
+watchColorMode();
+// Tamaño del texto: las hojas de estilo multiplican cada letra por `--tx` (tools/texto-escala.mjs)
+const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.dataset.tx = String(Math.round(settings.textSize * 100)); };
+applyText(); onSettings(applyText);
 
 let toastTimer = 0;
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
@@ -3155,7 +3162,7 @@ async function boot() {
         for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
       }
       armorFrame(dt);
-      player.update(dt, f, gun.aimT > 0.5, (1 - gun.aimT * (1 - 1 / Math.max(1.5, gun.zoom))) * (1 + (settings.adsSens - 1) * gun.aimT));
+      player.update(dt, f, gun.aimT > 0.5, lookScale(settings, gun.zoom, gun.aimT));
       moveSounds(dt);
       if (f.light) {
         const ubgl = ubglOf(gun.item?.spec);
@@ -3168,8 +3175,8 @@ async function boot() {
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
-      if (sp) camera.fov += sp.fov;
-      camera.fov += sfx.cinemaFov; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
+      if (sp) camera.fov += sp.fov * settings.screenShake;
+      camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego
     } else if (state === "furnmode") {
@@ -3183,20 +3190,21 @@ async function boot() {
       $("prompt").hidden = true; $("pickcard").hidden = true; $("huntterm").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
       document.body.classList.toggle("pad", input.device === "pad"); // (los iconos y Ⓐ cambian también si coges el mando con el menú ya abierto)
+      start.sticks(pad ? pad.axes : null);
       if (pad && !dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
-        if (Math.abs(pad.axes[2] ?? 0) > 0.15 || Math.abs(pad.axes[3] ?? 0) > 0.15) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
+        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
+        if (Math.max(Math.abs(pad.axes[2] ?? 0), Math.abs(pad.axes[3] ?? 0)) > Math.max(0.15, settings.padDeadR)) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
         if ((pad.buttons[7]?.value ?? 0) > 0.2) view.zoomBy(1 - dt * 1.2); if ((pad.buttons[6]?.value ?? 0) > 0.2) view.zoomBy(1 + dt * 1.2);
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         nav.sync();
         if (edges[0]) { if (state === "shop" && shop.revealing) shop.skip(); else if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
         if (edges[1]) back();
         const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
-        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > 0.2) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
+        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > Math.max(0.2, settings.padDeadR)) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
         if (state === "inventory" && edges[8]) invScreen.close();
         if ((state === "pause") && edges[9]) resume();
       } else if (pad && dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
+        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
         nav.setRoot($("dialog"));
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         if (edges[0]) { if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
@@ -3209,12 +3217,12 @@ async function boot() {
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
-    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
-    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll); // (alabeo del puntapié de cámara de los súperes)
+    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); }
+    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll * settings.screenShake); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
-    if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
+    if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); const s = shake * settings.screenShake; camera.rotation.x += (Math.random() - 0.5) * s * 0.04; camera.rotation.z += (Math.random() - 0.5) * s * 0.03; }
     shakeSeen = shake;
-    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (settings.screenShake ? 1 : 0.5); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
+    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (0.5 + 0.5 * settings.screenShake); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
     { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
     // Máquina: tapa y luz al entregar

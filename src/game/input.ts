@@ -25,8 +25,8 @@ export interface Frame {
   /** Tecla numérica 1–9 pulsada este fotograma (elección rápida del modo colocación). */ digit?: number;
 }
 
-const DZ = 0.16;
-const stick = (v: number, curve: number) => { const a = Math.abs(v); if (a < DZ) return 0; return Math.sign(v) * Math.pow((a - DZ) / (1 - DZ), curve); };
+/** Valor de un eje del mando tras quitar la zona muerta `dz` (lo que queda se reparte de 0 a 1) y con su curva. */
+export const stick = (v: number, curve: number, dz: number) => { const a = Math.abs(v); if (a < dz || !a) return 0; return Math.sign(v) * Math.pow((a - dz) / (1 - dz), curve); };
 
 /** Acciones del teclado y su tecla por defecto (el ratón dispara y apunta). */
 export const DEFAULT_BINDS: Record<string, string> = {
@@ -48,6 +48,7 @@ export class Input {
   private padPrev: boolean[] = [];
   device: "kbm" | "pad" = "kbm";
   sensitivity = 0.0022;
+  /** Zona muerta de cada stick (ajustes): izquierdo, moverse; derecho, mirar. */ deadL = 0.16; deadR = 0.16;
   /** Modos de alternar (pulsar para activar/desactivar) e inversión del eje vertical (ajustes). */
   toggles = { sprint: false, aim: false, crouch: false }; invertY = false;
   private held = { sprint: false, aim: false, crouch: false }; private on = { sprint: false, aim: false, crouch: false };
@@ -123,7 +124,7 @@ export class Input {
     const edges = now.map((v, i) => v && !this.padPrev[i]);
     this.padPrev = now;
     if (this.padCapture) { const i = edges.findIndex(Boolean); if (i >= 0 && i !== 9) { const f = this.padCapture; this.padCapture = null; f(i); return []; } if (edges[9]) { const f = this.padCapture; this.padCapture = null; f(-1); return []; } }
-    if (now.some(Boolean) || p.axes.some((a) => Math.abs(a) > 0.3)) this.device = "pad";
+    if (now.some(Boolean) || p.axes.some((a, i) => Math.abs(a) > Math.max(0.3, i < 2 ? this.deadL : this.deadR))) this.device = "pad";
     return edges;
   }
 
@@ -142,9 +143,9 @@ export class Input {
     const p = this.pad();
     if (p) {
       const b = (i: number) => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
-      f.moveX += stick(p.axes[0] ?? 0, 1); f.moveZ -= stick(p.axes[1] ?? 0, 1);
-      f.lookX += stick(p.axes[2] ?? 0, 2.2) * this.padSensitivity * this.assist * dt;
-      f.lookY += stick(p.axes[3] ?? 0, 2.2) * this.padSensitivity * 0.75 * this.assist * dt;
+      f.moveX += stick(p.axes[0] ?? 0, 1, this.deadL); f.moveZ -= stick(p.axes[1] ?? 0, 1, this.deadL);
+      f.lookX += stick(p.axes[2] ?? 0, 2.2, this.deadR) * this.padSensitivity * this.assist * dt;
+      f.lookY += stick(p.axes[3] ?? 0, 2.2, this.deadR) * this.padSensitivity * 0.75 * this.assist * dt;
       // Mando (configurable; por defecto como Call of Duty): RT disparar, LT apuntar, Ⓐ saltar, Ⓧ usar/recargar,
       // Ⓑ agacharse, Ⓨ cambiar arma, RB granada, LB súper, L3 correr, ✚↓ inspeccionar, View inventario, Start pausa
       const P = this.padBinds, e = (a: string) => !!edges[P[a]];

@@ -335,8 +335,9 @@ export class MenuCursor {
     if (synthetic) under?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: this.x, clientY: this.y }));
   }
   moveTo(el: HTMLElement) { const r = el.getBoundingClientRect(); this.x = r.left + r.width / 2; this.y = r.top + r.height / 2; this.place(); this.track(true); }
-  update(dt: number, ax: number, ay: number) {
-    const dz = 0.2, over = this.el.classList.contains("over");
+  /** `dead`: zona muerta del stick izquierdo (por debajo de 0,2 el cursor tampoco se mueve). */
+  update(dt: number, ax: number, ay: number, dead = 0) {
+    const dz = Math.max(0.2, dead), over = this.el.classList.contains("over");
     if (Math.abs(ax) > dz || Math.abs(ay) > dz) this.el.classList.remove("idle");
     const sp = (over ? 520 : 1000) * dt;
     if (Math.abs(ax) > dz) this.x += Math.sign(ax) * Math.pow(Math.abs(ax), 1.7) * sp;
