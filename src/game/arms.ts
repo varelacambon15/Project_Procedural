@@ -467,7 +467,7 @@ function pixTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => voi
 const rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
 /** Tela de la chaqueta: sarga con ruido, costura longitudinal. */
 const fabricTex = pixTex(32, 32, (g) => {
-  g.fillStyle = "#4b5462"; g.fillRect(0, 0, 32, 32); // gris pizarra (antes verde oliva)
+  g.fillStyle = "#232325"; g.fillRect(0, 0, 32, 32); // negro (el color de brazos-fp.mjs, paleta «negro»)
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if ((x + y) % 3 === 0) { g.fillStyle = "rgba(0,0,0,0.06)"; g.fillRect(x, y, 1, 1); }
   for (let i = 0; i < 120; i++) { const v = rnd() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${rnd() * 0.06})`; g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 1); }
   g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(15, 0, 1, 32); g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(16, 0, 1, 32);
@@ -475,7 +475,7 @@ const fabricTex = pixTex(32, 32, (g) => {
 fabricTex?.repeat.set(2, 3);
 /** Guante: material sintético con relieve fino, costuras y desgaste en nudillos. */
 const gloveTex = pixTex(32, 32, (g) => {
-  g.fillStyle = "#43392f"; g.fillRect(0, 0, 32, 32); // coyote oscuro
+  g.fillStyle = "#3a2f24"; g.fillRect(0, 0, 32, 32); // coyote oscuro
   for (let i = 0; i < 260; i++) { const v = rnd() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${rnd() * 0.06})`; g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 1); }
   for (let y = 0; y < 32; y += 8) { g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, y, 32, 1); g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(0, y + 1, 32, 1); }
   for (let x = 3; x < 32; x += 6) for (let y = 10; y < 30; y += 3) { g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(x, y, 1, 1); }
@@ -1083,7 +1083,7 @@ export function dressArm(m: THREE.Mesh) {
       return { map, normalMap };
     } catch { return null; }
   })();
-  for (const x of ([] as THREE.Material[]).concat(m.material) as THREE.MeshStandardMaterial[]) if (x.name === "guante" || x.name === "manga") void armTex.then((t) => {
+  for (const x of ([] as THREE.Material[]).concat(m.material) as THREE.MeshStandardMaterial[]) if (x.name === "guante" || x.name === "manga" || x.name === "refuerzo" || x.name === "parche") void armTex.then((t) => {
     if (!t || x.map) return;
     x.map = t.map; x.normalMap = t.normalMap; x.color.multiplyScalar(ARM_TEX_GAIN); x.needsUpdate = true;
   });
