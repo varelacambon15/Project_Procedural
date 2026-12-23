@@ -47,7 +47,7 @@ const PART_OUT = new Set<string>([
   "x-p4-mosin:stock", // (E35: culata de fusil clásico, sin empuñadura: en la vorona-d y la rpd, que la llevan en la culata, el arma quedaba sin nada que agarrar detrás del gatillo)
   "x-k-helvet-5:front", // (03/12: su frente incluye la falda inclinada del brocal; en otro cajón colgaba como una cuña bajo el arma)
   "x-k-tundra-7:grip", "x-p4-m24:grip", "x-sniper-1:grip", "x-subfusil-7:grip", "x-fusil-5:grip", "x-fusil-6:grip", "x-p4-m2:grip", "x-p4-ssg69:grip", "x-p4-vector:grip", "x-p6-gseries:grip", "x-arx-160:grip", "x-lev-12:grip", "x-smg-w:grip",
-  "x-tar-21:grip", "x-p4-m249:grip", "x-p5-mg4hk:grip", "x-p5-esc1:grip", "x-p4-g36c:grip", "w-l115:grip", "x-k-mauler-b:grip", "x-k-drava-76:grip", // (22/12: traen pegado el guardamonte, el brocal o un trozo de caja, o son una garganta de culata: en otro cajón quedaban colgando y con dos gatillos)
+  "x-tar-21:grip", "x-p4-vector:grip", "x-p4-m249:grip", "x-p5-mg4hk:grip", "x-p5-esc1:grip", "x-p4-g36c:grip", "w-l115:grip", "x-k-mauler-b:grip", "x-k-drava-76:grip", // (22/12: traen pegado el guardamonte, el brocal o un trozo de caja, o son una garganta de culata: en otro cajón quedaban colgando y con dos gatillos)
   "x-k-shryke-b:front", // (22/12: lleva el asa del cañón de pie y su puño largo: en un fusil, dos postes sin sentido)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
@@ -60,6 +60,8 @@ export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${
  * «sin cambio de empuñadura» aunque su manifiesto no traiga `noGrip`.
  */
 export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
+/** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal): solo les vale el suyo, y a otro cajón no se presta. */
+const MANGO_PROPIO = new Set<string>(["x-p4-vector"]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -88,7 +90,7 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   if (joint === "rear" && (sinCambioEmpunadura(recv) !== sinCambioEmpunadura(donor) || (recv.type === "bullpup") !== (donor.type === "bullpup"))) return false;
   if (joint === "grip" && (sinCambioEmpunadura(recv) || sinCambioEmpunadura(donor))) return recv.id === donor.id;
   // Subfusil con el cargador por dentro del mango (tipo Uzi o MP7): uno ajeno no tiene el hueco en su sitio y el cargador lo atravesaba
-  if (joint === "grip" && recv.type === "smg" && magInGrip(recv)) return recv.id === donor.id;
+  if (joint === "grip" && ((recv.type === "smg" && magInGrip(recv)) || MANGO_PROPIO.has(recv.id))) return recv.id === donor.id;
   // (corredera sobre armazón: la sección se adapta a la junta y admite más diferencia que un guardamanos)
   if (hg(recv) && joint === "front") return within(jointScale(recv, donor, joint), 0.7, recv.type === "revolver" ? 1.25 : 1.42);
   return within(jointScale(recv, donor, joint), lo, hi);

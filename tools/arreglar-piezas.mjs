@@ -142,4 +142,5 @@ pasa("x-p5-rpd", "receiver", "magazine", "cargadorEntero", (b) => b[2] > 0.0515 
 // Frente del x-p4-hk45, hueco por detrás: en otro armazón se veía el fondo por la junta. Taco interior que entra en la corredera.
 anade("x-p4-hk45", "front", "taco", (g, c) => { prisma(g, [[0.042, 0.0455], [0.05, 0.0455], [0.05, 0.0645], [0.042, 0.0645]], -0.0125, 0.0125, c.map((q) => q * 0.7)); prisma(g, [[0.0425, 0.041], [0.05, 0.041], [0.05, 0.0555], [0.0425, 0.0555]], -0.0155, 0.0155, c.map((q) => q * 0.7)); });
 anade("x-subfusil-6", "grip", "guardamonte", (g, c) => prisma(g, [[-0.086, -0.0296], [-0.066, -0.0296], [-0.066, -0.0212], [-0.086, -0.0222]], -0.0165, 0.0165, c)); // (el arco se quedaba a 1 cm del mango)
+anade("x-p4-welrod", "receiver", "cuello", (g, c) => prisma(g, [[-0.0865, 0.0041], [-0.061, 0.0041], [-0.061, 0.0105], [-0.088, 0.0105]], -0.0052, 0.0052, c)); // (entre el cuello y el mango quedaban 4 mm de aire)
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

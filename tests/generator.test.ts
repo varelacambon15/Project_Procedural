@@ -125,7 +125,7 @@ describe("WeaponGenerator", () => {
 
   // Pendiente del 05/12: la designación salía como «SD-45 SD» (el «SD» del silenciador repetido sobre una serie SD).
   it("la serie SD no repite la marca de silenciada (SD 45 una sola vez)", () => {
-    const w = gen.generate(454, "smg");
+    const w = gen.generate(1673, "smg");
     expect(accessory(w.muzzle)?.quiet).toBe(true);
     expect(w.name).toBe("SD-45");
     for (const x of many(300, "smg")) expect((x.name.match(/SD/g) ?? []).length).toBeLessThanOrEqual(1);
