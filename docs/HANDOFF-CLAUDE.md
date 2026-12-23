@@ -197,7 +197,7 @@ Verificadas en `CLAUDE.md`, `docs/ESTADO.md`, `.delegaciones/` y la memoria del 
   alguien dice «sin armadura», se refiere a los enemigos (solo vida), no al jugador.
 - **Gunplay:** el balanceo al andar y la respiración gustan (no tocar); recorridos remapeados de otros juegos
   descartados (`REAL_PATHS_OFF`); pistolas: unas a una mano y otras a dos (cerrado).
-- **Brazos:** manga `#4b5462`, guante `#43392f`, parche naranja, sin verde; mano 68f.
+- **Brazos:** manga `#2f2f30`, guante `#2a2520`, parche naranja `#c2601e`, sin verde ni azul (grafito, 23/12); mano 68f.
 - **Campaña:** ProcNet (antes Hack) por niveles con jefe y legendaria garantizada; asalto a jefes descartado.
   SHAFT// sin caída libre y sin ElevenLabs.
 - **Otros:** munición de reserva aparcada; lanzagranadas/lanzallamas no necesarios como armas (lanzadores bajo el

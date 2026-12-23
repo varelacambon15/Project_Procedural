@@ -17,7 +17,7 @@ Looter-shooter FPS procedural. TypeScript + Three.js r160 + Vite + Vitest; Elect
 - Hack → campaña por niveles (5 niveles, jefe final con legendaria garantizada). Combate con más ritmo.
 - Enemigos nuevos aprobados (`.delegaciones/PLAN_ENEMIGOS.md`). Incinerador y granadero se quedan como están. Rodante explosivo = kamikaze actual. Desmembramiento en píxeles (`Dummy.dismember`): MANTENER, también con ragdoll.
 - Motor: no migrar por ahora; probar Rapier y según el informe valorar Godot/Unity/Babylon.
-- Brazos: sin verde. Manga gris pizarra `#4b5462`, guante coyote `#43392f`, parche naranja.
+- Brazos: sin verde y sin azul. Paleta grafito (23/12): manga `#2f2f30`, guante `#2a2520`, piezas duras `#17181a`, parche naranja `#c2601e`. Se generan con `tools/brazos-fp.mjs`.
 - El balanceo de armas al andar y la respiración actuales GUSTAN: no tocar.
 - Animaciones de armas: los recorridos remapeados de otros juegos (`poses.json`, `handpath.ts`) se vieron antinaturales (el usuario: «terribles e inaturales, peores que las de antes»); hay un interruptor `REAL_PATHS_OFF` en `gun.ts`. **El área «posición de las armas, animaciones y gunplay» (`arms.ts`, `armmodel.ts`, `gun.ts`, `anim.ts`, `handpath.ts`, `vmfit.ts`, `poses.json`, `anim.json`) es ahora tuya (tarea 13 de `docs/BRIEFS_OPUS.md`) y es la PRIORIDAD de la semana.** Solo `superfx.ts` y `sentrymodel.ts` (torreta de la super) siguen siendo del director.
 
