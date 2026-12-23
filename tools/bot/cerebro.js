@@ -117,7 +117,7 @@
       const d = list.slice().sort((a, b) => a.group.position.distanceTo(P.pos) - b.group.position.distanceTo(P.pos)).find((x) => (unreach.get(x) ?? 0) < simT); if (!d) return "none";
       const q = d.group.position, c = d.center.clone(); let n = 0;
       const r = go(d, (x, y, z) => { const h = Math.hypot(x - q.x, z - q.z); if (h < 1.6 && Math.abs(y - q.y) < 2) return true; if (h > 26 || ((n++) & 3)) return false; return segClear({ x, y: y + P.eye, z }, c); });
-      if (r === "no") { unreach.set(d, simT + 5); d.__no = (d.__no ?? 0) + 1; if (d.__no === 3) note("enemigo-inalcanzable", { tipo2: d.kind.key, en: at(q) }); }
+      if (r === "no") { unreach.set(d, simT + 5); d.__no = (d.__no ?? 0) + 1; if (d.__no === 3) { const rm = raid.map?.rooms.find((r) => Math.abs(q.x - 700 - r.cx) < r.w / 2 + 3 && Math.abs(q.z - r.cz) < r.d / 2 + 3); note("enemigo-inalcanzable", { tipo2: d.kind.key, en: at(q), tema: raid.map?.theme, sala: rm && [rm.i, rm.kind, 700 + rm.cx, rm.cz, rm.w, rm.d], junto: near(q.x, q.z).filter((b) => b.min.x < q.x + 2.5 && b.max.x > q.x - 2.5 && b.min.z < q.z + 2.5 && b.max.z > q.z - 2.5 && b.max.y > 0.45 && b.min.y < 1.8).slice(0, 9).map((b) => [at(b.min), at(b.max)]) }); } }
       else if (r === "there" && !seen) { d.__there = (d.__there ?? 0) + 1; if (d.__there > 60) { unreach.set(d, simT + 3); d.__there = 0; } }
       return r;
     };
