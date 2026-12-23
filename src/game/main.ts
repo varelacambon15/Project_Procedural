@@ -1826,6 +1826,7 @@ async function boot() {
   /** Vida del jugador en el fotograma anterior (para detectar cualquier curación real). */
   let campHp = 0;
   const RAID_DIFF = [{ rarity: "rara", cr: 1, xp: 0.3 }, { rarity: "epica", cr: 1.6, xp: 0.45 }, { rarity: "legendaria", cr: 2.4, xp: 0.6 }] as const;
+  /** Exposición de antes del apagón (null: hay luz). */ let litExposure: number | null = null;
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     low: () => settings.quality === "low",
@@ -1840,13 +1841,6 @@ async function boot() {
       if (kind === "lowgrav") {
         player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
         toast(t("cp.ev.lowgravOn"));
-      } else if (kind === "blackout") {
-        renderer.toneMappingExposure = (settings.night ? 1.25 : 1) * 0.45; setTimeout(() => applyLook(), 14000);
-        toast(t("cp.ev.blackoutOn"));
-      } else if (kind === "merchant") {
-        php.value = Math.min(php.max, php.value + php.max * 0.5);
-        for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador;
-        inv.changed(); toast(t("cp.ev.merchantOn"));
       }
     },
     onRecord: (id) => {
@@ -1858,6 +1852,9 @@ async function boot() {
       if (ev === "step") uiSound("ok"); else if (ev === "done") lootChime(2); else gateSound(ev === "alarm" ? "unlock" : "slam", at.distanceTo(player.pos));
       if (ev === "burst" && settings.screenShake) shake = Math.min(0.9, shake + 0.7 * Math.max(0.2, 1 - at.distanceTo(player.pos) / 30));
     },
+    // Eventos de sala (roomevent.ts): sonido con la distancia y la luz del apagón (sobre la exposición que tenga el tema)
+    onEvent: (ev, at) => { if (ev === "step") uiSound("ok"); else gateSound(ev === "land" ? "slam" : "unlock", at.distanceTo(player.pos)); if (ev === "land" && settings.screenShake) shake = Math.min(0.4, shake + 0.25); },
+    onDark: (k) => { if (k > 0) { litExposure ??= renderer.toneMappingExposure; renderer.toneMappingExposure = litExposure * (1 - 0.6 * k); } else if (litExposure !== null) { renderer.toneMappingExposure = litExposure; litExposure = null; } },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     onLook: (theme) => {
       const dim = !!theme && !!({ datacore: 1, foundry: 1, reactor: 1, nexus: 1, citadel: 1 } as Record<string, number>)[theme];
@@ -2610,11 +2607,11 @@ async function boot() {
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
-    ms.hidden = !txt || (raid.active && !raid.campaign && !!raid.taskHud()); if (txt) ms.textContent = txt; // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
+    ms.hidden = !txt || (raid.active && !raid.campaign && (!!raid.taskHud() || !!raid.eventHud())); if (txt) ms.textContent = txt; // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
-    const el = $("cpobj"), cr = raid.campaign, tk = raid.active ? raid.taskHud() : null, show = state === "play" && raid.active && (!!cr || !!tk);
+    const el = $("cpobj"), cr = raid.campaign, tk = raid.active ? raid.taskHud() ?? raid.eventHud() : null, show = state === "play" && raid.active && (!!cr || !!tk);
     el.hidden = !show; if (!show) return;
     const track = (f: number | null) => { const bar = el.querySelector<HTMLElement>(".cptrack")!; bar.hidden = f === null; if (f !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; };
     if (!cr) { // (incursión: solo mientras dura el objetivo de la sala)
@@ -2644,7 +2641,7 @@ async function boot() {
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
     objMark.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
-    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
+    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`;
   }
 
   // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
@@ -2869,6 +2866,16 @@ async function boot() {
     pickups.spawn(makeItem(spec), at.clone().setY(1.1), new THREE.Vector3(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2), { compile: true, expires: LOOT.expireSeconds });
     rarityChime(LEVEL[rarity] ?? 0);
     if (LEVEL[rarity] >= 3) toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: spec.name }));
+  }
+
+  /** Compra al mercader de una sala: vida, munición o un arma (que va directa a la mochila). */
+  function buyAtStall(s: NonNullable<ReturnType<typeof raid.stall>>) {
+    if (s.sold) return; const less = s.price - inv.credits;
+    if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
+    if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
+    else if (s.good === "ammo") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; toast(t("ev.loaded")); }
+    else { const it = makeItem(rollWeapon(s.rarity)); stow(it); toast(t("ev.bought", { n: displayName(it.spec) })); }
+    s.take(); inv.credits -= s.price; inv.changed(); creditsHud(); lootChime(1);
   }
 
   function nearInteractable(): Interactable | null {
@@ -3111,6 +3118,9 @@ async function boot() {
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       // Plataforma de construcción cerca: qué hay y qué se puede hacer
+      // Mercader de la sala: lo que tienes delante y lo que cuesta
+      const stall = raid.active && !near && !ground && !gnade && !garmor && !ggad ? raid.stall(player.pos, inv.progress.level) : null;
+      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
       // Ficha del arma del suelo comparada con la que llevas
@@ -3133,9 +3143,10 @@ async function boot() {
       }
       if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
       // Ⓧ del mando: mantener = usar lo que hay cerca (pulsar y soltar recarga)
-      if (f.holdUse && !target && near) f.interact = true;
+      if (f.holdUse && !target && (near || stall)) f.interact = true;
       if (f.interact) {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
+        else if (stall) buyAtStall(stall);
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
