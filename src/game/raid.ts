@@ -698,6 +698,8 @@ export class Raid {
   guideTarget(): { pos: THREE.Vector3; exit: boolean } | null {
     const run = this.campaign, cur = run?.current; if (!run || !cur) return null;
     const O = RAID_ORIGIN;
+    // (recuperar: la sala ya está despejada pero falta coger el núcleo; antes el marcador mandaba a la salida, cerrada)
+    if (this.coreItem && cur.type === "retrieve") return { pos: this.coreItem.position.clone().setY(this.coreItem.position.y + 1.2), exit: false };
     if (cur.type === "extract" || !this.states.some((s) => s.obj === cur && !s.cleared)) {
       const ex = this.exit; if (!ex) return null;
       return { pos: ex.beacon.position.clone().setY(ex.beacon.position.y + 2.4), exit: true };
@@ -988,8 +990,10 @@ export class Raid {
       // Geometría propia del kit: cerchas de nave, torres lejanas, equipos de azotea...
       kit.shell?.(skin, room, H, doors);
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
-      kit.emblem?.(skin, room, doors, H);
-      if (SIGNATURE_HAZARDS) kit.signature?.(skin, room, doors, hazardAt);
+      // (SHAFT//: en la sala de llegada va la cabina; una pieza central la atravesaba y podía tapar la puerta)
+      const cabinHere = this.propMode === "shaft" && room.kind === "start";
+      if (!cabinHere) kit.emblem?.(skin, room, doors, H);
+      if (SIGNATURE_HAZARDS && !cabinHere) kit.signature?.(skin, room, doors, hazardAt);
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
       // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
@@ -1574,6 +1578,9 @@ export class Raid {
     const run = this.campaign, o = st.obj;
     if (run && o) {
       if (o.type === "clear" && run.complete("clear")) this.hooks.onObjective?.();
+      // (objetivo abatido desde fuera, antes de entrar en su sala: `begin` ya no lo encontraba, la sala se despejaba y el
+      //  nivel se quedaba sin poder terminar)
+      if (o.type === "eliminate" && run.current === o && run.complete("eliminate")) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.eliminate"); }
       if (o.type === "survive" && run.waveDone()) this.hooks.onObjective?.();
       if (o.type === "retrieve") { this.makeCore(st); this.hooks.announce("cp.goal.pickCore"); }
       if (o.type === "boss" && run.complete("boss")) this.hooks.onObjective?.();
