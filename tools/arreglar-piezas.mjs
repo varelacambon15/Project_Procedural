@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
 import { nuevo, torno } from "./lib/torno.mjs";
-import { almohada } from "./lib/empunadura.mjs";
+import { almohada, curva, empunadura, tira } from "./lib/empunadura.mjs";
 const DIR = "assets/weapons/", MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8"));
 /** Prisma recto de un polígono (x, y) entre dos z, con caras vivas. */
 function prisma(g, poly, z0, z1, c) {
@@ -38,9 +38,57 @@ function anade(id, rol, marca, f) {
 }
 // Guardamanos calado del x-p4-lvoa-c: acababa en boca abierta sin cañón dentro (y el freno que se le montaba, en el aire)
 anade("x-p4-lvoa-c", "front", "canon", (g, c, e) => {
-  const y = 0.0846, z = 0.001, r = 0.0088, o = c.map((q) => q * 0.8); torno(g, [[0.018, 0], [0.018, r * 1.35], [0.12, r * 1.35], [0.122, r], [0.235, r], [0.236, r * 1.9], [0.262, r * 1.9], [0.263, r], [0.432, r], [0.4325, r * 1.18], [0.447, r * 1.18], [0.4475, r], [0.4635, r], [0.4643, r - 0.0009], [0.4643, 0.0048], [0.464, 0.0044], [0.449, 0.0044], [0.4489, 0]], y, z, o, { lados: 20 });
-  e.sockets.muzzle = { ...e.sockets.muzzle, pos: [0.4643, y, z], diameter: 0.0176 };
+  const y = 0.0846, z = 0.001, r = 0.0088, o = c.map((q) => q * 0.8); torno(g, [[0.018, 0], [0.018, r * 1.35], [0.12, r * 1.35], [0.122, r], [0.235, r], [0.236, r * 1.9], [0.262, r * 1.9], [0.263, r], [0.406, r], [0.4065, r * 1.18], [0.421, r * 1.18], [0.4215, r], [0.4372, r], [0.438, r - 0.0009], [0.438, 0.0048], [0.4377, 0.0044], [0.4227, 0.0044], [0.4226, 0]], y, z, o, { lados: 20 });
+  e.sockets.muzzle = { ...e.sockets.muzzle, pos: [0.438, y, z], diameter: 0.0176 };
 });
 // Culata del x-k-nordlys: las tres varillas de la carrillera sin carrillera
 anade("x-k-nordlys", "stock", "carrillera", (g, c) => { almohada(g, -0.533, -0.423, 0.083, 0.106, 0.0205, c, { zc: -0.0028 }); almohada(g, -0.5315, -0.4245, 0.0795, 0.0842, 0.0145, c.map((q) => q * 0.7), { zc: -0.0028, r: 0.002 }); });
+// Empuñadura del x-sniper-1: un marco triangular de pletina sin sitio para la mano. Se quedan los bajos del cajón y el gatillo.
+{
+  const e = MAN.weapons.find((w) => w.id === "x-sniper-1");
+  if (!e.empunadura) {
+    const ps = parse(readFileSync(DIR + e.file)), p = ps.find((q) => q.role === "grip"), n = p.P.length / 3, par = Array.from({ length: n }, (_, i) => i), F = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map();
+    for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(p.P[i * 3 + c] * 1e4)).join(); if (m.has(k)) par[F(i)] = F(m.get(k)); else m.set(k, i); } for (let i = 0; i < p.idx.length; i += 3) { par[F(p.idx[i])] = F(p.idx[i + 1]); par[F(p.idx[i + 1])] = F(p.idx[i + 2]); }
+    const C = new Map(); for (const i of p.idx) { const r = F(i), b = C.get(r) ?? [9, -9]; C.set(r, [Math.min(b[0], p.P[i * 3]), Math.max(b[1], p.P[i * 3])]); }
+    p.idx = p.idx.filter((_, i) => { const t = i - (i % 3), v = [0, 1, 2].map((k) => p.idx[t + k]), b = C.get(F(v[0])); return (b[0] > -0.29 && b[1] < -0.23) || v.every((q) => p.P[q * 3 + 1] > -0.0125 && p.P[q * 3] < -0.12); });
+    writeFileSync(DIR + e.file, build(ps));
+  }
+  // (y la repisa del cargador que se apoyaba en el marco)
+  if (!e.empunadura) { const ps = parse(readFileSync(DIR + e.file)), p = ps.find((q) => q.role === "magazine"); p.idx = p.idx.filter((_, i) => { const t = i - (i % 3); return ![0, 1, 2].every((k) => p.P[p.idx[t + k] * 3] < -0.055 && p.P[p.idx[t + k] * 3 + 1] < -0.06 && p.P[p.idx[t + k] * 3 + 1] > -0.12) || ![0, 1, 2].some((k) => p.P[p.idx[t + k] * 3] < -0.07); }); writeFileSync(DIR + e.file, build(ps)); const q = boxOf([p]); e.partBounds.magazine = { min: q.lo.map(r4), max: q.hi.map(r4) }; if (e.profiles?.magazine) e.profiles.magazine = profile([p]); }
+  anade("x-sniper-1", "grip", "empunadura", (g, c) => {
+    prisma(g, [[-0.206, -0.0115], [-0.122, -0.0115], [-0.117, -0.007], [-0.117, 0.002], [-0.206, 0.002]], -0.041, 0.041, c);
+    empunadura(g, { arriba: { x0: -0.331, x1: -0.2805, y: -0.006 }, abajo: { x0: -0.3675, x1: -0.3185, y0: -0.119, y1: -0.1335 }, w: 0.0185, palma: 0.0055, dedos: 0.0024, n: 2.6 }, c);
+    tira(g, curva([[-0.3, -0.05], [-0.283, -0.0585], [-0.26, -0.0615], [-0.238, -0.0605], [-0.2225, -0.052], [-0.2165, -0.036], [-0.215, -0.008]]), 0.0034, 0.0075, c);
+  });
+}
+// Tambor y bandeja de la cinta del x-p5-rpd, 3 mm por debajo del cajón: se arriman
+{ const e = MAN.weapons.find((w) => w.id === "x-p5-rpd");
+  if (!e.bandeja) { const ps = parse(readFileSync(DIR + e.file)), d = 0.0044; for (const p of ps) { if (p.role !== "magazine") continue; for (let i = 1; i < p.P.length; i += 3) p.P[i] += d; } writeFileSync(DIR + e.file, build(ps)); const q = boxOf(ps.filter((p) => p.role === "magazine")), t = boxOf(ps); e.partBounds.magazine = { min: q.lo.map(r4), max: q.hi.map(r4) }; e.bounds = { min: t.lo.map(r4), max: t.hi.map(r4) }; e.sockets.magazine.pos[1] = r4(e.sockets.magazine.pos[1] + d); if (e.profiles?.magazine) e.profiles.magazine = profile(ps.filter((p) => p.role === "magazine")); e.bandeja = true; console.log("x-p5-rpd tambor +4,4 mm"); } }
+// Cañones de cartulina: la bocacha era una lámina sin grosor y desde delante se veía a través. Pared por dentro, corona y ánima.
+/** Forra por dentro el tubo de eje (y, z) y radio R entre x0 y x1 (con sus ventanas); al fondo, la boca del cañón. */
+const forro = (id, x0, x1, y, z, R, { anima = 0.0042, gr = 0.0016 } = {}) => anade(id, "front", "forro", (g, c) => {
+  const p = parse(readFileSync(DIR + MAN.weapons.find((w) => w.id === id).file)).find((q) => q.role === "front"), d = c.map((q) => q * 0.55);
+  for (let t = 0; t < p.idx.length; t += 3) {
+    const v = [0, 1, 2].map((k) => { const i = p.idx[t + k] * 3; return [p.P[i], p.P[i + 1] - y, p.P[i + 2] - z, p.N[i], p.N[i + 1], p.N[i + 2]]; }), r = v.map((q) => Math.hypot(q[1], q[2]));
+    if (v.some((q, k) => q[0] < x0 || r[k] > R * 1.25 || r[k] < R * 0.6 || (q[4] * q[1] + q[5] * q[2]) / r[k] < 0.5)) continue;
+    for (const k of [0, 2, 1]) { const q = v[k], f = (Math.min(r[k], R) - gr) / r[k]; g.pon([Math.min(q[0], x1 - 0.0002), y + q[1] * f, z + q[2] * f, -q[3], -q[4], -q[5], ...d]); }
+  }
+  torno(g, [[x1 - 0.0002, R - gr - 0.0002], [x1 + 0.0002, R - gr], [x1 + 0.0002, R - 0.0004], [x1 - 0.0004, R]].reverse(), y, z, c, { lados: 24, anima: false });
+  torno(g, [[x0 + 0.0006, R - gr * 0.5], [x0 + 0.001, R * 0.62], [x0 + 0.004, R * 0.6], [x0 + 0.0044, anima + 0.0006], [x0 + 0.004, anima], [x0 - 0.014, anima], [x0 - 0.0141, 0]], y, z, c, { lados: 20 });
+});
+forro("x-p5-lpm1", 0.408, 0.4513, 0.085, 0, 0.0155); forro("x-k-helvet-5", 0.4885, 0.511, 0.0537, 0, 0.0104);
+forro("x-k-pioneer-4", 0.3945, 0.4303, 0.0542, -0.0006, 0.0092); forro("x-k-bastion-l", 0.489, 0.5172, 0.0808, -0.0001, 0.0107);
+/** Tapón torneado para un tubo liso abierto: corona y ánima. */
+const corona = (id, x, y, z, R, r) => anade(id, "front", "forro", (g, c) => torno(g, [[x - 0.0006, R], [x + 0.0003, R - 0.0009], [x + 0.0003, r + 0.0005], [x - 0.0006, r], [x - 0.02, r], [x - 0.0201, 0]], y, z, c, { lados: 24 }));
+corona("x-p5-lpm4", 0.4525, 0.0898, 0, 0.0088, 0.0043); corona("x-k-krone-45", 0.262, 0.0656, 0, 0.007, 0.0045); corona("x-k-borgia-12", 0.435, 0.0623, -0.001, 0.0133, 0.0095);
+anade("x-k-borgia-12", "front", "tapaDeposito", (g, c) => torno(g, [[0.392, 0.0121], [0.393, 0.0136], [0.4065, 0.0136], [0.4085, 0.0122], [0.409, 0.0095], [0.4078, 0.0085], [0.4078, 0]], 0.0327, 0.0004, c, { lados: 20, anima: false }));
+// Cañón del x-p4-m24: tubo abierto con dos chapas de rejilla a los lados; ahora cañón pesado torneado, con corona
+{
+  const e = MAN.weapons.find((w) => w.id === "x-p4-m24");
+  if (!e.canon) { const ps = parse(readFileSync(DIR + e.file)), p = ps.find((q) => q.role === "front"); p.idx = p.idx.filter((_, i) => { const t = i - (i % 3); return ![0, 1, 2].every((k) => { const j = p.idx[t + k] * 3; return p.P[j] > 0.3185 && Math.hypot(p.P[j + 1] - 0.0693, p.P[j + 2] - 0.0009) < 0.0178; }); }); writeFileSync(DIR + e.file, build(ps)); }
+  anade("x-p4-m24", "front", "canon", (g, c, q) => {
+    torno(g, [[0.3, 0.0142], [0.336, 0.0142], [0.339, 0.0128], [0.43, 0.0116], [0.516, 0.0108], [0.5165, 0.0124], [0.5215, 0.0124], [0.522, 0.0108], [0.5225, 0.0126], [0.553, 0.0126], [0.5545, 0.0112], [0.5545, 0.0066], [0.5538, 0.0054], [0.5355, 0.0052], [0.5354, 0]], 0.0693, 0.0009, c.map((u) => u * 0.9), { lados: 24 });
+    q.sockets.muzzle = { ...q.sockets.muzzle, pos: [0.5545, 0.0693, 0.0009], diameter: 0.0252 };
+  });
+}
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

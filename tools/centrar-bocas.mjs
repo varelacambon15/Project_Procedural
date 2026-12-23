@@ -19,4 +19,13 @@ for (const e of MAN.weapons) {
   const off = Math.hypot(y - m.pos[1], z - m.pos[2]); if (off < 0.0035) continue; n++; console.log(`${e.id} (${e.type}${e.excluded ? ", excl" : ""}) y ${(m.pos[1] * 1e3).toFixed(0)} -> ${(y * 1e3).toFixed(0)} mm · diámetro ${(m.diameter * 1e3).toFixed(0)} -> ${(d * 1e3).toFixed(0)}`);
   if (W) { m.pos = [m.pos[0], +y.toFixed(4), +z.toFixed(4)]; m.diameter = +d.toFixed(4); }
 }
-console.log(n, "bocas descentradas"); if (W) writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
+console.log(n, "bocas descentradas");
+// Y en el largo: con el punto de mira más adelantado que el cañón, el anclaje quedaba delante de la boca y el freno, en el aire
+let nx = 0;
+for (const e of MAN.weapons) {
+  const m = e.sockets?.muzzle; if (!m || !/^(x|w)-/.test(e.id) || !e.file) continue; let ps; try { ps = parse(readFileSync(DIR + e.file)).filter((p) => p.role === "front" || p.role === "barrel" || p.role === "receiver"); } catch { continue; }
+  const R = Math.min(0.026, m.diameter * 0.62), A = Array(12).fill(-9); // (último punto del tubo en cada sector alrededor del eje)
+  for (const p of ps) for (const i of p.idx) { const y = p.P[i * 3 + 1] - m.pos[1], z = p.P[i * 3 + 2] - m.pos[2], r = Math.hypot(y, z); if (r > R || r < 0.002) continue; const s = Math.floor(((Math.atan2(z, y) + Math.PI) / (Math.PI * 2)) * 11.999); A[s] = Math.max(A[s], p.P[i * 3]); }
+  const L = A.filter((x) => x > -1).sort((a, b) => a - b); if (L.length < 6) continue; const x = L[L.length >> 1], d = m.pos[0] - x; if (d < 0.0035 || d > 0.05) continue; nx++; console.log(`${e.id} (${e.type}) x ${(m.pos[0] * 1e3).toFixed(0)} -> ${(x * 1e3).toFixed(0)} mm`); if (W) m.pos[0] = +x.toFixed(4);
+}
+console.log(nx, "bocas adelantadas al cañón"); if (W) writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
