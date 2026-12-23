@@ -233,4 +233,34 @@ base("x-k-cobb-500", "front", [[-47, 14], [-44, 11], [-37, 11], [-34, 14], [-34,
     r.idx = idx; writeFileSync(DIR + e.file, build(ps)); e.dientes = true; e.triangles = Math.round(ps.reduce((a, p) => a + p.idx.length / 3, 0)); console.log("x-fusil-7 front", (idx.length - n0) / 3, "tri");
   }
 }
+// Miras fundidas en el cajón (alzas abatibles, un holográfico, el tambor de un subfusil): con la óptica o las miras de hierro del catálogo encima se
+// veían dos. Fuera las islas de la mira que caben en la caja [x0, x1, y0, y1] (mm) y asoman por encima de `alto`; el anclaje de óptica, al techo de verdad.
+const techo = (r, x) => { let y = -Infinity; for (let i = 0; i < r.idx.length; i += 3) { const v = [0, 1, 2].map((k) => { const j = r.idx[i + k] * 3; return [r.P[j], r.P[j + 1], r.P[j + 2]]; }); for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3]; if ((a[0] - x) * (b[0] - x) > 0 || a[0] === b[0]) continue; const f = (x - a[0]) / (b[0] - a[0]); if (Math.abs(a[2] + (b[2] - a[2]) * f) < 0.012) y = Math.max(y, a[1] + (b[1] - a[1]) * f); } } return y; };
+function sinMira(id, cajas) {
+  const e = MAN.weapons.find((w) => w.id === id); if (e.sinMira) return; const ps = parse(readFileSync(DIR + e.file)), r = ps.find((p) => p.role === "receiver"), M = islas(r), n0 = r.idx.length;
+  const va = (b) => { const [x0, x1, y0, y1] = b.map((q) => q * 1e3); return cajas.some((c) => x0 >= c[0] && x1 <= c[1] && y0 >= c[2] && y1 <= c[3] && y1 > (c[4] ?? -1e9)); };
+  r.idx = [...r.idx].filter((_, i, A) => !va(M(A[i - (i % 3)]))); writeFileSync(DIR + e.file, build(ps));
+  const usa = (L) => L.map((q) => ({ ...q, P: [...q.idx].flatMap((v) => [q.P[v * 3], q.P[v * 3 + 1], q.P[v * 3 + 2]]), idx: q.idx.map((_, i) => i) })), B = boxOf(usa([r])), T = boxOf(usa(ps));
+  e.partBounds.receiver = { min: B.lo.map(r4), max: B.hi.map(r4) }; e.bounds = { min: T.lo.map(r4), max: T.hi.map(r4) }; if (e.profiles?.receiver) e.profiles.receiver = profile(usa([r]));
+  const a = e.anchors?.["raíl_superior"]; if (a) { const y = techo(r, a[0]); if (Number.isFinite(y)) a[1] = r4(y); } if (e.sockets.top) e.sockets.top.pos[1] = r4(B.hi[1]);
+  e.sinMira = true; e.triangles = Math.round(ps.reduce((t, p) => t + p.idx.length / 3, 0)); console.log(id, "sin mira:", (r.idx.length - n0) / 3, "tri; raíl a", a?.[1]);
+}
+sinMira("x-k-krone-45", [[-41, 70, 99.7, 105.4], [-41, 70, 99.7, 146, 108.1]]);
+sinMira("x-k-laker-7", [[-165, -59, 52, 75.5]]);
+sinMira("x-k-pioneer-c", [[-179, -139, 94, 145]]);
+sinMira("x-k-sirocco-t", [[-217, -176, 86.5, 116]]);
+sinMira("x-k-shryke-b", [[-223, -158, 167, 209.5]]);
+sinMira("x-k-borgia-f", [[-131, -85, 67.5, 89, 76]]);
+sinMira("x-k-bastion-l", [[-207, -142, 106.5, 144]]);
+sinMira("x-k-karhu-62", [[-90, -34, 106, 135]]);
+sinMira("x-k-krone-21", [[-196, -157, 82, 113]]);
+sinMira("x-k-krone-5f", [[-55, -29, 73, 92]]);
+sinMira("x-k-krone-5k", [[-180, -135, 123.5, 154.5]]);
+sinMira("x-k-krone-7", [[-148, -98, 81.5, 111, 93.5], [121, 175, 85.5, 111, 95]]);
+sinMira("x-k-sable-64", [[83, 122, 65, 74]]);
+anade("x-k-laker-7", "receiver", "railNuevo", (g, c, e) => {
+  bisel(g, mm([[-158, 57.5], [-58, 57.5], [-58, 63.2], [-61, 65], [-155, 65], [-158, 63.2]]), -0.0078, 0.0098, 0.0008, c); for (let x = -153; x < -62; x += 10) bisel(g, mm([[x - 2.7, 63.5], [x + 2.7, 63.5], [x + 2.7, 67.2], [x - 2.7, 67.2]]), -0.0096, 0.0116, 0.0009, c);
+  e.anchors["raíl_superior"][1] = 0.0672;
+});
+anade("x-k-pioneer-c", "receiver", "remateRail", (g, c) => bisel(g, mm([[-148, 86], [-137, 86], [-137, 106.5], [-143, 106.5], [-148, 101]]), -0.0098, 0.0118, 0.0012, c));
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
