@@ -240,7 +240,7 @@ const claro = (o, lcd) => { const k = 0.092 / new THREE.Color(TONO[0]).g, q = ju
 const PIEZAS = Object.fromEntries(["R", "L"].map((lado) => {
   const dura = vacia(), lcd = vacia(); placas(dura); correaBrazo(dura, lado, lcd); // (las caras sueltas ya salen orientadas; la cincha se comprueba aparte)
   for (let t = 0; t < dura.T.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => dura.T[t + k] * 3), u = [0, 1, 2].map((k) => dura.P[b + k] - dura.P[a + k]), v = [0, 1, 2].map((k) => dura.P[c + k] - dura.P[a + k]); if ((u[1] * v[2] - u[2] * v[1]) * dura.N[a] + (u[2] * v[0] - u[0] * v[2]) * dura.N[a + 1] + (u[0] * v[1] - u[1] * v[0]) * dura.N[a + 2] < 0) [dura.T[t], dura.T[t + 1]] = [dura.T[t + 1], dura.T[t]]; }
-  const L = [[lado === "L" ? claro(MANGAM, lcd) : MANGAM, mat("manga", TONO[0], 0.82)], [orienta(parche(CARA[lado])), mat("parche", TONO[3], 0.7)], [junta(NUDI, dura), mat("refuerzo", TONO[2], 0.5, 0.05)], [MANO, mat("guante", TONO[1], 0.78)]];
+  const L = [[lado === "L" ? claro(MANGAM, lcd) : MANGAM, mat("manga", TONO[0], 0.82)], [orienta(parche(CARA[lado])), mat("parche", TONO[3], 0.7)], [junta(NUDI, dura), mat("refuerzo", TONO[2], 0.64, 0.02)], [MANO, mat("guante", TONO[1], 0.78)]];
   console.log(lado, L.map(([o, m]) => `${m.name} ${o.T.length / 3}`).join(" · "), "· total", L.reduce((a, [o]) => a + o.T.length / 3, 0)); return [lado, L];
 }));
 function escribir(lado) {
