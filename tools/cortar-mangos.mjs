@@ -25,6 +25,31 @@ const CORTES = {
   "x-p4-m2": bandas([[-200, 32.6], [-200, -400]]),
   "x-p4-m249": [[[-250, 29.5], [-165, 25], [-165, -20], [-250, -20]], [[-300, -20], [-165, -20], [-165, -400], [-300, -400]]],
 };
+Object.assign(CORTES, {
+  "x-subfusil-8": bandas([[-76, -13], [-76, -200]]), // (llevaba pegadas las tapas de debajo del cajón y media guarda)
+  "x-sniper-1": bandas([[-280.5, -9.3], [-286.5, -28], [-296.3, -53], [-296.5, -60], [-285, -64], [-285, -300]]),
+  "x-pistol-5": bandas([[-28.5, -2], [-49.5, -29.5], [-50.5, -36], [-40, -37], [-40, -200]]),
+  "x-shotgun-2": bandas([[-408, 28.1], [-404, 0], [-402.5, -16], [-404.5, -17], [-405, -29], [-400, -30], [-400, -300]]),
+  "x-mgp7": bandas([[-94.5, -10], [-103, -29.5], [-107, -41], [-107, -300]]),
+});
+/** Solo gatillo y guardamonte: lo que el mango tenga dentro de estos polígonos convexos pasa al cajón (así no cambia de color con el mango ni se va con él). */
+const caja = (x0, y0, x1, y1) => [[x0, y1], [x1, y1], [x1, y0], [x0, y0]];
+const AL_CAJON = {
+  "x-fusil-3": [[[-131, 12], [-40, 12], [-40, -30], [-142, -30], [-142, 3]]], "x-fusil-7": [[[-94.8, 1], [-70, 1], [-70, -12], [-99.4, -12]]],
+  "x-subfusil-1": [caja(-84.5, -35, -40, 10.2), caja(-91.8, -28.5, -84.5, -17)], "x-subfusil-2": [[[-118, 1], [-80, 1], [-80, -10], [-119.5, -10]]], "x-subfusil-3": [[[-57.2, -2.5], [-25, -2.5], [-25, -14], [-60.3, -14]]],
+  "x-subfusil-4": [caja(-95.9, -40, -70, 0.5)], "x-subfusil-5": [caja(-101, 0, -70, 19)], "x-subfusil-6": [caja(-66, -32, -10, 11), [[-76.5, -17.5], [-66, -17.5], [-66, -31], [-78, -31]]],
+  "x-p5-lpm1": [caja(-75.5, -25, -55, 8)], "x-p4-m24": [caja(-206.5, -30, -180, 40)], "x-arx-160": [[[-30, 12], [10, 12], [10, -16], [-42.3, -16]], [[-42.3, -16], [10, -16], [10, -31.5], [-60.5, -31.5]], [[-60.5, -31.5], [10, -31.5], [10, -90], [-71, -90], [-71, -40.5]]],
+  "x-sniper-0": [[[-256.2, -46.5], [-190, -46.5], [-190, -95], [-257.2, -95]]], "x-sniper-2": [caja(-239, -30, -190, -1), [[-239, -30], [-190, -30], [-190, -80], [-247, -80], [-245, -48]]],
+  "x-ak12": [caja(-214, -20, -140, 40)], "x-k-mauler-b": [caja(-105, -100, -40, 0), [[-107.8, -3], [-105, -3], [-105, -17.5], [-110, -17.5]], caja(-117.5, -100, -105, -84)], "x-k-falke-36": [caja(-169, -40, -140, -20)], "x-k-tundra-7": [caja(-218.5, -60, -195, -33.5)],
+  "x-p4-m82": [caja(-341, -45, -325, -27.5), caja(-337, -5, -325, 3)], "x-p4-g36c": [[[-49.5, 1.5], [20, 3.5], [20, -60], [-49.5, -60]], caja(-61.2, -45, -49.5, -18)], "x-p5-esc1": [[[-221, 12.5], [-120, 12.5], [-120, -18], [-209.5, -18]], caja(-209.5, -25, -120, -18)],
+  "x-pistol-2": [[[-25, 11], [20, 11], [20, -15], [-29.7, -15], [-29.7, -3.5]]], "x-p4-lvoa-c": [caja(-123.5, -10, -100, 28)], "x-zc57": [[[-24, 8], [-15, 8], [-15, -4], [-30.5, -4]]],
+};
+for (const id of Object.keys(AL_CAJON)) CORTES[id] = AL_CAJON[id];
+/** Islas que sobran en el mango: [x0, y0, x1, y1] (mm) que las contiene enteras. (sniper-2: el aro antiguo, cruzado con el guardamonte bueno.) */
+const SOBRA = { "x-sniper-2": [-264, -71, -212.5, -25] };
+const quita = (p, [x0, y0, x1, y1]) => { const n = p.P.length / 3, par = Array.from({ length: n }, (_, i) => i), F = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map(), B = new Map(); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(p.P[i * 3 + c] * 1e4)).join(); if (m.has(k)) par[F(i)] = F(m.get(k)); else m.set(k, i); }
+  for (let i = 0; i < p.idx.length; i += 3) { par[F(p.idx[i])] = F(p.idx[i + 1]); par[F(p.idx[i + 1])] = F(p.idx[i + 2]); } for (const i of p.idx) { const r = F(i), b = B.get(r) ?? [9e9, 9e9, -9e9, -9e9], x = p.P[i * 3] * 1e3, y = p.P[i * 3 + 1] * 1e3; B.set(r, [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]); }
+  const a = p.idx.length; p.idx = p.idx.filter((_, i) => { const b = B.get(F(p.idx[i - (i % 3)])); return !(b[0] > x0 && b[1] > y0 && b[2] < x1 && b[3] < y1); }); console.log("  fuera", (a - p.idx.length) / 3, "tri"); };
 /** Dónde se cuelga un mango ajeno cuando el propio es mucho más ancho: detrás del gatillo (qb327) o a ras del lomo (nagant). */
 const AQUI = { "x-p4-qb327": -0.338, "x-p4-nagant": -0.075 };
 /** Recorta un polígono de vértices [x,y,z,nx,ny,nz,r,g,b…] por la recta a→b (mm): devuelve [dentro (izquierda del sentido de giro), fuera]. */
@@ -41,18 +66,20 @@ const arma = (r, L) => { const k = r.C?.k ?? 0, q = { ...r, P: [], N: [], C: k ?
 for (const [id, R] of Object.entries(CORTES)) {
   const e = MAN.weapons.find((w) => w.id === id); if (!e || e.corteMango) continue;
   const ps = parse(readFileSync(DIR + e.file)), antes = ps.reduce((a, p) => a + p.idx.length / 3, 0), sal = [];
-  let nR = 0, nG = 0; const gr = ps.find((p) => p.role === "grip"), re = ps.find((p) => p.role === "receiver"), LG = [], LR = [];
+  let nR = 0, nG = 0; const gr = ps.find((p) => p.role === "grip"), re = ps.find((p) => p.role === "receiver"), LG = [], LR = [], solo = !!AL_CAJON[id]; if (SOBRA[id]) quita(gr, SOBRA[id]);
+  if (solo) { const V = ref(re); for (let i = 0; i < re.idx.length; i += 3) LR.push([0, 1, 2].map((c) => V(re.idx[i + c]))); }
   for (const p of ps) {
-    if (p.role !== "grip" && p.role !== "receiver") continue; const V = ref(p);
+    if (p.role !== "grip" && p.role !== "receiver") continue; if (solo && p === re) continue; const V = ref(p);
     for (let i = 0; i < p.idx.length; i += 3) { let resto = [[0, 1, 2].map((c) => V(p.idx[i + c]))]; const dentro = [];
       for (const poly of R) { const s = giro(poly), sig = []; for (const t of resto) { let q = t; for (let k = 0; k < poly.length && q; k++) { const [a, b] = parte(q, poly[k], poly[(k + 1) % poly.length], s); if (b) sig.push(b); q = a; } if (q) dentro.push(q); } resto = sig; }
-      if (dentro.length && p.role === "receiver") nG++; if (resto.length && p.role === "grip") nR++; LG.push(...dentro); LR.push(...resto); }
+      if (dentro.length && p.role === "receiver") nG++; if (resto.length && p.role === "grip") nR++; if (solo) { LG.push(...resto); LR.push(...dentro); if (dentro.length) nR++; } else { LG.push(...dentro); LR.push(...resto); } }
   }
   const G = arma(gr, LG), C = arma(re, LR); for (const p of ps) if (p === gr) sal.push(G); else if (p === re) sal.push(C); else if (p.role !== "grip" && p.role !== "receiver") sal.push(p);
   writeFileSync(DIR + e.file, build(sal)); for (const [rol, q] of [["grip", G], ["receiver", C]]) { const b = boxOf([q]); e.partBounds[rol] = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profiles?.[rol]) e.profiles[rol] = profile([q]); }
-  { // junta: centro y largo del mango a 2 mm de su tapa
-    const b = boxOf([G]), y = b.hi[1] - 0.002; let x0 = 9, x1 = -9; for (let i = 0; i < G.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = G.idx[i + k] * 3, c = G.idx[i + ((k + 1) % 3)] * 3, d0 = G.P[a + 1] - y, d1 = G.P[c + 1] - y; if (d0 * d1 < 0) { const x = G.P[a] + ((G.P[c] - G.P[a]) * d0) / (d0 - d1); x0 = Math.min(x0, x); x1 = Math.max(x1, x); } }
-    for (const j of ["grip", "gripFace"]) if (e.joints?.[j]) { e.joints[j].pos = [r4((x0 + x1) / 2), r4(b.hi[1]), 0]; e.joints[j].size = [r4(x1 - x0), 0]; } if (AQUI[id] && e.joints?.grip) e.joints.grip.pos[0] = AQUI[id];
+  { // junta: ancho y centro del mango bajo su tapa (el mayor de cuatro cortes si la tapa es inclinada)
+    const b = boxOf([G]), ancho = (y) => { let x0 = 9, x1 = -9; for (let i = 0; i < G.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = G.idx[i + k] * 3, c = G.idx[i + ((k + 1) % 3)] * 3, d0 = G.P[a + 1] - y, d1 = G.P[c + 1] - y; if (d0 * d1 < 0) { const x = G.P[a] + ((G.P[c] - G.P[a]) * d0) / (d0 - d1); x0 = Math.min(x0, x); x1 = Math.max(x1, x); } } return [x1 - x0, (x0 + x1) / 2]; };
+    const [w, x] = id === "x-p5-esc1" ? [0.054, -0.242] /* (tapa en rampa: medida a mano) */ : solo ? [0.003, 0.009, 0.016, 0.024].map((d) => ancho(b.hi[1] - d)).sort((p, q) => q[0] - p[0])[id === "x-ak12" ? 1 : 0] : ancho(b.hi[1] - 0.002);
+    for (const j of ["grip", "gripFace"]) if (e.joints?.[j]) { e.joints[j].pos = [r4(x), r4(solo ? e.joints[j].pos[1] : b.hi[1]), 0]; e.joints[j].size = [r4(w), 0]; } if (AQUI[id] && e.joints?.grip) e.joints.grip.pos[0] = AQUI[id];
   }
   const T = boxOf(sal); e.bounds = { min: T.lo.map(r4), max: T.hi.map(r4) }; e.corteMango = true; e.triangles = Math.round(sal.reduce((a, p) => a + p.idx.length / 3, 0));
   console.log(id, antes, "->", e.triangles, "tri · al mango", nG, "· al cajón", nR, "· junta", JSON.stringify(e.joints?.grip?.pos), e.joints?.grip?.size?.[0]);

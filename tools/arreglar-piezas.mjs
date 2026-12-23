@@ -143,4 +143,7 @@ pasa("x-p5-rpd", "receiver", "magazine", "cargadorEntero", (b) => b[2] > 0.0515 
 anade("x-p4-hk45", "front", "taco", (g, c) => { prisma(g, [[0.042, 0.0455], [0.05, 0.0455], [0.05, 0.0645], [0.042, 0.0645]], -0.0125, 0.0125, c.map((q) => q * 0.7)); prisma(g, [[0.0425, 0.041], [0.05, 0.041], [0.05, 0.0555], [0.0425, 0.0555]], -0.0155, 0.0155, c.map((q) => q * 0.7)); });
 anade("x-subfusil-6", "grip", "guardamonte", (g, c) => prisma(g, [[-0.086, -0.0296], [-0.066, -0.0296], [-0.066, -0.0212], [-0.086, -0.0222]], -0.0165, 0.0165, c)); // (el arco se quedaba a 1 cm del mango)
 anade("x-p4-welrod", "receiver", "cuello", (g, c) => prisma(g, [[-0.0865, 0.0041], [-0.061, 0.0041], [-0.061, 0.0105], [-0.088, 0.0105]], -0.0052, 0.0052, c)); // (entre el cuello y el mango quedaban 4 mm de aire)
+anade("x-subfusil-4", "receiver", "guardaCerrada", (g, c) => prisma(g, [[-0.1035, -0.0355], [-0.0745, -0.0355], [-0.0745, -0.0285], [-0.1015, -0.0285]], -0.008, 0.008, c)); // (la guarda era un muñón de 1 cm delante del gatillo)
+anade("x-subfusil-5", "receiver", "guardaCerrada", (g, c) => tira(g, curva([[-0.108, -0.0125], [-0.095, -0.0137], [-0.076, -0.0135], [-0.056, -0.0118]]), 0.0042, 0.011, c)); // (gatillo sin guardamonte)
+anade("x-p4-lvoa-c", "receiver", "gatilloNuevo", (g, c) => tira(g, curva([[-0.1035, 0.031], [-0.104, 0.018], [-0.1012, 0.0075], [-0.096, 0.0005]]), 0.0045, 0.0065, c.map((q) => q * 0.8))); // (eran dos alambres)
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

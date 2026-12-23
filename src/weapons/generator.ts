@@ -60,8 +60,8 @@ export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${
  * «sin cambio de empuñadura» aunque su manifiesto no traiga `noGrip`.
  */
 export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
-/** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal): solo les vale el suyo, y a otro cajón no se presta. */
-const MANGO_PROPIO = new Set<string>(["x-p4-vector"]);
+/** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el arco del Mauler, del talón del mango al cajón): solo les vale el suyo, y a otro cajón no se presta. */
+const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-k-mauler-b"]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
