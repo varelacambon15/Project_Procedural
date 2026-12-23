@@ -2,12 +2,13 @@
 // tubos) reutilizando materiales y una geometría unitaria por forma (caja/cilindro). Sin luces nuevas: el acento es
 // emisivo, como en el resto de la incursión. El resultado es decoración: no lleva colisión ni para balas.
 import * as THREE from "three";
+import { share } from "../dispose";
 import { PROP_DEFS, PROP_KINDS, PROP_VARIANTS, type PropKind, type PropRole } from "./catalog";
 import type { PropInstance } from "./place";
 
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
-const torusGeo = new THREE.TorusGeometry(1, 0.16, 6, 20);
+const boxGeo = share(new THREE.BoxGeometry(1, 1, 1));
+const cylGeo = share(new THREE.CylinderGeometry(0.5, 0.5, 1, 14));
+const torusGeo = share(new THREE.TorusGeometry(1, 0.16, 6, 20));
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
 function mat(role: PropRole, variant: number, accent: number): THREE.MeshStandardMaterial {
@@ -31,7 +32,7 @@ function mat(role: PropRole, variant: number, accent: number): THREE.MeshStandar
     case "paper": m = std(0xc9c4b4, 0.02, 0.95); break;
     case "rust": m = std(variant ? 0x4a3a30 : 0x6b4a34, 0.35, 0.75); break;
   }
-  mats.set(key, m);
+  mats.set(key, share(m));
   return m;
 }
 
