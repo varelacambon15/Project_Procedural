@@ -174,6 +174,14 @@ describe("retos", () => {
       const q = make("run", k); q.begin(); for (let t = 0; t < 80; t += 0.1) q.update(0.1, { x: -9, z: -9 }, true); expect(q.status).toBe("idle"); expect(q.begin()).toEqual(["go"]);
     }
   });
+  it("la primera baliza sale delante y a la vista del poste", () => {
+    for (const theme of THEMES) for (const seed of [31, 390]) {
+      const r = rig({ raid: { rooms: 6, difficulty: 0, theme, secrets: ALL } }, seed), d = r.raid.extras!.dare; if (d?.set.kind === "run") {
+        const c = r.map.rooms[r.map.extras!.dare!.room], a = d.set, f = a.spots[0], ang = Math.atan2(O.x + c.cx - a.x, O.z + c.cz - a.z) - Math.atan2(f.x - a.x, f.z - a.z);
+        expect(Math.cos(ang), `${theme} ${seed}`).toBeGreaterThan(0.8); expect(Math.hypot(f.x - a.x, f.z - a.z)).toBeLessThan(10); expect(a.spots.length).toBeGreaterThanOrEqual(5);
+      } r.raid.end();
+    }
+  }, 60000);
   it("puntería: cinco de seis bastan, cuatro no", () => {
     for (const [skip, want] of [[1, "done"], [2, "idle"]] as const) { const d = make("aim"); d.begin(); let left: number = skip, last = -1; for (let t = 0; t < 40 && d.status === "run"; t += 0.05) { d.update(0.05, { x: 0, z: 0 }, true); if (d.at >= 0 && d.at !== last) { last = d.at; if (left > 0) left--; else d.shoot(d.at); } } expect(d.status).toBe(want); }
   });

@@ -30,18 +30,20 @@ function place(kind: DareKind, g: RoomGrid, mid: Pt, rnd: () => number, sees: (a
   const eye = { x: at.x, y: 1.6, z: at.z }, cells: { x: number; z: number; d: number }[] = [];
   for (let n = 0; n < g.reach.length; n++) if (g.reach[n] && g.clear(n) >= 0.5) { const x = g.x(n), z = g.z(n), d = Math.hypot(x - at.x, z - at.z); if (!off(x, z, 0.5)) cells.push({ x, z, d }); }
   const spread = (list: typeof cells, n: number, sep: number) => { const out: typeof cells = [], l = list.map((c) => ({ c, k: rnd() })).sort((a, b) => a.k - b.k); for (const { c } of l) { if (out.length >= n) break; if (out.every((o) => Math.hypot(o.x - c.x, o.z - c.z) >= sep)) out.push(c); } return out; };
+  // (delante de quien usa el poste, que mira hacia el centro de la sala: nada de buscarlas a la espalda)
+  const look = Math.atan2(mid.x - at.x, mid.z - at.z), side = (c: { x: number; z: number }) => Math.abs(Math.atan2(Math.sin(Math.atan2(c.x - at.x, c.z - at.z) - look), Math.cos(Math.atan2(c.x - at.x, c.z - at.z) - look)));
   for (const k of [kind, ...(["run", "aim", "echo"] as const).filter((x) => x !== kind)]) {
     if (k === "run") {
-      const pts = spread(cells.filter((c) => c.d > 3), 6, 4.5); if (pts.length < 5) continue;
+      // La primera, delante y a la vista: que el reloj no empiece a correr con la baliza a tu espalda
+      const first = spread(cells.filter((c) => c.d > 3.5 && c.d < 10 && side(c) < 0.6 && [0.6, 1.7].every((h) => sees(eye, { x: c.x, y: h, z: c.z }))), 1, 0)[0]; if (!first) continue;
+      const pts = spread(cells.filter((c) => c.d > 3 && Math.hypot(c.x - first.x, c.z - first.z) >= 4.5), 5, 4.5); if (pts.length < 4) continue;
       // (de cada una a la más cercana que quede: una vuelta por la sala, sin idas y venidas)
-      const order: Pt[] = [], left = [...pts]; let from: Pt = at, walk = 0;
+      const order: Pt[] = [first], left = [...pts]; let from: Pt = first, walk = g.field(at)[g.cell(first)];
       while (left.length) { const f = g.field(from); left.sort((a, b) => f[g.cell(a)] - f[g.cell(b)]); const p = left.shift()!; walk += f[g.cell(p)]; order.push(p); from = p; }
       if (!Number.isFinite(walk)) continue;
       return { kind: k, x: at.x, z: at.z, spots: order.map((p) => ({ x: p.x, y: 0, z: p.z })), limit: runLimit(walk) };
     }
     const want = k === "aim" ? 6 : 4, y = (i: number) => (k === "aim" ? 1.5 + ((i * 0.53) % 1) * 1.1 : 1.7);
-    // (delante de quien usa el poste, que mira hacia el centro de la sala: nada de buscarlas a la espalda)
-    const look = Math.atan2(mid.x - at.x, mid.z - at.z), side = (c: { x: number; z: number }) => Math.abs(Math.atan2(Math.sin(Math.atan2(c.x - at.x, c.z - at.z) - look), Math.cos(Math.atan2(c.x - at.x, c.z - at.z) - look)));
     const far = cells.filter((c) => c.d > 3.8 && c.d < (k === "aim" ? 14 : 12) && side(c) < (k === "aim" ? 1.4 : 1.1) && [1.5, 2.6].every((h) => sees(eye, { x: c.x, y: h, z: c.z })));
     const list = spread(far, want, k === "aim" ? 2.4 : 1.8); if (list.length < 4) continue;
     while (list.length < want) list.push(list[list.length - 4]); // (con cuatro sitios basta: en puntería solo hay una placa a la vez)

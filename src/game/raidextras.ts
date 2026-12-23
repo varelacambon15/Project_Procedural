@@ -45,7 +45,7 @@ export class RaidExtras {
   private seam: THREE.MeshBasicMaterial | null = null; private spill: THREE.MeshBasicMaterial | null = null; private dust: THREE.Points | null = null; private trigAt = new THREE.Vector3(); private doorAt = new THREE.Vector3();
   private t = 0; private openT = -1; private knock = 4; private hinted = false; private slammed = false;
   private gate: Gate | null = null; private gateBox: THREE.Box3 | null = null; private gateHit: THREE.Mesh | null = null; private lever: THREE.Group | null = null; private leverAt = new THREE.Vector3(); private gateT = -1;
-  dare: Dare | null = null; private dareAt = new THREE.Vector3(); private plates: { g: THREE.Group; hit: THREE.Mesh; lamp: THREE.MeshBasicMaterial; flash: number }[] = []; private beacon: THREE.Group | null = null; private dareLamp: THREE.MeshBasicMaterial | null = null; private dareSaid = false;
+  dare: Dare | null = null; private dareAt = new THREE.Vector3(); private plates: { g: THREE.Group; hit: THREE.Mesh; lamp: THREE.MeshBasicMaterial; flash: number }[] = []; private beacon: THREE.Group | null = null; private arrow: THREE.Mesh | null = null; private view = new THREE.Vector3(0, 0, -1); private dareLamp: THREE.MeshBasicMaterial | null = null; private dareSaid = false;
   constructor(readonly plan: MapExtras) {}
 
   // ---------- Mientras raid.ts levanta las salas ----------
@@ -171,6 +171,10 @@ export class RaidExtras {
       const g = (this.beacon = new THREE.Group()), m = new THREE.MeshBasicMaterial({ color: this.h.accent, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }), a = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.95, 32), m); a.rotation.x = -Math.PI / 2; a.position.y = 0.04;
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.9, 1.8, 24, 1, true), new THREE.MeshBasicMaterial({ color: this.h.accent, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); col.position.y = 0.9;
       const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), new THREE.MeshBasicMaterial({ color: 0xffffff })); tip.position.y = 1.7; g.add(a, col, tip); still(g); g.visible = false; group.add(g); this.keep.push(g);
+      // Flecha en el suelo, delante de ti, que apunta a la baliza que toca (la dirección de la vista la da la propia cámara al pintarla)
+      const sh = new THREE.Shape([[0, 0.42], [0.3, 0.02], [0.12, 0.02], [0.12, -0.36], [-0.12, -0.36], [-0.12, 0.02], [-0.3, 0.02]].map(([x, y]) => new THREE.Vector2(x, y)));
+      const ar = (this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
+      ar.userData.noMerge = true; ar.renderOrder = 5; ar.frustumCulled = false; ar.visible = false; ar.raycast = () => {}; ar.onBeforeRender = (_r, _s, cam) => { cam.getWorldDirection(this.view); }; group.add(ar); this.keep.push(ar);
     } else for (const [i, sp] of set.spots.entries()) {
       const g = new THREE.Group(); g.position.set(sp.x, sp.y, sp.z); g.rotation.y = Math.atan2(set.x - sp.x, set.z - sp.z); g.add(...coverMeshes(plateParts(), this.h.accent));
       const lampM = new THREE.MeshBasicMaterial({ color: 0x222a30 }), face = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.02, 6).rotateX(Math.PI / 2), lampM); face.position.z = 0.03; g.add(face);
@@ -252,7 +256,9 @@ export class RaidExtras {
     this.dareLamp!.color.setHex(d.status === "done" ? 0x4aff8a : !ready ? 0x5a3030 : d.status === "run" ? 0xffc83a : 0x4ad8ff).multiplyScalar(d.status === "idle" && ready ? 0.7 + 0.3 * Math.sin(this.t * 3) : 0.9);
     if (ready && d.status === "idle" && !this.dareSaid && here === room) { this.dareSaid = true; this.h.say("da.ready"); }
     const run = d.status === "run";
-    if (this.beacon) { this.beacon.visible = run && d.at >= 0; const s = d.set.spots[Math.max(0, d.at)]; if (s) this.beacon.position.set(s.x, 0, s.z); this.beacon.children[2].position.y = 1.7 + 0.12 * Math.sin(this.t * 4); this.beacon.children[2].rotation.y = this.t * 2; }
+    if (this.beacon) { this.beacon.visible = run && d.at >= 0; const s = d.set.spots[Math.max(0, d.at)]; if (s) this.beacon.position.set(s.x, 0, s.z); this.beacon.children[2].position.y = 1.7 + 0.12 * Math.sin(this.t * 4); this.beacon.children[2].rotation.y = this.t * 2;
+      const dx = s ? s.x - p.x : 0, dz = s ? s.z - p.z : 0, l = Math.hypot(this.view.x, this.view.z) || 1, ar = this.arrow!; ar.visible = this.beacon.visible && Math.hypot(dx, dz) > 2.6;
+      ar.position.set(p.x + (this.view.x / l) * 2.9, Math.max(0, p.y) + 0.06, p.z + (this.view.z / l) * 2.9); ar.rotation.y = Math.atan2(dx, dz); }
     for (const [i, q] of this.plates.entries()) {
       q.flash = Math.max(0, q.flash - dt); const aim = d.set.kind === "aim", lit = run && (d.at === i || (!aim && d.playing)), up = run && (aim ? d.at === i || q.flash > 0 : true), sc = q.g.scale.x, to = up ? 1.4 : 0.001;
       q.g.scale.setScalar(sc + (to - sc) * Math.min(1, dt * 14)); q.g.visible = q.g.scale.x > 0.02; q.g.position.y = d.set.spots[i].y + 0.03 * Math.sin(this.t * 2 + i);
