@@ -1197,7 +1197,8 @@ async function boot() {
   const saveFailing = () => FAILS.includes(saveWarn);
   function saveFailed(e: unknown, menu = true) {
     const k = storeFail(e).kind; if (k === "error") console.warn("guardado", e);
-    if (saveWarn === k) return;
+    saveDotT = 0; // (que no diga «Guardando» a la vez)
+    if (saveWarn === k) { if (menu && start.isOpen) toast(t(`save.warn.${k}`), 3); return; }
     saveWarn = k; showSaveAlert(); if (menu && start.isOpen) start.render();
   }
   /** Rótulo en juego: entero unos segundos; si el guardado sigue fallando, se queda en una línea hasta que se arregle. */
@@ -1211,7 +1212,7 @@ async function boot() {
   }
   async function saveWarnAct(a: string) {
     if (a === "export") { download(JSON.stringify(collect(t("save.auto")), null, 1), "actual"); return; }
-    if (a === "retry") { saveWarn = null; showSaveAlert(); autosave(); return; }
+    if (a === "retry") { autosave(); return; } // (si sale bien, el propio guardado quita el aviso)
     if (a === "other") { await loadSlot(AUTO); return; }
     if (a === "take") { try { await saves.takeOver(collect(t("save.auto"))); saveWarn = null; showSaveAlert(); latestSave = AUTO; toast(t("save.taken"), 4); } catch (e) { saveFailed(e); } }
     if (a === "ok") { saveWarn = null; showSaveAlert(); }

@@ -249,6 +249,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .slotrow .si i { font-style: normal; }
 .slotrow .sa { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .dim { color: var(--t-dim); }
+.slots.copies .slotrow { grid-template-columns: 200px minmax(0, 1fr); }
 .slotrow .amb { color: var(--amber); }
 /* Aviso del guardado: arriba del panel del menú (con sus botones) y rótulo en juego, que se encoge a una línea si sigue fallando */
 .savewarn { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--amber); background: rgba(20, 14, 4, 0.94); }
