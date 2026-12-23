@@ -711,7 +711,7 @@ export class WeaponAssembler {
           add(pf.group, "front", { id: `proc-front-${tw.pfront.kind}`, label: "Handguard", pack: "proc" } as AssetEntry, [1.1, 0.2, 0]);
           add(pf.barrel, "barrel", { id: "proc-barrel", label: "Barrel", pack: "proc" } as AssetEntry, [1.6, 0, 0]);
           muzzle = pf.muzzle; muzzleDiameter = tw.pfront.d;
-        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE && spec.type !== "pistol") glued("front", fr.node, glueX(fr.node, recv, -1, spec.type === "revolver" ? 0.02 : undefined)); }
+        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE) glued("front", fr.node, glueX(fr.node, recv, -1, spec.type === "revolver" ? 0.02 : spec.type === "pistol" ? 0.008 : undefined)); }
         // (22/12) Donde el guardamanos o la culata no tienen la sección del cajón, una embocadura hace la transición: sin escalones secos
         if (spec.type !== "pistol" && spec.type !== "revolver") {
           group.updateMatrixWorld(true); const mag = bodyE.sockets.magazine, stk = parts.find((p) => p.role === "stock");

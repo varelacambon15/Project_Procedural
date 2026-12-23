@@ -30,8 +30,8 @@ function prisma(g, poly, z0, z1, c) {
   for (let k = 0; k < 2; k++) { const s = k ? -1 : 1; prisma(g, [[0.003, -0.0035], [0.0072, -0.0035], [0.0072, 0.0035], [0.003, 0.0035]], s > 0 ? 0.0116 : -0.0128, s > 0 ? 0.0128 : -0.0116, c); } // (planos para la llave)
   const q = { ...ps[0], P: g.P, N: g.N, C: g.C, idx: g.idx }, b = boxOf([q]); writeFileSync(DIR + e.file, build([q])); e.bounds = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profile) e.profile = profile([q], e.profile.top?.length ?? 16); e.triangles = g.idx.length / 3; console.log("k-att-brake-lp5bolpm1:", antes, "->", g.idx.length / 3, "tri", JSON.stringify(e.bounds));
 }
-/** Caja en x de la isla (vértices soldados) a la que pertenece cada vértice. */
-function islas(p) { const n = p.P.length / 3, par = Array.from({ length: n }, (_, i) => i), F = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map(); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(p.P[i * 3 + c] * 1e4)).join(); if (m.has(k)) par[F(i)] = F(m.get(k)); else m.set(k, i); } for (let i = 0; i < p.idx.length; i += 3) { par[F(p.idx[i])] = F(p.idx[i + 1]); par[F(p.idx[i + 1])] = F(p.idx[i + 2]); } const C = new Map(); for (const i of p.idx) { const r = F(i), b = C.get(r) ?? [9, -9]; C.set(r, [Math.min(b[0], p.P[i * 3]), Math.max(b[1], p.P[i * 3])]); } return (i) => C.get(F(i)); }
+/** Caja [x0, x1, y0, y1] de la isla (vértices soldados) a la que pertenece cada vértice. */
+function islas(p) { const n = p.P.length / 3, par = Array.from({ length: n }, (_, i) => i), F = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map(); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(p.P[i * 3 + c] * 1e4)).join(); if (m.has(k)) par[F(i)] = F(m.get(k)); else m.set(k, i); } for (let i = 0; i < p.idx.length; i += 3) { par[F(p.idx[i])] = F(p.idx[i + 1]); par[F(p.idx[i + 1])] = F(p.idx[i + 2]); } const C = new Map(); for (const i of p.idx) { const r = F(i), b = C.get(r) ?? [9, -9, 9, -9]; C.set(r, [Math.min(b[0], p.P[i * 3]), Math.max(b[1], p.P[i * 3]), Math.min(b[2], p.P[i * 3 + 1]), Math.max(b[3], p.P[i * 3 + 1])]); } return (i) => C.get(F(i)); }
 /** Añade triángulos a la pieza `rol` de un arma y pone al día sus cajas. */
 function anade(id, rol, marca, f) {
   const e = MAN.weapons.find((w) => w.id === id); if (e[marca]) return; const ps = parse(readFileSync(DIR + e.file)), r = ps.find((p) => p.role === rol), g = nuevo(), k = r.C?.k ?? 3, col = r.C ? [0, 1, 2].map((c) => { const v = r.C.d.filter((_, i) => i % k === c).sort((a, b) => a - b); return v[v.length >> 1]; }) : [1, 1, 1]; f(g, col, e);
@@ -126,4 +126,19 @@ pasa("x-p2-rb-454", "receiver", "grip", "mangoEnEmpunadura", (b) => (Math.abs(b[
 { const e = MAN.weapons.find((w) => w.id === "x-p6-mp412rex"); if (!e.mangoEnEmpunadura) { const ps = parse(readFileSync(DIR + e.file)); for (const p of ps) if (p.role === "receiver") parte(p, -0.004); writeFileSync(DIR + e.file, build(ps)); } }
 pasa("x-p6-mp412rex", "receiver", "grip", "mangoEnEmpunadura", (b, m) => m[1] < -0.004 && m[0] < -0.0625);
 anade("x-p6-mp412rex", "receiver", "tapaMango", (g, c) => prisma(g, [[-0.112, -0.0039], [-0.0635, -0.0039], [-0.0635, 0.001], [-0.109, 0.001]], -0.0074, 0.0074, c)); // (el corte queda cerrado por debajo)
+// Islas guardadas en la pieza que no era: al cambiar una de las dos quedaban en el aire (o se quedaban en el arma al sacar el
+// cargador). Miras traseras y estrías, a la corredera; gatillos, al cajón; bandejas y tapas, al cargador.
+const en = (x0, x1, y0, y1) => (b) => [x0, x1, y0, y1].every((v, i) => Math.abs(b[i] * 1e3 - v) < 1.2);
+pasa("x-k-halden-35", "receiver", "front", "correderaEntera", (b) => b[3] > 0.05);
+pasa("x-k-titan-50", "receiver", "front", "correderaEntera", (b) => b[3] > 0.048);
+pasa("x-k-morava-9", "receiver", "front", "correderaEntera", (b) => b[2] > 0.056);
+pasa("x-fusil-3", "grip", "receiver", "gatilloEnCajon", en(-116, -95, -2, 10));
+pasa("x-ar70", "grip", "receiver", "gatilloEnCajon", en(-130, -122, -9, 12));
+pasa("x-p4-sr25", "grip", "receiver", "gatilloEnCajon", (b) => b[2] > 0.021 && b[0] > -0.1955 && b[1] < -0.168);
+pasa("x-ak12", "grip", "receiver", "gatilloEnCajon", (b) => b[2] > 0.007 && b[0] > -0.2185 && b[1] < -0.191);
+pasa("w-aa12", "receiver", "magazine", "cargadorEntero", en(-104, -73, -159, -149));
+pasa("x-p5-mg4hk", "receiver", "magazine", "cargadorEntero", en(-161, -44, -53, -18));
+pasa("x-p5-rpd", "receiver", "magazine", "cargadorEntero", (b) => b[2] > 0.0515 && b[3] < 0.073 && b[0] > -0.0765 && b[1] < -0.03);
+// Frente del x-p4-hk45, hueco por detrás: en otro armazón se veía el fondo por la junta. Taco interior que entra en la corredera.
+anade("x-p4-hk45", "front", "taco", (g, c) => { prisma(g, [[0.042, 0.0455], [0.05, 0.0455], [0.05, 0.0645], [0.042, 0.0645]], -0.0125, 0.0125, c.map((q) => q * 0.7)); prisma(g, [[0.0425, 0.041], [0.05, 0.041], [0.05, 0.0555], [0.0425, 0.0555]], -0.0155, 0.0155, c.map((q) => q * 0.7)); });
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

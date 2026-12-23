@@ -99,7 +99,7 @@ function sobrante(P, M, k) {
 }
 
 /** Relieve de agarre sobre una empuñadura: `picado`, `estrias`, `espiga` o `punteado`; con marco y tornillos si caben. */
-function agarre(P, M, estilo, k, { marco = false, tornillos = 0, u0 = -0.66, u1 = 0.6, t0 = 0.24, t1 = 0.84 } = {}) {
+export function agarre(P, M, estilo, k, { marco = false, tornillos = 0, u0 = -0.66, u1 = 0.6, t0 = 0.24, t1 = 0.84 } = {}) {
   const O = [], S = lado(P), H = M.alto, W = M.ancho; let a = t0, b = t1; while (a < b && M.fake(a)) a += 0.02;
   for (const s of [1, -1]) {
     const tor = tornillos ? [a + 0.03, b - 0.03].slice(0, tornillos).map((t) => M.xy(t, (u0 + u1) / 2)) : []; const libre = (x, y) => tor.every((q) => Math.hypot(q[0] - x, q[1] - y) > 0.0062 * k);

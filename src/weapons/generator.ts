@@ -409,6 +409,8 @@ export class WeaponGenerator {
   /** Recurso virtual del diseño de un arma generada por código (se registra al generarla y al cargar una partida). */
   ensureDesign(spec: Pick<WeaponSpec, "tweaks" | "parts">) {
     if (spec.tweaks?.long) { const id = longKey(spec.tweaks.long); if (!this.byId.has(id)) this.byId.set(id, longEntry(id, spec.tweaks.long)); return; }
+    // Pistolas del kit: la culata de 45 mm pegada al talón solo servía para pasar la banda de silueta y parecía un juguete
+    if (spec.tweaks?.pstock && /^k-platform-9-/.test(spec.parts[0]?.from ?? "")) spec.tweaks.pstock = null;
     if (!spec.tweaks?.pistol) return;
     const d = (spec.tweaks.pistol = upgradeDesign(spec.tweaks.pistol)); // partidas guardadas con el diseño antiguo
     if (spec.tweaks.pstock && noStockPistol(d)) spec.tweaks.pstock = null; // (91g: las guardadas también la pierden)
