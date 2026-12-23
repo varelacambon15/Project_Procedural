@@ -1,5 +1,6 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import * as THREE from "three";
+import "./rayo";
 import { buildLight } from "./lights";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -938,6 +939,23 @@ export class WeaponAssembler {
         const d = (rt.y + ironSet.riser.min + ironSet.rear.h) - (rf.y + ironSet.riser.min + ironSet.front.h);
         return d > 0 ? [ironSet.riser.min, Math.min(0.1, ironSet.riser.min + d)] : [Math.min(0.1, ironSet.riser.min - d), ironSet.riser.min];
       })();
+      // Ancla sin nada debajo (23/12: el cañón sustituto corto recorta el frente más abajo, con el punto ya puesto, y lo dejaba flotando
+      // a 3-9 cm de la boca —smg:346, smg:356, smg:8297—): retrocede al sitio más adelantado con apoyo llano; mejor si no queda muy por debajo del alza.
+      {
+        group.updateMatrixWorld(true);
+        const corte = muzzle ? muzzle.x - (accessory(spec.muzzle)?.barrel?.trim ?? -1) : Infinity;
+        const sol: THREE.Object3D[] = parts.filter((p) => ["receiver", "front", "barrel", "pump", "body"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+        const topAt = (x: number) => { let top = -Infinity; if (x > corte) return top; for (const z of [0, -0.005, 0.005]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        if (!Number.isFinite(topAt(railFront.x))) {
+          let alto: THREE.Vector3 | null = null, otro: THREE.Vector3 | null = null;
+          for (let x = railFront.x - 0.004; x > railTop.x + 0.025 && !alto; x -= 0.004) {
+            const T = [-0.012, 0, 0.012].map((d) => topAt(x + d)), y = Math.max(...T);
+            if (!(y - Math.min(...T) < 0.0045)) continue;
+            if (y > railTop.y - 0.025) alto = new THREE.Vector3(x, y, 0); else otro ??= new THREE.Vector3(x, y, 0);
+          }
+          railFront = alto ?? otro ?? railFront;
+        }
+      }
       // Alza casi pegada al punto (23/12: ak12, smg-s y smg45 con un frente corto, 45 a 80 mm entre las dos): se retrasa por el
       // mismo lomo, sin salir del cajón, hasta dejar 20 cm.
       if (spec.layout === "modular-long" && railFront.x - railTop.x < 0.16) {
@@ -1161,7 +1179,10 @@ export class WeaponAssembler {
         // (la bocacha de serie se va con el tramo cortado: se quedaba en el aire delante del corte. Antes no se notaba
         // porque el cañón de las armas por código tampoco se cortaba: sus piezas iban giradas y el corte no las encontraba)
         for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === "muzzle") { group.remove(parts[i].object); parts.splice(i, 1); }
-        const cut = muzzle.x - muzAcc.barrel.trim;
+        let cut = muzzle.x - muzAcc.barrel.trim;
+        // (kit: el bloque del punto de mira va ensartado en el cañón; cortado más atrás se quedaba en el aire —rifle:452—)
+        group.updateMatrixWorld(true);
+        for (const p of parts) if (/^k-ironsight-front/.test(p.from.id)) { const x = new THREE.Box3().setFromObject(p.object).max.x + 0.008; if (x > cut) cut = Math.min(x, muzzle.x); }
         for (const p of parts) {
           if (p.role !== "barrel" && p.role !== "body" && p.role !== "front") continue;
           p.object.updateMatrixWorld(true);
