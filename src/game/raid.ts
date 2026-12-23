@@ -9,6 +9,9 @@ import { disposeObject3D } from "./dispose";
 import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
 import { mergeStatic } from "./merge";
 import { corridorDecor, type DecorMat } from "./corridordecor";
+import { clipToLanes, doorLanes } from "./doorclip";
+import { planCorridors } from "./corridorplan";
+import { legGear, type GearMat } from "./corridorgear";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
@@ -748,6 +751,9 @@ export class Raid {
     const ceilMat = kit.ceiling();
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
+    // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
+    const jambMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7d8288).lerp(new THREE.Color(pal.trim), 0.07), metalness: 0.15, roughness: 0.62 }), "painted", 1.4);
+    const frameMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x565c63, metalness: 0.3, roughness: 0.55 }), "steel", 1.0);
     // Luz del techo teñida según el tema (sin luces nuevas: los paneles son emisivos)
     const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: kit.tint, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
     const theme = RAID_THEMES.find((x) => x.id === map.theme) ?? RAID_THEMES[0];
@@ -809,6 +815,13 @@ export class Raid {
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
+      // Lo que el kit construye alrededor de la sala se corta en las bocas de las puertas (doorclip.ts)
+      const lanes = doorLanes(map, room);
+      const skin: ThemeWorld = { ...world, box: (bw, bh, bd, x, y, z, m, col = true) => {
+        const parts = clipToLanes({ x0: x - bw / 2, x1: x + bw / 2, y0: y - bh / 2, y1: y + bh / 2, z0: z - bd / 2, z1: z + bd / 2 }, lanes);
+        const made = parts.map((q) => box(q.x1 - q.x0, bh, q.z1 - q.z0, (q.x0 + q.x1) / 2, y, (q.z0 + q.z1) / 2, m, col));
+        return made[0] ?? new THREE.Mesh(); // (entera en la boca: no se construye)
+      } };
       plane(w, d, cx, 0, cz, floorFor(w, d, room.i));
       const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
       if (!kit.openSky) {
@@ -841,7 +854,7 @@ export class Raid {
         }
         // Relieve propio del kit (vigas, petos, hornos...) a lo largo de este lado
         const inward = s === "n" || s === "e" ? -1 : 1;
-        kit.wallRelief?.(world, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
+        kit.wallRelief?.(skin, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
       };
       (["n", "s", "e", "w"] as const).forEach((s, si) => side(s, si));
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
@@ -973,10 +986,10 @@ export class Raid {
         }
       }
       // Geometría propia del kit: cerchas de nave, torres lejanas, equipos de azotea...
-      kit.shell?.(world, room, H, doors);
+      kit.shell?.(skin, room, H, doors);
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
-      kit.emblem?.(world, room, doors, H);
-      if (SIGNATURE_HAZARDS) kit.signature?.(world, room, doors, hazardAt);
+      kit.emblem?.(skin, room, doors, H);
+      if (SIGNATURE_HAZARDS) kit.signature?.(skin, room, doors, hazardAt);
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
       // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
@@ -1000,30 +1013,15 @@ export class Raid {
       this.states.push(st);
     }
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
+    const corridorPlan = planCorridors(map);
     for (const [ci, c] of map.corridors.entries()) {
-      const a = map.rooms[c.a], b = map.rooms[c.b];
-      // Tramos rectos: las conexiones normales son uno; los pasillos en codo (punto 31) son dos hacia el punto de giro.
-      // En el codo se guarda la puerta del tramo (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
+      // Tramos y forma de cada uno (corridorplan.ts): las conexiones normales son un tramo; los codos (punto 31), dos hacia
+      // el giro. En el codo se guarda la puerta (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
       // hacia el giro decide qué pared (interior/exterior) llega al borde del cuadrado del giro y qué suelo lo cubre.
-      const legs: { alongZ: boolean; v: number; u0: number; u1: number; bend?: { first: boolean } }[] = [];
-      if (c.bend && c.sides) {
-        const [sA, sB] = c.sides;
-        const ax = sA === "e" ? a.cx + a.w / 2 + 1 : sA === "w" ? a.cx - a.w / 2 - 1 : a.cx;
-        const az = sA === "n" ? a.cz + a.d / 2 + 1 : sA === "s" ? a.cz - a.d / 2 - 1 : a.cz;
-        const bx = sB === "e" ? b.cx + b.w / 2 + 1 : sB === "w" ? b.cx - b.w / 2 - 1 : b.cx;
-        const bz = sB === "n" ? b.cz + b.d / 2 + 1 : sB === "s" ? b.cz - b.d / 2 - 1 : b.cz;
-        const alongZ1 = sA === "n" || sA === "s", ua = alongZ1 ? az : ax, ub = alongZ1 ? c.bend[1] : c.bend[0];
-        legs.push({ alongZ: alongZ1, v: alongZ1 ? a.cx : a.cz, u0: ua, u1: ub, bend: { first: true } });
-        const alongZ2 = sB === "n" || sB === "s", vb = alongZ2 ? bz : bx, wb = alongZ2 ? c.bend[1] : c.bend[0];
-        legs.push({ alongZ: alongZ2, v: alongZ2 ? b.cx : b.cz, u0: vb, u1: wb, bend: { first: false } });
-      } else {
-        const alongZ = a.cell[0] === b.cell[0];
-        const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
-        legs.push({ alongZ, v: alongZ ? a.cx : a.cz, u0: alongZ ? lo.cz + lo.d / 2 + 1 : lo.cx + lo.w / 2 + 1, u1: alongZ ? hi.cz - hi.d / 2 - 1 : hi.cx - hi.w / 2 - 1 });
-      }
+      const legs = corridorPlan[ci];
       for (const [li, leg] of legs.entries()) {
         // Ejes del tramo: u a lo largo, v de través (para escribirlo una vez para los dos sentidos)
-        const { alongZ, v: v0 } = leg, W = c.width, rr = rng(map.seed * 31 + ci * 977 + li * 131);
+        const { alongZ, v: v0 } = leg, W = c.width;
         // Codo: la dirección de marcha desde la puerta hasta el giro y los extremos del tramo. El primer tramo cubre el
         // cuadrado del giro (suelo y techo) y su pared exterior llega al borde exterior; el segundo arranca en ese borde.
         const bnd = leg.bend, dir = bnd ? Math.sign(leg.u1 - leg.u0) || 1 : 1;
@@ -1034,10 +1032,8 @@ export class Raid {
         const HC = kit.corridorH ?? CH, WV = kit.parapet ?? HC, wv = (ci + li) % Math.max(1, kit.wallVariants);
         const B = (lu: number, lv: number, h: number, u: number, v: number, y: number, m: THREE.Material, col = true) => { const [x, z] = at(u, v); return alongZ ? box(lv, h, lu, x, y, z, m, col) : box(lu, h, lv, x, y, z, m, col); };
         const PL = (lu: number, lv: number, u: number, y: number, m: THREE.Material, up = true) => { const [x, z] = at(u, v0); return alongZ ? plane(lv, lu, x, y, z, m, up) : plane(lu, lv, x, y, z, m, up); };
-        // Chicane: algunos pasillos rectos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
-        // (sus medidas salen del tramo sin los 2 m de solape con las salas, como siempre)
-        const rawL = Math.abs(leg.u1 - leg.u0);
-        const chic = !c.bend && rawL >= 12 && rr() < 0.55, m = chic ? Math.min(10, rawL * 0.55) : 0, W2 = W + 6, mc = (leg.u0 + leg.u1) / 2;
+        // Zona central ensanchada (zigzag, columnas, isla, nichos y control): sus medidas salen del plan
+        const { m, W2, mc } = leg, chic = m > 0;
         const segs: [number, number][] = chic ? [[u0, mc - m / 2], [mc + m / 2, u1]] : [[u0, u1]];
         // (el atrezo del codo no entra en el cuadrado del giro: se corta en la esquina del cuadrado más cercana a la
         // puerta, que es `u1 - dir*W/2` en los dos tramos y en los dos sentidos de marcha)
@@ -1094,10 +1090,31 @@ export class Raid {
             for (const su of [-1, 1]) B(1, (W2 - W) / 2, WV, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), WV / 2, wallMat); // escalones de la boca
           }
           decorate(mc - m / 2, m, W2);
-          // Muro central, desplazado a un lado (el paso queda en zigzag) con franja luminosa
-          const side = rr() < 0.5 ? -1 : 1, mw = W2 - 3.2;
-          B(1.2, mw, WV, mc, v0 + side * (W2 / 2 - mw / 2), WV / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
+          // Relieve del tema también en la zona ancha (antes quedaba pelada)
+          for (const sv of [-1, 1]) { const f = v0 + sv * (W2 / 2 + 0.5); kit.wallRelief?.(world, alongZ
+            ? { side: "corridor", x: f, z: mc, len: m, h: WV, alongX: false, inward: -sv, fixed: f, variant: wv }
+            : { side: "corridor", x: mc, z: f, len: m, h: WV, alongX: true, inward: -sv, fixed: f, variant: wv }); }
           if (kit.plain) for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, HC - 0.04, panel, false);
+        }
+        // Herrajes (corridorgear.ts): sin colisión ni sombra de bala; `mergeStatic` los funde con lo del mismo material
+        const gm: Record<GearMat, THREE.Material> = { dark: rackMat, steel: frameMat, pipe: pipeMat, led: ledB }, gLo = Math.min(uDoorEnd, bnd ? dEnd : u1), gHi = Math.max(uDoorEnd, bnd ? dEnd : u1);
+        for (const q of legGear(leg, W, kit.openSky ? Math.max(WV, 2.4) : HC, !!kit.openSky, !kit.plain, gLo + (bnd ? 0 : 1), gHi - (bnd ? 0 : 1), ci + li)) {
+          const [x, z] = at(q.u, v0 + q.v), me = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? q.lv : q.lu, q.h, alongZ ? q.lu : q.lv), gm[q.m]), sf = gm[q.m].userData.surf;
+          if (sf) projectUV(me.geometry, sf.tile);
+          me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me);
+        }
+        // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
+        for (const p of leg.pieces) {
+          const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);
+          if (!p.solid && p.y >= (kit.openSky ? 2.3 : HC - 0.05)) continue; // (dintel por encima de un techo bajo, o en el aire si no hay techo)
+          const mat = p.m === "wall" ? wallFor(Math.max(p.lu, p.lv), h, wv + 1) : p.m === "cover" || (p.m === "beam" && p.solid) ? jambMat : p.m === "trim" ? trimMat : p.m === "beam" ? frameMat : alongZ ? floorFor(p.lv, p.lu, ci + li + 1) : floorFor(p.lu, p.lv, ci + li + 1);
+          const me = B(p.lu, p.lv, h, p.u, v0 + p.v, p.y + h / 2, mat, p.solid);
+          if (p.m === "trim") me.userData.noBlock = true;
+          if (p.m !== "step") continue;
+          const [x, z] = at(p.u, v0), hx = (alongZ ? p.lv : p.lu) / 2, hz = (alongZ ? p.lu : p.lv) / 2;
+          this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + x - hx, 0, O.z + z - hz), new THREE.Vector3(O.x + x + hx, p.h, O.z + z + hz)));
+          // (canto luminoso en el borde de cada peldaño, para que se vea el desnivel)
+          B(0.05, p.lv, 0.05, p.u + (p.u < leg.mc ? -1 : 1) * p.lu / 2, v0, p.h - 0.03, trimMat, false).userData.noBlock = true;
         }
       }
     }

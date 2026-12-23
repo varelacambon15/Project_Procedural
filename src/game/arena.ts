@@ -111,6 +111,10 @@ export class WaveArena {
   private buildLanes(g: THREE.Group, layout: ArenaLayout) {
     const z0 = this.bounds.z0 + 9, z1 = this.bounds.z1 - 9, len = z1 - z0;
     const line = new THREE.MeshBasicMaterial({ color: layout.accent, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false });
+    if (layout.pattern && layout.pattern !== "calles") { // (sin calles rectas: un cerco pintado alrededor de la pieza central)
+      const c = layout.center!, ring = new THREE.Mesh(new THREE.RingGeometry(7.4, 7.55, 64), line);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(c.x, 0.035, c.z); ring.userData.noBlock = true; g.add(ring); return;
+    }
     for (const x of layout.lanes) for (const sx of [-1, 1]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, len), line);
       m.position.set(x + sx * 3.1, 0.035, (z0 + z1) / 2); m.userData.noBlock = true; g.add(m);
