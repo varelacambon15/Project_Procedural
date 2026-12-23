@@ -5,6 +5,8 @@ import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
 import { paintedTex as tex } from "../paintedtex";
+import { sprout } from "../props/covergear";
+import { coverMeshes } from "../props/mesh";
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
@@ -216,7 +218,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
     },
     cover(world: ThemeWorld, c, y0) {
       const { box, O, g } = world;
-      const soilMat = world.glow(0x4a4032), metalC = world.glow(0x4a5850), leaf = world.glow(0x4a7a3a), leaf2 = world.glow(0x6a9a4a);
+      const soilMat = world.glow(0x4a4032), metalC = world.glow(0x4a5850);
       const top = y0 + c.h, h = c.h, w = c.w, d = c.d, kind = c.kind ?? "crate";
       if (kind === "crate") {
         // mesa de cultivo: cajón con sustrato y plantas meciéndose
@@ -225,8 +227,8 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         const plants: THREE.Object3D[] = [];
         for (let i = 0; i < Math.max(3, Math.round(w * 1.4)); i++) {
           const px = c.x - w / 2 + 0.4 + (i * (w - 0.8)) / Math.max(1, Math.round(w * 1.4) - 1);
-          const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.3), i % 2 ? leaf : leaf2);
-          p.position.set(O.x + px, top + 0.2, O.z + c.z + Math.sin(i) * d * 0.25); p.userData.noMerge = true; g.add(p); plants.push(p);
+          const p = new THREE.Group(); p.add(...coverMeshes(sprout(i + Math.round(c.x * 3 + c.z) ** 2, 0.55), 0)); p.children.forEach((m) => { m.userData.noMerge = true; });
+          p.position.set(O.x + px, top - 0.02, O.z + c.z + Math.sin(i) * d * 0.25); p.userData.noMerge = true; g.add(p); plants.push(p);
         }
         world.tick((t) => { plants.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); });
       } else if (kind === "pillar") {
@@ -244,7 +246,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
       } else if (kind === "barrier") {
         // bancal de tierra con brotes
         box(w, h, d, c.x, y0 + h / 2, c.z, soilMat);
-        for (let i = 0; i < 4; i++) box(0.1, 0.4, 0.1, c.x - w / 2 + 0.3 + i * (w - 0.6) / 3, top + 0.2, c.z, leaf, false);
+        for (let i = 0; i < 4; i++) for (const m of coverMeshes(sprout(i + 1, 0.42), 0)) { m.position.set(O.x + c.x - w / 2 + 0.3 + i * (w - 0.6) / 3, top - 0.02, O.z + c.z); g.add(m); }
       } else if (kind === "platform" || kind === "step" || kind === "deck") {
         box(w, h, d, c.x, y0 + h / 2, c.z, metalC);
         box(w + 0.05, 0.06, d + 0.05, c.x, top - 0.03, c.z, world.glow(0x8aff9a, 0.6), false);

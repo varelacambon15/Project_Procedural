@@ -20,7 +20,8 @@ import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit"
 import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
 import { startAmbience, stopAmbience } from "./audio";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
-import { propGroup } from "./props/mesh";
+import { coverMeshes, propGroup } from "./props/mesh";
+import { COVER_STYLE, coverGear } from "./props/covergear";
 import { enemyGround } from "./ground";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
@@ -812,6 +813,20 @@ export class Raid {
         return m;
       },
     };
+    // Las coberturas de los temas pedían su cuerpo como material emisivo (bloques que brillan solos, de dibujo): aquí el color
+    // sin intensidad es chapa, madera u hormigón con textura; solo brilla lo que pide intensidad (filos, pilotos).
+    const bodyCache = new Map<number, THREE.MeshStandardMaterial>();
+    const coverWorld: ThemeWorld = { ...world, glow: (color, intensity) => {
+      if (intensity !== undefined) return world.glow(color, intensity);
+      let m = bodyCache.get(color);
+      if (!m) {
+        const c = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); const woody = hsl.h > 0.04 && hsl.h < 0.14 && hsl.s > 0.2 && kit.id === "archive", stony = hsl.s < 0.12 && hsl.l > 0.3;
+        c.setHSL(hsl.h, hsl.s * 0.9, Math.min(0.7, hsl.l * 1.25 + 0.05));
+        m = surfaceMat(new THREE.MeshStandardMaterial({ color: c, emissive: color, emissiveIntensity: 0.12, metalness: woody || stony ? 0 : 0.3, roughness: woody || stony ? 0.85 : 0.6 }), woody ? "wood" : stony ? "concrete" : "steel", woody ? 1 : 1.4);
+        bodyCache.set(color, m);
+      }
+      return m;
+    } };
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
@@ -920,7 +935,12 @@ export class Raid {
       for (const c of room.covers) {
         const y0 = c.y ?? 0;
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
-        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") { kit.cover(world, c, y0, room); continue; }
+        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
+          kit.cover(coverWorld, c, y0, room);
+          const st = COVER_STYLE[kit.id], kind = c.kind ?? "crate", tank = kit.id === "skyline" && Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2)) % 1 >= 0.5; // (en las azoteas, la mitad de las cajas son depósitos cilíndricos)
+          if (st && (kind === "barrier" || (kind === "crate" && !tank))) for (const m of coverMeshes(coverGear(st[kind], c.w, c.h, c.d, c.x * 3.1 + c.z * 7.7), pal.accent)) { m.position.set(O.x + c.x, y0, O.z + c.z); g.add(m); }
+          continue;
+        }
         if (c.kind === "deck") {
           // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
@@ -1152,6 +1172,7 @@ export class Raid {
         const isFloor = Math.abs(me.rotation.x) > 1 && (me.rotation.x < 0);
         for (const mm of ([] as THREE.Material[]).concat(me.material)) {
           if (done.has(mm)) continue; done.add(mm);
+          if (mm.userData.shared) continue; // (atrezo: material compartido por todas las partidas; tocarlo aquí se acumulaba de una a otra)
           const sm = mm as THREE.MeshStandardMaterial;
           if (sm.isMeshStandardMaterial) {
             if (isFloor) { sm.userData.envBoost = 0.12; sm.roughness = Math.max(sm.roughness, 0.58); sm.metalness = Math.min(sm.metalness, 0.2); }
