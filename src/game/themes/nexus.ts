@@ -137,7 +137,7 @@ export function nexusKit(_pal: ThemePalette): ThemeKit {
         const [x, y, z] = at(s * half, h / 2, 0.1);
         if (d.alongX) box(0.16, h, 0.16, x, y, z, rail); else box(0.16, h, 0.16, x, y, z, rail);
         const [x2, y2, z2] = at(s * half, 0.25, 0.16);
-        if (d.alongX) box(0.22, 0.5, 0.22, x2, y2, z2, world.glow(0x8affd0, 0.7)); else box(0.22, 0.5, 0.22, x2, y2, z2, world.glow(0x8affd0, 0.7));
+        if (d.alongX) box(0.22, 0.5, 0.22, x2, y2, z2, world.glow(0x4ad8ff, 0.7)); else box(0.22, 0.5, 0.22, x2, y2, z2, world.glow(0x4ad8ff, 0.7));
       }
       const [lx, ly, lz] = at(0, h + 0.2, 0.1);
       if (d.alongX) box(d.width + 0.9, 0.14, 0.14, lx, ly, lz, world.glow(0x4ad8ff, 0.8), false); else box(0.14, 0.14, d.width + 0.9, lx, ly, lz, world.glow(0x4ad8ff, 0.8), false);

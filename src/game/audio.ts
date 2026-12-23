@@ -554,12 +554,21 @@ export const TIME_STOP: Record<"stop" | "tick" | "resume", SoundEvent[]> = {
     { wave: "noise", f0: 2600, f1: 140, at: 0.3, len: 0.32, vol: 0.36, filter: "lowpass" },
   ],
 };
-export function timeStopSound(kind: keyof typeof TIME_STOP) {
+export function timeStopSound(kind: keyof typeof TIME_STOP) { playEvents(TIME_STOP[kind], 1); }
+function playEvents(list: readonly SoundEvent[], k: number) {
   try {
     const a = audio(), t0 = a.currentTime;
-    for (const e of TIME_STOP[kind]) {
-      if (e.wave === "noise") noiseBurst(a, t0 + e.at, e.len, e.filter ?? "lowpass", e.f0, e.f1, e.vol, e.q ?? 1);
-      else tone(a, e.wave, e.f0, e.f1, t0 + e.at, e.len, e.vol);
+    for (const e of list) {
+      if (e.wave === "noise") noiseBurst(a, t0 + e.at, e.len, e.filter ?? "lowpass", e.f0, e.f1, e.vol * k, e.q ?? 1);
+      else tone(a, e.wave, e.f0, e.f1, t0 + e.at, e.len, e.vol * k);
     }
   } catch { /* sin audio */ }
 }
+/** Compuertas (gates.ts): golpe de las hojas al cerrar, cerrojos y desbloqueo con arranque de los motores. */
+export const GATE_SOUND: Record<"slam" | "bolt" | "unlock", SoundEvent[]> = {
+  slam: [{ wave: "sine", f0: 78, f1: 30, at: 0, len: 0.55, vol: 0.5 }, { wave: "noise", f0: 1500, f1: 90, at: 0, len: 0.34, vol: 0.32, filter: "lowpass" }, { wave: "triangle", f0: 212, f1: 184, at: 0.01, len: 0.7, vol: 0.07 }, ...clunk(0.17, 0.12)],
+  bolt: [...clunk(0, 0.26), ...clunk(0.07, 0.2)],
+  unlock: [...clunk(0, 0.24), { wave: "noise", f0: 3800, f1: 900, at: 0.05, len: 0.3, vol: 0.09, filter: "bandpass", q: 1 }, { wave: "sawtooth", f0: 48, f1: 92, at: 0.26, len: 0.6, vol: 0.05 }, { wave: "noise", f0: 420, f1: 700, at: 0.26, len: 0.62, vol: 0.1, filter: "bandpass", q: 2 }],
+};
+/** A `dist` metros: pleno hasta 4 m y fuera de oído a partir de 45. */
+export function gateSound(kind: keyof typeof GATE_SOUND, dist: number) { const k = Math.min(1, 4 / Math.max(1, dist)); if (dist < 45) playEvents(GATE_SOUND[kind], k); }

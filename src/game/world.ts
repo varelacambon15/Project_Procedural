@@ -6,6 +6,8 @@
 import { ALBEDO_CAP, dressPainted, metricUV, paintedTex } from "./paintedtex";
 import { dataPanel as holoData, hexFloor, richFloor } from "./simtex";
 import * as THREE from "three";
+import { gateFrame, signMat } from "./gates";
+import { coverMeshes } from "./props/mesh";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, getLang } from "../i18n";
 import { buildNightCity } from "./nightcity";
@@ -250,6 +252,12 @@ export function buildRange(scene: THREE.Scene): World {
     };
     frame(0, FZ1, DOOR * 2, true, -1);
     frame(FX, (SD0 + SD1) / 2, SD1 - SD0, false, -1);
+    // Compuertas del hall, siempre abiertas: el mismo marco con guías, cremallera y motores que las de la incursión
+    for (const [x, z, w, ry] of [[0, BACK + 0.5, DOOR * 2, 0], [W / 2 + 0.5, (SD0 + SD1) / 2, SD1 - SD0, Math.PI / 2]] as const) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.add(...coverMeshes(gateFrame(w, DOOR_H), 0));
+      for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.3), signMat("open")); m.position.set(0, DOOR_H - 0.2, s * 0.382); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
+      scene.add(g);
+    }
 
     // ---------- Techo: casetones (vigas longitudinales que cruzan las transversales), conductos y bandejas de cables ----------
     const duct = new THREE.MeshStandardMaterial({ color: 0xa8b0b8, roughness: 0.45, metalness: 0.65, roughnessMap: roughnessTexture("steel") });

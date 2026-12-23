@@ -167,7 +167,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         const [x, y, z] = at(s * half, h / 2, 0.1);
         if (d.alongX) box(0.3, h, 0.24, x, y, z, metal); else box(0.24, h, 0.3, x, y, z, metal);
         const [x2, y2, z2] = at(s * half, 0.4, 0.2);
-        if (d.alongX) box(0.34, 0.2, 0.26, x2, y2, z2, world.glow(0x6aff6a, 0.8)); else box(0.26, 0.2, 0.34, x2, y2, z2, world.glow(0x6aff6a, 0.8));
+        if (d.alongX) box(0.34, 0.2, 0.26, x2, y2, z2, world.glow(0xe8dca0, 0.6)); else box(0.26, 0.2, 0.34, x2, y2, z2, world.glow(0xe8dca0, 0.6));
       }
       const [lx, ly, lz] = at(0, h + 0.14, 0.1);
       if (d.alongX) box(d.width + 0.8, 0.3, 0.28, lx, ly, lz, metal); else box(0.28, 0.3, d.width + 0.8, lx, ly, lz, metal);
