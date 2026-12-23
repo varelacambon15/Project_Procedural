@@ -8,6 +8,32 @@ export const RANGE_LANES = [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5] as const;
 /** Líneas de distancia rotuladas en el suelo: cada foco se alinea con una de ellas. */
 export const RANGE_DIST = [5, 10, 15, 25, 35, 50, 75] as const;
 
+/**
+ * Mostrador de los puestos (z local). El tirador apoyado en él queda con el centro (los ojos) en z = 0, que es el cero de
+ * todas las distancias: líneas, rótulos, focos, dianas y muñecos. Antes el mostrador estaba 1,05 m más atrás y todo
+ * quedaba 1,05 m más lejos de lo rotulado (5 m eran 6,05).
+ */
+export const PLAYER_R = 0.35;
+export const BENCH = { z0: -1.35, z1: -PLAYER_R, h: 1.05, half: 15.2 } as const;
+/** Mamparas entre puestos (x) y su tramo en z: asoman por detrás del tirador. */
+export const DIVIDERS = [-15, -10, -5, 0, 5, 10, 15] as const;
+export const DIVIDER = { z0: -1.45, z1: 0.55, h: 2.5 } as const;
+/** Diana de papel de cada calle: cuelga del carro del raíl a una distancia rotulada, desplazada `dx` del eje. */
+export const TARGETS: readonly { lane: number; dist: number; dx: number }[] = [
+  { lane: 0, dist: 25, dx: 1.3 }, { lane: 1, dist: 35, dx: 1.3 }, { lane: 2, dist: 50, dx: 1.3 }, { lane: 3, dist: 10, dx: 1.3 }, { lane: 4, dist: 15, dx: 1.3 }, { lane: 5, dist: 75, dx: 1.3 },
+];
+export const TARGET = { w: 0.62, h: 1.0, y: 1.35, holes: 12 } as const;
+/** Puntuación de un impacto en la silueta (0–10): `u`, `v` desde el centro del pecho, en metros. */
+export function targetScore(u: number, v: number): number {
+  const r = Math.hypot(u, v * 0.82);
+  return r < 0.04 ? 10 : r < 0.09 ? 9 : r < 0.15 ? 8 : r < 0.22 ? 7 : r < 0.3 ? 5 : 0;
+}
+/** Cintas métricas del suelo: x de cada una, un tic por metro y número en las distancias rotuladas (y cada 10 m). */
+export const TAPE = { xs: [-10, 0, 10], w: 0.5, last: 78 } as const;
+export const TAPE_NUMBERS = [5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 75] as const;
+/** Parabalas del fondo: lamas de acero inclinadas sobre un talud de goma. */
+export const TRAP = { z0: -82, z1: -79.2, h: 4.4, bays: 8 } as const;
+
 /** Raíl longitudinal de blancos bajo el techo (por calle). */
 export const RAIL = { y: 7.08, w: 0.12, h: 0.14, z0: -4, z1: -78 } as const;
 /** Paneles acústicos de las paredes laterales (por debajo de los rótulos de distancia, que empiezan en y = 1.95). */

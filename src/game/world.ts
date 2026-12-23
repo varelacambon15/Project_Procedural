@@ -22,6 +22,8 @@ import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
 import { HALL_STATIONS, stationCollider } from "./hallcollide";
 import { hubAtmosphere, hubZone, type HubZone } from "./hubatmo";
+import { buildRangeKit } from "./rangekit";
+import { projectUV, surfaceMat } from "./surfmaps";
 import { RANGE_DIST, RANGE_LANES, rangePropsLayout, receptionLayout, type RangePropKind, type HallPropKind } from "./rangeprops";
 
 /**
@@ -326,7 +328,9 @@ export function buildRange(scene: THREE.Scene): World {
 
   // ---------- Campo de tiro (sala de detrás, en el grupo `rg`; coordenadas locales como el campo original) ----------
   into = rg;
-  { const rf = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(W, 4.5 - FRONT), FLOOR_M), floor); rf.rotation.x = -Math.PI / 2; rf.position.set(0, 0, (4.5 + FRONT) / 2); rf.receiveShadow = true; rg.add(rf); shootables.push(rf); }
+  { // (suelo propio: hormigón de galería; con las losas del hall no se leían ni las líneas ni la cinta de distancias)
+    const rfMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x8d9192, roughness: 0.92, metalness: 0 }), "concrete", 3.2);
+    const rf = new THREE.Mesh(projectUV(new THREE.PlaneGeometry(W, 4.5 - FRONT), 3.2), rfMat); rf.userData.surface = "hormigon"; rf.rotation.x = -Math.PI / 2; rf.position.set(0, 0, (4.5 + FRONT) / 2); rf.receiveShadow = true; rg.add(rf); shootables.push(rf); }
   box(1, H, 4.5 - FRONT, -W / 2 - 0.5, H / 2, (4.5 + FRONT) / 2, wall);
   box(1, H, 4.5 - FRONT, W / 2 + 0.5, H / 2, (4.5 + FRONT) / 2, wall);
   box(W + 2, H, 1, 0, H / 2, FRONT - 0.5, wall);
@@ -351,18 +355,9 @@ export function buildRange(scene: THREE.Scene): World {
     }
   }
 
-  const pilot = new THREE.MeshStandardMaterial({ color: NEON_CYAN, emissive: NEON_CYAN, emissiveIntensity: 0.7 });
-  // Línea de tiro: consolas por calle, separadores y franja de seguridad
-  for (const x of lanes) {
-    box(4.2, 0.08, 0.9, x, 1.0, 0.2, steel);
-    box(4.2, 0.95, 0.12, x, 0.48, -0.2, wall);
-    box(0.08, 0.9, 0.7, x - 1.7, 0.48, 0.25, steel, false);
-    box(0.08, 0.9, 0.7, x + 1.7, 0.48, 0.25, steel, false);
-    box(0.36, 0.015, 0.04, x + 1.2, 1.05, 0.55, pilot, false, false); // piloto de la calle
-  }
-  colliders.push(new THREE.Box3().setFromPoints([rangePt(-15.2, -0.3), rangePt(15.2, 0.7).setY(1.05)]));
-  for (const x of [-15, -10, -5, 0, 5, 10, 15]) box(0.1, 2.4, 1.6, x, 1.2, 0.6, new THREE.MeshStandardMaterial({ color: 0x3a4248, transparent: true, opacity: 0.7, roughness: 0.3, metalness: 0.3 }));
-  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.25), hazard); stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, 0.006, 1.2); rg.add(decal(stripe));
+  // Puestos, dianas, cinta métrica, parabalas y zona trasera (rangekit.ts)
+  const rangeKit = buildRangeKit(rg, shootables, (x0, x1, y1, z0, z1) => colliders.push(new THREE.Box3().setFromPoints([rangePt(x0, z0), rangePt(x1, z1).setY(y1)])));
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.25), hazard); stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, 0.006, 1.35); rg.add(decal(stripe));
 
   // Cobertura de prueba: bloques de simulación (cajas de paneles)
   for (const [x, z, w, h] of [[-17, -18, 1.4, 1.1], [-15.6, -18.4, 1, 1.6], [17, -36, 1.4, 1.2], [-4.8, -40, 1.6, 1], [4.9, -22, 1.2, 1.3], [-19, -58, 2, 1.4], [18, -62, 1.6, 2], [-8, -68, 2.4, 1.2], [9, -74, 1.4, 1.6], [0, -60, 1, 2.2]]) box(w, h, w, x, h / 2, z, wall);
@@ -394,7 +389,7 @@ export function buildRange(scene: THREE.Scene): World {
   const msgCanvas = document.createElement("canvas"); msgCanvas.width = 256; msgCanvas.height = 32;
   const msgTex = new THREE.CanvasTexture(msgCanvas); msgTex.colorSpace = THREE.SRGBColorSpace; msgTex.magFilter = THREE.NearestFilter; msgTex.minFilter = THREE.NearestFilter;
   const msgPanel = new THREE.Mesh(new THREE.PlaneGeometry(16, 2), new THREE.MeshBasicMaterial({ map: msgTex, transparent: true }));
-  msgPanel.position.set(0, H - 1.6, FRONT + 0.05); rg.add(decal(msgPanel));
+  msgPanel.position.set(0, H - 1.25, FRONT + 0.05); rg.add(decal(msgPanel));
   let dataT = 0, blink = 0;
   const drawData = (d: RangeData) => {
     const g = dataCanvas.getContext("2d")!;
@@ -998,7 +993,7 @@ export function buildRange(scene: THREE.Scene): World {
   // su padre (11 filas x 5 paneles + viga: ~66 llamadas de dibujo -> 2) y setNight alterna las fusionadas
   dayOnly.splice(0, dayOnly.length, ...mergeList(dayOnly));
   const camObj = scene.children.find((o) => (o as THREE.Camera).isCamera);
-  mergeStatic(scene, new Set<THREE.Object3D>([motes, city.group, lidPivot, mesaPrim, ...modeObjs.values(), ...dayOnly, ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
+  mergeStatic(scene, new Set<THREE.Object3D>([motes, city.group, lidPivot, mesaPrim, ...modeObjs.values(), ...dayOnly, ...rangeKit.live, ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
   mergeStatic(city.group);
   setNight(true);
 
@@ -1038,6 +1033,7 @@ export function buildRange(scene: THREE.Scene): World {
         l.light.intensity = l.base * flick; (l.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6 * flick;
       }
       if (night) city.update(dt);
+      if (__p && __p.z > BACK - 6) rangeKit.update(dt);
       dataT -= dt; blink += dt;
       if (dataT <= 0) { dataT = 0.25; drawData(data); }
       const on = Math.floor(blink * 2) % 2 === 0;
