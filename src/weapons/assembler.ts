@@ -977,6 +977,19 @@ export class WeaponAssembler {
         const lift = Math.max(0, Math.max(top + (procIron ? 0.014 : 0.004), spec.type === "shotgun" ? -Infinity : cerca + 0.014) - (railTop.y + ar + ironSet.rear.h));
         if (lift > 0) { ar = Math.min(ironSet.riser.max + 0.06, ar + lift); af = Math.min(ironSet.riser.max + 0.06, af + lift); }
       }
+      // Punto de mira propio del guardamanos (torre tipo A2, orejas de un subfusil): si sobresale lo bastante, se apunta por él
+      // y no se monta otro delante (rifle:30 llevaba dos); el alza sube o baja hasta esa altura.
+      let propio = false;
+      if (spec.layout === "modular-long" && spec.type !== "shotgun") {
+        const solids: THREE.Object3D[] = parts.filter((p) => ["receiver", "front", "barrel", "pump"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+        const xr = railTop.x + ironSet.rear.lens[0], T: [number, number][] = []; let cerca = -Infinity;
+        const at = (x: number) => { let top = -Infinity; for (const z of [0, -0.004, 0.004]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(solids, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        for (let x = xr - 0.16; x < (muzzle?.x ?? xr) + 0.01; x += 0.003) { const y = at(x); if (x < xr) cerca = Math.max(cerca, y); T.push([x, y]); }
+        const hi = T.filter((q) => q[0] > xr + 0.14).reduce((a, b) => (b[1] > a[1] ? b : a), [0, -Infinity] as [number, number]);
+        const ancho = T.filter((q) => q[1] > hi[1] - 0.01 && q[0] > xr), resto = Math.max(...T.filter((q) => Math.abs(q[0] - hi[0]) > 0.04).map((q) => q[1]));
+        const a2 = hi[1] + 0.0005 - railTop.y - ironSet.rear.h;
+        if (Number.isFinite(hi[1]) && ancho.length * 0.003 < 0.045 && ancho.every((q) => Math.abs(q[0] - hi[0]) < 0.045) && hi[1] > resto + 0.006 && hi[1] > cerca + 0.01 && a2 >= ironSet.riser.min - 0.001 && a2 < 0.05) { propio = true; ar = Math.max(ironSet.riser.min, a2); }
+      }
       // La línea de mira (y la punta del punto de mira) la fijan los datos del alza; el hueco real del alza puede
       // quedar unos milímetros por debajo porque el modelo no estira el cabezal igual que su `centro_lente`. Al
       // apuntar, el ojo iba por el centro_lente y el agujero salía bajo el punto de mira (nota del usuario: «hay
@@ -1003,7 +1016,7 @@ export class WeaponAssembler {
         block.position.set(railTop.x, railTop.y + liftAfter / 2, miraZ);
         add(block, "scope", { id: "riser", label: "Riser", pack: "proc" } as AssetEntry, [0, 1.2, 0]);
       }
-      add(rear, "scope", from, [0, 1.4, 0]); add(front, "scope", from, [0.6, 1.2, 0]);
+      add(rear, "scope", from, [0, 1.4, 0]); if (!propio) add(front, "scope", from, [0.6, 1.2, 0]);
       sight = lineY; // (la línea no se mueve: solo se sube el alza hasta su hueco; el punto de mira sigue en ella)
     } else if (optAcc && opticTarget && !isKit(spec.optic) && !isIron(spec.optic)) {
       // Mira propia, generada a medida del raíl

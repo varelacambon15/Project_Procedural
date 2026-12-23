@@ -751,6 +751,8 @@ export class WeaponGenerator {
           const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
           // (cañón y depósito sueltos, uno encima del otro, sobre un tambor: el cañón quedaba al aire por encima del cajón)
           if (/revolver/.test(base.action ?? "") && !hg && ["x-k-cobb-500", "x-k-borgia-f", "x-k-borgia-12", "x-p5-esc1", "x-p3-toz-106"].includes(c.front.id)) c.front = base;
+          // (el aro del punto de mira del subfusil corto, 3,5 cm sobre un cajón bajo, obligaba a un alza en lo alto de un poste)
+          if (base.id === "x-k-krone-7" && c.front.id === "x-k-krone-5k") c.front = base;
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
         }
