@@ -110,7 +110,7 @@ export class SoftFall {
     this.push(); this.near();
   }
   /** ¿Hay alguna caja al alcance del cuerpo ahora mismo? */
-  private walls = false;
+  private walls = false; private bridge = false;
   private hulls: Hull[] = []; private dT = Q();
   /** Lleva la orientación de un hueso a su dirección actual con el giro mínimo (nunca da un vuelco sobre su eje). */
   private turn(b: Bone) { _b.subVectors(this.pts[b.b].p, this.pts[b.a].p).normalize(); b.q.premultiply(_q.setFromUnitVectors(b.dir, _b)).normalize(); b.dir.copy(_b); }
@@ -180,7 +180,7 @@ export class SoftFall {
     if (Math.floor(this.t * 5) !== Math.floor((this.t - STEP) * 5)) this.near();
     P.forEach((p, i) => {
       _a.subVectors(p.p, p.q); this.v0[i] = _a.length(); const fall = _a.y; _a.multiplyScalar(damp); if (fall < -0.03) _a.y = fall;
-      if (p.touch) { _a.x *= 0.7; _a.z *= 0.7; } // (rozamiento con el suelo y las paredes)
+      if (p.touch) { const k = this.bridge && i >= AL ? 0.97 : 0.7; _a.x *= k; _a.z *= k; } // (rozamiento con el suelo y las paredes)
       p.q.copy(p.p); p.p.add(_a); p.p.y -= G * STEP * STEP; p.touch = false;
       if ((i + this.n) % 4 === 0 || this.n < 2) p.ground = this.o.ground(p.p.x, p.p.z, p.p.y + 0.35 * sc); // (por turnos: mira todas las cajas del nivel)
     });
@@ -199,10 +199,15 @@ export class SoftFall {
     if (this.act > 0.5) for (let i = this.walls ? 0 : 1; i < 3; i++) this.solid(this.center(c), 0.9); // (ya en el suelo manda no hundirse)
     // Las correcciones colocan, no lanzan: ningún punto sale más rápido de lo que venía (más un poco)
     let vm = 0; P.forEach((p, i) => { _a.subVectors(p.p, p.q); const l = _a.length(), top = this.v0[i] + 0.9 * STEP; if (l > top) p.q.copy(p.p).addScaledVector(_a, -top / l); vm = Math.max(vm, Math.min(l, top)); });
+    // (en puente, con la cadera en alto y pies y pecho en el suelo: los pies ceden y termina de tenderse)
+    this.bridge = !this.walls && !this.o.rigid && this.act > 0.7 && Math.min(P[HL].p.y - P[HL].ground, P[HR].p.y - P[HR].ground) > 0.32 * sc;
     // Reposo: pierde energía hasta pararse del todo (a partir de 1,3 s en el suelo) y se duerme
     const T = this.center(_a), drop = (P[SL].p.y - P[SL].q.y + P[HR].p.y - P[HR].q.y) / 2 / STEP;
     if (T.y - Math.max(P[HL].ground, P[HR].ground) > 0.75 * sc && drop < -0.8 && this.t < 2) this.act = Math.min(this.act, 0.9); // (aún cae)
-    if (this.act > 1.3) { const f = Math.max(0, 1 - (this.act - 1.3) * 1.3); for (const p of P) p.p.lerpVectors(p.q, p.p, f); vm *= f; if (f < 0.5) { P.forEach((p, i) => { (_keep[i] ??= V()).copy(p.p); }); this.solid(this.center(c), 0.3); P.forEach((p, i) => { _a.subVectors(p.p, _keep[i]); p.q.add(_a); }); } }
+    if (this.act > 1.3) { const f = Math.max(0, 1 - (this.act - 1.3) * 1.3); P.forEach((p, i) => {
+      // (un brazo que aún está en el aire sigue bajando: apartándose del tronco: congelado o en equilibrio se quedaba saludando)
+      const up = (i >= EL && i <= WR || (this.bridge && i < GG)) && this.t < 2.7 && p.p.y - p.ground > p.r + 0.18 * sc, k = up ? Math.max(f, 0.9) : f; p.p.lerpVectors(p.q, p.p, k); if (!up) return; if (i < EL || i > WR) { if (i >= KL) p.p.y -= 0.5 * STEP; vm = Math.max(vm, 1); return; } _b.subVectors(p.p, c).setY(0).normalize(); p.p.addScaledVector(_b, 1.1 * STEP); p.p.y -= 0.5 * STEP; vm = Math.max(vm, p.p.distanceTo(p.q) / Math.max(f, 0.01));
+    }); vm *= f; if (f < 0.5) { P.forEach((p, i) => { (_keep[i] ??= V()).copy(p.p); }); this.solid(this.center(c), 0.3); P.forEach((p, i) => { _a.subVectors(p.p, _keep[i]); p.q.add(_a); }); } }
     const lim = 0.02 * STEP; this.quiet = this.act > 0.6 && vm < lim ? this.quiet + 1 : 0; if (this.quiet >= 4) this.asleep = true;
   }
   private act = 0; private n = 0; private v0: number[] = [];

@@ -174,7 +174,9 @@ export class Ragdoll {
     const feet = lows.length ? lows : (["thighL", "thighR"] as const).filter((id) => this.segs.has(id));
     const flat = v0.clone().setY(0), sp = v0.length();
     this.hit = parts.hit ?? null; parts.body.getWorldQuaternion(this.face0);
-    if (t) { this.base = Infinity; for (const s of this.segs.values()) if (s.id !== "gun") this.base = Math.min(this.base, s.body.translation().y - s.ext.y); this.stand = t.body.translation().y - this.base; }
+    if (t) { this.base = Infinity; for (const s of this.segs.values()) if (s.id !== "gun") this.base = Math.min(this.base, s.body.translation().y - s.ext.y); this.stand = t.body.translation().y - this.base; const p = t.body.translation(), r = this.stand;
+      this.hip0 = Math.max(...(["thighL", "thighR"] as const).map((id) => (this.segs.get(id)?.body.translation().y ?? 9) - this.base));
+      this.ledge = !!solids?.some((b) => b.top > this.base + 0.3 * r && b.top < this.base + 1.15 * r && b.x0 < p.x + r && b.x1 > p.x - r && b.z0 < p.z + r && b.z1 > p.z - r); }
     if (t && this.hit && !launch) this.kill(this.hit, parts.body);
     else if (t && flat.lengthSq() > 1e-6 && !launch) {
       const dir = flat.normalize();
@@ -388,18 +390,24 @@ export class Ragdoll {
     }
   }
   /** Altura de la cadera al morir y del suelo bajo los pies. */
-  private stand = 0; private base = 0; private folds = 0; private stuck = 0;
+  private stand = 0; private base = 0; private folds = 0; private stuck = 0; private hip0 = 9;
+  /** ¿Hay al lado algo bajo sobre lo que pueda quedar echado? */
+  private ledge = false;
   /** ¿Se ha quedado de pie, apoyado en algo? (un muerto no se tiene en pie: ver `fold`) */
   private upright() {
     const T = this.segs.get("torso"); if (!T || this.folds > 150 || !(this.segs.has("thighL") || this.segs.has("thighR"))) return false;
-    const q = T.body.rotation(), up = 1 - 2 * (q.x * q.x + q.z * q.z); return up > 0.5 && T.body.translation().y - this.base > this.stand * 0.68;
+    const q = T.body.rotation(), up = 1 - 2 * (q.x * q.x + q.z * q.z), h = T.body.translation().y - this.base; if (up > 0.5 && h > this.stand * 0.68) return true;
+    // (doblado, pero aún sobre las piernas y contra una pared; echado sobre una cobertura baja sí puede quedarse)
+    let hip = 0; for (const id of ["thighL", "thighR"] as const) hip = Math.max(hip, (this.segs.get(id)?.body.translation().y ?? 0) - this.base);
+    return !this.ledge && h > this.stand * 0.28 && hip > this.hip0 * 0.68;
   }
   /**
    * Le fallan las piernas: los pies se le van hacia el lado libre y el tronco baja resbalando por lo que lo sujetaba. (El
    * tobillo no dobla —pie y espinilla son una pieza—: adelantar solo la rodilla lo dejaba trabado sobre la puntera.)
    */
   private fold() {
-    const T = this.segs.get("torso")!, q = T.body.rotation(), f = _p.set(0, 0, 1).applyQuaternion(this.face0).applyQuaternion(_q.set(q.x, q.y, q.z, q.w)).setY(0).normalize(), lat = { x: f.z, z: -f.x }, k = this.folds++ > 50 ? 1.6 : 1;
+    const T = this.segs.get("torso")!, q = T.body.rotation(), f = _p.set(0, 0, 1).applyQuaternion(this.face0), bent = 1 - 2 * (q.x * q.x + q.z * q.z) < 0.3, k = this.folds++ > 50 ? 1.6 : 1;
+    if (!bent) f.applyQuaternion(_q.set(q.x, q.y, q.z, q.w)); f.setY(0).normalize(); const lat = { x: f.z, z: -f.x };
     for (const s of this.segs.values()) {
       const thigh = s.id.startsWith("thigh"), shin = s.id.startsWith("shin"); if (s.id === "gun") continue;
       if (shin && this.folds === 1) this.ph.slippery(s.body);
