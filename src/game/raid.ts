@@ -36,6 +36,8 @@ import type { KINDS } from "./dummies";
 
 /** Origen del mapa de la incursión (lejos del complejo; la niebla lo separa). */
 export const RAID_ORIGIN = new THREE.Vector3(700, 0, 0);
+const SOLID_COVERS = new Set<string>(["pillar", "rack", "block", "wall", "crate", "barrier"]);
+/** Solo para el rayo de los disparos: no se dibuja. */ const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 const CH = 4.2;
 
 export interface RaidHooks {
@@ -241,6 +243,19 @@ export class Raid {
   /** Modo Hack: ¿la última sala de contrarreloj se superó a tiempo? */
   lastTimedOk = false;
   /** Modo Hack: construye una sola sala de nodo (con su entrada) y devuelve dónde aparece el jugador. */
+  /**
+   * Red de seguridad: una cobertura maciza siempre frena a quien anda y a las balas. Varios temas dibujan sus pilares y
+   * estantes con mallas sueltas, sin caja, y se atravesaban. Si lo que ha añadido el tema desde la caja `from` no ocupa su
+   * centro a la altura del cuerpo, se pone una caja con su tamaño (y una malla invisible para los disparos del jugador).
+   */
+  private solidCover(c: RaidBox, y0: number, from: number, g: THREE.Object3D) {
+    const k = c.kind ?? "crate"; if (!SOLID_COVERS.has(k) || c.h < 0.5) return;
+    const O = RAID_ORIGIN, x = O.x + c.x, z = O.z + c.z, y = y0 + Math.min(c.h, 1.7) / 2;
+    for (let i = from; i < this.boxes.length; i++) { const b = this.boxes[i]; if (x > b.min.x - 0.05 && x < b.max.x + 0.05 && z > b.min.z - 0.05 && z < b.max.z + 0.05 && b.min.y < y + 0.35 && b.max.y > y - 0.2) return; }
+    const f = k === "pillar" ? 0.86 : 1, m = new THREE.Mesh(new THREE.BoxGeometry(c.w * f, c.h, c.d * f), INVISIBLE); m.position.set(x, y0 + c.h / 2, z); m.userData.noMerge = true; g.add(m); m.updateMatrixWorld(true); this.hooks.shootables.push(m);
+    const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b);
+  }
+
   /** No empezar la sala aunque el jugador esté dentro (SHAFT//: con las puertas de la cabina cerradas). */
   holdBegin = false;
   startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false, vertical = false, props: PropAmbience = "shaft") {
@@ -923,7 +938,7 @@ export class Raid {
       for (const c of room.covers) {
         const y0 = c.y ?? 0;
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
-        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") { kit.cover(world, c, y0, room); continue; }
+        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") { const n = this.boxes.length; kit.cover(world, c, y0, room); this.solidCover(c, y0, n, g); continue; }
         if (c.kind === "deck") {
           // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
