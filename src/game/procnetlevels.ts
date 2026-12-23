@@ -374,7 +374,7 @@ export function toCampaignLevel(h: HandLevel): CampaignLevel {
     objectives: h.objectives.map(({ room: _room, ...o }) => o as Objective),
     reward: rewardOf(h.e, h.n), kind: h.kind,
     events: h.events.map((ev) => ({ kind: ev.kind, room: rooms.indexOf(ev.room) + 1 })),
-    record: STAGES[h.e - 1].id,
+    record: STAGES[h.e - 1].id, ...(h.rooms.some((r) => r.role === "secreta") ? { secret: true } : {}),
   };
 }
 

@@ -92,7 +92,7 @@ export function planCorridors(map: RaidMap): LegPlan[][] {
     const near = [...(byRoom.get(c.a) ?? []), ...(byRoom.get(c.b) ?? [])];
     const legs = corridorLegs(map, c).map((l): LegPlan => {
       const [a, b] = span(l, c.width), L = b - a;
-      const fits = CORRIDOR_KINDS.filter((k) => L >= MIN_LEN[k] && !(l.bend && WIDE.has(k)));
+      const fits = CORRIDOR_KINDS.filter((k) => c.service ? k === "recto" : L >= MIN_LEN[k] && !(l.bend && WIDE.has(k)));
       // Peso: lo del tema, menos lo ya usado en el mapa y nada igual al pasillo de al lado (si hay otra que quepa)
       const w = fits.map((k) => (k === "recto" ? 0.35 : fav.includes(k) ? 2.6 : 1) / (1 + 1.6 * (used.get(k) ?? 0)) * (near.includes(k) ? 0.02 : 1));
       let k = r() * w.reduce((x, y) => x + y, 0), kind = fits[0];

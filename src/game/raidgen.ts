@@ -5,6 +5,7 @@
 import { buildRoomSet, isRoomSet, roomsetForTheme, type DecoSpec, type RoomSetStyle } from "./roomsets";
 import type { PropAmbience, PropInstance } from "./props/place";
 import { TASK_KINDS, type TaskKind } from "./roomtask";
+import type { MapExtras } from "./secretplan";
 
 export type RoomKind = "start" | "fight" | "loot" | "boss";
 /** Distribución de una sala: cajas sueltas, bosque de pilares, filas de servidores o un ruedo con barreras bajas. */
@@ -20,6 +21,7 @@ export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
 export type RoomGoal = "purge" | "waves" | "timed" | TaskKind;
 export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
+  /** Campaña: la sala tiene un objetivo que la cierra (ahí no van salas secretas ni retos). */ sealed?: boolean;
   deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number; /** Atrezo de escenario (sin colisión) colocado en el build de raid.ts. */ props?: PropInstance[] }
 /** Caja en el plano (centro, medidas) y altura. */
 export interface RaidBox {
@@ -41,7 +43,7 @@ export type DoorSide = "n" | "s" | "e" | "w";
  * pasillo en codo (`bend`, segunda pasada del punto 31) une salas en diagonal: sale por `sides[0]` de `a`, gira en el
  * punto `bend` y entra por `sides[1]` de `b`. `bridge` marca un paso elevado sobre un foso (se dibuja como puente).
  */
-export interface RaidCorridor { a: number; b: number; x0: number; z0: number; x1: number; z1: number; width: number; bend?: [number, number]; sides?: [DoorSide, DoorSide]; bridge?: boolean }
+export interface RaidCorridor { a: number; b: number; x0: number; z0: number; x1: number; z1: number; width: number; bend?: [number, number]; sides?: [DoorSide, DoorSide]; bridge?: boolean; /** Atajo de servicio (secretplan.ts): nace cerrado. */ service?: boolean; /** Atajo ya abierto. */ open?: boolean }
 /**
  * Tema de la incursión: decide el carácter de todo el mapa (formas de sala, estilos de cobertura, tamaños, paleta y
  * densidad de detalle), para que cada incursión se sienta distinta aunque compartan piezas.
@@ -66,8 +68,8 @@ export const RAID_THEMES: RaidTheme[] = [
  * escalera de 0,4 m; foso = foso de energía central con puente, isla y escalones.
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
-export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Incursión: reparte objetivos propios por algunas salas (assignTasks). */ objectives?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
+export interface RaidMap { /** Sala secreta, atajo y reto (secretplan.ts), si los hay. */ extras?: MapExtras; seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala secreta, atajo y reto (secretplan.ts): `true` = según EXTRA_ODDS; "always" = la secreta, siempre que quepa; o las frecuencias, para pruebas. */ secrets?: boolean | "always" | { secret: number; shortcut: number; dare: number }; /** Incursión: reparte objetivos propios por algunas salas (assignTasks). */ objectives?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
 
 export const CELL = 46;
 export const DOOR_W = 5;
