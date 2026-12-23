@@ -4,6 +4,7 @@
 // El envoltorio gira el modelo para que mire a +Z, como el resto de enemigos del juego, y lo escala.
 import * as THREE from "three";
 import { gearGeometry } from "./enemyparts";
+import { share, shareGeometry } from "./dispose";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Zone } from "./dummies";
@@ -441,7 +442,7 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
     const kk = `${p.hueso}|${p.ranura}`;
     (grupos.get(kk) ?? grupos.set(kk, []).get(kk)!).push(geo);
   }
-  g = [...grupos].map(([k, geos]) => ({ hueso: k.split("|")[0], ranura: k.split("|")[1], geo: mergeGeometries(geos, false) || geos[0] }));
+  g = [...grupos].map(([k, geos]) => ({ hueso: k.split("|")[0], ranura: k.split("|")[1], geo: share(mergeGeometries(geos, false) || geos[0]) }));
   EQUIPO_CACHE.set(kindKey, g);
   return g;
 }
@@ -487,7 +488,7 @@ const ready = new Map<ModelShape | HumanoidShape, THREE.Group>();
 function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
   let p = bases.get(s);
   if (!p) {
-    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { ready.set(s, g.scene); return g.scene; }).catch(() => null);
+    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
     bases.set(s, p);
   }
   return p;

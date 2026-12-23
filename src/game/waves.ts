@@ -472,7 +472,7 @@ export class Waves {
   private remove(d: Dummy) {
     // (las piezas propias del enemigo —el anillo del comandante— se liberan; su modelo es compartido y no se toca)
     for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c);
-    this.scene.remove(d.group); d.bar.remove();
+    this.scene.remove(d.group); d.bar.remove(); d.dispose();
     const i = this.dummies.indexOf(d); if (i >= 0) this.dummies.splice(i, 1);
   }
 

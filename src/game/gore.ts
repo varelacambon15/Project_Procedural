@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { Physics as PhysicsClass, type Body, type Physics } from "./physics";
 import { groundY } from "./ground";
+import { isShared } from "./dispose";
 import { settings } from "./settings";
 
 const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
@@ -107,6 +108,10 @@ export class Gore {
     const ph = this.getPhys();
     if (c.body && ph) ph.remove(c.body);
     c.obj.removeFromParent(); c.pivot?.removeFromParent();
+    // (los materiales son copias de esta pieza; la geometría puede ser la del enemigo, que quizá ya se ha retirado: quien
+    //  la dibuja el último la libera. Si el enemigo sigue vivo, la gráfica la vuelve a subir sola)
+    c.obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !isShared(m.geometry)) m.geometry.dispose(); });
+    for (const m of c.mats) if (!isShared(m)) m.dispose();
   }
 
   /** Muñón: gotea píxeles (cian y del color de la pieza, o chispas en los robots) desde `anchor` durante `sec`. */
