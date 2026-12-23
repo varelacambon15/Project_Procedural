@@ -200,7 +200,7 @@ export class SoftFall {
     // Las correcciones colocan, no lanzan: ningún punto sale más rápido de lo que venía (más un poco)
     let vm = 0; P.forEach((p, i) => { _a.subVectors(p.p, p.q); const l = _a.length(), top = this.v0[i] + 0.9 * STEP; if (l > top) p.q.copy(p.p).addScaledVector(_a, -top / l); vm = Math.max(vm, Math.min(l, top)); });
     // (en puente, con la cadera en alto y pies y pecho en el suelo: los pies ceden y termina de tenderse)
-    this.bridge = !this.walls && !this.o.rigid && this.act > 0.7 && Math.min(P[HL].p.y - P[HL].ground, P[HR].p.y - P[HR].ground) > 0.32 * sc;
+    this.bridge = !(this.walls && this.boxes.some((b) => b.max.y > P[HL].ground + 0.25 && b.max.y < P[HL].ground + 1.5 * sc)) && !this.o.rigid && this.act > 0.7 && Math.min(P[HL].p.y - P[HL].ground, P[HR].p.y - P[HR].ground) > 0.32 * sc;
     // Reposo: pierde energía hasta pararse del todo (a partir de 1,3 s en el suelo) y se duerme
     const T = this.center(_a), drop = (P[SL].p.y - P[SL].q.y + P[HR].p.y - P[HR].q.y) / 2 / STEP;
     if (T.y - Math.max(P[HL].ground, P[HR].ground) > 0.75 * sc && drop < -0.8 && this.t < 2) this.act = Math.min(this.act, 0.9); // (aún cae)
