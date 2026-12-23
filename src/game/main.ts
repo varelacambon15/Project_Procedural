@@ -53,7 +53,7 @@ import { DEFAULT_BINDS, DEFAULT_PAD, Input, PAD_NAMES } from "./input";
 import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
-import { watchColorMode } from "./colorblind";
+import { colorMode, onColorMode, recolor, tone, watchColorMode } from "./colorblind";
 import { lookScale, onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
@@ -728,7 +728,7 @@ async function boot() {
   let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
-    el.style.color = GADGET_RARITY[g.rarity].color;
+    el.style.color = GADGET_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gd.${g.kind}`);
     el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
@@ -742,10 +742,12 @@ async function boot() {
   };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
-    el.style.color = GRENADE_RARITY[g.rarity].color;
+    el.style.color = GRENADE_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gr.${g.kind}`);
     el.innerHTML = `${grenadeIcon(g.kind)}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
+  // Daltonismo: al cambiar de modo se repinta lo que ya estaba dibujado con los colores de antes
+  onColorMode(() => { recolor(scene); renderSlots(); gadgetHud(); nadeHud(); $("wicon").dataset.t = ""; thumbs.forgetFlats(); });
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces).
   // La máquina de estados (grapple.ts: enganchar, colgado, soltar, cancelar) decide; aquí solo se aplica al jugador.
@@ -1004,7 +1006,7 @@ async function boot() {
     const btn = (attr: string, label: string, c: Cost | null, extra = "") => `<button type="button" class="btn sm" ${attr} ${!c || !canPay(wallet, c) ? "disabled" : ""} ${extra}>${label}${c ? ` · ${costTxt(c)}` : ""}</button>`;
     let body = "";
     if (forgeTab === "weapon") {
-      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${typeName(it.spec.type)}</span></button>`).join("");
+      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what r-${it.spec.rarity.id}" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${typeName(it.spec.type)}</span></button>`).join("");
       const w = all.find((x) => x.uid === forgeSel)?.spec;
       let detail = `<p class="note">${t("fg.noWeapon")}</p>`;
       if (w) {
@@ -1423,7 +1425,7 @@ async function boot() {
 
   // ---------- HUD ----------
   function renderSlots() {
-    $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
+    $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}${it ? ` r-${it.spec.rarity.id}` : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
     creditsHud();
   }
   const ch = $("crosshair"), hm = $("hitmark");
@@ -1446,7 +1448,7 @@ async function boot() {
   }
   function hud() {
     const it = gun.item, s = it?.spec;
-    $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
+    $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? ""; $("wname").className = s ? `r-${s.rarity.id}` : "";
     const iconEl = $("wicon"), iconKey = it ? "u" + it.uid : "fists";
     if (iconEl.dataset.t !== iconKey) {
       iconEl.dataset.t = iconKey;
@@ -1930,7 +1932,7 @@ async function boot() {
     if (loss?.items.length) rows.push({ k: t("tension.lostItems"), txt: loss.items.join(", ") });
     if (lv > r.lv0) rows.push({ k: t("sum.level"), txt: `${r.lv0} → ${lv}` });
     const rowHtml = (x: typeof rows[number]) => `<div class="sumrow sumin"${x.num != null ? ` data-to="${x.num}" data-kind="${x.kind ?? "plain"}"` : ""}><span>${x.k}</span><b>${x.num != null ? fmt(0, x.kind) : x.txt ?? ""}</b></div>`;
-    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name">${d.name}</span></div>`).join("");
+    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
     el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
@@ -2641,10 +2643,10 @@ async function boot() {
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
     const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
-    const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
+    const dist = Math.round(player.pos.distanceTo(g.pos)), col = tone(g.exit ? "ally" : "goal");
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
     objMark.style.transform = `translate(clamp(8px, calc(${Math.round(at.x)}px - 50%), calc(100vw - 100% - 8px)), ${Math.round(at.y)}px) translateY(-50%)`; // (la etiqueta, siempre entera: en el borde se cortaba)
-    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
+    objMark.innerHTML = `<span style="font-size:15px;line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
   }
 
   // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
@@ -2693,10 +2695,14 @@ async function boot() {
       g.strokeRect(x, z, w, d);
     }
     // Salidas y marcas: puertas (cuadro), terminales (punto), extracción (rombo verde), jefe (rombo ámbar)
+    const shapes = colorMode() !== "off";
     for (const e of plan.exits) {
       const ex = X(e.x), ez = Z(e.z);
-      g.fillStyle = e.kind === "extract" ? "#7affc8" : e.kind === "goal" ? "#ffcf6a" : e.kind === "terminal" ? "#59b8ff" : "#7fe6ec";
+      g.fillStyle = tone(e.kind === "extract" ? "ally" : e.kind);
       if (e.kind === "door") g.fillRect(ex - 5, ez - 5, 10, 10);
+      // (daltonismo: cada marca con su forma; la salida es un círculo y el terminal, una cruz)
+      else if (shapes && e.kind === "extract") { g.beginPath(); g.arc(ex, ez, 7, 0, Math.PI * 2); g.fill(); }
+      else if (shapes && e.kind === "terminal") { g.fillRect(ex - 7, ez - 2.5, 14, 5); g.fillRect(ex - 2.5, ez - 7, 5, 14); }
       else if (e.kind === "goal" || e.kind === "extract") { g.save(); g.translate(ex, ez); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
       else { g.beginPath(); g.arc(ex, ez, 5, 0, Math.PI * 2); g.fill(); }
     }
@@ -2706,7 +2712,13 @@ async function boot() {
     const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
     for (const c of nearContacts(player.pos, contacts)) {
       g.globalAlpha = 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE);
-      g.fillStyle = c.boss ? "#f2a541" : "#ff4a5a";
+      g.fillStyle = tone(c.ally ? "ally" : c.boss ? "boss" : "foe");
+      if (shapes && !c.ally) {
+        // (daltonismo: enemigo, triángulo; jefe, más grande y con el centro hueco)
+        const cx = X(c.x + offX), cz = Z(c.z + offZ), r = c.boss ? 10 : 7;
+        g.beginPath(); g.moveTo(cx, cz - r); g.lineTo(cx + r * 0.95, cz + r * 0.8); g.lineTo(cx - r * 0.95, cz + r * 0.8); g.closePath(); if (c.boss) g.arc(cx, cz + 1.5, 2.8, 0, Math.PI * 2, true); g.fill("evenodd");
+        continue;
+      }
       g.beginPath(); g.arc(X(c.x + offX), Z(c.z + offZ), c.boss ? 5 : 4, 0, Math.PI * 2); g.fill();
     }
     g.globalAlpha = 1;
@@ -2719,7 +2731,7 @@ async function boot() {
   // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
   // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
   const rContacts: RadarContact[] = [];
-  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss }); };
+  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss, ally: d.ally }); };
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
@@ -2740,7 +2752,7 @@ async function boot() {
     for (let n = 0; n < blips.length; n++) {
       const b = blips[n];
       let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
-      el.hidden = false; el.className = b.boss ? "boss" : "foe";
+      el.hidden = false; el.className = b.ally ? "ally" : b.boss ? "boss" : "foe";
       el.style.left = `${b.left}%`; el.style.top = `${b.top}%`;
       el.style.opacity = b.alpha.toFixed(2);
     }

@@ -40,3 +40,14 @@ export function de2000([L1, a1, b1], [L2, a2, b2]) {
 export function diff(a, b, mode) { const A = simulate(a, mode), B = simulate(b, mode); return Math.min(...A.map((x, i) => de2000(lab(x), lab(B[i])))); }
 /** Contraste WCAG contra el fondo de los menús y del HUD. */
 export function contrast(hex, bg = "#0a1012") { const l = (h) => { const [r, g, b] = rgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, x = l(hex), y = l(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+if (process.argv[1]?.endsWith("daltonismo.mjs")) {
+  const { PALETTES, CRITICAL } = await import("../../src/game/palettes.ts");
+  const of = (P, k) => (k === "hud" ? "#7fe6ec" : k === "hit" ? "#ffffff" : P[k]), modes = ["protan", "deutan", "tritan"], n = (v) => v.toFixed(0);
+  console.log("| Pareja | Protanopia | Deuteranopia | Tritanopia |\n|---|---|---|---|");
+  for (const [a, b] of CRITICAL) console.log(`| ${a} / ${b} | ${modes.map((m) => `${n(diff(of(PALETTES.off, a), PALETTES.off[b], m))} → ${n(diff(of(PALETTES[m], a), PALETTES[m][b], m))}`).join(" | ")} |`);
+  for (const m of modes) {
+    const all = (P) => CRITICAL.map(([a, b]) => diff(of(P, a), P[b], m)), x = all(PALETTES.off), y = all(PALETTES[m]);
+    console.log(`${m}: peor pareja ${Math.min(...x).toFixed(1)} → ${Math.min(...y).toFixed(1)}; parejas por debajo de 17: ${x.filter((v) => v < 17).length} → ${y.filter((v) => v < 17).length} de ${CRITICAL.length}; contraste mínimo ${Math.min(...Object.values(PALETTES[m]).map((c) => contrast(c))).toFixed(1)}:1`);
+  }
+}

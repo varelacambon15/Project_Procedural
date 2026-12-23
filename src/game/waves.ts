@@ -1,5 +1,6 @@
 // Oleadas cortas de prueba (módulo de la sala de simulación). Datos en src/data/waves.json. Enemigos de solo vida
 // que avanzan hacia el jugador, golpean al llegar y mueren (no reaparecen). Sin IA compleja.
+import { toned } from "./colorblind";
 import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
@@ -307,7 +308,7 @@ export class Waves {
     const t = this.healTarget(d, reach);
     if (!t) return;
     t.heal(t.layers[t.layers.length - 1].max * frac);
-    const line = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0x4aff9a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const line = new THREE.Mesh(laserGeo, toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), "heal", 0x4aff9a));
     const a = d.center, b = t.center;
     d.beamT = 0.5; d.beamTo.copy(b); line.scale.set(4, 4, a.distanceTo(b)); line.position.copy(a).lerp(b, 0.5); line.lookAt(b);
     this.scene.add(line); this.beams.push({ m: line, t: 0.3 });
@@ -339,8 +340,8 @@ export class Waves {
   private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: THREE.Mesh; fill: THREE.Mesh; shell?: { m: THREE.Mesh; from: THREE.Vector3 } }[] = [];
   /** Mech: cuenta atrás hasta su próxima andanada de misiles. */ private salvos: { d: Dummy; t: number; dmg: number }[] = [];
   private strike(at: THREE.Vector3, r: number, t: number, dmg: number, from?: THREE.Vector3) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r, 40), new THREE.MeshBasicMaterial({ color: 0xff3a1e, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: 0xff3a1e, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r, 40), toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }), "danger", 0xff3a1e));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 40), toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }), "danger", 0xff3a1e));
     for (const m of [ring, fill]) { m.rotation.x = -Math.PI / 2; m.position.set(at.x, 0.04, at.z); this.scene.add(m); }
     fill.scale.setScalar(0.01);
     let shell: { m: THREE.Mesh; from: THREE.Vector3 } | undefined;
@@ -646,9 +647,9 @@ export class CoreBossFight {
       spark.visible = false; this.g.add(spark); this.sparks.push(spark);
     }
     // Onda: anillo con el hueco recortado (rojo/naranja) y el sector verde donde no hace daño
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64, 1, 0, Math.PI * 2), toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), "danger", 0xff7a3a));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.06; this.ring.visible = false; this.g.add(this.ring);
-    this.gapMark = new THREE.Mesh(new THREE.RingGeometry(0.12, 1, 32, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0x5cff8a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.gapMark = new THREE.Mesh(new THREE.RingGeometry(0.12, 1, 32, 1, 0, Math.PI * 2), toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), "safe", 0x5cff8a));
     this.gapMark.rotation.x = -Math.PI / 2; this.gapMark.position.y = 0.05; this.gapMark.scale.setScalar(9); this.gapMark.visible = false; this.g.add(this.gapMark);
     this.spawnModules();
   }

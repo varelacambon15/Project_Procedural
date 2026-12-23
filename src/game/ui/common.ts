@@ -125,6 +125,8 @@ export class Thumbnails {
     studioSetup(this.scene, this.renderer);
     this.scene.add(this.backdrop);
   }
+  /** Las siluetas van en el color de su rareza: se rehacen al cambiar la paleta (daltonismo). */
+  forgetFlats() { this.flats.clear(); }
   forget(uid: number) { this.cache.delete(uid); this.flats.delete(uid); }
   /** Silueta de perfil en el color de su rareza (rejillas de tienda, mochila y almacén). */
   get(it: Item): Promise<string> {
