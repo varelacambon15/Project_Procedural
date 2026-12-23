@@ -110,7 +110,7 @@ export const MENUS_ES: Record<string, string> = {
   "tip.reload": "RECARGA", "tip.reload.d": "Te quedan pocas balas. Recarga con {k}, mejor a cubierto.",
   "tip.grenade": "GRANADA", "tip.grenade.d": "Son varios: lanza la granada con {k}. Se recarga con el tiempo.",
   "tip.gadget": "EQUIPAMIENTO", "tip.gadget.d": "Úsalo con {k}. Gasta una carga, que vuelve con el tiempo.",
-  "tip.super": "SÚPER LISTO", "tip.super.d": "Lánzalo con {k}. Se carga con las bajas y con el tiempo.",
+  "tip.super": "SÚPER LISTA", "tip.super.d": "Lánzala con {k}. Se carga con las bajas y con el tiempo.",
   "tip.workshop": "TALLER", "tip.workshop.d": "Aquí le montas miras, cañones y cargadores a tu arma. Ábrelo con {k}.",
   "tip.inventory": "MOCHILA", "tip.inventory.d": "Llevas un arma de sobra. Abre el inventario con {k} para compararla y equiparla.",
   "tip.skills": "PUNTO DE HABILIDAD", "tip.skills.d": "Has subido de nivel. Gástalo con {k}, en la pestaña Habilidades.",
