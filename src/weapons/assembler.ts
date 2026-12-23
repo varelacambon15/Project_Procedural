@@ -16,6 +16,7 @@ import { roughnessTexture } from "./textures";
 import { contactAO, contactAOAsync } from "./ao";
 import { ADDON_ROLE, buildAddon } from "./addons";
 import { buildPistol } from "./pistolmesh";
+import { gripPoly, type PistolDesign } from "./pistolgen";
 import { buildLong } from "./longmesh";
 import { block, cutRect, drumMag, flatWall, fuse, prism, railStrip, turned, wallOf } from "./detail";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
@@ -39,7 +40,7 @@ function markMesh(stamps: Stamp[], name: string): THREE.Mesh {
   m.name = name; // applyFinish necesita el nombre para escoger el material del acabado común
   return m;
 }
-import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildPatch, buildStock, buildTape, clipX, sightTower, type ProcStock } from "./procparts";
+import { buildAdapter, buildCell, buildCover, buildDisplay, buildFront, buildHeelStock, buildPatch, buildStock, buildTape, clipX, sightTower, type ProcStock } from "./procparts";
 
 /** Detalla el guardamanos liso del kit (se leía como una cuña sin terminar). Trabaja en coordenadas de la pieza. */
 function dressHandguard(node: THREE.Object3D) {
@@ -598,7 +599,7 @@ export class WeaponAssembler {
       muzzle = built.muzzle.clone(); muzzleDiameter = tw.pistol!.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
       sightKit = built.sightY;
-      if (tw.pstock) add(buildStock(tw.pstock), "stock", { id: `proc-stock-${tw.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
+      if (tw.pstock) add(culataPistola(tw.pstock, tw.pistol!), "stock", { id: `proc-stock-${tw.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
       const kd = tw.device ? this.gen.kit.byId.get(tw.device.id) : null;
       if (kd && tw.device) { const dev = await this.kitNode(kd); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(tw.device.at[0], tw.device.at[1] + 0.002, 0); add(dev, "device", { id: kd.id, label: kitLabel(kd.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
     } else if (spec.layout === "modular-pistol") {
@@ -1747,6 +1748,15 @@ const KIT_EXPLODE: Partial<Record<string, [number, number, number]>> = {
  * del arma, lo que cuelga por debajo del cajón. El tramo colgante más trasero que no es la culata es la empuñadura
  * (en una MP7 o una Uzi, empuñadura y cargador son el mismo tramo). La mano va arriba de ese tramo, bajo el cajón.
  */
+/**
+ * (23/12) Culata de una pistola por código. Con el ancla en el mango (caída negativa) la de polímero, que corre sobre un tubo recto, salía
+ * retorcida: en revólver se hace la de carabina y en pistola moderna sube al armazón. Se arregla aquí para que valga en armas guardadas.
+ */
+function culataPistola(s: ProcStock, d: PistolDesign): THREE.Group {
+  if (s.drop >= 0) return buildStock(s);
+  if (s.kind === "polymer" && d.family !== "revolver") return buildStock({ ...s, at: [0.004, -d.frame.h * 0.22], drop: 0.014 });
+  return buildHeelStock(s.kind === "polymer" ? { ...s, kind: "carbine", drop: -0.018 } : s, gripPoly(d));
+}
 /** (91d) Culata de una pistola de una pieza: detrás de la corredera, por encima de la mano (antes salía del centro de la
  *  empuñadura y atravesaba la muñeca). Vale también para las armas ya guardadas. */
 function pistolStockAt(spec: WeaponSpec, s: ProcStock, prof: { x0: number; x1: number; top: (number | null)[]; bot: (number | null)[] } | null | undefined): ProcStock {

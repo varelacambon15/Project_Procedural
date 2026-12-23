@@ -160,6 +160,22 @@ export function buildStock(s: ProcStock): THREE.Group {
   return g;
 }
 
+/**
+ * Culata de hombro que se engancha al lomo del mango (como las de Mauser o Luger): la culata y una zapata de acero que copia el lomo real,
+ * con su gancho por arriba y dos tornillos. `lomo` es el contorno del mango. Sin ella quedaba separada (carabina) o tocando por una esquina.
+ */
+export function buildHeelStock(s: ProcStock, lomo: P2[]): THREE.Group {
+  const g = buildStock(s), [ax, ay] = s.at;
+  const atras = (y: number) => { let x = Infinity; for (let i = 0; i < lomo.length; i++) { const a = lomo[i], b = lomo[(i + 1) % lomo.length]; if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) x = Math.min(x, a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])); } return x; };
+  const y0 = Math.max(ay - s.h * (s.kind === "wood" ? 0.38 : 0.3), Math.min(...lomo.map((p) => p[1])) + 0.004), y1 = ay + s.h * 0.4, n = 8, cara: P2[] = [];
+  for (let i = 0; i <= n; i++) { const y = y0 + ((y1 + 0.006 - y0) * i) / n, x = atras(y); if (Number.isFinite(x)) cara.push([x + 0.006, y]); }
+  if (cara.length < 3) return g;
+  const xs = ax - 0.012, ult = cara[cara.length - 1], poli = fillet([[xs, y0 + 0.0015], ...cara, [Math.min(ult[0] - 0.007, ax + 0.004), ult[1]], [xs, y1 - 0.003]], 0.0012, 2), z = s.w * 0.37;
+  g.add(prism(poli, -z, z, "procmetal", 0.0016));
+  const xm = (xs + cara[n >> 1][0]) / 2; for (const t of [0.24, 0.72]) screws2(g, xm + (atras(y0 + (y1 - y0) * t) - atras(ay)) * 0.5, y0 + (y1 - y0) * t, z, 0.0026);
+  return g;
+}
+
 /** Guardamanos y cañón por código. Devuelve también la boca (punta del cañón). */
 export function buildFront(f: ProcFront): { group: THREE.Group; barrel: THREE.Group; muzzle: THREE.Vector3 } {
   const g = new THREE.Group(); const [ax, ay] = f.at;
