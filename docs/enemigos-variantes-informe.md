@@ -32,12 +32,12 @@ Además, calcomanías gastadas por el uso: galones, emblema del sitio, número y
 - 7 tests nuevos y 129 vecinos en verde; `tsc` limpio; ningún valor esperado cambiado.
 - Dos uniformes nunca se confunden, y los cuatro cascos se distinguen en los once.
 - Todos los soldados caben en 4.000 triángulos y enseñan su galón.
-- Capturas en `docs/capturas/enemigos-variantes/` (el «antes» es la base común, sin las tareas 9, 10 y 12).
+- Capturas en `docs/capturas/enemigos-variantes/` (el «antes» no lleva las tareas 9, 10 y 12).
 
 ## No visto en juego
 - Un combate a mano ni los FPS con gráfica real.
-- Las calcomanías en un cadáver quemado o desintegrándose.
-- El ascensor y la defensa, que usan el uniforme de su sala.
+- Las calcomanías en un cadáver quemado.
+- Ascensor y defensa.
 
 ## A saber
 - Es solo aspecto: vida, daño y comportamiento no cambian.
