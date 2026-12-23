@@ -7,6 +7,7 @@ import { disposeLoose } from "./dispose";
 import { blastDamage, pickHealTarget, separation, strikePattern } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad } from "./squad";
+import type { WarnKind } from "./warnsfx";
 import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
 import type { Radio } from "./radio";
 import { enemyDamageMult, enemyHealthMult, enemyLevel } from "./progress";
@@ -15,6 +16,8 @@ import {
   type CoreAttack, type CoreBossState, type CoreEvent,
 } from "./coreboss";
 
+/** Golpe fuerte (daño de diseño): su aviso suena más grave y el aro es rojo. */ const HEAVY_HIT = 12;
+/** Aviso de la ráfaga del guardián y de la andanada del mech (s). */ const VOLLEY_WARN = 0.55, SALVO_WARN = 0.8;
 export interface WaveEvents {
   /** Se ha completado una oleada (para el botín de fin de oleada). */
   onWaveEnd(index: number, last: Dummy | null, reward: number): void;
@@ -29,6 +32,8 @@ export interface WaveEvents {
   onBlast?(at: THREE.Vector3, r: number): void;
   /** Un soldado cibernético dispara desde `at` (el sonido del arma lo pone quien escucha). */
   onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
+  /** Un ataque enemigo empieza a prepararse en `at` y llega en `dur` s: suena su aviso (warnsfx.ts). `heavy`: pega fuerte. */
+  onWarn?(kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean): void;
 }
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
@@ -80,7 +85,9 @@ const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
 const _mz = new THREE.Vector3(), _md = new THREE.Vector3(), _mf = new THREE.Vector3(0, 0, 1);
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
-const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo]);
+/** Brillo del aviso de ataque (ver `tell`). */
+const tellCore = new THREE.SphereGeometry(0.07, 10, 8), tellRing = new THREE.RingGeometry(0.15, 0.175, 28);
+const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, tellCore, tellRing]);
 /** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
 const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
 function tracerGeo(gm: GunmanProfile) {
@@ -233,6 +240,8 @@ export class Waves {
     if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring); }
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }
+    d.onWind = (dur, melee) => this.ev.onWarn?.(melee ? "melee" : k.shape && k.shape !== "humanoid" ? "charge" : "shot", d.center, dur, dmg >= HEAVY_HIT || (rg?.orbDamage ?? 0) >= HEAVY_HIT);
+    d.onBeep = (near) => this.ev.onWarn?.("beep", d.center, near, true);
     this.scene.add(d.group); this.dummies.push(d); this.alive.push(d);
     return d;
   }
@@ -346,6 +355,21 @@ export class Waves {
       if (f.t <= 0) { disposeLoose(f.m, SHARED_GEO); this.puffs.splice(this.puffs.indexOf(f), 1); }
     }
   }
+  /** Brillo del aviso en la boca del arma (o en el pecho): crece mientras se prepara el ataque. Dos mallas, solo visibles entonces. */
+  private tell(d: Dummy) {
+    const k = d.warnK; let g = d.group.userData.tell as THREE.Group | undefined;
+    if (k <= 0) { if (g) g.visible = false; return; }
+    if (!g) {
+      const mat = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      g = new THREE.Group(); g.userData.owned = true; const heavy = (d.chase?.damage ?? 0) >= HEAVY_HIT;
+      g.add(new THREE.Mesh(tellCore, mat(0xffe0b0)), new THREE.Mesh(tellRing, mat(heavy ? 0xff3a1e : 0xff9a3a))); d.group.add(g); d.group.userData.tell = g;
+    }
+    g.visible = true; const sc = d.kind.scale ?? 1;
+    if (d.muzzlePos(_vp)) g.position.copy(d.group.worldToLocal(_vp)); else g.position.set(0, (d.kind.cy ?? 1.5) * sc, 0.42 * sc);
+    const [core, ring] = g.children as THREE.Mesh[], eye = this.player(); ring.lookAt(eye.x, eye.y + 1.5, eye.z);
+    core.scale.setScalar((0.25 + 0.75 * k) * sc); ring.scale.setScalar((1.9 - 1.1 * k) * sc); // (el aro se cierra: cuando llega al centro, sale el golpe)
+    (core.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * k; (ring.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.6 * k;
+  }
   /** Impactos anunciados: un círculo rojo en el suelo que se llena; al acabar, explosión con daño de área al jugador. */
   private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: THREE.Mesh; fill: THREE.Mesh; shell?: { m: THREE.Mesh; from: THREE.Vector3 } }[] = [];
   /** Mech: cuenta atrás hasta su próxima andanada de misiles. */ private salvos: { d: Dummy; t: number; dmg: number }[] = [];
@@ -356,7 +380,7 @@ export class Waves {
     fill.scale.setScalar(0.01);
     let shell: { m: THREE.Mesh; from: THREE.Vector3 } | undefined;
     if (from) { const m = new THREE.Mesh(shellGeo, new THREE.MeshStandardMaterial({ color: 0x2a2620, emissive: 0xff6a1a, emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.4 })); m.position.copy(from); this.scene.add(m); shell = { m, from: from.clone() }; }
-    this.strikes.push({ at: at.clone().setY(0), r, t, max: t, dmg, ring, fill, shell });
+    this.strikes.push({ at: at.clone().setY(0), r, t, max: t, dmg, ring, fill, shell }); this.ev.onWarn?.("fall", at.clone().setY(0.5), t, true);
   }
   /** Bombardero: suelta una bomba sobre donde estás; el círculo avisa 1,2 s antes. */
   private bomb(d: Dummy, dmg: number) {
@@ -370,7 +394,7 @@ export class Waves {
     const to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
     if (segmentBlocked(d.center.clone().add(new THREE.Vector3(0, 0.05, 0)), to)) return;
     const line = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.scene.add(line); this.aims.push({ d, t: 1.2, line, speed, dmg });
+    this.scene.add(line); this.aims.push({ d, t: 1.2, line, speed, dmg }); this.ev.onWarn?.("beam", d.center, 1.2, true);
   }
   /** Coberturas para la escuadra: cajas de colisión de altura de pecho y huella de caja o columna (sin suelos ni muros largos). */
   private covers() {
@@ -423,7 +447,7 @@ export class Waves {
       if (this.mines.some((x) => Math.hypot(x.at.x - mn.at.x, x.at.z - mn.at.z) < 1.2)) continue;
       // (fase 3: mina del francotirador; marca ámbar en el suelo, arma a los 0,6 s y estalla si te acercas)
       const mesh = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
-      mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, 0.05, mn.at.z); this.scene.add(mesh);
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, 0.05, mn.at.z); this.scene.add(mesh); this.ev.onWarn?.("beep", new THREE.Vector3(mn.at.x, 0.3, mn.at.z), 0.5, false);
       this.mines.push({ at: new THREE.Vector3(mn.at.x, 0, mn.at.z), r: 2.6, dmg: d.chase!.damage * 1.4, arm: 0.6, t: 18, mesh });
     }
     const L = this.radio && out.callouts.length ? this.listener?.() : null;
@@ -482,7 +506,7 @@ export class Waves {
   private tidy() { for (const d of [...this.alive]) if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); } }
   private remove(d: Dummy) {
     // (las piezas propias del enemigo —el anillo del comandante— se liberan; su modelo es compartido y no se toca)
-    for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c);
+    for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c, SHARED_GEO);
     this.scene.remove(d.group); d.bar.remove();
     const i = this.dummies.indexOf(d); if (i >= 0) this.dummies.splice(i, 1);
   }
@@ -518,6 +542,7 @@ export class Waves {
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
     this.updateDomesMines(dt);
+    for (const d of this.alive) this.tell(d);
     this.keepApart(dt);
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
@@ -556,7 +581,8 @@ export class Waves {
     }
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }
-      m.t -= dt; m.d.salvoK = Math.max(0, 1 - m.t / 0.8); // (el lanzamisiles se levanta y brilla antes)
+      if (m.t > SALVO_WARN && m.t - dt <= SALVO_WARN) this.ev.onWarn?.("charge", m.d.center, SALVO_WARN, true);
+      m.t -= dt; m.d.salvoK = Math.max(0, 1 - m.t / SALVO_WARN); // (el lanzamisiles se levanta y brilla antes)
       if (m.t > 0) continue;
       m.t = 7.5; m.d.salvoK = 0;
       const p = this.decoy?.() ?? this.player(), from = m.d.center.add(new THREE.Vector3(0, 0.9, 0));
@@ -564,11 +590,13 @@ export class Waves {
     }
     for (const v of [...this.volleys]) {
       if (!v.d.alive || !this.alive.includes(v.d)) { this.volleys.splice(this.volleys.indexOf(v), 1); continue; }
-      v.t -= dt; if (v.t <= 0) {
+      // (aviso de la ráfaga: carga medio segundo; antes salía de golpe)
+      if (v.t > VOLLEY_WARN && v.t - dt <= VOLLEY_WARN) this.ev.onWarn?.("charge", v.d.center, VOLLEY_WARN, true);
+      v.t -= dt; v.d.volleyK = v.t < VOLLEY_WARN ? Math.max(0, Math.min(1, 1 - v.t / VOLLEY_WARN)) : 0; if (v.t <= 0) {
         // (el jefe tampoco lanza su ráfaga a través de una columna: espera a tener ángulo)
         const toCore = (v.d as unknown as { toCore?: boolean }).toCore && this.core;
         const aim = toCore ? this.core!.pos.clone().setY(1.2) : (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
-        if (segmentBlocked(v.d.center, aim)) { v.t = 0.6; continue; }
+        if (segmentBlocked(v.d.center, aim)) { v.t = 0.6; v.d.volleyK = 0; continue; }
         v.t = v.every; for (const a of [-0.22, -0.11, 0, 0.11, 0.22]) this.orb(v.d, v.speed, v.dmg, a);
       }
     }
@@ -587,6 +615,7 @@ export class Waves {
 }
 
 /** Geometrías compartidas del jefe (se crean una vez y se reutilizan). */
+/** Aviso del disparo de los módulos del núcleo (s). */ const MODULE_WARN = 0.45;
 const coreBitGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
 SHARED_GEO.add(coreBitGeo);
 
@@ -711,7 +740,7 @@ export class CoreBossFight {
       if (!d) return;
       d.group.position.x = c.x + Math.cos(m.angle) * CORE.moduleOrbit;
       d.group.position.z = c.z + Math.sin(m.angle) * CORE.moduleOrbit;
-      d.charge = m.alive ? (m.fireT < 0.45 ? 1 - Math.max(0, m.fireT) / 0.45 : 0) : 0;
+      d.charge = m.alive ? (m.fireT < MODULE_WARN ? 1 - Math.max(0, m.fireT) / MODULE_WARN : 0) : 0;
     });
 
     // 4. Haces y líneas del láser (aviso rojo fino; luego haz que barre de dentro afuera)

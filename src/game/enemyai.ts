@@ -50,7 +50,7 @@ export function chargeLevel(cd: number, wind: number): number {
  * Salto del sabueso: fases según el tiempo desde que lo decide. Primero se agacha (`wind` s, aviso), luego salta
  * (`leap` s, 4× velocidad) y después nada. Devuelve la fase y su avance 0..1.
  */
-export function pounceState(t: number, wind = 0.32, leap = 0.38): { phase: "crouch" | "leap" | "none"; k: number } {
+export function pounceState(t: number, wind = 0.38, leap = 0.38): { phase: "crouch" | "leap" | "none"; k: number } {
   if (t < 0) return { phase: "none", k: 0 };
   if (t < wind) return { phase: "crouch", k: t / wind };
   if (t < wind + leap) return { phase: "leap", k: (t - wind) / leap };
@@ -145,6 +145,29 @@ export function shotWind(shape: string | undefined, gun: string | undefined, ran
   if (gun === "sniper") return 0;
   return 0.38;
 }
+
+/** Aviso mínimo de cualquier ataque enemigo (s): por debajo no da tiempo a verlo y moverse. */
+export const WARN_MIN = 0.35;
+/** Amago del golpe cuerpo a cuerpo de los humanoides sin arma (s), cada tipo con su ritmo; nunca menos de `WARN_MIN`. */
+export function meleeWindOf(key: string): number {
+  return /^(large|sturdy|boss|warden)$/.test(key) ? 0.5 : key === "guardian" ? 0.42 : key === "small" || key === "glitch" || key === "elite" || key === "commander" ? WARN_MIN : 0.38;
+}
+/**
+ * Carga de los robots antes de cada ataque (s). Antes la luz subía según la espera entre disparos: si entrabas en su
+ * alcance con la espera ya cumplida, el primer tiro salía sin aviso; dron, torreta, araña, sabueso y enjambre no
+ * avisaban nunca. El kamikaze explota al tocarte (su aviso es la luz y el pitido, que se aceleran al acercarse).
+ */
+export function robotWind(shape: string | undefined): number {
+  switch (shape) {
+    case "sentinel": return 0.75;
+    case "gunroller": case "bomber": case "mech": return 0.5;
+    case "drone": case "turret": return 0.4;
+    case "spider": case "hound": case "swarmling": return WARN_MIN;
+    default: return 0;
+  }
+}
+/** Pitido del kamikaze: segundos entre pitidos según la distancia (0 = todavía lejos, callado). */
+export const rollerBeep = (dist: number) => (dist > 14 ? 0 : 0.09 + 0.5 * Math.min(1, dist / 14));
 
 /**
  * Puntos de impacto de una andanada (misiles del mech, bombas): el primero en `center` y el resto repartidos en un

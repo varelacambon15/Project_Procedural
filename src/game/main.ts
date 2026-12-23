@@ -88,6 +88,7 @@ import { ammoLevel, FlankAlert, HeartbeatSensor, isInfoModule, MARK_HOLD, relAng
 import { ModuleHud } from "./ui/modulehud";
 import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } from "./reticles";
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
+import { WarnSounds, type WarnKind } from "./warnsfx";
 import { Inventory, makeItem, type Item } from "./inventory";
 import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces";
 import { pickRemoteShot } from "./sounds";
@@ -1667,6 +1668,9 @@ async function boot() {
     const el = $("dmgflash"); el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
   /** Disparo de un soldado cibernético (E06): muestra del arma, atenuada por la distancia y más baja que la del jugador. */
+  const warnSounds = new WarnSounds();
+  /** Aviso sonoro de un ataque que se prepara (warnsfx.ts), en el sitio del que ataca. */
+  const enemyWarn = (kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean) => { if (state === "play") warnSounds.play(kind, at, dur, heavy, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion())); };
   function enemyShot(weapon: "rifle" | "pistol" | "shotgun", at: THREE.Vector3) {
     const l = soundManifest?.tipos[weapon]?.disparo; if (!l?.length) return;
     playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.95 + Math.random() * 0.1 });
@@ -1693,7 +1697,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onWarn: enemyWarn, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1807,7 +1811,7 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });
   mobs.playerLevel = () => inv.progress.level;

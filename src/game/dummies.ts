@@ -11,7 +11,7 @@ import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
-import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, enemyReload, knockPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
+import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, meleeWindOf, robotWind, rollerBeep, enemyReload, knockPose, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
 import { guardShield, spiderShell } from "./enemyparts";
 import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
@@ -1181,6 +1181,11 @@ export class Dummy {
   /** Materiales que brillan (ojos, luces): se avivan para avisar de un ataque. */ private lights: { m: THREE.MeshStandardMaterial; base: number }[] | null = null;
   /** Lado por el que rodea el sabueso (±1) y reloj de su salto (-1: sin saltar). */ private flankSide = Math.random() < 0.5 ? -1 : 1; private leapClock = -1;
   /** Rayo de reparación en curso (lo pone `Waves` al curar) y hacia dónde. */ beamT = 0; readonly beamTo = new THREE.Vector3();
+  /** Avisos de ataque: empieza un amago (duración, ¿cuerpo a cuerpo?) y pitido del kamikaze (cercanía 0..1). Los oye `Waves`. */
+  onWind?: (dur: number, melee: boolean) => void; onBeep?: (near: number) => void; private beepT = 0;
+  /** Ráfaga del jefe en camino (0..1, lo pone `Waves`). */ volleyK = 0;
+  /** Avance del aviso en curso (0..1; 0 = no hay ataque en camino). */
+  get warnK() { return this.alive ? Math.max(this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0, this.salvoK, this.volleyK) : 0; }
   /** Carga del disparo (0..1, aviso: centinela, rodante, bombardero, mech). */ charge = 0;
   /** Hacia dónde está su objetivo (rad, en el mundo): torretas y torso del mech. */ aimYaw = 0;
   /** Bombardero: bahía vacía tras soltar (s). Mech: ráfaga en curso (s) y aviso de andanada (0..1); los pone `Waves`. */ dropT = 0; fireT = 0; salvoK = 0;
@@ -1356,8 +1361,7 @@ export class Dummy {
   /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo. */
   private meleeWind(range: number): number {
     if (!this.model?.humanoid || this.kind.gun || range > 2.6) return 0;
-    const k = this.kind.key;
-    return k === "small" || k === "glitch" ? 0.16 : /^(large|sturdy|boss|warden)$/.test(k) ? 0.5 : k === "guardian" ? 0.38 : k === "elite" || k === "commander" ? 0.26 : 0.3;
+    return meleeWindOf(this.kind.key);
   }
   /** Pisada (footwork.ts): pies plantados en el mundo, con la cadera bajando lo que haga falta. */
   readonly footwork = new Footwork(); private legsGeo: LegGeo | null | undefined; private feetW = 0; private coverK = 0;
@@ -1769,7 +1773,7 @@ export class Dummy {
     for (const l of this.spiderLegs) { const p = this.walkT * 2.6 + l.ph; l.g.rotation.y = l.g.userData.y0 + Math.sin(p) * legA * moving; l.g.rotation.z = Math.max(0, Math.cos(p)) * (0.25 + 0.15 * gallop) * moving * l.side; }
     if (this.spiderLegs.length) this.body.position.y += Math.abs(Math.sin(this.walkT * 2.6)) * (0.03 + 0.035 * gallop) * moving;
     if (this.rollBall) this.rollBall.rotation.x += dt * Math.min(16, Math.max(9 * moving, this.speedNow / 0.4));
-    if (this.blink) { const rate = this.kind.shape === "roller" ? 2 + 14 * Math.max(0, 1 - toTarget / 14) : 1.5; this.blink.emissiveIntensity = this.alive ? 0.8 + 1.4 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) : 0; }
+    if (this.blink) { const rate = this.kind.shape === "roller" ? 2 + 14 * Math.max(0, 1 - toTarget / 14) : 1.5; this.blink.emissiveIntensity = this.alive ? 0.8 + 1.4 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) + 2.2 * this.warnK : 0; }
   }
 
   /** Aplica daño a las capas, de fuera adentro (hoy, solo vida). Devuelve el daño infligido. */
@@ -1960,8 +1964,8 @@ export class Dummy {
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
         const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < arc;
         if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
-          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range);
-          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; }
+          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
+          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (!heals) this.onWind?.(wind, melee); }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }
       }
@@ -1976,7 +1980,9 @@ export class Dummy {
       this.seenPrev = this.seesPlayer;
       this.alertLift = alertPose(this.alertT);
       if (this.alertT > 0) this.alertT = Math.max(0, this.alertT - dt);
-      if (this.kind.shape === "sentinel" || this.kind.shape === "gunroller" || this.kind.shape === "bomber" || this.kind.shape === "mech") this.charge = d <= c.range ? chargeLevel(c.cd, this.kind.shape === "sentinel" ? 0.75 : 0.5) : 0;
+      // (la carga es el propio amago: sube entera antes de CADA disparo, también del primero)
+      if (robotWind(this.kind.shape) > 0) this.charge = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0;
+      if (this.kind.shape === "roller" && this.alive) { const every = rollerBeep(d); this.beepT = every ? this.beepT - dt : 0; if (every && this.beepT <= 0) { this.beepT = every; this.onBeep?.(1 - d / 14); } }
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
