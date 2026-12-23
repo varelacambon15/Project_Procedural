@@ -1855,6 +1855,7 @@ async function boot() {
       toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
     },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
+    lowSky: () => settings.quality === "low",
     onLook: (theme) => {
       const dim = !!theme && !!({ datacore: 1, foundry: 1, reactor: 1, nexus: 1, citadel: 1 } as Record<string, number>)[theme];
       if (!dim) { applyLook(); return; }

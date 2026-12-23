@@ -1,6 +1,7 @@
 // Kits de ambientación de Into the ProcNet (encargo «que las 10 etapas no se parezcan»): cada tema aporta su propio
 // módulo de pared, su dibujo de suelo, su techo o cielo, tinte de luz, niebla, pieza emblema y dintel. `raid.ts` deja
 // de pintar paredes/suelo/techo a mano y pide las piezas al kit; los temas sin kit usan el genérico (lo de antes).
+import type { SkyLook } from "../sky";
 import * as THREE from "three";
 import type { DoorSide, RaidBox, RaidRoom } from "../raidgen";
 
@@ -68,6 +69,8 @@ export interface ThemeKit {
   floorVariants: number;
   /** Sin techo: se ve el cielo y las paredes son petos. */
   openSky?: boolean;
+  /** Cielo propio de los temas al aire libre (sky.ts). */
+  sky?: SkyLook;
   /** Altura del peto (m) cuando las paredes no llegan al techo. */
   parapet?: number;
   /** Alto de los pasillos (por defecto CH de raid.ts). */

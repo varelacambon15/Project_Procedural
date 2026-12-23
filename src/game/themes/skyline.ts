@@ -1,5 +1,7 @@
 // Azoteas: al aire libre. Petos bajos, edificios lejanos, climatizadoras/depósitos/chimeneas, antena y cartel
 // (emblema), aspas que giran y rachas de viento con aviso. Sin techo: el cielo es el fondo y la niebla lejana.
+import { TOWER_LOOKS, towerGeometry, towerMaterial, type Tower } from "../towers";
+import { SKIES } from "../sky";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -52,7 +54,7 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#e8eef6"; for (let x = 10; x < 118; x += 6) g.fillRect(x, 52, 4, 4);
   }, 128, 64);
   const billMat = new THREE.MeshBasicMaterial({ map: bill, toneMapped: false });
-  const cityMat = new THREE.MeshStandardMaterial({ color: 0x5f7184, roughness: 1, metalness: 0.05 });
+  const cityMat = towerMaterial(TOWER_LOOKS.skyline);
   const concrete = new THREE.MeshStandardMaterial({ color: 0x9a978e, roughness: 0.95 });
 
   return {
@@ -65,8 +67,9 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
     parapet: 1.15,
     corridorH: 3.4,
     tint: 0xeef4ff,
-    background: 0x9db6d2,
-    fog: { color: 0xbac9d6, density: 0.007 },
+    background: 0xbccbd8,
+    sky: SKIES.skyline,
+    fog: { color: 0xbccbd8, density: 0.007 },
     allowDeco: false,
     floor(v, w, d) {
       const k = `${v}:${Math.round(w)}x${Math.round(d)}`;
@@ -118,24 +121,17 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
       const { box } = world, { cx, cz, w, d } = room;
       // edificios lejanos: la silueta de la ciudad; sin colisión ni luces
       const r = (n: number) => Math.abs(Math.sin(n * 12.9898 + cx * 78.233 + cz * 37.719) * 43758.5453) % 1;
+      // (torres enteras hasta la bruma, y el edificio que hay debajo de esta azotea: nada flota ni se ve cortado)
+      const list: Tower[] = [{ x: world.O.x + cx, z: world.O.z + cz, w: w + 1.2, d: d + 1.2, top: -0.25, bottom: -75, seed: room.i * 7 + 3, roof: false }];
       for (const [s, dx, dz] of [["n", 0, 1], ["s", 0, -1], ["e", 1, 0], ["w", -1, 0]] as const) {
         if (doors.includes(s)) continue;
         for (let i = -1; i <= 1; i++) {
           if (i === 0) continue; // (nunca en el eje de un pasillo: taparía la vista desde la entrada)
-          const dist = 42 + r(i + 3) * 26;
-          const bx = cx + dx * (w / 2 + dist) + (dx === 0 ? i * (w / 3 + 6) : 0);
-          const bz = cz + dz * (d / 2 + dist) + (dz === 0 ? i * (d / 3 + 6) : 0);
-          const bh = 18 + r(i + 11) * 40, bw = 8 + r(i + 17) * 8;
-          const block = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), cityMat);
-          block.position.set(world.O.x + bx, bh / 2, world.O.z + bz); block.userData.noMerge = true; world.g.add(block);
-          for (let wy = 3; wy < bh - 3; wy += 4.2) for (let wx = -1; wx <= 1; wx++) {
-            if (r(i * 31 + wy * 7 + wx) >= 0.35) continue;
-            const lit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.1), world.glow(0xffd890, 0.18));
-            lit.position.set(world.O.x + bx + wx * bw * 0.26, wy, world.O.z + bz + (dz >= 0 ? bw / 2 + 0.02 : -bw / 2 - 0.02));
-            lit.userData.noMerge = true; world.g.add(lit);
-          }
+          const dist = 42 + r(i + 3) * 26, bw = 11 + r(i + 17) * 10;
+          list.push({ x: world.O.x + cx + dx * (w / 2 + dist) + (dx === 0 ? i * (w / 3 + 6) : 0), z: world.O.z + cz + dz * (d / 2 + dist) + (dz === 0 ? i * (d / 3 + 6) : 0), w: bw, d: 10 + r(i + 23) * 9, top: 12 + r(i + 11) * 40, bottom: -75, seed: i * 5 + cx + cz * 3 });
         }
       }
+      const far = new THREE.Mesh(towerGeometry(list), cityMat); far.userData.noMerge = true; far.raycast = () => {}; world.g.add(far);
       // equipos de azotea junto a paredes sin puerta
       const corners: [DoorSide, number, number][] = [["n", 0, 1], ["s", 0, -1], ["e", 1, 0], ["w", -1, 0]];
       for (const [s, dx, dz] of corners) {

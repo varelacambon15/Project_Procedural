@@ -3,6 +3,7 @@
 // y mensajes del sistema. El terminal de la simulación sustituye al cofre. Estética propia, solo inspirada en el
 // planteamiento de una simulación militar (nada copiado de ningún juego).
 // Coordenadas: la línea de tiro está en z = 0, hacia -z queda la sala de tiro; detrás (z > 0) la zona de equipo.
+import { skyOwner } from "./sky";
 import { ALBEDO_CAP, dressPainted, metricUV, paintedTex } from "./paintedtex";
 import { dataPanel as holoData, hexFloor, richFloor } from "./simtex";
 import * as THREE from "three";
@@ -951,7 +952,7 @@ export function buildRange(scene: THREE.Scene): World {
     atmoZone = zone;
     const a = hubAtmosphere(zone, night);
     hemi.color.setHex(a.hemi.sky); hemi.groundColor.setHex(a.hemi.ground); hemi.intensity = a.hemi.intensity;
-    if (scene.fog instanceof THREE.Fog) { scene.fog.color.setHex(a.fog.color); scene.fog.near = a.fog.near; scene.fog.far = a.fog.far; }
+    if (!skyOwner.on && scene.fog instanceof THREE.Fog) { scene.fog.color.setHex(a.fog.color); scene.fog.near = a.fog.near; scene.fog.far = a.fog.far; }
   };
   const setNight = (on: boolean) => {
     night = on;
@@ -978,6 +979,8 @@ export function buildRange(scene: THREE.Scene): World {
       if (on && sp) { l.light.position.copy(rg.localToWorld(sp.pos.clone())); l.light.color.set(sp.color); l.base = sp.power; l.light.distance = 18; l.light.decay = 1.5; }
       else { l.light.position.copy(lampHome[i]); l.light.color.set(0xfff4e6); l.base = 22; l.light.distance = 24; l.light.decay = 1.4; }
     });
+    // (en una partida con cielo y niebla propios no se tocan: antes, cambiar de arma o un ajuste devolvía los del vestíbulo)
+    if (skyOwner.on) { applyAtmo(atmoZone); return; }
     const bg = on ? 0x1a1430 : 0xb9c0c7; (scene.background as THREE.Color).set(bg);
     scene.fog = new THREE.Fog(on ? 0x2a1f40 : 0x8b99a6, on ? 35 : 25, on ? 130 : 140); // bruma: separa planos y da profundidad
     applyAtmo(atmoZone); // la zona activa (hall, campo de tiro o sala de mando) ajusta niebla y hemisferio

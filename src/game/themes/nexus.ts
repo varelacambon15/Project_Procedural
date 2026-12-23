@@ -1,6 +1,7 @@
 // Nexo: plataformas sueltas sobre el vacío, con marcos de alambre y flujos de datos. Sin techo macizo (se ve el vacío),
 // petos de luz, cubos de datos flotando y girando. Elemento de firma: puertas/puentes de luz que suben y bajan en
 // turnos (siempre queda un hueco abierto; avisan antes de moverse).
+import { SKIES } from "../sky";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -79,8 +80,9 @@ export function nexusKit(_pal: ThemePalette): ThemeKit {
     parapet: 1.25,
     corridorH: 2.6,
     tint: 0xc8fff0,
-    background: 0x02050a,
-    fog: { color: 0x071018, density: 0.013 },
+    background: 0x0b3a44,
+    sky: SKIES.nexus,
+    fog: { color: 0x0b3a44, density: 0.013 },
     allowDeco: false,
     floor(v, w, d) {
       const k = `${v}:${Math.round(w)}x${Math.round(d)}`;
