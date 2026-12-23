@@ -273,8 +273,8 @@ export class DeathFx {
     this.label?.remove();
     const el = document.createElement("div");
     el.style.cssText = "position:fixed;left:0;right:0;top:22%;z-index:60;text-align:center;pointer-events:none;font-family:inherit;color:#eafaff;text-shadow:0 0 14px rgba(60,200,255,.55);transition:opacity .35s,letter-spacing .9s ease-out;opacity:0;letter-spacing:.45em";
-    const a = document.createElement("div"); a.textContent = title; a.style.cssText = "font-size:34px;font-weight:700";
-    const b = document.createElement("div"); b.textContent = sub; b.style.cssText = "font-size:16px;opacity:.8;margin-top:8px;letter-spacing:.12em";
+    const a = document.createElement("div"); a.textContent = title; a.style.cssText = "font-size:calc(34px * var(--txg, 1));font-weight:700";
+    const b = document.createElement("div"); b.textContent = sub; b.style.cssText = "font-size:calc(16px * var(--tx, 1));opacity:.8;margin-top:8px;letter-spacing:.12em";
     el.append(a, b); document.body.appendChild(el); this.label = el;
     requestAnimationFrame(() => { el.style.opacity = "1"; el.style.letterSpacing = ".14em"; });
   }

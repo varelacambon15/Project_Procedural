@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from "vite";
 import { cpSync, existsSync, mkdir, readFileSync, statSync, writeFile } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+// @ts-expect-error (herramienta sin tipos)
+import { textScalePlugin } from "./tools/texto-escala.mjs";
 import { sessionRelOk } from "./src/game/sessionpath";
 
 // Guardado automático del registro de sesión desde el navegador (solo en desarrollo): POST /__session/write con
@@ -73,7 +75,7 @@ function pbrStaticPlugin(): Plugin {
 // Dos páginas: el campo de pruebas (index.html) y el banco de armero (bench.html).
 // Los modelos convertidos (assets/) se sirven tal cual en la raíz: /weapons/manifest.json, /weapons/<pack>/<arma>.glb
 export default defineConfig({
-  plugins: [sessionWritePlugin(), pbrStaticPlugin()],
+  plugins: [textScalePlugin() as Plugin, sessionWritePlugin(), pbrStaticPlugin()],
   // (tools/materials tiene sus propias dependencias: fuera de la suite del juego y de la CI)
   test: { exclude: ["**/node_modules/**", "**/dist/**", "tools/materials/**"] },
   base: "./",

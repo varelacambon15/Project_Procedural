@@ -235,6 +235,7 @@ body.touch .actions .btn kbd { display: none !important; }
 .settings .row .tog, .settings .row .seg { grid-column: 2 / span 2; justify-self: start; }
 .settings h3 { margin: 14px 0 2px; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--amber); }
 .settings > .note { margin: 4px; }
+.settings input[type="range"] { min-height: 28px; }
 .settings output small { display: block; font-family: var(--mono); font-size: 12px; line-height: 1.15; color: var(--t-dim); }
 /* Daltonismo: muestra de los colores con significado, con la marca de forma que los acompaña */
 .cblegend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 4px 8px; border-bottom: 1px dashed var(--t-line); font-size: 14px; }
@@ -471,7 +472,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .bulksum { border-top: 1px solid var(--t-line2); padding-top: 10px; } .bulksum .btn { flex: none; }
 .bulktools { display: grid; gap: 6px; }
 .bulktools .lab { color: var(--t-dim); font-size: 13px; }
-.bulklist { display: grid; gap: 4px; align-content: start; overflow: auto; padding: 3px; }
+.bulklist { display: grid; grid-auto-rows: max-content; gap: 4px; align-content: start; overflow: auto; padding: 3px; }
 .bulkrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 6px 10px; min-height: 44px; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid var(--c); cursor: pointer; }
 .bulkrow .box { grid-row: 1 / span 2; font-size: 20px; color: var(--t-dim); } .bulkrow .pr { grid-column: 3; grid-row: 1 / span 2; font-family: var(--display); font-size: 20px; color: var(--amber); }
 .bulkrow .nm { grid-column: 2; font-family: var(--display); font-size: 20px; line-height: 1.05; color: color-mix(in srgb, var(--c) 86%, #fff); overflow-wrap: anywhere; } .bulkrow .meta { grid-column: 2; font-size: 12px; color: var(--t-dim); }
@@ -798,6 +799,7 @@ body.reduce-flash #inventory:not([hidden]) { animation-name: invOpenSoft; } body
   .termbar .invtabs .chip { flex: 1 1 auto; padding-inline: 6px; letter-spacing: 0; }
   .termbar .sim { display: none; }
   .tile.small { grid-template-columns: minmax(0, 1fr); } .tile.small .thumb { grid-row: auto; } .tile.small .fresh { left: auto; right: 6px; top: 6px; bottom: auto; }
+  .tile.small .fav { left: auto; right: 6px; } .tile.small .pinned { left: auto; right: 24px; } .tile.small:is(:has(.fav), :has(.pinned)) .dm { padding-right: 44px; } /* (en una columna, las marcas caían sobre el daño) */
   .tile .nm, .tile.small .nm { font-size: 18px; } .field input { font-size: 22px; }
   /* Inicio y pausa: marca y menú arriba, el panel elegido debajo con su propio desplazamiento */
   .startwrap { grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; gap: 10px; }
@@ -844,3 +846,44 @@ body.touch:not(.pad) .screen.modal:has(.osk) { align-items: start; }
 body.touch .slotbtn, body.touch .zone[data-zone], body.touch .ct-row.fg-w { min-height: 44px; box-sizing: border-box; }
 @media (max-height: 430px) and (orientation: landscape) { body.touch .mainmenu { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.touch .mi { min-width: 0; gap: 6px; padding-inline: 8px 4px; line-height: 1; } }
 body.touch .cyc { align-items: center; }
+
+/* ---------- Texto grande (Ajustes → Accesibilidad: 115 y 130 %) ----------
+   La letra ya crece sola (tools/texto-escala.mjs); aquí solo lo que necesita recolocarse para que nada se corte ni se pise. */
+:root[data-tx] .tiles:not(.eq):not(.skills) { grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 11vw, 210px), 1fr)); }
+:root[data-tx] .tiles.skills { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }
+:root[data-tx] .tile.small { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+:root[data-tx] .tile.small .thumb { grid-row: auto; height: 34px; }
+:root[data-tx] .tile .lbl { letter-spacing: -.02em; }
+:root[data-tx] .tile:is(:has(.fav), :has(.pinned)) .dm { padding-right: 44px; }
+:root[data-tx] .tile.small .fav { left: auto; right: 6px; } :root[data-tx] .tile.small .pinned { left: auto; right: 24px; } :root[data-tx] .tile.small .fresh { left: auto; right: 6px; top: 6px; bottom: auto; }
+:root[data-tx] .hknode b { overflow-wrap: anywhere; font-size: 1em; }
+:root[data-tx] .zone { grid-template-columns: auto minmax(0, 1fr); }
+:root[data-tx] .zone > .btn { grid-column: 1 / -1; justify-self: end; }
+:root[data-tx] .zone > b { white-space: normal; }
+:root[data-tx] .slotbtn .zst { max-width: 180px; }
+:root[data-tx] .settings .row { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.5fr) 92px; }
+:root[data-tx] .settings output { white-space: nowrap; }
+:root[data-tx] .ct-row.fg-w { grid-template-columns: minmax(0, 1fr); gap: 2px; } :root[data-tx] .ct-row.fg-w .ct-what { grid-column: auto; }
+:root[data-tx] .odd { grid-template-columns: 9ch minmax(0, 1fr) max-content; gap: 6px; }
+:root[data-tx] #furniture .fs-row { grid-template-columns: 66px minmax(0, 1fr) auto; gap: 4px 10px; } :root[data-tx] #furniture .fs-row > .btn { grid-column: 2 / -1; justify-self: end; }
+@media (max-height: 520px) and (orientation: landscape) {
+  :root[data-tx] .screen h1 { font-size: 22px; } :root[data-tx] .screen h1::after { display: none; }
+  :root[data-tx] .termbar .credits { font-size: 17px; white-space: nowrap; }
+  :root[data-tx] .termbar .btn { flex: none; font-size: 16px; }
+  :root[data-tx] .invtabs { gap: 4px; } :root[data-tx] .invtabs .chip { padding-inline: 6px; letter-spacing: 0; }
+  :root[data-tx] .slotbtn { padding-inline: 7px; } :root[data-tx] .slotbtn .zst { max-width: 150px; }
+  :root[data-tx] .ws .view { grid-template-rows: minmax(190px, 1fr) auto; }
+  :root[data-tx] .ws .card .stats { font-size: 12px; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  :root[data-tx] .brandcol { gap: 4px; } :root[data-tx] .mi { font-size: 16px; letter-spacing: 0; line-height: 1.05; }
+}
+@media (max-width: 760px) {
+  :root[data-tx] .settings .row { grid-template-columns: minmax(0, 1fr) 92px; }
+  :root[data-tx] .mi { font-size: 16px; }
+  :root[data-tx] .field input { font-size: 18px; }
+  :root[data-tx] .bulkrow .nm, :root[data-tx] .tier .tname { font-size: 17px; }
+  :root[data-tx] .slotbtn { min-width: 0; max-width: 46%; padding-inline: 8px; } :root[data-tx] .slotbtn .zn { font-size: 15px; white-space: normal; }
+  :root[data-tx] .panel.tree .actions { flex-wrap: wrap; } :root[data-tx] .panel.tree .actions .btn { white-space: normal; }
+  :root[data-tx] .crates { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}

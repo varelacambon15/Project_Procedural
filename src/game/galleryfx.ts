@@ -69,7 +69,7 @@ export class GalleryFx {
     colliders.push(new THREE.Box3(new THREE.Vector3(at.x - 0.5, 0, at.z - 0.33), new THREE.Vector3(at.x + 0.5, 1.1, at.z + 0.33)));
     this.console = { id: "gallery", position: at.clone(), radius: 2.0, label: "gallery", object: con };
     this.hud = document.createElement("div"); this.hud.className = "hud"; this.hud.id = "galleryhud"; this.hud.hidden = true;
-    Object.assign(this.hud.style, { top: "64px", left: "50%", transform: "translateX(-50%)", font: "bold 18px monospace", color: "#fff", textShadow: "0 1px 3px #000", textAlign: "center", whiteSpace: "nowrap" });
+    Object.assign(this.hud.style, { top: "64px", left: "50%", transform: "translateX(-50%)", font: "bold calc(18px * var(--tx, 1)) monospace", color: "#fff", textShadow: "0 1px 3px #000", textAlign: "center", whiteSpace: "nowrap" });
     document.body.appendChild(this.hud);
   }
 

@@ -4,9 +4,10 @@
 // Dos pasos, para que medir sea rápido (el juego por software tarda ~1 s por captura) y se pueda repetir tras cada retoque:
 //   1) node tools/audit/menus.mjs --capturar http://localhost:5199 --fotos /tmp/fotos [--lang es] [--solo inventario]
 //      Juega, llena el inventario, abre cada menú y guarda su HTML tal cual, con la fuente pixelada y la escena de fondo.
-//   2) node tools/audit/menus.mjs --medir /tmp/fotos --salida /tmp/aud [--css src/game] [--tam 1280x720,844x390t] [--ver] [--rapido]
+//   2) node tools/audit/menus.mjs --medir /tmp/fotos --salida /tmp/aud [--css src/game] [--tam 1280x720,844x390t] [--ver] [--rapido] [--texto 1.3]
 //      Pinta ese HTML con el CSS del proyecto en cada tamaño y apunta los fallos (un JSON por menú, idioma y tamaño).
-//      `--ver` guarda también las capturas; `--rapido` se salta el contraste (lo que más tarda).
+//      `--ver` guarda también las capturas; `--rapido` se salta el contraste (lo que más tarda);
+//      `--texto 1.3` mide con el tamaño de texto de Ajustes al 130 %.
 //   node tools/audit/menus.mjs --tabla /tmp/aud-antes /tmp/aud-despues          (tabla antes → después en Markdown)
 //   node tools/audit/menus.mjs --lista /tmp/aud [--tam 960x470] [--tipo solape]  (avisos agrupados por elemento)
 //
@@ -25,6 +26,7 @@
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
+import { bigScale, scaleText } from "../texto-escala.mjs";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const TIPOS = ["cortado", "fuera", "desborda", "horizontal", "solape", "contraste", "pequeño"];
@@ -147,7 +149,7 @@ async function capturar() {
 
 /** Paso 2: el HTML guardado con el CSS del proyecto, en cada tamaño e idioma. */
 async function medir() {
-  const F = arg("medir"), OUT = arg("salida", "/tmp/auditoria-menus"), CSS = arg("css", "src/game"), VER = process.argv.includes("--ver"), RAPIDO = process.argv.includes("--rapido"); mkdirSync(OUT, { recursive: true });
+  const F = arg("medir"), OUT = arg("salida", "/tmp/auditoria-menus"), CSS = arg("css", "src/game"), TX = Number(arg("texto", 1)), VER = process.argv.includes("--ver"), RAPIDO = process.argv.includes("--rapido"); mkdirSync(OUT, { recursive: true });
   const tams = arg("tam", "960x470,1280x720,1920x1080,844x390t,390x844t").split(","), fuentes = JSON.parse(readFileSync(`${F}/fuentes.json`, "utf8"));
   const caras = fuentes.map(([n, d]) => `@font-face{font-family:"${n}";src:url(data:font/ttf;base64,${d})}`).join("\n");
   const b = await chromium.launch(); let falta = 0;
@@ -157,13 +159,14 @@ async function medir() {
     let html = "";
     await p.route("**/*", (r) => { const u = new URL(r.request().url()).pathname;
       if (u === "/") return r.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-      const f = /\.css$/.test(u) ? `${CSS}${u}` : /\.jpg$/.test(u) ? `${F}${u}` : null; return f && existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: "" }); });
+      if (/\.css$/.test(u) && existsSync(`${CSS}${u}`)) return r.fulfill({ contentType: "text/css", body: scaleText(readFileSync(`${CSS}${u}`, "utf8")) });
+      const f = /\.jpg$/.test(u) ? `${F}${u}` : null; return f && existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: "" }); });
     for (const f of readdirSync(F).filter((x) => x.endsWith(".html")).sort()) {
       const [lang, menu] = [f.slice(0, 2), f.slice(3, -5)]; if (!SOLO.test(menu) || !LANGS.includes(lang) || existsSync(`${OUT}/${TAM}_${lang}_${menu}.json`)) continue;
       if (queda() < 4) { falta++; continue; }
       const fondo3d = existsSync(`${F}/${menu}.jpg`) ? menu : "fondo";
-      html = "<!doctype html>" + readFileSync(`${F}/${f}`, "utf8").replace("<head>", `<head><link rel="stylesheet" href="/game.css"><link rel="stylesheet" href="/menus.css"><style>${caras}\n#game{background:url(/${fondo3d}.jpg) center/cover}\n${ESTILO}</style>`);
-      await p.goto("http://auditoria.local/"); await p.evaluate(async (touch) => { if (touch) { document.body.classList.add("touch"); const t = document.getElementById("touch"); if (t) t.hidden = false; const h = document.getElementById("furnhud"), q = document.getElementById("furntouch"); if (h && q) q.hidden = h.hidden; } await document.fonts.load('20px "SimPixel"'); await document.fonts.ready; }, touch);
+      html = "<!doctype html>" + readFileSync(`${F}/${f}`, "utf8").replace("<head>", `<head><link rel="stylesheet" href="/game.css"><link rel="stylesheet" href="/menus.css"><style>:root{--tx:${TX} !important;--txg:${bigScale(TX)} !important}${caras}\n#game{background:url(/${fondo3d}.jpg) center/cover}\n${ESTILO}</style>`);
+      await p.goto("http://auditoria.local/"); await p.evaluate(async ([touch, tx]) => { if (tx === "100") delete document.documentElement.dataset.tx; else document.documentElement.dataset.tx = tx; if (touch) { document.body.classList.add("touch"); const t = document.getElementById("touch"); if (t) t.hidden = false; const h = document.getElementById("furnhud"), q = document.getElementById("furntouch"); if (h && q) q.hidden = h.hidden; } await document.fonts.load('20px "SimPixel"'); await document.fonts.ready; }, [touch, String(Math.round(TX * 100))]);
       await p.evaluate(medidor);
       const avisos = new Map(); let pasos = 1;
       for (let k = 0; k < pasos && k < 12; k++) {

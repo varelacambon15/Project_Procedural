@@ -628,3 +628,29 @@ body.touch:has(.tension-warning):not(.in-menu) #toast { left: 128px; right: auto
 :root[data-cb] .hpbar[data-st]::after { content: attr(data-st); justify-self: center; font-size: 10px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; }
 /* Crítico: trazos más gruesos que los del impacto normal; la baja ya era más grande y larga */
 :root[data-cb] #hitmark.crit i { width: 3px; left: -1.5px; height: 9px; }
+
+/* ---------- Texto grande (Ajustes → Accesibilidad: 115 y 130 %): el HUD se recoloca lo justo ---------- */
+:root[data-tx] #slots { flex-direction: column; align-items: flex-end; gap: 2px; }
+:root[data-tx] #slots span { max-width: 260px; }
+:root[data-tx] #xphud small { position: absolute; left: 0; top: calc(100% + 26px); white-space: nowrap; }
+@media (max-width: 1100px) {
+  :root[data-tx] body:not(.touch) #hint { max-width: 29vw; }
+  :root[data-tx] body:not(.touch) #eqdock { bottom: 76px; }
+  :root[data-tx] body:not(.touch) #superhud { bottom: 122px; }
+  :root[data-tx] body:not(.touch) #huntterm { bottom: 128px; gap: 6px; }
+}
+@media (max-height: 520px) { :root[data-tx] #pickcard { top: 36%; zoom: .74; } :root[data-tx] body:not(.touch) #prompt { top: 52%; } }
+:root[data-tx] body.touch #weaponhud { padding-block: 0; row-gap: 0; } :root[data-tx] body.touch #ammo { font-size: 34px; } :root[data-tx] body.touch #wicon { width: 36px; }
+:root[data-tx] body.touch:not(.in-menu) #toast { font-size: 14px; max-width: 250px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  :root[data-tx] body.touch:not(.in-menu) #toast { top: 96px; left: 128px; transform: none; box-sizing: border-box; }
+  :root[data-tx] body.touch #prompt { max-width: 200px; }
+  :root[data-tx] body.touch #pickcard { top: 58%; zoom: .64; }
+  :root[data-tx] body.touch #cpobj { max-width: calc(100vw - 430px); }
+  :root[data-tx] #furntouch { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  :root[data-tx] body.touch #wlvl { display: none; }
+  :root[data-tx] body.touch #pickcard { zoom: .6; top: 618px; }
+  :root[data-tx] #loading .load-dest { flex: 1 0 100%; }
+}

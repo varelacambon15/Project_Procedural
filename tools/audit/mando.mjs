@@ -7,6 +7,8 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const URLA = process.argv[2], SOLO = new RegExp(arg("solo", ".")), SEG = Number(arg("seg", 158)), [W, H] = arg("tam", "1280x720").split("x").map(Number), t0 = Date.now();
 const PANTALLAS = {
+  "ajustes": `g.openStart("settings");`,
+  "controles": `g.openStart("controls");`,
   "inventario": `g.openScreen("inventory");`,
   "armadura": `g.openScreen("inventory"); g.invScreen.tab = "armor"; g.invScreen.render();`,
   "habilidades": `g.openScreen("inventory"); g.invScreen.tab = "skills"; g.invScreen.render();`,

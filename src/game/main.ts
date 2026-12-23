@@ -391,7 +391,7 @@ const applySens = () => {
 applySens(); onSettings(applySens);
 watchColorMode();
 // Tamaño del texto: las hojas de estilo multiplican cada letra por `--tx` (tools/texto-escala.mjs)
-const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.dataset.tx = String(Math.round(settings.textSize * 100)); };
+const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.style.setProperty("--txg", String(1 + (settings.textSize - 1) / 2)); if (settings.textSize > 1) r.dataset.tx = String(Math.round(settings.textSize * 100)); else delete r.dataset.tx; };
 applyText(); onSettings(applyText);
 
 let toastTimer = 0;
@@ -2356,7 +2356,7 @@ async function boot() {
     const dist = Math.round(player.pos.distanceTo(defense.core.pos));
     coreMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
     coreMark.style.color = `#${defense.core.color.toString(16).padStart(6, "0")}`;
-    coreMark.innerHTML = `<span style="font-size:17px;line-height:1">◆</span><span style="font-size:11px;letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
+    coreMark.innerHTML = `<span style="font-size:calc(17px * var(--tx, 1));line-height:1">◆</span><span style="font-size:calc(11px * var(--tx, 1));letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
   }
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
@@ -2636,7 +2636,7 @@ async function boot() {
   // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:calc(12px * var(--tx, 1));letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
@@ -2646,7 +2646,7 @@ async function boot() {
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = tone(g.exit ? "ally" : "goal");
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
     objMark.style.transform = `translate(clamp(8px, calc(${Math.round(at.x)}px - 50%), calc(100vw - 100% - 8px)), ${Math.round(at.y)}px) translateY(-50%)`; // (la etiqueta, siempre entera: en el borde se cortaba)
-    objMark.innerHTML = `<span style="font-size:15px;line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
+    objMark.innerHTML = `<span style="font-size:calc(15px * var(--tx, 1));line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
   }
 
   // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
