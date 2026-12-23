@@ -4,10 +4,10 @@ Rama `claude/botin-visual`. Capturas en `docs/capturas/botin/` (izquierda, antes
 
 ## Qué cambia
 
-- **Forma real.** El equipamiento caía como un cristal igual para los 21 tipos; ahora cae el aparato que se despliega (mina, torreta, cúpula, gancho…). Las granadas, armaduras y armas ya usaban su modelo.
-- **Caída con peso.** Las piezas salen despedidas girando, golpean a más de 5 m/s, botan una vez, corto, y quedan quietas en menos de 1,3 s. Ya no flotan ni dan vueltas: un fusil queda de lado, una coraza de espaldas y un casco de pie. Suenan al tocar el suelo (sonido existente, más grave cuanto más pesada).
+- **Forma real.** El equipamiento caía como un cristal igual para los 26 tipos; ahora cae el aparato que se despliega (mina, torreta, cúpula, gancho…).
+- **Caída con peso.** Las piezas salen despedidas girando, golpean a más de 5 m/s, botan una vez, corto, y quedan quietas en menos de 1,3 s. Ya no flotan ni dan vueltas: un fusil queda de lado, una coraza de espaldas y un casco de pie. Suenan al tocar el suelo.
 - **Rareza legible sin color.** El haz lleva un rombo por nivel (0 a 4) y crece con la rareza: 0,55 / 0,95 / 1,4 / 1,95 / 2,6 m. El aro del suelo se parte en tantos arcos como el nivel.
-- **Haz más discreto.** Antes todos los objetos tenían un haz de 2,2 a 4,7 m, también los comunes. Ahora es más fino, se apaga hacia arriba y se retira a menos de 4 m para no tapar la pieza.
+- **Haz más discreto.** Antes medía de 2,2 a 4,7 m hasta en los comunes. Ahora es más fino, se apaga hacia arriba y se retira a menos de 4 m para no tapar la pieza.
 
 ## Fallos encontrados y arreglados
 
@@ -31,4 +31,3 @@ Rama `claude/botin-visual`. Capturas en `docs/capturas/botin/` (izquierda, antes
 
 - Partida jugada a mano, sonido oído y FPS en una gráfica real.
 - Muchos objetos amontonados en el mismo punto: las piezas no chocan entre sí.
-- En el vestíbulo, el mapa del HUD puede quedar delante de un haz legendario cercano.
