@@ -242,9 +242,9 @@ export function longPolys(d: LongDesign): LPoly[] {
       const curve = (n: number, f: (t: number) => Pt) => Array.from({ length: n + 1 }, (_, k) => f(k / n));
       const belly = curve(5, (t) => { const x = sx0 + (-(wrist ? 0.0 : 0.03) - sx0) * t; const yb = yToe + (bot - (wrist ? 0.03 : 0.006) - yToe) * Math.pow(t, 0.65); return [x, yb + Math.sin(t * Math.PI) * sh * 0.06]; });
       let poly: Pt[];
-      if (wrist) poly = [[0, yT0], [sx0 * 0.25, yT0 - S.drop * 0.25], [sx0 * 0.7, yHeel + 0.004], [sx0, yHeel], [sx0 - 0.004, (yHeel + yToe) / 2], [sx0, yToe], ...belly, [-0.0, bot - 0.012]];
+      if (wrist) poly = [[0, yT0], [sx0 * 0.25, yT0 - S.drop * 0.25], [sx0 * 0.7, yHeel + 0.004], [sx0, yHeel], [sx0, yToe], ...belly, [-0.0, bot - 0.012]];
       else if (S.kind === "solid") poly = [[0, yT0], [sx0 * 0.3, yT0 - S.drop * 0.3], [sx0 * 0.36, yT0 - S.drop * 0.36 + 0.008], [sx0 * 0.9, yHeel + 0.008], [sx0, yHeel], [sx0, yToe], [sx0 * 0.62, yToe + sh * 0.12], [sx0 * 0.5, yToe + sh * 0.3], [sx0 * 0.32, bot - 0.012], [-0.03, bot - 0.004], [0, bot]];
-      else poly = [[0, yT0], [sx0 * 0.5, yT0 - S.drop * 0.5], [sx0, yHeel], [sx0 - 0.003, (yHeel + yToe) / 2], [sx0, yToe], ...belly, [0, bot]];
+      else poly = [[0, yT0], [sx0 * 0.5, yT0 - S.drop * 0.5], [sx0, yHeel], [sx0, yToe], ...belly, [0, bot]];
       out.push({ role: "stock", depth: w * (S.kind === "wood" ? 0.9 : 0.85), poly });
     } else if (S.kind === "frame") {
       // Marco rígido de culata: dos brazos gruesos con cantonera (antes un contorno que se cruzaba y se leía como una
@@ -262,7 +262,7 @@ export function longPolys(d: LongDesign): LPoly[] {
     } else if (S.kind === "tube") {
       // Tubo con cuerpo (culata telescópica): tubo grueso, carrillera y cantonera ancha (antes una varilla de 26 mm)
       out.push({ role: "stock", depth: 0.038, poly: rect(sx0 + 0.026, BORE - 0.024, 0, BORE + 0.024) });
-      out.push({ role: "stock", depth: w * 0.72, poly: rect(sx0, by - sh * 0.55, sx0 + 0.03, top - S.drop * 0.8) });
+      out.push({ role: "stock", depth: w * 0.72, poly: rect(sx0, by - sh * 0.55, sx0 + 0.03, Math.max(top - S.drop * 0.8, BORE + 0.028)) }); // (en los cajones bajos, la caída dejaba la cantonera suelta bajo el tubo)
       out.push({ role: "stock", depth: w * 0.55, poly: rect(sx0 + 0.05, BORE + 0.018, -0.01, BORE + 0.036) });
     }
   }

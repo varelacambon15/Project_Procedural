@@ -54,14 +54,16 @@ export interface LoftOpts {
  * Redondea las esquinas de un contorno: cada vértice con giro de más de 10° se cambia por un arco de `n` tramos que
  * empieza a `r` metros de él (o al 45 % del lado, si no cabe). Las siluetas dejan de ser de línea recta y pico.
  */
-export function fillet(poly: P2[], r: number, n = 3): P2[] {
+export function fillet(poly: P2[], r: number | ((p: P2) => number), n = 3): P2[] {
+  // (un vértice repetido se saltaba con su esquina entera: a las culatas de madera les faltaba la punta de abajo)
+  poly = poly.filter((p, i) => { const q = poly[(i + 1) % poly.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6; });
   const out: P2[] = [], N = poly.length;
   for (let i = 0; i < N; i++) {
     const p = poly[i], a = poly[(i + N - 1) % N], b = poly[(i + 1) % N], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
     if (la < 1e-6 || lb < 1e-6) continue;
     const ua: P2 = [(a[0] - p[0]) / la, (a[1] - p[1]) / la], ub: P2 = [(b[0] - p[0]) / lb, (b[1] - p[1]) / lb];
     if (ua[0] * ub[0] + ua[1] * ub[1] < -0.985) { out.push(p); continue; }
-    const c = Math.min(r, la * 0.45, lb * 0.45), A: P2 = [p[0] + ua[0] * c, p[1] + ua[1] * c], B: P2 = [p[0] + ub[0] * c, p[1] + ub[1] * c];
+    const c = Math.min(typeof r === "number" ? r : r(p), la * 0.45, lb * 0.45), A: P2 = [p[0] + ua[0] * c, p[1] + ua[1] * c], B: P2 = [p[0] + ub[0] * c, p[1] + ub[1] * c];
     // (control del arco: entre el vértice y la cuerda, para que se parezca a un arco de círculo)
     for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * p[0] + t * t * B[0], u * u * A[1] + 2 * u * t * p[1] + t * t * B[1]]); }
   }

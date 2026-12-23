@@ -10,7 +10,7 @@ import { arcPath, cutPoly, fillet, guardPath, loftPoly, sweep } from "./loft";
 import { band, barrelOf, block, cutRect, drumMag, hideBack, prism, railStrip, rectP, ringP, rod, screw, screws2, sides, tag, turned } from "./detail";
 import type { PartRole } from "./types";
 
-const loft = (p: LPoly, name: string, rTop: number, rBot: number, segs = 2, n = 26, o: Partial<Parameters<typeof loftPoly>[1]> & { fr?: number } = {}) =>
+const loft = (p: LPoly, name: string, rTop: number, rBot: number, segs = 2, n = 26, o: Partial<Parameters<typeof loftPoly>[1]> & { fr?: number | ((p: Pt) => number) } = {}) =>
   new THREE.Mesh(loftPoly(fillet(p.poly, o.fr ?? 0.006, 2), { half: () => p.depth / 2, rTop, rBot, segs: Math.min(o.oval ? 3 : 4, segs), n, wear: 1.3, ...o }), tag(name));
 const downAxis = (a: number) => Math.atan2(-Math.cos(a), -Math.sin(a));
 /** Caja de un polígono: [x0, x1, y0, y1]. */
@@ -284,9 +284,11 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
   function stock(p: LPoly, i: number) {
     const g = G("stock"), k = d.stock.kind, [x0, x1, , y1] = boxOf(p.poly); let y0 = boxOf(p.poly)[2]; const hw = p.depth / 2, cut = (x: number) => cutPoly(p.poly, x);
     const name = k === "wood" ? M.furn : k === "tube" ? "procmetal" : M.furn === "procwood" ? "proctape" : M.furn;
+    // (el talón y la punta, junto a la cantonera, casi en arista: con el redondeo de toda la culata la madera acababa en pico 3 cm antes)
+    const talon = (r: number) => (q: Pt) => (q[0] < x0 + 0.02 ? 0.005 : r);
     if (k === "wood") {
       // Madera torneada: sección oval que se afina en la garganta y engorda hacia la cantonera, con la silueta en curva
-      const slim = (x: number) => hw * (0.8 + 0.2 * Math.min(1, Math.max(0, (x1 - x) / ((x1 - x0) * 0.55)) ** 1.4)), S = { half: slim, oval: 2.5, fr: 0.03 };
+      const slim = (x: number) => hw * (0.8 + 0.2 * Math.min(1, Math.max(0, (x1 - x) / ((x1 - x0) * 0.55)) ** 1.4)), S = { half: slim, oval: 2.5, fr: talon(0.03) };
       g.add(loft(p, name, 1, 1, 4, 9, { ...S, soft: [0.003, 0] }));
       const c = cut(x0 + 0.006); if (c) g.add(loft({ ...p, poly: rectP(x0 - 0.005, c[0] + 0.002, x0 + 0.002, c[1] - 0.002) }, "procmetal", 1, 1, 4, 1, { half: () => hw * 0.98, oval: 2.6, fr: 0.0005, soft: [0.003, 0] }));
       // Refuerzo metálico en la garganta, tornillo pasante y picado del cuello
@@ -296,7 +298,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       return;
     }
     if (k === "solid") {
-      g.add(loft(p, name, 1, 1, 4, 7, { oval: 3.2, fr: 0.022 }));
+      g.add(loft(p, name, 1, 1, 4, 7, { oval: 3.2, fr: talon(0.022) }));
       buttPad(g, x0 - 0.004, (cut(x0 + 0.004) ?? [y0, y1])[0], (cut(x0 + 0.004) ?? [y0, y1])[1], p.depth * 1.04);
       // Dos chapas laterales con su junta y, en la trasera, ventanas de aligerado
       const L = x1 - x0, B = (a: number, b: number, k = 0.24) => { const b0 = band((x) => { const c = cut(x); return c && [c[0] + (c[1] - c[0]) * k, c[1] - (c[1] - c[0]) * k]; }, x0 + L * a, x0 + L * b, 5, 0, 0); return b0.length ? fillet(b0, 0.008, 3) : b0; };
