@@ -46,12 +46,15 @@
     g.step = (dt) => { const r = step(dt); if (++pasos % cada === 0) T.dibuja(); return r; };
   };
   /** Unos segundos de hall tras la partida para que acabe lo que estaba a medias (efectos, avisos, chispas). */
-  T.reposo = async (seg = 12) => { const g = window.__game, B = window.__botReloj; B.on = true; for (let i = 0; i < seg * 30; i++) { B.tick(1000 / 30); g.step(1 / 30); if (g.state === "pause") { g.start.close(); g.state = "play"; } if (i % 30 === 0) await B.breathe(); } B.on = false; T.dibuja();
+  T.reposo = async (seg = 12) => { const g = window.__game, B = window.__botReloj; B.on = true;
+    // (la supervivencia deja montada su arena, que es al azar: se pone siempre la misma, la de la primera, para comparar igual con igual)
+    if (g.arena.layout) { T.arena ??= structuredClone(g.arena.layout); g.arena.set(structuredClone(T.arena), false); }
+    for (let i = 0; i < seg * 30; i++) { B.tick(1000 / 30); g.step(1 / 30); if (g.state === "pause") { g.start.close(); g.state = "play"; } if (i % 30 === 0) await B.breathe(); } B.on = false; T.dibuja();
     // (y fuera los ganchos del bot, que guardan la partida entera: si no, la última partida siempre parecería una fuga)
     const h = g.raid.hooks; for (const k of ["onWin", "onFail", "onObjective"]) if (h["__" + k]) h[k] = h["__" + k]; if (g.php.__hit0) g.php.hit = g.php.__hit0; if (g.raid.__start) g.raid.start = g.raid.__start; delete window.__botW; };
 
   // ---------- Recuento ----------
-  T.cuenta = () => {
+  T.cuenta = () => { for (const x of window.__game.renderer.info.programs) if (!nacido.has(x.cacheKey)) nacido.set(x.cacheKey, T.partida);
     limpia(); const g = window.__game, i = g.renderer.info, viv = { g: 0, m: 0, t: 0, r: 0 }, debe = { g: 0, m: 0, t: 0, r: 0 }; for (const r of reg.values()) { if (r.ref.deref()) viv[r.tipo]++; if (r.subido && !r.liberado) debe[r.tipo]++; }
     let obj = 0, luces = 0, sombras = 0; g.scene.traverse((o) => { obj++; if (o.isLight) luces++; if (o.shadow?.map) sombras++; });
     let oyentes = 0; for (const s of oy.values()) oyentes += s.size;
@@ -61,6 +64,11 @@
       colisionadores: g.world.colliders.length, disparables: g.world.shootables.length, enemigos: g.dummies.length, enSuelo: g.pickups.list.length, cuerpos: ph ? ph.bodies.len() : 0, cajasFis: ph ? ph.colliders.len() : 0,
       domVivo: document.getElementsByTagName("*").length, oyentes, espera: vivos.size + (V?.q.size ?? 0), cadaTanto: cada.size, resubidas: T.resubidas };
   };
+  /** Sombreadores nuevos desde la partida `desde`, con lo que cambia respecto al más parecido de los de antes. */
+  const nacido = new Map();
+  T.sombreadores = (desde) => { const L = [...nacido], R = [];
+    for (const [k, p] of L) if (p >= desde) { const a = k.split(","); let mejor = null; for (const [k2, p2] of L) { if (p2 >= p || k2 === k) continue; const b = k2.split(","), d = []; for (let i = 0; i < Math.max(a.length, b.length) && d.length < 12; i++) if (a[i] !== b[i]) d.push(`${i}: ${String(b[i]).slice(0, 40)} → ${String(a[i]).slice(0, 40)}`); if (!mejor || d.length < mejor.length) mejor = d; } R.push(`p${p} ${a[0].slice(0, 30)} | ${mejor?.join("; ")}`); }
+    return R; };
   /** De dónde salen los recursos nacidos desde la partida `desde` que siguen vivos o que la gráfica no ha soltado. */
   T.culpables = (desde, tipos = "gmtr", modo = "debe") => { const c = new Map(); for (const r of reg.values()) if (r.partida >= desde && tipos.includes(r.tipo)) { const o = r.ref.deref(); if (modo === "debe" ? !(r.subido && !r.liberado) : !o) continue; const k = `${r.tipo} ${o ? "" : "(sin dueño) "}${o?.type ?? ""} ${o?.name ?? ""} · ${r.pila}`; c.set(k, (c.get(k) ?? 0) + 1); } return [...c].sort((a, b) => b[1] - a[1]); };
 })();

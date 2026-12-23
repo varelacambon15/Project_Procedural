@@ -63,6 +63,7 @@ for (const [i, [modo, semilla, final]] of plan.entries()) {
   filas.push(f); guarda(); console.log(JSON.stringify(f));
 }
 if (si("pilas")) for (const [t, m] of [["gmtr", "debe"], ["gmtr", "vivos"]]) { const L = await p.evaluate(([t, m]) => window.__T.culpables(2, t, m), [t, m]); console.log(`\n## ${m === "debe" ? "La gráfica no los ha soltado" : "Siguen en memoria"} (nacidos desde la partida 2): ${L.reduce((a, x) => a + x[1], 0)}`); for (const [k, n] of L.slice(0, 60)) console.log(`${n} × ${k}`); }
+if (si("pilas")) { const L = await p.evaluate(() => window.__T.sombreadores(3)); console.log(`\n## Sombreadores compilados desde la partida 3: ${L.length}\n${L.join("\n")}`); }
 await browser.close(); console.log("\n" + tabla(filas));
 const mal = crecimiento(filas); for (const x of mal) console.log(`CRECE ${x.que}: ${x.antes} → ${x.despues} (+${x.porPartida} por partida)`); console.log(mal.length ? `\n${mal.length} medidas crecen de una partida a otra` : "\nNada crece de una partida a otra");
 process.exit(mal.length ? 1 : 0);

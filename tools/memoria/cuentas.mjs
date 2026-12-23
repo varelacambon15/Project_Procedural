@@ -13,10 +13,19 @@ export const pendiente = (y) => { const n = y.length, mx = (n - 1) / 2, my = med
 /**
  * Lo que crece de una partida a otra. Las cachés se llenan en la primera mitad (la primera vez que sale cada enemigo o
  * cada tema), así que solo se mira la segunda: una caché ya está llena y una fuga sigue subiendo.
+ * Con dos vueltas del plan se compara cada partida con la del MISMO modo y final de la vuelta anterior (de la segunda
+ * mitad de cada vuelta): una supervivencia deja su arena montada y una incursión no, y eso no es crecer.
  */
-export function crecimiento(filas, holgura = HOLGURA) {
-  const seg = filas.slice(Math.floor(filas.length / 2)); if (seg.length < 3) return [];
+export function crecimiento(filas, holgura = HOLGURA, vuelta = PLAN.length) {
+  const n = filas.length, pares = [];
+  for (let i = Math.max(vuelta, n - Math.ceil(vuelta / 2)); i < n; i++) if (filas[i].modo === filas[i - vuelta].modo && filas[i].final === filas[i - vuelta].final) pares.push([filas[i - vuelta], filas[i]]);
+  const seg = filas.slice(Math.floor(n / 2)); if (pares.length < 3 && seg.length < 3) return [];
   return Object.entries(holgura).flatMap(([que, h]) => {
+    if (pares.length >= 3) {
+      if (pares.some((p) => p.some((f) => typeof f[que] !== "number"))) return [];
+      const antes = media(pares.map((p) => p[0][que])), despues = media(pares.map((p) => p[1][que])), s = (despues - antes) / vuelta;
+      return s > h + 1e-9 ? [{ que, antes: +antes.toFixed(1), despues: +despues.toFixed(1), porPartida: +s.toFixed(2) }] : [];
+    }
     const y = seg.map((f) => f[que]); if (y.some((v) => typeof v !== "number")) return [];
     const s = pendiente(y); return s > h + 1e-9 && y[y.length - 1] > y[0] ? [{ que, antes: y[0], despues: y[y.length - 1], porPartida: +s.toFixed(2) }] : [];
   });

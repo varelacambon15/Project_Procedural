@@ -133,7 +133,7 @@
     const checkOut = () => { if (P.pos.y < -3 || !Number.isFinite(P.pos.x + P.pos.y + P.pos.z)) { note("caida", {}); return true; } if (raid.active && raid.map && !g.shaft.active && !insideRaid(P.pos)) { outT += DT; if (outT > 1) { outT = -30; note("fuera-del-mapa", {}); } } else outT = Math.min(0, outT + DT) ; return false; };
 
     // ---------- Preparar ----------
-    window.__THREE ??= await import("/node_modules/.vite/deps/three.js"); const info0 = {}, R0 = window.__bot0; if (!R0) { g.newGame(); g.start.close(); g.state = "play"; window.__bot0 = true; } V.on = true; V.now = V.now || real.now();
+    window.__THREE ??= await import(performance.getEntriesByType("resource").map((e) => e.name).find((u) => /\/deps\/three\.js/.test(u)) ?? "/node_modules/.vite/deps/three.js"); const info0 = {}, R0 = window.__bot0; if (!R0) { g.newGame(); g.start.close(); g.state = "play"; window.__bot0 = true; } V.on = true; V.now = V.now || real.now();
     release();
     // Arma fija: la que lleve, con daño y cargador de sobra (se conserva su cadencia y su dispersión).
     for (const o of [...Object.values(g.gun), ...Object.values(g.gen), ...Object.values(g.bench ?? {})]) if (o && typeof o === "object" && "noAO" in o) { o.noAO = true; W.ao = true; } // (sombras de contacto: solo aspecto y muy lentas)
