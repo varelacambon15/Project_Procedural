@@ -239,6 +239,7 @@ export class CampaignRun {
       case "power": { const n = o.order?.length ?? o.count ?? 0; return { key: "cp.obj.power", p: { n: this.powerStep, of: n }, frac: this.powerStep / Math.max(1, n) }; }
       case "precision": return { key: "cp.obj.precision", p: { n: this.precisionHits, of: o.count ?? 0 }, frac: this.precisionHits / (o.count ?? 1) };
       case "rescue": return { key: "cp.obj.rescue", p: { s: Math.max(0, Math.ceil((o.hold ?? 0) - this.rescueT)) }, frac: this.rescueT / (o.hold ?? 1) };
+      case "defend": return { key: "cp.obj.defend", p: { s: o.hold ?? 0 }, frac: 0 };
       default: return { key: `cp.obj.${o.type}`, p: {}, frac: null };
     }
   }
