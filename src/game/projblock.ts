@@ -101,3 +101,17 @@ export function segmentHitsPlayer(a: THREE.Vector3, b: THREE.Vector3, eye: THREE
   playerBox.max.set(eye.x + PLAYER_HALF, eye.y + PLAYER_UP, eye.z + PLAYER_HALF);
   return segmentEntersBox(a, b, playerBox);
 }
+
+/**
+ * Altura de vuelo libre en (x, z): `want` si no hay losa de por medio; si un balcón o puente la corta, por debajo de él
+ * (o por encima, si quien mira está arriba). Los drones vuelan a 3,2 m, la altura de los balcones: se quedaban dentro de
+ * la losa, a salvo de las balas, y la sala no se podía despejar.
+ */
+export function clearFlight(x: number, z: number, want: number, eyeY: number, r = 0.55, h = 0.5, boxes: THREE.Box3[] = level): number {
+  let y = want;
+  for (let pass = 0; pass < 2; pass++) for (const b of boxes) {
+    if (b.min.y < 1.6 || b.min.y >= y + h || b.max.y <= y - h || x < b.min.x - r || x > b.max.x + r || z < b.min.z - r || z > b.max.z + r) continue;
+    y = eyeY > b.max.y + 0.6 ? b.max.y + h + 0.35 : b.min.y - h - 0.2;
+  }
+  return Math.max(1.1, y);
+}
