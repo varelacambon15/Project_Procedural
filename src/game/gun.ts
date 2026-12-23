@@ -477,7 +477,7 @@ export class Gun {
   /** (encargo 68) Anclajes de mano con su sección medida y cierres ajustados: una vez por arma, no por fotograma. */
   /** Agarres resueltos contra el volumen del arma (91e), por arma (`uid`), mano y estado (cadera/apuntando, índice
    *  dentro/fuera); (92b) se conservan al cambiar de arma para no repetir la búsqueda al volver a ella. */
-  private gripClear = new Map<string, { hand: unknown; res: GripResolved }>(); private gripTris: Tri[] | null = null; private clearWait = 0; private clearJob: Generator<void, void> | null = null; private clearApplied: { R: GripResolved | null; L: GripResolved | null } = { R: null, L: null };
+  private gripClear = new Map<string, { hand: unknown; res: GripResolved }>(); private gripTris: Tri[] | null = null; private clearWait = 0; private clearRest = 0; private clearFresh = 0; private clearJob: Generator<void, void> | null = null; private clearApplied: { R: GripResolved | null; L: GripResolved | null } = { R: null, L: null };
   private gripGeo: GeoAnchor[] | null = null; private gripFits = new Map<string, { hand: unknown; fit: GripFit }>(); private gripWait = new Map<string, number>();
   /** (encargo 68) Secciones medidas a demanda en el punto real de la mano de apoyo (caché por posición, 1 cm). */
   private geoDyn = new Map<string, GripSection | null>();
@@ -3420,7 +3420,10 @@ export class Gun {
     //  con su orientación y su holgura medida; antes se rehacía como mano suelta y los dedos quedaban por encima del arma.
     const kl = this.keyed?.track.left ? sampleLeft(this.keyed.track.left, this.keyed.t) : null;
     const keyedRest = !!kl && [kl.a, kl.b].every((L) => L.at === "rest" && !L.off && !L.offW && !L.dir && !L.hand);
-    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest) && !pathOrient && this.drawIn <= 0 && (this.inspectIn === null || keyedRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
+    // (AST-014) Al sacar, el «reposo» al que llega la pista es el agarre de verdad (medido, envuelto y con holgura): antes era uno
+    //  sin medir y al acabar la mano izquierda saltaba 8–10 cm de golpe. Mientras la pista mande, solo sirve de destino.
+    const drawing = this.drawIn > 0 && this.keyed?.action === "draw" && !!this.keyed.track.left;
+    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest || drawing) && !pathOrient && (this.drawIn <= 0 || drawing) && (this.inspectIn === null || keyedRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
     const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
@@ -3460,7 +3463,7 @@ export class Gun {
     // (22/12) A dos manos también la compacta sin sitio delante de la empuñadura (`supportWrap`): antes la izquierda abrazaba el
     //  cajón por encima y los dedos tapaban la vista.
     const wrap = (kind === "wrap" && handgun) || (h.supportWrap && kind === "under" && leftRest && sNow === "front");
-    if (leftPose && wrap && this.drawIn <= 0 && this.inspectIn === null) {
+    if (leftPose && wrap && (this.drawIn <= 0 || drawing) && this.inspectIn === null) {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
       // (22/12) Pulgares adelante, como en los shooters modernos: la palma contra la cacha izquierda, en el hueco que dejan los
       //  dedos de la derecha, y los suyos por delante, bajo el guardamonte, encima de los otros.
@@ -3531,7 +3534,7 @@ export class Gun {
       return { ...p, pos: p.pos.clone().add(c.res.offset.clone().applyQuaternion(gq)), orient: gq.clone().multiply(c.res.rot).multiply(gq.clone().invert()).multiply(p.orient), curl: { ...p.curl, phal: w, thumbPhal: c.res.thumbPhal } };
     };
     this.clearApplied = { R: null, L: null };
-    const steady = right.anchored && reach <= 0.02 && !this.keyed && !this.gesture.kind && !this.superPose && this.reloadT <= 0 && this.drawIn <= 0 && this.inspectIn === null
+    const steady = right.anchored && reach <= 0.02 && (!this.keyed || drawing) && !this.gesture.kind && !this.superPose && this.reloadT <= 0 && (this.drawIn <= 0 || drawing) && this.inspectIn === null
       && sp < 0.02 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
     if (right.anchored && reach <= 0.02) right = cleared(right, keyR, this.arms.rightHand);
     if (leftPose && (leftPose.support || (leftRest && this.reloadT <= 0))) leftPose = cleared(leftPose, keyL, this.arms.leftHand);
@@ -3591,23 +3594,31 @@ export class Gun {
       const w = (p: HandPose, side: number) => (p.anchored ? { ...p, foreWant: HG_FORE_ADS.clone().multiply(V(side, 1, 1)), foreWantK: k } : p);
       right = w(right, 1); if (leftOut) leftOut = w(leftOut, -1);
     }
+    // (AST-014) El agarre se resuelve MIENTRAS se saca el arma, no con ella ya quieta en pantalla: la mano se recolocaba unos
+    //  3 cm hasta 2,4 s después. En los fotogramas en los que se mide, la mano va sin retraso a su sitio (la derecha, al
+    //  empezar; la izquierda, 6 fotogramas después de aplicarse la derecha, para que no se vea el paso).
+    this.clearRest = this.clearJob ? 0 : this.clearRest + 1;
+    this.clearFresh = drawing ? 1.2 : Math.max(0, this.clearFresh - dt); // (equipo lento: si no dio tiempo al sacar, se remata enseguida)
+    const settle = steady && drawing && !this.clearJob && (this.gripClear.get(keyR)?.hand !== this.arms.rightHand || (keyedRest && this.clearRest >= 6 && this.gripClear.get(keyL)?.hand !== this.arms.leftHand));
     const doneR = this.helmetEqHand(this.v2Clean(right), 1);
-    this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt, shoulder, ads: k });
+    this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt: settle ? 1 : dt, shoulder, ads: k });
     // (encargo 68) Cierres por falanges: una vez por anclaje y mano, con la mano ya puesta en su marco. El resultado
     // se cachea por arma (solo se recalcula si cambia el anclaje o se sustituye la mano), no cuesta en cada fotograma.
     // (91) Con la mano quieta en su sitio: al sacar el arma aún venía de camino y el pulgar se ajustaba en el aire.
     for (const j of fits) {
       const n = (this.gripWait.get(j.key) ?? 0) + 1; this.gripWait.set(j.key, n);
-      if (this.drawIn > 0 || n < 6) continue;
+      if (settle ? j.hand === this.arms.leftHand && !keyedRest : this.drawIn > 0 || n < 6) continue;
       this.gripFits.set(j.key, { hand: j.hand, fit: j.hand.fitGrip((w) => sectionDistAt(j.section, j.delta, m.group.worldToLocal(w.clone()))) });
     }
     // (91e) Una mano por fotograma, con todo quieto y los cierres de partida ya medidos; la izquierda, tras la derecha.
-    this.clearWait = steady && !fits.length ? this.clearWait + 1 : 0;
-    if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < 2.5) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
-    if (this.clearWait >= 20) {
+    // (al sacar basta con que la mano que toca tenga ya medidos sus dedos; la izquierda, cuando la pista la deja en el arma)
+    const pend = fits.some((j) => j.hand === this.arms.rightHand || !drawing || keyedRest);
+    this.clearWait = steady && !pend ? this.clearWait + 1 : 0;
+    if (this.clearJob) { const t = performance.now(); while (this.clearJob && performance.now() - t < (drawing ? 8 : this.clearFresh > 0 ? 5 : 2.5)) if (this.clearJob.next().done) { this.clearJob = null; this.clearWait = 0; } }
+    if (settle ? !pend : this.clearWait >= (this.clearFresh > 0 ? 10 : 20)) {
       if (this.clearJob) { /* (en marcha) */ }
       else if (this.gripClear.get(keyR)?.hand !== this.arms.rightHand) { this.clearGrip(m, keyR, 1, rightIn, { free: onTrig ? [] : [0], ...(tipo === "shotgun" ? { along: true } : { thumbSide: -1, thumbTop: Math.min(palmY(rightIn) + (tipo === "revolver" ? 0.034 : 0.044), shortGun ? (m.sightY ?? 9) - 0.022 : 9) }), trigger: onTrig, tips: { side: -1, at: 0.012 } }); this.clearWait = 0; }
-      else if (leftIn && (leftIn.support || leftRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: wrap, thumbSide: wrap ? -1 : undefined, thumbTop: wrap ? Math.min(palmY(rightIn) + 0.036, (m.sightY ?? 9) - 0.026) : this.supportThumbTop(m, leftIn), tips: wrap ? { side: 1, at: 0.006 } : leftIn.support ? { side: 1, at: 0.012 } : undefined }, wrap); this.clearWait = 0; }
+      else if (leftIn && (leftIn.support || leftRest) && (!drawing || keyedRest) && this.gripClear.get(keyL)?.hand !== this.arms.leftHand) { this.clearGrip(m, keyL, -1, leftIn, { wide: wrap, thumbSide: wrap ? -1 : undefined, thumbTop: wrap ? Math.min(palmY(rightIn) + 0.036, (m.sightY ?? 9) - 0.026) : this.supportThumbTop(m, leftIn), tips: wrap ? { side: 1, at: 0.006 } : leftIn.support ? { side: 1, at: 0.012 } : undefined }, wrap); this.clearWait = 0; }
     }
   }
 
