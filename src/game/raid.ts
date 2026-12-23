@@ -10,6 +10,7 @@ import type { PlanMarks } from "./floorplan";
 import * as THREE from "three";
 import { setFoeTheme } from "./enemyvariant";
 import { buildSigns, roomName, type Signage } from "./signage";
+import { getLang } from "../i18n";
 import { Sky, skyOwner } from "./sky";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
