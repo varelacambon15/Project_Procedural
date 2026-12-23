@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("ppStorage", {
   read: (key) => ipcRenderer.invoke("save:read", key),
-  write: (key, data) => ipcRenderer.invoke("save:write", key, data),
+  write: (key, data, opts) => ipcRenderer.invoke("save:write", key, data, opts),
   list: () => ipcRenderer.invoke("save:list"),
   remove: (key) => ipcRenderer.invoke("save:remove", key),
 });

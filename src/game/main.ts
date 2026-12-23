@@ -109,8 +109,10 @@ import { WorkshopScreen } from "./ui/workshop";
 import { ShopScreen, fillNadeThumbs } from "./ui/shop";
 import { StartScreen } from "./ui/start";
 import { TextDialog } from "./ui/dialog";
-import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type SaveData, type SlotId } from "./save";
-import { platformStorage } from "./storage";
+import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type CopyId, type Quarantined, type SaveData, type SlotId } from "./save";
+import { placeWeapons, savedWeapons, type Loan } from "./saveinv";
+import { newRev } from "./savecheck";
+import { platformStorage, storeFail, type StoreFail } from "./storage";
 import { preloadEnemyModels } from "./enemymodels";
 import { enemyRelief } from "./enemydetail";
 import { LoadingScreen, type LoadStep } from "./loading";
@@ -394,7 +396,7 @@ applySens(); onSettings(applySens);
 
 let toastTimer = 0;
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
-function toast(msg: string) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = 2.2; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, 2200); }
+function toast(msg: string, secs = 2.2) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = secs; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, secs * 1000); }
 
 async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();
@@ -848,7 +850,8 @@ async function boot() {
     mode: () => (inGame ? "pause" : "title"),
     play: () => resume(), newGame: () => { newGame(); resume(); },
     hasSaves: () => latestSave !== null, continueLatest: () => void (latestSave && loadSlot(latestSave)),
-    listSlots: () => saves.list(),
+    listSlots: () => saves.list(), listCopies: () => saves.copies(),
+    warn: () => saveWarnInfo(), warnAct: (a) => void saveWarnAct(a), unsaved: () => saveFailing(),
     save: (slot) => saveSlot(slot), load: (slot) => loadSlot(slot), remove: async (slot) => { await saves.remove(slot); toast(t("save.deleted")); await refreshLatest(); },
     exportSlot: (slot) => exportSlot(slot), importSlot: (slot) => importSlot(slot),
     toHub: () => toHub(), canHub: () => raid.active || waves.active,
@@ -1080,8 +1083,9 @@ async function boot() {
   // ---------- Partida: nueva, guardar, cargar ----------
   function newGame() { withLoading(t("load.dest.hall"), newGameNow); }
   function newGameNow() {
-    rouletteCancel();
+    loanCancel();
     if (raid.active) raid.end();
+    gameId = newRev(); quarantine = []; void saves.begin(null).catch(saveFailed); // (el autoguardado de la partida anterior se archiva antes de pisarlo)
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
     // Se empieza sin nada: puños y 0 créditos. El primer dinero sale de golpear o disparar a los muñecos de práctica.
     inv.gadgets = []; inv.gadgetActive = -1; hallProps.apply(new Set(inv.furniture), inv.placed); // (03/12: se empieza sin nada, tampoco equipamiento)
@@ -1099,32 +1103,25 @@ async function boot() {
   const roulette = { active: false, t: 0, saved: [null, null] as (Item | null)[], savedActive: 0, uids: new Set<number>() };
   const ROULETTE_EVERY = 30, ROULETTE_FIRST = 5; // (la primera ruleta llega a los 5 s; las siguientes, cada 30)
   const ROULETTE_RARITY: [RarityId, number][] = [["comun", 30], ["poco", 30], ["rara", 22], ["epica", 14], ["legendaria", 4]];
-  /** Con la ruleta en curso se guardan las armas de verdad, no las prestadas. */
+  /** Partida en curso (distingue su autoguardado del de otra) y lo que no se entendió al cargarla (se sigue guardando). */
+  let gameId = newRev(), quarantine: Quarantined[] = [];
+  /** Modos con armas prestadas (ruleta, reto diario): se guardan las de verdad, no las prestadas. */
+  const loan = (): Loan | null => roulette.active ? { equip: roulette.saved, active: roulette.savedActive, uids: roulette.uids }
+    : dailyRun.active ? { equip: dailyRun.saved, active: dailyRun.savedActive, uids: new Set([dailyRun.uid]) } : null;
   function collect(name = ""): SaveData {
-    if (!roulette.active) return collectRaw(name);
-    const cur = [inv.equip[0], inv.equip[1]], act = inv.active;
-    inv.equip[0] = roulette.saved[0]; inv.equip[1] = roulette.saved[1]; inv.active = roulette.savedActive;
-    try { return collectRaw(name); } finally { inv.equip[0] = cur[0]; inv.equip[1] = cur[1]; inv.active = act; }
-  }
-  function collectRaw(name = ""): SaveData {
-    const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
-      .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
-    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
+    const { weapons, active } = savedWeapons(inv, loan());
+    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
       settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
-  function apply(d: SaveData) {
-    rouletteCancel();
+  /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
+  function apply(d: SaveData): number {
+    loanCancel();
     if (raid.active) returnHub(false);
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
-    for (const w of d.weapons) {
-      const spec = w.spec;
-      spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; // rareza con los datos actuales
-      try { gen.refresh(spec); } catch { continue; } // estadísticas recalculadas desde las piezas (no se guardan mallas)
-      const it = makeItem(spec, Math.min(w.ammo, spec.stats.cargador));
-      const list = inv.list(w.area);
-      if (w.index >= 0 && w.index < list.length && !list[w.index]) list[w.index] = it;
-      else if (!inv.add(it) && w.area === "storage") { inv.storage.push(it); inv.changed(); } // (almacén desbordado por la legendaria de jefe sin hueco: tampoco se pierde al recargar — encargo 82b)
-    }
+    // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
+    // su sitio va al primer hueco, y sin hueco al final del almacén (82b: la legendaria de jefe tampoco se pierde).
+    const bad = placeWeapons(inv, d.weapons, (spec) => { spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; gen.refresh(spec); }) as (SaveData["weapons"][number] & { seen?: boolean })[];
+    gameId = d.game ?? newRev(); quarantine = [...(d.quarantine ?? []), ...bad.map((w) => ({ kind: "weapon" as const, raw: { ...w, seen: true } }))];
     inv.bank = d.bank; setAccUid(Math.max(0, ...d.bank.map((a) => a.uid)) + 1);
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
@@ -1141,12 +1138,17 @@ async function boot() {
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
+    return bad.filter((w) => !w.seen).length; // (solo las nuevas: el aviso no se repite en cada carga)
   }
   let latestSave: SlotId | null = null;
   async function refreshLatest() {
     const list = await saves.list();
     const ok = list.filter((x) => !x.empty && !x.error).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""));
-    latestSave = ok[0]?.slot ?? null; if (start.isOpen) start.render();
+    latestSave = (ok[0]?.slot as SlotId | undefined) ?? null;
+    // El autoguardado ilegible o de otra versión se dice: si no, «Continuar» abriría una ranura más vieja sin explicación
+    const auto = list.find((x) => x.slot === AUTO)?.error;
+    if (!inGame && !saveWarn && (auto === "corrupt" || auto === "invalid" || auto === "newer")) saveWarn = auto === "newer" ? "newer" : "lost";
+    if (start.isOpen) start.render();
   }
   async function saveSlot(slot: SlotId) {
     if (!inGame) return;
@@ -1156,42 +1158,85 @@ async function boot() {
       const v = await dialog.ask(t("dlg.saveTitle"), t("save.defaultName", { n: SLOTS.indexOf(slot as never) + 1 }), t("save.defaultName", { n: SLOTS.indexOf(slot as never) + 1 }), t("dlg.saveHint"));
       if (v === null) return; name = v.trim() || t("save.defaultName", { n: SLOTS.indexOf(slot as never) + 1 });
     }
-    try { await saves.save(slot, collect(name)); toast(t("save.saved")); } catch { toast(t("save.err.write")); }
+    try { await saves.save(slot, collect(name)); toast(t("save.saved")); } catch (e) { saveFailed(e, false); toast(t(`save.warn.${storeFail(e).kind}`), 5); }
     await refreshLatest();
   }
-  async function loadSlot(slot: SlotId) {
+  let applying = false;
+  async function loadSlot(slot: SlotId | CopyId) {
     const r = await saves.load(slot);
     if (!r.ok) {
-      toast(t(`save.err.${r.error}`));
+      toast(t(`save.err.${r.error}`), 5);
       // Si falla, se ofrece el autoguardado (sin tocar las demás ranuras)
       if (slot !== AUTO && (await saves.load(AUTO)).ok) openStart("saves");
       return;
     }
-    apply(r.data); if (r.dropped) toast(t("save.dropped", { n: r.dropped })); else toast(t("save.loaded"));
-    resume();
+    // Si algo revienta a mitad de carga se vuelve a la partida que había: media partida nunca llega al autoguardado
+    const back = inGame ? structuredClone(collect()) : null; let bad = 0; applying = true;
+    try { bad = apply(r.data); void saves.begin(slot, r).catch(saveFailed); } catch (e) {
+      console.error(e); if (back) apply(back); else { inGame = false; inv.clear(); inv.changed(); }
+      toast(t("save.err.invalid"), 5); return;
+    } finally { applying = false; }
+    const lost = r.dropped + bad;
+    saveWarn = r.recovered === "backup" ? "recovered" : r.recovered === "partial" ? "partial" : null; showSaveAlert();
+    if (!saveWarn) toast(lost ? t("save.dropped", { n: lost }) : t("save.loaded"), lost ? 6 : 2.2);
+    resume(); if (slot !== AUTO) autosave(); // (una copia recién cargada pasa ya al autoguardado: no depende de que la copia siga ahí)
   }
   let autosaveT = 0, saveDotT = 0;
   // Autoguardado también al salir de la pestaña o cerrar la ventana (sin perder lo último)
   addEventListener("visibilitychange", () => { if (document.hidden) autosave(); });
   addEventListener("pagehide", () => autosave());
+  // Otra pestaña acaba de guardar en el autoguardado: se avisa al momento y lo de esta se deja aparte (sin pisarla)
+  addEventListener("storage", (e) => { if (inGame && saveWarn !== "conflict" && e.key?.endsWith(`.${AUTO}`) && saves.foreign(e.newValue)) autosave(); });
+  // Sin poder guardar, cerrar la pestaña pide confirmación (en escritorio no: Electron se quedaría sin cerrar y sin preguntar)
+  addEventListener("beforeunload", (e) => { if (inGame && saveFailing() && !(window as unknown as { ppApp?: unknown }).ppApp) e.preventDefault(); });
   function autosave() {
-    if (!inGame) return;
+    if (!inGame || applying) return;
     autosaveT = 0;
-    saves.save(AUTO, collect(t("save.auto"))).then(() => { saveDotT = 1.4; latestSave = latestSave ?? AUTO; }).catch(() => toast(t("save.err.write")));
+    saves.save(AUTO, collect(t("save.auto"))).then(() => { saveDotT = 1.4; latestSave = AUTO; if (saveFailing()) { saveWarn = null; showSaveAlert(); toast(t("save.back"), 4); if (start.isOpen) start.render(); } }, saveFailed);
   }
-  async function exportSlot(slot: SlotId) {
-    const txt = await saves.exportSlot(slot); if (!txt) return;
+
+  // ---------- Avisos del guardado: fallo al escribir, otra pestaña, partida recuperada ----------
+  type SaveWarn = StoreFail | "recovered" | "partial" | "newer" | "lost";
+  let saveWarn: SaveWarn | null = saves.usable() ? null : "blocked", alertT = 0;
+  const FAILS: (SaveWarn | null)[] = ["full", "blocked", "conflict", "error"];
+  const saveFailing = () => FAILS.includes(saveWarn);
+  function saveFailed(e: unknown, menu = true) {
+    const k = storeFail(e).kind; if (k === "error") console.warn("guardado", e);
+    saveDotT = 0; // (que no diga «Guardando» a la vez)
+    if (saveWarn === k) { if (menu && start.isOpen) toast(t(`save.warn.${k}`), 3); return; }
+    saveWarn = k; showSaveAlert(); if (menu && start.isOpen) start.render();
+  }
+  /** Rótulo en juego: entero unos segundos; si el guardado sigue fallando, se queda en una línea hasta que se arregle. */
+  function showSaveAlert() { const el = $("savealert"); alertT = saveWarn ? 9 : 0; el.hidden = !saveWarn; el.classList.remove("small"); if (saveWarn) el.innerHTML = `<b>${t(`save.warn.${saveWarn}`)}</b><span>${t(`save.warn.${saveWarn}.d`)}</span>`; }
+  function saveAlertTick(dt: number) { if (alertT <= 0 || (alertT -= dt) > 0) return; const el = $("savealert"); if (saveFailing()) el.classList.add("small"); else el.hidden = true; }
+  onLang(() => { if (saveWarn && !$("savealert").hidden) showSaveAlert(); });
+  function saveWarnInfo() {
+    if (!saveWarn) return null;
+    const acts = saveWarn === "conflict" ? ["take", "other"] : saveWarn === "newer" || saveWarn === "lost" ? ["ok"] : saveFailing() ? [...(inGame || inv.all.length ? ["export"] : []), ...(inGame ? ["retry"] : [])] : ["ok"];
+    return { bad: saveWarn !== "recovered", title: t(`save.warn.${saveWarn}`), text: t(`save.warn.${saveWarn}.d`), actions: acts.map((id): [string, string] => [id, t(`save.act.${id}`)]) };
+  }
+  async function saveWarnAct(a: string) {
+    if (a === "export") { download(JSON.stringify(collect(t("save.auto")), null, 1), "actual"); return; }
+    if (a === "retry") { autosave(); return; } // (si sale bien, el propio guardado quita el aviso)
+    if (a === "other") { await loadSlot(AUTO); return; }
+    if (a === "take") { try { await saves.takeOver(collect(t("save.auto"))); saveWarn = null; showSaveAlert(); latestSave = AUTO; toast(t("save.taken"), 4); } catch (e) { saveFailed(e); } }
+    if (a === "ok") { saveWarn = null; showSaveAlert(); }
+    start.render(); if (start.isOpen) void start.refreshSlots();
+  }
+  function download(txt: string, tag: string) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" }));
-    a.download = `proving-grounds-${slot}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    a.download = `proving-grounds-${tag}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(t("save.exported"));
   }
+  async function exportSlot(slot: SlotId | CopyId) { const txt = await saves.exportSlot(slot); if (txt) download(txt, slot); }
   function importSlot(slot: SlotId) {
     return new Promise<void>((done) => {
       const f = document.createElement("input"); f.type = "file"; f.accept = ".json,application/json";
       f.onchange = async () => {
         const file = f.files?.[0]; if (!file) return done();
-        const r = await saves.importSlot(slot, await file.text());
-        toast(r.ok ? t("save.imported") : t(`save.err.${r.error}`)); await refreshLatest(); done();
+        try { const r = await saves.importSlot(slot, await file.text()); toast(r.ok ? t("save.imported") : t(`save.err.${r.error}`), r.ok ? 2.2 : 5); }
+        catch (e) { saveFailed(e, false); toast(t(`save.warn.${storeFail(e).kind}`), 5); }
+        await refreshLatest(); done();
       };
       f.click();
     });
@@ -2030,6 +2075,8 @@ async function boot() {
   }
   /** Al cargar otra partida las armas prestadas ya no existen: se descarta sin devolver nada. */
   function rouletteCancel() { roulette.active = false; roulette.uids.clear(); }
+  /** Lo mismo con cualquier préstamo: al acabar el modo no pueden «volver» las armas de la partida anterior a la nueva. */
+  function loanCancel() { rouletteCancel(); if (dailyRun.active) { dailyRun.active = false; waves.forceMod = null; } }
   // ---------- Reto diario (contenido 03/12): Supervivencia con arena, arma prestada y modificador del día ----------
   const dailyRun = { active: false, kills: 0, saved: [null, null] as (Item | null)[], savedActive: 0, uid: -1 };
   function dailyLoanStart(d: Daily) {
@@ -3235,7 +3282,7 @@ async function boot() {
       if (machineT > 2) { machineT = -1; world.chestLid.rotation.x = 0; }
     }
     toastTimer -= dt; if (toastTimer <= 0) $("toast").classList.remove("show");
-    saveDotT -= dt; $("savedot").hidden = saveDotT <= 0; if (saveDotT > 0) $("savedot").textContent = t("save.autoDot");
+    saveAlertTick(dt); saveDotT -= dt; $("savedot").hidden = saveDotT <= 0; if (saveDotT > 0) $("savedot").textContent = t("save.autoDot");
 
     pickups.update(state === "play" ? dt : 0, camera.position); // (en los menús el botín del suelo tampoco caduca)
     if (state === "play") {
