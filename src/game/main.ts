@@ -3359,6 +3359,9 @@ async function boot() {
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
+    /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
+    openForge, openContracts, openBuildMenu, hackChoice,
+    showSummary: (r: Partial<Run>, loss: typeof deathLoss, drops: number[]) => { beginRun(r.mode ?? "raid"); Object.assign(run!, r, { uids0: new Set(inv.all.map((x) => x.uid).filter((u) => !drops.includes(u))) }); deathLoss = loss; showRunSummary(); },
     /** Recursos vivos de la escena (geometrías, materiales y texturas): para comprobar fugas al ir y volver del nivel. */
     sceneResources: () => countResources(scene),
     /** Materiales PBR KTX2: promesa de aplicación, modo viejo (?mats=old) y VRAM estimada. */
