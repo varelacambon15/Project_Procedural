@@ -383,15 +383,15 @@ export class CloneHunt {
     mk.renderOrder = 999; mk.visible = false; mk.userData.noHook = true; this.scene.add(mk); this.mark = mk;
   }
 
-  /** Colores del clon: los de los brazos del jugador (manga gris pizarra, guante coyote, parche naranja) y visor cian. */
+  /** Colores del clon: los de los brazos del jugador (paleta grafito: manga #2f2f30, guante #2a2520, piezas duras #17181a, parche #c2601e) y visor cian. */
   private tint(c: Dummy) {
     const root = (c as unknown as { model?: { root: THREE.Object3D } }).model?.root; if (!root) return false;
     root.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mt) => {
         const s = (mt as THREE.MeshStandardMaterial).clone();
-        if (s.name === "mat_traje") s.color.set(0x4b5462); else if (s.name === "mat_chaleco") s.color.set(0x43392f);
-        else if (s.name === "mat_acento") s.color.set(0xff8a2a); else if (s.name === "mat_oscuro") s.color.set(0x23272d);
+        if (s.name === "mat_traje") s.color.set(0x2f2f30); else if (s.name === "mat_chaleco") s.color.set(0x2a2520);
+        else if (s.name === "mat_acento") s.color.set(0xc2601e); else if (s.name === "mat_oscuro") s.color.set(0x17181a);
         else if (s.name === "mat_visor") { s.color.set(0x041014); s.emissive.set(0x36e0ff); s.emissiveIntensity = 2.2; }
         return s;
       });
