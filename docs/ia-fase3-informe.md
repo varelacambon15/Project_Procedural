@@ -4,11 +4,11 @@ Rama sobre `claude/avisos-ataque`. Plan: `.delegaciones/PLAN_IA_ENEMIGOS.md`.
 
 ## Qué estaba hecho y qué faltaba
 
-Ya funcionaban (commits `15f3ae89`, `914e18f0`, `3f95d130`): papeles, flancos, coberturas bajas, granada del artillero, torreta del comandante, cúpula del sanitario, mina y reposición del francotirador, escolta del escudo, carga, rodeo, esquiva y repliegue al caer un élite.
+Ya funcionaban (commits `15f3ae89`, `914e18f0`, `3f95d130`): papeles, flancos, coberturas bajas, granada del artillero, torreta, cúpula, mina, escolta, carga, rodeo, esquiva y repliegue al caer un élite.
 
 Faltaba, y ya está:
 
-- **Supresión:** si te pierden de vista, uno o dos fusileros disparan 5 s al último sitio donde te vieron. No saben dónde estás ahora.
+- **Supresión:** si te pierden de vista, uno o dos fusileros disparan 5 s al último sitio donde te vieron.
 - **Granada al escondido:** cae en ese mismo sitio si nadie te ve durante 2,5 s.
 - **Asomarse:** detrás de una cobertura alta se esconden 2 s, salen por el canto que te ve, disparan y vuelven.
 - **Retirada:** con un 35 % de vida o menos y compañeros vivos, corren a cubierto o junto al sanitario 4,5 s. Una vez cada uno.
