@@ -18,7 +18,8 @@ import { kitFor } from "./themes";
 import { ALBEDO_CAP, dressPainted, paintedTex } from "./paintedtex";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
 import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
-import { startAmbience, stopAmbience } from "./audio";
+import { AMBIENCES, ambOfTheme, type RaidPlace } from "./ambdefs";
+import type { Space } from "./acoustics";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
 import { propGroup } from "./props/mesh";
 import { enemyGround } from "./ground";
@@ -279,7 +280,6 @@ export class Raid {
   end() {
     this.populated = false; this.sleepers.clear();
     this.tickers = []; this.animT = 0;
-    stopAmbience();
     if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
     this.hooks.onLook?.(null);
     this.hooks.mobs.stop();
@@ -736,7 +736,6 @@ export class Raid {
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog;
     if (kit.background !== undefined) this.scene.background = new THREE.Color(kit.background);
     if (kit.fog) this.scene.fog = new THREE.FogExp2(kit.fog.color, kit.fog.density);
-    startAmbience(map.theme);
     const floorFor = (w: number, d: number, v = 0) => kit.floor(v % Math.max(1, kit.floorVariants), w, d);
     const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 }), shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x401018, emissive: pal.trim, emissiveIntensity: 1.1 });
@@ -1287,6 +1286,29 @@ export class Raid {
     c.userData.accent = accent;
     this.group.add(c); return c;
   }
+
+  /** Medidas de una sala para la acústica (con la altura real que le da el kit del tema). */
+  private spaceOf(r: RaidRoom): Space {
+    return { w: r.w, d: r.d, h: r.h * (this.kit?.heightScale ?? 1), finish: AMBIENCES[ambOfTheme(this.map!.theme)].finish, ...(this.kit?.openSky ? { open: true } : {}) };
+  }
+  /** Pasillo tipo del mapa: se oye estrecho y con corriente (alto como sus paredes, largo como el hueco entre salas). */
+  private hallSpace(): Space {
+    const c = this.map!.corridors[0], open = !!this.kit?.openSky;
+    return { w: c?.width ?? 6, d: 14, h: open ? this.kit?.parapet ?? 2.8 : this.kit?.corridorH ?? CH, finish: AMBIENCES[ambOfTheme(this.map!.theme)].finish, ...(open ? { open: true } : {}) };
+  }
+  /** Todos los espacios del mapa (el ambiente calcula sus reverberaciones durante la carga). */
+  acoustics(): Space[] { return this.map ? [...this.map.rooms.map((r) => this.spaceOf(r)), this.hallSpace()] : []; }
+  /** Qué hay alrededor de un punto, para el ambiente sonoro: sala o pasillo, medidas, atrezo y si está despejada. */
+  acousticAt(p: { x: number; y: number; z: number }): RaidPlace | null {
+    if (!this.active || !this.map) return null;
+    const x = p.x - RAID_ORIGIN.x, z = p.z - RAID_ORIGIN.z, st = this.states.find((s) => Math.abs(x - s.room.cx) < s.room.w / 2 && Math.abs(z - s.room.cz) < s.room.d / 2);
+    const s = st ? this.spaceOf(st.room) : this.hallSpace(), r = st?.room, theme = this.map.theme;
+    return { theme, w: s.w, d: s.d, h: s.h, open: !!s.open, type: !r ? "pasillo" : r.kind === "loot" ? "botin" : r.kind === "boss" ? "jefe" : "sala",
+      center: r ? { x: RAID_ORIGIN.x + r.cx, y: 0, z: RAID_ORIGIN.z + r.cz } : { x: p.x, y: p.y, z: p.z }, styles: r ? [r.style, r.shape] : [],
+      props: (r?.props ?? []).map((q) => ({ id: q.id, x: RAID_ORIGIN.x + q.x, z: RAID_ORIGIN.z + q.z })), started: !!st?.started, cleared: !!st?.cleared };
+  }
+  /** Barreras de energía cerradas ahora en la sala actual: dónde están (el ambiente oye cómo se cierran y se abren). */
+  get gates(): THREE.Vector3[] { return this.current?.barriers.map((b) => b.mesh.position) ?? []; }
 
   /** Sala en la que está el jugador (por dentro de sus paredes). */
   private roomAt(p: THREE.Vector3): RoomState | null {

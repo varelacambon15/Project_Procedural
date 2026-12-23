@@ -26,9 +26,10 @@ import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
-import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { ambient, audio, cueOut, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
+import { ambScene } from "./ambdefs";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
@@ -42,7 +43,7 @@ import { StreakTracker } from "./streaks";
 import { ImpulseTracker } from "./impulse";
 import { WaveObjective } from "./waveobjectives";
 import { DefenseFx, type Pad } from "./defensefx";
-import { rng as seedRng, roomEnemies, type RoomStyle } from "./raidgen";
+import { rng as seedRng, roomEnemies, type RaidMap, type RoomStyle } from "./raidgen";
 import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
@@ -420,7 +421,7 @@ async function boot() {
     return p.then((w) => (w ? { group: w.group.clone(true), grip: w.grip } : null));
   };
   /** Pitido corto sintetizado (máquina de la sala y alerta de flanco del módulo). */
-  const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(out()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
+  const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(cueOut()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)
   const hallProps = new HallProps(scene, world.colliders, world.shootables, {
     assemble: (spec) => asm.assemble(spec),
@@ -1352,21 +1353,17 @@ async function boot() {
   }
   function injectSfx() {
     try {
-      const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
-        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      const ctx = new AC(), now = ctx.currentTime;
+      const ctx = audio(), now = ctx.currentTime; // (antes abría un contexto propio en cada inyección y no hacía caso del volumen)
       // (golpe seco del émbolo y siseo corto del líquido)
       const len = Math.floor(ctx.sampleRate * 0.28), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
       const src = ctx.createBufferSource(); src.buffer = buf;
       const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 1.4;
       const g = ctx.createGain(); g.gain.value = 0.22;
-      src.connect(bp).connect(g).connect(ctx.destination); src.start(now);
+      src.connect(bp).connect(g).connect(cueOut()); src.start(now);
       const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = "triangle"; osc.frequency.setValueAtTime(180, now);
       osc.frequency.exponentialRampToValueAtTime(62, now + 0.08); og.gain.setValueAtTime(0.2, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(og).connect(ctx.destination); osc.start(now); osc.stop(now + 0.1);
-      setTimeout(() => void ctx.close().catch(() => undefined), 500);
+      osc.connect(og).connect(cueOut()); osc.start(now); osc.stop(now + 0.1);
     } catch { /* sin audio: el gesto y el efecto siguen */ }
   }
   let stimFxEl: HTMLElement | null = null;
@@ -2984,6 +2981,44 @@ async function boot() {
     if (!debug.manual) requestAnimationFrame(loop);
   };
   let frameNo = 0;
+  // ---------- Ambiente sonoro (ambience.ts): sitio, sala y momento 10 veces por segundo; puertas y despejes al instante ----------
+  let ambT = 0, ambMap: RaidMap | null = null, ambRoom: unknown = null, ambGates: THREE.Vector3[] = [], ambCleared = 0, ambDoor = false, ambTravel = false;
+  const ambEar = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  /** Explosión cerca: la sala cruje. Se envuelve el método de armas y granadas (como hace la física) sin tocar su código. */
+  const boomAt = (at: THREE.Vector3) => ambient()?.react("explosion", at);
+  { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); return gx(at, dmg, el, ...o); };
+    const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); nx(g, at, scale); }; }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) ambient()?.stop(); }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
+  function ambientTick(dt: number) {
+    const amb = ambient(); if (!amb) return;
+    // Nivel nuevo: se calcula en su pantalla de carga (o con la cabina cerrada, en el ascensor)
+    if (raid.map !== ambMap) { ambMap = raid.map; ambRoom = null; ambGates = []; ambCleared = raid.cleared; if (ambMap) amb.prepare(ambMap.theme, raid.acoustics()); }
+    camera.getWorldPosition(ambEar.pos); camera.getWorldQuaternion(ambEar.quat);
+    if (raid.active) {
+      const g = raid.gates;
+      if (raid.current !== ambRoom) ambRoom = raid.current;
+      else if (g.length > ambGates.length) for (const p of g.slice(0, 2)) amb.react("cierre", p);
+      else if (g.length < ambGates.length) for (const p of ambGates.slice(0, 2)) amb.react("apertura", p);
+      ambGates = [...g];
+      if (raid.cleared > ambCleared && raid.current) { const r = raid.current.room; amb.react("despejada", { x: RAID_ORIGIN.x + r.cx, y: 2, z: RAID_ORIGIN.z + r.cz }); } ambCleared = raid.cleared;
+    }
+    if (shaft.active) {
+      const travel = shaft.s?.phase === "travel", open = shaft.doorsOpen, door = () => shaft.world(2, 1.4, 0);
+      if (ambTravel && !travel) amb.react("llegada", shaft.world(0, 2.6, 0));
+      if (open !== ambDoor) amb.react("compuerta", door()); ambTravel = travel; ambDoor = open;
+    } else ambTravel = ambDoor = false;
+    if ((ambT -= dt) <= 0) {
+      ambT = 0.1;
+      const hot = musicInt.value === 2, frozen = state === "play" && sfx.timeScale < 0.1; // (parada del tiempo: el mundo entero calla)
+      amb.set(ambScene({
+        screen: loading.active || state === "title" ? "portada" : state === "pause" || frozen ? "pausa" : state === "play" || state === "furnmode" ? "juego" : "menu",
+        pos: player.pos, night: settings.night, fighting: hot ? 2 : !raid.active && waves.active && waves.remaining > 0 ? 1 : 0,
+        raid: raid.active ? raid.acousticAt(player.pos) : null, hunt: hunt.active, waves: waves.active ? world.wavesRoom : null,
+        cabin: shaft.active && shaft.inside && !shaft.doorsOpen,
+      }));
+    }
+    amb.update(dt, ambEar);
+  }
   sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level, calidad: settings.quality, pr: +renderer.getPixelRatio().toFixed(2) });
   // ---------- Tarea 7: pasos según el suelo, salto, aterrizaje y equipo al esprintar ----------
   const stepRay = new THREE.Raycaster(), stepPick = new NoRepeat(), stepDown = new THREE.Vector3(0, -1, 0);
@@ -3268,6 +3303,7 @@ async function boot() {
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
+    ambientTick(dt);
     healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt);
     {
       const now = performance.now() / 1000;
@@ -3354,7 +3390,7 @@ async function boot() {
     scene.background = new THREE.Color(0x0b0f14); scene.fog = null;
     return g;
   };
-  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
+  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
