@@ -18,6 +18,7 @@ export interface Frame {
   /** Invocar el súper (V / LB / botón táctil). */ super: boolean;
   /** Patada (Z / R3). */ kick?: boolean;
   /** Encender/apagar linterna y láser del arma (T / cruceta arriba). */ light?: boolean;
+  /** Abrir o cerrar el mapa grande (M / cruceta derecha / botón táctil). */ map?: boolean;
   device: "kbm" | "pad";
   /** Botón Ⓧ del mando, como en Call of Duty: mantenido = recoger/usar lo que hay cerca. */
   holdUse?: boolean;
@@ -31,11 +32,11 @@ const stick = (v: number, curve: number) => { const a = Math.abs(v); if (a < DZ)
 /** Acciones del teclado y su tecla por defecto (el ratón dispara y apunta). */
 export const DEFAULT_BINDS: Record<string, string> = {
   forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", jump: "Space", sprint: "ShiftLeft", crouch: "KeyC",
-  reload: "KeyR", use: "KeyE", kick: "KeyZ", swap: "KeyQ", slot1: "Digit1", slot2: "Digit2", inspect: "KeyF", grenade: "KeyG", gadget: "KeyX", super: "KeyV", light: "KeyT", inventory: "KeyI",
+  reload: "KeyR", use: "KeyE", kick: "KeyZ", swap: "KeyQ", slot1: "Digit1", slot2: "Digit2", inspect: "KeyF", grenade: "KeyG", gadget: "KeyX", super: "KeyV", light: "KeyT", inventory: "KeyI", map: "KeyM",
 };
 export const BIND_ORDER = Object.keys(DEFAULT_BINDS);
 /** Botones del mando por acción (índices del mando estándar). Por defecto, al estilo Call of Duty. */
-export const DEFAULT_PAD: Record<string, number> = { fire: 7, aim: 6, jump: 0, useReload: 2, crouch: 1, swap: 3, grenade: 5, gadget: 4, sprint: 10, kick: 11, light: 12, inspect: 13 };
+export const DEFAULT_PAD: Record<string, number> = { fire: 7, aim: 6, jump: 0, useReload: 2, crouch: 1, swap: 3, grenade: 5, gadget: 4, sprint: 10, kick: 11, light: 12, inspect: 13, map: 15 };
 export const PAD_ORDER = Object.keys(DEFAULT_PAD);
 /** Nombre de un botón del mando estándar. */
 export const PAD_NAMES = ["Ⓐ", "Ⓑ", "Ⓧ", "Ⓨ", "LB", "RB", "LT", "RT", "View", "Start", "L3", "R3", "✚↑", "✚↓", "✚←", "✚→"];
@@ -135,7 +136,7 @@ export class Input {
       lookX: this.mouse.dx * this.sensitivity, lookY: this.mouse.dy * this.sensitivity,
       fire: this.mouse.left, aim: this.mouse.right, sprint: k("sprint"), crouch: k("crouch"),
       useHeld: k("use"), jump: kp("jump"), reload: kp("reload"), interact: kp("use"), swap: this.mouse.wheel !== 0 || kp("swap"),
-      inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), gadget: kp("gadget"), gadgetHeld: k("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), device: this.device,
+      inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), gadget: kp("gadget"), gadgetHeld: k("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), map: kp("map"), device: this.device,
       digit: dg >= 0 ? dg + 1 : undefined,
     };
     this.mouse.dx = this.mouse.dy = 0; this.mouse.wheel = 0; this.pressed.clear();
@@ -149,7 +150,7 @@ export class Input {
       // Ⓑ agacharse, Ⓨ cambiar arma, RB granada, LB súper, L3 correr, ✚↓ inspeccionar, View inventario, Start pausa
       const P = this.padBinds, e = (a: string) => !!edges[P[a]];
       f.fire ||= b(P.fire); f.aim ||= b(P.aim); f.sprint ||= b(P.sprint); f.crouch ||= b(P.crouch);
-      f.kick ||= e("kick"); f.jump ||= e("jump"); f.swap ||= e("swap"); f.inspect ||= e("inspect"); f.light ||= e("light");
+      f.kick ||= e("kick"); f.jump ||= e("jump"); f.swap ||= e("swap"); f.inspect ||= e("inspect"); f.light ||= e("light"); f.map ||= e("map");
       // LB equipamiento, RB granada y LB+RB a la vez súper (como en Overwatch): al pulsar uno se espera un instante por
       // si llega el otro; si llegan los dos, súper; si no, la acción del botón pulsado
       const gb = P.gadget ?? 4, nb = P.grenade ?? 5;
@@ -177,7 +178,7 @@ export class Input {
       f.fire ||= t.fire; f.aim ||= t.aim; f.sprint ||= t.sprint; f.crouch ||= t.crouch;
       const tp = (b: string) => t.pressed.has(b);
       f.jump ||= tp("jump"); f.reload ||= tp("reload"); f.interact ||= tp("use"); f.swap ||= tp("swap");
-      f.inventory ||= tp("inv"); f.pause ||= tp("pause"); f.inspect ||= tp("inspect"); f.grenade ||= tp("nade"); f.super ||= tp("super");
+      f.inventory ||= tp("inv"); f.pause ||= tp("pause"); f.map ||= tp("map"); f.inspect ||= tp("inspect"); f.grenade ||= tp("nade"); f.super ||= tp("super");
       t.pressed.clear();
     }
     const len = Math.hypot(f.moveX, f.moveZ); if (len > 1) { f.moveX /= len; f.moveZ /= len; }

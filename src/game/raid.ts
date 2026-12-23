@@ -1,6 +1,7 @@
 // Incursión: mapa generado (raidgen.ts) que se construye lejos del complejo, salas que se cierran al entrar hasta
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
+import type { PlanMarks } from "./floorplan";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -62,7 +63,7 @@ export interface RaidHooks {
 const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
 /** Temas que seguían apagados: se les levanta la lectura del mapa con un emisivo suave sobre la propia textura. */
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
-interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
+interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
   /** Campaña: aviso de "fuera del anillo" (evita repetirlo cada fotograma). */
@@ -694,6 +695,15 @@ export class Raid {
   /** ¿Está este punto dentro del mapa de la incursión? */
   contains(p: THREE.Vector3) { return p.x > RAID_ORIGIN.x - CELL * 12; }
 
+  /** Lo que el mapa pinta de cada sala: visitada o despejada, puertas cerradas, cofres sin abrir y adónde ir. */
+  mapMarks(): PlanMarks {
+    const O = RAID_ORIGIN, seen: PlanMarks["seen"] = {}, loot: PlanMarks["loot"] = [], g = this.guideTarget();
+    for (const st of this.states) {
+      seen[st.room.i] = !st.seen ? "unseen" : st.cleared ? "clear" : "seen";
+      if (st.seen && st.chest?.visible && !st.chest.userData.open) loot.push({ x: st.chest.position.x - O.x, z: st.chest.position.z - O.z, kind: "chest" });
+    }
+    return { seen, locked: !!this.current?.barriers.length, loot, goal: g && { x: g.pos.x - O.x, z: g.pos.z - O.z, exit: g.exit } };
+  }
   /** Punto guia del objetivo actual de campana (marcador discreto): terminal, nucleo, objetivo o salida. */
   guideTarget(): { pos: THREE.Vector3; exit: boolean } | null {
     const run = this.campaign, cur = run?.current; if (!run || !cur) return null;
@@ -1300,7 +1310,7 @@ export class Raid {
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
     this.terrain(dt, player);
     const here = this.roomAt(player);
-    if (here) this.current = here;
+    if (here) { this.current = here; here.seen = true; }
     // Barrido de materialización (07): al entrar por primera vez en una sala; en calidad Baja no se activa.
     {
       const f = materializeStep(this.scanState, here ? here.room.i : null, dt, this.hooks.low?.() ?? false);

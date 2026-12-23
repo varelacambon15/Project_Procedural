@@ -74,7 +74,8 @@ import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
 import { hubZone } from "./hubatmo";
-import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan } from "./floorplan";
+import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan, planCount, MINI_SCALE, type PlanExitKind, type PlanMarks } from "./floorplan";
+import { drawPlan, mapIcon, type MapFoe } from "./mapdraw";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
@@ -2651,10 +2652,19 @@ async function boot() {
   const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
   let radarT = 1, radarWasMap = false;
+  /** Lo que se marca en el mapa de la incursión: lo que sabe raid.ts y el botín del suelo, con el color de su rareza. */
+  function mapMarks(): PlanMarks {
+    const m = raid.mapMarks(), add = (p: THREE.Vector3, color: string) => { if (raid.contains(p)) m.loot.push({ x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, kind: "loot", color }); };
+    for (const p of pickups.list) add(p.root.position, p.item.spec.rarity.color);
+    for (const n of nadeDrops) add(n.mesh.position, GRENADE_RARITY[n.g.rarity].color);
+    for (const n of armorDrops) add(n.mesh.position, ARMOR_RARITY[n.a.rarity].color);
+    for (const n of gadgetDrops) add(n.mesh.position, GADGET_RARITY[n.g.rarity].color);
+    return m;
+  }
   /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
   function floorPlanNow(): FloorPlan | null {
     const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
-    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i);
+    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks());
     if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
     if (waves.active) return arenaPlan(world.wavesRoom, pose);
     if (hubZone(pose)) return hubPlan(pose);
@@ -2662,52 +2672,32 @@ async function boot() {
   }
   /** Dibuja la planta; `contacts` son los enemigos del radar (E07), que van encima con la misma transformación. */
   function drawFloorPlan(plan: FloorPlan, contacts: readonly RadarContact[]) {
-    const g = rMapCtx, S = rMap.width, pad = 16, b = plan.bounds;
-    g.clearRect(0, 0, S, S);
-    const bw = Math.max(1, b.maxX - b.minX), bd = Math.max(1, b.maxZ - b.minZ);
-    const sc = Math.min((S - pad * 2) / bw, (S - pad * 2) / bd);
-    const ox = (S - bw * sc) / 2, oz = (S - bd * sc) / 2;
-    const X = (x: number) => ox + (x - b.minX) * sc, Z = (z: number) => oz + (z - b.minZ) * sc;
-    // Pasillos (debajo de las salas)
-    g.lineCap = "round"; g.lineJoin = "round";
-    for (const p of plan.paths) {
-      g.strokeStyle = "rgba(127,230,236,.13)"; g.lineWidth = Math.max(4, p.w * sc);
-      g.beginPath(); g.moveTo(X(p.x0), Z(p.z0));
-      if (p.bend) g.lineTo(X(p.bend[0]), Z(p.bend[1]));
-      g.lineTo(X(p.x1), Z(p.z1)); g.stroke();
-    }
-    // Salas / zonas / edificios
-    for (const r of plan.rects) {
-      const x = X(r.x - r.w / 2), z = Z(r.z - r.d / 2), w = Math.max(2, r.w * sc), d = Math.max(2, r.d * sc);
-      if (r.kind === "building") { g.fillStyle = "rgba(127,230,236,.10)"; g.fillRect(x, z, w, d); g.strokeStyle = "rgba(127,230,236,.22)"; g.lineWidth = 2; g.strokeRect(x, z, w, d); continue; }
-      g.fillStyle = r.current ? "rgba(127,230,236,.20)" : "rgba(10,20,24,.62)";
-      g.fillRect(x, z, w, d);
-      g.strokeStyle = r.current ? "#7fe6ec" : "rgba(127,230,236,.34)"; g.lineWidth = r.current ? 3 : 2;
-      g.strokeRect(x, z, w, d);
-    }
-    // Salidas y marcas: puertas (cuadro), terminales (punto), extracción (rombo verde), jefe (rombo ámbar)
-    for (const e of plan.exits) {
-      const ex = X(e.x), ez = Z(e.z);
-      g.fillStyle = e.kind === "extract" ? "#7affc8" : e.kind === "goal" ? "#ffcf6a" : e.kind === "terminal" ? "#59b8ff" : "#7fe6ec";
-      if (e.kind === "door") g.fillRect(ex - 5, ez - 5, 10, 10);
-      else if (e.kind === "goal" || e.kind === "extract") { g.save(); g.translate(ex, ez); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
-      else { g.beginPath(); g.arc(ex, ez, 5, 0, Math.PI * 2); g.fill(); }
-    }
-    // Enemigos del radar (E07) encima de la planta (E08): los mismos que en el disco (cercanos y a la altura del jugador,
-    // criterio de radarblips.ts) y con su mismo brillo según la distancia. La planta es el mundo trasladado: la pose del
-    // jugador va en las coordenadas de la planta, así que ese desplazamiento vale para cualquier punto.
+    // (La planta es el mundo trasladado: el desplazamiento de la pose del jugador vale para cualquier punto.)
     const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
-    for (const c of nearContacts(player.pos, contacts)) {
-      g.globalAlpha = 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE);
-      g.fillStyle = c.boss ? "#f2a541" : "#ff4a5a";
-      g.beginPath(); g.arc(X(c.x + offX), Z(c.z + offZ), c.boss ? 5 : 4, 0, Math.PI * 2); g.fill();
-    }
-    g.globalAlpha = 1;
-    // Jugador: punta en el sentido de la vista (yaw 0 mira a -Z)
-    const px = Math.max(10, Math.min(S - 10, X(plan.player.x))), pz = Math.max(10, Math.min(S - 10, Z(plan.player.z)));
-    g.save(); g.translate(px, pz); g.rotate(-plan.player.yaw);
-    g.fillStyle = "#eafcff"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill();
-    g.restore();
+    const foes = nearContacts(player.pos, contacts).map((c) => ({ x: c.x + offX, z: c.z + offZ, boss: !!c.boss, alpha: 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE) }));
+    // Minimapa: con muchas salas se centra en el jugador (una sala nunca queda por debajo de lo legible)
+    drawPlan(rMapCtx, plan, foes, { size: rMap.width, k: 1.15, pad: 16, minScale: MINI_SCALE, t: settings.reduceFlash ? 0 : gameTime });
+    if (bigMap) drawBigMap(plan, foes);
+  }
+  // ---------- Mapa grande (M, ✚→ o su botón): se mira sin parar la partida ----------
+  let bigMap = false, bigSig = "";
+  const bigEl = $("bigmap"), bigCv = bigEl.querySelector("canvas")!, bigCtx = bigCv.getContext("2d")!;
+  const LEGEND: PlanExitKind[] = ["objective", "extract", "goal", "terminal", "locked", "door", "chest", "loot"];
+  function toggleMap(on = !bigMap) {
+    if (on && !floorPlanNow()) { toast(t("map.none")); return; }
+    if (on === bigMap) return; bigMap = on; bigEl.hidden = !on; document.body.classList.toggle("bigmap", on); radarT = 1; bigSig = ""; uiSound(on ? "ok" : "back");
+  }
+  function drawBigMap(plan: FloorPlan, foes: readonly MapFoe[]) {
+    const css = bigCv.clientWidth || 400, S = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (bigCv.width !== S) bigCv.width = bigCv.height = S;
+    const font = getComputedStyle(bigEl).fontFamily, k = Math.max(0.95, css / 460) * (S / css);
+    drawPlan(bigCtx, plan, foes, { size: S, k, pad: 22 * k, minScale: 0, t: settings.reduceFlash ? 0 : gameTime, font,
+      label: (r) => r.role ? `${String(r.n).padStart(2, "0")}${r.role === "fight" || r.role === "boss" ? "" : `\n${t(`map.role.${r.role}`)}`}` : "" });
+    const n = planCount(plan), kinds = LEGEND.filter((x) => plan.exits.some((e) => e.kind === x)), sig = `${n.seen}/${n.rooms}/${n.loot}|${kinds}|${getLang()}|${input.device}|${input.touch.active}`;
+    if (sig === bigSig) return; bigSig = sig;
+    const key = input.touch.active ? "" : `<kbd>${input.device === "pad" ? PAD_NAMES[input.padBinds.map] ?? "?" : String(input.binds.map).replace(/^Key/, "")}</kbd> ${t("map.close")}`;
+    bigEl.querySelector(".bm-side")!.innerHTML = `<h2>${t("map.title")}</h2>${n.rooms ? `<p class="bm-n"><b>${n.seen}<small>/${n.rooms}</small></b>${t("map.rooms")}</p><p class="bm-n"><b>${n.loot}</b>${t("map.lootLeft")}</p>` : ""}
+      <ul>${kinds.map((x) => `<li><canvas width="44" height="44" data-k="${x}"></canvas>${t(`map.${x}`)}</li>`).join("")}</ul><p class="bm-key">${key}</p>`;
+    bigEl.querySelectorAll<HTMLCanvasElement>("canvas[data-k]").forEach((c) => { const g = c.getContext("2d")!; g.translate(22, 22); mapIcon(g, c.dataset.k as PlanExitKind, 13); });
   }
   // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
   // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
@@ -2716,8 +2706,8 @@ async function boot() {
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
-    radarEl.hidden = !show; if (!show) { radarT = 1; return; }
-    const plan = settings.minimap ? floorPlanNow() : null, mapOn = !!plan;
+    radarEl.hidden = !show; if (!show) { radarT = 1; if (bigMap) toggleMap(false); return; }
+    const all = settings.minimap || bigMap ? floorPlanNow() : null, plan = settings.minimap ? all : null, mapOn = !!plan; if (bigMap && !all) toggleMap(false);
     radarEl.classList.toggle("map", mapOn);
     rMap.hidden = !mapOn;
     if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
@@ -2726,7 +2716,8 @@ async function boot() {
     for (const d of mobs.list) if (d.alive && d.group.visible) rCollect(d);
     for (const d of waves.list) if (d.alive && d.group.visible) rCollect(d);
     for (const d of dummies) if (d.alive && d.group.visible) rCollect(d);
-    if (plan) { drawFloorPlan(plan, rContacts); return; } // con el mapa encendido, los enemigos van pintados sobre la planta
+    if (all) drawFloorPlan(all, rContacts);
+    if (plan) return; // con el mapa encendido, los enemigos van pintados sobre la planta
     const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
     for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
     const blips = radarBlips(player.pos, face, rContacts);
@@ -3058,6 +3049,7 @@ async function boot() {
 
     if (state === "play") {
       if (f.pause) { input.unlock(); openStart(); }
+      if (f.map) toggleMap();
       // Inventario: primero el gesto (la mano izquierda pulsa un botón del casco) y se abre al pulsar
       if (f.inventory && !gun.helmetBusy && !gun.superPose) { gun.helmetTap(); setTimeout(() => { if (state === "play") openScreen("inventory"); }, Gun.HELMET_PRESS * 1000); }
       syncNade();

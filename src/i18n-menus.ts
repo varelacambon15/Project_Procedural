@@ -1,6 +1,8 @@
 // Textos de los menús de la simulación (inicio/pausa, inventario, taller, máquina, partidas, ajustes, diálogos).
 // Español de España (tuteo) e inglés. Cortos a propósito: caben en botones y losetas a 1280×720.
 export const MENUS_EN: Record<string, string> = {
+  // (tarea 23) Mapa grande
+  "map.title": "MAP", "map.rooms": "rooms visited", "map.lootLeft": "loot not picked up", "map.close": "close", "map.none": "No map here", "map.role.start": "START", "map.role.loot": "LOOT", "map.objective": "Objective", "map.extract": "Exit", "map.goal": "Boss", "map.terminal": "Terminal", "map.locked": "Locked door", "map.door": "Door", "map.chest": "Unopened chest", "map.loot": "Loot on the ground",
   // (79b) Almacén y modo colocación del mobiliario
   "fs.tab.buy": "Buy", "fs.tab.store": "Storage", "fs.place": "Place", "fs.storeNote": "{n} item(s) in storage. Place them anywhere on the hall floor.",
   "fs.storeEmpty": "Storage is empty", "fs.boughtStore": "{n} bought: it's in storage, place it from the Storage tab", "fs.noFit": "Doesn't fit here", "fs.ok": "Fits",
@@ -94,6 +96,8 @@ export const MENUS_EN: Record<string, string> = {
   "sala.content.title": "UNLOCKED CONTENT STATUS", "sala.content.into": "Into the ProcNet", "sala.content.stage": "Stage {n}", "sala.content.challenges": "challenges {n}", "sala.content.boss": "boss defeated", "sala.content.records": "Records", "sala.content.locked": "LCK", "sala.content.done": "OK", "sala.content.survival": "Survival: {n}", "sala.content.defense": "Core defence: {n}", "sala.content.tokens": "Super tokens: {n}", "sala.content.supers": "Supers: {n}/{of}", "sala.content.level": "Player level: {n}"};
 
 export const MENUS_ES: Record<string, string> = {
+  // (tarea 23) Mapa grande
+  "map.title": "MAPA", "map.rooms": "salas visitadas", "map.lootLeft": "botín sin recoger", "map.close": "cerrar", "map.none": "Aquí no hay mapa", "map.role.start": "INICIO", "map.role.loot": "BOTÍN", "map.objective": "Objetivo", "map.extract": "Salida", "map.goal": "Jefe", "map.terminal": "Terminal", "map.locked": "Puerta cerrada", "map.door": "Puerta", "map.chest": "Cofre sin abrir", "map.loot": "Botín en el suelo",
   // (79b) Almacén y modo colocación del mobiliario
   "fs.tab.buy": "Comprar", "fs.tab.store": "Almacén", "fs.place": "Colocar", "fs.storeNote": "{n} objeto(s) en el almacén. Colócalos donde quieras en el suelo del hall.",
   "fs.storeEmpty": "Almacén vacío", "fs.boughtStore": "{n} comprado: está en el almacén, colócalo desde la pestaña Almacén", "fs.noFit": "No cabe aquí", "fs.ok": "Cabe",
