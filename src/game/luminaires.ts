@@ -185,7 +185,7 @@ export function roomLuminaires(theme: string, q: RoomLum, r: () => number): Plac
       const t = -len / 2 + (len * (i + 0.5)) / n + (r() - 0.5) * 1.2, u = [t, t + 1.6, t - 1.6].find((v) => clear(v, 0.3, 0.9)); const state = stateOf(st, r), phase = +(r() * 40).toFixed(2); if (u === undefined) continue;
       const [x, z] = at(u); out.push(open ? { kind: "post", opt: { low: q.low, h: 1.7, w: 1.05 }, x: alongX ? x : x + sg * 0.5, y: q.parapet!, z: alongX ? z + sg * 0.5 : z, yaw, mount: "peto", state, phase } : { kind: st.wall, opt: { low: q.low, body: st.wallBody }, x, y: Math.min(H - 1.4, 2.75), z, yaw, mount: "pared", state, phase });
     }
-    if (door && q.sealed && !open) for (const e of [-1, 1]) { const t = e * (door[1] / 2 + 0.95); if (clear(t, 0.1, 0.1)) { const [x, z] = at(t); out.push({ kind: "beacon", opt: { low: q.low, body: st.beacon === "red" ? "red" : "yellow" }, x, y: 3.35, z, yaw, mount: "pared", state: "on", phase: e > 0 ? 0 : 1.57 }); } }
+    if (door && q.sealed && !open) for (const e of [-1, 1]) { const t = e * (door[1] / 2 + (theme === "citadel" ? 1.5 : 0.95)); /* (las jambas de la ciudadela miden más de un metro) */ if (clear(t, 0.1, 0.1)) { const [x, z] = at(t); out.push({ kind: "beacon", opt: { low: q.low, body: st.beacon === "red" ? "red" : "yellow" }, x, y: 3.35, z, yaw, mount: "pared", state: "on", phase: e > 0 ? 0 : 1.57 }); } }
   }
   return out;
 }
