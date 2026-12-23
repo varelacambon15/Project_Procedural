@@ -125,6 +125,8 @@ const REAR_IN_BODY = new Set<string>(["x-k-kestrel-9"]);
 /** El modelo trae sus propias miras de hierro (alza de serie): no se le montan las del catálogo. Una óptica de serie
  *  (punto rojo, holográfica, visor) no cuenta: sin óptica montada se oculta y lleva las de hierro del catálogo. */
 /** Largo del pie de una mira (lo que toca abajo del todo), en X: el taco que la sube llega a todas sus patas (E37: medía siempre 5 cm). */
+/** Cuánto se mueve una mira desde su ancla: sube 4 mm por encima del techo si algo la tapa; si el ancla quedaba en el aire (ar70: 17 mm sobre su lomo, y la mira en un poste), baja hasta tocar. */
+const asiento = (d: number) => (d < -0.006 ? Math.max(d - 0.001, -0.03) : Math.max(0, d + 0.004));
 const footX = (o: THREE.Object3D, cx: number): [number, number] => {
   o.updateMatrixWorld(true);
   const lo = new THREE.Box3().setFromObject(o).min.y + 0.003, v = new THREE.Vector3(); let a = cx - 0.012, b = cx + 0.012;
@@ -1048,7 +1050,7 @@ export class WeaponAssembler {
       opt.updateMatrixWorld(true);
       const ob0 = new THREE.Box3().setFromObject(opt);
       const bottom = ob0.isEmpty() ? 0 : ob0.min.y;
-      const riser = Math.max(0, top + 0.004 - (opticTarget.y + bottom));
+      const riser = asiento(top - (opticTarget.y + bottom));
       opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
       if (riser > 0.002) {
         // Columna desde el apoyo real hasta el borde inferior de la óptica (si el techo de la franja está más alto,
@@ -1079,7 +1081,7 @@ export class WeaponAssembler {
         const half = Math.max(0.03, (kp.bounds.max[0] - kp.bounds.min[0]) / 2);
         const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
         const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
-        const riser = Math.max(0, top + 0.004 - (opticTarget.y + bottom));
+        const riser = asiento(top - (opticTarget.y + bottom));
         opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
         if (riser > 0.002) {
           const cx = opticTarget.x + (ob.isEmpty() ? 0 : (ob.min.x + ob.max.x) / 2), optBottom = opticTarget.y + riser + bottom;

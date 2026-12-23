@@ -214,4 +214,23 @@ anade("x-k-shryke-b", "stock", "talon", (g, c) => { bisel(g, mm([[-489, -10], [-
   }); }
 // Base del raíl inferior del arx-160: los dientes de delante quedaban hasta 1 cm por debajo del guardamanos.
 anade("x-arx-160", "front", "base-abajo", (g, c) => bisel(g, mm([[153, 7.5], [353, 7.5], [353, 32], [153, 19]]), -0.0094, 0.0092, 0.0012, c));
+// Rendijas del ar70 (tapa trasera y cajón, se veía de lado a lado) y sus dos topes del lomo, a 1 mm del cajón. Sirocco-t: chapa de la bisagra a la culata y arandela del guardamanos.
+anade("x-ar70", "receiver", "nucleo", (g, c) => { const d = c.map((q) => q * 0.55); bisel(g, mm([[-234, 32], [-219, 32], [-223, 75], [-234, 75]]), -0.0112, 0.0114, 0.0008, d); bisel(g, mm([[-223, 47], [-194, 47], [-206, 78], [-223, 78]]), -0.0122, 0.0124, 0.0008, d); bisel(g, mm([[-131, 98.5], [-28.5, 98.5], [-28.5, 101.6], [-131, 101.6]]), -0.0062, 0.0058, 0.0006, c); });
+anade("x-k-sirocco-t", "receiver", "bisagra", (g, c) => bisel(g, mm([[-281, 27], [-273.5, 27], [-273.5, 62], [-281, 62]]), -0.0118, 0.0118, 0.0012, c));
+pasa("x-k-sirocco-t", "receiver", "front", "arandela", en(-9.1, -7.7, 16.7, 37.8));
+// Raíles que flotaban de 1,7 a 3 mm sobre el cajón o el guardamanos: base corrida debajo. Y el cobb-500, con el cañón y el tubo sueltos por detrás cuando se presta: abrazadera.
+const base = (id, rol, P, z0, z1, k = 0.8) => anade(id, rol, "baseRail", (g, c) => bisel(g, mm(P), z0, z1, 0.0006, c.map((q) => q * k)));
+base("x-smg45", "receiver", [[-50, 87.5], [96, 87.5], [96, 92], [-50, 92]], -0.0078, 0.0078);
+base("x-p6-fx05", "receiver", [[-161, 101], [161, 101], [161, 105.8], [-161, 105.8]], -0.0074, 0.003);
+base("x-p4-lvoa-c", "front", [[186, 105.5], [428, 103.2], [428, 110.4], [186, 110.4]], -0.0055, 0.0074);
+base("x-k-cobb-500", "front", [[-47, 14], [-44, 11], [-37, 11], [-34, 14], [-34, 94], [-37, 97], [-44, 97], [-47, 94]], -0.0152, 0.0152, 1);
+// Siete dientes de raíl a medias (sin costados) encima de los buenos del x-fusil-7: fuera.
+{
+  const e = MAN.weapons.find((w) => w.id === "x-fusil-7"), X = [54.4, 67.4, 80.5, 93.5, 106.6, 119.6, 132.7];
+  if (!e.dientes) {
+    const ps = parse(readFileSync(DIR + e.file)), r = ps.find((p) => p.role === "front"), n0 = r.idx.length, idx = [];
+    for (let i = 0; i < n0; i += 3) { const v = [0, 1, 2].map((k) => r.idx[i + k]), en = (x) => v.every((j) => Math.min(Math.abs(r.P[j * 3] * 1e3 - x), Math.abs(r.P[j * 3] * 1e3 - x - 5.8)) < 0.15 && Math.min(Math.abs(r.P[j * 3 + 1] * 1e3 - 45.9), Math.abs(r.P[j * 3 + 1] * 1e3 - 48.8)) < 0.15); if (!X.some(en)) idx.push(...v); }
+    r.idx = idx; writeFileSync(DIR + e.file, build(ps)); e.dientes = true; e.triangles = Math.round(ps.reduce((a, p) => a + p.idx.length / 3, 0)); console.log("x-fusil-7 front", (idx.length - n0) / 3, "tri");
+  }
+}
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
