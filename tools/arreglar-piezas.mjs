@@ -263,4 +263,16 @@ anade("x-k-laker-7", "receiver", "railNuevo", (g, c, e) => {
   e.anchors["raíl_superior"][1] = 0.0672;
 });
 anade("x-k-pioneer-c", "receiver", "remateRail", (g, c) => bisel(g, mm([[-148, 86], [-137, 86], [-137, 106.5], [-143, 106.5], [-148, 101]]), -0.0098, 0.0118, 0.0012, c));
+// x-k-colossus: la pletina del suelo del cajón y el arranque del guardamonte iban con el mango y la juntura quedaba 25 mm dentro del cajón: al cambiarlo, el
+// nuevo asomaba solo la punta; al prestarlo, se llevaba un triángulo de cajón. Se corta a ras del suelo.
+{ const e = MAN.weapons.find((w) => w.id === "x-k-colossus"); if (!e.pletinaEnCajon) { const ps = parse(readFileSync(DIR + e.file)); for (const p of ps) if (p.role === "grip") parte(p, -0.0128); writeFileSync(DIR + e.file, build(ps)); } }
+pasa("x-k-colossus", "grip", "receiver", "pletinaEnCajon", (b, m) => m[1] > -0.0128 || (m[0] > -0.2215 && m[1] > -0.0415), (e) => { for (const j of ["grip", "gripFace"]) if (e.joints[j]) { e.joints[j].pos = [-0.2385, -0.0128, 0]; e.joints[j].size = [0.032, 0]; } });
+// Empuñaduras de esqueleto: de lado parecían una escalera de mano. Alma maciza rehundida entre los largueros, con costillas de agarre; a la que no tenía pie, el pie.
+for (const id of ["x-lib5-ep-kit-2", "x-lib5-ep-kit-4"]) anade(id, "grip", "alma", (g, c) => {
+  const o = c.map((q) => q * 0.7), izq = (y) => -17 + (y + 19) * 0.668, der = (y) => 9 + (y + 33) * 0.565; // (cara interior de cada larguero)
+  bisel(g, mm([[-20, -17], [-11, -15], [10, -26], [11, -33], [der(-90), -90], [izq(-85) - 2, -85]]), -0.0088, 0.0088, 0.0012, o);
+  const q = id.endsWith("2") ? 0 : 4; // (la 2 ya trae dos travesaños horizontales)
+  for (let y = -30; y > (q ? -82 : -76); y -= 5.2) { const a = izq(y) + 3.5, b = Math.min(der(y - q) - 3.5, 6); bisel(g, mm([[a, y], [b, y - q], [b, y - q - 2.4], [a - 1.4, y - 2.4]]), -0.0112, 0.0112, 0.001, c); }
+  if (id.endsWith("4")) bisel(g, mm([[-65, -83], [-18, -92], [-18, -98.5], [-24, -99], [-64, -90.5], [-67, -87]]), -0.0128, 0.0128, 0.0016, c);
+});
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
