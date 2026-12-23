@@ -87,6 +87,8 @@ const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
 /** Brillo del aviso de ataque (ver `tell`). */
 const tellCore = new THREE.SphereGeometry(0.07, 10, 8), tellRing = new THREE.RingGeometry(0.15, 0.175, 28);
+/** Cuánto sobresale el aviso del centro del cuerpo (m) en los robots más anchos. */
+const TELL_OUT: Record<string, number> = { sentinel: 0.95, turret: 0.6, hound: 0.75, mech: 1.1, spider: 0.6, bomber: 0.6 };
 const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, tellCore, tellRing]);
 /** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
 const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
@@ -365,8 +367,11 @@ export class Waves {
       g.add(new THREE.Mesh(tellCore, mat(0xffe0b0)), new THREE.Mesh(tellRing, mat(heavy ? 0xff3a1e : 0xff9a3a))); d.group.add(g); d.group.userData.tell = g;
     }
     g.visible = true; const sc = d.kind.scale ?? 1;
-    if (d.muzzlePos(_vp)) g.position.copy(d.group.worldToLocal(_vp)); else g.position.set(0, (d.kind.cy ?? 1.5) * sc, 0.42 * sc);
-    const [core, ring] = g.children as THREE.Mesh[], eye = this.player(); ring.lookAt(eye.x, eye.y + 1.5, eye.z);
+    const [core, ring] = g.children as THREE.Mesh[], eye = this.player();
+    // (sin arma, delante del cuerpo por el lado que ves: si no, el propio enemigo lo tapa)
+    if (!d.muzzlePos(_vp)) { _vp.copy(d.center); _vd.set(eye.x - _vp.x, eye.y + 1.5 - _vp.y, eye.z - _vp.z).normalize(); _vp.addScaledVector(_vd, TELL_OUT[d.kind.shape ?? ""] ?? 0.5 * sc); }
+    g.position.copy(d.group.worldToLocal(_vp));
+    ring.lookAt(eye.x, eye.y + 1.5, eye.z);
     core.scale.setScalar((0.25 + 0.75 * k) * sc); ring.scale.setScalar((1.9 - 1.1 * k) * sc); // (el aro se cierra: cuando llega al centro, sale el golpe)
     (core.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * k; (ring.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.6 * k;
   }
