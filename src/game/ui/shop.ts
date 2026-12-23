@@ -17,9 +17,18 @@ import { accName } from "../../weapons/labels";
 import { fillArmorThumbs } from "../armormodel";
 import { fillGadgetThumbs } from "../gadgetthumb";
 import { ARMOR_RARITY, makeArmor, type ArmorRarity, type ArmorSpec } from "../armor";
-import { CRATES, CRATE_IDS, SHOP, SHOWCASE, isFree, isWeaponCrate, rollGearKind, rollParts, sellPrice, buyShowcase, crateOdds, ensureShowcase, openCrate, pityLeft, record, showcasePrice, showcaseRarities, showcaseSeed, type CrateId, type ShopState } from "../shop";
+import { CRATES, CRATE_IDS, SHOP, SHOWCASE, isFree, isWeaponCrate, rollGearKind, rollParts, buyShowcase, crateOdds, ensureShowcase, openCrate, pityLeft, record, showcasePrice, showcaseRarities, showcaseSeed, type CrateId, type ShopState } from "../shop";
 import type { Inventory, Item } from "../inventory";
+import { SELL_KINDS, inGroup, sell, sellables, summarize, type SellKind, type SellUndo, type Sellable } from "../sellbulk";
+import { RARITY_ORDER, compareBy, cycle } from "../weaponlist";
+import { focusKey, keepScroll } from "./keepview";
 import { $, esc, keyHint, weaponCard, type Thumbnails } from "./common";
+
+/** Las losetas se eligen también con el mando y el teclado. */
+const NAV = `data-nav tabindex="0" role="button"`;
+/** Venta en lote abierta: qué hay marcado, qué se enseña y si ya está preguntando. */
+interface Bulk { marks: Set<string>; kind: SellKind | "all"; sort: "cheap" | "dear" | "rarity"; ask: boolean }
+const BULK_SORTS = ["cheap", "dear", "rarity"] as const;
 
 const color = (r: RarityId) => RARITIES.find((x) => x.id === r)!.color;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -74,10 +83,18 @@ export class ShopScreen {
 
   constructor(private inv: Inventory, private state: () => ShopState, private hooks: ShopHooks, private gen: WeaponGenerator, private thumbs: Thumbnails) {
     this.el.addEventListener("click", (e) => this.click(e));
+    // Con la cruceta o el tabulador, la ficha sigue al foco (antes solo se veía al hacer clic en la loseta)
+    this.el.addEventListener("focusin", (e) => {
+      const tile = (e.target as HTMLElement).closest<HTMLElement>("[data-slot]"); if (!tile || this.sel === Number(tile.dataset.slot)) return;
+      this.sel = Number(tile.dataset.slot); this.el.querySelectorAll<HTMLElement>("[data-slot]").forEach((x) => x.classList.toggle("sel", x === tile)); this.renderDetail();
+    });
   }
-  open() { this.isOpen = true; this.el.hidden = false; this.reveal = null; this.render(); }
-  close() { if (this.reveal && !this.reveal.done) this.skip(); this.isOpen = false; this.el.hidden = true; this.hooks.close(); }
-  back() { if (this.reveal) { if (!this.reveal.done) this.skip(); else { this.reveal = null; this.render(); } return; } this.close(); }
+  open() { this.isOpen = true; this.el.hidden = false; this.reveal = null; this.bulk = null; this.undos = []; this.render(); }
+  close() { this.bulk = null; this.undos = []; if (this.reveal && !this.reveal.done) this.skip(); this.isOpen = false; this.el.hidden = true; this.hooks.close(); }
+  back() {
+    if (this.bulk) { if (this.bulk.ask) { this.bulk.ask = false; this.drawBulk("[data-bk-review]"); } else this.closeBulk(); return; }
+    if (this.reveal) { if (!this.reveal.done) this.skip(); else this.closeReveal(); return; } this.close();
+  }
 
   /** Armas del escaparate de la ronda actual (deterministas: misma semilla y ronda, mismas armas). */
   private showcase() {
@@ -100,7 +117,19 @@ export class ShopScreen {
     return { sc, specs: this.stock.specs };
   }
 
+  /** Redibuja sin mover la lista ni perder el foco (el del mando se perdía cada segundo, con el reloj del escaparate). */
   render() {
+    const f = document.activeElement as HTMLElement | null, key = f && this.el.contains(f) ? focusKey(f) : null;
+    const row = f?.closest(".sell-row"), at = row ? Array.from(this.el.querySelectorAll(".sell-row")).indexOf(row) : -1, slot = f?.closest<HTMLElement>("[data-slot]")?.dataset.slot;
+    keepScroll(() => this.el.querySelectorAll<HTMLElement>("#shop-tiers, .hist"), () => this.draw());
+    if (!key || this.reveal || this.bulk || document.activeElement === f) return;
+    const rows = this.el.querySelectorAll<HTMLElement>(".sell-row"), again = this.el.querySelector<HTMLElement>(key);
+    // Lo que tenía el foco ya no está: la fila que ocupa el hueco de la vendida, o la loseta de lo comprado
+    const to = again && !(again as HTMLButtonElement).disabled ? again : at >= 0 && rows.length ? rows[Math.min(at, rows.length - 1)].querySelector<HTMLElement>("button:not(:disabled)")
+      : slot != null ? this.el.querySelector<HTMLElement>(`[data-slot="${slot}"]`) : null;
+    (to ?? this.el.querySelector<HTMLElement>("[data-bulk]"))?.focus({ preventScroll: true });
+  }
+  private draw() {
     const st = this.state(), cr = this.inv.credits;
     const { sc, specs } = this.showcase();
     $("shop-credits").textContent = `${cr} ${t("unit.cr")}`;
@@ -111,7 +140,7 @@ export class ShopScreen {
       const btn = sold ? `<span class="soldtag">${t("shop.soldOut")}</span>`
         : cr < price ? `<button type="button" class="btn ghost sm" disabled>${t("shop.short", { c: price - cr })}</button>`
         : `<button type="button" class="btn sm" data-buyslot="${i}" data-confirm="${t("shop.confirm", { c: price })}">${t("shop.buy", { c: price })}</button>`;
-      return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${s.rarity.color}">
+      return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" ${NAV} ${i ? "" : "data-navfirst"} style="--c:${s.rarity.color}">
         <div class="img"><img data-thumb="${i}" alt=""></div>
         <b class="nm">${esc(s.name)}</b><span class="meta">${t(`rarity.${s.rarity.id}`)} · ${t(`type.${s.type}`)} · ${t("label.level")} ${s.level}</span>
         <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
@@ -131,13 +160,9 @@ export class ShopScreen {
         <div class="price"><strong>${c.price}</strong> ${t("unit.cr")}</div>
         ${desc}${floor}<div class="odds">${bars}</div>${btn}</div>`;
     }).join("");
-    const ng = this.sel >= 0 ? this.nadeAt(this.sel) : null, gg = this.sel >= 0 && !ng ? this.gadgetAt(this.sel) : null, na = this.sel >= 0 && !ng && !gg ? this.armorAt(this.sel) : null;
-    const detail = gg ? gadgetCard(gg, this.inv.gadget ? t("gd.compared") : "", this.inv.gadget) : na ? armorCard(na, this.inv.wornOf(na.slot) ? t("ui.compared") : "", this.inv.wornOf(na.slot)) : ng ? grenadeCard(ng, this.inv.grenade ? t("ui.compared") : "", this.inv.grenade) : this.sel >= 0 ? `<div class="nadebig"><img data-photo alt=""></div>` + weaponCard(specs[this.sel], this.inv.current?.spec ?? null, this.inv.current ? t("ui.compared") : "") : `<p class="hint-sel">${t("shop.pick")}</p>`;
-    $("shop-tiers").innerHTML = `<div class="sc-head"><h2>${t("shop.showcase")}</h2><span class="timer">${t("shop.refreshIn", { t: mmss(Math.max(0, sc.refreshAt - this.hooks.gameTime())) })}</span></div>
+    $("shop-tiers").innerHTML = `<div class="sc-head"><h2>${t("shop.showcase")}</h2><span class="timer">${t("shop.refreshIn", { t: mmss(Math.max(0, sc.refreshAt - this.hooks.gameTime())) })}</span><button type="button" class="btn ghost sm" data-bulk="top">${t("bulk.open")}</button></div>
       <div class="sc-row">${tiles}</div><div class="crates">${crates}</div>${this.sellHTML()}`;
-    $("shop-detail").innerHTML = detail;
-    const sold = this.sel >= 0 ? specs[this.sel] : null, photo = this.el.querySelector<HTMLImageElement>("img[data-photo]");
-    if (sold && photo) void this.thumbs.photo({ uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + this.sel + 1), spec: sold } as unknown as Item).then((url) => { photo.src = url; }).catch(() => undefined);
+    this.renderDetail();
     fillNadeThumbs(this.el); fillArmorThumbs(this.el); fillGadgetThumbs(this.el);
     // Imagen fija de cada arma del escaparate (miniatura; se cachea por semilla, ronda y ranura)
     specs.forEach((s, i) => {
@@ -146,7 +171,20 @@ export class ShopScreen {
     });
     $("shop-history").innerHTML = st.history.length ? st.history.map((h) => `<li style="--c:${color(h.rarity)}"><b>${esc(h.name)}</b><span>${t(`rarity.${h.rarity}`)} · ${this.source(h.tier)}</span><span>${h.price < 0 ? `+${-h.price}` : `−${h.price}`} ${t("unit.cr")}</span></li>`).join("") : `<li class="none">${t("shop.noHistory")}</li>`;
     $("shop-reveal").hidden = !this.reveal;
-    $("shop-foot").innerHTML = keyHint("Enter", "Ⓐ", t("shop.buyKey")) + keyHint("Esc", "Ⓑ", this.reveal ? t("shop.skip") : t("ui.back"));
+    $("shop-bulk").hidden = !this.bulk;
+    // (con la ventana delante, lo de detrás no recibe ni el tabulador ni el lector de pantalla)
+    for (const x of this.el.querySelectorAll(".termbar, .shopgrid")) x.toggleAttribute("inert", !!this.bulk || !!this.reveal);
+    $("shop-foot").innerHTML = this.bulk ? this.bulkFoot() : keyHint("Enter", "Ⓐ", t("shop.buyKey")) + keyHint("V", "Start", t("bulk.open")) + keyHint("Q", "RB", t("bulk.jump")) + (this.undos.length ? keyHint("Z", "LB", t("ui.undo")) : "") + keyHint("Esc", "Ⓑ", this.reveal ? t("shop.skip") : t("ui.back"));
+  }
+  /** Ficha de lo elegido en el escaparate, comparada con lo que llevas. */
+  private renderDetail() {
+    const { sc, specs } = this.showcase();
+    const ng = this.sel >= 0 ? this.nadeAt(this.sel) : null, gg = this.sel >= 0 && !ng ? this.gadgetAt(this.sel) : null, na = this.sel >= 0 && !ng && !gg ? this.armorAt(this.sel) : null;
+    const detail = gg ? gadgetCard(gg, this.inv.gadget ? t("gd.compared") : "", this.inv.gadget) : na ? armorCard(na, this.inv.wornOf(na.slot) ? t("ui.compared") : "", this.inv.wornOf(na.slot)) : ng ? grenadeCard(ng, this.inv.grenade ? t("ui.compared") : "", this.inv.grenade) : this.sel >= 0 ? `<div class="nadebig"><img data-photo alt=""></div>` + weaponCard(specs[this.sel], this.inv.current?.spec ?? null, this.inv.current ? t("ui.compared") : "") : `<p class="hint-sel">${t("shop.pick")}</p>`;
+    $("shop-detail").innerHTML = detail;
+    const sold = this.sel >= 0 ? specs[this.sel] : null, photo = this.el.querySelector<HTMLImageElement>("img[data-photo]");
+    if (sold && photo) void this.thumbs.photo({ uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + this.sel + 1), spec: sold } as unknown as Item).then((url) => { photo.src = url; }).catch(() => undefined);
+    fillNadeThumbs($("shop-detail")); fillArmorThumbs($("shop-detail")); fillGadgetThumbs($("shop-detail"));
   }
   /** Huecos del escaparate que esta ronda ofrecen una granada en lugar de un arma (≈ 1 de cada 6, deterministas). */
   private extraKind(i: number) {
@@ -172,7 +210,7 @@ export class ShopScreen {
     const g = this.gadgetAt(i)!, cr = this.inv.credits, price = GADGET_RARITY[g.rarity].price, col = GADGET_RARITY[g.rarity].color;
     const btn = sold ? `<span class="soldtag">${t("shop.soldOut")}</span>` : cr < price ? `<button type="button" class="btn ghost sm" disabled>${t("shop.short", { c: price - cr })}</button>`
       : `<button type="button" class="btn sm" data-buygadget="${i}">${t("shop.buy", { c: price })}</button>`;
-    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${col}"><div class="img gd-img"><img data-gadgetthumb="${g.kind}:${g.rarity}" alt=""></div>
+    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" ${NAV} style="--c:${col}"><div class="img gd-img"><img data-gadgetthumb="${g.kind}:${g.rarity}" alt=""></div>
       <b class="nm">${t(`gd.${g.kind}`)}</b><span class="meta">${t(`rarity.${g.rarity}`)} · ${t("gd.title1")} · ${g.charges}× · ${g.recharge} s</span>
       <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
   }
@@ -189,7 +227,7 @@ export class ShopScreen {
     const a = this.armorAt(i)!, cr = this.inv.credits, price = ARMOR_RARITY[a.rarity].price;
     const btn = sold ? `<span class="soldtag">${t("shop.soldOut")}</span>` : cr < price ? `<button type="button" class="btn ghost sm" disabled>${t("shop.short", { c: price - cr })}</button>`
       : `<button type="button" class="btn sm" data-buyarmor="${i}">${t("shop.buy", { c: price })}</button>`;
-    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${ARMOR_RARITY[a.rarity].color}"><div class="img"><img data-armorthumb="${a.slot}:${a.variant}:${a.rarity}" alt=""></div>
+    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" ${NAV} style="--c:${ARMOR_RARITY[a.rarity].color}"><div class="img"><img data-armorthumb="${a.slot}:${a.variant}:${a.rarity}" alt=""></div>
       <b class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</b><span class="meta">${t(`rarity.${a.rarity}`)} · ${t(`ar.slot.${a.slot}`)} · ${Math.round(a.reduction * 1000) / 10} % ${t("ar.short")}</span>
       <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
   }
@@ -198,71 +236,153 @@ export class ShopScreen {
     const btn = sold ? `<span class="soldtag">${t("shop.soldOut")}</span>` : cr < price ? `<button type="button" class="btn ghost sm" disabled>${t("shop.short", { c: price - cr })}</button>`
       : `<button type="button" class="btn sm" data-buynade="${i}">${t("shop.buy", { c: price })}</button>`;
     // (mismo formato que las armas: foto, nombre en el color de la rareza, rareza y tipo, precio; la ficha a la derecha)
-    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${GRENADE_RARITY[g.rarity].color}"><div class="img"><img data-nadethumb="${g.kind}:${g.rarity}" alt=""></div>
+    return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" ${NAV} style="--c:${GRENADE_RARITY[g.rarity].color}"><div class="img"><img data-nadethumb="${g.kind}:${g.rarity}" alt=""></div>
       <b class="nm">${t(`gr.${g.kind}`)}</b><span class="meta">${t(`rarity.${g.rarity}`)} · ${t("gr.title1")} · ${g.damage} ${t("label.damage").toLowerCase()}</span>
       <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
   }
-  /** Vender: las armas que llevas encima (equipadas y mochila), con su precio; un clic vende. */
-  private sellHTML() {
-    const list = this.inv.carried;
-    const rows = list.map((it) => {
-      const w = this.inv.find(it.uid)!;
-      return `<div class="sell-row" style="--c:${it.spec.rarity.color}"><span class="nm">${esc(displayName(it.spec))}</span>
-        <span class="meta">${t(`rarity.${it.spec.rarity.id}`)} · ${t(`type.${it.spec.type}`)}${w.area === "equip" ? ` · ${t("ui.equipped")} ${w.index + 1}` : ""}</span>
-        <button type="button" class="btn sm" data-sell="${it.uid}" ${it.spec.fav ? "disabled" : ""}>${it.spec.fav ? `★ ${t("ui.fav")}` : t("shop.sellFor", { c: sellPrice(it.spec) })}</button></div>`;
-    }).join("") + this.inv.grenades.map((g) => `<div class="sell-row" style="--c:${GRENADE_RARITY[g.rarity].color}"><span class="nm">${t("gr.title1")}: ${t(`gr.${g.kind}`)}</span>
-        <span class="meta">${t(`rarity.${g.rarity}`)}${g === this.inv.grenade ? ` · ${t("ui.equipped")}` : ""}</span>
-        <button type="button" class="btn sm" data-sellnade="${g.uid}">${t("shop.sellFor", { c: nadeSellPrice(g) })}</button></div>`).join("")
-      + this.inv.armors.map((a) => `<div class="sell-row" style="--c:${ARMOR_RARITY[a.rarity].color}"><span class="nm">${t(`ar.name.${a.slot}.${a.variant}`)}</span>
-        <span class="meta">${t(`rarity.${a.rarity}`)} · ${t(`ar.slot.${a.slot}`)}${this.inv.worn[a.slot] === a.uid ? ` · ${t("ui.equipped")}` : ""}</span>
-        <button type="button" class="btn sm" data-sellarmor="${a.uid}">${t("shop.sellFor", { c: Math.round(ARMOR_RARITY[a.rarity].price / 3) })}</button></div>`).join("")
-      + this.inv.gadgets.map((g) => `<div class="sell-row" style="--c:${GADGET_RARITY[g.rarity].color}"><span class="nm">${t("gd.title1")}: ${t(`gd.${g.kind}`)}</span>
-        <span class="meta">${t(`rarity.${g.rarity}`)}${g === this.inv.gadget ? ` · ${t("ui.equipped")}` : ""}</span>
-        <button type="button" class="btn sm" data-sellgadget="${g.uid}">${t("shop.sellFor", { c: Math.round(GADGET_RARITY[g.rarity].price / 3) })}</button></div>`).join("");
-    return `<div class="sell"><h2>${t("shop.sell")}</h2>${rows || `<p class="hint-sel">${t("shop.nothingToSell")}</p>`}</div>`;
+  // ---------- Vender: suelto (un clic), en lote (marcar, revisar y confirmar) y deshacer ----------
+  private bulk: Bulk | null = null;
+  /** Ventas que se pueden deshacer, y cómo estaba la mochila al hacer la última: si cambia, dejan de valer. */
+  private undos: SellUndo[] = []; private undoSig = "";
+  private sig() { return `${this.inv.credits}|${sellables(this.inv).map((x) => x.key).join()}`; }
+  private count = (n: number) => (n === 1 ? t("bulk.n1") : t("bulk.n", { n }));
+  private nameOf(x: Sellable): string {
+    if (x.kind === "weapon") return displayName(this.inv.byUid(x.uid)!.spec);
+    if (x.kind === "grenade") return t(`gr.${this.inv.grenades.find((g) => g.uid === x.uid)!.kind}`);
+    if (x.kind === "gadget") return t(`gd.${this.inv.gadgets.find((g) => g.uid === x.uid)!.kind}`);
+    const a = this.inv.armors.find((p) => p.uid === x.uid)!; return t(`ar.name.${a.slot}.${a.variant}`);
   }
-  private source(tier: string) { if (tier === "sell") return t("shop.sold"); return tier.startsWith("crate:") ? t(`shop.crate.${tier.slice(6)}`) : tier.startsWith("shop:") ? t("shop.showcase") : t("shop.tier", { n: SHOP.tiers.findIndex((x) => x.id === tier) + 1 }); }
-  /**
-   * Redibujar tras vender sin desorganizar el menú: conserva el desplazamiento de la lista y de la ficha, y deja el
-   * foco en la fila que ocupa el hueco de la vendida (o en la última si era la del final).
-   */
-  private renderAfterSell(selector: string) {
-    const tiers = $("shop-tiers"), detail = $("shop-detail"), sy = tiers.scrollTop, dy = detail.scrollTop;
-    const row = this.el.querySelector<HTMLElement>(`[${selector}]`);
-    const rows = [...this.el.querySelectorAll<HTMLElement>(".sell-row")], idx = row ? rows.indexOf(row) : -1;
+  /** Rareza, tipo y si lo llevas puesto. */
+  private metaOf(x: Sellable): string {
+    const w = x.kind === "weapon" ? this.inv.byUid(x.uid)!.spec : null, slot = this.inv.equip.findIndex((it) => it?.uid === x.uid);
+    const what = w ? `${t(`type.${w.type}`)} · ${t("label.lv")} ${w.level}` : x.kind === "armor" ? t(`ar.slot.${this.inv.armors.find((a) => a.uid === x.uid)!.slot}`) : t(x.kind === "grenade" ? "gr.title1" : "gd.title1");
+    return `${t(`rarity.${x.rarity}`)} · ${what}${x.equipped ? ` · ${t("ui.equipped")}${w ? ` ${slot + 1}` : ""}` : ""}`;
+  }
+  /** Lo vendible por grupos: primero las armas (por rareza, como en el inventario), luego lo demás. */
+  private forSale() {
+    const spec = (x: Sellable) => this.inv.byUid(x.uid)!.spec;
+    return sellables(this.inv).sort((a, b) => SELL_KINDS.indexOf(a.kind) - SELL_KINDS.indexOf(b.kind) || (a.kind === "weapon" ? compareBy("rarity", spec(a), spec(b)) : RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity)));
+  }
+  private sellHTML() {
+    if (this.undos.length && this.undoSig !== this.sig()) this.undos = [];
+    const rows = this.forSale().map((x) => `<div class="sell-row" style="--c:${color(x.rarity)}"><span class="nm">${esc(this.nameOf(x))}</span><span class="meta">${this.metaOf(x)}</span>
+        <button type="button" class="btn sm" data-sell="${x.key}" ${x.fav ? "disabled" : ""}>${x.fav ? `★ ${t("ui.fav")}` : t("shop.sellFor", { c: x.price })}</button></div>`).join("");
+    const last = this.undos[this.undos.length - 1];
+    return `<div class="sell" id="shop-sell"><div class="sellhead"><h2>${t("shop.sell")}</h2>${last ? `<button type="button" class="btn ghost sm" data-undosell="1">${t("bulk.undo", { c: last.total })}</button>` : ""}<button type="button" class="btn ghost sm" data-bulk="list" ${rows ? "" : "disabled"}>${t("bulk.open")}</button></div>${rows || `<p class="hint-sel">${t("shop.nothingToSell")}</p>`}</div>`;
+  }
+  /** Vende lo indicado (las favoritas se saltan siempre) y guarda cómo deshacerlo. */
+  private doSell(keys: Iterable<string>) {
+    if (this.undoSig !== this.sig()) this.undos = [];
+    const r = sell(this.inv, this.state(), keys, (x) => this.nameOf(x)); if (!r) return;
+    this.undos.push(r.undo); this.undoSig = this.sig();
+    for (const it of r.items) this.hooks.sold(it);
+    if (r.sold.some((x) => x.kind === "armor")) this.hooks.armorChanged?.();
+    this.hooks.toast(r.sold.length === 1 ? t("shop.soldMsg", { c: r.total }) : t("bulk.done", { n: this.count(r.sold.length), c: r.total }));
     this.render();
-    tiers.scrollTop = sy; detail.scrollTop = dy;
-    const now = this.el.querySelectorAll<HTMLElement>(".sell-row");
-    if (idx >= 0 && now.length) now[Math.min(idx, now.length - 1)].querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  }
+  private undoSell() {
+    if (this.undoSig !== this.sig()) this.undos = [];
+    const u = this.undos.pop(); if (!u) return;
+    u.back(); this.undoSig = this.sig(); this.hooks.armorChanged?.();
+    this.hooks.toast(t("bulk.undone", { n: this.count(u.n) })); this.render();
   }
 
+  openBulk() { if (this.reveal) return; this.bulk = { marks: new Set(), kind: "weapon", sort: "cheap", ask: false }; if (!this.listed().some(inGroup) && sellables(this.inv).some(inGroup)) this.bulk.kind = "all"; this.render(); this.drawBulk("[data-mark]"); }
+  private closeBulk() { this.bulk = null; this.render(); this.el.querySelector<HTMLElement>('[data-bulk="top"]')?.focus({ preventScroll: true }); }
+  /** Lo que enseña la ventana: lo marcable primero, lo puesto detrás y las favoritas (bloqueadas) al final. */
+  private listed() {
+    const b = this.bulk!, w = (x: Sellable) => (x.fav ? 2 : x.equipped ? 1 : 0), rar = (x: Sellable) => RARITY_ORDER.indexOf(x.rarity);
+    return this.forSale().filter((x) => b.kind === "all" || x.kind === b.kind)
+      .sort((x, y) => w(x) - w(y) || (b.sort === "cheap" ? x.price - y.price : b.sort === "dear" ? y.price - x.price : rar(y) - rar(x)));
+  }
+  private marked() { return sellables(this.inv).filter((x) => this.bulk!.marks.has(x.key) && !x.fav); }
+  /** Marca todo lo de la lista de una rareza (o todo); si ya lo estaba, lo desmarca. Lo puesto y las favoritas, no. */
+  markAll(rarity?: string) {
+    const b = this.bulk!, group = this.listed().filter((x) => inGroup(x) && (!rarity || x.rarity === rarity)), all = group.every((x) => b.marks.has(x.key));
+    for (const x of group) if (all) b.marks.delete(x.key); else b.marks.add(x.key);
+    this.drawBulk();
+  }
+  /** Segundo paso: qué se vende, de qué rarezas y por cuánto, con «Volver» por delante. */
+  askBulk() { if (!this.marked().length) return; this.bulk!.ask = true; this.drawBulk("[data-bk-back]"); }
+  private bulkFoot() { return this.bulk!.ask ? keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Esc", "Ⓑ", t("ui.back")) : keyHint("Enter", "Ⓐ", t("bulk.mark")) + keyHint("X", "Ⓧ", t("bulk.kind.all")) + keyHint("V", "Start", t("bulk.review0")) + keyHint("Esc", "Ⓑ", t("ui.back")); }
+  private drawBulk(focus?: string) {
+    const b = this.bulk!, el = $("shop-bulk"), sum = summarize(this.marked()), total = sum.total.toLocaleString();
+    const pills = sum.byRarity.map((r) => `<span class="pill" style="--c:${color(r.id)}"><b>${r.n}</b> ${t(`rarity.${r.id}`)}</span>`).join("");
+    const f = document.activeElement as HTMLElement | null, key = focus ?? (f && el.contains(f) ? focusKey(f) : null);
+    keepScroll(() => el.querySelectorAll<HTMLElement>(".bulklist"), () => {
+      if (b.ask) {
+        el.innerHTML = `<div class="panel bulkbox ask" role="alertdialog" aria-modal="true" aria-labelledby="bk-t"><h2 id="bk-t">${t("bulk.ask", { n: this.count(sum.n) })}</h2>
+          <div class="pills">${pills}</div><p class="bulktotal"><span>${t("bulk.total")}</span> <strong>+${total}</strong> ${t("unit.cr")}</p>
+          <p class="names">${this.marked().map((x) => `<span style="color:${color(x.rarity)}">${esc(this.nameOf(x))}</span>`).join(" · ")}</p>
+          ${sum.equipped ? `<p class="note warn">⚠ ${t("bulk.warnEquipped", { n: sum.equipped })}</p>` : ""}${sum.acc ? `<p class="note warn">⚠ ${t("bulk.warnAcc", { n: sum.acc })}</p>` : ""}<p class="note">${t("bulk.undoNote")}</p>
+          <div class="actions"><button type="button" class="btn ghost" data-bk-back="1" data-navfirst>${t("ui.back")}</button><button type="button" class="btn" data-bk-yes="1">${t("bulk.yes", { c: total })}</button></div></div>`;
+        return;
+      }
+      const list = this.listed(), group = list.filter(inGroup);
+      const chips = RARITIES.map((r) => ({ r, g: group.filter((x) => x.rarity === r.id) })).filter((x) => x.g.length).map(({ r, g }) => { const on = g.every((x) => b.marks.has(x.key)); return `<button type="button" class="chip r-${r.id} ${on ? "on" : ""}" style="--c:${r.color}" data-bk-rar="${r.id}" aria-pressed="${on}">${on ? "☑" : "☐"} ${t(`rarity.${r.id}`)} ${g.length}</button>`; }).join("");
+      el.innerHTML = `<div class="panel bulkbox" role="dialog" aria-modal="true" aria-labelledby="bk-t"><div class="bulkhead"><h2 id="bk-t">${t("bulk.title")}</h2><button type="button" class="btn ghost sm" data-bk-close="1">${t("ui.back")}</button></div>
+        <div class="bulktools"><div class="chips"><span class="lab">${t("bulk.markBy")}</span>${chips || "—"}</div>
+          <div class="cycles"><button type="button" class="cyc" data-bk-kind="1"><span>${t("bulk.show")}</span><b>${t(`bulk.kind.${b.kind}`)}</b></button><button type="button" class="cyc" data-bk-sort="1"><span>${t("ui.sortBy")}</span><b>${t(`bulk.sort.${b.sort}`)}</b></button><button type="button" class="chip" data-bk-none="1" ${sum.n ? "" : "disabled"}>${t("bulk.none")}</button></div></div>
+        <div class="bulklist">${list.map((x) => { const on = b.marks.has(x.key); return `<button type="button" class="bulkrow ${on ? "on" : ""}" style="--c:${color(x.rarity)}" data-mark="${x.key}" aria-pressed="${on}" ${x.fav ? "disabled" : ""}><span class="box">${x.fav ? "★" : on ? "☑" : "☐"}</span><span class="nm">${esc(this.nameOf(x))}</span><span class="meta">${this.metaOf(x)}${x.fav ? ` · ${t("ui.fav")}` : ""}</span><span class="pr">${x.fav ? "" : `${x.price} ${t("unit.cr")}`}</span></button>`; }).join("") || `<p class="note">${t("bulk.empty")}</p>`}</div>
+        <div class="bulksum"><div class="pills">${sum.n ? `<b>${this.count(sum.n)}:</b> ${pills}` : `<span class="note">${t("bulk.nothing")}</span>`}</div><button type="button" class="btn" data-bk-review="1" ${sum.n ? "" : "disabled"}>${sum.n ? t("bulk.review", { n: sum.n, c: total }) : t("bulk.review0")}</button></div></div>`;
+    });
+    $("shop-foot").innerHTML = this.bulkFoot();
+    if (!key) return;
+    // Lo mismo que estaba enfocado; si ya no está o se ha desactivado, la primera fila y, si no hay filas, el botón de volver
+    const again = [key, "[data-mark]", "[data-bk-close]", "[data-bk-back]"].map((q) => [...el.querySelectorAll<HTMLElement>(q)].find((x) => !(x as HTMLButtonElement).disabled)).find(Boolean);
+    again?.focus({ preventScroll: true }); again?.scrollIntoView?.({ block: "nearest" });
+  }
+  private clickBulk(target: HTMLElement) {
+    const b = this.bulk!, hit = (a: string) => target.closest<HTMLElement>(`[data-${a}]`);
+    if (hit("bk-close")) return this.closeBulk();
+    if (hit("bk-back")) return this.back();
+    if (hit("bk-review")) return this.askBulk();
+    if (hit("bk-yes") && b.ask) { const keys = [...b.marks]; this.bulk = null; this.doSell(keys); return this.el.querySelector<HTMLElement>("[data-undosell]")?.focus(); }
+    const row = hit("mark"), rar = hit("bk-rar");
+    if (row) { const k = row.dataset.mark!; if (b.marks.has(k)) b.marks.delete(k); else if (sellables(this.inv).some((x) => x.key === k && !x.fav)) b.marks.add(k); return this.drawBulk(); }
+    if (rar) return this.markAll(rar.dataset.bkRar);
+    if (hit("bk-sort")) { b.sort = cycle(BULK_SORTS, b.sort); return this.drawBulk(); }
+    if (hit("bk-none")) { b.marks.clear(); return this.drawBulk(); }
+    // (al cambiar de grupo solo queda marcado lo que se ve: nada se vende sin tenerlo delante)
+    if (hit("bk-kind")) { b.kind = cycle(["all", ...SELL_KINDS] as Bulk["kind"][], b.kind); const seen = new Set(this.listed().map((x) => x.key)); for (const k of [...b.marks]) if (!seen.has(k)) b.marks.delete(k); this.drawBulk(); }
+  }
+  /** ¿Se está abriendo una cápsula? (el primer botón solo salta la animación: no compra ni equipa de paso) */
+  get revealing() { return !!this.reveal && !this.reveal.done; }
+  key(code: string): boolean {
+    const f = document.activeElement as HTMLElement | null;
+    if ((code === "Enter" || code === "Space") && f?.matches("[data-slot]")) { f.click(); return true; }
+    const pad = ({ KeyV: 9, KeyX: 2, KeyQ: 5, KeyZ: 4 } as Record<string, number>)[code]; return pad != null && this.pad(pad);
+  }
+  /** Start: venta en lote (y dentro, revisar) · Ⓧ: marcar todo · LB: deshacer la última venta · RB: ir de comprar a vender. */
+  pad(b: number): boolean {
+    if (this.reveal) return false;
+    if (this.bulk) { if (b === 9 && !this.bulk.ask) this.askBulk(); else if (b === 2 && !this.bulk.ask) this.markAll(); else return false; return true; }
+    if (b === 9) { this.openBulk(); return true; }
+    if (b === 4) { this.undoSell(); return true; }
+    if (b === 5) {
+      const sellBox = $("shop-sell"), inSell = sellBox.contains(document.activeElement);
+      const to = inSell ? this.el.querySelector<HTMLElement>("[data-slot]") : sellBox.querySelector<HTMLElement>("button:not(:disabled)");
+      to?.focus({ preventScroll: true }); to?.scrollIntoView({ block: inSell ? "center" : "start" }); return true;
+    }
+    return false;
+  }
+  /** Desplaza la ficha y los recientes con el stick derecho. */
+  scroll(px: number) { const d = this.el.querySelector(".hist"); if (d) d.scrollTop += px; }
+  private source(tier: string) { if (tier === "sell") return t("shop.sold"); return tier.startsWith("crate:") ? t(`shop.crate.${tier.slice(6)}`) : tier.startsWith("shop:") ? t("shop.showcase") : t("shop.tier", { n: SHOP.tiers.findIndex((x) => x.id === tier) + 1 }); }
   private click(e: Event) {
     const target = e.target as HTMLElement;
     if (this.reveal) {
       if (!this.reveal.done) { this.skip(); return; }
       const a = target.closest<HTMLElement>("[data-act]")?.dataset.act;
-      if (a === "equip" && this.reveal.item.kind === "weapon") { this.hooks.equipNow(this.reveal.item.spec); this.reveal = null; this.render(); }
-      else if (a === "ok") { this.reveal = null; this.render(); }
+      if (a === "equip" && this.reveal.item.kind === "weapon") { this.hooks.equipNow(this.reveal.item.spec); this.closeReveal(); }
+      else if (a === "ok") this.closeReveal();
       return;
     }
     if (target.closest("[data-close]")) return this.close();
-    const sellNade = target.closest<HTMLElement>("[data-sellnade]");
-    if (sellNade) {
-      const k = this.inv.grenades.findIndex((g) => g.uid === Number(sellNade.dataset.sellnade)); if (k < 0) return;
-      const g = this.inv.grenades[k], price = nadeSellPrice(g);
-      this.inv.grenades.splice(k, 1); if (this.inv.grenadeActive === k) this.inv.grenadeActive = -1; else if (this.inv.grenadeActive > k) this.inv.grenadeActive--;
-      this.inv.credits += price; record(this.state(), { tier: "sell", rarity: g.rarity, name: t(`gr.${g.kind}`), price: -price, at: Date.now() });
-      this.hooks.toast(t("shop.soldMsg", { c: price })); this.renderAfterSell(`data-sellnade="${g.uid}"`); return;
-    }
-    const sellArmor = target.closest<HTMLElement>("[data-sellarmor]");
-    if (sellArmor) {
-      const a = this.inv.armors.find((x) => x.uid === Number(sellArmor.dataset.sellarmor)); if (!a) return;
-      const price = Math.round(ARMOR_RARITY[a.rarity].price / 3);
-      if (this.inv.worn[a.slot] === a.uid) this.inv.worn[a.slot] = null;
-      this.inv.armors.splice(this.inv.armors.indexOf(a), 1); this.inv.credits += price;
-      record(this.state(), { tier: "sell", rarity: a.rarity, name: t(`ar.name.${a.slot}.${a.variant}`), price: -price, at: Date.now() });
-      this.hooks.armorChanged?.(); this.hooks.toast(t("shop.soldMsg", { c: price })); this.renderAfterSell(`data-sellarmor="${a.uid}"`); return;
-    }
+    if (this.bulk) return this.clickBulk(target);
+    if (target.closest("[data-bulk]")) return this.openBulk();
+    if (target.closest("[data-undosell]")) return this.undoSell();
+    const one = target.closest<HTMLElement>("[data-sell]"); if (one) return this.doSell([one.dataset.sell!]);
     const armorBtn = target.closest<HTMLElement>("[data-buyarmor]");
     if (armorBtn) {
       const i = Number(armorBtn.dataset.buyarmor), { sc } = this.showcase(), a = this.armorAt(i); if (!a) return;
@@ -284,14 +404,6 @@ export class ShopScreen {
       record(this.state(), { tier: "shop:gadget", rarity: g.rarity, name: t(`gd.${g.kind}`), price, at: Date.now() });
       this.hooks.toast(t("gd.bought", { n: t(`gd.${g.kind}`) })); this.render(); return;
     }
-    const sellGd = target.closest<HTMLElement>("[data-sellgadget]");
-    if (sellGd) {
-      const k = this.inv.gadgets.findIndex((g) => g.uid === Number(sellGd.dataset.sellgadget)); if (k < 0) return;
-      const g = this.inv.gadgets[k], price = Math.round(GADGET_RARITY[g.rarity].price / 3);
-      this.inv.gadgets.splice(k, 1); if (this.inv.gadgetActive === k) this.inv.gadgetActive = -1; else if (this.inv.gadgetActive > k) this.inv.gadgetActive--;
-      this.inv.credits += price; record(this.state(), { tier: "sell", rarity: g.rarity, name: t(`gd.${g.kind}`), price: -price, at: Date.now() });
-      this.hooks.toast(t("shop.soldMsg", { c: price })); this.renderAfterSell(`data-sellgadget="${g.uid}"`); return;
-    }
     const nadeBtn = target.closest<HTMLElement>("[data-buynade]");
     if (nadeBtn) {
       const i = Number(nadeBtn.dataset.buynade), { sc } = this.showcase(), g = this.nadeAt(i); if (!g) return;
@@ -301,17 +413,6 @@ export class ShopScreen {
       this.inv.credits -= price; sc.sold[i] = true; this.inv.grenades.push(g);
       if (this.inv.grenadeActive < 0) this.inv.grenadeActive = this.inv.grenades.length - 1;
       this.hooks.toast(t("gr.bought", { n: t(`gr.${g.kind}`) })); this.render(); return;
-    }
-    const sellBtn = target.closest<HTMLElement>("[data-sell]");
-    if (sellBtn) {
-      const it = this.inv.byUid(Number(sellBtn.dataset.sell)), w = it && this.inv.find(it.uid);
-      if (!it || !w || w.area === "storage" || it.spec.fav) return;
-      // (vender = el arma se va con sus accesorios montados; al banco solo pasan los que se desmontan antes, o al desguazar)
-      const price = sellPrice(it.spec);
-      this.inv.credits += price; this.inv.remove(w);
-      record(this.state(), { tier: "sell", rarity: it.spec.rarity.id, name: it.spec.customName || it.spec.name, price: -price, at: Date.now() });
-      this.hooks.toast(t("shop.soldMsg", { c: price }));
-      this.hooks.sold(it); this.renderAfterSell(`data-sell="${it.uid}"`); return;
     }
     const slotBtn = target.closest<HTMLElement>("[data-buyslot]");
     if (slotBtn) {
@@ -335,7 +436,9 @@ export class ShopScreen {
       this.show({ kind: "weapon", spec: got.spec }, got.where, false); return;
     }
     const tile = target.closest<HTMLElement>("[data-slot]");
-    if (tile) { this.sel = Number(tile.dataset.slot); this.render(); }
+    if (!tile) return;
+    this.sel = Number(tile.dataset.slot); this.render();
+    if (document.body.classList.contains("nav-keys")) this.el.querySelector<HTMLElement>(`[data-slot="${this.sel}"] button:not(:disabled)`)?.focus({ preventScroll: true }); // (con mando: Ⓐ en la loseta pasa a su botón de comprar)
   }
   /**
    * Cápsulas de equipo y de piezas (04/12): se comprueba antes de cobrar que haya sitio (granadas 16, equipamiento 8,
@@ -385,6 +488,8 @@ export class ShopScreen {
   }
   /** Muestra lo conseguido: las cajas con revelación corta (saltable); el escaparate, directo. */
   private show(item: RevealItem, where: string, direct: boolean) {
+    const f = document.activeElement as HTMLElement | null, slot = f?.closest<HTMLElement>("[data-slot]")?.dataset.slot;
+    this.from = slot != null ? `[data-slot="${slot}"]` : f?.dataset.crate ? `[data-crate="${f.dataset.crate}"]` : null;
     this.reveal = { t: 0, item, where, done: false };
     this.render();
     if (direct) this.finish(); else this.drawReveal(0);
@@ -393,10 +498,20 @@ export class ShopScreen {
   /** Avanza la revelación (cápsula sellada → luz de la rareza → ficha) y el contador del escaparate. */
   update(dt: number) {
     this.timerAcc += dt;
-    if (this.timerAcc >= 1 && !this.reveal) { this.timerAcc = 0; this.render(); }
+    if (this.timerAcc >= 1 && !this.reveal && !this.bulk) {
+      // Solo cambia el reloj; se redibuja entero únicamente cuando entra género nuevo
+      this.timerAcc = 0; const was = this.stock?.key, { sc } = this.showcase(), clock = this.el.querySelector(".sc-head .timer");
+      if (was !== this.stock?.key || !clock) this.render(); else clock.textContent = t("shop.refreshIn", { t: mmss(Math.max(0, sc.refreshAt - this.hooks.gameTime())) });
+    }
     const r = this.reveal; if (!r || r.done) return;
     r.t += dt; this.drawReveal(r.t);
     if (r.t >= SHOP.revealSeconds) this.finish();
+  }
+  /** Qué se pulsó para comprar: al cerrar la revelación, el foco vuelve ahí (o a su loseta si ya está vendida). */
+  private from: string | null = null;
+  private closeReveal() {
+    this.reveal = null; this.render(); const to = this.from ? [...this.el.querySelectorAll<HTMLElement>(this.from)].find((x) => !(x as HTMLButtonElement).disabled) : null;
+    (to ?? this.el.querySelector<HTMLElement>("[data-navfirst]"))?.focus({ preventScroll: true });
   }
   skip() { if (this.reveal && !this.reveal.done) this.finish(); }
   private finish() {
@@ -443,5 +558,3 @@ export function fillNadeThumbs(root: HTMLElement) {
   });
 }
 
-/** Precio de venta de una granada: un tercio de lo que cuesta en el escaparate. */
-const nadeSellPrice = (g: { rarity: keyof typeof GRENADE_RARITY }) => Math.round(GRENADE_RARITY[g.rarity].price / 3);

@@ -395,7 +395,7 @@ body:has(.screen:not([hidden])) #savealert { display: none; }
 .tier { min-width: 0; }
 /* Escaparate (05-D): 5 losetas con imagen fija, ficha de la elegida y dos cajas */
 #shop-tiers { display: grid; grid-template-columns: 1fr; gap: var(--gap); align-content: start; overflow: auto; }
-.sc-head { display: flex; align-items: baseline; gap: 14px; }
+.sc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; }
 .sc-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 26px; text-transform: uppercase; }
 .sc-head .timer { color: var(--t-dim); font-size: 13px; }
 .sc-head .btn { margin-left: auto; }
@@ -422,6 +422,57 @@ body:has(.screen:not([hidden])) #savealert { display: none; }
 .sell-row .meta { grid-row: 2; font-size: 11px; color: var(--t-dim); }
 .sell-row .btn { grid-row: 1 / span 2; grid-column: 2; }
 .inv2 .tiles.store { max-height: 30vh; overflow: auto; }
+/* Comparar dos armas: dos cabeceras, una fila por cifra (gana la que lleva ▲) y los efectos de cada una debajo */
+.tile .pinned { position: absolute; right: 24px; bottom: 4px; font-size: 13px; line-height: 1.2; color: var(--sim); text-shadow: 0 0 4px rgba(0,0,0,.8); z-index: 1; }
+.card.cmpcard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-content: start; }
+.cmpcard > :not(.cmph) { grid-column: 1 / -1; }
+.cmph { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 6px 8px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.card .cmph .nm { font-size: 20px; }
+.cmph .meta { overflow-wrap: anywhere; }
+.cmpsum { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.cmprows { display: grid; grid-template-columns: minmax(0, max-content) repeat(2, minmax(max-content, 1fr)) minmax(max-content, 0.8fr); align-items: baseline; font-size: 13px; }
+.cmprows > * { padding: 4px 0 4px 10px; border-top: 1px solid var(--t-line); height: 100%; box-sizing: border-box; }
+.cmprows .k { padding-left: 0; color: var(--t-dim); }
+.cmprows .v, .cmprows .d { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmprows .v.win { color: var(--ok); }
+.cmprows .d { color: var(--t-dim); } .cmprows .d.up { color: var(--ok); } .cmprows .d.down { color: var(--bad); }
+.cmpfx { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cmpfx .fxs { border-top: 0; padding-top: 0; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.cmpfx .fx { grid-template-columns: 18px minmax(0, 1fr); } .cmpfx .fx b { font-size: 18px; overflow-wrap: anywhere; }
+.note.cmphint { margin: 0; color: var(--sim); }
+/* (en el taller la ficha tiene dos columnas propias: la comparación va a lo ancho) */
+.ws #ws-card .card.cmpcard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ws #ws-card .card.cmpcard > .cmph { grid-column: auto; } .ws #ws-card .card.cmpcard > :not(.cmph) { grid-column: 1 / -1; }
+/* (y cabe entera: la vista del arma cede algo de alto; si aun así no llega, la ficha se desplaza en vez de pisar el pie) */
+@media (min-height: 521px) and (orientation: landscape) { .ws .view:has(.cmpcard) { grid-template-rows: minmax(190px, 1fr) minmax(0, auto); } .ws #ws-card:has(.cmpcard) { overflow: auto; } .ws #ws-card .cmprows > * { padding-block: 2px; } .ws #ws-card .cmpcard { gap: 6px 12px; } }
+.tile.small .pinned { right: auto; left: 28px; bottom: 4px; } .tile.small .fav { right: auto; left: 8px; }
+.ws #ws-card .cmpcard .cmpfx .fxs { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+.wstools { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
+@media (max-height: 520px) { /* (pantalla baja: sin rótulos, para que se vean las armas) */
+  .wstools { gap: 4px; } .wstools > * { flex: 1 1 auto; padding-inline: 6px; justify-content: center; text-align: center; } .wstools .chip span, .wstools .cyc:not([data-cyc="mark"]) span { display: none; }
+  body.touch .wstools { gap: 3px; padding-inline: 0; } body.touch .wstools > * { padding-inline: 2px; min-width: 44px; } body.touch .wstools .cyc { gap: 4px; }
+}
+/* Venta en lote: ventana con la lista y el resumen siempre a la vista; el segundo paso pregunta */
+.sellhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; } .sellhead h2 { flex: 1; }
+.bulk { position: absolute; inset: 0; z-index: 5; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: rgba(3, 6, 7, 0.92); }
+.bulk[hidden] { display: none; }
+.bulk { box-sizing: border-box; padding-bottom: 48px; } body.touch .bulk { padding-bottom: 0; }
+.bulk:not([hidden]) ~ .foot { position: relative; z-index: 6; } /* (las teclas de la ventana, a la vista) */
+.bulkbox { box-sizing: border-box; width: min(860px, 100%); height: 100%; max-height: 760px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
+.bulkbox.ask { width: min(620px, 100%); height: auto; max-height: 100%; grid-template-rows: none; overflow: auto; padding: 18px; gap: 12px; }
+.bulkhead, .bulksum { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bulksum { border-top: 1px solid var(--t-line2); padding-top: 10px; } .bulksum .btn { flex: none; }
+.bulktools { display: grid; gap: 6px; }
+.bulktools .lab { color: var(--t-dim); font-size: 13px; }
+.bulklist { display: grid; gap: 4px; align-content: start; overflow: auto; padding: 3px; }
+.bulkrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 6px 10px; min-height: 44px; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid var(--c); cursor: pointer; }
+.bulkrow .box { grid-row: 1 / span 2; font-size: 20px; color: var(--t-dim); } .bulkrow .pr { grid-column: 3; grid-row: 1 / span 2; font-family: var(--display); font-size: 20px; color: var(--amber); }
+.bulkrow .nm { grid-column: 2; font-family: var(--display); font-size: 20px; line-height: 1.05; color: color-mix(in srgb, var(--c) 86%, #fff); overflow-wrap: anywhere; } .bulkrow .meta { grid-column: 2; font-size: 12px; color: var(--t-dim); }
+.bulkrow.on { border-color: var(--sim); background: color-mix(in srgb, var(--sim) 12%, var(--t-panel2)); } .bulkrow.on .box { color: var(--sim); }
+.bulkrow:hover:not(:disabled) { border-color: var(--c); } .bulkrow:disabled { cursor: default; border-style: dashed; } .bulkrow:disabled .box { color: var(--amber); }
+.pills { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13px; } .pills b { font-weight: 400; } .pill { color: color-mix(in srgb, var(--c) 86%, #fff); } .pill b { font-family: var(--display); font-size: 20px; }
+.bulktotal { margin: 0; color: var(--t-dim); } .bulktotal strong { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: 1; color: var(--amber); }
+.bulkbox .names { margin: 0; max-height: 26vh; overflow: auto; line-height: 1.6; } .bulkbox .note { margin: 0; } .bulkbox .note.warn { color: #ffb070; }
 .crates { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--gap); } /* (5 cápsulas, 04/12) */
 .crate .cdesc { font-size: 0.85em; opacity: 0.8; margin: 0.4em 0; }
 .hist { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
@@ -548,6 +599,8 @@ body.touch #vcursor { display: none; }
   .reveal { gap: 16px; } .reveal .result { max-height: calc(100vh - 24px); overflow: auto; } .reveal .revealimg { height: 70px; } .reveal .revealimg img { max-height: 70px; }
   .zone { padding: 8px; gap: 4px 8px; } .zone > b { font-size: 16px; }
   .sc-head h2 { font-size: 18px; }
+  .bulkbox { gap: 6px; padding: 8px 10px; } .bulkbox.ask { gap: 8px; padding: 12px; } .bulktotal strong { font-size: 26px; } .bulkbox .names { max-height: 20vh; } .bulksum { padding-top: 6px; }
+  .bulktools { display: flex; flex-wrap: wrap; } .bulktools .cycles, .bulktools .chips { gap: 4px; }
   .sc-tile { padding: 6px; }
   .sc-tile .nm { font-size: 14px; }
   .sc-tile .btn { font-size: 14px; padding: 6px 4px; white-space: normal; }
