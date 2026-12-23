@@ -337,6 +337,7 @@ body.in-menu #touch { display: none; }
 #touch .t-swap { right: calc(210px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-inv { left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 #touch .t-pause { left: calc(70px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
+#touch .t-map { left: calc(124px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); display: grid; place-items: center; }
 body.touch #hint { display: none; }
 body.touch #weaponhud { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
 
@@ -560,7 +561,7 @@ body.touch #xphud .bar { width: 70px; } body.touch #xphud small { display: none;
 body.touch:not(.in-menu) #savedot { top: calc(94px + env(safe-area-inset-top, 0px)); }
 body.touch #weaponhud { padding: 4px 8px 4px 20px; } body.touch #weaponhud #slots { display: none; }
 body.touch #wicon { width: 44px; } body.touch #ammo { font-size: 40px; }
-body.touch #cpobj, body.touch #modestatus { left: calc(128px + env(safe-area-inset-left, 0px)); transform: none; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 370px); justify-content: flex-start; text-align: left; }
+body.touch #cpobj, body.touch #modestatus { left: calc(180px + env(safe-area-inset-left, 0px)); transform: none; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 422px); justify-content: flex-start; text-align: left; }
 body.touch #modestatus::before, body.touch #modestatus::after { display: none; }
 body.touch #bossbar { left: calc(128px + env(safe-area-inset-left, 0px)); transform: none; width: min(560px, calc(100vw - 390px)); }
 body.touch #eqdock { right: auto; left: calc(112px + clamp(200px, 26vw, 320px) + env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -617,3 +618,18 @@ body.in-menu #tip { visibility: hidden; }
 @media (max-width: 1300px) { body:has(#toast.show) #tip { visibility: hidden; } }
 body.touch #tip { top: calc(104px + env(safe-area-inset-top, 0px)); left: calc(18px + env(safe-area-inset-left, 0px)); width: min(270px, 36vw); padding: 8px 12px; }
 @media (orientation: portrait) { body.touch #tip { top: calc(310px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; width: auto; } }
+/* Mapa grande (tarea 23): encima del juego y sin tocar los controles; la mira se ve a través del centro oscurecido */
+#bigmap { inset: 0; margin: auto; width: max-content; height: max-content; display: flex; gap: 14px; padding: 12px; background: rgba(5, 11, 14, .86); border: 1px solid var(--line); pointer-events: none; z-index: 14; }
+#bigmap > canvas { display: block; width: min(68vh, 56vw); height: min(68vh, 56vw); background: rgba(10, 20, 24, .5); }
+#bigmap .bm-side { width: 178px; display: flex; flex-direction: column; font-size: 13px; color: var(--ink); }
+#bigmap h2 { margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 20px; color: #7fe6ec; }
+#bigmap .bm-n { margin: 0 0 4px; display: flex; align-items: baseline; gap: 8px; } #bigmap .bm-n b { font-family: var(--display); font-weight: 400; font-size: 22px; min-width: 42px; } #bigmap .bm-n small { font-size: 14px; opacity: .75; }
+#bigmap ul { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 7px; } #bigmap li { display: flex; align-items: center; gap: 9px; } #bigmap li canvas { width: 22px; height: 22px; flex: none; }
+#bigmap .bm-key { margin: auto 0 0; padding-top: 10px; } #bigmap kbd { color: #1a1206; background: var(--amber); padding: 0 6px; font-family: var(--display); }
+body.in-menu #bigmap { visibility: hidden; }
+body.bigmap :is(#radarhud, #cpobj, #modestatus, #prompt, #tip, #pickcard, #hint) { visibility: hidden; }
+body.bigmap:not(.in-menu) #toast { top: 8px; font-size: 14px; }
+body.touch.bigmap:not(.in-menu) #toast { top: 74px; } @media (orientation: landscape) { body.touch.bigmap:not(.in-menu) #toast { z-index: 45; top: 8px; left: 184px; transform: none; max-width: 300px; } }
+body.touch #bigmap { z-index: 40; } body.touch.bigmap #touch .t-map { z-index: 41; border-color: var(--amber); color: var(--amber); }
+@media (max-height: 520px) { #bigmap { gap: 10px; padding: 8px; } #bigmap > canvas { width: min(84vh, 56vw); height: min(84vh, 56vw); } #bigmap .bm-side { width: 156px; font-size: 12px; } #bigmap ul { gap: 4px; margin-top: 6px; padding-top: 6px; } }
+@media (orientation: portrait) { #bigmap { flex-direction: column; } #bigmap > canvas { width: min(88vw, 56vh); height: min(88vw, 56vh); } #bigmap .bm-side { width: auto; } #bigmap ul { grid-template-columns: 1fr 1fr; } }

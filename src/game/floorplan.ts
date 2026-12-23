@@ -7,11 +7,21 @@ import type { District } from "./districtgen";
 import { doorsOf, type DoorSide, type RaidMap } from "./raidgen";
 
 export type PlanRectKind = "room" | "hall" | "range" | "building" | "arena";
-export interface PlanRect { x: number; z: number; w: number; d: number; kind: PlanRectKind; current?: boolean; }
+export interface PlanRect { x: number; z: number; w: number; d: number; kind: PlanRectKind; current?: boolean;
+  /** Incursión y campaña: sin visitar, visitada con cosas por hacer o ya despejada. */ state?: RoomSeen;
+  /** Papel de la sala y número de sector (el mismo de los carteles). */ role?: "start" | "fight" | "loot" | "boss"; n?: number; }
+export type RoomSeen = "unseen" | "seen" | "clear";
 /** Pasillo como segmento grueso (con codo opcional) entre centros de sala. */
 export interface PlanPath { x0: number; z0: number; x1: number; z1: number; w: number; bend?: [number, number]; }
-export type PlanExitKind = "door" | "terminal" | "extract" | "goal";
-export interface PlanExit { x: number; z: number; kind: PlanExitKind; }
+export type PlanExitKind = "door" | "locked" | "terminal" | "extract" | "goal" | "objective" | "chest" | "loot";
+export interface PlanExit { x: number; z: number; kind: PlanExitKind; /** Color propio (rareza del botín). */ color?: string; }
+/** Lo que se sabe de la partida para pintarlo en el mapa (coordenadas del mundo menos RAID_ORIGIN). */
+export interface PlanMarks {
+  /** Estado de cada sala por su índice. */ seen: Record<number, RoomSeen>;
+  /** La sala actual tiene las puertas cerradas. */ locked: boolean;
+  /** Adónde hay que ir ahora, y si es la salida. */ goal?: { x: number; z: number; exit: boolean } | null;
+  /** Cofres sin abrir y botín en el suelo. */ loot: { x: number; z: number; kind: "chest" | "loot"; color?: string }[];
+}
 export interface PlanBounds { minX: number; maxX: number; minZ: number; maxZ: number; }
 export interface PlanPose { x: number; z: number; yaw: number; }
 export interface FloorPlan {
@@ -63,17 +73,21 @@ const wallPoint = (r: { cx: number; cz: number; w: number; d: number }, side: Do
  * Planta de la incursión/nodo actual: todas las salas y pasillos del mapa, la sala actual resaltada,
  * sus puertas como salidas y el jefe como meta. Coordenadas locales (las del mapa, sin RAID_ORIGIN).
  */
-export function raidPlan(map: RaidMap, player: PlanPose, currentRoom?: number): FloorPlan {
+export function raidPlan(map: RaidMap, player: PlanPose, currentRoom?: number, marks?: PlanMarks): FloorPlan {
   const rooms = map.rooms;
   const inside = rooms.find((r) => Math.abs(player.x - r.cx) <= r.w / 2 && Math.abs(player.z - r.cz) <= r.d / 2);
   const cur = rooms.find((r) => r.i === currentRoom) ?? inside
     ?? rooms.slice().sort((a, b) => Math.hypot(player.x - a.cx, player.z - a.cz) - Math.hypot(player.x - b.cx, player.z - b.cz))[0];
-  const rects: PlanRect[] = rooms.map((r) => ({ x: r.cx, z: r.cz, w: r.w, d: r.d, kind: "room", current: !!cur && r.i === cur.i }));
+  const rects: PlanRect[] = rooms.map((r) => ({ x: r.cx, z: r.cz, w: r.w, d: r.d, kind: "room", current: !!cur && r.i === cur.i, ...(marks ? { state: marks.seen[r.i] ?? "unseen", role: r.kind, n: r.i + 1 } : {}) }));
   const paths: PlanPath[] = map.corridors.map((c) => ({ x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1, w: c.width, bend: c.bend }));
   const exits: PlanExit[] = [];
-  if (cur) for (const side of doorsOf(map, cur)) exits.push({ ...wallPoint(cur, side), kind: "door" });
+  if (cur) for (const side of doorsOf(map, cur)) exits.push({ ...wallPoint(cur, side), kind: marks?.locked ? "locked" : "door" });
   const boss = rooms.find((r) => r.kind === "boss");
   if (boss && (!cur || boss.i !== cur.i)) exits.push({ x: boss.cx, z: boss.cz, kind: "goal" });
+  if (marks) {
+    for (const l of marks.loot) exits.push({ ...l });
+    if (marks.goal) exits.push({ x: marks.goal.x, z: marks.goal.z, kind: marks.goal.exit ? "extract" : "objective" });
+  }
   return { rects, paths, exits, player, bounds: boundsOf(rects, paths, 3) };
 }
 
@@ -90,4 +104,24 @@ export function huntPlan(d: District, player: PlanPose): FloorPlan {
 export function arenaPlan(b: { x0: number; x1: number; z0: number; z1: number }, player: PlanPose): FloorPlan {
   const rect: PlanRect = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, d: b.z1 - b.z0, kind: "arena", current: true };
   return { rects: [rect], paths: [], exits: [{ x: (b.x0 + b.x1) / 2, z: b.z1, kind: "door" }], player, bounds: boundsOf([rect], [], 2) };
+}
+
+/** Media anchura (m) de la ventana del minimapa cuando el mapa entero no se leería. */
+export const VIEW = 48;
+/** Px por metro que necesita el minimapa (lienzo de 264) para que la sala más pequeña se lea. */ export const MINI_SCALE = 232 / (VIEW * 2);
+/** Encuadre: el mapa entero si cada metro se ve bien (`minScale` px por metro) o una ventana centrada en el jugador. */
+export function planView(b: PlanBounds, p: PlanPose, size: number, pad: number, minScale = 0): { sc: number; cx: number; cz: number; whole: boolean } {
+  const sc = Math.min((size - pad * 2) / Math.max(1, b.maxX - b.minX), (size - pad * 2) / Math.max(1, b.maxZ - b.minZ));
+  if (sc >= minScale) return { sc, cx: (b.minX + b.maxX) / 2, cz: (b.minZ + b.maxZ) / 2, whole: true };
+  return { sc: (size - pad * 2) / (VIEW * 2), cx: p.x, cz: p.z, whole: false };
+}
+/** Marca fuera de la ventana: el punto del borde en su dirección y el ángulo de la flecha (0 = arriba); dentro, null. */
+export function edgeMark(x: number, z: number, size: number, pad: number): { x: number; z: number; a: number } | null {
+  if (x >= pad && x <= size - pad && z >= pad && z <= size - pad) return null;
+  const c = size / 2, dx = x - c, dz = z - c, k = (c - pad) / Math.max(Math.abs(dx), Math.abs(dz));
+  return { x: c + dx * k, z: c + dz * k, a: Math.atan2(dx, -dz) };
+}
+/** Resumen para la cabecera del mapa grande. */
+export function planCount(plan: FloorPlan): { seen: number; rooms: number; loot: number } {
+  const r = plan.rects.filter((x) => x.state); return { rooms: r.length, seen: r.filter((x) => x.state !== "unseen").length, loot: plan.exits.filter((e) => e.kind === "loot" || e.kind === "chest").length };
 }
