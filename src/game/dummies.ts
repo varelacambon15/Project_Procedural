@@ -7,6 +7,7 @@ import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
+import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
@@ -859,10 +860,12 @@ export class Dummy {
       push: push(),
     };
   }
+  /** Aspecto por sitio y rango (`enemyvariant.ts`); los de la galería (sin `look`), jefes e intocables no llevan. */
+  readonly variant: Variant | null;
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
-    this.onDamage = onDamage;
+    this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key) : null;
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
     this.layers = [{ id: "health", value: hp, max: hp }];
     this.group.position.copy(pos); this.home.copy(pos);
@@ -888,7 +891,7 @@ export class Dummy {
       }
       m.material = cache.get(src)!;
     });
-    this.fuseSegments(); const solo = this.detailSolo();
+    this.fuseSegments(); const solo = this.detailSolo(); if (this.model) this.decals();
     for (const m of cache.values()) if ((m as THREE.MeshStandardMaterial).emissive) this.mats.push(m as THREE.MeshStandardMaterial);
     if (solo) this.mats.push(solo);
     if (this.blink) this.blink = (cache.get(this.blink) as THREE.MeshStandardMaterial) ?? this.blink;
@@ -1144,15 +1147,42 @@ export class Dummy {
         // 0 llamadas extra; los robots no se tocan porque su fusión no dependía del `map`)
         // (y con detalle propio —camuflaje, relieve y desgaste en metros— no hace falta: `enemydetail.ts`)
         if (detail) mat.detail = true; else if (md.humanoid) mat.map = texturaAcabado("tela");
+        if (this.variant) { const v = this.variant, D = v.dress; mat.camoC.value.set(D.camo); mat.camoK.value.set(v.role === "medico" ? 0.35 : 0.9, 1 / D.patch, D.bands ? 1 : 0, v.off); mat.wearK.value = v.wear; }
         gore.warm(mat);
       }
+      if (this.variant && md.humanoid) this.dress(ms);
       const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
       const f = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", detail); if (!f) continue;
+      if (this.variant && md.humanoid) this.dust(f); else if (!md.humanoid && this.look) this.repaintRobot(f);
       const gone = new Set<THREE.Object3D>(ms);
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
     }
     if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
+  }
+
+  /** Pinta las piezas de un segmento según su ranura, el sitio y el rango (antes de fundirlas: el color va al vértice). */
+  private dress(ms: THREE.Mesh[]) {
+    const T = HUMANOID_TINT[this.kind.key], v = this.variant!; if (!T) return; const n = ms[0].parent!.name, part = ms[0].userData.zone === "head" ? "cabeza" : /^mov_brazo/.test(n) ? "hombro" : /torso/.test(n) ? "torso" : "resto";
+    const done = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    for (const m of ms) { const src = m.material as THREE.MeshStandardMaterial; let c = done.get(src); if (!c) { const col = variantColor(v, src.name, part, T); c = src; if (col) { c = src.clone(); c.color.copy(col); } done.set(src, c); } m.material = c; }
+  }
+  /** Polvo del sitio en botas y espinillas, por caras (con la altura de reposo del modelo). */
+  private dust(f: THREE.Mesh) {
+    if (!/pie|espinilla|bota/.test(f.parent!.name)) return; const v = this.variant!, col = f.geometry.attributes.color as THREE.BufferAttribute, P = f.geometry.attributes.position, em = f.geometry.attributes.em, p = new THREE.Vector3(), c = new THREE.Color(), o = new THREE.Color();
+    this.model!.root.updateWorldMatrix(true, true); const inv = this.model!.root.matrixWorld.clone().invert().multiply(f.matrixWorld);
+    for (let i = 0; i < P.count; i++) { if (em.getX(i) + em.getY(i) + em.getZ(i) > 0.05) continue; p.fromBufferAttribute(P, i).applyMatrix4(inv); const t = Math.floor(i / 3), k = dustAt(v, p.y, Math.abs(Math.sin(t * 12.9898 + v.off * 40) * 43758.5453) % 1); if (k > 0) { dustColor(v, c.setRGB(col.getX(i), col.getY(i), col.getZ(i)), k, o); col.setXYZ(i, o.r, o.g, o.b); } }
+  }
+  /** Robots: la chapa clara toma el tono del sitio (conserva su luminosidad para que se sigan distinguiendo las piezas). */
+  private repaintRobot(m: THREE.Mesh) {
+    const th = foeTheme(); if (!th) return; const col = m.geometry.attributes.color as THREE.BufferAttribute | undefined; if (!col) return; const T = new THREE.Color(THEME_DRESS[th].plate), tl = Math.max(0.05, (T.r + T.g + T.b) / 3);
+    for (let i = 0; i < col.count; i++) { const r = col.getX(i), g = col.getY(i), b = col.getZ(i), l = (r + g + b) / 3, sat = Math.max(r, g, b) - Math.min(r, g, b); if (sat > 0.35) continue; const k = 0.6 * Math.min(1, l / 0.12), s = l / tl; col.setXYZ(i, r + (T.r * s - r) * k, g + (T.g * s - g) * k, b + (T.b * s - b) * k); }
+  }
+  /** Galones, emblema, número y símbolo del papel sobre el torso. */
+  private decals() {
+    const torso = this.model?.humanoid && this.model.fromGlb && this.variant ? this.model.rig.get("mov_torso") : null; if (!torso) return;
+    const m = decalMesh(this.variant!, `${this.kind.key}|${this.variant!.dress.mochila}`, torso); if (!m) return;
+    const c = decalMaterial().clone(); c.clippingPlanes = [this.clip]; gore.warm(c); m.material = c; torso.add(m); this.mats.push(c); this.baseEm.push(c.emissive.clone());
   }
 
   /** Robots hechos por código y escudo del guardián: el mismo acabado (`enemydetail.ts`), con un solo material para todos. */
@@ -1162,7 +1192,7 @@ export class Dummy {
     this.body.traverse((o) => {
       const m = o as THREE.Mesh, sm = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || !/^(robot_|mat_escudo$|escudo_marco$)/.test(sm.name)) return;
       if (!mat) { mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip], detail: true }); gore.warm(mat); }
-      m.userData.debris ??= sm.color.getHex(); applyVertexPbr(m, mat, n++);
+      m.userData.debris ??= sm.color.getHex(); applyVertexPbr(m, mat, n++); if (this.look && /^robot_/.test(sm.name)) this.repaintRobot(m);
     });
     return mat;
   }
@@ -1237,7 +1267,7 @@ export class Dummy {
     this.model = m; this.lights = null; this.body.add(m.root);
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
-    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key);
+    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila);
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
     if (m.fromGlb && (this.kind.shape === "core" || this.kind.shape === "coremod")) m.root.position.y = this.kind.cy ?? 0;
@@ -1276,7 +1306,7 @@ export class Dummy {
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
-    if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } }
+    if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } this.decals(); }
   }
   /** Generador de la campaña: base, columna con aletas de radiador, núcleo que late (cabeza) y antena. */
   private buildPylon() {

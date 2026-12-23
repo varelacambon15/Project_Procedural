@@ -2,6 +2,7 @@
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
 import * as THREE from "three";
+import { setFoeTheme } from "./enemyvariant";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
@@ -277,6 +278,7 @@ export class Raid {
 
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
+    setFoeTheme(null);
     this.populated = false; this.sleepers.clear();
     this.tickers = []; this.animT = 0;
     stopAmbience();
@@ -721,6 +723,7 @@ export class Raid {
   }
 
   private build(map: RaidMap) {
+    setFoeTheme(map.theme); // (uniforme y chapa del sitio)
     const shot0 = this.hooks.shootables.length;
     this.buildMap(map);
     this.shot = this.hooks.shootables.slice(shot0);
