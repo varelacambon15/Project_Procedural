@@ -217,6 +217,8 @@
       if (!f && moveYaw !== null) { P.yaw = moveYaw; P.pitch = 0; }
       legs(P.yaw, !f); await frame();
       const r = roomsDone(); if (r !== rooms) { rooms = r; progress = simT; }
+      // (hacer daño nuevo también es avanzar: una oleada larga no es una partida bloqueada)
+      if (steps % 60 === 0) for (const d of foes()) { const h = hpOf(d); if (h < (d.__min ?? 1e9) - 1) { if (d.__min !== undefined) progress = simT; d.__min = h; } }
       checkInside(); if (checkOut()) { ended = "caida"; break; }
       if (simT - progress > (opt.idle ?? 100)) { const st = raid.current; note("no-avanza", { obj: info.obj, sala: st?.room.i, empezada: st?.started, limpia: st?.cleared, cola: st?.queue?.length, vivos: foes().slice(0, 6).map((d) => [d.kind.key, at(d.group.position), Math.round(hpOf(d))]) }); ended = "bloqueada"; break; }
       if (g.state === "pause") { g.start.close(); g.state = "play"; } /* (sin gesto real no hay captura del ratón y el juego se pausa solo) */
