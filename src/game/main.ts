@@ -2885,7 +2885,7 @@ async function boot() {
     if (state === "furniture") closeFurniture();
     else if (state === "furnmode") stopPlacing();
     else if (state === "raidmenu") closeRaidMenu();
-    else if (state === "inventory") invScreen.close();
+    else if (state === "inventory") invScreen.back();
     else if (state === "workbench") bench.back();
     else if (state === "shop") shop.back();
     else if (state === "pause" || state === "title") start.back();
@@ -2894,7 +2894,7 @@ async function boot() {
   // (Plugin App de Capacitor, instalado al compilar la APK; en escritorio y navegador no existe y no hace nada)
   const capApp = (window as unknown as { Capacitor?: { Plugins?: { App?: { addListener?: (ev: string, cb: () => void) => void } } } }).Capacitor?.Plugins?.App;
   capApp?.addListener?.("backButton", () => { if (state === "play") { input.unlock(); openStart(); } else back(); });
-  const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : null);
+  const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : state === "shop" ? shop : null);
   addEventListener("keydown", (e) => {
     if (state === "play" || dialog.isOpen) return;
     const dirs: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
@@ -2907,7 +2907,9 @@ async function boot() {
     if ((e.code === "Enter" || e.code === "Space") && !nav.current) { e.preventDefault(); nav.first(); return; }
     const scr = activeScreen(); if (scr && scr.key(e.code)) e.preventDefault();
   });
-  addEventListener("mousemove", () => document.body.classList.remove("nav-keys"));
+  // (solo un movimiento de verdad: los que fabrica el cursor de los menús quitaban el marco del foco nada más ponerlo y
+  //  Ⓐ pulsaba lo que hubiera bajo el cursor, no lo enfocado)
+  addEventListener("mousemove", (e) => { if (e.isTrusted && (e.movementX || e.movementY)) document.body.classList.remove("nav-keys"); });
 
   // ---------- Bucle ----------
   const clock = new THREE.Clock();
@@ -3180,14 +3182,17 @@ async function boot() {
     } else {
       $("prompt").hidden = true; $("pickcard").hidden = true; $("huntterm").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
+      document.body.classList.toggle("pad", input.device === "pad"); // (los iconos y Ⓐ cambian también si coges el mando con el menú ya abierto)
       if (pad && !dialog.isOpen) {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
         if (Math.abs(pad.axes[2] ?? 0) > 0.15 || Math.abs(pad.axes[3] ?? 0) > 0.15) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
         if ((pad.buttons[7]?.value ?? 0) > 0.2) view.zoomBy(1 - dt * 1.2); if ((pad.buttons[6]?.value ?? 0) > 0.2) view.zoomBy(1 + dt * 1.2);
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
-        if (edges[0]) { if (state === "shop") shop.skip(); if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
+        nav.sync();
+        if (edges[0]) { if (state === "shop" && shop.revealing) shop.skip(); else if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
         if (edges[1]) back();
-        const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 11]) if (edges[b]) scr.pad(b);
+        const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
+        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > 0.2) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
         if (state === "inventory" && edges[8]) invScreen.close();
         if ((state === "pause") && edges[9]) resume();
       } else if (pad && dialog.isOpen) {

@@ -14,10 +14,11 @@ import { paints, repaint } from "../../weapons/workshop";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
 import { t } from "../../i18n";
 import type { Inventory, Item } from "../inventory";
-import { $, esc, keyHint, softConfirm, specSignature, statsHTML, tileHTML, weaponCard, type ModelView, type SlotPoint, type SlotPoints, type Thumbnails } from "./common";
+import { $, compareCard, esc, keyHint, nameOf, softConfirm, specSignature, statsHTML, tileHTML, weaponCard, type ModelView, type SlotPoint, type SlotPoints, type Thumbnails } from "./common";
 import { RETICLE_COLORS, isReticleColor, isReticleId, reticleFor, reticleSvg, type ReticleColor } from "../reticles";
 import { RETICLE_UNLOCKS, nextUnlock, opticFamily, selectorOrder } from "../reticlecustom";
 import { fillAccIcons, hasAccIcon } from "../accicon";
+import { MARKS, SORTS, arrange, classOf, cycle, noFilter, type Sort } from "../weaponlist";
 
 export interface Pending { spec: WeaponSpec; bank: AccItem[]; label: string }
 /** Entrada del deshacer: el arma, su spec previa y el banco previo. */
@@ -49,7 +50,7 @@ export function focusDescriptor(el: HTMLElement | null): string | null {
     ["data-uid", "uid"], ["data-acc", "acc"], ["data-detach", "detach"], ["data-zone", "zone"], ["data-slot", "slot"],
     ["data-bk", "bk"], ["data-act", "act"], ["data-paint", "paint"], ["data-reticle", "reticle"], ["data-rcolor", "rcolor"],
     ["data-hold", "hold"], ["data-lo-apply", "loApply"], ["data-lo-over", "loOver"], ["data-lo-del", "loDel"],
-    ["data-tune", "tune"], ["data-holdat", "holdat"],
+    ["data-tune", "tune"], ["data-holdat", "holdat"], ["data-cyc", "cyc"],
   ];
   for (const [sel, key] of attrs) { const v = ds[key]; if (v !== undefined) return `[${sel}="${v}"]`; }
   return null;
@@ -65,6 +66,8 @@ export class WorkshopScreen {
   inspect = false;
   private sel: Item | null = null;
   private undo = new UndoStack();
+  /** Lista de armas: orden, filtro y arma fijada para comparar (uid). */
+  private sort: Sort = "rarity"; private filter = noFilter(); private pin: number | null = null;
   private bankKind: AccKind | "all" = "all";
   private bankSort: "zone" | "name" = "zone";
   /** Spec del arma cuando empezó a moverse el deslizador de agarre (una entrada de deshacer por edición). */
@@ -121,6 +124,7 @@ export class WorkshopScreen {
     this.tuneBase = null; this.tuneDirty = false; this.loadoutsOpen = false; this.loPreview = null;
     this.fitCache.clear(); this.pvUid = null; this.explainKey = null; this.slotGeo = {};
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
+    if (this.pin != null && !this.inv.carried.some((x) => x.uid === this.pin)) this.pin = null;
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.view.onSlots = (p) => this.drawSlots(p);
     this.render();
@@ -135,6 +139,27 @@ export class WorkshopScreen {
   back() {
     if (this.loPreview) { this.loPreview = null; this.render("side"); return; }
     this.close();
+  }
+  /** Armas que lleva encima, las equipadas primero y el resto filtradas y ordenadas. */
+  private weapons() {
+    const list = arrange(this.inv.carried, this.filter, this.sort), eq = this.inv.equip;
+    return [...eq.filter((x): x is Item => !!x && list.includes(x)), ...list.filter((x) => !eq.includes(x))];
+  }
+  /** Orden, filtros, favorita y comparar: van dentro de la lista (se desplazan con ella y no le quitan sitio). */
+  private toolsHTML() {
+    const it = this.sel, fav = !!it?.spec.fav, pinned = !!it && this.pin === it.uid, f = this.filter;
+    const cyc = (k: string, lab: string, v: string) => `<button type="button" class="cyc" data-cyc="${k}"><span>${lab}</span><b>${v}</b></button>`;
+    return `<div class="wstools">${cyc("sort", t("ui.sortBy"), t(`sort.${this.sort}`))}${cyc("cls", t("ui.class"), f.cls === "all" ? t("ui.all") : t(`type.${f.cls}`))}${cyc("mark", "★", t(`mark.${f.mark}`))}
+      ${it ? `<button type="button" class="chip ${fav ? "on" : ""}" data-act="fav" aria-pressed="${fav}">★ ${t(fav ? "ui.unfav" : "ui.favBtn")}</button><button type="button" class="chip ${pinned ? "on" : ""}" data-act="cmp" aria-pressed="${pinned}">⇄ ${t(this.pin == null ? "cmp.do" : pinned ? "cmp.stop" : "cmp.other")}</button>` : ""}</div>`;
+  }
+  /** Arma fijada con la que se compara la elegida (null si no hay o es la misma). */
+  private get pinned(): WeaponSpec | null { const p = this.pin != null && this.pin !== this.sel?.uid ? this.inv.byUid(this.pin) : null; return p?.spec ?? null; }
+  /** Ficha del arma (o de cómo quedaría): las dos lado a lado si hay una fijada. */
+  private cardHTML(s: WeaponSpec) {
+    const eq = this.inv.current, vs = this.inspect && eq && eq !== this.sel ? eq.spec : null;
+    if (this.pinned) return compareCard(this.pinned, s);
+    const hint = this.pin != null ? `<p class="note cmphint">⇄ ${t("cmp.hint", { n: nameOf(s) })}</p>` : "";
+    return hint + weaponCard(s, vs, !this.inspect ? "" : t(vs ? "ui.vsEquipped" : "ui.equippedNow"), { wide: true });
   }
 
   private get shown(): WeaponSpec | null { return this.sel?.spec ?? null; }
@@ -157,16 +182,15 @@ export class WorkshopScreen {
       // Un solo inv.find por arma (antes se llamaba dos veces)
       const slots = new Map<number, number | null>();
       for (const x of this.inv.carried) { const p = this.inv.find(x.uid); slots.set(x.uid, p?.area === "equip" ? p.index : null); }
-      $("ws-list").innerHTML = this.inv.carried.map((x) => tileHTML(x, { sel: x === it, small: true, slot: slots.get(x.uid) ?? null })).join("");
+      const list = this.weapons();
+      $("ws-list").innerHTML = this.toolsHTML() + (list.map((x) => tileHTML(x, { sel: x === it, small: true, slot: slots.get(x.uid) ?? null, pin: x.uid === this.pin, cmp: this.pin != null && this.pin !== x.uid ? this.inv.byUid(this.pin)?.spec : null })).join("") || (this.inv.carried.length ? `<p class="note">${t("ui.noMatch")}</p>` : ""));
       this.thumbs.fill($("ws-list"), this.inv.carried);
     }
     // Vista y ficha
     const eq = this.inv.current;
     if (has("card")) {
       $("ws-tags").innerHTML = `<span>${t("ui.dragZoom")}</span>`;
-      $("ws-card").innerHTML = !s ? "" : this.inspect
-        ? weaponCard(s, eq && eq !== it ? eq.spec : null, eq && eq !== it ? t("ui.vsEquipped") : t("ui.equippedNow"), { wide: true })
-        : weaponCard(s, null, "", { wide: true });
+      $("ws-card").innerHTML = s ? this.cardHTML(s) : "";
       this.pvUid = null;
       void this.view.show(this.shown);
     }
@@ -185,8 +209,8 @@ export class WorkshopScreen {
       if (!has("card")) this.restoreCardStats();
     }
     if (has("foot")) {
-      $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) :
-        keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("Esc", "Ⓑ", t("ui.back"));
+      $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) :
+        keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) + keyHint("Esc", "Ⓑ", t("ui.back"));
     }
     if (keep) this.refocus(keep);
   }
@@ -293,6 +317,7 @@ export class WorkshopScreen {
   /** Restaura la ficha de estadísticas sin vista previa (si había una pieza previsualizada). */
   private restoreCardStats() {
     if (this.pvUid == null) return;
+    if (this.pinned && this.sel) { $("ws-card").innerHTML = this.cardHTML(this.sel.spec); this.pvUid = null; return; }
     const card = this.el.querySelector<HTMLElement>("#ws-card .card .stats");
     if (card && this.sel) { card.innerHTML = statsHTML(this.sel.spec, null); card.classList.remove("preview"); delete card.dataset.pv; }
     this.pvUid = null;
@@ -304,12 +329,13 @@ export class WorkshopScreen {
     const b = el?.closest<HTMLElement>(".bankitem.fit");
     const uid = b?.dataset.acc != null ? Number(b.dataset.acc) : null;
     if (uid === this.pvUid) return;
-    const card = this.el.querySelector<HTMLElement>("#ws-card .card .stats");
-    if (!card) return;
     if (uid === null) { this.restoreCardStats(); return; }
+    const card = this.el.querySelector<HTMLElement>(this.pinned ? "#ws-card .cmprows" : "#ws-card .card .stats");
+    if (!card) return;
     const a = this.inv.bank.find((x) => x.uid === uid); if (!a) return;
     try {
       const spec = structuredClone(this.sel.spec); attach(this.gen, spec, a); spec.stats = computeStats(spec);
+      if (this.pinned) { $("ws-card").innerHTML = this.cardHTML(spec); this.pvUid = uid; return; }
       card.innerHTML = statsHTML(spec, this.sel.spec); card.classList.add("preview"); card.dataset.pv = "1";
       this.pvUid = uid;
     } catch { /* (si no encaja, se queda la ficha actual) */ }
@@ -360,7 +386,8 @@ export class WorkshopScreen {
     this.inv.bank = u.bank;
     const it = this.inv.byUid(u.uid);
     if (it) {
-      it.spec = u.spec; it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
+      const fav = it.spec.fav; it.spec = u.spec; it.spec.fav = fav; // (deshacer una pieza no le quita la marca de favorita)
+      it.ammo = Math.min(it.ammo, it.spec.stats.cargador);
       this.thumbs.forget(it.uid); this.hooks.changed(it);
       if (it !== this.sel) { this.sel = it; this.view.resetYaw = true; }
     }
@@ -430,7 +457,8 @@ export class WorkshopScreen {
     }
     // Ficha en sitio: con el ajuste solo cambian las barras de estadísticas y el daño; no se reemplaza #ws-card
     const card = this.el.querySelector<HTMLElement>("#ws-card .card");
-    if (card) {
+    if (this.pinned) $("ws-card").innerHTML = this.cardHTML(it.spec);
+    else if (card) {
       const stats = card.querySelector<HTMLElement>(".stats");
       if (stats) { stats.innerHTML = statsHTML(it.spec, null); stats.classList.remove("preview"); delete stats.dataset.pv; }
       const dmg = card.querySelector<HTMLElement>(".big strong");
@@ -575,6 +603,13 @@ export class WorkshopScreen {
     if (target.closest("[data-close]")) return this.back();
     const tile = target.closest<HTMLElement>(".tile[data-uid]");
     if (tile) { this.sel = this.inv.byUid(Number(tile.dataset.uid)); this.view.resetYaw = true; return this.render("list", "card", "side"); }
+    const cy = target.closest<HTMLElement>("[data-cyc]")?.dataset.cyc;
+    if (cy) {
+      if (cy === "sort") this.sort = cycle(SORTS, this.sort);
+      else if (cy === "mark") this.filter.mark = cycle(MARKS, this.filter.mark);
+      else this.filter.cls = cycle(["all", ...new Set(this.inv.carried.map((x) => classOf(x.spec)))], this.filter.cls);
+      return this.render("list");
+    }
     const s = this.sel?.spec; if (!s) return;
     // Configuraciones con nombre: aplicar (muestra el plan), sobrescribir o borrar (confirmación suave)
     const lb = target.closest<HTMLElement>("[data-lo-apply],[data-lo-over],[data-lo-del]");
@@ -647,6 +682,8 @@ export class WorkshopScreen {
     else if (a === "loConfirm") this.applyLoadout();
     else if (a === "loCancel") { this.loPreview = null; this.render("side"); }
     else if (a === "rename" && this.sel) this.hooks.rename(this.sel);
+    else if (a === "cmp" && this.sel) { this.pin = this.pin === this.sel.uid ? null : this.sel.uid; this.render("list", "card"); }
+    else if (a === "fav" && this.sel) { const sp = this.sel.spec; sp.fav = !sp.fav || undefined; this.hooks.toast(t(sp.fav ? "ui.favOn" : "ui.favOff")); this.render("list"); }
   }
   key(code: string) {
     // Enter/Espacio en una fila de ranura (div con role=button) la activa; en botones nativos se deja el clic del navegador
@@ -657,13 +694,16 @@ export class WorkshopScreen {
     }
     if (code === "KeyZ") { this.action("undo"); return true; }
     if (code === "KeyR") { this.action("rename"); return true; }
+    if (code === "KeyC" || code === "KeyF") { this.action(code === "KeyC" ? "cmp" : "fav"); return true; }
     if (code === "KeyX") { const f = document.activeElement?.closest<HTMLElement>("[data-detach]"); f?.click(); return !!f; }
     return false;
   }
   pad(b: number) {
     if (b === 4) { this.action("undo"); return true; }
     if (b === 3) { this.action("rename"); return true; }
-    if (b === 2) { const z = this.el.querySelector<HTMLElement>("[data-detach]:not([disabled])"); z?.click(); return !!z; }
+    if (b === 9 || b === 10) { this.action(b === 9 ? "cmp" : "fav"); return true; }
+    const zone = document.activeElement?.closest(".zone")?.querySelector<HTMLElement>("[data-detach]:not([disabled])"); // (Ⓧ desmonta la ranura enfocada; si no hay ninguna, la primera que tenga algo)
+    if (b === 2) { const z = zone ?? this.el.querySelector<HTMLElement>("[data-detach]:not([disabled])"); z?.click(); return !!z; }
     return false;
   }
 }
