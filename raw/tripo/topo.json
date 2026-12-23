@@ -1,0 +1,33 @@
+{
+ "id": "topo",
+ "tipo": "shotgun",
+ "nombre": "TOPO-12",
+ "era": "modern",
+ "accion": "bombeo",
+ "alisar": 0,
+ "triangulos": 18000,
+ "largo": 0.87,
+ "piezas": {
+  "tripo_part_4": "empunadura",
+  "tripo_part_0": "cajon",
+  "tripo_part_2": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_16": "cajon",
+  "tripo_part_17": "cajon",
+  "tripo_part_18": "cajon",
+  "tripo_part_19": "cajon",
+  "tripo_part_1": "canon",
+  "tripo_part_3": "canon",
+  "tripo_part_6": "canon",
+  "tripo_part_7": "canon",
+  "tripo_part_8": "canon",
+  "tripo_part_13": "canon"
+ },
+ "estado": "aprobada"
+}

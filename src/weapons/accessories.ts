@@ -40,6 +40,12 @@ export const ACCESSORIES: AccessoryDef[] = [
   // SMGSUPP en subfusiles
   { id: "acc:sup-mk23", kind: "muzzle", mods: { precision: 4, alcance: 5, manejo: -2 }, quiet: true, for: ["pistol"], glb: "sup_mk23.glb", bore: 1.75, center: true },
   { id: "acc:sup-compact", kind: "muzzle", mods: { precision: 4, alcance: 6, manejo: -2 }, quiet: true, for: ["smg"], glb: "sup_smgsupp.glb", bore: 2.4, center: true },
+  // Accesorios separados de las armas importadas el 23/12 (URO, HALCÓN, LIRÓN, CIGARRA y TORO)
+  { id: "acc:brake-uro", kind: "muzzle", mods: { manejo: 6, precision: 1 }, for: ["revolver"], glb: "rev_freno_uro.glb", bore: 1, center: true },
+  { id: "acc:flashhider-flor", kind: "muzzle", mods: { precision: 3, manejo: 2 }, for: ["rifle", "bullpup", "smg", "lmg"], glb: "fus_apagallamas_halcon.glb", bore: 1.45, center: true },
+  { id: "acc:flashhider-garra", kind: "muzzle", mods: { precision: 2, manejo: 3 }, for: ["rifle", "bullpup", "smg", "lmg"], glb: "fus_apagallamas_liron.glb", bore: 1.4, center: true },
+  { id: "acc:sup-hex", kind: "muzzle", mods: { precision: 5, alcance: 7, manejo: -3 }, quiet: true, for: ["rifle", "bullpup", "smg"], glb: "fus_silenciador_cigarra.glb", bore: 1.75, center: true },
+  { id: "acc:sup-pesado", kind: "muzzle", mods: { precision: 5, alcance: 8, manejo: -4 }, quiet: true, for: ["lmg", "sniper"], glb: "lmg_silenciador_toro.glb", bore: 2, center: true },
   { id: "acc:bipod-fold", kind: "device", mods: { precision: 6, alcance: 2, manejo: -5 }, for: ["lmg", "sniper", "rifle"], glb: "bipode_plegable.glb", deploy: true },
   // Lanzadores bajo el cañón (93): módulos legendarios con munición propia. Van en la ranura Módulo (zona `light`)
   // y, al montarlos, ocupan también la de bajo el cañón (`device`, que queda bloqueada hasta quitarlos).

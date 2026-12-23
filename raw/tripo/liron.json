@@ -1,0 +1,32 @@
+{
+ "id": "liron",
+ "tipo": "bullpup",
+ "nombre": "LIRON-7",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "boca": {
+  "R": 0.0088,
+  "r": 0.0045,
+  "sale": 0.13,
+  "y": 0.0595,
+  "x": 0.206
+ },
+ "piezas": {
+  "tripo_part_2": "culata",
+  "tripo_part_3": "empunadura",
+  "tripo_part_4": "cargador",
+  "tripo_part_1": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_0": "canon",
+  "tripo_part_6": "accesorio",
+  "tripo_part_7": "accesorio"
+ },
+ "accesorios": {
+  "tripo_part_7": "fus_apagallamas_liron"
+ },
+ "estado": "aprobada"
+}

@@ -1,0 +1,30 @@
+{
+ "id": "coyote",
+ "tipo": "rifle",
+ "nombre": "COYOTE-7",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "largo": 0.8,
+ "piezas": {
+  "tripo_part_0": "culata",
+  "tripo_part_5": "empunadura",
+  "tripo_part_3": "cargador",
+  "tripo_part_2": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_16": "cajon",
+  "tripo_part_1": "canon",
+  "tripo_part_4": "canon",
+  "tripo_part_14": "canon"
+ },
+ "estado": "aprobada"
+}

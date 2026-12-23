@@ -1,0 +1,23 @@
+{
+ "id": "lince",
+ "tipo": "rifle",
+ "nombre": "LINCE-7",
+ "era": "modern",
+ "accion": "automatica",
+ "piezas": {
+  "tripo_part_0": "culata",
+  "tripo_part_1": "cortar",
+  "tripo_part_2": "guardamanos",
+  "tripo_part_3": "cargador",
+  "tripo_part_6": "canon",
+  "tripo_part_7": "guardamanos",
+  "tripo_part_8": "cajon"
+ },
+ "estado": "aprobada",
+ "alisar": 0,
+ "triangulos": 20000,
+ "recortes": {
+  "tripo_part_7": 0.134,
+  "tripo_part_8": 0.146
+ }
+}

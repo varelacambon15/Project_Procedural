@@ -44,7 +44,7 @@ export const magAjenoCap = (type: WeaponType, naturalH: number, want: number): n
  * `x-shotgun-1` lleva su guardamonte integrado (segundo guardamonte al frente), el frente de `x-subfusil-9` y los
  * frentes/culatas de `x-subfusil-2`/`x-subfusil-5` arrastraban bloques sueltos del GLB del donante.
  */
-const PART_OUT = new Set<string>([
+const PART_OUT = new Set<string>(["x-t-cigarra:front" /* (23/12: solo el cañón pelado; en otra quedaba una varilla) */,
   "x-shotgun-1:grip", "x-subfusil-9:front", "x-subfusil-2:stock", "x-subfusil-5:front",
   "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
   "x-p4-mosin:stock", // (E35: culata de fusil clásico, sin empuñadura: en la vorona-d y la rpd, que la llevan en la culata, el arma quedaba sin nada que agarrar detrás del gatillo)
@@ -70,6 +70,8 @@ const MANGO_MAX = 0.13;
 const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
 /** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal); fusil-4, que lleva el suyo por dentro (411 mm de largo). */
 const CARGADOR_PROPIO = new Set<string>(["x-k-mauler-b", "x-p6-gseries", "x-fusil-4"]);
+/** Solo les vale su propio frente: en TOPO va metido entre los dos tubos del cajón y en CIGARRA el guardamanos es parte del cajón. */
+const FRENTE_PROPIO = new Set<string>(["x-t-topo", "x-t-cigarra"]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -391,6 +393,8 @@ export function archetypeOf(spec: Pick<WeaponSpec, "type" | "archetype">): Arch 
   const info = TYPE_INFO[spec.type as BaseType];
   return info.archetypes.find((a) => a.id === spec.archetype) ?? info.archetypes[0];
 }
+/** Pistola cuya pieza delantera es solo la punta del cañón: no se estira (asomaba como un tubito) ni lleva nada colgado o enrollado. */
+export const soloPunta = (e?: AssetEntry | null) => { const f = e?.partBounds?.front, c = e?.partBounds?.receiver; return e?.type === "pistol" && !!f && !!c && f.max[0] - f.min[0] <= 0.06 && f.max[1] - f.min[1] < (c.max[1] - c.min[1]) * 0.72; };
 
 export class WeaponGenerator {
   readonly byType = new Map<WeaponType, AssetEntry[]>();
@@ -756,7 +760,7 @@ export class WeaponGenerator {
         // hasta quedar desproporcionadas con el cajón (frente de 80 mm sobre cajón de 186 mm, auditoría 22a)
         // (las culatas sueltas son de fusil: en un subfusil quedaban como una placa)
         const stocks = donors("stock", (w) => (w.donor ? cls(type) === "long" : cls(w.type) === cls(type))).filter(fit("rear")).filter(libOk("rear")).filter((w) => !!w.donor || !culataTaco(w));
-        const fronts = donors("front", (w) => (!!w.donor && type !== "sniper") || w.type === type || (cls(w.type) === cls(type) && type !== "sniper" && w.type !== "sniper")).filter(fit("front")).filter(libOk("front"));
+        const fronts = donors("front", (w) => !soloPunta(w) && ((!!w.donor && type !== "sniper") || w.type === type || (cls(w.type) === cls(type) && type !== "sniper" && w.type !== "sniper"))).filter(fit("front")).filter(libOk("front"));
         const grips = donors("grip", () => true).filter(fit("grip")).filter(libOk("grip"));
         // Piezas sueltas de la biblioteca: menos frecuentes que las de armas reales (son muchas y más sencillas) y solo
         // si la junta casi coincide (sin agrandarlas hasta parecer bloques)
@@ -773,7 +777,7 @@ export class WeaponGenerator {
           // (en el kit del usuario la variedad viene de sus piezas: se cambian más a menudo)
           const kp = base.pack === "kit39" ? 0.75 : 0.5;
           // (guardamanos y culata primero: son las que más cambian la silueta; la empuñadura, menos a menudo)
-          const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
+          const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 && !FRENTE_PROPIO.has(base.id) && !soloPunta(base) ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
           // (cañón y depósito sueltos, uno encima del otro, sobre un tambor: el cañón quedaba al aire por encima del cajón)
           if (/revolver/.test(base.action ?? "") && !hg && ["x-k-cobb-500", "x-k-borgia-f", "x-k-borgia-12", "x-p5-esc1", "x-p3-toz-106"].includes(c.front.id)) c.front = base;
           // (el aro del punto de mira del subfusil corto, 3,5 cm sobre un cajón bajo, obligaba a un alza en lo alto de un poste)
@@ -1264,11 +1268,14 @@ export class WeaponGenerator {
     if (tw.rail || tw.device || wantBipod || long || tw.light) {
       const wantRail = !!tw.rail, wantDev = !!tw.device, wantLight = !!tw.light; tw.rail = null; tw.device = null; tw.light = null;
       const { byRole } = this.placedParts(layout, parts, tw, bl);
-      const zone = byRole.get(layout === "modular-long" ? "front" : isKitPistol ? "receiver" : layout === "kit" ? "barrel" : "body");
+      // Pistola despiezada cuyo «guardamanos» es solo la punta del cañón: la linterna o el láser van en el costado del
+      // armazón (en la punta tapaban la boca; nota del usuario del 23/12)
+      const punta = layout === "modular-long" && soloPunta(this.byId.get(parts.find((p) => p.role === "front")?.from ?? ""));
+      const zone = byRole.get(punta ? "receiver" : layout === "modular-long" ? "front" : isKitPistol ? "receiver" : layout === "kit" ? "barrel" : "body");
       if (zone) {
         const sp = spans([zone]);
         const xs = sp.map((p) => p[0]); const xa = Math.min(...xs), xb = Math.max(...xs);
-        const z0 = layout === "modular-long" ? xa : xa + (xb - xa) * (long ? 0.55 : 0.45), z1 = xb;
+        const z0 = layout === "modular-long" && !punta ? xa : xa + (xb - xa) * (long ? 0.55 : 0.45), z1 = xb;
         const at = (x: number, w = 0.012) => sp.filter((p) => Math.abs(p[0] - x) < w);
         const colH = (x: number) => { const c = at(x); return c.length ? Math.max(...c.map((p) => p[2])) - Math.min(...c.map((p) => p[1])) : 0; };
         const hMax = Math.max(0, ...sp.filter((p) => p[0] >= z0 && p[0] <= z1).map((p) => colH(p[0])));
@@ -1305,7 +1312,9 @@ export class WeaponGenerator {
             const ownDev = serie(this.kit, base, "agarres");
             if (devs.length) tw.device = { id: ownDev.length && r() < 0.7 ? ownDev[0] : pick(r, devs).id, at: [x, lo] };
             // Armas cortas: en el costado del armazón (debajo quedaba flotando, auditoría 22a)
-            else if (!long) { const zone = { at: [x, (lo + hiY) / 2] as [number, number], side: true }; tw.light = { id: pick(r, this.handgunLights()).id, ...zone }; tw.lightZone = zone; }
+            // (con raíl de verdad bajo el armazón, colgado de él, delante del guardamonte: donde lo lleva una pistola moderna)
+            else if (!long) { const abajo = punta ? [0.8, 0.76, 0.84, 0.72].map((u) => xa + (xb - xa) * u).find((v) => { const L = [-0.03, -0.015, 0, 0.015].map((d) => Math.min(...at(v + d, 0.006).map((p) => p[1]))); return L.every(Number.isFinite) && Math.max(...L) - Math.min(...L) < 0.006 && v + 0.035 < xb; }) : undefined;
+              const zone = abajo !== undefined ? { at: [abajo, Math.min(...at(abajo).map((p) => p[1]))] as [number, number], side: false } : { at: [x, punta ? lo + (hiY - lo) * 0.32 : (lo + hiY) / 2] as [number, number], side: true }; tw.light = { id: pick(r, this.handgunLights()).id, ...zone }; tw.lightZone = zone; }
             break;
           }
         }
@@ -1427,7 +1436,7 @@ export class WeaponGenerator {
     const thick = base ? Math.min(0.05, (base.bounds.max[2] - base.bounds.min[2]) * 0.75) : 0.03;
     const spanOf = (role: string) => { const p = byRole.get(role); return p ? spans([p]) : []; };
     const recv = spanOf(layout === "body" ? "body" : "receiver");
-    const front = layout === "body" ? recv.filter((p) => { const xs = recv.map((q) => q[0]); const a = Math.min(...xs), b = Math.max(...xs); return p[0] > a + (b - a) * 0.58 && p[0] < b - (b - a) * 0.05; }) : spanOf("front");
+    const front = layout === "modular-long" && soloPunta(this.byId.get(parts.find((p) => p.role === "front")?.from ?? "")) ? [] : layout === "body" ? recv.filter((p) => { const xs = recv.map((q) => q[0]); const a = Math.min(...xs), b = Math.max(...xs); return p[0] > a + (b - a) * 0.58 && p[0] < b - (b - a) * 0.05; }) : spanOf("front");
     const stock = spanOf("stock");
     const out: NonNullable<Tweaks["eraAdds"]> = { adapters: [], tapes: [], patches: [] };
     let any = false;
@@ -1709,7 +1718,7 @@ function placeLongPart(recv: AssetEntry, d: AssetEntry, role: "stock" | "front" 
   const sv = pieceScale(recv, d, role, tw);
   const face = d.joints![role === "stock" ? "stockFace" : role === "front" ? "frontFace" : "gripFace"].pos;
   const at = recv.joints![role === "stock" ? "rear" : role].pos;
-  const stretch = role === "stock" ? midZone(prof.x0, face[0], tw.stock, 0.25, 0.2, true) : role === "front" ? midZone(face[0], prof.x1, tw.front, 0.15, 0.25) : null;
+  const stretch = role === "stock" ? midZone(prof.x0, face[0], tw.stock, 0.25, 0.2, true) : role === "front" && !soloPunta(d) ? midZone(face[0], prof.x1, tw.front, 0.15, 0.25) : null;
   const own = d.id === recv.id;
   const off: [number, number, number] = own ? [face[0] * (1 - sv[0]), at[1] * (1 - sv[1]), 0] : [at[0] - face[0] * sv[0], at[1] - face[1] * sv[1], 0];
   if (role === "stock" && tw.fold) return { profile: prof, stretch, scale: [-sv[0], sv[1], sv[2]], offset: [2 * at[0] - off[0], off[1], 0] };

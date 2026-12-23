@@ -1,0 +1,36 @@
+{
+ "id": "morsa",
+ "tipo": "bullpup",
+ "nombre": "MORSA-7",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "piezas": {
+  "tripo_part_1": "cortar",
+  "tripo_part_7": "cortar",
+  "tripo_part_4": "culata",
+  "tripo_part_5": "empunadura",
+  "tripo_part_6": "cargador",
+  "tripo_part_0": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_2": "canon",
+  "tripo_part_3": "canon",
+  "tripo_part_11": "canon"
+ },
+ "cortes": {
+  "guardamanos": 0.04,
+  "empunadura": {
+   "x0": -0.3,
+   "x1": -0.29,
+   "y": -0.2,
+   "s0": -0.3,
+   "s1": -0.29
+  }
+ },
+ "estado": "aprobada"
+}

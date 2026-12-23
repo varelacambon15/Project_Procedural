@@ -1,0 +1,39 @@
+{
+ "id": "mirlo",
+ "tipo": "smg",
+ "nombre": "MIRLO-9",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 18000,
+ "piezas": {
+  "tripo_part_1": "cortar",
+  "tripo_part_0": "culata",
+  "tripo_part_6": "culata",
+  "tripo_part_16": "culata",
+  "tripo_part_5": "cargador",
+  "tripo_part_3": "empunadura",
+  "tripo_part_2": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_4": "canon",
+  "tripo_part_8": "canon",
+  "tripo_part_9": "canon",
+  "tripo_part_10": "canon",
+  "tripo_part_12": "canon",
+  "tripo_part_13": "canon"
+ },
+ "cortes": {
+  "guardamanos": 0.0805,
+  "empunadura": {
+   "x0": -0.14,
+   "x1": -0.12,
+   "y": -0.08,
+   "s0": -0.14,
+   "s1": -0.12
+  }
+ },
+ "estado": "aprobada"
+}

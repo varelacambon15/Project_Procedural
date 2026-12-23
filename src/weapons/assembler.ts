@@ -5,7 +5,7 @@ import { buildLight } from "./lights";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { NO_TWEAKS, type AssetEntry, type PartRole, type WeaponSpec } from "./types";
-import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magAjenoCap, magInGrip, magScaleCap, pieceScale, slideFront, type WeaponGenerator } from "./generator";
+import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magAjenoCap, magInGrip, magScaleCap, pieceScale, slideFront, soloPunta, type WeaponGenerator } from "./generator";
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
@@ -643,7 +643,7 @@ export class WeaponAssembler {
           const k = sv.y;
           // Largo por zonas: solo se estira el tramo central; los extremos con detalle quedan intactos
           const prof = donor.profiles?.[role], fx = donor.joints![face].pos[0];
-          const zone = !prof ? null : role === "stock" ? midZone(prof.x0, fx, tw.stock, 0.25, 0.2, true) : role === "front" ? midZone(fx, prof.x1, tw.front, 0.15, 0.25) : null;
+          const zone = !prof ? null : role === "stock" ? midZone(prof.x0, fx, tw.stock, 0.25, 0.2, true) : role === "front" && !soloPunta(donor) ? midZone(fx, prof.x1, tw.front, 0.15, 0.25) : null;
           if (zone) stretchNode(node, zone);
           node.scale.copy(sv);
           const anchor = v3(J[joint].pos);
@@ -1536,7 +1536,7 @@ export class WeaponAssembler {
     // el arma lleva sus miras de hierro (defaultIron) y la óptica se monta como accesorio desmontable (nota del usuario:
     // «o tengan mira de hierro, o miras desmontables»; antes el taller decía «óptica vacía» con una óptica a la vista)
     const os = this.gen.byId.get(spec.parts[0].from)?.ownSight;
-    if (spec.optic || (os && !ownIrons(this.gen.byId.get(spec.parts[0].from)))) for (const p of decor) p.object.visible = false;
+    if (spec.optic || !ownIrons(this.gen.byId.get(spec.parts[0].from))) for (const p of decor) p.object.visible = false;
     // Sin mira montada se apunta por la de serie del modelo (su alza), si la tiene
     let ownSight: { kind: string; zoom: number } | undefined;
     if (!spec.optic && os && os.kind === "alza" && decor.length) {
@@ -1824,7 +1824,7 @@ function pistolStockAt(spec: WeaponSpec, s: ProcStock, prof: { x0: number; x1: n
   return { ...s, at: [prof.x0 + (prof.x1 - prof.x0) * 0.1, Math.max(s.at[1], t + 0.003)] };
 }
 /** Muñeca de la culata (donde va la mano de disparo) por cajón, o por cajón+culata, en fracciones de la caja del cajón: x desde su trasera, y desde abajo. */
-const MUNECA: Record<string, [number, number]> = {
+const MUNECA: Record<string, [number, number]> = { "x-t-cigarra": [0.54, 0.38],
   "x-p4-mosin": [-0.09, 0.42],
   "x-p4-mosin+x-k-vorona-d": [-0.09, 0.3], // (culata con hueco para el pulgar: la mano abraza su montante)
   "x-shotgun-1": [-0.4, 0.28],

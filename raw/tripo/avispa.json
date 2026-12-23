@@ -1,0 +1,31 @@
+{
+ "id": "avispa",
+ "tipo": "smg",
+ "nombre": "AVISPA-9",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 18000,
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_1": "culata",
+  "tripo_part_2": "cargador",
+  "tripo_part_7": "empunadura",
+  "tripo_part_3": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_4": "cortar"
+ },
+ "cortes": {
+  "guardamanos": 0.0985,
+  "empunadura": {
+   "x0": -0.14,
+   "x1": -0.12,
+   "y": -0.08,
+   "s0": -0.14,
+   "s1": -0.12
+  }
+ },
+ "estado": "aprobada"
+}

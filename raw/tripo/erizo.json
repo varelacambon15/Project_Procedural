@@ -1,0 +1,36 @@
+{
+ "id": "erizo",
+ "tipo": "shotgun",
+ "nombre": "ERIZO-12",
+ "era": "modern",
+ "accion": "bombeo",
+ "alisar": 0,
+ "triangulos": 18000,
+ "largo": 0.87,
+ "piezas": {
+  "tripo_part_0": "culata",
+  "tripo_part_3": "empunadura",
+  "tripo_part_1": "cajon",
+  "tripo_part_4": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_2": "canon",
+  "tripo_part_5": "cortar",
+  "tripo_part_6": "canon",
+  "tripo_part_8": "canon",
+  "tripo_part_9": "canon",
+  "tripo_part_11": "canon"
+ },
+ "estado": "aprobada",
+ "cortes": {
+  "guardamanos": 0.23,
+  "empunadura": {
+   "x0": -0.5,
+   "x1": -0.49,
+   "y": -0.4,
+   "s0": -0.5,
+   "s1": -0.49
+  },
+  "mira": null
+ }
+}

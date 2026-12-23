@@ -599,14 +599,15 @@ export class Gun {
   private buildCounter(m: AssembledWeapon, part: AssembledWeapon["parts"][number]) {
     m.group.updateMatrixWorld(true); part.object.visible = false;
     // (como en los shooters: la pantallita va en el costado del cajón, delante de la mano, donde se ve siempre)
-    const inv = m.group.matrixWorld.clone().invert(), hx = m.handles.grip.x + 0.11, v = new THREE.Vector3(); let zMin = 0, yTop = -1, yBot = 1;
+    const corta = /pistol|revolver/.test(this.spec?.type ?? ""), e = corta ? 0.62 : 1; // (en un arma corta la pantalla de fusil tapaba media corredera)
+    const inv = m.group.matrixWorld.clone().invert(), hx = m.handles.grip.x + (corta ? 0.085 : 0.11), v = new THREE.Vector3(); let zMin = 0, yTop = -1, yBot = 1;
     for (const p of m.parts) { if (["magazine", "scope", "accessory", "device", "muzzle", "stock"].includes(p.role)) continue; p.object.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh) return; const pos = me.geometry.attributes.position; for (let i = 0; i < pos.count; i += 2) { v.fromBufferAttribute(pos, i).applyMatrix4(me.matrixWorld).applyMatrix4(inv); if (Math.abs(v.x - hx) < 0.02) { zMin = Math.min(zMin, v.z); yTop = Math.max(yTop, v.y); yBot = Math.min(yBot, v.y); } } }); }
     const b = new THREE.Box3(new THREE.Vector3(hx - 0.025, yBot + (yTop - yBot) * 0.72 - 0.01, zMin), new THREE.Vector3(hx + 0.025, yBot + (yTop - yBot) * 0.72 + 0.01, zMin)), c = b.getCenter(new THREE.Vector3());
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.026, 0.006), new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.6, metalness: 0.4 })); bezel.position.set(c.x, c.y, zMin - 0.002); m.group.add(bezel);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.058 * e, 0.026 * e, 0.006 * e), new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.6, metalness: 0.4 })); bezel.position.set(c.x, c.y, zMin - 0.002 * e); m.group.add(bezel);
     const cv = document.createElement("canvas"); cv.width = 128; cv.height = 48; const ctx = cv.getContext("2d")!, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.019), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.05 * e, 0.019 * e), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     // (el accesorio va en el costado izquierdo, que es el que se ve: la pantalla mira hacia ese lado)
-    sc.position.set(c.x, c.y, zMin - 0.0055); sc.rotation.y = Math.PI; sc.renderOrder = 11; m.group.add(sc);
+    sc.position.set(c.x, c.y, zMin - 0.0055 * e); sc.rotation.y = Math.PI; sc.renderOrder = 11; m.group.add(sc);
     this.counter = { ctx, tex }; this.refreshCounter();
   }
   /** Redibuja la cifra del contador (al cambiar de arma o al hacer una baja). */

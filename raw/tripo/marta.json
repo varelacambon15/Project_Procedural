@@ -1,0 +1,32 @@
+{
+ "id": "marta",
+ "tipo": "smg",
+ "nombre": "MARTA-9",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 18000,
+ "piezas": {
+  "tripo_part_1": "culata",
+  "tripo_part_18": "culata",
+  "tripo_part_19": "culata",
+  "tripo_part_4": "empunadura",
+  "tripo_part_3": "cargador",
+  "tripo_part_0": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_16": "cajon",
+  "tripo_part_17": "cajon",
+  "tripo_part_2": "canon",
+  "tripo_part_5": "canon",
+  "tripo_part_6": "canon",
+  "tripo_part_14": "canon",
+  "tripo_part_15": "canon"
+ },
+ "estado": "aprobada"
+}

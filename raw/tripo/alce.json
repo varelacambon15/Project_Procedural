@@ -1,0 +1,34 @@
+{
+ "id": "alce",
+ "tipo": "revolver",
+ "nombre": "ALCE-410",
+ "era": "modern",
+ "accion": "revolver_doble",
+ "alisar": 0,
+ "triangulos": 12000,
+ "piezas": {
+  "tripo_part_2": "cortar",
+  "tripo_part_5": "cortar",
+  "tripo_part_6": "cortar",
+  "tripo_part_3": "empunadura",
+  "tripo_part_4": "empunadura",
+  "tripo_part_9": "empunadura",
+  "tripo_part_0": "tambor",
+  "tripo_part_1": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon"
+ },
+ "cortes": {
+  "guardamanos": 0.055,
+  "empunadura": {
+   "x0": -0.14,
+   "x1": -0.1,
+   "y": -0.06,
+   "s0": -0.14,
+   "s1": -0.1
+  }
+ },
+ "estado": "aprobada"
+}

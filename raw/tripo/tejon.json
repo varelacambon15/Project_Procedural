@@ -1,0 +1,45 @@
+{
+ "id": "tejon",
+ "tipo": "revolver",
+ "nombre": "TEJO-44",
+ "era": "modern",
+ "accion": "revolver_doble",
+ "alisar": 0,
+ "triangulos": 12000,
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_1": "empunadura",
+  "tripo_part_7": "empunadura",
+  "tripo_part_8": "empunadura",
+  "tripo_part_17": "empunadura",
+  "tripo_part_18": "empunadura",
+  "tripo_part_20": "empunadura",
+  "tripo_part_21": "empunadura",
+  "tripo_part_2": "tambor",
+  "tripo_part_3": "tambor",
+  "tripo_part_5": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_16": "cajon",
+  "tripo_part_19": "cajon",
+  "tripo_part_4": "canon",
+  "tripo_part_10": "canon",
+  "tripo_part_12": "canon",
+  "tripo_part_13": "canon",
+  "tripo_part_22": "canon"
+ },
+ "cortes": {
+  "guardamanos": 0.0375,
+  "empunadura": {
+   "x0": -0.14,
+   "x1": -0.1,
+   "y": -0.06,
+   "s0": -0.14,
+   "s1": -0.1
+  }
+ },
+ "estado": "aprobada"
+}

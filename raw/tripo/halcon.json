@@ -1,0 +1,51 @@
+{
+ "id": "halcon",
+ "tipo": "rifle",
+ "nombre": "HALCON-5",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "boca": {
+  "R": 0.0092,
+  "r": 0.0045,
+  "sale": 0,
+  "y": null,
+  "x": null
+ },
+ "piezas": {
+  "tripo_part_1": "cortar",
+  "tripo_part_3": "culata",
+  "tripo_part_0": "cargador",
+  "tripo_part_4": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_2": "canon",
+  "tripo_part_6": "canon",
+  "tripo_part_7": "canon",
+  "tripo_part_8": "canon",
+  "tripo_part_5": "accesorio"
+ },
+ "cortes": {
+  "empunadura": {
+   "x0": -0.285,
+   "x1": -0.185,
+   "y": 0.043,
+   "s0": -0.285,
+   "s1": -0.185
+  }
+ },
+ "mover": {
+  "tripo_part_6": [
+   0,
+   0,
+   0.016
+  ]
+ },
+ "accesorios": {
+  "tripo_part_5": "fus_apagallamas_halcon"
+ },
+ "estado": "aprobada"
+}

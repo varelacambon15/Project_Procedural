@@ -1,0 +1,35 @@
+{
+ "id": "solano",
+ "tipo": "pistol",
+ "nombre": "SOLANO-45",
+ "era": "modern",
+ "accion": "semiautomatica",
+ "alisar": 0,
+ "triangulos": 12000,
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_2": "empunadura",
+  "tripo_part_11": "empunadura",
+  "tripo_part_4": "cargador",
+  "tripo_part_1": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_16": "cajon",
+  "tripo_part_17": "cajon",
+  "tripo_part_18": "cajon",
+  "tripo_part_19": "cajon",
+  "tripo_part_3": "canon"
+ },
+ "estado": "aprobada",
+ "cortes": {
+  "guardamanos": 0.3
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "id": "toro",
+ "tipo": "lmg",
+ "nombre": "TORO-7",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "boca": {
+  "R": 0.011,
+  "r": 0.0048,
+  "sale": 0,
+  "y": null,
+  "x": null
+ },
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_2": "cortar",
+  "tripo_part_9": "culata",
+  "tripo_part_4": "empunadura",
+  "tripo_part_3": "cargador",
+  "tripo_part_7": "cargador",
+  "tripo_part_13": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_1": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_8": "canon",
+  "tripo_part_10": "canon",
+  "tripo_part_5": "accesorio"
+ },
+ "cortes": {
+  "guardamanos": 0.08,
+  "empunadura": {
+   "x0": -0.5,
+   "x1": -0.49,
+   "y": -0.3,
+   "s0": -0.5,
+   "s1": -0.49
+  },
+  "cargador": {
+   "x0": -0.6,
+   "x1": -0.59,
+   "y": -0.3,
+   "s0": -0.6,
+   "s1": -0.59
+  }
+ },
+ "accesorios": {
+  "tripo_part_5": "lmg_silenciador_toro"
+ },
+ "estado": "aprobada"
+}

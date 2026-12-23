@@ -1,0 +1,26 @@
+{
+ "id": "brisa",
+ "tipo": "pistol",
+ "nombre": "BRISA-9",
+ "era": "modern",
+ "accion": "semiautomatica",
+ "alisar": 0,
+ "triangulos": 12000,
+ "estado": "aprobada",
+ "piezas": {
+  "tripo_part_1": "cortar",
+  "tripo_part_2": "empunadura",
+  "tripo_part_3": "empunadura",
+  "tripo_part_4": "cargador",
+  "tripo_part_7": "canon",
+  "tripo_part_13": "empunadura"
+ },
+ "cortes": {
+  "guardamanos": 0.3
+ },
+ "mover": {
+  "tripo_part_7": [
+   -0.0045
+  ]
+ }
+}
