@@ -14,7 +14,7 @@ import { gatillo, glueUp, glueX, sinGuarda } from "./pegar";
 import { brassDetail, qualityProfile, rarityTicks } from "./finish-data";
 import { roughnessTexture } from "./textures";
 import { contactAO, contactAOAsync } from "./ao";
-import { ADDON_ROLE, buildAddon } from "./addons";
+import { ADDON_ROLE, buildAddon, buildCheek } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { gripPoly, type PistolDesign } from "./pistolgen";
 import { buildLong } from "./longmesh";
@@ -1200,7 +1200,11 @@ export class WeaponAssembler {
       }
       if (ea.display) add(buildDisplay([ea.display[0], ea.display[1]], pared(ea.display[0], ea.display[1], 0.015, ea.display[2]) ?? ea.display[2]), "charging", proc("era-display"), [0, 0.6, 1]);
       for (const a of ea.adapters ?? []) add(buildAdapter(a[0], a[1], a[2]), "charging", proc("era-adapter"), [0, 0.5, 0]);
-      for (const t of ea.tapes ?? []) add(buildTape(t[0], t[1], t[2], t[3], t[4]), "stock", proc("era-tape"), [0, 0.5, 0]);
+      if (ea.tapes?.length) {
+        group.updateMatrixWorld(true); const estorbo = parts.filter((p) => ["scope", "accessory", "device", "magazine", "charging"].includes(p.role)).map((p) => new THREE.Box3().setFromObject(p.object)), venda = parts.filter((p) => ["stock", "receiver", "front"].includes(p.role)).map((p) => p.object);
+        const libre = (x0: number, x1: number, y0: number, y1: number) => !estorbo.some((b) => b.min.x < x1 && b.max.x > x0 && b.min.y < y1 + 0.001 && b.max.y > y0 - 0.001);
+        for (const t of ea.tapes) { const c = buildTape(venda, t[0], t[2], t[3], libre); if (c) add(c, "stock", proc("era-tape"), [0, 0.5, 0]); }
+      }
       for (const p of ea.patches ?? []) add(buildPatch(p[0], p[1], pared(p[0], p[1], 0.014, p[2]) ?? p[2]), "charging", proc("era-patch"), [0, 0, 1]);
     }
     // Añadidos estructurales (banda, tetón, cubrecañón, bípode, asa…), en la caja que usó la silueta
@@ -1210,7 +1214,8 @@ export class WeaponAssembler {
       const thick = rb ? Math.min(0.05, (rb.max.z - rb.min.z) * 0.8) : 0.03;
       // (E37) El asa de transporte cae sobre el alza y su barra tapa la vista: con miras de hierro en ese tramo, o detrás, no se pone
       const tapa = (a: NonNullable<NonNullable<WeaponSpec["tweaks"]>["adds"]>[number]) => a.kind === "handle" && !!ironSet && ironRearX !== null && sight !== null && a.x1 > ironRearX - 0.03 && a.y + a.h > sight - 0.006;
-      for (const a of spec.tweaks.adds) if (!tapa(a)) add(buildAddon(a, thick), ADDON_ROLE[a.kind], proc(`add-${a.kind}`), [0, a.y < 0 ? -0.8 : 0.8, 0]);
+      const cul = parts.find((p) => p.role === "stock")?.object;
+      for (const a of spec.tweaks.adds) if (a.kind === "cheek") { const c = cul && buildCheek(a, cul); if (c) add(c, "stock", proc("add-cheek"), [0, 0.8, 0]); } else if (!tapa(a)) add(buildAddon(a, thick), ADDON_ROLE[a.kind], proc(`add-${a.kind}`), [0, a.y < 0 ? -0.8 : 0.8, 0]);
     }
     // Marca de fabricación grabada y rareza discreta: una sola malla para todos los rasgos del cajón.
     // En Bajo solo queda la línea de marca (sin números de rareza ni grabado en el cañón).

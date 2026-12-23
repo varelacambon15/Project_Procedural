@@ -3,7 +3,7 @@
 // Roles neutros: ni las manos ni las animaciones los confunden con la empuñadura, el guardamanos o la palanca.
 import * as THREE from "three";
 import type { Addon, PartRole } from "./types";
-import { curveP, prism, softBox, turned } from "./detail";
+import { prism, softBox, turned, wallOf } from "./detail";
 import { fillet, type P2 } from "./loft";
 
 function box(w: number, h: number, d: number, x: number, y: number, z = 0, name = "add") {
@@ -18,7 +18,29 @@ export const ADDON_ROLE: Record<Addon["kind"], PartRole> = {
   cheek: "stock",
 };
 
-/** Construye un añadido. `thick` = grosor del cajón del arma (para que encaje de ancho). */
+/**
+ * Carrillera añadida: almohadilla que abraza el lomo de la culata (la sigue por debajo y le baja 5 mm por los lados), con su
+ * placa y sus dos tornillos. Antes era una cuña recta que solo tocaba por un punto y, sobre una culata inclinada o de marco,
+ * parecía un listón suelto. Si el lomo no da 5 cm seguidos de apoyo, no se pone (null).
+ */
+export function buildCheek(a: Addon, culata: THREE.Object3D): THREE.Group | null {
+  culata.updateMatrixWorld(true); const cae = new THREE.Raycaster(), abajo = new THREE.Vector3(0, -1, 0), o = new THREE.Vector3(), n = Math.max(6, Math.round((a.x1 - a.x0) / 0.007)), y = wallOf(culata);
+  const lomo = Array.from({ length: n + 1 }, (_, i) => { const x = a.x0 + ((a.x1 - a.x0) * i) / n; let t = -Infinity; for (const z of [0, 0.004, -0.004]) { cae.set(o.set(x, 1, z), abajo); const h = cae.intersectObject(culata, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h) t = Math.max(t, h.point.y); } return [x, t] as P2; });
+  // Tramo seguido más largo sin escalones y que no caiga más de 12 mm bajo su punto más alto
+  let L: P2[] = []; for (let i = 0; i < lomo.length; i++) { const r: P2[] = []; let hi = -Infinity, lo = Infinity; for (let k = i; k < lomo.length && lomo[k][1] > -1; k++) { hi = Math.max(hi, lomo[k][1]); lo = Math.min(lo, lomo[k][1]); if (hi - lo > 0.012 || (r.length && Math.abs(lomo[k][1] - r[r.length - 1][1]) > 0.0045)) break; r.push(lomo[k]); } if (r.length > L.length) L = r; }
+  if (L.length < 2 || L[L.length - 1][0] - L[0][0] < 0.05) return null;
+  const x0 = L[0][0], x1 = L[L.length - 1][0], len = x1 - x0, top = Math.max(...L.map((p) => p[1])), alto = Math.min(0.0125, Math.max(0.008, a.y + a.h - top));
+  let w = 0; for (const p of L) for (const s of [1, -1] as const) w = Math.max(w, Math.abs(y(p[0], p[1] - 0.004, s) ?? 0)); w = Math.min(0.024, Math.max(0.0085, w)) + 0.0016;
+  const en = (x: number) => { const i = Math.min(L.length - 2, Math.max(0, Math.floor(((x - x0) / len) * (L.length - 1)))), f = (x - L[i][0]) / (L[i + 1][0] - L[i][0]); return L[i][1] * (1 - f) + L[i + 1][1] * f; };
+  const g = new THREE.Group(), N = 10, sube = (x: number) => en(x) + alto * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, 0.25 + ((x1 - x) / len) * 0.6))), X = Array.from({ length: N + 1 }, (_, i) => x0 + (len * i) / N);
+  g.add(prism(fillet([...X.map((x) => [x, en(x) - 0.0052] as P2), ...[...X].reverse().map((x) => [x, sube(x)] as P2)], 0.0036, 3), -w, w, "add", Math.min(0.0045, alto * 0.42)));
+  g.add(prism(fillet([...X.slice(1, -1).map((x) => [x, en(x) - 0.0074] as P2), ...X.slice(1, -1).reverse().map((x) => [x, en(x) - 0.004] as P2)], 0.001, 2), -w + 0.0006, w - 0.0006, "procmetal", 0.0005));
+  for (const s of [1, -1]) for (const f of [0.24, 0.76]) { const x = x0 + len * f, t = turned([[0, 0], [0, 0.0026], [0.0009, 0.0026], [0.0013, 0.0021], [0.0013, 0.0012], [0.0007, 0.001], [0.0007, 0]], [0, 0, 0], "procmetal", 10); t.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2; t.position.set(x, en(x) - 0.0008, s * (w - 0.0003)); g.add(t); }
+  for (const m of g.children) (m as THREE.Mesh).castShadow = true;
+  return g;
+}
+
+/** Construye un añadido (menos la carrillera, que va con `buildCheek`). `thick` = grosor del cajón del arma (para que encaje de ancho). */
 export function buildAddon(a: Addon, thick: number): THREE.Group {
   const g = new THREE.Group();
   const L = a.x1 - a.x0, cx = (a.x0 + a.x1) / 2, cy = a.y + a.h / 2;
@@ -72,16 +94,6 @@ export function buildAddon(a: Addon, thick: number): THREE.Group {
       g.add(box(0.011, a.h, t * 0.55, a.x0 + 0.0055, cy));
       g.add(box(0.011, a.h, t * 0.55, a.x1 - 0.0055, cy));
       g.add(box(L, bar, t * 0.6, cx, a.y + a.h - bar / 2));
-      break;
-    }
-    case "cheek": {
-      // Carrillera: cuña baja y biselada que sube hacia atrás, apoyada en el lomo de la culata (antes era una caja)
-      const sh = new THREE.Shape();
-      sh.moveTo(a.x1, a.y); sh.lineTo(a.x1 - L * 0.12, a.y + a.h * 0.35);
-      sh.quadraticCurveTo(a.x0 + L * 0.55, a.y + a.h * 0.85, a.x0 + L * 0.08, a.y + a.h * 0.9);
-      sh.quadraticCurveTo(a.x0, a.y + a.h * 0.9, a.x0, a.y + a.h * 0.6); sh.lineTo(a.x0, a.y); sh.closePath();
-      const depth = t * 0.72;
-      g.add(prism(fillet(curveP(sh, 8) as P2[], 0.004, 2), -depth / 2, depth / 2, "add", Math.min(0.0055, a.h * 0.4, depth * 0.3)));
       break;
     }
   }

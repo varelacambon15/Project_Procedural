@@ -297,12 +297,60 @@ export function buildAdapter(x: number, y: number, w: number): THREE.Group {
   for (const z of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.003, 6), new THREE.MeshStandardMaterial({ name: "procpad" })); b.rotation.x = Math.PI / 2; b.position.set(x, y, z * (w * 0.55 + 0.001)); g.add(b); }
   return g;
 }
-/** Vendaje de cinta o tela alrededor de una pieza (rústica). */
-export function buildTape(x: number, y: number, len: number, h: number, w: number): THREE.Group {
-  const g = new THREE.Group();
-  const t = box(len, h * 1.08, w * 1.12, x + len / 2, y, "proctape"); g.add(t);
-  for (let k = 1; k < 4; k++) { const ridge = box(0.002, h * 1.12, w * 1.16, x + (len * k) / 4, y, "proctape"); g.add(ridge); }
-  return g;
+/**
+ * Cinta enrollada (rústica): una sola tira en espiral, ceñida a la sección real de la pieza y con las vueltas solapadas. Antes era
+ * una caja del alto y el ancho máximos, y sobre una culata de alambre o de marco parecía una almohada atada. `obj` = lo que se
+ * venda (culata, guardamanos…); `libre(x0, x1, y0, y1)` = si no hay ahí una mira o un accesorio. Con hueco en medio se venda solo el
+ * tubo; si no hay un tramo parejo de grosor razonable, no hay cinta (null).
+ */
+export function buildTape(obj: THREE.Object3D[], x: number, len: number, h: number, libre: (x0: number, x1: number, y0: number, y1: number) => boolean): THREE.Group | null {
+  const paso = 0.0095, L = Math.min(Math.max(len, 0.04), 0.068), n = Math.max(3, Math.round(L / paso)) * 2, T: number[] = [], v = new THREE.Vector3();
+  for (const o of obj) o.traverse((c) => {
+    const m = c as THREE.Mesh; if (!m.isMesh || !m.visible) return; const a = m.geometry.attributes.position, ix = m.geometry.index, N = ix ? ix.count : a.count;
+    for (let i = 0; i < N; i++) { v.fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld); T.push(v.x, v.y, v.z); }
+  });
+  // Tramos macizos del corte por x = c: [abajo, arriba, puntos (y, z)]
+  type Tramo = [number, number, P2[]]; const memo = new Map<number, Tramo[]>();
+  const corte = (c: number): Tramo[] => {
+    const k = Math.round(c * 1e5), ya = memo.get(k); if (ya) return ya; const S: Tramo[] = [];
+    for (let t = 0; t < T.length; t += 9) {
+      if ((T[t] < c && T[t + 3] < c && T[t + 6] < c) || (T[t] > c && T[t + 3] > c && T[t + 6] > c)) continue; const q: P2[] = [];
+      for (const [i, j] of [[0, 3], [3, 6], [6, 0]]) { const a = T[t + i] - c, b = T[t + j] - c; if (a * b < 0) { const f = a / (a - b); q.push([T[t + i + 1] + (T[t + j + 1] - T[t + i + 1]) * f, T[t + i + 2] + (T[t + j + 2] - T[t + i + 2]) * f]); } }
+      if (q.length === 2) S.push([Math.min(q[0][0], q[1][0]), Math.max(q[0][0], q[1][0]), q]);
+    }
+    S.sort((a, b) => a[0] - b[0]); const R: Tramo[] = [];
+    for (const s of S) { const u = R[R.length - 1]; if (u && s[0] < u[1] + 0.0015) { u[1] = Math.max(u[1], s[1]); u[2].push(...s[2]); } else R.push([s[0], s[1], [...s[2]]]); }
+    memo.set(k, R); return R;
+  };
+  let mejor: { x: number; q: Tramo[]; p: number } | null = null;
+  for (const d of [0, 0.015, -0.015, 0.03, -0.03, 0.045, -0.045, 0.06, -0.06]) for (const s0 of corte(x + d)) {
+    const q: Tramo[] = [s0]; let mal = 0;
+    for (let i = 1; i <= n; i++) {
+      const u = q[q.length - 1], w = corte(x + d + (L * i) / n).filter((r) => Math.min(r[1], u[1]) - Math.max(r[0], u[0]) > 0.6 * Math.min(r[1] - r[0], u[1] - u[0])).sort((a, b) => Math.abs(a[1] - a[0] - u[1] + u[0]) - Math.abs(b[1] - b[0] - u[1] + u[0]))[0];
+      if (!w) { mal = 9; break; } mal = Math.max(mal, Math.abs(w[1] - u[1]), Math.abs(w[0] - u[0])); q.push(w);
+    }
+    if (mal > 0.0032) continue; const alto = Math.max(...q.map((r) => r[1] - r[0])), bajo = Math.min(...q.map((r) => r[1] - r[0])); if (bajo < 0.006 || alto > 0.074) continue;
+    if (!libre(x + d, x + d + L, Math.min(...q.map((r) => r[0])), Math.max(...q.map((r) => r[1])))) continue;
+    const p = Math.abs(d) * 2 + mal * 3 + Math.abs(Math.min(h, 0.06) - alto) * 0.5; if (!mejor || p < mejor.p) mejor = { x: x + d, q, p };
+  }
+  if (!mejor) return null; const { q, x: X } = mejor, M = 26, A = Array.from({ length: M }, (_, i) => (i / M) * Math.PI * 2), gr = Math.min(0.0014, 0.0004 + Math.min(...q.map((r) => r[1] - r[0])) * 0.03);
+  // Envolvente de cada corte (la cinta tensa salta los huecos): radio en cada ángulo, desde el centro
+  const R0 = q.map((s) => {
+    const cy = (s[0] + s[1]) / 2, zs = s[2].map((p) => p[1]), cz = (Math.min(...zs) + Math.max(...zs)) / 2, P = s[2].map((p) => [p[0] - cy, p[1] - cz] as P2).sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o: P2, a: P2, b: P2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const media = (Q: P2[]) => { const H: P2[] = []; for (const p of Q) { while (H.length > 1 && cr(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); } H.pop(); return H; }, H = [...media(P), ...media([...P].reverse())];
+    const rad = (t: number) => { const dy = Math.cos(t), dz = Math.sin(t); let r = 0; H.forEach((a, i) => { const b = H[(i + 1) % H.length], ey = b[0] - a[0], ez = b[1] - a[1], D = dy * ez - dz * ey; if (Math.abs(D) < 1e-12) return; const s1 = (a[0] * ez - a[1] * ey) / D, u = (a[0] * dz - a[1] * dy) / D; if (s1 > 0 && u >= -1e-6 && u <= 1 + 1e-6) r = Math.max(r, s1); }); return r; };
+    return { cy, cz, r: A.map((t) => Math.max(rad(t), (rad(t - Math.PI / M) + rad(t + Math.PI / M)) / 2, rad(t - Math.PI / M) * 0.985, rad(t + Math.PI / M) * 0.985)) };
+  });
+  const R = R0.map((s, i) => ({ ...s, r: s.r.map((v, k) => Math.max(v, R0[i - 1]?.r[k] ?? 0, R0[i + 1]?.r[k] ?? 0)) })); // (con los cortes vecinos: los dientes de un raíl no asoman)
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], an = paso * 1.35, tot = (n / 2) * M;
+  for (let i = 0; i <= tot; i++) {
+    const k = i % M, t = A[k], c = (L * i) / tot, f = (c / L) * n, j = Math.min(n - 1, Math.floor(f)), e = f - j, r = R[j].r[k] * (1 - e) + R[j + 1].r[k] * e, cy = R[j].cy * (1 - e) + R[j + 1].cy * e, cz = R[j].cz * (1 - e) + R[j + 1].cz * e, dy = Math.cos(t), dz = Math.sin(t);
+    const fin = Math.min(1, (tot - i) / (M * 0.3)), pon = (dx: number, g0: number, nx: number, w: number) => { const g = g0 > 0 ? g0 * fin + 0.0002 * (1 - fin) : g0; pos.push(X + Math.min(L + 0.003, Math.max(-0.003, c + dx * fin)), cy + dy * (r + g), cz + dz * (r + g)); const l = Math.hypot(1, nx); nor.push(nx / l, dy / l, dz / l); uv.push(0.5, w); };
+    pon(-an / 2, 0.0003, -0.1, 0.2); pon(an / 2 - 0.0005, gr, 0, 0.5); pon(an / 2 - 0.0005, gr, 0.8, 0.5); pon(an / 2, -0.0004, 2, 0.8);
+    if (i < tot) { const a = i * 4, b = a + 4; for (const z of [0, 2]) idx.push(a + z, b + z, a + z + 1, a + z + 1, b + z, b + z + 1); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const g = new THREE.Group(); g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: "proctape" }))); return g;
 }
 /** Parche de chapa remachado (rústica). */
 export function buildPatch(x: number, y: number, side: number, s = 0.035): THREE.Group {
