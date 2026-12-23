@@ -497,6 +497,12 @@ export class WeaponAssembler {
           const ky = magScaleCap(spec.type, pl.part.bounds.max[1] - pl.part.bounds.min[1], spec.tweaks?.magLen ?? 1);
           node.scale.y = ky;
         }
+        // Escopeta del kit sin culata: el tubo donde iba montada se queda en una tapa corta (colgaba 11 cm pelado)
+        if (pl.part.id === "k-platform-12ga-01" && spec.tweaks?.nostock) node.traverse((o) => {
+          const m = o as THREE.Mesh; if (!m.isMesh) return;
+          m.geometry = m.geometry.clone(); const p = m.geometry.getAttribute("position");
+          for (let k = 0; k < p.count; k++) { const x = p.getX(k); if (x < -0.152) p.setX(k, -0.152 + (x + 0.152) * 0.12); }
+        });
         const role: PartRole = pl.role === "sight" ? "scope" : pl.role;
         add(node, role, { id: pl.part.id, label: kitLabel(pl.part.id), pack: "kit" } as AssetEntry, KIT_EXPLODE[pl.role] ?? [0, 0.6, 0]);
         if (pl.role === "scope") {
