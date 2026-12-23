@@ -577,7 +577,7 @@ body.touch #furnhud .fh-btns button, body.touch #furnbar .fh-slot { min-height: 
   body.touch #phealth { bottom: auto; top: calc(196px + env(safe-area-inset-top, 0px)); left: 12px; }
   body.touch #eqdock { bottom: auto; top: calc(256px + env(safe-area-inset-top, 0px)); left: 12px; }
   body.touch #superhud, body.touch:has(#huntterm:not([hidden])) #superhud { left: auto; right: 24px; transform: none; bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
-  body.touch:not(.in-menu) #toast, body.touch:has(#pickcard:not([hidden])):not(.in-menu) #toast { top: 306px; left: 12px; right: 12px; transform: none; max-width: none; box-sizing: border-box; font-size: 14px; }
+  body.touch:not(.in-menu) #toast, body.touch:has(#pickcard:not([hidden])):not(.in-menu) #toast { top: 306px; bottom: auto; left: 12px; right: 12px; transform: none; max-width: none; box-sizing: border-box; font-size: 14px; }
   body.touch #pickcard { right: auto; left: 12px; top: 530px; transform: none; zoom: .7; } /* (el zoom también escala «top»: 530 × 0,7 = 371 px) */
   body.touch #cpobj .cpch { flex: 0 1 auto; }
   body.touch #huntterm { bottom: 320px; } body.touch #prompt { left: 50%; }
@@ -604,3 +604,16 @@ body.touch:has(.tension-warning):not(.in-menu) #toast { left: 128px; right: auto
   body.touch :is(#phealth, #nadehud, #gadgethud) { background: rgba(6, 13, 16, .74); }
 }
 @media (orientation: landscape) { body.touch:not(.in-menu):not(:has(.tension-warning)):not(:has(#pickcard:not([hidden]))) #toast { max-width: 370px; box-sizing: border-box; } }
+
+/* Avisos de los primeros minutos (tips.ts): a la izquierda, fuera de la mira, del estado del modo y del botín */
+#tip { left: max(24px, env(safe-area-inset-left, 0px)); top: 27%; width: min(290px, 30vw); box-sizing: border-box; padding: 10px 14px 11px; background: linear-gradient(to right, rgba(6, 12, 15, .86) 70%, rgba(6, 12, 15, .6)); border: 1px solid var(--line); border-left: 3px solid var(--amber); animation: tipin .28s ease-out; }
+#tip b { display: block; font-family: var(--display); font-weight: 400; font-size: 16px; letter-spacing: .04em; color: var(--amber); }
+#tip p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
+#tip kbd { color: #1a1206; background: var(--amber); padding: 0 6px; font-family: var(--display); }
+@keyframes tipin { from { opacity: 0; transform: translateX(-14px); } }
+@media (prefers-reduced-motion: reduce) { #tip { animation: none; } }
+body.in-menu #tip { visibility: hidden; }
+/* Sin sitio para los dos, primero el mensaje emergente (el aviso espera y su tiempo no corre) */
+@media (max-width: 1300px) { body:has(#toast.show) #tip { visibility: hidden; } }
+body.touch #tip { top: calc(104px + env(safe-area-inset-top, 0px)); left: calc(18px + env(safe-area-inset-left, 0px)); width: min(270px, 36vw); padding: 8px 12px; }
+@media (orientation: portrait) { body.touch #tip { top: calc(310px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; width: auto; } }

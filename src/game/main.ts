@@ -19,7 +19,7 @@ import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGad
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
-import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
+import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
@@ -94,6 +94,7 @@ import { pickRemoteShot } from "./sounds";
 import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
+import { TipBook, type TipId } from "./tips";
 import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound } from "./audio";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
@@ -342,7 +343,7 @@ let challenges: ChallengeState = refreshChallenges(null, new Date());
   let shopState: ShopState = newShopState();
 let playSeconds = 0;
 const numbers = new DamageNumbers($("numbers"));
-let lastFightT = -99; // (música: último golpe dado o recibido)
+let lastHurtT = -99, lastFightT = -99; // (música: último golpe dado o recibido)
 const onDummyDamage = (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => { lastFightT = performance.now() / 1000; if (settings.damageNumbers) numbers.spawn(amount, color, crit, at, d); };
 /** Pausa mínima del mundo (hitstop) al matar o al hacer crítico: da peso a los impactos. */
 let hitstop = 0;
@@ -841,7 +842,7 @@ async function boot() {
   }, gen, thumbs);
   const start = new StartScreen(view, {
     mode: () => (inGame ? "pause" : "title"),
-    play: () => resume(), newGame: () => { newGame(); resume(); },
+    play: () => resume(), resetTips: () => { tips.reset(); toast(t("set.tipsReset")); }, newGame: () => { newGame(); resume(); },
     hasSaves: () => latestSave !== null, continueLatest: () => void (latestSave && loadSlot(latestSave)),
     listSlots: () => saves.list(),
     save: (slot) => saveSlot(slot), load: (slot) => loadSlot(slot), remove: async (slot) => { await saves.remove(slot); toast(t("save.deleted")); await refreshLatest(); },
@@ -889,6 +890,7 @@ async function boot() {
 
   function openScreen(s: "inventory" | "workbench" | "shop", storage = false) {
     state = s; input.unlock();
+    if (s !== "shop") tips.learn(s === "inventory" ? "inventory" : "workshop");
     if (s === "inventory") invScreen.open(storage); else if (s === "workbench") bench.open(); else shop.open();
     nav.setRoot($(s === "workbench" ? "workbench" : s)); setTimeout(() => nav.first(), 0);
   }
@@ -1773,7 +1775,7 @@ async function boot() {
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
-    if (dmg > 0) { lastFightT = performance.now() / 1000; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
+    if (dmg > 0) { lastFightT = performance.now() / 1000; if (kind !== "melee") lastHurtT = lastFightT; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
@@ -2912,6 +2914,32 @@ async function boot() {
   // ---------- Bucle ----------
   const clock = new THREE.Clock();
   let shownPickup: object | null = null;
+  // ---------- Avisos de los primeros minutos (tips.ts) ----------
+  const tips = new TipBook(); let tipShown = "";
+  /** Tecla, botón o icono táctil de cada aviso. */
+  const tipKey = (id: TipId): string => {
+    const act = { cover: "crouch", reload: "reload", super: "super", grenade: "grenade", gadget: "gadget", workshop: "use", inventory: "inventory", skills: "inventory" }[id];
+    if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "", use: "E", inventory: "☰" }[act]!;
+    if (input.device === "pad") return act === "super" ? "LB+RB" : act === "inventory" ? "View" : PAD_NAMES[input.padBinds[act === "reload" || act === "use" ? "useReload" : act]] ?? "?";
+    return act === "inventory" ? "Tab" : String(input.binds[act] ?? "").replace(/^Key|^Digit/, "").replace("ControlLeft", "Ctrl").replace("ShiftLeft", "Shift");
+  };
+  function tipsTick(dt: number, near: string | null) {
+    const it = gun.item, hub = !raid.active && !waves.active && !hunt.active && !shaft.active, enemies = raid.active ? mobs.remaining : waves.active ? waves.remaining : 0;
+    const now = performance.now() / 1000;
+    tips.update(dt, {
+      playing: state === "play" && !deathFx.active && !sfx.casting && !sfx.busy && toastTimer <= 0, // (con un mensaje emergente en pantalla, el aviso espera)
+      fighting: enemies > 0 && now - lastFightT < 3, enemies, hub,
+      hp: php.value / php.max, hurt: now - lastHurtT < 1.5, crouched: player.crouchK > 0.5,
+      ammo: !it || gun.heatGauge?.orbs ? null : it.ammo / Math.max(1, gun.magCap), reloading: gun.reloading,
+      nades: inv.grenade ? pouch.charges : 0, gadgets: inv.gadget && !input.touch.active ? gpouch.charges : 0, // (en el móvil no hay botón de equipamiento)
+      superReady: meter.ready && inv.hasSuper(inv.superId), armed: inv.equip.some(Boolean), benchNear: near === "workbench", spare: inv.pack.some(Boolean), points: pointsFree(inv.progress),
+    }, settings.tips);
+    const id = state === "play" ? tips.now : null, el = $("tip"), sig = id ? `${id}|${tipKey(id)}|${getLang()}` : "";
+    if (sig === tipShown) return;
+    const fresh = !!id && !tipShown.startsWith(`${id}|`); tipShown = sig; el.hidden = !id; if (!id) return;
+    el.innerHTML = `<b>${t(`tip.${id}`)}</b><p>${t(`tip.${id}.d`, { k: `<kbd>${tipKey(id)}</kbd>` })}</p>`;
+    if (fresh) { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; uiSound("ok"); }
+  }
   // usado por las pruebas automáticas; `manual`: el bucle se detiene y solo avanza con `__game.step(dt)` (capturas
   // fotograma a fotograma con un paso fijo, tools/capture/)
   const debug = { fire: false, aim: false, manual: false, noDraw: false, noGun: false };
@@ -3063,8 +3091,9 @@ async function boot() {
       syncNade();
       if (settings.dev) meter.charge = 1;
       if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noSuper"));
-      else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) sfx.cast(inv.superId); else toast(t("sp.notReady")); }
+      else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) { sfx.cast(inv.superId); tips.learn("super"); } else toast(t("sp.notReady")); }
       grappleUpdate(dt, f);
+      if (f.gadget && inv.gadget) tips.learn("gadget");
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
@@ -3077,6 +3106,7 @@ async function boot() {
           raid.campaign?.useGadget();
         } else toast(t("gd.fail"));
       }
+      if (f.grenade && inv.grenade) tips.learn("grenade");
       if (f.grenade) {
         const g = inv.grenade;
         if (!g) toast(t("gr.none"));
@@ -3093,6 +3123,7 @@ async function boot() {
       const ground = pickups.target(camera.position, look);
       const gnade = ground ? null : nadeTarget(look), garmor = ground || gnade ? null : armorTarget(look), ggad = ground || gnade || garmor ? null : gadgetTarget(look);
       const near = ground || gnade || garmor || ggad ? null : nearInteractable();
+      tipsTick(dt, near?.id ?? null);
       $("prompt").hidden = !ground && !near && !gnade && !garmor && !ggad;
       if (ground) $("prompt").innerHTML = `${key}${t("ui.pickup")}`;
       else if (gnade) $("prompt").innerHTML = `${key}${t("ui.pickupNade")}`;
