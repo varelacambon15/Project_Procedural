@@ -21,7 +21,7 @@ import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
-import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
+import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, triggerFront, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
@@ -3076,7 +3076,10 @@ export class Gun {
     // (el marco de la mano se lee ya; el resto, a trozos en los fotogramas siguientes)
     const solid = new GripSolid(c, 0.1, tris, true);
     // (23/12) Armas cortas: la yema del índice va al gatillo (2,4 cm por delante de la empuñadura, 1,6 sobre el bajo del guardamonte)
-    const low = side > 0 ? (m.group.userData as { guardLow?: ReturnType<typeof guardBottom> }).guardLow : null, pull = low ? new THREE.Vector3(low.x + 0.024, low.y + 0.016, 0.004) : undefined;
+    const low = side > 0 ? (m.group.userData as { guardLow?: ReturnType<typeof guardBottom> }).guardLow : null, tf = low ? triggerFront(this.gripTris, low) : null;
+    // (AST-013: con el gatillo medido, la yema va justo delante de su cara; sin él, la distancia de las pistolas)
+    const pull = tf ? new THREE.Vector3(tf.x + 0.007, tf.y, 0.003) : low ? new THREE.Vector3(low.x + 0.024, low.y + 0.016, 0.004) : undefined;
+    if (side > 0) (m.group.userData as { gatillo?: unknown }).gatillo = tf;
     const search = hand.resolveGrip(solid, invH, pivot, p.curl, p.thumbTurn ?? 0, { ...o, pull, seed: seed?.hand === hand ? seed.res : undefined });
     search.next();
     this.clearJob = (function* (clear: Map<string, { hand: unknown; res: GripResolved }>): Generator<void, void> {

@@ -340,6 +340,51 @@ export function guardBottom(tris: readonly (readonly [THREE.Vector3, THREE.Vecto
   }
   return null;
 }
+/**
+ * Cara delantera del gatillo (AST-013; m, espacio del arma) dentro del guardamonte que dio `guardBottom`. Se dibuja la silueta
+ * de perfil, se rellena el hueco del guardamonte desde encima de su barra y en cada altura se busca dónde empieza el último
+ * tramo libre: ahí está el gatillo y ahí va la yema. En los revólveres queda 35–60 mm por delante de la empuñadura y en las
+ * pistolas unos 25: con una distancia fija el índice se quedaba detrás del gatillo. null si el hueco no está cerrado.
+ */
+export function triggerFront(tris: readonly (readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3])[], low: { x: number; y: number }, ancho = 0.012): { x: number; y: number } | null {
+  const ST = 0.0015, W = 90, H = 58, X0 = low.x - 0.025, Y0 = low.y - 0.036, // (el arco puede bajar bastante por delante y meterse sobre la empuñadura)
+    full = new Uint8Array(W * H);
+  for (const [a, b, c] of tris) {
+    if (Math.min(Math.abs(a.z), Math.abs(b.z), Math.abs(c.z)) > ancho && Math.sign(a.z) === Math.sign(b.z) && Math.sign(b.z) === Math.sign(c.z)) continue;
+    const u0 = Math.floor((Math.min(a.x, b.x, c.x) - X0) / ST), u1 = Math.floor((Math.max(a.x, b.x, c.x) - X0) / ST), v0 = Math.floor((Math.min(a.y, b.y, c.y) - Y0) / ST), v1 = Math.floor((Math.max(a.y, b.y, c.y) - Y0) / ST);
+    if (u1 < 0 || v1 < 0 || u0 >= W || v0 >= H) continue;
+    const ar = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+    if (Math.abs(ar) > 1e-10) for (let v = Math.max(0, v0); v <= Math.min(H - 1, v1); v++) for (let u = Math.max(0, u0); u <= Math.min(W - 1, u1); u++) {
+      const x = X0 + (u + 0.5) * ST, y = Y0 + (v + 0.5) * ST;
+      const p = ((b.x - x) * (c.y - y) - (c.x - x) * (b.y - y)) / ar, q = ((c.x - x) * (a.y - y) - (a.x - x) * (c.y - y)) / ar;
+      if (p >= -0.01 && q >= -0.01 && p + q <= 1.01) full[v * W + u] = 1;
+    }
+    // (aristas: una lámina de canto no tiene área en la silueta)
+    for (const [s, e] of [[a, b], [b, c], [c, a]]) { const n = Math.min(200, Math.ceil(Math.hypot(e.x - s.x, e.y - s.y) / ST) + 1); for (let k = 0; k <= n; k++) { const u = Math.floor((s.x + (e.x - s.x) * k / n - X0) / ST), v = Math.floor((s.y + (e.y - s.y) * k / n - Y0) / ST); if (u >= 0 && v >= 0 && u < W && v < H) full[v * W + u] = 1; } }
+  }
+  // El hueco: los componentes libres que no tocan los bordes de la rejilla; si el gatillo lo parte en dos, el de delante
+  const id = new Int16Array(W * H), holes: { n: number; size: number; u: number; v0: number }[] = []; let n = 0;
+  for (let s = 0; s < W * H; s++) {
+    if (full[s] || id[s]) continue;
+    n++; let size = 0, open = false, sum = 0, u0 = W, u1 = 0, v0 = H, v1 = 0; const st = [s]; id[s] = n;
+    while (st.length) {
+      const k = st.pop()!, u = k % W, v = (k - u) / W; size++; sum += u; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+      if (u === 0 || v === 0 || u === W - 1 || v === H - 1) open = true;
+      for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = u + du, y = v + dv; if (x < 0 || y < 0 || x >= W || y >= H) continue; const q = y * W + x; if (!full[q] && !id[q]) { id[q] = n; st.push(q); } }
+    }
+    if (!open && size >= 26 && u1 - u0 >= 5 && v1 - v0 >= 4 && v0 < 35) holes.push({ n, size, u: sum / size, v0 }); // (ni rendijas ni las ventanas del cajón)
+  }
+  if (!holes.length) return ancho > 0.008 ? triggerFront(tris, low, 0.007) : null; // (cajón ancho que tapa el hueco: solo lo del centro)
+  // (las dos mitades comparten la barra de abajo; lo que empieza más arriba es la ventana del tambor)
+  const suelo = Math.min(...holes.map((h) => h.v0)) + 6, big = Math.max(...holes.filter((h) => h.v0 <= suelo).map((h) => h.size)), best = holes.filter((h) => h.v0 <= suelo && h.size > big * 0.35).reduce((a, b) => (b.u > a.u ? b : a)).n;
+  const rows: { v: number; u: number }[] = [];
+  for (let v = 0; v < H; v++) { let u = W - 1; while (u >= 0 && id[v * W + u] !== best) u--; if (u < 0) continue; const e = u; while (u >= 0 && id[v * W + u] === best) u--; if (e - u >= 4) rows.push({ v, u: u + 1 }); }
+  // El gatillo cuelga de arriba: en la mitad alta del hueco, la altura en la que su cara está más atrás (la curva del dedo)
+  const top = rows.slice(Math.floor(rows.length * 0.35), Math.max(1, Math.ceil(rows.length * 0.8)));
+  if (top.length < 3) return null;
+  const mid = top.map((r) => r.u).sort((p, q) => p - q)[top.length >> 1], r = top.filter((q) => Math.abs(q.u - mid) <= 3).reduce((a, b) => (b.u < a.u ? b : a));
+  return { x: X0 + r.u * ST, y: Y0 + (r.v + 0.5) * ST };
+}
 /** Inclinación máxima (rad, desde la vertical) que sigue la mano de disparo. */
 export const GRIP_RAKE_MAX = THREE.MathUtils.degToRad(20);
 /** Empuñaduras muy tumbadas (revólveres, culatas de rifle): los dedos las cruzan en diagonal y la muñeca queda baja, como en
@@ -1338,7 +1383,7 @@ export class HandV2 {
         ch.forEach((b, k) => b.quaternion.copy(held[k])); // (la mano se ve: nunca se deja a medias entre fotogramas)
         yield;
       }
-      jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : pull ? 0 : 0.5, stray: loose ? (o.along ? 4 : 12) : pull ? 0.6 : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
+      jobs.push({ poses, want, radius: (pull ? 0.0065 : 0.0085) * scale, contact: loose ? (o.along ? 1.2 : 0) : pull ? 0 : 0.5, stray: loose ? (o.along ? 4 : 12) : pull ? 0.6 : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
         bias: pull ? (x, y, z) => Math.hypot(x - pull.x, (y - pull.y) * 1.4, z - pull.z) * 1600 : loose || (o.trigger && f === 0) || (!o.wide && !o.tips) ? undefined
           : (_x, y, z) => (o.wide ? Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : 0) + (o.tips ? Math.max(0, o.tips.at - z * o.tips.side) * 1600 : 0) });
     }
