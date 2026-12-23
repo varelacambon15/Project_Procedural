@@ -23,8 +23,9 @@ const gen = new WeaponGenerator(man);
 describe("E31: piezas ajenas", () => {
   it("el lomo del guardamanos ajeno sigue el del cajón (antes, escalones de 20 a 45 mm)", async () => {
     const asm = new WeaponAssembler(gen, "./weapons/"), bad: string[] = []; let n = 0;
+    // (23/12: 17 y 76, cajón fx05 con guardamanos ajeno: el 14 y el 28 llevan ya el suyo y la muestra se quedaba en 7)
     // (las que más escalón tenían, y las que la primera versión de la regla estropeaba: rifle 14, 26 y 37)
-    for (const [t, s] of [["rifle", 2], ["rifle", 4], ["rifle", 14], ["rifle", 26], ["rifle", 28], ["rifle", 36], ["rifle", 37], ["rifle", 44], ["smg", 8]] as [WeaponType, number][]) {
+    for (const [t, s] of [["rifle", 2], ["rifle", 4], ["rifle", 14], ["rifle", 26], ["rifle", 28], ["rifle", 36], ["rifle", 37], ["rifle", 44], ["smg", 8], ["rifle", 17], ["rifle", 76]] as [WeaponType, number][]) {
       const spec = gen.generate(s, t), { group, parts } = await asm.assemble(spec); group.updateMatrixWorld(true);
       const front = parts.find((p) => p.role === "front"), recv = parts.find((p) => p.role === "receiver"); if (!front || !recv || front.from.id === recv.from.id) continue;
       n++; const [jx, jy] = recv.from.joints!.front.pos;
