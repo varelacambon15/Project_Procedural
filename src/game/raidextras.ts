@@ -8,6 +8,7 @@ import type { DoorLane } from "./doorclip";
 import { Gate } from "./gates";
 import { segmentBlocked } from "./projblock";
 import { PROP_DEFS } from "./props/catalog";
+import { mergeStatic } from "./merge";
 import { coverMeshes, propGroup } from "./props/mesh";
 import { propSolidBox, type PropInstance } from "./props/place";
 import { dareParts, flankParts, plateParts, secretLook, type SecretLook } from "./props/secretparts";
@@ -45,7 +46,7 @@ export class RaidExtras {
   private seam: THREE.MeshBasicMaterial | null = null; private spill: THREE.MeshBasicMaterial | null = null; private dust: THREE.Points | null = null; private trigAt = new THREE.Vector3(); private doorAt = new THREE.Vector3();
   private t = 0; private openT = -1; private knock = 4; private hinted = false; private slammed = false;
   private gate: Gate | null = null; private gateBox: THREE.Box3 | null = null; private gateHit: THREE.Mesh | null = null; private lever: THREE.Group | null = null; private leverAt = new THREE.Vector3(); private gateT = -1;
-  dare: Dare | null = null; private dareAt = new THREE.Vector3(); private plates: { g: THREE.Group; hit: THREE.Mesh; lamp: THREE.MeshBasicMaterial; flash: number }[] = []; private beacon: THREE.Group | null = null; private arrow: THREE.Mesh | null = null; private view = new THREE.Vector3(0, 0, -1); private dareLamp: THREE.MeshBasicMaterial | null = null; private dareSaid = false;
+  dare: Dare | null = null; private dareAt = new THREE.Vector3(); private plates: { g: THREE.Group; hit: THREE.Mesh; lamp: THREE.MeshBasicMaterial; flash: number }[] = []; private beacon: THREE.Group | null = null; private arrow: THREE.Mesh | null = null; private inner: THREE.Group | null = null; private view = new THREE.Vector3(0, 0, -1); private dareLamp: THREE.MeshBasicMaterial | null = null; private dareSaid = false;
   constructor(readonly plan: MapExtras) {}
 
   // ---------- Mientras raid.ts levanta las salas ----------
@@ -125,17 +126,19 @@ export class RaidExtras {
     const n = 46, pos = new Float32Array(n * 3), r = rng(map.seed ^ 0x51ab); for (let i = 0; i < n; i++) pos.set([(r() - 0.5) * 1.8, i % 3 ? r() * 0.3 : 2.3 + r() * 0.3, 0.05 + r() * 0.35], i * 3);
     const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); this.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfc6b4, size: 0.05, transparent: true, opacity: 0, depthWrite: false })); this.dust.visible = false; g.add(this.dust);
     // Dentro: una tira de luz, el cofre al fondo y el escondite de alguien pegado a los lados
-    const cm = s.shift * k, strip = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color(L.glow).multiplyScalar(0.85) })); strip.position.set(cm, H - 0.04, -1 - s.d / 2); strip.userData.noMerge = true; g.add(strip);
-    put([{ shape: "box", role: "dark", w: 2.0, h: 0.05, d: 0.34, x: 0, y: 0, z: 0, c: 0.01 }], cm, H - 0.02, -1 - s.d / 2);
-    put([-1, 1].flatMap((q) => [{ shape: "box" as const, role: "dark" as const, w: 0.05, h: 0.14, d: s.d - 0.1, x: q * (s.w / 2 - 0.03), y: 0.07, z: 0, c: 0.008 }, { shape: "box" as const, role: "metal" as const, w: 0.12, h: H - 0.1, d: 0.16, x: q * (s.w / 2 - 0.06), y: H / 2, z: s.d / 2 - 0.12, c: 0.02 }, { shape: "cyl" as const, role: "pipe" as const, r: 0.05, h: s.d - 0.2, x: q * (s.w / 2 - 0.1), y: H - 0.24, z: 0, rot: [Math.PI / 2, 0, 0] as [number, number, number], seg: 10 }]), cm, 0, -1 - s.d / 2);
-    put([0, 1, 2, 3, 4, 5].map((i) => ({ shape: "box" as const, role: i % 2 ? "paper" as const : "cloth" as const, w: 0.3 + (i % 3) * 0.08, h: 0.24 + (i % 2) * 0.12, d: 0.008, x: -1.35 + i * 0.52, y: 1.75 + ((i * 7) % 3) * 0.16, z: 0.01, c: 0, rot: [0, 0, ((i * 5) % 7 - 3) * 0.03] as [number, number, number] })), cm, 0, -0.985 - s.d + 0.004);
+    // (con la puerta cerrada no se pinta: nadie lo ve)
+    const inner = (this.inner = new THREE.Group()); g.add(inner); this.keep.push(inner);
+    const cm = s.shift * k, strip = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color(L.glow).multiplyScalar(0.85) })); strip.position.set(cm, H - 0.04, -1 - s.d / 2); strip.userData.noMerge = true; inner.add(strip);
+    put([{ shape: "box", role: "dark", w: 2.0, h: 0.05, d: 0.34, x: 0, y: 0, z: 0, c: 0.01 }], cm, H - 0.02, -1 - s.d / 2, inner);
+    put([-1, 1].flatMap((q) => [{ shape: "box" as const, role: "dark" as const, w: 0.05, h: 0.14, d: s.d - 0.1, x: q * (s.w / 2 - 0.03), y: 0.07, z: 0, c: 0.008 }, { shape: "box" as const, role: "metal" as const, w: 0.12, h: H - 0.1, d: 0.16, x: q * (s.w / 2 - 0.06), y: H / 2, z: s.d / 2 - 0.12, c: 0.02 }, { shape: "cyl" as const, role: "pipe" as const, r: 0.05, h: s.d - 0.2, x: q * (s.w / 2 - 0.1), y: H - 0.24, z: 0, rot: [Math.PI / 2, 0, 0] as [number, number, number], seg: 10 }]), cm, 0, -1 - s.d / 2, inner);
+    put([0, 1, 2, 3, 4, 5].map((i) => ({ shape: "box" as const, role: i % 2 ? "paper" as const : "cloth" as const, w: 0.3 + (i % 3) * 0.08, h: 0.24 + (i % 2) * 0.12, d: 0.008, x: -1.35 + i * 0.52, y: 1.75 + ((i * 7) % 3) * 0.16, z: 0.01, c: 0, rot: [0, 0, ((i * 5) % 7 - 3) * 0.03] as [number, number, number] })), cm, 0, -0.985 - s.d + 0.004, inner);
     const inst: PropInstance[] = []; for (const [i, id] of L.inside.entries()) {
       const q = i ? 1 : -1, def = PROP_DEFS[id], p = secretAt(s, s.shift + q * (s.w / 2 - def.d / 2 - 0.12), 1 + s.d * 0.62), yaw = Math.atan2(along ? -q : 0, along ? 0 : -q); // (de espaldas a la pared lateral)
       inst.push({ id, variant: 0, x: p.x, z: p.z, rot: yaw });
       const b = propSolidBox(id, p.x, p.z, yaw); if (b) this.box(b, b.y0, b.y1);
     }
-    const pg2 = propGroup(inst, this.h.accent); pg2.position.set(O.x, 0, O.z); group.add(pg2);
-    const at = secretChest(s); this.chest = this.h.chest(new THREE.Vector3(O.x + at.x, 0, O.z + at.z), 0xffd040); this.chest.rotation.y = g.rotation.y; this.chest.userData.locked = true; this.keep.push(this.chest);
+    const pg2 = propGroup(inst, this.h.accent); pg2.position.set(O.x, 0, O.z); g.updateMatrixWorld(true); group.updateMatrixWorld(true); inner.attach(pg2); mergeStatic(inner); inner.visible = false;
+    const at = secretChest(s); this.chest = this.h.chest(new THREE.Vector3(O.x + at.x, 0, O.z + at.z), 0xffd040); this.chest.rotation.y = g.rotation.y; this.chest.userData.locked = true; this.chest.visible = false; this.keep.push(this.chest);
   }
 
   private buildShortcut() {
@@ -188,7 +191,7 @@ export class RaidExtras {
 
   // ---------- En marcha ----------
   /** Acciona el mecanismo de la secreta. */
-  fire() { if (this.openT >= 0 || !this.plan.secret) return; this.openT = 0; this.drop(null, this.trigHit); secretSound("trigger", 0); }
+  fire() { if (this.openT >= 0 || !this.plan.secret) return; this.openT = 0; this.inner!.visible = this.chest!.visible = true; this.drop(null, this.trigHit); secretSound("trigger", 0); }
   get secretOpen() { return !!this.plan.secret?.open; }
   get gateOpen() { return !!this.plan.shortcut?.corridor.open; }
   private pull() { if (this.gateT >= 0) return; this.gateT = 0; }

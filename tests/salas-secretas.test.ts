@@ -159,7 +159,8 @@ describe("dentro del juego (raid.ts con sus colisionadores)", () => {
   }, 60000);
   it("el cofre secreto se abre una vez y solo con la puerta abierta; quien pasa de todo no pierde nada", () => {
     const r = rig({ raid: { rooms: 6, difficulty: 0, theme: "archive", secrets: ALL } }, 31), s = r.map.extras!.secret!, c = secretChest(s), at = new THREE.Vector3(O.x + c.x, 0, O.z + c.z), hooks = (r.raid as unknown as { hooks: { onChest: (p: THREE.Vector3) => void } }).hooks, spy = vi.fn(); hooks.onChest = spy;
-    run(r, 0.3, at); expect(spy).not.toHaveBeenCalled(); r.raid.extras!.fire(); run(r, 3.5, far); run(r, 0.3, at); run(r, 0.3, at); expect(spy).toHaveBeenCalledTimes(1);
+    const seen = () => { let n = 0; r.raid.extras!.keep.forEach((k) => k.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) n++; })); return n; }, shut = seen(); expect(r.raid.extras!.chest!.visible).toBe(false); // (cerrada, lo de dentro no se pinta)
+    run(r, 0.3, at); expect(spy).not.toHaveBeenCalled(); r.raid.extras!.fire(); expect(r.raid.extras!.chest!.visible).toBe(true); expect(seen()).toBeGreaterThan(shut + 30); run(r, 3.5, far); run(r, 0.3, at); run(r, 0.3, at); expect(spy).toHaveBeenCalledTimes(1);
   });
 });
 
