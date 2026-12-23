@@ -8,6 +8,7 @@ import type { RarityId } from "../weapons/types";
 import * as THREE from "three";
 import { setFoeTheme } from "./enemyvariant";
 import { buildSigns, type Signage } from "./signage";
+import { Sky, skyOwner } from "./sky";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
@@ -73,6 +74,8 @@ export interface RaidHooks {
   /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
   /** Aspecto de la etapa (tema actual o null al salir): main ajusta exposición y bloom para que no deslumbre. */
   onLook?(theme: string | null): void;
+  /** Cielo sencillo (calidad baja). */
+  lowSky?(): boolean;
   /** Calidad Baja activa: desactiva el barrido de materialización de sala (07). */
   low?(): boolean;
   /** Materiales nuevos del mapa montados: main aplica los PBR KTX2 (pbrmaterials.ts) a los etiquetados. */
@@ -192,6 +195,7 @@ export class Raid {
   private kit: ThemeKit | null = null;
   /** Cartelería del mapa montado (signage.ts). */
   signs: Signage | null = null;
+  private sky: Sky | null = null;
   private prevBg: THREE.Scene["background"] = null;
   private prevFog: THREE.Scene["fog"] = null;
   /** Animaciones de la etapa (aspas, cadenas, chispas, rachas). */
@@ -314,8 +318,8 @@ export class Raid {
     this.populated = false; this.sleepers.clear();
     this.tickers = []; this.animT = 0;
     stopAmbience();
-    if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
     if (this.lastDark) { this.lastDark = 0; this.hooks.onDark?.(0); }
+    if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; this.sky?.dispose(); this.sky = null; skyOwner.on = false; }
     this.hooks.onLook?.(null);
     this.hooks.mobs.stop();
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
@@ -886,6 +890,8 @@ export class Raid {
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog;
     if (kit.background !== undefined) this.scene.background = new THREE.Color(kit.background);
     if (kit.fog) this.scene.fog = new THREE.FogExp2(kit.fog.color, kit.fog.density);
+    if (kit.background !== undefined || kit.fog) skyOwner.on = true;
+    if (kit.sky) this.sky = new Sky(this.scene, kit.sky, this.hooks.lowSky?.());
     startAmbience(map.theme);
     const floorFor = (w: number, d: number, v = 0) => kit.floor(v % Math.max(1, kit.floorVariants), w, d);
     const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 }), shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2 });
@@ -1497,6 +1503,7 @@ export class Raid {
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
     this.playerPos.copy(player);
+    this.sky?.update(dt);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
     this.updateGates(dt, player);
     this.terrain(dt, player);

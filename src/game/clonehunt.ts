@@ -9,6 +9,7 @@
 //  - El clon es un enemigo normal para las armas (hitboxes, barra, muerte y ragdoll del Dummy), pero sin persecución
 //    propia: su posición, altura (tejados), giro y paso los pone este módulo cada fotograma.
 import { LumBatch } from "./lummesh";
+import { SKIES, Sky, skyOwner } from "./sky";
 import * as THREE from "three";
 import { HUMANOID_FOR_KIND } from "./enemymodels";
 import { KINDS, type Dummy } from "./dummies";
@@ -101,6 +102,7 @@ export class CloneHunt {
   d: District | null = null;
   private group = new THREE.Group(); private fx = new THREE.Group();
   private boxes: THREE.Box3[] = []; private shoot: THREE.Object3D[] = [];
+  private sky: Sky | null = null;
   private saved: { fog: THREE.Scene["fog"]; bg: THREE.Color | THREE.Texture | null; lights: { l: THREE.Light; i: number; c: THREE.Color; g?: THREE.Color }[] } | null = null;
   // Animados
   private signs: { m: THREE.Mesh; halo: THREE.Mesh; t: number; flicker: boolean }[] = [];
@@ -356,8 +358,9 @@ export class CloneHunt {
       }
       this.saved = { fog: sc.fog, bg: sc.background as THREE.Color | THREE.Texture | null, lights };
       sc.fog = new THREE.Fog(HUNT.fog, HUNT.fogNear, HUNT.fogFar); sc.background = new THREE.Color(HUNT.sky);
+      skyOwner.on = true; this.sky = new Sky(sc, SKIES.hunt);
     } else if (this.saved) {
-      sc.fog = this.saved.fog; sc.background = this.saved.bg;
+      sc.fog = this.saved.fog; sc.background = this.saved.bg; this.sky?.dispose(); this.sky = null; skyOwner.on = false;
       for (const s of this.saved.lights) { s.l.intensity = s.i; s.l.color.copy(s.c); if (s.g) (s.l as THREE.HemisphereLight).groundColor.copy(s.g); }
       this.saved = null;
       const rain = this.fx.userData.rain as THREE.LineSegments | undefined; if (rain) { this.scene.remove(rain); rain.geometry.dispose(); (rain.material as THREE.Material).dispose(); }
@@ -400,7 +403,7 @@ export class CloneHunt {
   update(dt: number, hold = false) {
     if (!this.active || !this.d) return;
     const pl = this.hooks.player(), now = performance.now() / 1000;
-    this.updateFx(dt, now, pl.eye);
+    this.sky?.update(dt); this.updateFx(dt, now, pl.eye);
     // Terminales: MANTÉN la tecla de usar dentro del anillo para piratearlos. Sueltas → se desconecta poco a poco.
     let ui: HuntUi | null = null;
     for (const tm of this.terms) {

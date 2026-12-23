@@ -1910,6 +1910,7 @@ async function boot() {
     onEvent: (ev, at) => { if (ev === "step") uiSound("ok"); else gateSound(ev === "land" ? "slam" : "unlock", at.distanceTo(player.pos)); if (ev === "land" && settings.screenShake) shake = Math.min(0.4, shake + 0.25); },
     onDark: (k) => { if (k > 0) { litExposure ??= renderer.toneMappingExposure; renderer.toneMappingExposure = litExposure * (1 - 0.6 * k); } else if (litExposure !== null) { renderer.toneMappingExposure = litExposure; litExposure = null; } },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
+    lowSky: () => settings.quality === "low",
     onLook: (theme) => {
       const dim = !!theme && !!({ datacore: 1, foundry: 1, reactor: 1, nexus: 1, citadel: 1 } as Record<string, number>)[theme];
       if (!dim) { applyLook(); return; }

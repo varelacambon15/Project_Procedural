@@ -3,6 +3,7 @@
 // de pintar paredes/suelo/techo a mano y pide las piezas al kit; los temas sin kit usan el genérico (lo de antes).
 import type { LumKind, LumOpt } from "../luminaires";
 import type { PutOpt } from "../lummesh";
+import type { SkyLook } from "../sky";
 import * as THREE from "three";
 import type { DoorSide, RaidBox, RaidRoom } from "../raidgen";
 
@@ -72,6 +73,8 @@ export interface ThemeKit {
   floorVariants: number;
   /** Sin techo: se ve el cielo y las paredes son petos. */
   openSky?: boolean;
+  /** Cielo propio de los temas al aire libre (sky.ts). */
+  sky?: SkyLook;
   /** Altura del peto (m) cuando las paredes no llegan al techo. */
   parapet?: number;
   /** Alto de los pasillos (por defecto CH de raid.ts). */
