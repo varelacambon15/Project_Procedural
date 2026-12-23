@@ -1860,15 +1860,15 @@ function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox
       let first = -1, last = -1;
       for (let i = 0; i <= N; i++) {
         const c = cut(xa + dx * i);
-        if (c && c.bottom < muzzle.y - 0.001 && c.z1 - c.z0 >= 0.028 && c.top - c.bottom >= 0.018) { if (first < 0) first = i; last = i; }
+        if (c && c.bottom < muzzle.y - (laxo ? -0.006 : 0.001) && c.z1 - c.z0 >= (laxo ? 0.019 : 0.028) && c.top - c.bottom >= 0.018) { if (first < 0) first = i; last = i; }
       }
       if (first < 0 || last <= first) return null;
       return { xa: xa + dx * first, xb: xa + dx * last };
     };
-    let picked: Pick | null = null;
-    for (const rs of [["front"], ["pump"]] as PartRole[][]) {
+    let picked: Pick | null = null, laxo = false;
+    const busca = () => { for (const rs of [["front"], ["pump"]] as PartRole[][]) {
       const b = unionBox(rs);
-      if (!b || b.max.x - b.min.x < 0.03 || b.max.x <= grip.x + 0.04 || b.min.y >= muzzle.y - 0.004) continue;
+      if (!b || b.max.x - b.min.x < 0.03 || b.max.x <= grip.x + 0.04 || b.min.y >= muzzle.y - (laxo ? -0.006 : 0.004)) continue;
       const xa0 = Math.max(b.min.x + 0.003, grip.x + 0.045);
       const xb0 = Math.min(b.max.x - 0.003, xMax);
       if (xb0 - xa0 < 0.02) continue;
@@ -1890,8 +1890,12 @@ function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox
       picked = { roles: rs, tris: tr, x0: best.xa, x1: best.xb };
       piece = rs[0] === "pump" ? "pump" : "front";
       break;
-    }
-    if (!picked) {
+    } };
+    busca();
+    // (23/12) Sin sitio delante del cargador: antes que poner una mano sobre la otra, el guardamanos aunque sea fino o vaya por encima del cañón
+    if (!picked && magBox) { const cj = unionBox(["receiver", "frame", "body"]); if (cj && magBox.min.y < cj.min.y - 0.004 && magBox.max.x > grip.x + 0.015 && magBox.max.x + 0.022 >= Math.min(cj.max.x - 0.002, xMax)) { laxo = true; busca(); } }
+    const pk = picked as Pick | null; // (se rellena dentro de `busca`)
+    if (!pk) {
       const frb = unionBox(["receiver", "frame", "body"]);
       if (frb) {
         roles = ["receiver", "frame", "body"];
@@ -1925,7 +1929,7 @@ function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox
         tris = mkTris(roles);
       }
     } else {
-      roles = picked.roles; tris = picked.tris; x0 = picked.x0; x1 = picked.x1;
+      roles = pk.roles; tris = pk.tris; x0 = pk.x0; x1 = pk.x1;
     }
   }
   if (!(x1 > x0 + 0.004) || ![x0, x1, muzzle.y].every(Number.isFinite)) return { seg: null, wrap, piece };
