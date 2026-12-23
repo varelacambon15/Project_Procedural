@@ -437,6 +437,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; background: v
 .wstools { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
 @media (max-height: 520px) { /* (pantalla baja: sin rótulos, para que se vean las armas) */
   .wstools { gap: 4px; } .wstools > * { flex: 1 1 auto; padding-inline: 6px; justify-content: center; text-align: center; } .wstools .chip span, .wstools .cyc:not([data-cyc="mark"]) span { display: none; }
+  body.touch .wstools { gap: 3px; padding-inline: 0; } body.touch .wstools > * { padding-inline: 2px; min-width: 44px; } body.touch .wstools .cyc { gap: 4px; }
 }
 /* Venta en lote: ventana con la lista y el resumen siempre a la vista; el segundo paso pregunta */
 .sellhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; } .sellhead h2 { flex: 1; }
