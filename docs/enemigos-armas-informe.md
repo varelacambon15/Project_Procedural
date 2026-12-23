@@ -27,8 +27,8 @@ Sale de la base común (`claude/mundo-base` no existe en el remoto). No se ha to
 
 ## Cambios de juego que debes saber
 
-- **No disparan de espaldas**: esperan a tenerte a menos de 52° de su frente. Su primer tiro puede tardar unas décimas más.
-- Si la boca asoma al otro lado de una pared, la bala sale del pecho, como antes.
+- **No disparan de espaldas**: esperan a tenerte a menos de 52° de su frente. El primer tiro puede tardar más.
+- Si la boca asoma tras una pared, la bala sale del pecho.
 - Daño, cadencia y alcance no cambian.
 - Pediste dejar como están al granadero y al incinerador: su aspecto no cambia. El granadero sí empuña con las dos manos.
 
