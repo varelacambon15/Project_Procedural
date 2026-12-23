@@ -10,6 +10,16 @@ import { paintedTex as tex } from "../paintedtex";
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
+/** Trama de las puertas de luz: malla de celdas con marco encendido, en lugar de un paño liso. */
+let gateT: THREE.Texture | null = null;
+function gateTex(): THREE.Texture {
+  return (gateT ??= tex((g) => {
+    g.fillStyle = "#1c1c1c"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#4a4a4a"; for (let y = 2; y < 64; y += 4) g.fillRect(0, y, 64, 1);
+    g.fillStyle = "#7a7a7a"; for (let k = 8; k < 64; k += 8) { g.fillRect(k, 0, 1, 64); g.fillRect(0, k, 64, 1); } for (let i = 0; i < 14; i++) { g.fillStyle = i % 3 ? "#5c5c5c" : "#c8c8c8"; g.fillRect(((i * 37) % 8) * 8 + 1, ((i * 23) % 8) * 8 + 1, 7, 7); }
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, 64, 2); g.fillRect(0, 62, 64, 2); g.fillRect(0, 0, 1, 64); g.fillRect(63, 0, 1, 64);
+  }));
+}
+
 export function nexusKit(_pal: ThemePalette): ThemeKit {
   const floors = new Map<string, THREE.MeshStandardMaterial>(), walls = new Map<string, THREE.MeshStandardMaterial>();
   // --- suelos: plataforma de cuadrícula, flujo de datos y losas sueltas ---
@@ -257,7 +267,7 @@ export function nexusKit(_pal: ThemePalette): ThemeKit {
         built++;
         const ph = hash(px, pz) * 2;
         const pw = alongX ? seg - 1.4 : 0.36, pd = alongX ? 0.36 : seg - 1.4;
-        const gateMat = new THREE.MeshStandardMaterial({ color: 0x0a1c22, emissive: cols[i % 2], emissiveIntensity: 0.55, transparent: true, opacity: 0.72, roughness: 0.3, depthWrite: false, side: THREE.DoubleSide });
+        const gateMat = new THREE.MeshStandardMaterial({ color: 0x0a1c22, emissive: cols[i % 2], emissiveMap: gateTex(), emissiveIntensity: 0.55, transparent: true, opacity: 0.72, roughness: 0.3, depthWrite: false, side: THREE.DoubleSide });
         const gate = world.solid(pw, 2.5, pd, px, 1.35, pz, gateMat);
         // montantes del marco (fuera del paso)
         if (alongX) for (const s of [-1, 1]) world.box(0.14, 3.6, 0.8, px + s * (seg / 2 - 0.5), 1.8, pz, world.glow(0x2f5a62), false);

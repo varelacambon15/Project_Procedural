@@ -32,7 +32,10 @@ export function reactorKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#3a3630"; g.fillRect(0, 0, 64, 64);
     for (let i = 0; i < 160; i++) { const v = Math.random() > 0.5 ? 200 : 10; g.fillStyle = `rgba(${v},${v},${v},0.05)`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1); }
     // franjas de aviso amarillo/negro
-    for (let x = -16; x < 64; x += 16) { g.fillStyle = "#d8b234"; g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 10, 64); g.lineTo(x + 18, 0); g.lineTo(x + 8, 0); g.closePath(); g.fill(); }
+    // (una banda gastada por losa: a losa completa, la sala entera era un aviso y no se leía nada encima)
+    g.save(); g.beginPath(); g.rect(0, 44, 64, 14); g.clip(); g.fillStyle = "#1c1a16"; g.fillRect(0, 44, 64, 14); for (let x = -16; x < 72; x += 16) { g.fillStyle = "#a8882e"; g.beginPath(); g.moveTo(x, 58); g.lineTo(x + 8, 58); g.lineTo(x + 16, 44); g.lineTo(x + 8, 44); g.closePath(); g.fill(); }
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(48,45,40,${0.3 + Math.random() * 0.5})`; g.fillRect(Math.floor(Math.random() * 64), 44 + Math.floor(Math.random() * 14), 1 + Math.floor(Math.random() * 4), 1); } g.restore();
+    g.fillStyle = "rgba(255,255,255,0.07)"; for (let y = 8; y < 42; y += 8) for (let x = (y / 8 % 2) * 4 + 4; x < 62; x += 8) g.fillRect(x, y, 3, 1); // (chapa antideslizante)
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(0, 0, 64, 3); g.fillRect(0, 61, 64, 3);
   });
   // --- paredes: blindaje de plomo, banco de tuberías y costillas de contención ---
