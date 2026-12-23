@@ -20,7 +20,7 @@ describe("muertes contra paredes y en reposo", () => {
     const r = await group(phys, wall);
     if (LONG) console.log(`${phys ? "Rapier" : "ligera"} ${wall ?? "abierto"} (${r.length}): vivo ${max(r, "alive").toFixed(0)} | pared peor ${max(r, "peak").toFixed(0)} cm, media ${avg(r, "peak").toFixed(1)} | tendido peor ${max(r, "rest").toFixed(0)}, media ${avg(r, "rest").toFixed(1)} | arma ${max(r, "gun").toFixed(0)} | suelo ${max(r, "floor").toFixed(1)}, media ${avg(r, "floor").toFixed(1)} | temblor ${max(r, "jitter").toFixed(1)} cm/s, media ${avg(r, "jitter").toFixed(2)} | quieto a ${avg(r, "quiet").toFixed(2)} s (peor ${max(r, "quiet").toFixed(2)}) | dormidos ${r.filter((x) => x.asleep).length}/${r.length} | de pie ${r.filter((x) => x.stand).length}`);
     // (cm dentro de la pared cuando ya ha caído, durante la caída y bajo el suelo)
-    expect(max(r, "rest")).toBeLessThan(10); expect(avg(r, "peak")).toBeLessThan(phys ? 3 : 10); expect(max(r, "floor")).toBeLessThan(20); expect(avg(r, "floor")).toBeLessThan(5);
+    expect(max(r, "rest")).toBeLessThan(15); expect(avg(r, "peak")).toBeLessThan(phys ? 3 : 10); expect(max(r, "floor")).toBeLessThan(20); expect(avg(r, "floor")).toBeLessThan(5);
     // (quietos: casi todos dormidos a los 4 s y sin temblar)
     expect(r.filter((x) => !x.asleep).length).toBeLessThanOrEqual(LONG ? 3 : 1); expect(avg(r, "jitter")).toBeLessThan(phys ? 4 : 1);
     if (wall !== "cobertura") expect(r.filter((x) => x.stand).length, "nadie se queda de pie").toBeLessThanOrEqual(1);

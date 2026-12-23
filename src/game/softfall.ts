@@ -109,19 +109,21 @@ export class SoftFall {
     if (this.gun) { const i0 = this.gun.b0.clone().invert(); own.delete(this.gun.o); hull(this.gun.o, GG, GM, () => _hq.copy(this.tri(GG, GM, GD)).multiply(i0)); }
     this.push(); this.near();
   }
+  /** ¿Hay alguna caja al alcance del cuerpo ahora mismo? */
+  private walls = false;
   private hulls: Hull[] = []; private dT = Q();
   /** Lleva la orientación de un hueso a su dirección actual con el giro mínimo (nunca da un vuelco sobre su eje). */
   private turn(b: Bone) { _b.subVectors(this.pts[b.b].p, this.pts[b.a].p).normalize(); b.q.premultiply(_q.setFromUnitVectors(b.dir, _b)).normalize(); b.dir.copy(_b); }
   /** Choque del volumen de cada pieza con suelo y paredes; `k` = parte de la corrección que se aplica. */
   private solid(c: THREE.Vector3, k: number) {
-    const P = this.pts; this.dT.copy(this.torsoBasis()).multiply(_q2.copy(this.torso0).invert());
+    const P = this.pts, near = this.walls; this.dT.copy(this.torsoBasis()).multiply(_q2.copy(this.torso0).invert());
     for (const h of this.hulls) {
       const q = h.dq(), T = h.a < 0; _hc.copy(T ? c : P[h.a].p);
       for (const e of h.pts) {
         _span.p.copy(e.off).applyQuaternion(q).add(_hc); _span.q.copy(_span.p); _span.r = 0; _span.touch = false; _hd.copy(_span.p);
         const g = T ? Math.max(P[SL].ground, P[HR].ground) : e.u < 0.5 ? P[h.a].ground : P[h.b].ground;
         if (_span.p.y < g + 0.004) { _span.p.y = g + 0.004; _span.touch = true; }
-        if (this.boxes.length) this.collide(_span, c); if (!_span.touch) continue;
+        if (near) this.collide(_span, c); if (!_span.touch) continue;
         _hd.subVectors(_span.p, _hd).multiplyScalar(k);
         if (T) { const w = e.w!, n = 1 / Math.max(0.25, w[0] * w[0] + w[1] * w[1] + w[2] * w[2] + w[3] * w[3]); for (let i = 0; i < 4; i++) { P[i].p.addScaledVector(_hd, Math.min(1, w[i] * n)); P[i].touch = true; } for (const i of [NB, CF, CB]) P[i].p.addScaledVector(_hd, 0.5); c.addScaledVector(_hd, 0.25 * n); _hc.copy(c); }
         else { const u = e.u, n = 1 / ((1 - u) * (1 - u) + u * u); P[h.a].p.addScaledVector(_hd, (1 - u) * n); P[h.b].p.addScaledVector(_hd, u * n); P[h.a].touch = P[h.b].touch = true; _hc.copy(P[h.a].p); }
@@ -172,7 +174,7 @@ export class SoftFall {
     }
   }
   private step() {
-    const P = this.pts, L = this.links, sc = this.o.scale; this.t += STEP; this.act += STEP;
+    const P = this.pts, L = this.links, sc = this.o.scale; this.t += STEP; this.act += STEP; this.n++;
     const loose = this.o.rigid ? 1 : Math.max(0, 1 - this.t / Math.max(0.01, this.stiff));
     const damp = 1 - Math.min(0.16, Math.max(0, (this.act - 0.8) * 0.12)) - 0.004;
     if (Math.floor(this.t * 5) !== Math.floor((this.t - STEP) * 5)) this.near();
@@ -180,9 +182,9 @@ export class SoftFall {
       _a.subVectors(p.p, p.q); this.v0[i] = _a.length(); const fall = _a.y; _a.multiplyScalar(damp); if (fall < -0.03) _a.y = fall;
       if (p.touch) { _a.x *= 0.7; _a.z *= 0.7; } // (rozamiento con el suelo y las paredes)
       p.q.copy(p.p); p.p.add(_a); p.p.y -= G * STEP * STEP; p.touch = false;
-      p.ground = this.o.ground(p.p.x, p.p.z, p.p.y + 0.35 * sc);
+      if ((i + this.n) % 4 === 0 || this.n < 2) p.ground = this.o.ground(p.p.x, p.p.z, p.p.y + 0.35 * sc); // (por turnos: mira todas las cajas del nivel)
     });
-    const c = _c;
+    const c = _c; this.center(c); { const r = 1.25 * sc; this.walls = this.boxes.some((b) => b.min.x < c.x + r && b.max.x > c.x - r && b.min.z < c.z + r && b.max.z > c.z - r); }
     for (let it = 0; it < ITER; it++) {
       for (const l of L) {
         if (l.brace && loose <= 0) continue;
@@ -191,19 +193,19 @@ export class SoftFall {
       }
       this.joints();
       this.center(c);
-      if (it >= ITER - 3) this.solid(c, Math.min(0.85, 0.1 + this.t * 4)); // (al nacer, sin salto: brazos y equipo pueden estar ya metidos en la pared)
+      if (it === ITER - 3 || it === ITER - 1 || (this.walls && it === ITER - 2)) this.solid(c, Math.min(0.85, 0.1 + this.t * 4)); // (al nacer, sin salto: brazos y equipo pueden estar ya metidos en la pared)
       for (const p of P) { if (this.boxes.length) this.collide(p, c); const g = p.ground + p.r; if (p.p.y < g) { p.p.y = g; if (p.q.y > g) p.q.y = g; p.touch = true; } }
     }
-    if (this.act > 0.5) for (let i = 0; i < 3; i++) this.solid(this.center(c), 0.9); // (ya en el suelo manda no hundirse)
+    if (this.act > 0.5) for (let i = this.walls ? 0 : 1; i < 3; i++) this.solid(this.center(c), 0.9); // (ya en el suelo manda no hundirse)
     // Las correcciones colocan, no lanzan: ningún punto sale más rápido de lo que venía (más un poco)
     let vm = 0; P.forEach((p, i) => { _a.subVectors(p.p, p.q); const l = _a.length(), top = this.v0[i] + 0.9 * STEP; if (l > top) p.q.copy(p.p).addScaledVector(_a, -top / l); vm = Math.max(vm, Math.min(l, top)); });
     // Reposo: pierde energía hasta pararse del todo (a partir de 1,3 s en el suelo) y se duerme
     const T = this.center(_a), drop = (P[SL].p.y - P[SL].q.y + P[HR].p.y - P[HR].q.y) / 2 / STEP;
-    if (T.y - Math.max(P[HL].ground, P[HR].ground) > 0.75 * sc && drop < -0.8) this.act = Math.min(this.act, 0.9); // (aún cae)
+    if (T.y - Math.max(P[HL].ground, P[HR].ground) > 0.75 * sc && drop < -0.8 && this.t < 2) this.act = Math.min(this.act, 0.9); // (aún cae)
     if (this.act > 1.3) { const f = Math.max(0, 1 - (this.act - 1.3) * 1.3); for (const p of P) p.p.lerpVectors(p.q, p.p, f); vm *= f; if (f < 0.5) { P.forEach((p, i) => { (_keep[i] ??= V()).copy(p.p); }); this.solid(this.center(c), 0.3); P.forEach((p, i) => { _a.subVectors(p.p, _keep[i]); p.q.add(_a); }); } }
     const lim = 0.02 * STEP; this.quiet = this.act > 0.6 && vm < lim ? this.quiet + 1 : 0; if (this.quiet >= 4) this.asleep = true;
   }
-  private act = 0; private v0: number[] = [];
+  private act = 0; private n = 0; private v0: number[] = [];
   /** Mueve un punto sin darle velocidad: los topes corrigen la postura, no empujan (si no, el cuerpo reptaba por el suelo). */
   private shift(i: number, d: THREE.Vector3, k: number) { const p = this.pts[i]; p.p.addScaledVector(d, k); p.q.addScaledVector(d, k); }
   /** Topes de las articulaciones: rodillas hacia delante, caderas que no se abren de más, manos fuera del tronco. */
