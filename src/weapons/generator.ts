@@ -749,6 +749,8 @@ export class WeaponGenerator {
           const kp = base.pack === "kit39" ? 0.75 : 0.5;
           // (guardamanos y culata primero: son las que más cambian la silueta; la empuñadura, menos a menudo)
           const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
+          // (cañón y depósito sueltos, uno encima del otro, sobre un tambor: el cañón quedaba al aire por encima del cajón)
+          if (/revolver/.test(base.action ?? "") && !hg && ["x-k-cobb-500", "x-k-borgia-f", "x-k-borgia-12", "x-p5-esc1", "x-p3-toz-106"].includes(c.front.id)) c.front = base;
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
         }

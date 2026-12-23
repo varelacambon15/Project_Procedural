@@ -18,4 +18,14 @@ for (const [id, [g, culataRecta]] of Object.entries(CABECEO)) {
   for (const [r, b] of Object.entries(e.partBounds ?? {})) caja(b, ps.filter((p) => p.role === r)); for (const r of Object.keys(e.profiles ?? {})) { const L = ps.filter((p) => p.role === r); if (L.length) e.profiles[r] = profile(L); }
   e.nivelado = true; console.log(id, `${g}° → 0°`);
 }
+// Juntas a plomo: al girar el arma, las caras de unión con la culata y con el guardamanos quedaban inclinadas esos mismos grados y
+// con una pieza ajena (de cara vertical) se abría una cuña de hasta 12 mm. Se enderezan, en 4 cm a cada lado, sin tocar el resto.
+for (const [id, [g]] of Object.entries(CABECEO)) {
+  const e = MAN.weapons.find((w) => w.id === id); if (!e || e.juntas || /pistol|revolver/.test(e.type)) continue; const ps = parse(readFileSync(DIR + e.file)), t = Math.tan((-g * Math.PI) / 180), J = ["rear", "front"].map((k) => e.joints?.[k]?.pos).filter(Boolean);
+  const dx = (x, y) => { let m = 0; for (const [jx, jy] of J) { const u = Math.max(0, 1 - Math.abs(x - jx) / 0.04), w = u * u * (3 - 2 * u); if (w > 0) m += (y - jy) * t * w; } return m; };
+  for (const p of ps) { if (p.role === "magazine" || p.role === "grip") continue; for (let i = 0; i < p.P.length; i += 3) p.P[i] += dx(p.P[i], p.P[i + 1]); }
+  writeFileSync(DIR + e.file, build(ps)); const caja = (b, L) => { if (!b || !L.length) return; const q = boxOf(L); b.min = q.lo.map(r4); b.max = q.hi.map(r4); }; caja(e.bounds, ps);
+  for (const [r, b] of Object.entries(e.partBounds ?? {})) caja(b, ps.filter((p) => p.role === r)); for (const r of Object.keys(e.profiles ?? {})) { const L = ps.filter((p) => p.role === r); if (L.length) e.profiles[r] = profile(L); }
+  e.juntas = true; console.log(id, "juntas a plomo");
+}
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
