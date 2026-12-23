@@ -103,7 +103,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
   --hud-corner: 11px;                     /* largo de las patillas de esquina */
   --hud-bevel: 9px;                       /* corte de esquina (bisel) */
   --hud-hair: 1px;                        /* grosor de línea */
-  --hud-glass: rgba(10, 20, 24, 0.30);    /* vidrio semitransparente barato (sin backdrop-filter) */
+  --hud-glass: rgba(6, 13, 16, 0.58);    /* vidrio semitransparente barato (sin backdrop-filter) */
   --hud-hp-num: 1;                        /* 1 muestra la cifra de vida junto a la barra, 0 la oculta */
 }
 #weaponhud { right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); text-align: right; display: grid; gap: 3px; justify-items: end; padding: 11px 15px 11px 26px; background: linear-gradient(to left, var(--hud-glass), rgba(10,20,24,0)); }
@@ -145,7 +145,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #prompt { left: 50%; top: 62%; transform: translateX(-50%); padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 #prompt kbd { color: #1a1206; background: var(--amber); padding: 1px 7px; margin-right: 8px; font-family: var(--display); font-weight: 700; }
 /* Cacería del clon: el "ordenador" propio del terminal/extracción. Anillo de progreso grande; sin destellos ni luces nuevas. */
-#huntterm { left: 50%; bottom: 15%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; --c: #36e0ff; }
+#huntterm { left: 50%; bottom: max(15%, 92px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; --c: #36e0ff; }
 #huntterm[hidden] { display: none; }
 #huntterm .ht-ring { --p: 0; position: relative; width: clamp(104px, 17vh, 168px); height: clamp(104px, 17vh, 168px); border-radius: 50%; display: grid; place-items: center; background: conic-gradient(from -90deg, var(--c) calc(var(--p) * 1turn), rgba(255,255,255,.10) 0); box-shadow: 0 6px 26px rgba(0,0,0,.6); }
 #huntterm .ht-ring i { position: absolute; inset: 11px; border-radius: 50%; background: rgba(6,11,14,.94); border: 1px solid rgba(255,255,255,.1); display: grid; place-items: center; }
@@ -262,7 +262,7 @@ body.reduce-flash #phealth.gain .ptrack.hp::before { animation: none; }
 body.touch #radarhud { display: none; }
 body.in-menu #radarhud { visibility: hidden; }
 /* Estado de modo (oleada, incursión, HACK…): una sola línea arriba en el centro, sin recuadro */
-#modestatus { left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(72vw, 720px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: #eef6f7; text-transform: uppercase; padding: 3px 14px; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+#modestatus { left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; max-width: min(72vw, 720px); text-wrap: balance; text-align: center; font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: #eef6f7; text-transform: uppercase; padding: 3px 14px; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 #modestatus::before, #modestatus::after { content: ""; position: absolute; top: 50%; width: 22px; height: 1px; background: rgba(159,227,232,.6); }
 #modestatus::before { right: 100%; } #modestatus::after { left: 100%; }
 body:has(#bossbar .hpbar:not([style*="none"])) #modestatus { top: calc(78px + env(safe-area-inset-top, 0px)); }
@@ -312,7 +312,7 @@ body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-me
 #raidmenu .cp-lv .cpchcount { color: #7affc8; font-size: 13px; letter-spacing: 0.08em; }
 #raidmenu .cp-lv .cpkind { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sim); }
 #raidmenu .cp-lv .cpkindw { font-family: var(--mono); font-size: 9px; line-height: 1.15; color: var(--t-dim); display: block; overflow-wrap: anywhere; }
-#raidmenu .cp-lv.dim { opacity: 0.55; }
+#raidmenu .cp-lv.dim { opacity: 0.72; }
 
 /* ---------- Controles táctiles (móvil / APK) ---------- */
 #touch { position: fixed; inset: 0; z-index: 30; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -331,8 +331,8 @@ body.in-menu #touch { display: none; }
 #touch .t-jump { right: calc(32px + env(safe-area-inset-right, 0px)); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-crouch { right: calc(110px + env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-reload { right: calc(132px + env(safe-area-inset-right, 0px)); bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
-#touch .t-super { right: calc(250px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-#touch .t-nade { right: calc(180px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+#touch .t-super { right: calc(254px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+#touch .t-nade { right: calc(198px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-use { right: calc(48px + env(safe-area-inset-right, 0px)); bottom: calc(218px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-swap { right: calc(210px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-inv { left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
@@ -502,7 +502,7 @@ body.in-menu #modulehud { visibility: hidden; }
 #furnhud .fh-name { font-family: var(--display); font-size: 17px; color: var(--ink); margin: 2px 0 1px; text-shadow: 0 1px 2px #000; }
 #furnhud .fh-status { font-size: 11px; letter-spacing: .4px; min-height: 14px; }
 #furnhud .fh-btns { display: flex; gap: 6px; justify-content: center; margin-top: 6px; pointer-events: auto; }
-#furnhud .fh-btns button { font: 11px var(--mono); padding: 3px 9px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+#furnhud .fh-btns button { min-height: 28px; font: 11px var(--mono); padding: 3px 9px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
 #furnhud .fh-btns button:hover { border-color: var(--amber); color: #ffd08a; }
 #furnhud .fh-btns button.on { border-color: var(--amber); color: var(--amber); }
 #furnhud .fh-btns button:disabled { opacity: .38; cursor: default; border-color: var(--line); color: var(--ink); }
@@ -511,7 +511,7 @@ body.in-menu #modulehud { visibility: hidden; }
 #furnbar .fh-k { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 #furnbar kbd { font: 10px var(--mono); color: #1a1206; background: var(--amber); border-radius: 2px; padding: 1px 5px; min-width: 12px; text-align: center; }
 #furnbar .fh-slots { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
-#furnbar .fh-slot { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid rgba(255,255,255,.13); border-radius: 3px; opacity: .62; pointer-events: auto; cursor: pointer; }
+#furnbar .fh-slot { min-height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid rgba(255,255,255,.13); border-radius: 3px; opacity: .62; pointer-events: auto; cursor: pointer; }
 #furnbar .fh-slot.on { opacity: 1; border-color: var(--amber); color: #ffd08a; box-shadow: inset 0 0 12px rgba(242,165,65,.12); }
 #furnbar .fh-empty { opacity: .7; }
 #furntouch { position: fixed; right: 10px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 62; display: flex; gap: 8px; pointer-events: auto; }
@@ -533,3 +533,47 @@ body.in-menu #modulehud { visibility: hidden; }
 #hitfx .ghost b { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; display: block; background: rgba(255,120,96,.5); transition: width .45s cubic-bezier(.22,.7,.3,1); }
 body.in-menu #hitfx { visibility: hidden; }
 
+
+/* ---------- Repaso del HUD (23/12): nada encima de nada en ventanas pequeñas ni en el móvil ----------
+   Medido con tools/audit/menus.mjs (pantallas «hud-*»). */
+/* El aviso de guardado iba encima del radar: en juego pasa bajo el nivel, a la izquierda */
+body:not(.in-menu) #savedot { right: auto; left: 16px; top: calc(38px + env(safe-area-inset-top, 0px)); font-size: 14px; }
+/* Con la ficha de un arma del suelo a la vista, los avisos se quedan en la mitad izquierda */
+body:has(#pickcard:not([hidden])):not(.in-menu) #toast { left: auto; right: calc(50% - 56px); transform: none; max-width: calc(50vw + 40px); box-sizing: border-box; }
+/* El dial del súper se aparta mientras se hackea: compartía sitio con el rótulo del terminal */
+body:has(#huntterm:not([hidden])) #superhud { left: calc(50% - 150px); }
+/* Objetivo y estado del modo: enteros en una o dos líneas (acababan en «…») y sin llegar al nivel ni al radar */
+#cpobj, #modestatus { width: max-content; max-width: min(860px, calc(100vw - 500px)); box-sizing: border-box; }
+#cpobj { flex-wrap: wrap; justify-content: center; gap: 2px 12px; white-space: normal; }
+#cpobj span { order: 3; text-wrap: balance; }
+#cpobj .cptrack { order: 4; }
+/* Texto del HUD legible sobre cualquier sala: halo oscuro y menos transparencia en lo apagado */
+:is(#weaponhud, #phealth, #eqdock, #superhud, #cpobj, #modestatus, #xphud, #savedot, #hint) { text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 3px rgba(0, 0, 0, .9); }
+#hint { opacity: .9; } #hint kbd { background: rgba(0, 0, 0, .6); }
+#slots span { opacity: .85; } #crhud small, #cpobj .cpch { opacity: 1; }
+#ammo small, #wlvl, #nadehud .eqcount small, #gadgethud .eqcount small { color: #cfc8b8; }
+#nadehud .eqkey, #gadgethud .eqkey { opacity: 1; background: rgba(0, 0, 0, .6); }
+@media (max-height: 520px) { #pickcard { top: 41%; zoom: .85; } }
+/* Con dedos: los datos, fuera de debajo de los botones */
+body.touch #xphud { top: calc(70px + env(safe-area-inset-top, 0px)); left: calc(18px + env(safe-area-inset-left, 0px)); }
+body.touch #xphud .bar { width: 70px; } body.touch #xphud small { display: none; }
+body.touch:not(.in-menu) #savedot { top: calc(94px + env(safe-area-inset-top, 0px)); }
+body.touch #weaponhud { padding: 4px 8px 4px 20px; } body.touch #weaponhud #slots { display: none; }
+body.touch #wicon { width: 44px; } body.touch #ammo { font-size: 40px; }
+body.touch #cpobj, body.touch #modestatus { left: calc(128px + env(safe-area-inset-left, 0px)); transform: none; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 370px); justify-content: flex-start; text-align: left; }
+body.touch #modestatus::before, body.touch #modestatus::after { display: none; }
+body.touch #bossbar { left: calc(128px + env(safe-area-inset-left, 0px)); transform: none; width: min(560px, calc(100vw - 390px)); }
+body.touch #eqdock { right: auto; left: calc(112px + clamp(200px, 26vw, 320px) + env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+body.touch :is(#nadehud, #gadgethud) .eqkey, body.touch #superhud .sp-num kbd { display: none; } /* teclas: no hay teclado */
+body.touch #pickcard { left: auto; right: calc(50% + 40px); }
+body.touch:has(#pickcard:not([hidden])):not(.in-menu) #toast { left: calc(50% - 20px); right: auto; }
+body.touch #furnhud .fh-btns button, body.touch #furnbar .fh-slot { min-height: 44px; min-width: 44px; }
+@media (max-width: 760px) and (orientation: portrait) {
+  body.touch #cpobj, body.touch #modestatus { left: 12px; right: 12px; width: auto; max-width: none; top: calc(120px + env(safe-area-inset-top, 0px)); }
+  body.touch #bossbar { left: 12px; width: auto; right: 12px; top: calc(120px + env(safe-area-inset-top, 0px)); }
+  body.touch #phealth { bottom: auto; top: calc(196px + env(safe-area-inset-top, 0px)); left: 12px; }
+  body.touch #eqdock { bottom: auto; top: calc(256px + env(safe-area-inset-top, 0px)); left: 12px; }
+  body.touch #superhud { bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
+  body.touch #toast { top: 38%; width: max-content; max-width: 86vw; box-sizing: border-box; }
+  body.touch #pickcard { right: 12px; }
+}

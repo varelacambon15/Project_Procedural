@@ -98,7 +98,7 @@ const MENUS = {
 
 const ESTILO = `*,*::before,*::after{animation:none!important;transition:none!important}#vcursor{display:none!important}
 .aud-fondo *{-webkit-text-fill-color:transparent!important}.aud-fondo ::placeholder{color:transparent!important}
-.aud-tinta [data-aud]{background:currentColor!important}`;
+.aud-tinta [data-aud]{background:currentColor!important}.aud-tinta *{text-shadow:none!important}`;
 
 // ---------- Navegador ----------
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -281,14 +281,14 @@ function medidor() {
       if (!rs.length || !txt) continue;
       if (cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1) pon("cortado", e, txt, `elipsis ${e.scrollWidth} en ${e.clientWidth} px`);
       const fs = parseFloat(cs.fontSize), des = !!e.closest(":disabled,[aria-disabled=true],.locked,.claimed,.sold,.dim,.cp-lv.dim");
-      const caja = e.closest("button,.btn,.chip,.panel,.tile,.card,.tier,.sc-tile,.slotrow,.zone,.ct-row,.sumloot-item,#toast,#prompt,.eqicon"), kb = caja?.getBoundingClientRect();
+      const caja = e.closest("button,.btn,.chip,.panel,.tile,.card,.tier,.sc-tile,.slotrow,.zone,.ct-row,.sumloot-item,#toast,#prompt,.eqicon"), kb = caja?.getBoundingClientRect(), kr = caja ? rueda(caja) : {}, elipsis = cs.textOverflow === "ellipsis" && cs.overflowX !== "visible"; // (los puntos suspensivos ya están avisados arriba; un panel con desplazamiento propio no se «desborda»)
       let dicho = false;
       for (const q of rs) {
         if (q.right - q.left < 1) continue;
         const h = q.bottom - q.top, k = Math.max(0, (h - fs * 0.8) / 2), r = { l: q.left, t: q.top + k, r: q.right, b: q.bottom - k };
-        if (!dicho && (!z.rx && (r.l < z.fijo.l - 2 || r.r > z.fijo.r + 2) || !z.ry && (r.t < z.fijo.t - 2 || r.b > z.fijo.b + 2))) { dicho = true; const f = z.fijo, v = r.l < -2 || r.r > innerWidth + 2 || r.t < -2 || r.b > innerHeight + 2; if (!(cs.textOverflow === "ellipsis" && !v)) pon(v ? "fuera" : "cortado", e, txt, `sale ${Math.round(Math.max(f.l - r.l, r.r - f.r, f.t - r.t, r.b - f.b))} px`); }
+        if (!dicho && (!z.rx && !elipsis && (r.l < z.fijo.l - 2 || r.r > z.fijo.r + 2) || !z.ry && (r.t < z.fijo.t - 2 || r.b > z.fijo.b + 2))) { dicho = true; const f = z.fijo, v = r.l < -2 || r.r > innerWidth + 2 || r.t < -2 || r.b > innerHeight + 2; pon(v ? "fuera" : "cortado", e, txt, `sale ${Math.round(Math.max(f.l - r.l, r.r - f.r, f.t - r.t, r.b - f.b))} px`); }
         if (!dicho && z.ry && z.arriba != null && r.t < z.arriba - 2) { dicho = true; pon("fuera", e, txt, "por encima del origen de su lista"); }
-        if (!dicho && kb && !(cs.textOverflow === "ellipsis") && (r.l < kb.left - 2 || r.r > kb.right + 2 || r.t < kb.top - 2 || r.b > kb.bottom + 2) && !caja.classList.contains("sub")) { dicho = true; pon("desborda", e, txt, `sale ${Math.round(Math.max(kb.left - r.l, r.r - kb.right, kb.top - r.t, r.b - kb.bottom))} px de ${nombre(caja)}`); }
+        if (!dicho && kb && !elipsis && (!kr.x && (r.l < kb.left - 2 || r.r > kb.right + 2) || !kr.y && (r.t < kb.top - 2 || r.b > kb.bottom + 2)) && !caja.classList.contains("sub")) { dicho = true; pon("desborda", e, txt, `sale ${Math.round(Math.max(kb.left - r.l, r.r - kb.right, kb.top - r.t, r.b - kb.bottom))} px de ${nombre(caja)}`); }
         const v = { l: Math.max(r.l, z.c.l), t: Math.max(r.t, z.c.t), r: Math.min(r.r, z.c.r), b: Math.min(r.b, z.c.b) };
         if (v.r - v.l < 3 || v.b - v.t < Math.min(5, (r.b - r.t) * 0.7)) continue;
         cajas.push({ e, v, txt });
