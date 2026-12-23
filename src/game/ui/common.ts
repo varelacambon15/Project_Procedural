@@ -10,6 +10,7 @@ import { GADGET_RARITY, type GadgetSpec } from "../gadgets";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { backdropTexture, studioSetup } from "../iconstudio";
+import { keepPrograms } from "../gpukeep";
 import { TYPE_INFO } from "../../weapons/generator";
 import type { WeaponAssembler, WeaponMounts } from "../../weapons/assembler";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
@@ -111,6 +112,8 @@ export class Thumbnails {
     this.scene.add(this.backdrop);
   }
   forget(uid: number) { this.cache.delete(uid); this.flats.delete(uid); }
+  /** Olvida las imágenes de las armas que no están en la lista (las del escaparate llevan uid negativo y también caen: se rehacen al abrirlo). */
+  keepOnly(uids: ReadonlySet<number>) { for (const m of [this.cache, this.flats]) for (const uid of [...m.keys()]) if (!uids.has(uid)) m.delete(uid); }
   /** Silueta de perfil en el color de su rareza (rejillas de tienda, mochila y almacén). */
   get(it: Item): Promise<string> {
     if (!this.flats.has(it.uid)) {
@@ -127,7 +130,7 @@ export class Thumbnails {
     return this.flats.get(it.uid)!;
   }
   /** Dibuja un arma una vez (sin guardar nada) para compilar sus materiales antes de la primera miniatura. */
-  warm(obj: THREE.Object3D) { const prev = obj.parent; this.scene.add(obj); try { this.renderer.render(this.scene, this.camera); } finally { this.scene.remove(obj); prev?.add(obj); } }
+  warm(obj: THREE.Object3D) { const prev = obj.parent; this.scene.add(obj); try { this.renderer.render(this.scene, this.camera); keepPrograms(this.renderer); } finally { this.scene.remove(obj); prev?.add(obj); } }
   /** Foto 3D (la ficha del arma elegida en la tienda). */
   photo(it: Item): Promise<string> {
     if (!this.cache.has(it.uid)) {
@@ -143,7 +146,7 @@ export class Thumbnails {
         this.camera.position.set(c.x, c.y, c.z + 5); this.camera.lookAt(c); this.camera.updateProjectionMatrix();
         // Fondo justo detrás del arma, del tamaño del encuadre (con un pelín de sangrado)
         this.backdrop.position.set(c.x, c.y, c.z - 2); this.backdrop.scale.set(2 * half * aspect * 1.02, 2 * half * 1.02, 1);
-        try { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL("image/png"); }
+        try { this.renderer.render(this.scene, this.camera); keepPrograms(this.renderer); return this.renderer.domElement.toDataURL("image/png"); }
         finally { this.scene.remove(g); } // (E36: aunque falle, el arma no se queda en la escena de las fotos)
       });
       this.queue = p.catch(() => undefined);
@@ -275,7 +278,7 @@ export class ModelView {
     }
     const d = this.dist * this.zoom;
     this.camera.position.set(Math.sin(yaw) * Math.cos(this.pitch) * d, Math.sin(this.pitch) * d, Math.cos(yaw) * Math.cos(this.pitch) * d); this.camera.lookAt(0, 0, 0);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera); keepPrograms(this.renderer);
     // Proyección de las monturas de las ranuras a píxeles del visor (30j): los conectores del taller las siguen al
     // girar y ampliar. Tras renderizar: las matrices de cámara están al día. Solo atributos, nada de DOM nuevo.
     const pts: SlotPoints = {};

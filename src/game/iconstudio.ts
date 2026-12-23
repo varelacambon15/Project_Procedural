@@ -3,6 +3,7 @@ import { silhouetteOf } from "./silhouette";
 // estudio, clave arriba a la izquierda, relleno frío desde abajo a la derecha, contorno por detrás y fondo gris azulado
 // que se funde con los bordes. Un único encuadre ortográfico a 3/4 para que todos los iconos se lean igual.
 import * as THREE from "three";
+import { keepPrograms } from "./gpukeep";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 /** Textura del fondo de las miniaturas: degradado vertical que aclara el centro y se desvanece en los bordes. */
@@ -71,7 +72,7 @@ export function renderIcon(object: THREE.Object3D, o: IconRenderOptions = {}): s
   camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
   camera.position.set(c.x, c.y, c.z + 5); camera.lookAt(c); camera.updateProjectionMatrix();
   bd.position.set(c.x, c.y, c.z - 2); bd.scale.set(2 * half * aspect * 1.02, 2 * half * 1.02, 1);
-  r.render(sc, camera);
+  r.render(sc, camera); keepPrograms(r);
   const url = r.domElement.toDataURL("image/png");
   sc.remove(g);
   return url;

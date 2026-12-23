@@ -115,6 +115,7 @@ import { grenadeIcon } from "./grenadeicons";
 import { mountHallKit } from "./hallkit";
 import { applyPbrSurfaces, estimatePbrVramMb, matsOld } from "./pbrmaterials";
 import { gore } from "./gore";
+import { keepPrograms, sweepGpu, trackGpu } from "./gpukeep";
 
 const ASSETS = "./weapons/";
 setAccIconBase(ASSETS);
@@ -126,6 +127,7 @@ setLang(getLang());
 const loading = new LoadingScreen();
 
 // ---------- Render ----------
+trackGpu(); // (antes de subir nada: lo que quede suelto se libera al volver al hall, ver `tidyAfterRun`)
 const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundidad logarítmica: caro en Android; las calcomanías usan polygonOffset, ver decal())
 renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulación
 // (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
@@ -321,7 +323,7 @@ const draw = (dt: number) => {
   renderer.info.reset(); // (aquí empieza la cuenta de llamadas de dibujo y triángulos del fotograma)
   const timed = session.active || benchOn;
   if (timed) gpuTimer.begin();
-  post.render(dt);
+  post.render(dt); keepPrograms(renderer);
   if (timed) { gpuTimer.end(); const r = gpuTimer.poll(); if (r.length) lastGpuMs = r.reduce((s, x) => s + x, 0) / r.length; }
   session.afterRender(); // (la captura pendiente del registro de sesión, justo tras dibujar)
 };
@@ -1585,7 +1587,7 @@ async function boot() {
         const foes: Dummy[] = [], nobar = document.createElement("div");
         for (const k of Object.keys(KINDS)) { try { const d = new Dummy(KINDS[k], `warm-${k}`, new THREE.Vector3(), nobar, () => {}); foes.push(d); warmFoes.add(d.group); } catch { /* */ } }
         try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
-        scene.remove(warmFoes); for (const d of foes) d.bar.remove();
+        keepPrograms(renderer); scene.remove(warmFoes); for (const d of foes) { d.bar.remove(); d.dispose(); } // (los sombreadores se quedan; los ~45 enemigos de muestra, no)
         try {
           // Un fotograma real en un target tiny: compila los materiales del destino y sube su geometría a GPU,
           // pero no se ve (la pantalla de carga sigue tapando el lienzo).
@@ -1593,7 +1595,7 @@ async function boot() {
           const prev = renderer.getRenderTarget();
           renderer.setRenderTarget(rt);
           const wg = gore.warmGroup(); if (wg) scene.add(wg); // (05/12: variantes de corte de los enemigos)
-          renderer.render(scene, camera);
+          renderer.render(scene, camera); keepPrograms(renderer);
           wg?.removeFromParent();
           renderer.setRenderTarget(prev);
           rt.dispose();
@@ -1986,6 +1988,15 @@ async function boot() {
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.vel.set(0, 0, 0); p.resting = false; });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
+    tidyAfterRun();
+  }
+  /** Al acabar una partida: fuera los modelos y las fotos de armas que ya no son del jugador, y lo que quede subido a la gráfica sin usarse. */
+  function tidyAfterRun() {
+    const mine = new Set(inv.all.map((it) => it.uid)); for (const it of roulette.saved) if (it) mine.add(it.uid);
+    if (gun.item) mine.add(gun.item.uid);
+    for (const uid of [...gun["cache"].keys()]) if (!mine.has(uid)) gun.forget(uid);
+    thumbs.keepOnly(mine);
+    sweepGpu(scene);
   }
   /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
   function toHall(kind: HubArrival = "modes") {
@@ -2057,7 +2068,7 @@ async function boot() {
   }
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
-    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall();
+    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun();
     toast(t("sv.end", { n }));
     if (dailyRun.active) {
       dailyRun.active = false; waves.forceMod = null; dailyLoanEnd();
