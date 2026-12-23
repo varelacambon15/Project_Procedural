@@ -67,8 +67,18 @@ export class RaidExtras {
   /** Quita lo que el kit haya puesto a mano (sin pasar por el recorte de cajas) en la franja. `from` = primer hijo que mirar. */
   sweep(room: RaidRoom, g: THREE.Group, O: THREE.Vector3, from: number) {
     const s = this.plan.secret; if (!s || s.host !== room.i) return;
-    const l = secretLane(s), o = secretOuter(s), b = new THREE.Box3(), zones = [l, o].map((q) => new THREE.Box3(new THREE.Vector3(O.x + q.x0 + 0.06, 0.13, O.z + q.z0 + 0.06), new THREE.Vector3(O.x + q.x1 - 0.06, 2.5, O.z + q.z1 - 0.06)));
-    for (const c of g.children.slice(from)) { if ((c as THREE.InstancedMesh).isInstancedMesh || (c as THREE.Mesh).userData.lane) continue; c.updateMatrixWorld(true); b.setFromObject(c); if (b.isEmpty() || !zones.some((z) => z.intersectsBox(b))) continue; const sz = b.getSize(new THREE.Vector3()); if (Math.max(sz.x, sz.z) > 14) continue; g.remove(c); c.traverse((m) => (m as THREE.Mesh).geometry?.dispose()); }
+    const l = secretLane(s), o = secretOuter(s), b = new THREE.Box3(), size = new THREE.Vector3(), zones = [l, o].map((q) => new THREE.Box3(new THREE.Vector3(O.x + q.x0 + 0.06, 0.13, O.z + q.z0 + 0.06), new THREE.Vector3(O.x + q.x1 - 0.06, SECRET_H - 0.06, O.z + q.z1 - 0.06)));
+    const ax = s.ox ? "z" : "x", lo = zones[0].min[ax], hi = zones[0].max[ax];
+    for (const c of g.children.slice(from)) {
+      if ((c as THREE.InstancedMesh).isInstancedMesh) continue;
+      c.updateMatrixWorld(true); b.setFromObject(c); if (b.isEmpty() || !zones.some((z) => z.intersectsBox(b))) continue;
+      const len = b.getSize(size)[ax], m = c as THREE.Mesh; g.remove(c);
+      // Tuberías y bandejas a lo largo de toda la pared: se parten en dos en vez de quitarse
+      if (m.isMesh && len > 6 && Math.abs((b.min[ax] + b.max[ax]) / 2 - c.position[ax]) < 0.05) {
+        const dir = new THREE.Vector3(ax === "x" ? 1 : 0, 0, ax === "z" ? 1 : 0).applyQuaternion(c.quaternion.clone().invert()), k = (["x", "y", "z"] as const).reduce((p, q) => (Math.abs(dir[q]) > Math.abs(dir[p]) ? q : p));
+        for (const [u0, u1] of [[b.min[ax], lo], [hi, b.max[ax]]]) if (u1 - u0 > 0.1) { const q = m.clone(); q.scale[k] *= (u1 - u0) / len; q.position[ax] = (u0 + u1) / 2; g.add(q); }
+      } else c.traverse((q) => (q as THREE.Mesh).geometry?.dispose());
+    }
   }
 
   // ---------- Construcción ----------
@@ -148,12 +158,13 @@ export class RaidExtras {
     // (pilares y estantes que el tema dibuja sin colisión también cuentan; fosos e impulsores no se pisan)
     const avoid = r.covers.filter((c) => (c.y ?? 0) < 1.9 && c.kind !== "notch" || c.kind === "hazard" || c.kind === "pad").map((c) => flat(c, c.kind === "pillar" || c.kind === "rack" ? 0.35 : 0)), secret = this.plan.secret?.host === r.i ? [secretLane(this.plan.secret)].map((q) => ({ x0: O.x + q.x0, x1: O.x + q.x1, z0: O.z + q.z0, z1: O.z + q.z1 })) : [];
     const lanes = map.corridors.filter((c) => c.a === r.i || c.b === r.i).length ? [{ x0: cx - 2.2, x1: cx + 2.2, z0: cz - r.d, z1: cz + r.d }, { x0: cx - r.w, x1: cx + r.w, z0: cz - 2.2, z1: cz + 2.2 }] : [];
-    const grid = new RoomGrid({ x0: cx - hx, x1: cx + hx, z0: cz - hz, z1: cz + hz }, colliders, this.doorSeeds(r), { avoid }), A = new THREE.Vector3(), B = new THREE.Vector3();
-    const sees = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => !segmentBlocked(A.set(a.x, a.y, a.z), B.set(b.x, b.y, b.z), colliders);
+    const grid = new RoomGrid({ x0: cx - hx, x1: cx + hx, z0: cz - hz, z1: cz + hz }, colliders, this.doorSeeds(r), { avoid }), near = colliders.filter((b) => b.max.x > cx - hx && b.min.x < cx + hx && b.max.z > cz - hz && b.min.z < cz + hz), A = new THREE.Vector3(), B = new THREE.Vector3();
+    const sees = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => !segmentBlocked(A.set(a.x, a.y, a.z), B.set(b.x, b.y, b.z), near);
     const set = setupDare(p.kind, grid, { x: cx, z: cz }, rnd, sees, [...lanes, ...secret]) ?? setupDare(p.kind, grid, { x: cx, z: cz }, rnd, sees, secret);
     if (!set) { this.plan.dare = null; return; }
     p.kind = set.kind; this.dare = new Dare(set, rnd); this.dareAt.set(set.x, 1, set.z);
-    const post = new THREE.Group(); post.position.set(set.x, 0, set.z); const door = this.doorSeeds(r)[0]; post.rotation.y = Math.atan2(door.x - set.x, door.z - set.z); post.add(...coverMeshes(dareParts(), this.h.accent));
+    const post = new THREE.Group(); post.position.set(set.x, 0, set.z); post.rotation.y = Math.atan2(set.x - cx, set.z - cz); // (la pantalla da la espalda al centro: al usarla tienes la prueba delante)
+    post.add(...coverMeshes(dareParts(), this.h.accent));
     this.dareLamp = new THREE.MeshBasicMaterial({ color: 0x5a6a74 }); const lamp = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.022, 6, 28), this.dareLamp); lamp.rotation.x = Math.PI / 2; lamp.position.y = 0.095; lamp.userData.noMerge = true; post.add(lamp); group.add(post);
     const b = new THREE.Box3(new THREE.Vector3(set.x - 0.3, 0, set.z - 0.3), new THREE.Vector3(set.x + 0.3, 1.3, set.z + 0.3)); this.h.boxes.push(b); colliders.push(b);
     if (set.kind === "run") {
@@ -243,7 +254,7 @@ export class RaidExtras {
     const run = d.status === "run";
     if (this.beacon) { this.beacon.visible = run && d.at >= 0; const s = d.set.spots[Math.max(0, d.at)]; if (s) this.beacon.position.set(s.x, 0, s.z); this.beacon.children[2].position.y = 1.7 + 0.12 * Math.sin(this.t * 4); this.beacon.children[2].rotation.y = this.t * 2; }
     for (const [i, q] of this.plates.entries()) {
-      q.flash = Math.max(0, q.flash - dt); const aim = d.set.kind === "aim", lit = run && (d.at === i || (!aim && d.playing)), up = run && (aim ? d.at === i || q.flash > 0 : true), sc = q.g.scale.x, to = up ? 1 : 0.001;
+      q.flash = Math.max(0, q.flash - dt); const aim = d.set.kind === "aim", lit = run && (d.at === i || (!aim && d.playing)), up = run && (aim ? d.at === i || q.flash > 0 : true), sc = q.g.scale.x, to = up ? 1.4 : 0.001;
       q.g.scale.setScalar(sc + (to - sc) * Math.min(1, dt * 14)); q.g.visible = q.g.scale.x > 0.02; q.g.position.y = d.set.spots[i].y + 0.03 * Math.sin(this.t * 2 + i);
       q.lamp.color.setHex(q.flash > 0 ? 0xffffff : aim ? 0xffb03a : COLORS[i]).multiplyScalar(q.flash > 0 ? 1 : lit ? (!aim && d.playing ? 0.55 : 1) : 0.12);
     }

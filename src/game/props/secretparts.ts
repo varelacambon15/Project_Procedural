@@ -106,7 +106,7 @@ export const SECRET_LOOKS: Record<string, SecretLook> = {
     frame: [...cerco("blue"), ...[-1, 1].flatMap((s) => row(6, (i) => B("tint", 0.03, 0.14, 0.012, s * 0.96, 0.3 + i * 0.4, 0.008)))],
     trigger: [C("dark", 0.17, 0.05, 0, 0, 0.03, X90, 18), T("metal", 0.17, 0.02, 0, 0, 0.055), C("tint", 0.07, 0.02, 0, 0, 0.06, X90, 14), ...row(3, (i) => { const a = i * 2.094 + 0.5; return W("steel", 0.013, [[Math.sin(a) * 0.15, Math.cos(a) * 0.15, 0.05], [Math.sin(a) * 0.24, Math.cos(a) * 0.24, 0.2], [Math.sin(a) * 0.19, Math.cos(a) * 0.19, 0.33]]); })], y: 1.55,
     move: [{ shape: "box", role: "accent", w: 0.17, h: 0.17, d: 0.17, x: 0, y: 0, z: 0, c: 0.02, rot: [0.6, 0.78, 0] }, T("tint", 0.17, 0.008, 0, 0, 0, [0.5, 0.3, 0]), T("tint", 0.2, 0.006, 0, 0, 0, [1.3, 0, 0.5]), ...row(4, (i) => B("glow", 0.035, 0.035, 0.035, Math.sin(i * 1.57 + 0.4) * 0.18, Math.cos(i * 1.57 + 0.4) * 0.18, 0, 0, [0.5, i, 0]))], at: [0, 0, 0.34], anim: "burst",
-    link: (L) => row(7, (i) => B("tint", 0.07, 0.022, 0.01, L * ((i + 0.8) / 7.4), 0, 0.006)), inside: ["terminal", "halfrender"], glow: 0x9ff0ff,
+    link: (L) => row(7, (i) => B("tint", 0.07, 0.022, 0.01, L * ((i + 0.8) / 7.4), 0, 0.006)), inside: ["terminal", "bunk"], glow: 0x9ff0ff,
   },
   // Ciudadela: un rastrillo tapiado por dentro; su contrapeso cuelga de una cadena
   citadel: {

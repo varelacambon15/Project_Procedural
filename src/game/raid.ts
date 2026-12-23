@@ -956,7 +956,7 @@ export class Raid {
       const side = (s: "n" | "s" | "e" | "w", si: number) => {
         const alongX = s === "n" || s === "s", len = alongX ? w : d, pos = s === "n" ? cz + d / 2 + 0.5 : s === "s" ? cz - d / 2 - 0.5 : s === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
         const variant = si % Math.max(1, kit.wallVariants), wallH = kit.parapet ?? H;
-        const hole = this.extras?.hole(room, s), kid = g.children.length;
+        const hole = this.extras?.hole(room, s);
         const put = (a: number, b: number, y0: number, y1: number, collide = true) => {
           if (hole && a < hole[0] - 0.01 && b > hole[1] + 0.01 && y0 < hole[2]) { put(a, hole[0], y0, y1, collide); put(hole[1], b, y0, y1, collide); if (y1 > hole[2]) put(hole[0], hole[1], hole[2], y1, collide); return; } // (puerta secreta)
           const c = (a + b) / 2, l = b - a; if (l <= 0.01) return;
@@ -974,6 +974,7 @@ export class Raid {
         }
         // Relieve propio del kit (vigas, petos, hornos...) a lo largo de este lado
         const inward = s === "n" || s === "e" ? -1 : 1;
+        const kid = g.children.length;
         kit.wallRelief?.(skin, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
         if (hole) this.extras!.sweep(room, g, O, kid);
       };

@@ -14,13 +14,18 @@ export const ECHO = { lit: 0.55, gap: 0.22, lead: 0.7, idle: 25 } as const;
 /** Segundos para la carrera: camino a 5,2 m/s (andar son 4,6 y esprintar 7,2) más cuatro de margen. */
 export const runLimit = (walk: number) => Math.ceil(walk / 5.2 + 4);
 
+type Zone = { x0: number; x1: number; z0: number; z1: number }; type P3 = { x: number; y: number; z: number };
 /**
  * Coloca el poste y sus blancos en el suelo libre de la sala (`sees` = línea de tiro entre dos puntos). Si no caben los de
  * una clase se prueba otra; null si no hay sitio para ninguna.
  */
-export function setupDare(kind: DareKind, g: RoomGrid, mid: Pt, rnd: () => number, sees: (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => boolean, keepOff: readonly { x0: number; x1: number; z0: number; z1: number }[] = []): DareSetup | null {
+export function setupDare(kind: DareKind, g: RoomGrid, mid: Pt, rnd: () => number, sees: (a: P3, b: P3) => boolean, keepOff: readonly Zone[] = []): DareSetup | null {
+  // (varios sitios para el poste antes de cambiar de prueba: en salas con mucho bulto, el primero no siempre tiene tiro)
+  for (const d of [4.5, 6.5, 3, 8.5]) { const s = place(kind, g, mid, rnd, sees, keepOff, d); if (s?.kind === kind) return s; } return place(kind, g, mid, rnd, sees, keepOff, 4.5);
+}
+function place(kind: DareKind, g: RoomGrid, mid: Pt, rnd: () => number, sees: (a: P3, b: P3) => boolean, keepOff: readonly Zone[], dist: number): DareSetup | null {
   const off = (x: number, z: number, m: number) => keepOff.some((q) => x > q.x0 - m && x < q.x1 + m && z > q.z0 - m && z < q.z1 + m);
-  const at = g.pick(1.6, (x, z) => { const d = Math.hypot(x - mid.x, z - mid.z); return off(x, z, 0.9) || d < 2.4 ? Infinity : Math.abs(d - 4.5); });
+  const at = g.pick(1.6, (x, z) => { const d = Math.hypot(x - mid.x, z - mid.z); return off(x, z, 0.9) || d < 2.4 ? Infinity : Math.abs(d - dist); });
   if (!at || at.clear < 0.8) return null;
   const eye = { x: at.x, y: 1.6, z: at.z }, cells: { x: number; z: number; d: number }[] = [];
   for (let n = 0; n < g.reach.length; n++) if (g.reach[n] && g.clear(n) >= 0.5) { const x = g.x(n), z = g.z(n), d = Math.hypot(x - at.x, z - at.z); if (!off(x, z, 0.5)) cells.push({ x, z, d }); }
@@ -35,8 +40,11 @@ export function setupDare(kind: DareKind, g: RoomGrid, mid: Pt, rnd: () => numbe
       return { kind: k, x: at.x, z: at.z, spots: order.map((p) => ({ x: p.x, y: 0, z: p.z })), limit: runLimit(walk) };
     }
     const want = k === "aim" ? 6 : 4, y = (i: number) => (k === "aim" ? 1.5 + ((i * 0.53) % 1) * 1.1 : 1.7);
-    const far = cells.filter((c) => c.d > 4.5 && c.d < 15 && [1.5, 2.6].every((h) => sees(eye, { x: c.x, y: h, z: c.z })));
-    const list = spread(far, want, k === "aim" ? 2.6 : 2); if (list.length < want) continue;
+    // (delante de quien usa el poste, que mira hacia el centro de la sala: nada de buscarlas a la espalda)
+    const look = Math.atan2(mid.x - at.x, mid.z - at.z), side = (c: { x: number; z: number }) => Math.abs(Math.atan2(Math.sin(Math.atan2(c.x - at.x, c.z - at.z) - look), Math.cos(Math.atan2(c.x - at.x, c.z - at.z) - look)));
+    const far = cells.filter((c) => c.d > 3.8 && c.d < (k === "aim" ? 14 : 12) && side(c) < (k === "aim" ? 1.4 : 1.1) && [1.5, 2.6].every((h) => sees(eye, { x: c.x, y: h, z: c.z })));
+    const list = spread(far, want, k === "aim" ? 2.4 : 1.8); if (list.length < 4) continue;
+    while (list.length < want) list.push(list[list.length - 4]); // (con cuatro sitios basta: en puntería solo hay una placa a la vez)
     return { kind: k, x: at.x, z: at.z, spots: list.map((c, i) => ({ x: c.x, y: y(i), z: c.z })), limit: 0 };
   }
   return null;

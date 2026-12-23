@@ -134,6 +134,29 @@ describe("dentro del juego (raid.ts con sus colisionadores)", () => {
     const r = rig({ level: l }, 4242); expect(r.map.extras!.secret).toBeTruthy(); r.raid.end();
   });
   it("sin `secrets` (hack, ascensor y defensa) no hay nada de esto", () => { const r = rig({ raid: { rooms: 6, difficulty: 0 } }, 5); expect(r.raid.extras).toBeNull(); expect(r.map.extras).toBeUndefined(); expect(r.raid.extraPrompt(far, 0, 1)).toBeNull(); });
+  it("sobre la puerta sigue habiendo pared y a los lados también (de fuera no se ve el hueco)", () => {
+    for (const theme of THEMES) {
+      const r = rig({ raid: { rooms: 6, difficulty: 0, theme, secrets: ALL } }, 31), s = r.map.extras!.secret!, g = (r.raid as unknown as { group: THREE.Group }).group; g.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster();
+      for (const [u, y] of [[0, 2.8], [-1.2, 1], [1.2, 1], [-1.2, 2.8], [1.2, 2.8], [0, 1.2]]) { const q = secretAt(s, u, -3); ray.set(new THREE.Vector3(O.x + q.x, y, O.z + q.z), new THREE.Vector3(s.ox, 0, s.oz)); ray.far = 3.6; const h = ray.intersectObject(g, true).filter((x) => { const m = (x.object as THREE.Mesh).material as THREE.Material; return m && m.visible && !m.transparent; }); expect(h.length, `${theme} u ${u} y ${y}`).toBeGreaterThan(0); }
+      // Y por el vano, ya abierto, no cruza nada a la altura del cuerpo (en el reactor pasaba una tubería del tema)
+      r.raid.extras!.fire(); run(r, 3.6, far); g.updateMatrixWorld(true);
+      for (const y of [0.6, 1.12, 1.6]) for (const u of [-0.4, 0, 0.4]) { const q = secretAt(s, u, -4); ray.set(new THREE.Vector3(O.x + q.x, y, O.z + q.z), new THREE.Vector3(s.ox, 0, s.oz)); ray.far = 5.4; const h = ray.intersectObject(g, true).filter((x) => { const m = (x.object as THREE.Mesh).material as THREE.Material; let o: THREE.Object3D | null = x.object, vis = true; while (o) { vis &&= o.visible; o = o.parent; } return vis && m?.visible && !m.transparent && (x.object as THREE.Mesh).isMesh; }); expect(h.map((x) => +x.distance.toFixed(2)), `${theme} vano u ${u} y ${y}`).toEqual([]); }
+      r.raid.end();
+    }
+  }, 60000);
+  it("lo que se dispara recibe el tiro sin nada delante, y lo que se usa responde a la tecla", () => {
+    for (const theme of THEMES) for (const seed of [31, 132]) {
+      const r = rig({ raid: { rooms: 6, difficulty: 0, theme, secrets: ALL } }, seed), s = r.map.extras!.secret!, shoot = (r.raid as unknown as { hooks: { shootables: THREE.Object3D[] } }).hooks.shootables; r.raid.update(0.05, far);
+      const p = secretAt(s, s.hand * 1.55, -1.6), at = new THREE.Vector3(O.x + p.x, 0, O.z + p.z); expect(r.raid.extraPrompt(at, s.ox, s.oz)).toEqual({ key: `se.${s.act}.${theme}`, use: s.act === "use" });
+      if (s.act === "use") expect(r.raid.extraUse(at, s.ox, s.oz)).toBe(true);
+      else {
+        expect(r.raid.extraUse(at, s.ox, s.oz)).toBe(false); const q = secretAt(s, s.hand * 1.0, -4), t = secretAt(s, s.hand * 1.55, -0.2), y = SECRET_LOOKS[theme].y, from = new THREE.Vector3(O.x + q.x, 1.6, O.z + q.z), dir = new THREE.Vector3(O.x + t.x, y, O.z + t.z).sub(from).normalize();
+        for (const m of shoot) m.updateWorldMatrix(true, false); const h = new THREE.Raycaster(from, dir, 0, 8).intersectObjects(shoot, false)[0]; expect(h?.object.userData.onShot, `${theme} ${seed}`).toBeTypeOf("function"); h.object.userData.onShot(h.point);
+      }
+      run(r, 3.4, far); expect(s.open, theme).toBe(true); r.raid.end(); expect(shoot).toHaveLength(0);
+    }
+  }, 60000);
   it("el cofre secreto se abre una vez y solo con la puerta abierta; quien pasa de todo no pierde nada", () => {
     const r = rig({ raid: { rooms: 6, difficulty: 0, theme: "archive", secrets: ALL } }, 31), s = r.map.extras!.secret!, c = secretChest(s), at = new THREE.Vector3(O.x + c.x, 0, O.z + c.z), hooks = (r.raid as unknown as { hooks: { onChest: (p: THREE.Vector3) => void } }).hooks, spy = vi.fn(); hooks.onChest = spy;
     run(r, 0.3, at); expect(spy).not.toHaveBeenCalled(); r.raid.extras!.fire(); run(r, 3.5, far); run(r, 0.3, at); run(r, 0.3, at); expect(spy).toHaveBeenCalledTimes(1);
