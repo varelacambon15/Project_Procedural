@@ -7,6 +7,7 @@ import { EventView } from "./eventview";
 import { SHOWCASE, showcasePrice } from "./shop";
 import type { RarityId } from "../weapons/types";
 import type { PlanMarks } from "./floorplan";
+import { toned, toneOr } from "./colorblind";
 import * as THREE from "three";
 import { setFoeTheme } from "./enemyvariant";
 import { buildSigns, roomName, type Signage } from "./signage";
@@ -548,7 +549,7 @@ export class Raid {
     // Convoy: dron aliado que acompaña al jugador; si lo destruyen, se pierde el nivel.
     if ((run.level.kind ?? "normal") === "convoy") {
       const d = this.hooks.mobs.spawnAt("drone", at.pos.clone().add(new THREE.Vector3(1.4, 0, 1.4)));
-      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + run.level.difficulty * 60; this.convoy = d;
+      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + run.level.difficulty * 60; d.ally = true; this.convoy = d;
     }
     return at;
   }
@@ -576,11 +577,11 @@ export class Raid {
     // Salida: baliza de luz en el centro de la última sala
     if (!hasBoss) {
       const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
-      const exC = 0x7affc8;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.7, 48), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+      const exC = toneOr("ally", 0x7affc8), tint = <M extends THREE.Material>(m: M, prop: "color" | "emissive" = "color") => toned(m, "ally", 0x7affc8, prop);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.7, 48), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
       const ring2 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.05; g.add(ring2);
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x13343a, emissive: exC, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.45 });
-      const frameGlow = new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.92 });
+      const frameMat = tint(new THREE.MeshStandardMaterial({ color: 0x13343a, emissive: exC, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.45 }), "emissive");
+      const frameGlow = tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.92 }));
       const PH = 4.6, PW = 4.4;
       for (const sx of [-1, 1]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, PH, 0.45), frameMat); post.position.set(sx * PW / 2, PH / 2, 0); g.add(post);
@@ -588,8 +589,8 @@ export class Raid {
       }
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.9, 0.5, 0.5), frameMat); lintel.position.set(0, PH + 0.2, 0); g.add(lintel);
       const lstrip = new THREE.Mesh(new THREE.BoxGeometry(PW - 0.4, 0.12, 0.56), frameGlow); lstrip.position.set(0, PH + 0.02, 0); g.add(lstrip);
-      const veil = new THREE.Mesh(new THREE.PlaneGeometry(PW - 1.1, PH - 0.4), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); veil.position.set(0, PH / 2 - 0.1, 0); g.add(veil);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 24, 20, 1, true), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 12; g.add(beam);
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(PW - 1.1, PH - 0.4), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))); veil.position.set(0, PH / 2 - 0.1, 0); g.add(veil);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 24, 20, 1, true), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))); beam.position.y = 12; g.add(beam);
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 24, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })); core.position.y = 12; g.add(core);
       for (const ch of g.children) ch.userData.noMerge = true;
       this.group.add(g); this.exit = { state: st, beacon: g };
@@ -613,8 +614,8 @@ export class Raid {
     const O = RAID_ORIGIN, r = st.room;
     const spot = pickObjectiveSpot(r, { pad: 0.8, margin: 1.4, prefer: r.i * 0.7, avoid: (x, z) => this.solidAt(O.x + x, O.z + z, 0.7) });
     const g = new THREE.Group(); g.position.set(O.x + spot.x, 1.1, O.z + spot.z); g.userData.base = this.floorAt(g.position.x, g.position.z);
-    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
+    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), toned(new THREE.MeshStandardMaterial({ color: 0x062026, emissiveIntensity: 2 }), "ally", 0x7affc8, "emissive")));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), toned(new THREE.MeshBasicMaterial(), "ally", 0x7affc8)));
     this.group.add(g); this.coreItem = g;
   }
   /** Suceso de nivel al entrar en su sala: refuerzos, emboscada, cofre secreto… y aviso en pantalla. */
@@ -719,15 +720,15 @@ export class Raid {
         // (la mitad en alto: encima de balcones o azoteas si la sala las tiene)
         const hi = i % 2 === 1 ? this.floorAt(p.x, p.z) : 0;
         g.position.set(p.x, hi + 1.1, p.z);
-        g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
-        g.add(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 6, 22), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
+        g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), toned(new THREE.MeshStandardMaterial({ color: 0x062026, emissiveIntensity: 2 }), "ally", 0x7affc8, "emissive")));
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 6, 22), toned(new THREE.MeshBasicMaterial(), "ally", 0x7affc8)));
         this.group.add(g); st.frags.push(g);
       }
     }
     if (o.type === "chase") {
       const cp = free(0.9);
       const d = this.hooks.mobs.spawnAt("drone", new THREE.Vector3(cp.x, 1.1, cp.z)); st.mobs.push(d); d.chase = null; st.courier = d;
-      st.courierMark = this.objMark(cp.x, cp.z, 0xff7a3a, 3.2);
+      st.courierMark = this.objMark(cp.x, cp.z, toneOr("goal", 0xff7a3a), 3.2);
     }
     if (o.type === "power") {
       const n = o.count ?? 3; st.switches = []; st.switchOrder = o.order ?? Array.from({ length: n }, (_, i) => i + 1);
@@ -745,13 +746,13 @@ export class Raid {
       const at = this.spot(st, 0, 1, 0.3); st.coreG.position.set(at.x, this.floorAt(at.x, at.z) + 1.6, at.z);
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ color: 0x2a0a10, emissive: 0xff3a2a, emissiveIntensity: 0.2 })); core.name = "core"; st.coreG.add(core);
       st.coreG.add(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.03, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.5 })));
-      this.group.add(st.coreG); st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, 0xff3a2a, 3.4);
+      this.group.add(st.coreG); st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, toneOr("goal", 0xff3a2a), 3.4);
     }
     if (o.type === "rescue") {
       st.captiveHp = st.captiveMax = 60;
       const rp = free(1.0), g = new THREE.Group(); g.position.set(rp.x, this.floorAt(rp.x, rp.z), rp.z);
       const cage = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, emissive: 0x3fd0d8, emissiveIntensity: 0.35, transparent: true, opacity: 0.6, wireframe: true })); cage.position.y = 1.2; g.add(cage);
-      g.add(this.objRing(rp.x, rp.z, 0x7affc8, 2.4)); g.children[1].position.set(0, 0.03, 0);
+      g.add(this.objRing(rp.x, rp.z, toneOr("ally", 0x7affc8), 2.4)); g.children[1].position.set(0, 0.03, 0);
       this.group.add(g); st.captive = g;
     }
   }
@@ -762,7 +763,7 @@ export class Raid {
     if (o.type === "zone" && st.zoneG) {
       const ring = st.zoneG.children[0] as THREE.Mesh, at = st.zoneG.position;
       const inside = Math.hypot(player.x - at.x, player.z - at.z) < 3.6;
-      (ring.material as THREE.MeshBasicMaterial).color.setHex(inside ? 0x7affc8 : 0x3fd0d8);
+      (ring.material as THREE.MeshBasicMaterial).color.setHex(inside ? toneOr("ally", 0x7affc8) : 0x3fd0d8);
       if (inside) st.zoneIn = true;
       // (el tiempo fuera solo cuenta desde que se pisa: ir hasta ella no hace perder)
       const res = inside || st.zoneIn ? run.zoneTick(dt, inside) : false;
@@ -778,7 +779,7 @@ export class Raid {
         if (g.userData.placed) continue;
         if (st.chargeCd > 0 || Math.hypot(player.x - g.position.x, player.z - g.position.z) > 2.2) continue;
         st.chargeCd = 0.6; g.userData.placed = true; st.charges = (st.charges ?? 0) + 1;
-        const led = g.getObjectByName("led") as THREE.Mesh; (led.material as THREE.MeshBasicMaterial).color.setHex(0x7affc8);
+        const led = g.getObjectByName("led") as THREE.Mesh; (led.material as THREE.MeshBasicMaterial).color.setHex(toneOr("ally", 0x7affc8));
         if (run.placeCharge()) finish("cp.done.sabotage");
       }
       return true;
@@ -831,7 +832,7 @@ export class Raid {
       const open = (st.coreT % cycle) < window; st.coreOpen = open;
       const core = st.coreG.getObjectByName("core") as THREE.Mesh;
       (core.material as THREE.MeshStandardMaterial).emissiveIntensity = open ? 2.2 : 0.12;
-      if (!st.coreMark) st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, 0xff3a2a, 3.4);
+      if (!st.coreMark) st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, toneOr("goal", 0xff3a2a), 3.4);
       if (open) {
         if (!st.target) { // (se reutiliza `target` como núcleo disparable)
           const d = this.hooks.mobs.spawnAt("pylon", st.coreG.position.clone().setY(this.floorAt(st.coreG.position.x, st.coreG.position.z))); st.mobs.push(d); d.chase = null; d.layers[0].max = d.layers[0].value = 40; st.target = d;
@@ -856,7 +857,7 @@ export class Raid {
   private failRun() { if (this.failedSent) return; this.failedSent = true; this.hooks.onFail?.(); }
   /** El aliado rescatado: una esfera emisiva que dispara al enemigo más cercano mientras dure. */
   private spawnAlly(st: RoomState, player: THREE.Vector3) {
-    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: 0x7affc8, emissiveIntensity: 1.8 }));
+    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), toned(new THREE.MeshStandardMaterial({ color: 0x0a2233, emissiveIntensity: 1.8 }), "ally", 0x7affc8, "emissive"));
     body.position.y = 1.1; g.add(body);
     g.position.copy(player); this.group.add(g); this.ally = { g, t: 45, cd: 0 };
     void st;

@@ -1,6 +1,7 @@
 // Lanzamiento y explosión de las granadas: parábola con gravedad, rebote en el suelo, mecha y efecto según el tipo
 // (fragmentación, incendiaria, descarga, racimo, singularidad, adhesiva). Sin luces (el número de luces es fijo):
 // el destello es una esfera emisiva aditiva que crece y se apaga.
+import { settings } from "./settings";
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
@@ -408,7 +409,7 @@ export class GrenadeFx {
   }
 
   private flash(at: THREE.Vector3, r: number, color: number, dur: number) {
-    const m = new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const m = new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 * (settings.reduceFlash ? 0.6 : 1), blending: THREE.AdditiveBlending, depthWrite: false }));
     m.position.copy(at); m.scale.setScalar(0.1); this.scene.add(m); this.blasts.push({ mesh: m, t: 0, dur, r });
   }
 

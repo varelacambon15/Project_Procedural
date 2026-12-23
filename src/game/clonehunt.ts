@@ -10,6 +10,7 @@
 //    propia: su posición, altura (tejados), giro y paso los pone este módulo cada fotograma.
 import { LumBatch } from "./lummesh";
 import { SKIES, Sky, skyOwner } from "./sky";
+import { settings } from "./settings";
 import * as THREE from "three";
 import { HUMANOID_FOR_KIND } from "./enemymodels";
 import { KINDS, type Dummy } from "./dummies";
@@ -542,7 +543,7 @@ export class CloneHunt {
     for (const s of this.signs) {
       if (!s.flicker) continue;
       s.t -= dt; if (s.t < 0) s.t = 2 + Math.random() * 6;
-      const off = s.t < 0.25 && Math.sin(s.t * 90) > 0; s.m.visible = !off; s.halo.visible = !off;
+      const off = !settings.reduceFlash && s.t < 0.25 && Math.sin(s.t * 90) > 0; s.m.visible = !off; s.halo.visible = !off;
     }
     for (const h of this.holos) {
       h.t -= dt; (h.scan.material as THREE.MeshBasicMaterial).map!.offset.y -= dt * 0.25;

@@ -11,7 +11,7 @@ function card(s: AchState, a: Ach, snap: Snapshot) {
   const pips = GRADES.map((k, i) => `<i class="${i < g ? k : ""}" title="${t(`ach.g.${k}`)}: ${n(a.goals[i])}"></i>`).join("");
   return `<div class="ach${full ? " full" : ""}${g > (s.paid[a.id] ?? 0) ? " due" : ""}">${medal(g)}<div class="ach-t"><b>${t(`ach.${a.id}`)}</b><span>${t(`ach.${a.id}.d`, { n: n(goal), m: MASTERY, d: FAR })}</span>
     <div class="ach-p"><span class="ct-bar"><i style="width:${pct}%"></i></span><em>${n(Math.min(v, full ? v : goal))}${full ? "" : ` / ${n(goal)}`}</em></div></div>
-    <div class="ach-r"><span class="pips">${pips}</span><span>${full ? t("ach.full") : `${PRIZE[g as 0 | 1 | 2]} CR`}</span></div></div>`;
+    <div class="ach-r"><span class="ach-pips">${pips}</span><span>${full ? t("ach.full") : `${PRIZE[g as 0 | 1 | 2]} CR`}</span></div></div>`;
 }
 
 export function achievementsHTML(s: AchState, snap: Snapshot, credits: number): string {

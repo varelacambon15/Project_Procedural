@@ -3,8 +3,9 @@ import pkg from "../../../package.json";
 // controles, idioma, salir) y un panel que muestra el arma equipada girando, los ajustes, las ranuras o los controles.
 import { LANGS, getLang, setLang, t, type Lang } from "../../i18n";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../../weapons/textures";
-import { settings, setSetting, QUALITIES, type Quality, type Settings } from "../settings";
-import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER } from "../input";
+import { settings, setSetting, sideFov, COLOR_MODES, QUALITIES, RANGES, TEXT_SIZES, type ColorMode, type Quality, type Settings, type TextSize } from "../settings";
+import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER, stick } from "../input";
+import { rarityPips, tone } from "../colorblind";
 import { ALT, AUTO, SLOTS, type CopyId, type SlotId, type SlotSummary } from "../save";
 import { $, esc, keyHint, softConfirm, type ModelView } from "./common";
 import type { WeaponSpec } from "../../weapons/types";
@@ -36,6 +37,16 @@ export interface StartHooks {
   bindPad?(action: string, done: () => void): void;
 }
 export const VERSION: string = pkg.version;
+
+type RangeKey = keyof typeof RANGES;
+const pct = (v: number) => `${Math.round(v * 100)}%`, times = (v: number) => `${v.toFixed(2)}×`;
+/** Paso y texto de cada deslizador (el mismo al pintarlo y mientras se arrastra). */
+const SLIDERS: Record<RangeKey, [step: number, text: (v: number) => string]> = {
+  sensitivity: [0.05, times], adsSens: [0.05, times], zoomSens1: [0.05, times], zoomSens2: [0.05, times], zoomSens6: [0.05, times], padSens: [0.05, times],
+  fov: [1, (v) => `${v}°<small>${t("set.fovSide", { d: sideFov(v, innerWidth / Math.max(1, innerHeight)) })}</small>`],
+  volume: [0.05, pct], music: [0.05, pct], renderScale: [0.05, pct], screenShake: [0.05, pct], padDeadL: [0.02, pct], padDeadR: [0.02, pct],
+};
+const range = (k: RangeKey) => `<label class="row"><span>${t(`set.${k}`)}</span><input type="range" min="${RANGES[k][0]}" max="${RANGES[k][1]}" step="${SLIDERS[k][0]}" value="${settings[k]}" data-set="${k}"><output>${SLIDERS[k][1](settings[k])}</output></label>`;
 
 export class StartScreen {
   private el = $("start");
@@ -70,7 +81,7 @@ export class StartScreen {
       const sc = sub.querySelector<HTMLElement>(".showcase");
       void this.view.show(w).then(() => sc?.classList.add("ready"), () => sc?.classList.add("ready"));
     } else if (this.panel === "settings") sub.innerHTML = this.settingsHTML();
-    else if (this.panel === "controls") sub.innerHTML = this.controlsHTML();
+    else if (this.panel === "controls") { sub.innerHTML = this.controlsHTML(); this.showSticks(); }
     else sub.innerHTML = this.savesHTML(pause);
     sub.insertAdjacentHTML("afterbegin", this.warnHTML());
     $("start-foot").innerHTML = keyHint("↑↓", "✚", t("ui.navigate")) + keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Esc", "Ⓑ", t("ui.back"));
@@ -80,31 +91,39 @@ export class StartScreen {
   private settingsHTML() {
     const s = settings;
     const QLABEL: Record<Quality, string> = { low: "set.quality.low", medium: "set.quality.medium", high: "set.quality.high", ultra: "set.quality.ultra" };
-    const range = (k: keyof Settings, min: number, max: number, step: number, fmt: (v: number) => string) =>
-      `<label class="row"><span>${t(`set.${k}`)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${s[k]}" data-set="${k}"><output>${fmt(s[k] as number)}</output></label>`;
     const toggle = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("ui.on") : t("ui.off")}</button></div>`;
     return `<h2>${t("ui.settings")}</h2><div class="settings">
-      ${range("sensitivity", 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`)}
-      ${range("fov", 60, 100, 1, (v) => `${v}°`)}
-      <div class="row"><span>${t("set.pixel")}</span><div class="seg">${PIXEL_LEVELS.map((p) => `<button type="button" class="chip ${p === pixelLevel() ? "on" : ""}" data-px="${p}">${p}</button>`).join("")}</div></div>
-      ${range("volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}
-      ${range("music", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}
+      ${range("sensitivity")}${range("fov")}
+      ${range("volume")}${range("music")}
       <label class="row"><span>${t("set.playerName")}</span><input type="text" maxlength="18" data-name value="${esc(s.playerName ?? "")}" placeholder="${t("set.playerNameHint")}"></label>${toggle("botVoice")}
-      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("screenShake")}${toggle("hitArrows")}${toggle("minimap")}${toggle("padRumble")}${toggle("arms")}${toggle("night")}${toggle("bloom")}${toggle("reduceFlash")}${toggle("goreReduced")}
-      <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
-      ${range("renderScale", 0.5, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}${toggle("showFps")}
-      ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <div class="row"><span>${t("ui.language")}</span><div class="seg">${LANGS.map((l) => `<button type="button" class="chip ${l.id === getLang() ? "on" : ""}" data-lang="${l.id}">${l.name}</button>`).join("")}</div></div>
+      <h3>${t("set.access")}</h3>
+      <div class="row"><span>${t("set.textSize")}</span><div class="seg">${TEXT_SIZES.map((v) => `<button type="button" class="chip ${s.textSize === v ? "on" : ""}" data-text="${v}">${pct(v)}</button>`).join("")}</div></div>
+      <div class="row"><span>${t("set.colorblind")}</span><div class="seg">${COLOR_MODES.map((m) => `<button type="button" class="chip ${s.colorblind === m ? "on" : ""}" data-cbmode="${m}">${t(`set.cb.${m}`)}</button>`).join("")}</div></div>
+      ${this.legendHTML()}
+      ${range("screenShake")}${toggle("reduceFlash")}${toggle("goreReduced")}
+      <h3>${t("set.screen")}</h3>
+      <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
+      ${range("renderScale")}
+      <div class="row"><span>${t("set.pixel")}</span><div class="seg">${PIXEL_LEVELS.map((p) => `<button type="button" class="chip ${p === pixelLevel() ? "on" : ""}" data-px="${p}">${p}</button>`).join("")}</div></div>
+      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("arms")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
+      ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}
       ${s.dev ? `<p class="note">${t("set.devNote")}</p><div class="row dev-actions">${["lvl1", "lvl10", "cr", "modules", "armor", "gear", "acc"].map((a) => `<button type="button" class="chip" data-dev="${a}">${t(`set.dev.${a}`)}</button>`).join("")}</div>` : ""}
       <p class="note">${t("set.saved")}</p></div>`;
+  }
+  /** Muestra de los colores con significado: se ve al momento qué cambia cada modo (con la misma marca que en el juego). */
+  private legendHTML() {
+    const mark = { foe: '<path d="M8 2 15 14H1z"/>', boss: '<path d="M8 1 15 14H1z"/><circle cx="8" cy="10" r="2.4" fill="#0a0c12"/>', ally: '<circle cx="8" cy="8" r="6"/>', goal: '<path d="M8 1 15 8 8 15 1 8z"/>' } as const;
+    return `<div class="cblegend">${(["foe", "boss", "ally", "goal"] as const).map((k) => `<span style="color:${tone(k)}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">${mark[k]}</svg>${t(`set.cb.${k}`)}</span>`).join("")}${(["comun", "poco", "rara", "epica", "legendaria"] as const).map((r) => `<span style="color:${tone(r)}">${rarityPips(r)}${t(`rarity.${r}`)}</span>`).join("")}</div>`;
   }
   private input(e: Event) {
     const el = e.target as HTMLInputElement;
     if (el.dataset.name != null) { setSetting("playerName", el.value.trim().slice(0, 18)); return; }
     const k = el.dataset.set as keyof Settings | undefined; if (!k) return;
     setSetting(k, Number(el.value) as never);
-    const out = el.parentElement?.querySelector("output"); if (out) out.textContent = k === "volume" || k === "music" ? `${Math.round(Number(el.value) * 100)}%` : k === "fov" ? `${el.value}°` : `${Number(el.value).toFixed(2)}×`;
+    const out = el.parentElement?.querySelector("output"); if (out) out.innerHTML = SLIDERS[k as RangeKey][1](Number(el.value));
+    if (k === "padDeadL" || k === "padDeadR") this.showSticks();
   }
 
   // ---------- Controles ----------
@@ -115,13 +134,33 @@ export class StartScreen {
     const dl = (rows: [string, string][]) => `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${t(v)}</dd>`).join("")}</dl>`;
     const s = settings, tog = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("set.toggleMode") : t("set.holdMode")}</button></div>`;
     const flip = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("ui.on") : t("ui.off")}</button></div>`;
-    const range = (k: "adsSens" | "padSens") => `<label class="row"><span>${t(`set.${k}`)}</span><input type="range" min="0.3" max="2" step="0.05" value="${s[k]}" data-set="${k}"><output>${(s[k] as number).toFixed(2)}×</output></label>`;
     const binds = { ...DEFAULT_BINDS, ...s.binds }, keyName = (c: string) => c.replace(/^Key/, "").replace(/^Digit/, "").replace("ShiftLeft", "Shift").replace("ControlLeft", "Ctrl").replace("Space", t("c.space"));
     const rows = BIND_ORDER.map((a) => `<div class="row"><span>${t(`bind.${a}`)}</span><button type="button" class="chip kb" data-bind="${a}">${this.waiting === a ? t("set.pressKey") : keyName(binds[a])}</button></div>`).join("");
-    return `<h2>${t("ui.controls")}</h2><div class="settings">${tog("sprintToggle")}${tog("aimToggle")}${tog("crouchToggle")}${flip("invertY")}${range("adsSens")}${range("padSens")}</div>
+    return `<h2>${t("ui.controls")}</h2><div class="settings">${tog("sprintToggle")}${tog("aimToggle")}${tog("crouchToggle")}${flip("invertY")}
+      <h3>${t("set.aimSens")}</h3>${range("adsSens")}${range("zoomSens1")}${range("zoomSens2")}${range("zoomSens6")}<p class="note">${t("set.zoomNote")}</p>
+      <h3>${t("set.pad")}</h3>${range("padSens")}${flip("padRumble")}${range("padDeadL")}${range("padDeadR")}
+      <div class="sticks">${(["L", "R"] as const).map((k) => `<div class="stick" data-stick="${k}"><i class="band h"></i><i class="band v"></i><i class="core"></i><i class="dot"></i></div>`).join("")}<p class="note" data-stickinfo></p></div></div>
       <h3>${t("set.binds")}</h3><div class="settings binds">${rows}<div class="row"><span></span><button type="button" class="chip" data-bindreset="1">${t("set.bindsReset")}</button></div></div>
       <h3>${t("set.padBinds")}</h3><div class="settings binds">${PAD_ORDER.map((a) => `<div class="row"><span>${t(`pbind.${a}`)}</span><button type="button" class="chip kb" data-pbind="${a}">${this.waiting === "pad:" + a ? t("set.pressButton") : PAD_NAMES[{ ...DEFAULT_PAD, ...s.padBinds }[a]] ?? "?"}</button></div>`).join("")}<div class="row"><span></span><button type="button" class="chip" data-pbindreset="1">${t("set.bindsReset")}</button></div></div>
       <div class="ctrl"><div><h3>${t("ui.kbm")}</h3>${dl(kb)}</div><div><h3>${t("ui.pad")}</h3>${dl(pad)}</div></div>`;
+  }
+
+  /** Sticks en directo (Controles): cuadro = recorrido, zona oscura = zona muerta, punto = dónde está el stick ahora. */
+  private axes: readonly number[] | null = null;
+  sticks(axes: readonly number[] | null) { this.axes = axes; if (this.panel === "controls" && this.isOpen) this.showSticks(); }
+  private showSticks() {
+    const box = this.el.querySelector<HTMLElement>(".sticks"); if (!box) return;
+    box.classList.toggle("off", !this.axes);
+    const read: string[] = [];
+    (["L", "R"] as const).forEach((k, i) => {
+      const el = box.querySelector<HTMLElement>(`[data-stick="${k}"]`)!, dead = i ? settings.padDeadR : settings.padDeadL, x = this.axes?.[i * 2] ?? 0, y = this.axes?.[i * 2 + 1] ?? 0;
+      const live = !!(stick(x, 1, dead) || stick(y, 1, dead));
+      el.style.setProperty("--dead", `${dead * 100}%`); el.style.setProperty("--x", `${50 + x * 50}%`); el.style.setProperty("--y", `${50 + y * 50}%`);
+      el.classList.toggle("live", live);
+      read.push(`${t(`set.stick${k}`)}: ${pct(Math.max(Math.abs(x), Math.abs(y)))} · ${t(live ? "set.stickOn" : "set.stickOff")}`);
+    });
+    const text = this.axes ? read.join("\n") : t("set.stickNone"), info = box.querySelector("[data-stickinfo]")!;
+    if (info.textContent !== text) info.textContent = text;
   }
 
   // ---------- Partidas ----------
@@ -182,6 +221,10 @@ export class StartScreen {
     if (dv) { this.hooks.dev?.(dv); return; }
     const q = target.closest<HTMLElement>("[data-quality]")?.dataset.quality as Quality | undefined;
     if (q) { setSetting("quality", q); this.render(); this.el.querySelector<HTMLElement>(`[data-quality="${q}"]`)?.focus(); return; }
+    const cb = target.closest<HTMLElement>("[data-cbmode]")?.dataset.cbmode as ColorMode | undefined;
+    if (cb) { setSetting("colorblind", cb); this.render(); this.el.querySelector<HTMLElement>(`[data-cbmode="${cb}"]`)?.focus(); return; }
+    const tx = target.closest<HTMLElement>("[data-text]");
+    if (tx) { const v = Number(tx.dataset.text) as TextSize; setSetting("textSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-text="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
     const px = target.closest<HTMLElement>("[data-px]")?.dataset.px;
     if (px) { setPixelLevel(Number(px)); this.render(); this.el.querySelector<HTMLElement>(`[data-px="${px}"]`)?.focus(); return; }
     const lang = target.closest<HTMLElement>("[data-lang]")?.dataset.lang;

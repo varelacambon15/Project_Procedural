@@ -169,7 +169,7 @@ export class ShopScreen {
       const it = { uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + i + 1), spec: s } as unknown as Item;
       void this.thumbs.get(it).then((url) => { const img = this.el.querySelector<HTMLImageElement>(`img[data-thumb="${i}"]`); if (img && this.stock?.specs[i] === s) img.src = url; }).catch(() => undefined);
     });
-    $("shop-history").innerHTML = st.history.length ? st.history.map((h) => `<li style="--c:${color(h.rarity)}"><b>${esc(h.name)}</b><span>${t(`rarity.${h.rarity}`)} · ${this.source(h.tier)}</span><span>${h.price < 0 ? `+${-h.price}` : `−${h.price}`} ${t("unit.cr")}</span></li>`).join("") : `<li class="none">${t("shop.noHistory")}</li>`;
+    $("shop-history").innerHTML = st.history.length ? st.history.map((h) => `<li class="r-${h.rarity}" style="--c:${color(h.rarity)}"><b>${esc(h.name)}</b><span>${t(`rarity.${h.rarity}`)} · ${this.source(h.tier)}</span><span>${h.price < 0 ? `+${-h.price}` : `−${h.price}`} ${t("unit.cr")}</span></li>`).join("") : `<li class="none">${t("shop.noHistory")}</li>`;
     $("shop-reveal").hidden = !this.reveal;
     $("shop-bulk").hidden = !this.bulk;
     // (con la ventana delante, lo de detrás no recibe ni el tabulador ni el lector de pantalla)
@@ -313,7 +313,7 @@ export class ShopScreen {
       if (b.ask) {
         el.innerHTML = `<div class="panel bulkbox ask" role="alertdialog" aria-modal="true" aria-labelledby="bk-t"><h2 id="bk-t">${t("bulk.ask", { n: this.count(sum.n) })}</h2>
           <div class="pills">${pills}</div><p class="bulktotal"><span>${t("bulk.total")}</span> <strong>+${total}</strong> ${t("unit.cr")}</p>
-          <p class="names">${this.marked().map((x) => `<span style="color:${color(x.rarity)}">${esc(this.nameOf(x))}</span>`).join(" · ")}</p>
+          <p class="names">${this.marked().map((x) => `<span class="r-${x.rarity}" style="color:${color(x.rarity)}">${esc(this.nameOf(x))}</span>`).join(" · ")}</p>
           ${sum.equipped ? `<p class="note warn">⚠ ${t("bulk.warnEquipped", { n: sum.equipped })}</p>` : ""}${sum.acc ? `<p class="note warn">⚠ ${t("bulk.warnAcc", { n: sum.acc })}</p>` : ""}<p class="note">${t("bulk.undoNote")}</p>
           <div class="actions"><button type="button" class="btn ghost" data-bk-back="1" data-navfirst>${t("ui.back")}</button><button type="button" class="btn" data-bk-yes="1">${t("bulk.yes", { c: total })}</button></div></div>`;
         return;
@@ -323,7 +323,7 @@ export class ShopScreen {
       el.innerHTML = `<div class="panel bulkbox" role="dialog" aria-modal="true" aria-labelledby="bk-t"><div class="bulkhead"><h2 id="bk-t">${t("bulk.title")}</h2><button type="button" class="btn ghost sm" data-bk-close="1">${t("ui.back")}</button></div>
         <div class="bulktools"><div class="chips"><span class="lab">${t("bulk.markBy")}</span>${chips || "—"}</div>
           <div class="cycles"><button type="button" class="cyc" data-bk-kind="1"><span>${t("bulk.show")}</span><b>${t(`bulk.kind.${b.kind}`)}</b></button><button type="button" class="cyc" data-bk-sort="1"><span>${t("ui.sortBy")}</span><b>${t(`bulk.sort.${b.sort}`)}</b></button><button type="button" class="chip" data-bk-none="1" ${sum.n ? "" : "disabled"}>${t("bulk.none")}</button></div></div>
-        <div class="bulklist">${list.map((x) => { const on = b.marks.has(x.key); return `<button type="button" class="bulkrow ${on ? "on" : ""}" style="--c:${color(x.rarity)}" data-mark="${x.key}" aria-pressed="${on}" ${x.fav ? "disabled" : ""}><span class="box">${x.fav ? "★" : on ? "☑" : "☐"}</span><span class="nm">${esc(this.nameOf(x))}</span><span class="meta">${this.metaOf(x)}${x.fav ? ` · ${t("ui.fav")}` : ""}</span><span class="pr">${x.fav ? "" : `${x.price} ${t("unit.cr")}`}</span></button>`; }).join("") || `<p class="note">${t("bulk.empty")}</p>`}</div>
+        <div class="bulklist">${list.map((x) => { const on = b.marks.has(x.key); return `<button type="button" class="bulkrow r-${x.rarity} ${on ? "on" : ""}" style="--c:${color(x.rarity)}" data-mark="${x.key}" aria-pressed="${on}" ${x.fav ? "disabled" : ""}><span class="box">${x.fav ? "★" : on ? "☑" : "☐"}</span><span class="nm">${esc(this.nameOf(x))}</span><span class="meta">${this.metaOf(x)}${x.fav ? ` · ${t("ui.fav")}` : ""}</span><span class="pr">${x.fav ? "" : `${x.price} ${t("unit.cr")}`}</span></button>`; }).join("") || `<p class="note">${t("bulk.empty")}</p>`}</div>
         <div class="bulksum"><div class="pills">${sum.n ? `<b>${this.count(sum.n)}:</b> ${pills}` : `<span class="note">${t("bulk.nothing")}</span>`}</div><button type="button" class="btn" data-bk-review="1" ${sum.n ? "" : "disabled"}>${sum.n ? t("bulk.review", { n: sum.n, c: total }) : t("bulk.review0")}</button></div></div>`;
     });
     $("shop-foot").innerHTML = this.bulkFoot();

@@ -9,6 +9,8 @@
   --shield: #59b8ff;
   --armor: #f0c24a;
   --health: #e5483a;
+  /* Colores con significado que cambian con el daltonismo (colorblind.ts pone aquí los del modo elegido) */
+  --foe: #ff4a5a; --boss: #f2a541; --ally: #7affc8; --hit-crit: #ffd84a; --hit-kill: #ff5a4e; --alert: #ff5a4e;
   /* Sin descargas: fuente pixelada hecha por código (pixelfont.ts) y monoespaciada del sistema */
   --display: "SimPixel", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Courier New", monospace;
@@ -76,16 +78,16 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #crosshair[data-type="shotgun"] .ring { border-width: 2px; opacity: .95; }
 #crosshair[data-type="shotgun"] .dot { display: none; }
 #crosshair.hit { --cc: #ffffff; }
-#crosshair.crit { --cc: #ffd84a; }
-#crosshair.kill { --cc: #ff5a4e; }
+#crosshair.crit { --cc: var(--hit-crit); }
+#crosshair.kill { --cc: var(--hit-kill); }
 /* 4d (04/12): marcador de impacto en X, aparte de la cruz: se ve también apuntando (la cruz se oculta con la mira).
    Blanco al impactar, amarillo en crítico y rojo, más grande y más largo, en la baja. */
 #hitmark { --hc: #fff; --hr: 9px; position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .1s ease-out; }
 #hitmark i { position: absolute; width: 2px; height: 7px; left: -1px; top: -3.5px; background: var(--hc); box-shadow: 0 0 2px rgba(0,0,0,.9); transform: rotate(var(--a)) translateY(calc(var(--hr) * -1)); transition: transform .08s ease-out; }
 #hitmark.hit, #hitmark.crit, #hitmark.kill { opacity: 1; transition: none; }
 #hitmark.hit i, #hitmark.crit i, #hitmark.kill i { transition: none; }
-#hitmark.crit { --hc: #ffd84a; --hr: 10px; }
-#hitmark.kill { --hc: #ff5a4e; --hr: 12px; }
+#hitmark.crit { --hc: var(--hit-crit); --hr: 10px; }
+#hitmark.kill { --hc: var(--hit-kill); --hr: 12px; }
 #hitmark.kill i { width: 3px; height: 10px; left: -1.5px; top: -5px; }
 
 /* HUD inferior */
@@ -126,8 +128,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #heat[hidden] { display: none; }
 #heat i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--h, 0) * 100%); background: linear-gradient(90deg, #ffb060, #ff4fc8); }
 #heat::before { content: attr(data-label); position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-size: 10px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
-#heat.over i { background: #ff5a4e; animation: heatblink .32s steps(2) infinite; }
-#heat.over::before { color: #ff5a4e; }
+#heat.over i { background: var(--alert); animation: heatblink .32s steps(2) infinite; }
+#heat.over::before { color: var(--alert); }
+body.reduce-flash #heat.over i, body.reduce-flash .dmg.bump, body.reduce-flash #loading .load-glyph i:nth-child(3), body.reduce-flash #loading .load-readout .load-phase::after { animation: none; }
 @keyframes heatblink { 50% { opacity: .35; } }
 /* Lanzador bajo el cañón (93): munición propia junto a la del arma; gris cuando no está activo */
 #ubglammo { font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -201,7 +204,7 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 /* Vida del jugador: celdas de cristal cian dentro de un marco de esquina; ámbar gradual en crítico */
 #phealth { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 12px; padding: 11px 16px 13px 14px; background: linear-gradient(to right, var(--hud-glass), rgba(10,20,24,0)); --hud-hp: var(--hud-accent); --hud-frame: var(--hud-line); transition: --hud-hp .35s ease, --hud-frame .35s ease; }
 #phealth.mid { --hud-hp: var(--hud-mid); }
-#phealth.low { --hud-hp: var(--hud-warn); --hud-frame: rgba(242,165,65,.6); }
+#phealth.low { --hud-hp: var(--hud-warn); --hud-frame: color-mix(in srgb, var(--hud-warn) 60%, transparent); }
 #phealth::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(var(--hud-frame),var(--hud-frame)) 0 0/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 0 0/var(--hud-hair) var(--hud-corner), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 0/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 0/var(--hud-hair) var(--hud-corner), linear-gradient(var(--hud-frame),var(--hud-frame)) 0 100%/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 0 100%/var(--hud-hair) var(--hud-corner), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 100%/var(--hud-corner) var(--hud-hair), linear-gradient(var(--hud-frame),var(--hud-frame)) 100% 100%/var(--hud-hair) var(--hud-corner); background-repeat: no-repeat; }
 #phealth::after { content: ""; position: absolute; left: var(--hud-corner); right: var(--hud-corner); top: 0; height: var(--hud-hair); pointer-events: none; background: linear-gradient(90deg, transparent, var(--hud-hp) 28%, var(--hud-hp) 72%, transparent); opacity: .6; }
 #phealth .pbars { display: grid; gap: 5px; width: clamp(200px, 26vw, 320px); }
@@ -215,7 +218,7 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #phealth .ptrack.shield::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(6,12,14,.82) calc(10% - 1px) 10%); }
 #phealth .ptrack i { display: block; height: 100%; width: 100%; transition: width .35s ease; }
 #phealth .ptrack.hp i { background: linear-gradient(180deg, color-mix(in srgb, var(--hud-hp) 62%, white), var(--hud-hp) 52%, color-mix(in srgb, var(--hud-hp) 82%, black)); }
-#phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, #59b8ff); }
+#phealth .ptrack.shield i { background: linear-gradient(180deg, #9fdcff, var(--shield)); }
 /* E36: columna de cifras: escudo (azul, pequeño) encima de la vida, cada una a la altura de su barra */
 #phealth .pnums { display: grid; justify-items: end; align-content: end; gap: 1px; }
 #phealth #pshnum { font-family: var(--display); font-weight: 400; font-size: 11px; line-height: 1; color: #9fdcff; text-shadow: 0 1px 0 rgba(0,0,0,.95), 0 0 5px rgba(3,9,11,.9); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
@@ -252,8 +255,9 @@ body.reduce-flash #phealth.gain .ptrack.hp::before { animation: none; }
 #radarhud .rdisc::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--hud-line),var(--hud-line)) 50% 10%/var(--hud-hair) 80%, linear-gradient(var(--hud-line),var(--hud-line)) 10% 50%/80% var(--hud-hair); background-repeat: no-repeat; opacity: .4; }
 #radarhud .rself { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -4px; border: 4px solid transparent; border-bottom-color: var(--hud-accent); border-top-width: 7px; margin-top: -6px; opacity: .9; }
 #radarhud .rblips { position: absolute; inset: 0; }
-#radarhud .rblips div { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff4a5a; box-shadow: 0 0 3px rgba(255,74,90,.75); } /* enemigo cercano (rojo) */
-#radarhud .rblips div.boss { width: 5px; height: 5px; margin: -2.5px; background: var(--hud-warn); box-shadow: 0 0 3px rgba(242,165,65,.6); }
+#radarhud .rblips div { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--foe); box-shadow: 0 0 3px color-mix(in srgb, var(--foe) 75%, transparent); } /* enemigo cercano (rojo) */
+#radarhud .rblips div.boss { width: 5px; height: 5px; margin: -2.5px; background: var(--boss); box-shadow: 0 0 3px color-mix(in srgb, var(--boss) 60%, transparent); }
+#radarhud .rblips div.ally { background: var(--ally); box-shadow: none; } /* (el dron de escolta no es un enemigo) */
 /* Mapa 2D de la sala (E08, ajuste `minimap`): lienzo cuadrado en vez del disco; el radar vuelve al apagar el ajuste */
 #radarhud.map { width: clamp(116px, 9.4vw, 152px); }
 #radarhud.map .rtape, #radarhud.map .rdisc { display: none; }
@@ -309,7 +313,7 @@ body.in-menu #crosshair, body.in-menu #weaponhud, body.in-menu #hint, body.in-me
 #raidmenu .cp-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0; }
 #raidmenu .cp-lv { min-height: 96px; padding: 9px; gap: 3px; font-size: 13px; line-height: 1.35; }
 #raidmenu .cp-lv b { font-size: 18px; line-height: 1.05; }
-#raidmenu .cp-lv .cpchcount { color: #7affc8; font-size: 13px; letter-spacing: 0.08em; }
+#raidmenu .cp-lv .cpchcount { color: var(--ally); font-size: 13px; letter-spacing: 0.08em; }
 #raidmenu .cp-lv .cpkind { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sim); }
 #raidmenu .cp-lv .cpkindw { font-family: var(--mono); font-size: 9px; line-height: 1.15; color: var(--t-dim); display: block; overflow-wrap: anywhere; }
 #raidmenu .cp-lv.dim { opacity: 0.72; }
@@ -398,7 +402,7 @@ body.timestop::after { content: ""; position: fixed; inset: 0; pointer-events: n
 body.chrono #game canvas { filter: saturate(.55) contrast(1.05); }
 body.chrono::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 200px rgba(110, 170, 255, .4); }
 .hptrack .lag { background: #fff6e8; opacity: .85; transition: none; }
-.dmg.crit { color: #ffd84a; animation: dmgpop .28s ease-out; } @keyframes dmgpop { 0% { font-size: 44px; } 100% { font-size: 32px; } }
+.dmg.crit { color: var(--hit-crit); animation: dmgpop .28s ease-out; } @keyframes dmgpop { 0% { font-size: 44px; } 100% { font-size: 32px; } }
 .dmg.bump { animation: dmgbump .16s ease-out; } @keyframes dmgbump { 0% { filter: brightness(2); } 100% { filter: none; } }
 #prompt kbd.hold { background: linear-gradient(90deg, rgba(255,208,112,.55) var(--p), transparent var(--p)); }
 
@@ -477,9 +481,9 @@ body.dying::after { content: ""; position: fixed; inset: 0; pointer-events: none
 #modulehud .mod-ammo { position: absolute; left: 0; top: 0; transform: translate(30px, -16px); font-family: var(--display); font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums; color: #d8f4f6; text-shadow: 0 1px 3px #000; opacity: 0; }
 #modulehud .mod-ammo small { font-size: 12px; color: var(--dim); }
 #modulehud .mod-ammo[data-level="amber"] { color: var(--amber); }
-#modulehud .mod-ammo[data-level="red"] { color: #ff5a4e; }
+#modulehud .mod-ammo[data-level="red"] { color: var(--alert); }
 /* Alerta de flanco: chevron a cada lado del centro a la altura de la mira (apunta hacia el ataque) */
-#modulehud .mod-flank { position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 34px; color: #ff5a4e; opacity: 0; filter: drop-shadow(0 0 7px rgba(255,60,40,.85)); }
+#modulehud .mod-flank { position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 34px; color: var(--alert); opacity: 0; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--alert) 85%, transparent)); }
 #modulehud .mod-flank.left { left: calc(50% - 218px); }
 #modulehud .mod-flank.right { left: calc(50% + 218px); transform: translateY(-50%) scaleX(-1); }
 #modulehud .mod-flank svg { width: 100%; height: 100%; }
@@ -639,3 +643,49 @@ body.touch #bigmap { z-index: 40; } body.touch.bigmap #touch .t-map { z-index: 4
 body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
 /* Ventana estrecha: la ayuda de teclas, en el hueco entre la vida y el arma (pisaba el marco de la vida) */
 @media (max-width: 1100px) { #hint { left: 52.5%; max-width: 29vw; } }
+/* ---------- Daltonismo: con un modo activo, lo que solo distinguía el color lleva además forma o texto ---------- */
+:root { --pip: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px); }
+.r-comun { --n: 1; } .r-poco { --n: 2; } .r-rara { --n: 3; } .r-epica { --n: 4; } .r-legendaria { --n: 5; }
+/* Rareza: de uno a cinco cuadros junto al nombre, donde no se lee la palabra */
+.pips { display: inline-block; width: calc(var(--n) * 8px - 3px); height: 5px; background: var(--pip); }
+:root[data-cb] :is(#slots span, #wname)[class*="r-"]::before, :root[data-cb] :is(.sumloot-name, .ct-what, .bulkbox .names span)[class*="r-"]::before,
+:root[data-cb] :is(#nadehud, #gadgethud)[class*="r-"]::before { content: ""; display: inline-block; vertical-align: middle; width: calc(var(--n) * 8px - 3px); height: 5px; margin-right: 6px; background: var(--pip); }
+:root[data-cb] #slots span[class*="r-"]::before { color: var(--c); }
+:root[data-cb] :is(#nadehud, #gadgethud)[class*="r-"]::before { position: absolute; left: 7px; top: 1px; height: 3px; margin: 0; }
+/* Enemigo, triángulo; jefe, triángulo más grande con anillo; aliado, círculo (también en el mapa: main.ts) */
+:root[data-cb] #radarhud .rblips div { width: 7px; height: 7px; margin: -3.5px; border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+:root[data-cb] #radarhud .rblips div.boss { width: 11px; height: 11px; margin: -5.5px; background: radial-gradient(circle at 50% 66%, #0a0c12 0 1.6px, var(--boss) 2px); }
+:root[data-cb] #radarhud .rblips div.ally { clip-path: none; border-radius: 50%; }
+:root[data-cb] .hpbar.ally .hp { background: var(--ally); }
+:root[data-cb] .hpbar.ally .hpname::before { content: "● "; color: var(--ally); }
+/* Estados del enemigo: además del halo, su nombre debajo de la barra */
+:root[data-cb] .hpbar[data-st]::after { content: attr(data-st); justify-self: center; font-size: 10px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; }
+/* Crítico: trazos más gruesos que los del impacto normal; la baja ya era más grande y larga */
+:root[data-cb] #hitmark.crit i { width: 3px; left: -1.5px; height: 9px; }
+
+/* ---------- Texto grande (Ajustes → Accesibilidad: 115 y 130 %): el HUD se recoloca lo justo ---------- */
+:root[data-tx] #slots { flex-direction: column; align-items: flex-end; gap: 2px; }
+:root[data-tx] #slots span { max-width: 260px; }
+:root[data-tx] #xphud small { position: absolute; left: 0; top: calc(100% + 26px); white-space: nowrap; }
+/* la ayuda de teclas, ya más alta, no cabe entre la vida y el arma sin tapar granada y equipo: va encima de la vida */
+:root[data-tx] #hint { left: max(24px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); max-width: 280px; text-align: left; line-height: 1.35; }
+:root[data-tx] :is(#objmark, #coremark) span { background: rgba(4, 8, 10, .92) !important; } /* la marca se mueve: si cruza la ayuda, se lee la marca */
+@media (max-width: 1100px) {
+  :root[data-tx] body:not(.touch) #huntterm { bottom: 128px; gap: 6px; }
+}
+@media (max-height: 520px) { :root[data-tx] #pickcard { top: 36%; zoom: .74; } :root[data-tx] body:not(.touch) #prompt { top: 52%; } }
+:root[data-tx] body.touch #weaponhud { padding-block: 0; row-gap: 0; } :root[data-tx] body.touch #ammo { font-size: 34px; } :root[data-tx] body.touch #wicon { width: 36px; }
+:root[data-tx] body.touch:not(.in-menu) #toast { font-size: 14px; max-width: 250px; }
+:root[data-tx] body.touch #cpobj span { font-size: calc(13px * var(--txg, 1)); } :root[data-tx] body.touch #modestatus { font-size: calc(15px * var(--txg, 1)); } :root[data-tx] body.touch #cpobj b { font-size: calc(11px * var(--txg, 1)); } :root[data-tx] body.touch #cpobj .cpch { font-size: calc(10px * var(--txg, 1)); } /* en el móvil el objetivo crece la mitad: con todo no cabría sobre la vida */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root[data-tx] body.touch:not(.in-menu) #toast { top: 100px; left: 128px; transform: none; box-sizing: border-box; }
+  :root[data-tx] body.touch #prompt { max-width: 200px; }
+  :root[data-tx] body.touch #pickcard { top: 58%; zoom: .64; }
+  :root[data-tx] body.touch #cpobj { max-width: calc(100vw - 430px); } :root[data-tx] body.touch #cpobj .cpch { flex: 0 1 auto; min-width: 0; }
+  :root[data-tx] #furntouch { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  :root[data-tx] body.touch #wlvl { display: none; }
+  :root[data-tx] body.touch #pickcard { zoom: .6; top: 618px; }
+  :root[data-tx] #loading .load-dest { flex: 1 0 100%; }
+}

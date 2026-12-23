@@ -135,6 +135,8 @@ body.touch .actions .btn kbd { display: none !important; }
 .tile.small .slotno { left: 6px; top: 2px; }
 .tile.small .fresh { right: auto; left: 6px; top: auto; bottom: 6px; }
 .tile.small .rlabel { display: none; }
+:root[data-cb] :is(.tile.small, .bulkrow, .hist li)[class*="r-"] :is(.nm, b)::before { content: ""; display: inline-block; vertical-align: middle; width: calc(var(--n) * 8px - 3px); height: 5px; margin-right: 6px; color: var(--c); background: var(--pip); } /* (daltonismo: game.css) */
+:root[data-cb] .fx small .bonus { color: var(--ok); } :root[data-cb] .fx small .cost { color: var(--bad); }
 
 /* Ficha de arma (inventario, taller, inspección, tienda y la del suelo) */
 .card { position: relative; background: var(--t-panel); border: 1px solid var(--t-line); border-top: 3px solid var(--c); padding: 12px 14px; display: grid; gap: 7px; width: 320px; font-family: var(--mono); font-size: 12px; color: var(--t-ink); }
@@ -231,6 +233,25 @@ body.touch .actions .btn kbd { display: none !important; }
 .settings input[type="text"]::placeholder { color: var(--t-dim); opacity: 1; }
 .settings output { font-family: var(--display); font-size: 20px; text-align: right; color: var(--sim); }
 .settings .row .tog, .settings .row .seg { grid-column: 2 / span 2; justify-self: start; }
+.settings h3 { margin: 14px 0 2px; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--amber); }
+.settings > .note { margin: 4px; }
+.settings input[type="range"] { min-height: 28px; }
+.settings output small { display: block; font-family: var(--mono); font-size: 12px; line-height: 1.15; color: var(--t-dim); }
+/* Daltonismo: muestra de los colores con significado, con la marca de forma que los acompaña */
+.cblegend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 4px 8px; border-bottom: 1px dashed var(--t-line); font-size: 14px; }
+.cblegend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cblegend svg { width: 1em; height: 1em; flex: none; }
+/* Sticks en directo: el cuadro es el recorrido, lo oscuro es la zona muerta y el punto, dónde está el stick */
+.sticks { display: flex; align-items: center; gap: 14px; padding: 8px 4px; }
+.stick { position: relative; width: 84px; height: 84px; flex: none; overflow: hidden; border: 1px solid var(--t-line2); background: rgba(127, 230, 236, 0.1); }
+.stick .band, .stick .core { position: absolute; background: rgba(4, 8, 10, 0.55); }
+.stick .band.h { left: 0; right: 0; top: 50%; height: var(--dead); transform: translateY(-50%); }
+.stick .band.v { top: 0; bottom: 0; left: 50%; width: var(--dead); transform: translateX(-50%); }
+.stick .core { left: 50%; top: 50%; width: var(--dead); height: var(--dead); transform: translate(-50%, -50%); outline: 1px dashed var(--t-dim); }
+.stick .dot { position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--t-ink); }
+.stick.live .dot { background: var(--sim); border-color: var(--sim); }
+.sticks.off .stick { opacity: 0.45; }
+.sticks .note { white-space: pre-line; margin: 0; }
 input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; width: 100%; cursor: pointer; }
 input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--t-line2), var(--t-line2)); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; margin-top: -7px; background: var(--sim); border: 0; }
@@ -464,7 +485,7 @@ body:has(.screen:not([hidden])) #savealert { display: none; }
 .bulksum { border-top: 1px solid var(--t-line2); padding-top: 10px; } .bulksum .btn { flex: none; }
 .bulktools { display: grid; gap: 6px; }
 .bulktools .lab { color: var(--t-dim); font-size: 13px; }
-.bulklist { display: grid; gap: 4px; align-content: start; overflow: auto; padding: 3px; }
+.bulklist { display: grid; grid-auto-rows: max-content; gap: 4px; align-content: start; overflow: auto; padding: 3px; }
 .bulkrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 6px 10px; min-height: 44px; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid var(--c); cursor: pointer; }
 .bulkrow .box { grid-row: 1 / span 2; font-size: 20px; color: var(--t-dim); } .bulkrow .pr { grid-column: 3; grid-row: 1 / span 2; font-family: var(--display); font-size: 20px; color: var(--amber); }
 .bulkrow .nm { grid-column: 2; font-family: var(--display); font-size: 20px; line-height: 1.05; color: color-mix(in srgb, var(--c) 86%, #fff); overflow-wrap: anywhere; } .bulkrow .meta { grid-column: 2; font-size: 12px; color: var(--t-dim); }
@@ -757,6 +778,8 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 #inventory.opening:not([hidden]) .panel:nth-child(3) { animation-delay: .08s; }
 @keyframes invOpen { 0% { opacity: 0; clip-path: inset(48% 44% 48% 44%); filter: brightness(1.9) saturate(1.3); } 58% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.12); } 100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; } }
 @keyframes invScan { 0% { opacity: 0; transform: translateY(-55%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(55%); } }
+body.reduce-flash #inventory:not([hidden]) { animation-name: invOpenSoft; } body.reduce-flash #inventory:not([hidden])::after { display: none; }
+@keyframes invOpenSoft { 0% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes invPanel { 0% { opacity: 0; transform: translateY(10px) scale(.985); } 100% { opacity: 1; transform: none; } }
 
 /* Inspección del taller: tarjeta resumen compacta junto a los accesorios montados */
@@ -789,6 +812,7 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
   .termbar .invtabs .chip { flex: 1 1 auto; padding-inline: 6px; letter-spacing: 0; }
   .termbar .sim { display: none; }
   .tile.small { grid-template-columns: minmax(0, 1fr); } .tile.small .thumb { grid-row: auto; } .tile.small .fresh { left: auto; right: 6px; top: 6px; bottom: auto; }
+  .tile.small .fav { left: auto; right: 6px; } .tile.small .pinned { left: auto; right: 24px; } .tile.small:is(:has(.fav), :has(.pinned)) .dm { padding-right: 44px; } /* (en una columna, las marcas caían sobre el daño) */
   .tile .nm, .tile.small .nm { font-size: 18px; } .field input { font-size: 22px; }
   /* Inicio y pausa: marca y menú arriba, el panel elegido debajo con su propio desplazamiento */
   .startwrap { grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; gap: 10px; }
@@ -849,8 +873,51 @@ body.touch .cyc { align-items: center; }
 .ach-p { display: flex; align-items: center; gap: 10px; margin-top: 6px; } .ach-p .ct-bar { flex: 1; height: 6px; } .ach-p em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ach.full .ct-bar i { background: #e8b64a; }
 .ach-r { display: grid; justify-items: end; gap: 6px; font-family: var(--display); font-size: 15px; color: var(--amber); white-space: nowrap; min-width: 62px; }
-.pips { display: flex; gap: 4px; padding: 0 2px; } .pips i { width: 11px; height: 11px; transform: rotate(45deg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); } .pips .bronze { background: #c98350; box-shadow: none; } .pips .silver { background: #cfd8de; box-shadow: none; } .pips .gold { background: #f2c14e; box-shadow: none; }
+.ach-pips { display: flex; gap: 4px; padding: 0 2px; } .ach-pips i { width: 11px; height: 11px; transform: rotate(45deg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); } .ach-pips .bronze { background: #c98350; box-shadow: none; } .ach-pips .silver { background: #cfd8de; box-shadow: none; } .ach-pips .gold { background: #f2c14e; box-shadow: none; }
 .ach-medal { width: 36px; height: 43px; } .ach-medal .rb { fill: #2f6f78; } .ach-medal .rim { fill: var(--m2); } .ach-medal .disc { fill: var(--m1); } .ach-medal .star { fill: var(--m3); }
 .ach-medal.g0 { --m1: #1b2529; --m2: #38474d; --m3: #38474d; } .ach-medal.g0 .rb { fill: #223238; } .ach-medal.g1 { --m1: #a9653a; --m2: #d79562; --m3: #f3c79f; } .ach-medal.g2 { --m1: #93a1a9; --m2: #d3dde2; --m3: #fff; } .ach-medal.g3 { --m1: #c8932a; --m2: #f6cf69; --m3: #fff3c4; } .ach-medal.g3 .rb { fill: #8c2f3a; }
 @media (max-height: 520px) { .ach { padding: 6px 10px; gap: 10px; } .ach-t b { font-size: 15px; } .ach-t > span { font-size: 12px; } .ach-p { margin-top: 3px; } .ach-sum b { font-size: 22px; } .ach-top { padding-block: 6px; } }
 @media (max-width: 520px) { .ach-top { flex-wrap: wrap; } .ach-top .btn { width: 100%; } }
+/* ---------- Texto grande (Ajustes → Accesibilidad: 115 y 130 %) ----------
+   La letra ya crece sola (tools/texto-escala.mjs); aquí solo lo que necesita recolocarse para que nada se corte ni se pise. */
+:root[data-tx] .tiles:not(.eq):not(.skills) { grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 11vw, 210px), 1fr)); }
+:root[data-tx] .tiles.skills { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }
+:root[data-tx] .tile.small { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+:root[data-tx] .tile.small .thumb { grid-row: auto; height: 34px; }
+:root[data-tx] .tile .lbl { letter-spacing: -.02em; }
+:root[data-tx] .tile:is(:has(.fav), :has(.pinned)) .dm { padding-right: 44px; }
+:root[data-tx] .tile.small .fav { left: auto; right: 6px; } :root[data-tx] .tile.small .pinned { left: auto; right: 24px; } :root[data-tx] .tile.small .fresh { left: auto; right: 6px; top: 6px; bottom: auto; }
+:root[data-tx] .stats { column-gap: 7px; } :root[data-tx] .stats .meter { min-width: 18px; }
+:root[data-tx] .hknode b { overflow-wrap: anywhere; font-size: 1em; }
+:root[data-tx] .zone { grid-template-columns: auto minmax(0, 1fr); }
+:root[data-tx] .zone > .btn { grid-column: 1 / -1; justify-self: end; }
+:root[data-tx] .zone > b { white-space: normal; }
+:root[data-tx] .slotbtn .zst { max-width: 180px; }
+:root[data-tx] .settings .row { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.5fr) 92px; }
+:root[data-tx] .settings output { white-space: nowrap; }
+:root[data-tx] .ct-row.fg-w { grid-template-columns: minmax(0, 1fr); gap: 2px; } :root[data-tx] .ct-row.fg-w .ct-what { grid-column: auto; }
+:root[data-tx] .odd { grid-template-columns: 9ch minmax(0, 1fr) max-content; gap: 6px; }
+:root[data-tx] #furniture .fs-row { grid-template-columns: 66px minmax(0, 1fr) auto; gap: 4px 10px; } :root[data-tx] #furniture .fs-row > .btn { grid-column: 2 / -1; justify-self: end; }
+@media (max-height: 520px) and (orientation: landscape) {
+  :root[data-tx] .screen h1 { font-size: 22px; } :root[data-tx] .screen h1::after { display: none; }
+  :root[data-tx] .termbar .credits { font-size: 17px; white-space: nowrap; }
+  :root[data-tx] .termbar .btn { flex: none; font-size: 16px; }
+  :root[data-tx] .invtabs { gap: 4px; } :root[data-tx] .invtabs .chip { padding-inline: 6px; letter-spacing: 0; }
+  :root[data-tx] .slotbtn { padding-inline: 7px; } :root[data-tx] .slotbtn .zst { max-width: 150px; }
+  :root[data-tx] .ws .view { grid-template-rows: minmax(190px, 1fr) auto; }
+  :root[data-tx] .ws .card .stats { font-size: 12px; }
+  :root[data-tx] .ctrl { grid-template-columns: minmax(0, 1fr); }
+  :root[data-tx] .cmprows { font-size: 11px; } :root[data-tx] .cmprows > * { padding-left: 6px; } :root[data-tx] .cmprows .k { padding-left: 0; overflow-wrap: anywhere; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  :root[data-tx] .brandcol { gap: 4px; } :root[data-tx] .mi { font-size: 16px; letter-spacing: 0; line-height: 1.05; }
+}
+@media (max-width: 760px) {
+  :root[data-tx] .settings .row { grid-template-columns: minmax(0, 1fr) 92px; }
+  :root[data-tx] .mi { font-size: 16px; }
+  :root[data-tx] .field input { font-size: 18px; }
+  :root[data-tx] .bulkrow .nm, :root[data-tx] .tier .tname { font-size: 17px; }
+  :root[data-tx] .slotbtn { min-width: 0; max-width: 46%; padding-inline: 8px; } :root[data-tx] .slotbtn .zn { font-size: 15px; white-space: normal; }
+  :root[data-tx] .panel.tree .actions { flex-wrap: wrap; } :root[data-tx] .panel.tree .actions .btn { white-space: normal; }
+  :root[data-tx] .crates { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}

@@ -1,9 +1,10 @@
 // Dibujo del mapa 2D (minimapa y mapa grande) en un lienzo, a partir de la planta pura de floorplan.ts (tarea 23).
 // Cada cosa se distingue por forma además de por color: jefe = calavera, objetivo = diana, salida = flecha en un aro,
 // puerta cerrada = barra con aspa, cofre = caja, botín = rombo con el color de su rareza, terminal = pantalla.
+import { colorMode, tone } from "./colorblind";
 import { edgeMark, planView, type FloorPlan, type PlanExit, type PlanExitKind } from "./floorplan";
 
-export interface MapFoe { x: number; z: number; boss: boolean; alpha: number }
+export interface MapFoe { x: number; z: number; boss: boolean; /** Dron de escolta. */ ally?: boolean; alpha: number }
 export interface MapOptions {
   /** Ancho y alto del lienzo (cuadrado). */ size: number;
   /** Tamaño de iconos y trazos: 1 = minimapa. */ k: number; pad: number;
@@ -14,11 +15,14 @@ export interface MapOptions {
 export const MAP_COLORS: Record<PlanExitKind | "player" | "foe" | "boss", string> = {
   door: "#7fe6ec", locked: "#ff6a5a", terminal: "#59b8ff", extract: "#7affc8", goal: "#ffcf6a", objective: "#ffb02e", chest: "#ffe08a", loot: "#e8f4f6", player: "#eafcff", foe: "#ff4a5a", boss: "#f2a541",
 };
+/** Color de cada marca: el de siempre o, con un modo de daltonismo, el de su significado (las formas ya eran distintas). */
+const TONES: Partial<Record<keyof typeof MAP_COLORS, Parameters<typeof tone>[0]>> = { door: "door", locked: "danger", terminal: "terminal", extract: "ally", goal: "goal", objective: "goal", foe: "foe", boss: "boss" };
+export const mapColor = (k: keyof typeof MAP_COLORS) => { const m = colorMode() === "off" ? undefined : TONES[k]; return m ? tone(m) : MAP_COLORS[k]; };
 type G = CanvasRenderingContext2D;
 const poly = (g: G, p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(p[i], p[i + 1]); else g.moveTo(p[i], p[i + 1]); g.closePath(); };
 
 /** Icono centrado en (0,0) para un tamaño `r` (medio lado). También lo usa la leyenda. */
-export function mapIcon(g: G, kind: PlanExitKind, r: number, color = MAP_COLORS[kind], beat = 0) {
+export function mapIcon(g: G, kind: PlanExitKind, r: number, color = mapColor(kind), beat = 0) {
   g.save(); g.fillStyle = color; g.strokeStyle = color; g.lineWidth = Math.max(1.5, r * 0.3); g.lineCap = "round"; g.lineJoin = "round";
   // Reborde oscuro: que se lea sobre cualquier sala
   g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = r * 0.5;
@@ -60,15 +64,17 @@ export function drawPlan(g: G, plan: FloorPlan, foes: readonly MapFoe[], o: MapO
     }
   }
   const beat = o.t ? 0.5 + 0.5 * Math.sin(o.t * 4) : 0, order = [...plan.exits].sort((a, b) => SIZE[a.kind] - SIZE[b.kind]);
-  const at = (e: PlanExit, x: number, z: number, s = 1) => { g.save(); g.translate(x, z); mapIcon(g, e.kind, SIZE[e.kind] * k * s, e.color ?? MAP_COLORS[e.kind], beat); g.restore(); };
+  const at = (e: PlanExit, x: number, z: number, s = 1) => { g.save(); g.translate(x, z); mapIcon(g, e.kind, SIZE[e.kind] * k * s, e.color ?? mapColor(e.kind), beat); g.restore(); };
   for (const e of order) { const x = X(e.x), z = Z(e.z); if (!edgeMark(x, z, S, 4 * k)) at(e, x, z); }
   // Enemigos (E07): los mismos que en el radar, con su brillo según la distancia
-  for (const f of foes) { g.globalAlpha = f.alpha; g.fillStyle = f.boss ? MAP_COLORS.boss : MAP_COLORS.foe; g.beginPath(); g.arc(X(f.x), Z(f.z), (f.boss ? 5.5 : 4.5) * k, 0, 7); g.fill(); }
+  for (const f of foes) { g.globalAlpha = f.alpha; const c = f.ally ? tone("ally") : mapColor(f.boss ? "boss" : "foe"), x = X(f.x), z = Z(f.z); g.fillStyle = c;
+    if (colorMode() !== "off" && !f.ally) { const r = (f.boss ? 10 : 7) * k; poly(g, [x, z - r, x + r * 0.95, z + r * 0.8, x - r * 0.95, z + r * 0.8]); if (f.boss) g.arc(x, z + 1.5 * k, 2.8 * k, 0, Math.PI * 2, true); g.fill("evenodd"); continue; } // (daltonismo: enemigo, triángulo; jefe, más grande y hueco)
+    g.beginPath(); g.arc(x, z, (f.boss ? 5.5 : 4.5) * k, 0, 7); g.fill(); }
   g.globalAlpha = 1;
   // Fuera de la ventana: icono pegado al borde y punta hacia donde queda
   if (!v.whole) for (const e of order) {
     if (!EDGE.has(e.kind)) continue; const m = edgeMark(X(e.x), Z(e.z), S, 24 * k); if (!m || !edgeMark(X(e.x), Z(e.z), S, 4 * k)) continue;
-    at(e, m.x, m.z, 0.85); g.save(); g.translate(m.x, m.z); g.rotate(m.a); g.fillStyle = MAP_COLORS[e.kind]; poly(g, [0, -21 * k, 6 * k, -13 * k, -6 * k, -13 * k]); g.fill(); g.restore();
+    at(e, m.x, m.z, 0.85); g.save(); g.translate(m.x, m.z); g.rotate(m.a); g.fillStyle = mapColor(e.kind); poly(g, [0, -21 * k, 6 * k, -13 * k, -6 * k, -13 * k]); g.fill(); g.restore();
   }
   // Jugador: punta en el sentido de la vista (yaw 0 mira a -Z)
   const px = Math.max(10 * k, Math.min(S - 10 * k, X(plan.player.x))), pz = Math.max(10 * k, Math.min(S - 10 * k, Z(plan.player.z)));

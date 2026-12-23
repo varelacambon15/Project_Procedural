@@ -57,7 +57,8 @@ import { DEFAULT_BINDS, DEFAULT_PAD, Input, PAD_NAMES } from "./input";
 import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
-import { onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
+import { colorMode, onColorMode, recolor, tone, watchColorMode } from "./colorblind";
+import { lookScale, onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
@@ -211,6 +212,8 @@ const weaponDarkness = (spec: WeaponSpec | null | undefined) => {
 };
 const applyLook = () => { world.setNight(settings.night); rim.intensity = (settings.night ? 1.5 : 0.55) + darkBoost * 1.1; rim.color.set(settings.night ? 0xc8b0ff : 0xbfd8ff); fill.intensity = settings.night ? 0.5 : 0; envI = envIntensityFor(settings.quality, settings.night); applyEnvIntensity(scene, envI); post.setQuality(settings.quality); post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); renderer.toneMappingExposure = settings.night ? 1.25 : 1.0; document.body.classList.toggle("reduce-flash", !!settings.reduceFlash); };
 applyLook(); onSettings(applyLook);
+// (en los menús nadie recalcula el campo de visión: así se ve al momento detrás de Ajustes)
+{ let last = settings.fov; onSettings((s) => { if (s.fov !== last) { last = s.fov; if (state !== "play") { camera.fov = s.fov; camera.updateProjectionMatrix(); } } }); }
 // Resolución del render (ajuste) y contador de FPS
 const applyScale = () => { const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
 const fpsEl = (() => { const e = document.createElement("div"); e.id = "fps"; e.style.cssText = "position:fixed;top:6px;right:8px;z-index:50;font:12px monospace;color:#7affc8;background:rgba(0,0,0,0.5);padding:2px 6px;pointer-events:none"; e.hidden = true; document.body.appendChild(e); return e; })();
@@ -397,10 +400,14 @@ const saves = new SaveManager(platformStorage());
 onLang(() => dummies.forEach((d) => d.relabel()));
 const applySens = () => {
   input.sensitivity = 0.0022 * settings.sensitivity; input.padSensitivity = 3.2 * settings.sensitivity * settings.padSens;
-  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY;
+  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY; input.deadL = settings.padDeadL; input.deadR = settings.padDeadR;
   input.binds = { ...DEFAULT_BINDS, ...settings.binds }; input.padBinds = { ...DEFAULT_PAD, ...settings.padBinds };
 };
 applySens(); onSettings(applySens);
+watchColorMode();
+// Tamaño del texto: las hojas de estilo multiplican cada letra por `--tx` (tools/texto-escala.mjs)
+const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.style.setProperty("--txg", String(1 + (settings.textSize - 1) / 2)); if (settings.textSize > 1) r.dataset.tx = String(Math.round(settings.textSize * 100)); else delete r.dataset.tx; };
+applyText(); onSettings(applyText);
 
 let toastTimer = 0;
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
@@ -694,7 +701,7 @@ async function boot() {
     if (stopped && !wasStopped) { tsInvT = 0.45; timeSnd("stop"); tsTick = Math.ceil(sfx.activeLeft); }
     if (!stopped && wasStopped && state === "play") timeSnd("resume");
     if (stopped && sfx.activeLeft < tsTick - 1 && tsTick > 1) { tsTick--; timeSnd("tick"); }
-    wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0);
+    wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0 && !settings.reduceFlash);
     document.body.classList.toggle("chrono", state === "play" && chronoT > 0);
     /* Relleno = carga real del SuperMeter; durante el efecto, lo que queda de efecto (mismo trazo). */
     const left = sfx.activeLeft, frac = Math.max(0, Math.min(1, left > 0 ? left / (sfx.activeTotal || 1) : meter.charge));
@@ -737,7 +744,7 @@ async function boot() {
   let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
-    el.style.color = GADGET_RARITY[g.rarity].color;
+    el.style.color = GADGET_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gd.${g.kind}`);
     el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
@@ -751,10 +758,12 @@ async function boot() {
   };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
-    el.style.color = GRENADE_RARITY[g.rarity].color;
+    el.style.color = GRENADE_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gr.${g.kind}`);
     el.innerHTML = `${grenadeIcon(g.kind)}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
+  // Daltonismo: al cambiar de modo se repinta lo que ya estaba dibujado con los colores de antes
+  onColorMode(() => { recolor(scene); renderSlots(); gadgetHud(); nadeHud(); $("wicon").dataset.t = ""; thumbs.forgetFlats(); });
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces).
   // La máquina de estados (grapple.ts: enganchar, colgado, soltar, cancelar) decide; aquí solo se aplica al jugador.
@@ -1034,7 +1043,7 @@ async function boot() {
     const btn = (attr: string, label: string, c: Cost | null, extra = "") => `<button type="button" class="btn sm" ${attr} ${!c || !canPay(wallet, c) ? "disabled" : ""} ${extra}>${label}${c ? ` · ${costTxt(c)}` : ""}</button>`;
     let body = "";
     if (forgeTab === "weapon") {
-      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${typeName(it.spec.type)}</span></button>`).join("");
+      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what r-${it.spec.rarity.id}" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${typeName(it.spec.type)}</span></button>`).join("");
       const w = all.find((x) => x.uid === forgeSel)?.spec;
       let detail = `<p class="note">${t("fg.noWeapon")}</p>`;
       if (w) {
@@ -1494,7 +1503,7 @@ async function boot() {
 
   // ---------- HUD ----------
   function renderSlots() {
-    $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
+    $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}${it ? ` r-${it.spec.rarity.id}` : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
     creditsHud();
   }
   const ch = $("crosshair"), hm = $("hitmark");
@@ -1517,7 +1526,7 @@ async function boot() {
   }
   function hud() {
     const it = gun.item, s = it?.spec;
-    $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
+    $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? ""; $("wname").className = s ? `r-${s.rarity.id}` : "";
     const iconEl = $("wicon"), iconKey = it ? "u" + it.uid : "fists";
     if (iconEl.dataset.t !== iconKey) {
       iconEl.dataset.t = iconKey;
@@ -2014,7 +2023,7 @@ async function boot() {
     if (loss?.items.length) rows.push({ k: t("tension.lostItems"), txt: loss.items.join(", ") });
     if (lv > r.lv0) rows.push({ k: t("sum.level"), txt: `${r.lv0} → ${lv}` });
     const rowHtml = (x: typeof rows[number]) => `<div class="sumrow sumin"${x.num != null ? ` data-to="${x.num}" data-kind="${x.kind ?? "plain"}"` : ""}><span>${x.k}</span><b>${x.num != null ? fmt(0, x.kind) : x.txt ?? ""}</b></div>`;
-    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name">${d.name}</span></div>`).join("");
+    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
     el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
@@ -2442,7 +2451,7 @@ async function boot() {
     const dist = Math.round(player.pos.distanceTo(defense.core.pos));
     coreMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
     coreMark.style.color = `#${defense.core.color.toString(16).padStart(6, "0")}`;
-    coreMark.innerHTML = `<span style="font-size:17px;line-height:1">◆</span><span style="font-size:11px;letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
+    coreMark.innerHTML = `<span style="font-size:calc(17px * var(--tx, 1));line-height:1">◆</span><span style="font-size:calc(11px * var(--tx, 1));letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
   }
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
@@ -2726,17 +2735,17 @@ async function boot() {
   // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:calc(12px * var(--tx, 1));letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
     const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
-    const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
+    const dist = Math.round(player.pos.distanceTo(g.pos)), col = tone(g.exit ? "ally" : "goal");
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
     objMark.style.transform = `translate(clamp(8px, calc(${Math.round(at.x)}px - 50%), calc(100vw - 100% - 8px)), ${Math.round(at.y)}px) translateY(-50%)`; // (la etiqueta, siempre entera: en el borde se cortaba)
-    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`;
+    objMark.innerHTML = `<span style="font-size:calc(15px * var(--tx, 1));line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`;
   }
 
   // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
@@ -2772,7 +2781,7 @@ async function boot() {
   function drawFloorPlan(plan: FloorPlan, contacts: readonly RadarContact[]) {
     // (La planta es el mundo trasladado: el desplazamiento de la pose del jugador vale para cualquier punto.)
     const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
-    const foes = nearContacts(player.pos, contacts).map((c) => ({ x: c.x + offX, z: c.z + offZ, boss: !!c.boss, alpha: 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE) }));
+    const foes = nearContacts(player.pos, contacts).map((c) => ({ x: c.x + offX, z: c.z + offZ, boss: !!c.boss, ally: c.ally, alpha: 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE) }));
     // Minimapa: con muchas salas se centra en el jugador (una sala nunca queda por debajo de lo legible)
     drawPlan(rMapCtx, plan, foes, { size: rMap.width, k: 1.15, pad: 16, minScale: MINI_SCALE, t: settings.reduceFlash ? 0 : gameTime });
     if (bigMap) drawBigMap(plan, foes);
@@ -2800,7 +2809,7 @@ async function boot() {
   // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
   // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
   const rContacts: RadarContact[] = [];
-  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss }); };
+  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss, ally: d.ally }); };
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
@@ -2822,7 +2831,7 @@ async function boot() {
     for (let n = 0; n < blips.length; n++) {
       const b = blips[n];
       let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
-      el.hidden = false; el.className = b.boss ? "boss" : "foe";
+      el.hidden = false; el.className = b.ally ? "ally" : b.boss ? "boss" : "foe";
       el.style.left = `${b.left}%`; el.style.top = `${b.top}%`;
       el.style.opacity = b.alpha.toFixed(2);
     }
@@ -3330,7 +3339,7 @@ async function boot() {
         for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
       }
       armorFrame(dt);
-      player.update(dt, f, gun.aimT > 0.5, (1 - gun.aimT * (1 - 1 / Math.max(1.5, gun.zoom))) * (1 + (settings.adsSens - 1) * gun.aimT));
+      player.update(dt, f, gun.aimT > 0.5, lookScale(settings, gun.zoom, gun.aimT));
       moveSounds(dt);
       if (f.light) {
         const ubgl = ubglOf(gun.item?.spec);
@@ -3343,8 +3352,8 @@ async function boot() {
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
-      if (sp) camera.fov += sp.fov;
-      camera.fov += sfx.cinemaFov; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
+      if (sp) camera.fov += sp.fov * settings.screenShake;
+      camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego
     } else if (state === "furnmode") {
@@ -3358,20 +3367,21 @@ async function boot() {
       $("prompt").hidden = true; $("pickcard").hidden = true; $("huntterm").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
       document.body.classList.toggle("pad", input.device === "pad"); // (los iconos y Ⓐ cambian también si coges el mando con el menú ya abierto)
+      start.sticks(pad ? pad.axes : null);
       if (pad && !dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
-        if (Math.abs(pad.axes[2] ?? 0) > 0.15 || Math.abs(pad.axes[3] ?? 0) > 0.15) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
+        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
+        if (Math.max(Math.abs(pad.axes[2] ?? 0), Math.abs(pad.axes[3] ?? 0)) > Math.max(0.15, settings.padDeadR)) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
         if ((pad.buttons[7]?.value ?? 0) > 0.2) view.zoomBy(1 - dt * 1.2); if ((pad.buttons[6]?.value ?? 0) > 0.2) view.zoomBy(1 + dt * 1.2);
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         nav.sync();
         if (edges[0]) { if (state === "shop" && shop.revealing) shop.skip(); else if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
         if (edges[1]) back();
         const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
-        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > 0.2) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
+        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > Math.max(0.2, settings.padDeadR)) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
         if (state === "inventory" && edges[8]) invScreen.close();
         if ((state === "pause") && edges[9]) resume();
       } else if (pad && dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
+        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
         nav.setRoot($("dialog"));
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         if (edges[0]) { if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
@@ -3384,12 +3394,12 @@ async function boot() {
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
-    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
-    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll); // (alabeo del puntapié de cámara de los súperes)
+    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); }
+    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll * settings.screenShake); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
-    if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
+    if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); const s = shake * settings.screenShake; camera.rotation.x += (Math.random() - 0.5) * s * 0.04; camera.rotation.z += (Math.random() - 0.5) * s * 0.03; }
     shakeSeen = shake;
-    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (settings.screenShake ? 1 : 0.5); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
+    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (0.5 + 0.5 * settings.screenShake); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
     { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
     // Máquina: tapa y luz al entregar

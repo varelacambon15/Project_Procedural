@@ -2,6 +2,7 @@
 // La planta ya está montada (sala de nodo de la incursión) cuando llega la cabina; aquí se añade lo que hace distinto
 // a cada evento: enemigos que entran por la cabina, el armero, la cápsula, el gas, el eco, las dos puertas y el contrato.
 // Todo lo que toca el resto del juego (enemigos, armas del suelo, vida, créditos, avisos) pasa por los ganchos de main.ts.
+import { settings } from "./settings";
 import * as THREE from "three";
 import { canExit, type ShaftEventDef, type ShaftEventId } from "./shaft";
 
@@ -347,7 +348,7 @@ export class ShaftEvents {
         const m = this.mirror; if (!m) break;
         for (const p of m.props) {
           if (p.float) p.o.position.y = p.y + Math.sin(this.t * 1.3 + p.ph) * 0.15;
-          p.o.visible = Math.random() > 0.015; // (parpadeo de datos corruptos)
+          p.o.visible = settings.reduceFlash || Math.random() > 0.015; // (parpadeo de datos corruptos)
         }
         m.ghosts.forEach((g, i) => { g.rotation.y += dt * (0.6 + i * 0.4); g.position.y = 1.3 + Math.sin(this.t * 2 + i) * 0.08; });
         // Al llegar al armero deformado, una de tus armas se estabiliza en un arma de verdad

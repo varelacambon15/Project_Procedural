@@ -103,6 +103,7 @@ const en: Dict = {
   "ob.hunt.shield": "Shielded target: kill its bodyguards ({n}) · {s} s", "ob.hunt.go": "Kill the marked target · {s} s", "ob.hunt.shieldC": "Shielded target: kill its bodyguards ({n})", "ob.hunt.goC": "Kill the marked target", "ob.hunt.open": "Its shield is down: go for the target", "ob.hunt.called": "The target called for reinforcements", "ob.hunt.ok": "Target down: here is your chest", "ob.hunt.fail": "The target sent the alert: no chest. Clear the room to continue",
   "cp.obj.defend": "Defend the antenna: {s} s", "cp.obj.reactor": "Shut down the reactor", "cp.goal.defend": "OBJECTIVE: defend the antenna for {s} s", "cp.goal.reactor": "OBJECTIVE: shut down the reactor ({n} valves, rods and breaker)", "cp.done.defend": "Transmission complete", "cp.done.reactor": "Reactor shut down",
   "bind.map": "Large map", "pbind.map": "Large map",
+  "pbind.gadget": "Equipment",
   "cp.st.e1": "Data Core", "cp.st.e2": "Foundry", "cp.st.e3": "Biolab", "cp.st.e4": "Labyrinth", "cp.st.e5": "Combat Circuit", "cp.st.e6": "Vertical Archive", "cp.st.e7": "Reactor", "cp.st.e8": "Skyline", "cp.st.e9": "Nexus", "cp.st.e10": "ProcNet Core",
   // Tipos de nivel y sucesos (encargo «que haya de todo»): nombre + aviso claro en el selector.
   "cp.kind.normal": "Standard", "cp.kind.horde": "Horde", "cp.kind.timer": "Collapse countdown", "cp.kind.stealth": "Stealth", "cp.kind.platform": "Jump gauntlet", "cp.kind.vault": "Armoured vault", "cp.kind.tower": "Ascent", "cp.kind.duel": "Elite duel", "cp.kind.convoy": "Convoy",
@@ -306,6 +307,7 @@ const es: Dict = {
   "ob.hunt.shield": "Objetivo con escudo: acaba con sus guardaespaldas ({n}) · {s} s", "ob.hunt.go": "Elimina al objetivo marcado · {s} s", "ob.hunt.shieldC": "Objetivo con escudo: acaba con sus guardaespaldas ({n})", "ob.hunt.goC": "Elimina al objetivo marcado", "ob.hunt.open": "Se ha quedado sin escudo: a por el objetivo", "ob.hunt.called": "El objetivo ha pedido refuerzos", "ob.hunt.ok": "Objetivo eliminado: aquí tienes tu cofre", "ob.hunt.fail": "El objetivo ha dado la alarma: te quedas sin cofre. Limpia la sala para seguir",
   "cp.obj.defend": "Defiende la antena: {s} s", "cp.obj.reactor": "Apaga el reactor", "cp.goal.defend": "OBJETIVO: defiende la antena {s} s", "cp.goal.reactor": "OBJETIVO: apaga el reactor ({n} válvulas, barras y seccionador)", "cp.done.defend": "Transmisión completa", "cp.done.reactor": "Reactor apagado",
   "bind.map": "Mapa grande", "pbind.map": "Mapa grande",
+  "pbind.gadget": "Equipamiento",
   "cp.st.e1": "Centro de datos", "cp.st.e2": "Fundición", "cp.st.e3": "Laboratorio", "cp.st.e4": "Laberinto", "cp.st.e5": "Circuito de combate", "cp.st.e6": "Archivo vertical", "cp.st.e7": "Reactor", "cp.st.e8": "Azoteas", "cp.st.e9": "Nexo", "cp.st.e10": "Núcleo de la ProcNet",
   // Tipos de nivel y sucesos: nombre + aviso claro en el selector.
   "cp.kind.normal": "Estándar", "cp.kind.horde": "Horda", "cp.kind.timer": "Contrarreloj con derrumbe", "cp.kind.stealth": "Sigilo", "cp.kind.platform": "Recorrido de saltos", "cp.kind.vault": "Cámara acorazada", "cp.kind.tower": "Torre", "cp.kind.duel": "Duelo de élite", "cp.kind.convoy": "Convoy",

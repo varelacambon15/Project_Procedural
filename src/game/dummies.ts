@@ -1,6 +1,7 @@
 // Muñecos de tiro con forma humana: vida, estados (quemadura, aturdimiento), barras de vida flotantes,
 // números de daño y reaparición. De momento solo tienen vida; las capas están preparadas como lista
 // para añadir escudo o armadura más adelante.
+import { tone } from "./colorblind";
 import * as THREE from "three";
 import { climbStep, groundY } from "./ground";
 import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
@@ -912,8 +913,10 @@ export class Dummy {
 
   /** Segundos que quedan de "combate" (el jefe solo enseña su barra mientras se le está atacando). */
   engagedT = 0;
+  /** Estado escrito bajo la barra (se ve con el modo para daltónicos). */ private shownSt = "";
   private barLos = false; private barLosT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
+  /** De nuestro lado (dron de escolta y convoy): el mapa y su barra no lo pintan como enemigo. */ ally = false;
   get health() { return this.layers[this.layers.length - 1].value; }
   /** Para el sonido (foesound.ts): reloj del paso y si prepara o da un golpe ahora mismo. */
   get stepClock() { return this.walkT; }
@@ -1864,7 +1867,7 @@ export class Dummy {
     let left = amount * (this.vulnT > 0 ? this.vuln : 1), dealt = 0; this.lagHold = 0.4;
     if (this.domeShield > 0) { const ab = domeAbsorb(left, this.domeShield); this.domeShield = ab.shield; left = ab.health; } // (cúpula del sanitario, fase 2)
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
-    if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? "#ffd84a" : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
+    if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? tone("crit") : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
     if (this.health <= 0) this.die(element, at);
     return dealt;
   }
@@ -2115,8 +2118,8 @@ export class Dummy {
         const to = this.chase.target().clone().setY(0).sub(this.group.position.clone().setY(0)), side = new THREE.Vector3(to.z, 0, -to.x).normalize();
         this.group.position.addScaledVector(to.normalize(), Math.min(6, to.length() * 0.4)).addScaledVector(side, (Math.random() - 0.5) * 8);
       }
-      this.body.visible = this.phaseT <= 0 && !(Math.random() < 0.06);
-      for (const m of this.mats) if (!this.glowSkip.has(m)) m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4);
+      this.body.visible = this.phaseT <= 0 && (settings.reduceFlash || !(Math.random() < 0.06));
+      for (const m of this.mats) if (!this.glowSkip.has(m)) { if (settings.reduceFlash) m.emissive.setRGB(0.1, 0.8, 0.7).multiplyScalar(0.55); else m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4); }
     }
     if (this.path && this.alive && !held) {
       const prev = this.group.position.clone();
@@ -2224,7 +2227,9 @@ export class Dummy {
     if (hpW > this.lagW || !this.alive && this.deadT > 1) this.lagW = hpW;
     if (this.lagHold > 0) this.lagHold -= dt; else this.lagW += (hpW - this.lagW) * Math.min(1, dt * 6);
     b.querySelector<HTMLElement>(".lag")!.style.width = `${Math.max(hpW, this.lagW)}%`;
-    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB);
+    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB); b.classList.toggle("ally", this.ally);
+    const st = this.stasisB ? "stasis" : this.holdT > 0 ? "frozen" : this.stunT > 0 ? "shock" : this.burnT > 0 ? "fire" : "";
+    if (st !== this.shownSt) { this.shownSt = st; if (st) b.dataset.st = t(`st.${st}`); else delete b.dataset.st; }
     if (this.kind.boss) {
       // Barra del jefe arriba, solo durante el combate con él (se oculta 12 s después del último golpe).
       // Como mucho 2 a la vista: aquí se marca el deseo (dataset.want) y layoutBossBars reparte los huecos y el «+N».
