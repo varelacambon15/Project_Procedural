@@ -95,7 +95,7 @@ import { pickRemoteShot } from "./sounds";
 import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound } from "./audio";
+import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound, gateSound } from "./audio";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
@@ -1860,6 +1860,10 @@ async function boot() {
       camp = collectRecord(camp, id); inv.changed(); autosave();
       toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
     },
+    onTask: (ev, at) => {
+      if (ev === "step") uiSound("ok"); else if (ev === "done") lootChime(2); else gateSound(ev === "alarm" ? "unlock" : "slam", at.distanceTo(player.pos));
+      if (ev === "burst" && settings.screenShake) shake = Math.min(0.9, shake + 0.7 * Math.max(0.2, 1 - at.distanceTo(player.pos) / 30));
+    },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     onLook: (theme) => {
       const dim = !!theme && !!({ datacore: 1, foundry: 1, reactor: 1, nexus: 1, citadel: 1 } as Record<string, number>)[theme];
@@ -2206,7 +2210,7 @@ async function boot() {
       mobs.mod = null; php.noRegen = false;
       // (?sala=trial fuerza una sala temática concreta: capturas y pruebas manuales)
       const forced = new URLSearchParams(location.search).get("sala");
-      const at = raid.start((Math.random() * 2 ** 31) | 0, forced ? { ...raidOpt, forceStyle: forced as RoomStyle } : raidOpt);
+      const at = raid.start((Math.random() * 2 ** 31) | 0, { ...raidOpt, objectives: true, ...(forced ? { forceStyle: forced as RoomStyle } : {}) });
       creditsHud();
       mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
@@ -2612,22 +2616,25 @@ async function boot() {
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
-    ms.hidden = !txt; if (txt) ms.textContent = txt;
+    ms.hidden = !txt || (raid.active && !raid.campaign && !!raid.taskHud()); if (txt) ms.textContent = txt; // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
-    const el = $("cpobj"), cr = raid.campaign, show = state === "play" && raid.active && !!cr;
-    el.hidden = !show; if (!show || !cr) return;
-    const h = cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
+    const el = $("cpobj"), cr = raid.campaign, tk = raid.active ? raid.taskHud() : null, show = state === "play" && raid.active && (!!cr || !!tk);
+    el.hidden = !show; if (!show) return;
+    const track = (f: number | null) => { const bar = el.querySelector<HTMLElement>(".cptrack")!; bar.hidden = f === null; if (f !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; };
+    if (!cr) { // (incursión: solo mientras dura el objetivo de la sala)
+      el.querySelector<HTMLElement>("b")!.textContent = t("ob.title", { n: tk!.n, of: tk!.of }) + (raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""); el.querySelector<HTMLElement>("span")!.textContent = t(tk!.key, tk!.p);
+      el.querySelector<HTMLElement>(".cpch")!.hidden = true; track(tk!.frac); return;
+    }
+    const h = tk ?? cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
     if (typeof p.k === "string") p.k = kindName(p.k); // (E36: los de combate se llaman `foe.*`; antes salía «dummy.cyberelite» en crudo)
     el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
     el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p) + (cr.kindHud() ? ` · ${t(cr.kindHud()!.key, cr.kindHud()!.p)}` : "");
     const ch = cr.challengeState(), chEl = el.querySelector<HTMLElement>(".cpch")!;
     chEl.hidden = !ch || !cr.challenge;
     if (ch && cr.challenge) chEl.textContent = t("cp.ch.hud", { c: challengeText(cr.challenge), p: t(ch.key, ch.p) });
-    const bar = el.querySelector<HTMLElement>(".cptrack")!;
-    bar.hidden = h.frac === null;
-    if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
+    track(h.frac);
   }
   // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
   // fuera de camara (la posición, en objmark.ts).
@@ -2636,7 +2643,7 @@ async function boot() {
   objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
-    const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
+    const g = state === "play" && raid.active ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
     const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);

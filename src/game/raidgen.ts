@@ -4,6 +4,7 @@
 
 import { buildRoomSet, isRoomSet, roomsetForTheme, type DecoSpec, type RoomSetStyle } from "./roomsets";
 import type { PropAmbience, PropInstance } from "./props/place";
+import { TASK_KINDS, type TaskKind } from "./roomtask";
 
 export type RoomKind = "start" | "fight" | "loot" | "boss";
 /** Distribución de una sala: cajas sueltas, bosque de pilares, filas de servidores o un ruedo con barreras bajas. */
@@ -15,8 +16,8 @@ export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ri
  * con un puente, una isla central y pasos para saltar. Los enemigos a distancia se apuestan en lo alto.
  */
 export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
-/** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas o limpiarla a contrarreloj (premio extra). */
-export type RoomGoal = "purge" | "waves" | "timed";
+/** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas, limpiarla a contrarreloj (premio extra) o uno propio (roomtask.ts). */
+export type RoomGoal = "purge" | "waves" | "timed" | TaskKind;
 export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
   deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number; /** Atrezo de escenario (sin colisión) colocado en el build de raid.ts. */ props?: PropInstance[] }
@@ -66,7 +67,7 @@ export const RAID_THEMES: RaidTheme[] = [
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
 export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Incursión: reparte objetivos propios por algunas salas (assignTasks). */ objectives?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
 
 export const CELL = 46;
 export const DOOR_W = 5;
@@ -492,7 +493,26 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   const boss = rooms.find((x) => x.kind === "boss")!;
   for (const f of fights) if (f.enemies.length >= 9 && r() < 0.4) f.enemies[0] = "commander";
   boss.enemies = ["warden", ...roomEnemies(r, nFights, nFights, opt.difficulty).slice(0, 3 + opt.difficulty * 2)];
+  if (opt.objectives) assignTasks(fights, seed);
   return { seed, rooms, corridors, palette: theme.palettes[Math.floor(r() * theme.palettes.length)], theme: theme.id };
+}
+
+/**
+ * Objetivos propios de la incursión: nunca en la primera sala, en menos de la mitad de las de combate, al menos uno si hay
+ * tres o más y sin repetir tipo mientras queden otros. Usa su propio azar: el mapa sale idéntico con o sin ellos.
+ */
+export function assignTasks(fights: RaidRoom[], seed: number) {
+  const r = rng((seed ^ 0x51ab3d77) >>> 0), n = fights.length, free = fights.slice(1).filter((f) => f.goal === "purge");
+  const max = Math.floor(n / 2); let want = 0; for (let i = 0; i < n - 1; i++) if (r() < 0.5) want++;
+  want = Math.min(max, Math.max(n >= 3 ? 1 : 0, want));
+  if (!free.length && want && n >= 3) free.push(fights[1 + Math.floor(r() * (n - 1))]); // (todas a contrarreloj: una cambia)
+  const bag: TaskKind[] = [];
+  for (; want > 0 && free.length; want--) {
+    const f = free.splice(Math.floor(r() * free.length), 1)[0]; if (!bag.length) bag.push(...TASK_KINDS);
+    const ok = bag.filter((k) => k !== "escort" || Math.max(f.w, f.d) >= 24); // (la escolta pide recorrido)
+    f.goal = (ok.length ? ok : ["hunt" as const])[Math.floor(r() * Math.max(1, ok.length))]; f.limit = 0;
+    const i = bag.indexOf(f.goal); if (i >= 0) bag.splice(i, 1);
+  }
 }
 
 /** Altura de los balcones y puentes (cara de arriba) y grueso de la losa: por debajo se pasa de pie (1,8 m < 2,8 m). */
