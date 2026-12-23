@@ -408,6 +408,19 @@ export class Ragdoll {
       s.body.setLinvel({ x: l.x + f.x * add, y: shin ? l.y : Math.min(l.y, -0.8 * k), z: l.z + f.z * add }, true);
     }
   }
+  private sits = 0;
+  /**
+   * Sentado en el suelo con el tronco derecho y sin nada detrás: nadie se queda así, se termina de vencer hacia donde ya se
+   * inclina (o a favor del disparo). Con una pared a la espalda no se mueve y sigue recostado en ella.
+   */
+  private sitting() {
+    const T = this.segs.get("torso"); if (!T || this.sits > 45 || !(this.segs.has("shinL") || this.segs.has("shinR"))) return false;
+    const q = T.body.rotation(), up = _p.set(0, 1, 0).applyQuaternion(_q.set(q.x, q.y, q.z, q.w)); if (up.y < 0.5) return false;
+    const a = T.body.angvel(); if (Math.hypot(a.x, a.y, a.z) > 1.4) return true;
+    this.sits++; const h = this.hit?.dir, l = Math.hypot(up.x, up.z), dx = l > 0.2 || !h ? up.x / (l || 1) : h.x, dz = l > 0.2 || !h ? up.z / (l || 1) : h.z;
+    for (const id of ["torso", "head", "armL", "armR"] as const) this.segs.get(id)?.body.setAngvel({ x: dz * 1.8, y: 0, z: -dx * 1.8 }, true);
+    return true;
+  }
   private face0 = new THREE.Quaternion();
   /**
    * Cuando el conjunto se ha aquietado lo duerme. El cadáver pierde energía poco a poco desde el segundo y pico —como un
@@ -442,6 +455,7 @@ export class Ragdoll {
       still = false; const l = T!.body.linvel(), a = T!.body.angvel(); if (Math.hypot(l.x, l.y, l.z) < 0.5 && Math.hypot(a.x, a.y, a.z) < 0.6) this.stuck++;
       if (this.stuck > 4 && l.y > -1) this.fold(); // (parado de pie, no a medio volcar)
     }
+    else if (this.sitting()) still = false;
     this.quiet = still ? this.quiet + 1 : 0;
     if (this.quiet < 5) return;
     for (const s of this.segs.values()) { const t = s.body.translation(), q = s.body.rotation(); s.p0.set(t.x, t.y, t.z); s.q0.set(q.x, q.y, q.z, q.w); s.body.setLinvel({ x: 0, y: 0, z: 0 }, false); s.body.setAngvel({ x: 0, y: 0, z: 0 }, false); s.body.sleep(); }
