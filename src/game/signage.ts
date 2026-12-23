@@ -136,7 +136,10 @@ export function buildSigns(map: RaidMap, ctx: SignCtx): Signage {
 
   // Mallas sólidas del mapa con su caja, para medir la pared
   group.updateMatrixWorld(true); const solids: { m: THREE.Mesh; b: THREE.Box3 }[] = [];
-  group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || Array.isArray(m.material) || (m.material as THREE.Material).transparent || m.userData.sign) return; solids.push({ m, b: new THREE.Box3().setFromObject(m) }); });
+  group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || Array.isArray(m.material) || (m.material as THREE.Material).transparent || m.userData.sign) return; 
+    if (/^lum_/.test(m.name)) return; // (luz sin cuerpo)
+    // Los lotes de luminarias son una sola malla para todo el mapa: cuenta la caja de cada pieza, no la del conjunto
+    for (const b of (m.userData.boxes as THREE.Box3[] | undefined) ?? [new THREE.Box3().setFromObject(m)]) solids.push({ m, b }); });
   const ray = new THREE.Raycaster(), out = new THREE.Vector3(), area = new THREE.Box3();
   /** Pared lisa detrás de un cartel de w × h centrado en `t` (a lo largo) e `y`: su punto, o null si no la hay. */
   const wallAt = (r: RaidRoom, side: DoorSide, t0: number, y: number, w: number, h: number): THREE.Vector3 | null => {
@@ -145,7 +148,7 @@ export function buildSigns(map: RaidMap, ctx: SignCtx): Signage {
     // Nada de coberturas delante (se taparía o quedaría pegado a una caja)
     for (const c of r.covers) { const along = Math.abs((ax ? c.x - r.cx : c.z - r.cz) - t0), off = Math.abs((ax ? c.z - r.cz : c.x - r.cx) + (ax ? nz : nx) * half) - (ax ? c.d : c.w) / 2; if (along < (ax ? c.w : c.d) / 2 + w / 2 + 0.1 && off < 2.2 && (c.y ?? 0) + c.h > y - h / 2 - 0.1 && (c.y ?? 0) < y + h / 2) return null; }
     area.min.set(wx - (ax ? w : 0.6), y - h, wz - (ax ? 0.6 : w)); area.max.set(wx + (ax ? w : 0.6), y + h, wz + (ax ? 0.6 : w)); area.expandByPoint(out.set(wx + nx * REACH, y, wz + nz * REACH));
-    const near = solids.filter((s) => s.b.intersectsBox(area)).map((s) => s.m); let lo = 99, hi = 0;
+    const near = [...new Set(solids.filter((s) => s.b.intersectsBox(area)).map((s) => s.m))]; let lo = 99, hi = 0;
     for (const [u, v] of [[0, 0], [-0.48, -0.48], [0.48, -0.48], [-0.48, 0.48], [0.48, 0.48], [0, 0.48], [0, -0.48], [-0.48, 0], [0.48, 0], [0.24, 0], [-0.24, 0]]) {
       ray.set(new THREE.Vector3(wx + nx * REACH + (ax ? u * w : 0), y + v * h, wz + nz * REACH + (ax ? 0 : u * w)), out.set(-nx, 0, -nz).clone()); ray.far = REACH + 0.3;
       const hit = ray.intersectObjects(near, false)[0]; if (!hit) return null; lo = Math.min(lo, hit.distance); hi = Math.max(hi, hit.distance);

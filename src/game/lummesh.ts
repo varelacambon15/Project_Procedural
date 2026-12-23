@@ -133,6 +133,9 @@ class Buf { p: number[] = []; c: number[] = []; a: number[] = []; uv: number[] =
 const REACH = 2.9;
 export interface PutOpt { tint: number; k?: number; state?: LumState; phase?: number; room?: number; halo?: boolean }
 
+/** Caja de una pieza antes de fundirla: la malla del lote abarca el mapa entero y su caja no dice dónde hay algo. */
+const boxOf = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); return g.boundingBox!.clone(); };
+
 export class LumBatch {
   private body = new Map<PropRole, THREE.BufferGeometry[]>(); private lens = new Buf(); private paint = new Buf(); private halo = new Buf();
   readonly uniforms = { uTime: { value: 0 }, uSteady: { value: 0 }, uGain: { value: 1 }, uOn: { value: new Float32Array(16) } };
@@ -188,7 +191,7 @@ export class LumBatch {
   /** Mallas del lote. Las tres de luz no se funden, no paran balas ni dan sombra. */
   finish(): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
-    for (const [role, l] of this.body) { const m = new THREE.Mesh(mergeGeometries(l, false)!, liftMat(roleMat(role))); for (const g of l) g.dispose(); m.receiveShadow = true; m.userData.noBlock = true; out.push(m); }
+    for (const [role, l] of this.body) { const m = new THREE.Mesh(mergeGeometries(l, false)!, liftMat(roleMat(role))); m.userData.boxes = l.map(boxOf); for (const g of l) g.dispose(); m.receiveShadow = true; m.userData.noBlock = true; out.push(m); }
     this.body.clear();
     for (const mode of ["lens", "paint", "halo"] as const) {
       const b = this[mode]; if (!b.p.length) continue; const g = new THREE.BufferGeometry(), set = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), k));
@@ -216,7 +219,7 @@ export class SignSheet {
       const q = new THREE.PlaneGeometry(r.w, r.h), uv = q.attributes.uv as THREE.BufferAttribute; for (let k = 0; k < 4; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / n);
       return q.rotateY(r.yaw).translate(r.at.x, r.at.y, r.at.z);
     });
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(mergeGeometries(geos)!, new THREE.MeshBasicMaterial({ map: t })); for (const q of geos) q.dispose();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(mergeGeometries(geos)!, new THREE.MeshBasicMaterial({ map: t })); m.userData.boxes = geos.map(boxOf); for (const q of geos) q.dispose();
     (m.material as THREE.MeshBasicMaterial).color.setScalar(0.92); m.name = "sign:lum"; m.userData.noMerge = m.userData.noBlock = true; return m;
   }
 }
