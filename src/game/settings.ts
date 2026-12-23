@@ -54,11 +54,23 @@ function defaultQuality(): Quality {
 const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: true, hitArrows: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, arms: true, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, padSens: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 const listeners = new Set<(s: Settings) => void>();
 
+/** Ajustes guardados con algo dañado: cada valor que no sea del tipo que toca vuelve al suyo por defecto (un `fov` ilegible dejaba la cámara en NaN). */
+export function cleanSettings(raw: unknown): Partial<Settings> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, unknown> = { ...raw }, def = DEFAULTS as unknown as Record<string, unknown>;
+  for (const [k, d] of Object.entries(def)) {
+    if (!(k in out)) continue;
+    const v = out[k], ok = typeof d === "object" ? !!v && typeof v === "object" && !Array.isArray(v) : typeof v === typeof d && (typeof v !== "number" || Number.isFinite(v));
+    if (!ok || (k === "quality" && !QUALITIES.includes(v as Quality))) delete out[k];
+  }
+  return out as Partial<Settings>;
+}
+
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const s = JSON.parse(raw);
+      const s = cleanSettings(JSON.parse(raw));
       // Mapa 2 (claro): la noche deja de ser lo predeterminado; quien la tenía guardada pasa una vez al día
       if (s.mapV !== 2) { s.night = false; s.mapV = 2; try { localStorage.setItem(KEY, JSON.stringify({ ...DEFAULTS, ...s })); } catch { /* */ } }
       return { ...DEFAULTS, ...s };
@@ -73,5 +85,5 @@ export function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
   for (const f of listeners) f(settings);
 }
 /** Sustituye todos los ajustes (al cargar una partida). */
-export function replaceSettings(s: Partial<Settings>) { Object.assign(settings, DEFAULTS, s); try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* */ } for (const f of listeners) f(settings); }
+export function replaceSettings(s: Partial<Settings>) { Object.assign(settings, DEFAULTS, cleanSettings(s)); try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* */ } for (const f of listeners) f(settings); }
 export const onSettings = (f: (s: Settings) => void) => listeners.add(f);

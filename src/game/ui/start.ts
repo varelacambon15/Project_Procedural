@@ -5,7 +5,7 @@ import { LANGS, getLang, setLang, t, type Lang } from "../../i18n";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../../weapons/textures";
 import { settings, setSetting, QUALITIES, type Quality, type Settings } from "../settings";
 import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER } from "../input";
-import { AUTO, SLOTS, type SlotId, type SlotSummary } from "../save";
+import { ALT, AUTO, SLOTS, type CopyId, type SlotId, type SlotSummary } from "../save";
 import { $, esc, keyHint, softConfirm, type ModelView } from "./common";
 import type { WeaponSpec } from "../../weapons/types";
 
@@ -17,8 +17,13 @@ export interface StartHooks {
   hasSaves(): boolean;
   continueLatest(): void;
   listSlots(): Promise<SlotSummary[]>;
-  save(slot: SlotId): Promise<void>; load(slot: SlotId): Promise<void>; remove(slot: SlotId): Promise<void>;
-  exportSlot(slot: SlotId): Promise<void>; importSlot(slot: SlotId): Promise<void>;
+  save(slot: SlotId): Promise<void>; load(slot: SlotId | CopyId): Promise<void>; remove(slot: SlotId | CopyId): Promise<void>;
+  exportSlot(slot: SlotId | CopyId): Promise<void>; importSlot(slot: SlotId): Promise<void>;
+  /** Copias de seguridad recuperables (autoguardados de otras partidas, la otra pestaña, lo dañado). */
+  listCopies?(): Promise<SlotSummary[]>;
+  /** Aviso del guardado (sin sitio, otra pestaña, recuperada…) con sus botones, o null. */
+  warn?(): { bad: boolean; title: string; text: string; actions: [string, string][] } | null; warnAct?(action: string): void;
+  /** ¿Lo último no se ha podido guardar? (cambia la pregunta al salir al título) */ unsaved?(): boolean;
   quit(): void; canQuit(): boolean;
   /** Volver al hall desde cualquier modo (incursión, hack, defensa, supervivencia). */
   toHub?(): void; canHub?(): boolean;
@@ -36,6 +41,7 @@ export class StartScreen {
   private el = $("start");
   private panel: Panel = "show";
   private slots: SlotSummary[] = [];
+  private copies: SlotSummary[] = []; private copiesOpen = false;
   constructor(private view: ModelView, private hooks: StartHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
     this.el.addEventListener("input", (e) => this.input(e));
@@ -66,6 +72,7 @@ export class StartScreen {
     } else if (this.panel === "settings") sub.innerHTML = this.settingsHTML();
     else if (this.panel === "controls") sub.innerHTML = this.controlsHTML();
     else sub.innerHTML = this.savesHTML(pause);
+    sub.insertAdjacentHTML("afterbegin", this.warnHTML());
     $("start-foot").innerHTML = keyHint("↑↓", "✚", t("ui.navigate")) + keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Esc", "Ⓑ", t("ui.back"));
   }
 
@@ -117,25 +124,35 @@ export class StartScreen {
   }
 
   // ---------- Partidas ----------
-  async refreshSlots() { this.slots = await this.hooks.listSlots(); if (this.panel === "saves") { const f = (document.activeElement as HTMLElement | null)?.dataset; $("start-sub").innerHTML = this.savesHTML(this.hooks.mode() === "pause"); if (f?.slotAct) this.el.querySelector<HTMLElement>(`[data-slot-act="${f.slotAct}"][data-slot="${f.slot}"]`)?.focus(); } }
+  private warnHTML() {
+    const w = this.hooks.warn?.(); if (!w) return "";
+    return `<div class="savewarn ${w.bad ? "bad" : ""}" role="alert"><b>${w.title}</b><p>${w.text}</p>${w.actions.length ? `<div class="sa">${w.actions.map(([id, label]) => `<button type="button" class="btn ghost sm" data-warn="${id}">${label}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  async refreshSlots() { this.slots = await this.hooks.listSlots(); this.copies = (await this.hooks.listCopies?.()) ?? []; if (this.panel === "saves") { const f = (document.activeElement as HTMLElement | null)?.dataset; $("start-sub").innerHTML = this.warnHTML() + this.savesHTML(this.hooks.mode() === "pause"); if (f?.slotAct) this.el.querySelector<HTMLElement>(`[data-slot-act="${f.slotAct}"][data-slot="${f.slot}"]`)?.focus(); } }
   private savesHTML(pause: boolean) {
     const fmt = (iso?: string) => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString(getLang() === "es" ? "es-ES" : "en-GB", { dateStyle: "short", timeStyle: "short" }); };
+    const slotName = (slot: string) => (slot === AUTO ? t("save.auto") : t("save.slot", { n: SLOTS.indexOf(slot as never) + 1 }));
+    const infoOf = (s: SlotSummary, title: string) => s.error ? `<span class="down">${t(`save.err.${s.error}`)}</span>` : s.empty ? `<span class="dim">${t("save.empty")}</span>`
+      : `<b>${esc(s.name || title)}</b><span>${fmt(s.savedAt)}</span><span>${s.credits} ${t("unit.cr")} · ${t("save.weapons", { n: s.weapons ?? 0 })}${s.best ? ` · <i style="color:var(--r-${s.best})">${t(`rarity.${s.best}`)}</i>` : ""}</span>${s.recovered ? `<span class="amb">${t(`save.rec.${s.recovered}`)}</span>` : ""}`;
+    const btn = (slot: string, act: string, label: string, ok: boolean, confirm = "", cls = "ghost") => ok ? `<button type="button" class="btn ${cls} sm" data-slot-act="${act}" data-slot="${slot}" ${confirm ? `data-confirm="${confirm}"` : ""}>${label}</button>` : "";
     const rows = [AUTO, ...SLOTS].map((slot) => {
       const s: SlotSummary = this.slots.find((x) => x.slot === slot) ?? { slot: slot as SlotId, empty: true };
-      const title = slot === AUTO ? t("save.auto") : t("save.slot", { n: SLOTS.indexOf(slot as never) + 1 });
-      const info = s.error ? `<span class="down">${t(`save.err.${s.error}`)}</span>` : s.empty ? `<span class="dim">${t("save.empty")}</span>`
-        : `<b>${esc(s.name || title)}</b><span>${fmt(s.savedAt)}</span><span>${s.credits} ${t("unit.cr")} · ${t("save.weapons", { n: s.weapons ?? 0 })}${s.best ? ` · <i style="color:var(--r-${s.best})">${t(`rarity.${s.best}`)}</i>` : ""}</span>`;
-      const can = { load: !s.empty && !s.error, save: pause && slot !== AUTO, del: !s.empty, exp: !s.empty && !s.error, imp: slot !== AUTO };
-      const b = (act: string, label: string, ok: boolean, cls = "ghost") => ok ? `<button type="button" class="btn ${cls} sm" data-slot-act="${act}" data-slot="${slot}" ${act === "save" && !s.empty ? `data-confirm="${t("save.overwrite")}"` : act === "del" ? `data-confirm="${t("save.confirmDel")}"` : ""}>${label}</button>` : "";
-      return `<div class="slotrow ${s.error ? "bad" : ""}"><div class="sn">${title}</div><div class="si">${info}</div><div class="sa">
-        ${b("load", t("save.load"), can.load, "")}${b("save", s.empty ? t("save.save") : t("save.overwriteShort"), can.save)}${b("exp", t("save.export"), can.exp)}${b("imp", t("save.import"), can.imp)}${b("del", t("save.delete"), can.del, "danger")}
+      const title = slotName(slot), over = s.empty ? "" : t("save.overwrite");
+      return `<div class="slotrow ${s.error ? "bad" : ""}"><div class="sn">${title}</div><div class="si">${infoOf(s, title)}</div><div class="sa">
+        ${btn(slot, "load", t("save.load"), !s.empty && !s.error, "", "")}${btn(slot, "save", s.empty ? t("save.save") : t("save.overwriteShort"), pause && slot !== AUTO, over)}${btn(slot, "exp", t("save.export"), !s.empty)}${btn(slot, "imp", t("save.import"), slot !== AUTO, over)}${btn(slot, "del", t("save.delete"), !s.empty, t("save.confirmDel"), "danger")}
         ${s.error && slot !== AUTO ? `<span class="note">${t("save.tryAuto")}</span>` : ""}</div></div>`;
     }).join("");
-    return `<h2>${pause ? t("ui.saves") : t("ui.load")}</h2><div class="slots">${rows}</div><p class="note">${t("save.help")}</p>`;
+    // Copias: plegadas en un botón (casi siempre sobran; cuando hacen falta, el aviso manda aquí)
+    const copyName = (k: string) => { const [slot, ext] = k.split("."); return k === ALT ? t("save.copy.alt") : ext ? `${slotName(slot)} · ${t(`save.copy.${ext}`)}` : t("save.copy.past"); };
+    const list = this.copies.length ? `<div><button type="button" class="btn ghost sm" data-copies aria-expanded="${this.copiesOpen}">${this.copiesOpen ? "▾" : "▸"} ${t("save.copies", { n: this.copies.length })}</button></div>${this.copiesOpen ? `<div class="slots copies">${this.copies.map((s) => `<div class="slotrow ${s.error ? "bad" : ""}"><div class="sn">${copyName(s.slot)}</div><div class="si">${infoOf(s, "")}</div><div class="sa">${btn(s.slot, "load", t("save.load"), !s.error, "", "")}${btn(s.slot, "exp", t("save.export"), true)}${btn(s.slot, "del", t("save.delete"), true, t("save.confirmDel"), "danger")}</div></div>`).join("")}</div><p class="note">${t("save.copiesHelp")}</p>` : ""}` : "";
+    return `<h2>${pause ? t("ui.saves") : t("ui.load")}</h2><div class="slots">${rows}</div>${list}<p class="note">${t("save.help")}</p>`;
   }
 
   private async click(e: Event) {
     const target = e.target as HTMLElement;
+    const wa = target.closest<HTMLElement>("[data-warn]")?.dataset.warn;
+    if (wa) { this.hooks.warnAct?.(wa); return; }
+    if (target.closest("[data-copies]")) { this.copiesOpen = !this.copiesOpen; await this.refreshSlots(); this.el.querySelector<HTMLElement>("[data-copies]")?.focus(); return; }
     const m = target.closest<HTMLElement>("[data-menu]")?.dataset.menu;
     if (m) {
       if (m === "play") return this.hooks.play();
@@ -143,7 +160,7 @@ export class StartScreen {
       if (m === "new") return this.hooks.newGame();
       if (m === "quit") return this.hooks.quit();
       if (m === "hub") { this.hooks.toHub?.(); return; }
-      if (m === "title") { const b = target.closest<HTMLElement>("[data-menu]")!; if (!softConfirm(b, t("ui.toTitleConfirm"))) return; return this.hooks.quit(); }
+      if (m === "title") { const b = target.closest<HTMLElement>("[data-menu]")!; if (!softConfirm(b, t(this.hooks.unsaved?.() ? "ui.toTitleUnsaved" : "ui.toTitleConfirm"))) return; return this.hooks.quit(); }
       if (m === "lang") { const i = LANGS.findIndex((l) => l.id === getLang()); setLang(LANGS[(i + 1) % LANGS.length].id); this.render(); this.el.querySelector<HTMLElement>('[data-menu="lang"]')?.focus(); return; }
       this.panel = this.panel === m ? "show" : (m as Panel); this.render();
       if (this.panel === "saves") void this.refreshSlots();
