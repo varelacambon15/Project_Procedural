@@ -3,6 +3,7 @@
 // el suelo o en el centro del cuerpo en los drones) y con los mismos pivotes `mov_*`, así la animación es la misma.
 // El envoltorio gira el modelo para que mire a +Z, como el resto de enemigos del juego, y lo escala.
 import * as THREE from "three";
+import { gearGeometry } from "./enemyparts";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Zone } from "./dummies";
@@ -418,6 +419,8 @@ function ranurasDelModelo(root: THREE.Object3D): Map<string, THREE.Material> {
   return map;
 }
 
+/** Incinerador, granaderos y kamikaze: el usuario pidió dejarlos como están (ni rodeo, ni detalle, ni prendas nuevas). */
+export const AS_IS = /^(carrion|gunner|cybergrenadier|roller)$/;
 /** Prendas de un tipo, fundidas por (hueso, ranura) para no añadir una llamada de dibujo por caja. */
 const EQUIPO_CACHE = new Map<string, { hueso: string; ranura: string; geo: THREE.BufferGeometry }[]>();
 function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE.Object3D) {
@@ -432,7 +435,8 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
     // una antena pegada a su esquina caería al vacío. Se acercar al centro de la cara hasta tocar el modelo.
     const carne = vertsHueso(hueso);
     const k = [1, 0.72, 0.5, 0.34, 0.18, 0].find((f) => !carne.length || distCajaVerts(lugarPrenda(caja, p, f), p.tam, carne) < 0.012) ?? 0;
-    const geo = new THREE.BoxGeometry(p.tam[0], p.tam[1], p.tam[2]);
+    // (granaderos e incinerador conservan sus cajas: se quedan como están)
+    const geo = AS_IS.test(kindKey) ? new THREE.BoxGeometry(p.tam[0], p.tam[1], p.tam[2]) : gearGeometry(p.hueso, p.cara, p.tam);
     geo.applyMatrix4(new THREE.Matrix4().makeTranslation(lugarPrenda(caja, p, k)));
     const kk = `${p.hueso}|${p.ranura}`;
     (grupos.get(kk) ?? grupos.set(kk, []).get(kk)!).push(geo);
