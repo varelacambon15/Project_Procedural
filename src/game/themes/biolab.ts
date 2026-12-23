@@ -8,8 +8,28 @@ import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, t
 import { paintedTex as tex } from "../paintedtex";
 import { sprout } from "../props/covergear";
 import { coverMeshes } from "../props/mesh";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+
+/** Espécimen de los tanques: criatura encogida en postura fetal, con cráneo alargado, costillas, garras, cola y sus sondas. */
+function specimen(i: number): THREE.BufferGeometry {
+  const out: THREE.BufferGeometry[] = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), paint = (g: THREE.BufferGeometry, c: number) => { const n = g.index ? g.toNonIndexed() : g, k = new THREE.Color(c), N = n.attributes.position.count, a = new Float32Array(N * 3); for (let q = 0; q < N; q++) { const s = 0.82 + 0.3 * hash(n.attributes.position.getX(q) * 9 + i, n.attributes.position.getY(q) * 7); a[q * 3] = k.r * s; a[q * 3 + 1] = k.g * s; a[q * 3 + 2] = k.b * s; } n.setAttribute("color", new THREE.BufferAttribute(a, 3)); out.push(n); };
+  const skin = [0x9aa880, 0xa8957c, 0x86a090][i % 3], dark = 0x4c5a42, B = (c: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, tilt = 0, seg = 9) => paint(new THREE.SphereGeometry(1, seg, 7).applyMatrix4(M.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E.set(tilt, 0, 0)), new THREE.Vector3(rx, ry, rz))), c);
+  const T = (c: number, r: number, pts: [number, number, number][], seg = 8) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, 5, false), c);
+  B(skin, 0, 0.42, 0.12, 0.17, 0.19, 0.24, 0.5, 12); B(skin, 0, 0.33, 0.29, 0.11, 0.09, 0.12, 0.9); for (const s of [-1, 1]) B(0x14180f, s * 0.09, 0.4, 0.32, 0.04, 0.026, 0.03, 0.4, 6); // cráneo, morro y ojos
+  T(skin, 0.075, [[0, 0.36, 0], [0, 0.22, -0.13], [0, 0.0, -0.2], [0, -0.24, -0.14], [0, -0.38, 0.02]], 10); B(skin, 0, 0.08, -0.07, 0.17, 0.2, 0.15, 0.2); B(skin, 0, -0.2, -0.03, 0.14, 0.15, 0.14); // espinazo, tórax y vientre
+  for (let k = 0; k < 7; k++) { const t = k / 6; B(dark, 0, 0.26 - t * 0.56, -0.2 - Math.sin(t * 3.1) * 0.075, 0.022, 0.03, 0.035, 0, 5); } for (let k = 0; k < 4; k++) for (const s of [-1, 1]) T(dark, 0.011, [[0, 0.2 - k * 0.075, -0.2], [s * 0.15, 0.17 - k * 0.075, -0.1], [s * 0.12, 0.12 - k * 0.07, 0.06]], 5); // vértebras y costillas
+  for (const s of [-1, 1]) {
+    T(skin, 0.036, [[s * 0.15, 0.17, -0.05], [s * 0.23, 0.02, 0.06], [s * 0.14, 0.1, 0.24], [s * 0.05, 0.17, 0.3]]); for (let f = -1; f < 2; f++) T(dark, 0.009, [[s * 0.05 + f * 0.022, 0.17, 0.3], [s * 0.03 + f * 0.03, 0.12, 0.35], [s * 0.02 + f * 0.03, 0.07, 0.33]], 4); // brazos y garras
+    T(skin, 0.055, [[s * 0.1, -0.28, 0], [s * 0.17, -0.1, 0.2], [s * 0.15, -0.3, 0.21], [s * 0.12, -0.46, 0.12]]); B(dark, s * 0.12, -0.48, 0.17, 0.04, 0.025, 0.09, 0.4, 6); // piernas y pies
+  }
+  T(skin, 0.028, [[0, -0.36, 0], [0.04, -0.52, -0.04], [0.16, -0.58, 0.08], [0.2, -0.46, 0.2]]);
+  for (const [x, z, y] of [[0.05, -0.2, 0.12], [-0.06, -0.19, -0.05], [0, -0.05, 0.56]] as const) T(0x20262a, 0.013, [[x, y, z], [x * 2.4, y + 0.3, z * 1.6], [x * 1.2, 1.1, z * 0.5], [x, 1.5, 0]], 10); // sondas hasta la tapa
+  const g = mergeGeometries(out)!; for (const o of out) o.dispose(); return g;
+}
+let flesh: THREE.MeshStandardMaterial | null = null;
+function specimenMat(): THREE.MeshStandardMaterial { if (!flesh) { flesh = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0, emissive: 0x2c5a34, emissiveIntensity: 0.55 }); flesh.userData.shared = flesh.userData.dressed = true; } return flesh; }
 
 /** Manchas irregulares de moho/verdín: no repite el dibujo recto de los temas industriales. */
 function moss(g: CanvasRenderingContext2D, n: number, alpha: number) {
@@ -198,8 +218,8 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         tank.position.set(O.x + tx, 1.6, O.z + bz); tank.userData.noMerge = true; g.add(tank);
         world.box(1.7, 0.35, 1.7, tx, 0.17, bz, metal, true);
         world.box(1.7, 0.2, 1.7, tx, 3.25, bz, metal, false);
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), world.glow(0x5a9a5a, 0.5));
-        body.scale.set(1, 1.4, 1); body.position.set(O.x + tx, 1.5, O.z + bz); body.userData.noMerge = true; g.add(body);
+        const body = new THREE.Mesh(specimen(i), specimenMat()); body.rotation.y = i * 1.9 + 0.6;
+        body.position.set(O.x + tx, 1.5, O.z + bz); body.userData.noMerge = true; g.add(body);
         world.tick((t) => { body.position.y = 1.5 + Math.sin(t * 0.8 + i) * 0.12; });
       }
       // burbujas en columna

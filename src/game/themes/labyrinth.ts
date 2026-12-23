@@ -56,7 +56,7 @@ export function labyrinthKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, 60, 64, 4);
   });
   const wallTex = [plainSlab, niche, band];
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c3e3c, map: ribbed, emissive: 0x2c2e2d, emissiveMap: ribbed, roughness: 1 }); ceilMat.userData.dressed = true; // (no recibe luz desde abajo; losa de hormigón: casi negro, parecía que no había techo)
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 1 });
   const slabMat = new THREE.MeshStandardMaterial({ color: 0x6e6f6a, roughness: 0.95 });
   const slabLight = new THREE.MeshStandardMaterial({ color: 0xa8a69e, roughness: 0.95 });
   const slabMid = new THREE.MeshStandardMaterial({ color: 0x7a7c76, roughness: 0.95 });
