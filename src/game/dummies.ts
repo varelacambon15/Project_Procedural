@@ -914,6 +914,9 @@ export class Dummy {
   private barLos = false; private barLosT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
   get health() { return this.layers[this.layers.length - 1].value; }
+  /** Para el sonido (foesound.ts): reloj del paso y si prepara o da un golpe ahora mismo. */
+  get stepClock() { return this.walkT; }
+  get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   relabel() { this.bar.querySelector(".nm")!.textContent = kindName(this.kind.key); }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de

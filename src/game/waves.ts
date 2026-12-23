@@ -34,6 +34,8 @@ export interface WaveEvents {
   onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
   /** Un ataque enemigo empieza a prepararse en `at` y llega en `dur` s: suena su aviso (warnsfx.ts). `heavy`: pega fuerte. */
   onWarn?(kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean): void;
+  /** Dispara un enemigo sin arma del pack (esferas, artillero, francotirador, mech): su sonido va por tipo (foedefs.ts). */
+  onFoeShot?(d: Dummy): void;
 }
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
@@ -269,7 +271,7 @@ export class Waves {
     if (armed && !gm) this.flash(at, 0xffd080, from.kind.gun === "sniper" ? 0.5 : 0.3, dir); // (artillero y francotirador también enseñan el fogonazo)
     if (armed) from.recoil(gm?.weapon === "shotgun" || from.kind.gun === "sniper" ? 1.2 : 0.55);
     this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 5, dmg, core: !!core });
-    return m.position.clone();
+    if (!gm) this.ev.onFoeShot?.(from); return m.position.clone();
   }
 
   /** Cibergranadero: virote explosivo LENTO (se ve venir y se esquiva); estalla al chocar o al agotarse, en un radio `boom`. */
