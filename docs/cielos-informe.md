@@ -4,7 +4,7 @@ Rama `claude/cielos`. Capturas en `docs/capturas/cielos/` (izquierda, antes; der
 
 ## Fallo de fondo, arreglado
 
-Azoteas, Arena y Cacería **no mostraban su cielo ni su niebla**. Al empezar la partida, al cambiar de arma o al tocar un ajuste, el juego volvía a poner los del vestíbulo: la Arena salía con cielo blanco siendo de noche, y las calles de la Cacería se perdían en gris claro. Ahora, mientras una partida tiene cielo propio, el vestíbulo no los toca. Afectaba también a la niebla de los temas con techo.
+Azoteas, Arena y Cacería **no mostraban su cielo ni su niebla**. Al empezar la partida, al cambiar de arma o al tocar un ajuste, el juego volvía a poner los del vestíbulo: la Arena salía con cielo blanco siendo de noche, y las calles de la Cacería se perdían en gris claro. Ahora no los toca. Afectaba también a la niebla de los temas con techo.
 
 ## Qué hay nuevo
 
@@ -12,7 +12,7 @@ Azoteas, Arena y Cacería **no mostraban su cielo ni su niebla**. Al empezar la 
 - **Torres** (`src/game/towers.ts`): las de Azoteas flotaban con la base cortada. Ahora tienen fachada, cornisas, equipos y antena, y bajan 75 m con niebla por alturas.
 - **Las salas ya no cuelgan del vacío:** en Azoteas y Arena cada una descansa sobre su edificio.
 - **Partículas del aire** por tema: polvo con viento, ascuas y motas de datos. La Cacería conserva su lluvia.
-- **Público de la Arena:** eran cubos; ahora son figuras sentadas o con los brazos en alto. Pensadas para verse desde el foso, no de cerca.
+- **Público de la Arena:** eran cubos; ahora son figuras sentadas o con los brazos en alto. Pensadas para verse de lejos.
 
 ## Medidas (media de 8 direcciones, centro de la sala)
 
@@ -33,5 +33,5 @@ Sin luces nuevas ni dependencias. En calidad baja, nubes más simples y la mitad
 
 - Coste en una gráfica real: el cielo se calcula por píxel y aquí solo hay dibujo por software.
 - Cambiar día/noche en ajustes a mitad de una partida.
-- Supervivencia y Defensa se juegan bajo techo: no se han tocado.
-- La Arena y la Cacería se ven ahora más oscuras al fondo que antes. Es el color que ya tenían escrito, pero conviene jugarlo.
+- Supervivencia y Defensa: no las he mirado.
+- La Arena y la Cacería se ven ahora más oscuras al fondo que antes. Conviene jugarlo.
