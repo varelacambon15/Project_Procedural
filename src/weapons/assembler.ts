@@ -956,6 +956,13 @@ export class WeaponAssembler {
           railFront = alto ?? otro ?? railFront;
         }
       }
+      // Frente con silenciador integrado (x-mp9) en otro cajón (23/12, smg:401): el punto iba en un poste encima del tubo, lejos y más
+      // bajo que el alza. Va a lo más adelantado del cajón que quede a la altura del alza (≥ 8 cm entre los dos).
+      if (spec.layout === "modular-long" && spec.parts.some((p) => p.role === "front" && p.from === "x-mp9") && railTop.y - railFront.y > 0.012) {
+        group.updateMatrixWorld(true); const sol: THREE.Object3D[] = parts.filter((p) => p.role === "receiver").map((p) => p.object), b = new THREE.Box3(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); for (const o of sol) b.expandByObject(o);
+        const topAt = (x: number) => { let top = -Infinity; for (const z of [0, -0.005, 0.005]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        for (let x = b.max.x - 0.012; x > railTop.x + 0.08; x -= 0.004) { const T = [-0.01, 0, 0.01].map((d) => topAt(x + d)); if (Math.max(...T) > railTop.y - 0.008 && Math.max(...T) - Math.min(...T) < 0.0045) { railFront = new THREE.Vector3(x, Math.max(...T), 0); break; } }
+      }
       // Alza casi pegada al punto (23/12: ak12, smg-s y smg45 con un frente corto, 45 a 80 mm entre las dos): se retrasa por el
       // mismo lomo, sin salir del cajón, hasta dejar 20 cm.
       if (spec.layout === "modular-long" && railFront.x - railTop.x < 0.16) {
