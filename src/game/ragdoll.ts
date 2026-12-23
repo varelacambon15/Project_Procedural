@@ -395,7 +395,7 @@ export class Ragdoll {
   private ledge = false;
   /** ¿Se ha quedado de pie, apoyado en algo? (un muerto no se tiene en pie: ver `fold`) */
   private upright() {
-    const T = this.segs.get("torso"); if (!T || this.folds > 150 || !(this.segs.has("thighL") || this.segs.has("thighR"))) return false;
+    const T = this.segs.get("torso"); if (!T || this.folds > 150 || this.age > 2.9 || !(this.segs.has("thighL") || this.segs.has("thighR"))) return false;
     const q = T.body.rotation(), up = 1 - 2 * (q.x * q.x + q.z * q.z), h = T.body.translation().y - this.base; if (up > 0.5 && h > this.stand * 0.68) return true;
     // (doblado, pero aún sobre las piernas y contra una pared; echado sobre una cobertura baja sí puede quedarse)
     let hip = 0; for (const id of ["thighL", "thighR"] as const) hip = Math.max(hip, (this.segs.get(id)?.body.translation().y ?? 0) - this.base);
@@ -422,7 +422,7 @@ export class Ragdoll {
    * inclina (o a favor del disparo). Con una pared a la espalda no se mueve y sigue recostado en ella.
    */
   private sitting() {
-    const T = this.segs.get("torso"); if (!T || this.sits > 45 || !(this.segs.has("shinL") || this.segs.has("shinR"))) return false;
+    const T = this.segs.get("torso"); if (!T || this.sits > 45 || this.age > 2.9 || !(this.segs.has("shinL") || this.segs.has("shinR"))) return false;
     const q = T.body.rotation(), up = _p.set(0, 1, 0).applyQuaternion(_q.set(q.x, q.y, q.z, q.w)); if (up.y < 0.5) return false;
     const a = T.body.angvel(); if (Math.hypot(a.x, a.y, a.z) > 1.4) return true;
     this.sits++; const h = this.hit?.dir, l = Math.hypot(up.x, up.z), dx = l > 0.2 || !h ? up.x / (l || 1) : h.x, dz = l > 0.2 || !h ? up.z / (l || 1) : h.z;
