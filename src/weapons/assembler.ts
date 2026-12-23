@@ -4,7 +4,7 @@ import { buildLight } from "./lights";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { NO_TWEAKS, type AssetEntry, type PartRole, type WeaponSpec } from "./types";
-import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magInGrip, magScaleCap, pieceScale, type WeaponGenerator } from "./generator";
+import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magInGrip, magScaleCap, pieceScale, slideFront, type WeaponGenerator } from "./generator";
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
@@ -667,7 +667,7 @@ export class WeaponAssembler {
           // ve en primera persona) queda más seguida. Con la boca alineada siempre, 404 de 890 frentes ajenos bajaban o
           // subían 1,2–3,5 cm sobre su junta y dejaban un escalón con el cajón (techo medio de 8,7 a 14,7 mm; empeoraba en
           // 236 y mejoraba en 48): el «AK866» y la mayoría de las piezas «mal integradas».
-          if (role === "front" && !own) {
+          if (role === "front" && !own && !slideFront(bodyE)) { // (la corredera entera va por su línea de apoyo: ni se sube a la boca ni se adelanta)
             const bocaY = (e: AssetEntry) => e.anchors?.["boca"]?.[1] ?? e.sockets.muzzle?.pos[1];
             const want = bocaY(bodyE), have = bocaY(donor);
             if (want != null && have != null) {
@@ -717,7 +717,7 @@ export class WeaponAssembler {
           add(pf.group, "front", { id: `proc-front-${tw.pfront.kind}`, label: "Handguard", pack: "proc" } as AssetEntry, [1.1, 0.2, 0]);
           add(pf.barrel, "barrel", { id: "proc-barrel", label: "Barrel", pack: "proc" } as AssetEntry, [1.6, 0, 0]);
           muzzle = pf.muzzle; muzzleDiameter = tw.pfront.d;
-        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE) glued("front", fr.node, glueX(fr.node, recv, -1, spec.type === "revolver" ? 0.02 : spec.type === "pistol" ? 0.008 : undefined)); }
+        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE && !slideFront(bodyE)) glued("front", fr.node, glueX(fr.node, recv, -1, spec.type === "revolver" ? 0.02 : spec.type === "pistol" ? 0.008 : undefined)); }
         // (22/12) Donde el guardamanos o la culata no tienen la sección del cajón, una embocadura hace la transición: sin escalones secos
         if (spec.type !== "pistol" && spec.type !== "revolver") {
           group.updateMatrixWorld(true); const mag = bodyE.sockets.magazine, stk = parts.find((p) => p.role === "stock");

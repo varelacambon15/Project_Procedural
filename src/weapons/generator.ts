@@ -26,7 +26,7 @@ export type BaseType = Exclude<WeaponType, "accessory">;
  */
 export const SNUB_MAX_SIMILARITY = 0.92;
 /** Tope de alto del cargador montado (m) por tipo: un cargador de 200 mm en una pistola desentona (auditoría 22a). */
-export const MAG_MAX_H: Partial<Record<WeaponType, number>> = { pistol: 0.155, revolver: 0.155, sniper: 0.21, smg: 0.23, rifle: 0.23, bullpup: 0.21, lmg: 0.26 }; // (largas, 23/12: el de sniper 42 medía 38 cm)
+export const MAG_MAX_H: Partial<Record<WeaponType, number>> = { pistol: 0.155, revolver: 0.155, sniper: 0.21, smg: 0.23, rifle: 0.26, bullpup: 0.21, lmg: 0.26 }; // (largas, 23/12: el de sniper 42 medía 38 cm)
 /**
  * Puerta de escala del cargador: la escala vertical pedida (`want`) se recorta si el cargador montado pasaría del alto
  * máximo del tipo. `naturalH` es el alto natural del cargador (m), ya estirado por `magLen`.
@@ -74,7 +74,7 @@ export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = 
   rear: [0.75, 1.35], front: [0.78, 1.3], grip: [0.72, 1.35],
 };
 /** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
-const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
+export const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
 export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "front" | "grip"): boolean {
   const [lo, hi] = JOINT_RANGE[joint];
   // Armas cortas: cañón/corredera y empuñadura solo entre armas del mismo tipo

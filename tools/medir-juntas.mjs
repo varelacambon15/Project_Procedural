@@ -1,7 +1,7 @@
 // Junta del mango medida en el CUELLO de cada empuñadura (la franja por la que entra en el cajón) y no en la caja de la pieza
 // entera: con la caja, la inclinación, el pico de la culata y hasta el guardamonte contaban como ancho, y un mango ajeno entraba
 // 1-3 cm atrasado o adelantado e hinchado. La misma medida para lo que recibe (joints.grip) y para lo que se presta (gripFace).
-// Se pasa la última, tras cortar-mangos.mjs. `--ver` solo enseña los cambios.
+// Se pasa tras cortar-mangos.mjs; después solo va asentar-correderas.mjs. `--ver` solo enseña los cambios.
 import { readFileSync, writeFileSync } from "node:fs";
 import { boxOf, parse, r4 } from "./glb-piezas.mjs";
 const DIR = new URL("../assets/weapons/", import.meta.url).pathname, MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8")), VER = process.argv.includes("--ver");
