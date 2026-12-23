@@ -1155,7 +1155,10 @@ export class WeaponAssembler {
     // Ancla de la ranura de boca: la boca del cañón (antes de que el accesorio la alargue)
     if (!mounts.muzzle && muzzle) mounts.muzzle = muzzle.clone();
     const muzAcc = accessory(spec.muzzle);
-    if (isKit(spec.muzzle) && muzzle && spec.layout !== "kit") {
+    // (el frente del x-mp9 ya es un silenciador: con otro en la boca salían dos seguidos —smg:49, smg:418—; el del accesorio no se dibuja)
+    const yaSilenciado = !!muzAcc?.quiet && spec.layout === "modular-long" && spec.parts.some((p) => p.role === "front" && p.from === "x-mp9");
+    if (yaSilenciado) { /* vale el tubo del frente */ }
+    else if (isKit(spec.muzzle) && muzzle && spec.layout !== "kit") {
       // Supresor real en la boca, escalado al calibre (diámetro de la boca)
       const kp = this.gen.kit.byId.get(spec.muzzle);
       if (kp) {
