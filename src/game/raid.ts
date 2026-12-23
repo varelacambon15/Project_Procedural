@@ -13,6 +13,8 @@ import { dataPanel } from "./simtex";
 import { disposeObject3D } from "./dispose";
 import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
 import { mergeStatic } from "./merge";
+import { LumBatch, SignSheet } from "./lummesh";
+import { lightLeg, lightRoom } from "./raidlum";
 import { corridorDecor, type DecorMat } from "./corridordecor";
 import { clipToLanes, doorLanes } from "./doorclip";
 import { planCorridors } from "./corridorplan";
@@ -976,6 +978,8 @@ export class Raid {
       }
       return m;
     } };
+    const lum = new LumBatch(), signs = new SignSheet(); // (luminarias de todo el mapa: tres mallas de luz y sus carcasas por material)
+    world.lamp = (kind, opt, x, y, z, yaw, o, tilt) => lum.put(kind, opt, O.x + x, y, O.z + z, yaw, o, tilt).at;
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
@@ -999,8 +1003,9 @@ export class Raid {
       for (const m of [...coverMeshes(surf.parts, pal.accent), ...hung, decalMesh(surf.decals, H)]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
       if (!kit.openSky) {
         paved(surf.ceil, H, ceilMat, false);
-        for (let z = cz - d / 2 + 4; z < cz + d / 2; z += 8) for (let x = cx - w / 2 + 5; x < cx + w / 2; x += 10) box(4, 0.06, 1.2, x, H - 0.05, z, panel, false);
       }
+      // Luminarias con carcasa y luz pintada (luminaires.ts), en las filas de los antiguos paneles; balizas en las salas que se sellan
+      lightRoom(lum, signs, kit.id, O, { i: room.i, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
       if (kit.plain) for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
@@ -1288,6 +1293,7 @@ export class Raid {
           if (sf) projectUV(me.geometry, sf.tile);
           me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me);
         }
+        lightLeg(lum, kit.id, O, leg, { lo: gLo + 1, hi: gHi - 1, W, H: HC, parapet: kit.openSky ? WV : undefined, low: settings.quality === "low" || (settings.quality !== "high" && HC > 4.5) }, rng(ci * 389 + li * 53 + map.seed * 7 + 3));
         // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
         for (const p of leg.pieces) {
           const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);
@@ -1306,6 +1312,8 @@ export class Raid {
     // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
     // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
     // como plástico. Los materiales propios de arriba ya van vestidos y las UV en metros.
+    for (const m of [...lum.finish(), signs.finish(kit.tint)]) if (m) g.add(m);
+    this.tickers.push((_, dt) => { for (const st of this.states) lum.seal(st.room.i, st.started && !st.cleared && st.barriers.length > 0); lum.update(dt); });
     const seen = new Set<THREE.Material>();
     g.traverse((o) => {
       const m = o as THREE.Mesh;

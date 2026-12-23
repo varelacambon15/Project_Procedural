@@ -74,7 +74,7 @@ function shapeOf(p: PropPart, tile: number): THREE.BufferGeometry {
   }
   if (p.shape === "torus") return toned(projectUV(new THREE.TorusGeometry(p.r ?? 0.5, p.r2 ?? 0.05, propShape.low ? 3 : 5, propShape.low ? 9 : (p.r ?? 0.5) > 0.15 ? 16 : 10), tile), 1.1);
   const r = p.r ?? 0.2, full = p.seg ?? (r > 0.12 ? 16 : r > 0.045 ? 10 : 6), seg = propShape.low ? Math.max(4, Math.round(full * 0.6)) : full;
-  return toned(projectUV(new THREE.CylinderGeometry(r * (p.k ?? 1), r, p.h ?? 1, seg), tile));
+  return toned(projectUV(new THREE.CylinderGeometry(r * (p.k ?? 1), r, p.h ?? 1, seg, 1, !!p.open), tile));
 }
 
 /** Suciedad: lo que queda a menos de 35 cm del suelo y las caras que miran abajo, más oscuro. */

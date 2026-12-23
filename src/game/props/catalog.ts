@@ -17,6 +17,7 @@ export interface PropPart {
   /** Chaflán de la caja (por defecto, según su grosor). */ c?: number;
   /** Conicidad (caja y cilindro: tamaño de arriba respecto al de abajo) o caída de la hoja. */ k?: number;
   /** Lados del cilindro o tramos del tubo. */ seg?: number;
+  /** Cilindro sin tapas (campanas y pantallas de lámpara). */ open?: boolean;
   /** Puntos por los que pasa un tubo o un cable. */ pts?: [number, number, number][];
   /** Conjunto al que pertenece: se gira y se desplaza entero después de colocar la pieza (silla volcada, foco caído…). */ grp?: { at: [number, number, number]; rot: [number, number, number] };
 }

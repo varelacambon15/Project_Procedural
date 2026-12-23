@@ -8,6 +8,7 @@
 //    progreso se ve grande en pantalla (anillo + "MANTÉN [tecla]"). Extracción: 3 s en su anillo.
 //  - El clon es un enemigo normal para las armas (hitboxes, barra, muerte y ragdoll del Dummy), pero sin persecución
 //    propia: su posición, altura (tejados), giro y paso los pone este módulo cada fotograma.
+import { LumBatch } from "./lummesh";
 import * as THREE from "three";
 import { HUMANOID_FOR_KIND } from "./enemymodels";
 import { KINDS, type Dummy } from "./dummies";
@@ -285,14 +286,14 @@ export class CloneHunt {
       const A = new THREE.Vector3(a.x, a.y, a.z), B = new THREE.Vector3(b.x, b.y, b.z), M = A.clone().lerp(B, 0.5); M.y -= 1 + A.distanceTo(B) * 0.07;
       const m = add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(A, M, B), 10, 0.035, 4), cableMat)); m.userData.noHook = true;
     }
-    // Farolas (cabeza emisiva y destello en el suelo)
+    // Farolas (poste con registro, cabeza con visera, halo y destello en el suelo)
+    const lum = new LumBatch();
     for (const f of d.faces) {
       if (d.blds[f.b].tower || f.w < 12) continue;
       const n = Math.floor(f.w / 16);
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n - 0.5, x = f.x + f.nx * 1.7 + (f.nx ? 0 : t * f.w), z = f.z + f.nz * 1.7 + (f.nz ? 0 : t * f.w), c = rnd() < 0.7 ? 0xffb060 : NEON[1];
-        const pole = add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 5, 0.12), std(0x2a2f34, 0.5, 0.7))); pole.position.set(x, 2.5, z);
-        const head = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.25), basic(c))); head.position.set(x + f.nx * 0.3, 5, z + f.nz * 0.3);
+        lum.put("street", { h: 5, w: 0.9, low: true }, x, 0, z, Math.atan2(f.nx, f.nz), { tint: c, k: 0.95 });
         const gl = add(new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), basic(c, { map: blob, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false })), fx); gl.rotation.x = -Math.PI / 2; gl.position.set(x + f.nx * 0.8, 0.04, z + f.nz * 0.8); noHook(gl);
       }
     }
@@ -335,6 +336,7 @@ export class CloneHunt {
     rain.frustumCulled = false; noHook(rain); this.scene.add(rain); this.fx.userData.rain = rain;
     this.rain = { mesh: rain, pos, n };
     // Fusión de lo estático (por material) y registro para las balas
+    for (const m of lum.finish()) { noHook(m); add(m); }
     mergeStatic(g, skip); mergeStatic(fx, skip);
     noHook(fx);
     g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && ((m.material as THREE.Material).blending === THREE.AdditiveBlending || m.material === cableMat)) m.userData.noHook = true; });

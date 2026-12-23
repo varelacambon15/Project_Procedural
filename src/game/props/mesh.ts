@@ -82,6 +82,10 @@ export function coverMeshes(parts: PropPart[], accent: number): THREE.Mesh[] {
   return [...partsByRole(parts, tileOf)].map(([role, geo]) => { const m = new THREE.Mesh(geo, mat(role, 0, accent)); m.receiveShadow = true; m.userData.noBlock = true; return m; });
 }
 
+/** Material de un papel sin tinte de tema (metal, goma, madera…) y sus metros por repetición: lo usan las luminarias. */
+export const roleMat = (role: PropRole): THREE.MeshStandardMaterial => mat(role, 0, 0);
+export const roleTile = tileOf;
+
 /** Hoja de contacto: una parte del catálogo en una rejilla (dos variantes por celda, una detrás de otra),
  *  mirando a +Z. Las piezas de pared (cartel, pantalla, neón) llevan un panel oscuro detrás para que se vean
  *  montadas y no flotando en el aire. */

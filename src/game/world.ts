@@ -5,6 +5,7 @@
 // Coordenadas: la línea de tiro está en z = 0, hacia -z queda la sala de tiro; detrás (z > 0) la zona de equipo.
 import { ALBEDO_CAP, dressPainted, metricUV, paintedTex } from "./paintedtex";
 import { dataPanel as holoData, hexFloor, richFloor } from "./simtex";
+import { LumBatch } from "./lummesh";
 import * as THREE from "three";
 import { gateFrame, signMat } from "./gates";
 import { coverMeshes } from "./props/mesh";
@@ -122,7 +123,8 @@ export function buildRange(scene: THREE.Scene): World {
   tagPbr(steel, "metalCepillado", [2, 2]); // vigas y estructura: repetición densa (piezas finas y largas)
   const dark = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
   const signMats: THREE.MeshStandardMaterial[] = [], boardMats: THREE.MeshBasicMaterial[] = [];
-  const panelLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f6ff, emissiveIntensity: 1.1 });
+  // Luminarias con carcasa (lummesh.ts): vestíbulo y sala de mando, campo de tiro (solo de día) y sala de oleadas (de noche a media luz)
+  const hallLum = new LumBatch(), dayLum = new LumBatch(), waveLum = new LumBatch(), lowQ = settings.quality === "low";
   /** Cartel legible: fondo claro, texto oscuro grande y una barra de color. */
   const sign = (text: string, color: string, w: number, h: number) => {
     const c = document.createElement("canvas"); c.width = 128; c.height = Math.round(128 * h / w);
@@ -340,7 +342,7 @@ export function buildRange(scene: THREE.Scene): World {
     const rc = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, 4.5 - FRONT + 2), rcMat); rc.rotation.x = Math.PI / 2; rc.position.set(0, H, (4.5 + FRONT) / 2); rg.add(rc); dayOnly.push(rc); }
   for (let z = 0; z > FRONT; z -= 8) {
     dayOnly.push(box(W, 0.3, 0.3, 0, H - 0.15, z, steel, false, false));
-    for (const x of [-18, -9, 0, 9, 18]) dayOnly.push(box(5, 0.06, 1.4, x, H - 0.05, z - 4, panelLight, false, false));
+    for (const x of [-18, -9, 0, 9, 18]) dayLum.put("tubes", { L: 3.2, low: true }, x, H, z - 4, 0, { tint: 0xf4f6ff, k: 0.9, halo: false });
   }
 
   // Líneas de distancia en el suelo (finas y claras) con su rótulo de terminal en las paredes
@@ -514,10 +516,8 @@ export function buildRange(scene: THREE.Scene): World {
   };
   hang(t("sign.shop"), "#e0a030", SPOT.chest); hang(t("sign.workshop"), "#3a9ad8", SPOT.bench); hang(t("sign.storage"), "#4f9a6c", SPOT.storage, 2.8);
   // Lámpara de cada hueco (emisiva: no añade luces dinámicas)
-  const warmLamp = new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 1.7 });
   const hueLamp = (x: number, z: number, alongX: boolean) => {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.28 : 1.05, 0.07, alongX ? 1.05 : 0.28), warmLamp);
-    box.position.set(x, SIGN_Y + 0.55, z); scene.add(box);
+    hallLum.put("tubes", { L: 1.05, drop: 0.12, low: lowQ }, x, SIGN_Y + 0.75, z, alongX ? Math.PI / 2 : 0, { tint: WARM, k: 0.9 });
   };
   hueLamp(-22.9, 15.4, true); hueLamp(-22.9, 12.0, true); hueLamp(-22.6, 18.4, true); // armería (terminal, banco, forja)
   hueLamp(-21.5, 1.5, false); // almacén
@@ -587,7 +587,6 @@ export function buildRange(scene: THREE.Scene): World {
   const HX = NX0 + 16, HZ = 18; // centro de la sala (mesa holográfica)
   // Punto 34: la sala de mando deja de ser «laboratorio blanco»; los paneles del techo se tiñen de cian cálido para
   // compartir el lenguaje industrial del hangar (misma malla, intensidad más baja: no es una luz nueva).
-  const salaPanel = panelLight.clone(); salaPanel.color.set(0xbfe6ea); salaPanel.emissive.set(0x8fd8e0); salaPanel.emissiveIntensity = 0.85;
   { const nf = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(NW, NZ1 - NZ0), FLOOR_M), floor); nf.rotation.x = -Math.PI / 2; nf.position.set(NX0 + NW / 2, 0, (NZ0 + NZ1) / 2); nf.receiveShadow = true; scene.add(nf); shootables.push(nf);
     box(NW + 2, NH, 1, NX0 + NW / 2, NH / 2, NZ0 - 0.5, wall); box(NW + 2, NH, 1, NX0 + NW / 2, NH / 2, NZ1 + 0.5, wall);
     box(1, NH, NZ1 - NZ0, NX0 + NW + 0.5, NH / 2, (NZ0 + NZ1) / 2, wall);
@@ -598,7 +597,10 @@ export function buildRange(scene: THREE.Scene): World {
     const ncMat = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
     tagPbr(ncMat, "techo", [17, 15]);
     const nc = new THREE.Mesh(new THREE.PlaneGeometry(NW + 2, NZ1 - NZ0 + 2), ncMat); nc.rotation.x = Math.PI / 2; nc.position.set(NX0 + NW / 2, NH, (NZ0 + NZ1) / 2); scene.add(nc);
-    for (const z of [NZ0 + 4, HZ, NZ1 - 4]) for (const x of [NX0 + 6, HX, NX0 + NW - 6]) box(5, 0.06, 1.4, x, NH - 0.05, z, salaPanel, false, false);
+    for (const z of [NZ0 + 4, HZ, NZ1 - 4]) for (const x of [NX0 + 6, HX, NX0 + NW - 6]) {
+      const o = { tint: 0xa8e4ea, k: 0.75 }, { at, half } = hallLum.put("slab", { L: 4, low: lowQ }, x, NH, z, 0, o);
+      hallLum.pool(at, half, true, 0.03, [{ s0: NX0 + 0.5, s1: NX0 + NW - 0.5, t0: NZ0 + 0.5, t1: NZ1 - 0.5 }], 16, o);
+    }
     const m = sign(t("sign.newroom"), "#7a8a9a", 3.2, 0.8); m.position.set(W / 2 - 0.04, 4.2, (SD0 + SD1) / 2); m.rotation.y = -Math.PI / 2; scene.add(m); }
   // ---------- Sala de mando (sala B): mesa holografica, consolas, pantalla de contenido, columnas y techo ----------
   const holo: THREE.Object3D[] = [];
@@ -892,8 +894,9 @@ export function buildRange(scene: THREE.Scene): World {
   const ceilMatArena = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
   tagPbr(ceilMatArena, "techo", [31, 37]);
   const roomCeil = new THREE.Mesh(new THREE.PlaneGeometry(RW + 2, R1 - R0 + 1), ceilMatArena); roomCeil.rotation.x = Math.PI / 2; roomCeil.position.set(0, RH, (R0 + R1) / 2); scene.add(roomCeil);
-  const roomPanel = panelLight.clone(); // propio: de noche se atenúa (si no, con la niebla y el resplandor quema la sala)
-  for (let z = R0 + 4; z < R1; z += 8) for (const x of [-25, -15, -5, 5, 15, 25]) box(4, 0.06, 1.2, x, RH - 0.04, z, roomPanel, false, false);
+  for (let z = R0 + 4; z < R1; z += 8) for (const x of [-25, -15, -5, 5, 15, 25]) { // (de noche se atenúan: con la niebla y el resplandor quemaban la sala)
+    const o = { tint: 0xf4f6ff, k: 0.9 }, { at, half } = waveLum.put("louver", { L: 3, low: true }, x, RH, z, 0, o); waveLum.pool(at, half, true, 0.03, [{ s0: -RW / 2, s1: RW / 2, t0: R0, t1: R1 }], 12, o);
+  }
   // Franja roja a media altura: aquí se recibe daño
   const danger = new THREE.MeshStandardMaterial({ color: 0xc8402e, roughness: 0.7 });
   box(0.04, 0.25, R1 - R0, -RW / 2 + 0.03, 1.1, (R0 + R1) / 2, danger, false, false);
@@ -927,6 +930,8 @@ export function buildRange(scene: THREE.Scene): World {
   // 8 luces en total (el número de luces no cambia nunca: cambiarlo recompila todos los shaders)
   for (const [x, z, y] of [[-14, 8, H], [14, 8, H], ...[-8, -30, -52, -72].map((rz) => [0, rangePt(0, rz).z, H]), [-10, -55, RH], [10, -22, RH]]) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.3), lampMat()); mesh.position.set(x, y - 0.55, z); scene.add(mesh);
+    // Lo que se ve es una lineal colgada con carcasa; la caja de antes se queda sin dibujar (la siguen usando la noche y el titileo)
+    (mesh.material as THREE.Material).visible = false; { const day = y === H && x === 0, lb = day ? dayLum : hallLum, q = day ? rg.worldToLocal(new THREE.Vector3(x, y, z)) : mesh.position; lb.put("bar", { L: 2.4, drop: 0.42, low: lowQ }, q.x, y, q.z, 0, { tint: WARM, k: 0.9 }); }
     const light = new THREE.PointLight(WARM, 34, 24, 1.4); light.position.set(x, y - 0.8, z); scene.add(light);
     lamps.push({ light, mesh, base: 34, phase: Math.random() * 10 });
   }
@@ -970,7 +975,7 @@ export function buildRange(scene: THREE.Scene): World {
     // Noche legible: carteles atenuados (no deslumbran con el resplandor) y sala de oleadas con luz más suave
     for (const m of signMats) { m.emissiveIntensity = on ? 0.06 : 0.25; m.color.setScalar(on ? 0.75 : 1); }
     for (const m of boardMats) m.color.setScalar(on ? 0.55 : 1);
-    roomPanel.emissiveIntensity = on ? 0.45 : 1.1;
+    waveLum.uniforms.uGain.value = on ? 0.75 : 1;
     key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 1.3 : 3.4;
     key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12); keyOff.copy(key.position).sub(key.target.position.set(0, 0, 20));
     // Las lámparas de la sala pasan a ser la luz de los rótulos y farolas (mismo número de luces: sin coste extra)
@@ -991,6 +996,8 @@ export function buildRange(scene: THREE.Scene): World {
   // fusiona dentro de su propio grupo, que se enciende y apaga entero
   // Las piezas solo-de-dia (luminarias, vigas, rotulos) se encienden y apagan juntas: se funden por material dentro de
   // su padre (11 filas x 5 paneles + viga: ~66 llamadas de dibujo -> 2) y setNight alterna las fusionadas
+  for (const m of [...hallLum.finish(), ...waveLum.finish()]) scene.add(m);
+  for (const m of dayLum.finish()) { rg.add(m); dayOnly.push(m); }
   dayOnly.splice(0, dayOnly.length, ...mergeList(dayOnly));
   const camObj = scene.children.find((o) => (o as THREE.Camera).isCamera);
   mergeStatic(scene, new Set<THREE.Object3D>([motes, city.group, lidPivot, mesaPrim, ...modeObjs.values(), ...dayOnly, ...rangeKit.live, ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
@@ -1032,7 +1039,7 @@ export function buildRange(scene: THREE.Scene): World {
         const flick = !settings.reduceFlash && Math.sin(l.phase * 0.7) > 0.985 ? 0.6 : 1;
         l.light.intensity = l.base * flick; (l.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6 * flick;
       }
-      if (night) city.update(dt);
+      hallLum.update(dt); waveLum.update(dt); if (night) city.update(dt); else dayLum.update(dt);
       if (__p && __p.z > BACK - 6) rangeKit.update(dt);
       dataT -= dt; blink += dt;
       if (dataT <= 0) { dataT = 0.25; drawData(data); }

@@ -1,6 +1,7 @@
 // Laboratorio biológico: salas orgánicas irregulares de azulejo sucio roto por vegetación, mamparas y raíces; suelos de
 // rejilla mojada, charcos y tierra. Goteo, esporas y plantas que se mecen (movimiento), tanques de especímenes (emblema)
 // y un tanque reventado que suelta gas verde (elemento de firma, con aviso y sin cerrar el paso). Sin luces nuevas.
+import { settings } from "../settings";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -173,14 +174,12 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
       if (d.alongX) box(d.width + 0.8, 0.3, 0.28, lx, ly, lz, metal); else box(0.28, 0.3, d.width + 0.8, lx, ly, lz, metal);
     },
     shell(world: ThemeWorld, room: RaidRoom, h: number) {
-      const { box, O, g } = world, { cx, cz, w, d } = room;
+      const { O, g } = world, { cx, cz, w, d } = room;
       // Lámparas de cultivo colgantes y lianas del techo (movimiento)
       const n = Math.max(1, Math.floor(w / 12));
       for (let i = 0; i < n; i++) {
         const lx = cx - w / 4 + (i * w) / Math.max(1, 2 * n - 1), lz = cz + (hash(i, room.i) - 0.5) * d * 0.4;
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.8), world.glow(0xc8ffb0, 0.9));
-        lamp.position.set(O.x + lx, h - 1.1, O.z + lz); g.add(lamp);
-        for (const s of [-1, 1]) box(0.04, 1.0, 0.04, lx + s * 1.0, h - 0.6, lz, metal, false);
+        world.lamp?.("grow", { L: 2.6, drop: 1.0, low: settings.quality !== "high" }, lx, h, lz, 0, { tint: 0xc8ffb0, k: 0.9, room: room.i });
         const vine = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.2, 0.05), world.glow(0x365c34));
         vine.position.set(O.x + lx + 1.6, h - 1.8, O.z + lz); vine.userData.noMerge = true; g.add(vine);
         world.tick((t) => { vine.rotation.z = Math.sin(t * 0.5 + i) * 0.08; });
