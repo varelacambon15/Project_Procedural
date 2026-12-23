@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Miras, bocachas, luces, empuñaduras delanteras y palancas de montar del kit que eran cajas y tubos lisos (o cortados), hechos de nuevo por código en el mismo sitio: la lente
+// Guardamanos, miras, bocachas, luces, empuñaduras delanteras y palancas de montar del kit que eran cajas y tubos lisos (o cortados), hechos de nuevo por código en el mismo sitio: la lente
 // conserva su centro, así que se apunta igual. El `k-att-reddot-lp5prmg338` solo pierde las piezas que flotaban.
 import { readFileSync, writeFileSync } from "node:fs";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
@@ -67,6 +67,15 @@ const vertical = (m, { y0, y1, r, ondas = 4 }) => {
 /** Foco: casquillo con dientes, reflector y cristal. */
 const foco = (m, x0, x1, r, y, z) => { m.tor("x", [[x0, r * 0.7], [x0, r * 0.94], [x0 + 1, r], [x1 - 1.4, r], [x1 - 0.8, r * 0.94], [x1 - 0.8, r * 0.82]], [y, z], 0.85); m.tor("x", [[x1 - 0.8, r * 0.82], [x1 - 5.5, r * 0.3], [x1 - 5.5, 0]], [y, z], 1); for (let i = 0; i < 8; i++) m.ext("x", gajoR(r * 0.8, r * 0.99, i * 45 + 6, i * 45 + 34, 3).map(([a, b]) => [z + a, y + b]), x1 - 1.6, x1, 0.8, { bisel: 0.2 }); };
 const M = {
+  "k-handguard-556-02": (m) => { // guardamanos flotante de ranuras: paredes caladas de verdad y raíl corrido (eran cuatro listones con bloques)
+    const L = 318, O = gajo(21.5, -24.5, 21.5, 9), I = gajo(18.6, -21.6, 18.6, 7.8), f = 0.86; m.ext("x", gajo(17.2, -20.2, 17.2, 7.2), 1, L - 3, 0.22, { bisel: 0, huecos: [circulo(0, -1.5, 14.5, 24)] });
+    m.ext("x", O, 0, 27, f, { bisel: 0.9, huecos: [I] }); m.ext("x", gajo(22.4, -25.4, 22.2, 9.4), 3, 21, 0.75, { bisel: 0.7, huecos: [I] }); m.ext("x", O, L - 19, L, f, { bisel: 1.2, huecos: [I] });
+    for (const s of [1, -1]) { m.ext("z", [[26, -15.6], [L - 18, -15.6], [L - 18, 12.6], [26, 12.6]], s > 0 ? 18.6 : -21.5, s > 0 ? 21.5 : -18.6, f, { bisel: 0.3, huecos: Array.from({ length: 6 }, (_, i) => rr(55 + i * 44, 16.5, -5, 2, 3.4, 3)) });
+      for (const [y0, y1, q0, q1] of [[12.5, 21.5, 21.5, 12.5], [-24.5, -15.5, 12.5, 21.5]]) { const n = y0 > 0 ? [0.707, 0.707] : [0.707, -0.707], P = [[s * q0, y0], [s * q1, y1], [s * (q1 - 2.9 * n[0]), y1 - 2.9 * n[1]], [s * (q0 - 2.9 * n[0]), y0 - 2.9 * n[1]]]; m.ext("x", P, 26, L - 18, f, { bisel: 0 }); }
+      for (const x of [8, 16]) m.tornillo("z", s * 22.2, s * 23.4, 2, [x, -8]); for (let i = 0; i < 7; i++) m.ext("z", rr(33 + i * 44, 0.8, -12, 9.5, 0.7, 2), Math.min(s * 21.4, s * 22), Math.max(s * 21.4, s * 22), 0.65, { bisel: 0.2 }); m.tor("z", s > 0 ? [[21.4, 6], [22.4, 5.6], [22.4, 3.6], [20.6, 3.2], [20.6, 0]] : [[-20.6, 0], [-20.6, 3.2], [-22.4, 3.6], [-22.4, 5.6], [-21.4, 6]], [L - 10, -1.5], 0.6, { n: 24 }); }
+    m.ext("y", [[26, -12.6], [L - 18, -12.6], [L - 18, 12.6], [26, 12.6]], -24.5, -21.6, f, { bisel: 0.3, huecos: Array.from({ length: 6 }, (_, i) => rr(55 + i * 44, 16.5, -3.5, 3.5, 3.4, 3)) }); m.ext("y", [[26, -12.6], [L - 18, -12.6], [L - 18, 12.6], [26, 12.6]], 18.6, 21.5, f, { bisel: 0.2 }); m.dientes(2, L - 3, 21.2, 9.4, 0.85, 4.6);
+    m.ext("z", redondo([[1, -24], [30, -24], [24, -30], [6, -32], [1, -31]], 1.4), -7, 7, 0.8, { bisel: 1 }); for (const x of [8, 19]) { m.tornillo("z", 6.8, 8.4, 2.4, [x, -27.4]); m.ext("z", circulo(x, -27.4, 2.6, 6), -8.4, -6.8, 0.7, { bisel: 0.3 }); }
+  },
   "k-device-flashlight-01": (m) => {
     const y = -22.6; colgar(m, -20, 18); m.ext("z", redondo([[-16, -7], [14, -7], [11, -16], [-13, -16]], 1.2), -6, 6, 0.8, { bisel: 0.8 }); m.ext("x", circulo(0, y, 11, 28), -11, 9, 0.75, { bisel: 0.7, huecos: [circulo(0, y, 8.6, 28)] });
     m.pomo("x", -17, -28, 9.8, [y, 0], 0.7, { ranura: false }); m.tor("x", [[-29.4, 0], [-29.4, 4], [-28.4, 5.4], [-27.6, 5.4]], [y, 0], 0.4, { n: 20 }); m.tor("x", [[-18, 0], [-18, 8.8], [-13, 8.8], [-12.6, 8.2], [10, 8.2], [10.6, 8.8], [14, 8.8], [16, 10.4], [18, 12.2], [22, 12.2], [22.5, 10.8], [24, 10.8], [24.5, 12.2], [26, 12.2], [26.5, 10.8], [28, 10.8], [28.5, 12.2], [30, 12.2], [30.5, 10.8], [32, 10.8], [32.5, 12.2], [37, 12.2]], [y, 0], 0.88); foco(m, 36, 44.7, 12.9, y, 0); m.pomo("z", 10.4, 13.4, 3.6, [-1, y], 0.7, { n: 20 });

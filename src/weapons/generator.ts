@@ -87,6 +87,8 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   // dentro) solo entre bullpups
   if (joint === "rear" && (sinCambioEmpunadura(recv) !== sinCambioEmpunadura(donor) || (recv.type === "bullpup") !== (donor.type === "bullpup"))) return false;
   if (joint === "grip" && (sinCambioEmpunadura(recv) || sinCambioEmpunadura(donor))) return recv.id === donor.id;
+  // Subfusil con el cargador por dentro del mango (tipo Uzi o MP7): uno ajeno no tiene el hueco en su sitio y el cargador lo atravesaba
+  if (joint === "grip" && recv.type === "smg" && magInGrip(recv)) return recv.id === donor.id;
   // (corredera sobre armazón: la sección se adapta a la junta y admite más diferencia que un guardamanos)
   if (hg(recv) && joint === "front") return within(jointScale(recv, donor, joint), 0.7, recv.type === "revolver" ? 1.25 : 1.42);
   return within(jointScale(recv, donor, joint), lo, hi);
@@ -364,7 +366,7 @@ function magSpread(w: AssetEntry) {
   return pb && sz ? (pb.max[0] - pb.min[0]) / sz : 1;
 }
 /** ¿El cargador entra por dentro de la empuñadura (subfusiles tipo Uzi, pistolas)? */
-function magInGrip(w: AssetEntry) {
+export function magInGrip(w: AssetEntry) {
   const m = w.partBounds?.magazine, g = w.partBounds?.grip, c = m ? (m.min[0] + m.max[0]) / 2 : 0;
   return !!m && !!g && c > g.min[0] && c < g.max[0];
 }
@@ -574,7 +576,7 @@ export class WeaponGenerator {
         const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
         // (E37: el que va por dentro de la empuñadura y el que va por delante no se intercambian: la atravesaba)
-        let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null;
+        let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null; if (type === "smg" && magInGrip(base)) sitio = null; // (ídem al revés: ahí solo entra el suyo)
         parts.push({ role: "magazine", from: (sitio && magInGrip(sitio) === magInGrip(base) ? sitio : base).id });
       }
     }

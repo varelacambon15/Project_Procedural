@@ -4,7 +4,7 @@ import { buildLight } from "./lights";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { NO_TWEAKS, type AssetEntry, type PartRole, type WeaponSpec } from "./types";
-import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magScaleCap, pieceScale, type WeaponGenerator } from "./generator";
+import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magInGrip, magScaleCap, pieceScale, type WeaponGenerator } from "./generator";
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
@@ -647,7 +647,7 @@ export class WeaponAssembler {
           if (role === "grip") {
             // La empuñadura gira un poco sobre su junta (la propia no se desplaza; la ajena se alinea por su cara)
             const pivot = new THREE.Group(); pivot.position.copy(anchor);
-            if (own) { bendGrip(node, recv, anchor, tw.grip, tw.gripAngle); node.scale.set(1, 1, 1); node.position.copy(anchor).negate(); pivot.add(node); add(pivot, role, donor, explode); return { donor, k: 1, node: pivot, sv: new THREE.Vector3(1, 1, 1), zone }; }
+            if (own) { if (!(bodyE.type === "smg" && magInGrip(bodyE))) bendGrip(node, recv, anchor, tw.grip, tw.gripAngle); /* (con el cargador por dentro no se dobla: asomaba por detrás) */ node.scale.set(1, 1, 1); node.position.copy(anchor).negate(); pivot.add(node); add(pivot, role, donor, explode); return { donor, k: 1, node: pivot, sv: new THREE.Vector3(1, 1, 1), zone }; }
             pivot.rotation.z = tw.gripAngle;
             node.position.copy(v3(donor.joints![face].pos).multiply(sv).negate());
             const gb = donor.partBounds?.grip; if (gb) node.position.z = -((gb.min[2] + gb.max[2]) / 2) * sv.z;
