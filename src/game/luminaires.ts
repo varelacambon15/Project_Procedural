@@ -8,7 +8,7 @@ import type { PropPart, PropRole } from "./props/catalog";
 type V3 = [number, number, number];
 /** Parte que luce: `e` = brillo en el centro (1 = blanco pleno) y `edge` = en el borde. `c` = color propio (si no, el del tema). */
 export interface Lens { s: "plate" | "tube" | "cone" | "dome"; x: number; y: number; z: number; w: number; d: number; h?: number; rot?: V3; e: number; edge: number; c?: number; spin?: boolean }
-export type LumKind = "louver" | "tubes" | "cage" | "bell" | "slab" | "bar" | "pendant" | "grow" | "laylight" | "flood" | "bulkhead" | "upright" | "sconce" | "post" | "beacon" | "box" | "street" | "wash";
+export type LumKind = "louver" | "tubes" | "cage" | "bell" | "slab" | "bar" | "pendant" | "grow" | "laylight" | "flood" | "bulkhead" | "upright" | "sconce" | "post" | "beacon" | "box" | "street";
 export interface Fixture {
   parts: PropPart[]; lens: Lens[];
   /** Centro de la fuente respecto al origen y medio largo en X. */ src: V3; half: number;
@@ -26,7 +26,7 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
   const B = (role: PropRole, w: number, h: number, dd: number, x: number, y: number, z: number, rot?: V3, c = 0, k?: number) => parts.push({ shape: "box", role, w, h, d: dd, x, y, z, rot, c, k });
   const C = (role: PropRole, r: number, h: number, x: number, y: number, z: number, rot?: V3, seg = 8, k?: number, open?: boolean) => parts.push({ shape: "cyl", role, r, h, x, y, z, rot, seg, k, open });
   const T = (role: PropRole, r: number, r2: number, x: number, y: number, z: number, rot?: V3) => parts.push({ shape: "torus", role, r, r2, x, y, z, rot });
-  const W = (role: PropRole, r: number, ...pts: V3[]) => parts.push({ shape: "tube", role, r, x: 0, y: 0, z: 0, pts, seg: low ? 4 : pts.length * 3 });
+  const W = (role: PropRole, r: number, ...pts: V3[]) => parts.push({ shape: "tube", role, r, x: 0, y: 0, z: 0, pts, seg: low ? 4 : r < 0.008 ? 5 : pts.length * 2 });
   const plate = (x: number, y: number, z: number, w: number, dd: number, e: number, edge = e, rot?: V3, c?: number) => lens.push({ s: "plate", x, y, z, w, d: dd, e, edge, rot, c });
   const tube = (x: number, y: number, z: number, l: number, r: number, e: number, rot?: V3, c?: number) => lens.push({ s: "tube", x, y, z, w: l, d: r, e, edge: e * 0.42, rot, c });
   const cone = (x: number, y: number, z: number, r0: number, r1: number, h: number, e: number, edge: number, rot?: V3) => lens.push({ s: "cone", x, y, z, w: r0, d: r1, h, e, edge, rot });
@@ -35,7 +35,7 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
   const hang = (x: number, z: number, role: PropRole = "steel", chain = false) => {
     if (d < 0.08) return; C("metal", 0.045, 0.03, x, -0.015, z, undefined, 8);
     if (!chain) { B(role, 0.014, d, 0.014, x, -d / 2, z); return; }
-    const n = Math.max(2, Math.round(d / (low ? 0.22 : 0.09))); for (const i of range(n)) B(role, i % 2 ? 0.034 : 0.012, d / n + 0.012, i % 2 ? 0.012 : 0.034, x, -((i + 0.5) * d) / n, z);
+    const n = Math.max(2, Math.round(d / (low ? 0.24 : 0.15))); for (const i of range(n)) B(role, i % 2 ? 0.034 : 0.012, d / n + 0.012, i % 2 ? 0.012 : 0.034, x, -((i + 0.5) * d) / n, z);
   };
   const feed = (x: number, z: number, y = 0) => { if (d < 0.12) return; B("dark", 0.13, 0.05, 0.1, x, -0.025, z); W("rubber", 0.009, [x, -0.04, z], [x + 0.07, -d * 0.45, z + 0.05], [x - 0.03, -d * 0.8, z + 0.02], [x * 0.7, -d + y, z * 0.4]); };
   const row = (L: number, y: number, r: number, e: number, step = 0.95) => { const n = Math.max(1, Math.round(L / step)); for (const i of range(n)) halos.push({ at: [n > 1 ? -L / 2 + (L * (i + 0.5)) / n : 0, y, 0], r, e }); };
@@ -130,7 +130,7 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
     W("rubber", 0.009, [0.05, -0.02, 0.05], [0.1, -0.16, 0.03], [0.04, -0.32, 0.02], [0, -0.5, 0.02]); return { parts, lens, halos, src: [0, 0.1, 0.14], half: 0.04, reach: 0.25, wide: 0.6 };
   }
   // Caja de rótulo luminoso: cuerpo, marco, dos escuadras, tubo de acometida y tornillos (la cara la pone lummesh.ts)
-  const w = o.w ?? 1.9, h = o.h ?? 0.42, dp = kind === "wash" ? 0.08 : 0.13; B("dark", w, h, dp, 0, 0, dp / 2 + 0.05, undefined, 0.014); for (const s of [-1, 1]) { B("steel", w + 0.05, 0.035, 0.03, 0, s * (h / 2), dp + 0.055, undefined, 0.006); B("steel", 0.035, h, 0.03, s * (w / 2 + 0.007), 0, dp + 0.055, undefined, 0.006); B("metal", 0.05, h * 0.7, 0.05, s * w * 0.32, 0, 0.025); if (!low) for (const q of [-1, 1]) C("dark", 0.012, 0.012, s * (w / 2 + 0.007), q * (h / 2), dp + 0.074, X90, 6); }
+  const w = o.w ?? 1.9, h = o.h ?? 0.42, dp = 0.13; B("dark", w, h, dp, 0, 0, dp / 2 + 0.05, undefined, 0.014); for (const s of [-1, 1]) { B("steel", w + 0.05, 0.035, 0.03, 0, s * (h / 2), dp + 0.055, undefined, 0.006); B("steel", 0.035, h, 0.03, s * (w / 2 + 0.007), 0, dp + 0.055, undefined, 0.006); B("metal", 0.05, h * 0.7, 0.05, s * w * 0.32, 0, 0.025); if (!low) for (const q of [-1, 1]) C("dark", 0.012, 0.012, s * (w / 2 + 0.007), q * (h / 2), dp + 0.074, X90, 6); }
   W("rubber", 0.011, [w * 0.36, h / 2, 0.09], [w * 0.4, h / 2 + 0.14, 0.05], [w * 0.36, h / 2 + 0.4, 0.02]); halos.push({ at: [-w * 0.26, 0, dp + 0.1], r: h * 1.25, e: 0.28 }, { at: [w * 0.26, 0, dp + 0.1], r: h * 1.25, e: 0.28 });
   return { parts, lens, halos, src: [0, 0, dp + 0.08], half: w / 2, reach: dp + 0.08, wide: h };
 }
@@ -139,8 +139,8 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
 export interface LumStyle { ceil: LumKind; hall: LumKind; wall: LumKind; body?: PropRole; wallBody?: PropRole; L: number; per: number; drop: number; k: number; power: number; dead: number; flick: number; beacon: "red" | "amber"; tint: number }
 export const LUM_STYLE: Record<string, LumStyle> = {
   datacore: { ceil: "louver", hall: "louver", wall: "upright", L: 3, per: 1, drop: 0.95, k: 0.9, power: 30, dead: 0.08, flick: 0.1, beacon: "amber", tint: 0xbfe8ff },
-  foundry: { ceil: "bell", hall: "bell", wall: "bulkhead", body: "olive", L: 1, per: 1, drop: 1.5, k: 0.85, power: 42, dead: 0.14, flick: 0.1, beacon: "amber", tint: 0xffc890 },
-  labyrinth: { ceil: "slab", hall: "slab", wall: "upright", wallBody: "steel", L: 4, per: 1, drop: 0, k: 0.8, power: 34, dead: 0.05, flick: 0.05, beacon: "red", tint: 0xf4f6ff },
+  foundry: { ceil: "bell", hall: "bell", wall: "bulkhead", body: "olive", L: 1, per: 1, drop: 1.5, k: 0.85, power: 36, dead: 0.14, flick: 0.1, beacon: "amber", tint: 0xffc890 },
+  labyrinth: { ceil: "slab", hall: "slab", wall: "upright", wallBody: "steel", L: 4, per: 1, drop: 0, k: 0.8, power: 20, dead: 0.05, flick: 0.05, beacon: "red", tint: 0xf4f6ff },
   arena: { ceil: "flood", hall: "post", wall: "bulkhead", L: 1, per: 1, drop: 0, k: 1, power: 18, dead: 0.08, flick: 0.06, beacon: "red", tint: 0xffe3b0 },
   biolab: { ceil: "cage", hall: "cage", wall: "bulkhead", wallBody: "olive", L: 2.6, per: 1, drop: 0.6, k: 0.9, power: 28, dead: 0.16, flick: 0.12, beacon: "amber", tint: 0xc8ffc8 },
   archive: { ceil: "pendant", hall: "pendant", wall: "sconce", L: 2.6, per: 1, drop: 1.1, k: 0.95, power: 30, dead: 0.08, flick: 0.06, beacon: "red", tint: 0xffdca6 },

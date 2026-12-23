@@ -116,7 +116,7 @@ function lumMat(mode: Mode, shared: Record<string, THREE.IUniform>): THREE.Shade
           #ifdef PAINT
             gl_FragColor = vec4(mix(v, pow(vec3(1.0) + v, vec3(0.4545)) - 1.0, direct), 1.0);
           #else
-            gl_FragColor = vec4(mix(v * max(v.r, max(v.g, v.b)), v * 0.75, direct), 1.0);
+            gl_FragColor = vec4(mix(v * 0.55, v * 0.8, direct), 1.0);
           #endif
         #endif
       }`,
@@ -129,6 +129,8 @@ function lumMat(mode: Mode, shared: Record<string, THREE.IUniform>): THREE.Shade
 /** Rectángulo pintable de un plano, en las coordenadas (s, t) de ese plano. */
 export interface Clip { s0: number; s1: number; t0: number; t1: number }
 class Buf { p: number[] = []; c: number[] = []; a: number[] = []; uv: number[] = []; o: number[] = []; }
+/** Altura a partir de la cual el charco ya no se ensancha. */
+const REACH = 2.9;
 export interface PutOpt { tint: number; k?: number; state?: LumState; phase?: number; room?: number; halo?: boolean }
 
 export class LumBatch {
@@ -171,7 +173,7 @@ export class LumBatch {
   }
   /** Charco en un plano horizontal a la altura `y`, bajo (o sobre) una fuente en `at`; `alongX` = su largo va en X. */
   pool(at: THREE.Vector3, half: number, alongX: boolean, y: number, clips: readonly Clip[], power: number, c: PutOpt, mode?: number) {
-    const h = Math.abs(at.y - y); if (h < 0.05) return; const [a, b] = poolHalf(h, half), hs = alongX ? a : b, ht = alongX ? b : a;
+    const h = Math.abs(at.y - y); if (h < 0.05) return; const [a, b] = poolHalf(Math.min(h, REACH), half) /* (el reflector concentra: de más alto llega más floja, no más ancha) */, hs = alongX ? a : b, ht = alongX ? b : a;
     this.plane(CELL.floor, new THREE.Vector3(0, y, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), { s0: at.x - hs, s1: at.x + hs, t0: at.z - ht, t1: at.z + ht }, clips, (s, t) => [(s - at.x) / hs / 2 + 0.5, (t - at.z) / ht / 2 + 0.5], c, poolAmp(power, h, half), mode);
   }
   /** Mancha en una pared vertical: corre en X o en Z, con la cara en `face`; (s, t) = (a lo largo, altura). */

@@ -1,6 +1,8 @@
 // Arena: ruedo al aire libre. Pista de tierra, gradas escalonadas, vallas de patrocinio, torres de focos que barren,
 // banderines y un marcador holográfico (emblema). Elemento de firma: plataformas de salto que impulsan al jugador.
 // La silueta es de estadio (peto bajo, gradas y postes), no de sala de servidores.
+import { settings } from "../settings";
+import { LumBatch } from "../lummesh";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -186,11 +188,12 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
         box(0.28, 7.4, 0.28, px, 3.7, pz, dark, false);
         box(2.2, 0.22, 0.22, px, 7.3, pz, dark, false);
         const head = new THREE.Group(); head.position.set(O.x + px, 7.1, O.z + pz); g.add(head);
-        for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.2), world.glow(0xfff0c8, 1.1)); p.position.set(-0.8 + i * 0.55, 0, 0.2); p.userData.noMerge = true; head.add(p); }
+        const lum = new LumBatch(); for (const i of [0, 1, 2]) lum.put("flood", { low: settings.quality === "low" }, -0.75 + i * 0.75, 0, 0.1, 0, { tint: 0xfff0c8, room: room.i }, 0.6);
+        for (const m of lum.finish()) { m.userData.noMerge = true; head.add(m); }
         const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 12, 1, true), beamMat);
         beam.position.y = -4.5; beam.rotation.x = Math.PI; beam.userData.noMerge = true; head.add(beam);
         head.userData.noMerge = true;
-        world.tick((t) => { head.rotation.y = Math.sin(t * 0.22 + sx + sz) * 0.9; });
+        world.tick((t) => { head.rotation.y = Math.sin(t * 0.22 + sx + sz) * 0.9; lum.update(0); });
       }
       void h;
     },

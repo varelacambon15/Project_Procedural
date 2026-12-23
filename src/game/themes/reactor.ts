@@ -1,6 +1,7 @@
 // Reactor: anillos alrededor de un núcleo, todo sobre el vacío. Blindajes de plomo, bancos de tuberías, válvulas y
 // suelo de rejilla con rejilla emisiva debajo; anillos de contención girando y vapor. Elemento de firma: chorros de
 // vapor periódicos que cortan el paso con aviso (empujan, no queman; no bloquean el único camino).
+import { settings } from "../settings";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -216,8 +217,7 @@ export function reactorKit(_pal: ThemePalette): ThemeKit {
         core.scale.x = core.scale.z = 1 + Math.sin(t * 1.8) * 0.06;
       });
       // piloto de aviso en la base
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.6), world.glow(0xffd050, 0.8));
-      lamp.position.set(O.x + bx, 0.62, O.z + bz + 2.3); lamp.userData.noMerge = true; g.add(lamp);
+      world.lamp?.("beacon", { body: "yellow", low: settings.quality === "low" }, bx, 0.52, bz + 2.3, 0, { tint: 0xffb040, room: room.i }, -Math.PI / 2);
       void h;
     },
     cover(world: ThemeWorld, c, y0) {

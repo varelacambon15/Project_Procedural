@@ -1,6 +1,8 @@
 // Kits de ambientación de Into the ProcNet (encargo «que las 10 etapas no se parezcan»): cada tema aporta su propio
 // módulo de pared, su dibujo de suelo, su techo o cielo, tinte de luz, niebla, pieza emblema y dintel. `raid.ts` deja
 // de pintar paredes/suelo/techo a mano y pide las piezas al kit; los temas sin kit usan el genérico (lo de antes).
+import type { LumKind, LumOpt } from "../luminaires";
+import type { PutOpt } from "../lummesh";
 import * as THREE from "three";
 import type { DoorSide, RaidBox, RaidRoom } from "../raidgen";
 
@@ -23,6 +25,8 @@ export interface ThemeWorld {
    * los desplace juntos. La malla no se fusiona (userData.noMerge).
    */
   solid(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material): { mesh: THREE.Mesh; box: THREE.Box3 };
+  /** Luminaria con carcasa y halo del lote del mapa (lummesh.ts), en metros de mapa; devuelve su fuente. No existe en pruebas sueltas del kit. */
+  lamp?(kind: LumKind, opt: LumOpt, x: number, y: number, z: number, yaw: number, o: PutOpt, tilt?: number): THREE.Vector3;
   /** Registra una animación de la etapa (t = segundos desde el inicio, dt = paso). */
   tick(fn: (t: number, dt: number) => void): void;
   /** Posición actual del jugador en el mundo. */
