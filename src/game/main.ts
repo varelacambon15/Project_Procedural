@@ -685,7 +685,7 @@ async function boot() {
     if (stopped && !wasStopped) { tsInvT = 0.45; timeSnd("stop"); tsTick = Math.ceil(sfx.activeLeft); }
     if (!stopped && wasStopped && state === "play") timeSnd("resume");
     if (stopped && sfx.activeLeft < tsTick - 1 && tsTick > 1) { tsTick--; timeSnd("tick"); }
-    wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0);
+    wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0 && !settings.reduceFlash);
     document.body.classList.toggle("chrono", state === "play" && chronoT > 0);
     /* Relleno = carga real del SuperMeter; durante el efecto, lo que queda de efecto (mismo trazo). */
     const left = sfx.activeLeft, frac = Math.max(0, Math.min(1, left > 0 ? left / (sfx.activeTotal || 1) : meter.charge));

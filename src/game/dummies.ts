@@ -1957,8 +1957,8 @@ export class Dummy {
         const to = this.chase.target().clone().setY(0).sub(this.group.position.clone().setY(0)), side = new THREE.Vector3(to.z, 0, -to.x).normalize();
         this.group.position.addScaledVector(to.normalize(), Math.min(6, to.length() * 0.4)).addScaledVector(side, (Math.random() - 0.5) * 8);
       }
-      this.body.visible = this.phaseT <= 0 && !(Math.random() < 0.06);
-      for (const m of this.mats) if (!this.glowSkip.has(m)) m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4);
+      this.body.visible = this.phaseT <= 0 && (settings.reduceFlash || !(Math.random() < 0.06));
+      for (const m of this.mats) if (!this.glowSkip.has(m)) { if (settings.reduceFlash) m.emissive.setRGB(0.1, 0.8, 0.7).multiplyScalar(0.55); else m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4); }
     }
     if (this.path && this.alive && !held) {
       const prev = this.group.position.clone();

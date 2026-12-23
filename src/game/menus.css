@@ -764,6 +764,8 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 #inventory.opening:not([hidden]) .panel:nth-child(3) { animation-delay: .08s; }
 @keyframes invOpen { 0% { opacity: 0; clip-path: inset(48% 44% 48% 44%); filter: brightness(1.9) saturate(1.3); } 58% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.12); } 100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; } }
 @keyframes invScan { 0% { opacity: 0; transform: translateY(-55%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(55%); } }
+body.reduce-flash #inventory:not([hidden]) { animation-name: invOpenSoft; } body.reduce-flash #inventory:not([hidden])::after { display: none; }
+@keyframes invOpenSoft { 0% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes invPanel { 0% { opacity: 0; transform: translateY(10px) scale(.985); } 100% { opacity: 1; transform: none; } }
 
 /* Inspección del taller: tarjeta resumen compacta junto a los accesorios montados */

@@ -1,5 +1,6 @@
 // Armas en el suelo: salen del cofre o se sueltan desde el inventario. Haz de luz del color de su rareza,
 // giran despacio y se recogen mirándolas y pulsando el botón de interactuar.
+import { settings } from "./settings";
 import * as THREE from "three";
 import type { WeaponAssembler } from "../weapons/assembler";
 import type { Item } from "./inventory";
@@ -119,7 +120,8 @@ export class Pickups {
       // Aviso antes de caducar: en los últimos 10 s el haz y el anillo parpadean, cada vez más rápido
       if (p.expires != null && p.dissolveT < 0) {
         const left = p.expires - p.age;
-        p.root.visible = left > 10 || Math.sin(p.t * (6 + (10 - left) * 1.6)) > -0.6;
+        // (con «Reducir destellos», un pulso lento y siempre igual: medio por segundo)
+        p.root.visible = left > 10 || Math.sin(p.t * (settings.reduceFlash ? 3 : 6 + (10 - left) * 1.6)) > -0.6;
       }
     }
   }

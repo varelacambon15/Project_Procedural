@@ -1,5 +1,6 @@
 // Defensa del núcleo: el núcleo, las plataformas de construcción y lo que se construye en ellas (mallas por código y
 // su comportamiento cada fotograma). Sin luces nuevas: brillos, rayos y proyectiles son mallas aditivas.
+import { settings } from "./settings";
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import { BUILD, CORE_HP, type Build } from "./defense";
@@ -199,7 +200,7 @@ export class DefenseFx {
   }
 
   private ring(p: THREE.Vector3, c: number, r: number) { const m = new THREE.Mesh(ringGeo, add(c)); m.position.copy(p).setY(0.08); m.scale.setScalar(r * 0.3); this.scene.add(m); this.fx.push({ m, t: 0, dur: 0.5, kind: "ring" }); (m.userData.r = r); }
-  private flash(p: THREE.Vector3, c: number, r: number, dur = 0.18) { const m = new THREE.Mesh(sphereGeo, add(c)); m.position.copy(p); m.scale.setScalar(r); this.scene.add(m); this.fx.push({ m, t: 0, dur, kind: "flash" }); }
+  private flash(p: THREE.Vector3, c: number, r: number, dur = 0.18) { const m = new THREE.Mesh(sphereGeo, add(c)); if (settings.reduceFlash) (m.material as THREE.MeshBasicMaterial).color.multiplyScalar(0.6); m.position.copy(p); m.scale.setScalar(r); this.scene.add(m); this.fx.push({ m, t: 0, dur, kind: "flash" }); }
   private bolt(a: THREE.Vector3, b: THREE.Vector3, c: number, w = 0.03, dur = 0.08) {
     const m = new THREE.Mesh(boltGeo, add(c)); m.scale.set(w, a.distanceTo(b), w); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
     this.scene.add(m); this.fx.push({ m, t: 0, dur, kind: "bolt" });

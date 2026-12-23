@@ -130,6 +130,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 #heat::before { content: attr(data-label); position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-size: 10px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
 #heat.over i { background: var(--alert); animation: heatblink .32s steps(2) infinite; }
 #heat.over::before { color: var(--alert); }
+body.reduce-flash #heat.over i, body.reduce-flash .dmg.bump, body.reduce-flash #loading .load-glyph i:nth-child(3), body.reduce-flash #loading .load-readout .load-phase::after { animation: none; }
 @keyframes heatblink { 50% { opacity: .35; } }
 /* Lanzador bajo el cañón (93): munición propia junto a la del arma; gris cuando no está activo */
 #ubglammo { font-family: var(--display); font-size: 15px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
