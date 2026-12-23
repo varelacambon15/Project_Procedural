@@ -25,7 +25,7 @@ Rama `claude/guardado`. Mismo formato: tus partidas de hoy cargan igual.
 - Cargar una ranura la pasa enseguida al autoguardado.
 
 ## Verificado
-- 37 tests nuevos en verde; de los 30 escritos antes de arreglar fallaban 24. Los tests vecinos (tienda, taller, forja, campaña, HUD) también pasan.
+- 37 tests nuevos en verde; de los 30 escritos antes de arreglar fallaban 24. Los tests vecinos también pasan.
 - En navegador, antes y después: corte, dos pestañas, reto diario, cerrar la pestaña y «Continuar».
 - En navegador, solo después: almacenamiento lleno (18 armas en juego, 3 guardadas intactas) y «Reintentar».
 - Avisos mirados a 960×470; menú de copias, a 1280×720.
@@ -34,9 +34,8 @@ Rama `claude/guardado`. Mismo formato: tus partidas de hoy cargan igual.
 ## No visto en juego
 - El .exe: su guardado se prueba con un Electron simulado.
 - Almacenamiento bloqueado, versiones futuras y rescate sin copia: solo tests.
-- Avisos en inglés: existen, no vistos en pantalla.
+- Avisos en inglés.
 
 ## Límites
 - Con muy poco sitio se guarda sin copia anterior.
-- El botín del suelo sigue sin guardarse.
 - Con más de cuatro partidas archivadas suele salir la de menos horas.
