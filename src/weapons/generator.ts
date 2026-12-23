@@ -64,6 +64,8 @@ export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${
  */
 export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
 const ARO_MAX = 0.975;
+/** Alto máximo (m) hasta el que una empuñadura de arma larga puede agrandarse. */
+const MANGO_MAX = 0.13;
 /** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el aro del Mauler, del talón al cajón): solo les vale el suyo, y a otro cajón no se presta. */
 const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
 /** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal); fusil-4, que lleva el suyo por dentro (411 mm de largo). */
@@ -613,6 +615,11 @@ export class WeaponGenerator {
       if (Math.abs(v2.similarity - 0.8) < Math.abs(varied2.similarity - 0.8)) { varied2 = v2; parts.splice(0, parts.length, ...p2); }
     }
     tweaks = varied2.tweaks; barrelLength = varied2.barrelLength;
+    // (23/12: con la amplitud alta, la empuñadura propia crecía hasta un 38 %, 170-260 mm: la mano no abarca más de unos 130)
+    if (layout === "modular-long" && (tweaks.grip ?? 1) > 1) {
+      const b = this.byId.get(parts.find((p) => p.role === "grip")?.from ?? "")?.partBounds?.grip;
+      if (b) tweaks = { ...tweaks, grip: Math.min(tweaks.grip!, Math.max(1, MANGO_MAX / (b.max[1] - b.min[1]))) };
+    }
     if (tweaks.long) { parts[0] = { role: "receiver", from: longKey(tweaks.long) }; this.ensureDesign({ tweaks, parts }); }
     if (tweaks.pistol) {
       // La pieza principal pasa a ser el diseño concreto (recurso propio: miras, accesorios, montajes); la base del

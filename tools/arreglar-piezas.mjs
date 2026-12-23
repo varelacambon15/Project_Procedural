@@ -310,4 +310,7 @@ for (const [id, P] of [["x-k-skarn-61", [[58, 23], [54.5, 15], [55.5, 7], [60.5,
 pasa("x-subfusil-9", "grip", "receiver", "pletinaEnCajon", (b) => (b[1] > -0.061 && b[1] < -0.06) || (b[0] < -0.166 && b[2] > -0.008), (e) => { for (const j of ["grip", "gripFace"]) if (e.joints[j]) e.joints[j].pos = [-0.105, -0.007, 0]; });
 pasa("x-k-kestrel-9", "grip", "receiver", "astillaEnCajon", (b) => b[0] > 0.0935);
 pasa("x-k-krone-7", "grip", "receiver", "astillaEnCajon", (b) => b[0] > -0.0108 && b[1] < 0.002 && b[2] > -0.0247 && b[3] < -0.0195);
+// x-smg45: el arranque del guardamonte iba con la empuñadura (prestada otra, el guardamonte quedaba suelto por detrás) y la bisagra dejaba ver el interior de la culata.
+pasa("x-smg45", "grip", "receiver", "arranqueEnCajon", (b, m) => m[0] > -0.0325 && m[1] < -0.001 && m[1] > -0.016);
+anade("x-smg45", "receiver", "tapaBisagra", (g, c) => bisel(g, mm([[-109, 40], [-98, 37], [-98, 85.5], [-109, 84]]), -0.0132, 0.0132, 0.0012, c.map((q) => q * 0.75)));
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
