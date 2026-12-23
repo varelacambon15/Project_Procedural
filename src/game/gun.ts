@@ -20,7 +20,7 @@ import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
-import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
+import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
@@ -2781,6 +2781,19 @@ export class Gun {
       { kind: "charge", at: h.charge },
     ];
     this.gripGeo = defs.map((d) => ({ kind: d.kind, at: d.at.clone(), section: this.gripSectionAt(m, d.kind, d.at, !!d.pca) }));
+    // (23/12) Pistolas con el anclaje alto (kit, empuñaduras largas): la rodaja caía a la altura del guardamonte, que falseaba
+    // el eje (46° donde hay 21°) y la mano quedaba 2–4 cm alta, con el medio DENTRO del guardamonte. Se mide por debajo.
+    const g0 = this.gripGeo[0], sec = g0.section;
+    if (sec && (this.spec?.type === "pistol" || this.spec?.type === "revolver")) {
+      m.group.updateMatrixWorld(true);
+      const inv = m.group.matrixWorld.clone().invert(); this.gripTris ??= m.parts.flatMap((q) => objectTris(q.object, inv));
+      const low = guardBottom(this.gripTris, h.grip); (m.group.userData as { guardLow?: typeof low }).guardLow = low;
+      if (low && sec.center.y > low.y - 0.008) {
+        const at = new THREE.Vector3(low.x - 0.022, low.y, 0).addScaledVector(low.axis, -0.028);
+        const s2 = measureGripSection(this.gripSlice(this.gripMeshes(m, this.gripParts(m, GRIP_ROLES.grip)).flat(), at, low.axis), at, low.axis, GRIP_PALM.grip, 0.015, 0.05, true);
+        if (s2) { g0.section = s2; delete (m.group.userData as { gripGuard?: unknown }).gripGuard; }
+      }
+    }
     return this.gripGeo;
   }
   /**
@@ -2841,7 +2854,10 @@ export class Gun {
       // (por encima del bajo del cajón no hay guardamonte que valga: es otra cosa —w-l115, culata de una pieza—)
       if (guard && cap && section.center.y + guard.guard * section.axis.clone().normalize().y > cap.top + PALM_BELOW_SLIDE + 0.012) guard = null;
       if (guard) cap = null;
-      if (guard) seatUnderGuard(section, frame, guard);
+      // (23/12) Pistolas y revólveres: el medio, bajo el guardamonte del arma, no el del eje medido
+      const low = (m.group.userData as { guardLow?: ReturnType<typeof guardBottom> }).guardLow;
+      if (low) { cap = null; seatMiddle(frame, Math.atan2(section.axis.x, section.axis.y), low, low.foot + 0.034); }
+      else if (guard) seatUnderGuard(section, frame, guard);
       // (23/12) Cajón bajo sobre una empuñadura tumbada (vector: 3,5 cm): perpendicular a ella, el pulgar pasaba por encima del
       // raíl. La mano se endereza sobre los dedos (hasta 14°) y, si aún asoma, baja hasta 16 mm.
       if (guard && LOW_RECEIVER.has(this.spec?.type ?? "") && m.parts.some((q) => q.role === "grip")) {
@@ -2952,7 +2968,9 @@ export class Gun {
     const seed = this.gripClear.get(key.replace(/^(.*:.)(.)/, (_s, a, b) => a + (1 - Number(b))));
     // (el marco de la mano se lee ya; el resto, a trozos en los fotogramas siguientes)
     const solid = new GripSolid(c, 0.1, tris, true);
-    const search = hand.resolveGrip(solid, invH, pivot, p.curl, p.thumbTurn ?? 0, { ...o, seed: seed?.hand === hand ? seed.res : undefined });
+    // (23/12) Armas cortas: la yema del índice va al gatillo (2,4 cm por delante de la empuñadura, 1,6 sobre el bajo del guardamonte)
+    const low = side > 0 ? (m.group.userData as { guardLow?: ReturnType<typeof guardBottom> }).guardLow : null, pull = low ? new THREE.Vector3(low.x + 0.024, low.y + 0.016, 0.004) : undefined;
+    const search = hand.resolveGrip(solid, invH, pivot, p.curl, p.thumbTurn ?? 0, { ...o, pull, seed: seed?.hand === hand ? seed.res : undefined });
     search.next();
     this.clearJob = (function* (clear: Map<string, { hand: unknown; res: GripResolved }>): Generator<void, void> {
       yield* solid.work;

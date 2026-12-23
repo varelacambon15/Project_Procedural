@@ -304,6 +304,42 @@ export function guardHeight(s: GripSection, tris: readonly (readonly [THREE.Vect
   }
   return null;
 }
+/**
+ * Bajo del guardamonte (y del arma, m) delante de una empuñadura (23/12): recorre el perfil del arma de abajo arriba y
+ * busca la primera BARRA que sale de la cara delantera (de 8 a 44 mm sin huecos); el pie, la base del cargador o una panza
+ * no la tienen. Devuelve también dónde está ahí la cara delantera (`x`) y la inclinación de esa cara por debajo (`axis`):
+ * nada de esto depende del eje de la sección. null si no hay.
+ */
+export function guardBottom(tris: readonly (readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3])[], at: THREE.Vector3): { y: number; x: number; foot: number; axis: THREE.Vector3 } | null {
+  const ST = 0.0015, Y0 = at.y - 0.12, N = Math.round(0.18 / ST), rows: number[][] = Array.from({ length: N }, () => []);
+  for (const tr of tris) {
+    const lo = Math.min(tr[0].y, tr[1].y, tr[2].y), hi = Math.max(tr[0].y, tr[1].y, tr[2].y);
+    for (let i = Math.max(0, Math.ceil((lo - Y0) / ST)); i < N && Y0 + i * ST <= hi; i++) {
+      const y = Y0 + i * ST, cut: [number, number][] = [];
+      for (let e = 0; e < 3; e++) { const A = tr[e], B = tr[(e + 1) % 3]; if ((A.y < y) !== (B.y < y)) { const f = (y - A.y) / (B.y - A.y); cut.push([A.x + (B.x - A.x) * f, A.z + (B.z - A.z) * f]); } }
+      if (cut.length < 2) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(cut[1][0] - cut[0][0], cut[1][1] - cut[0][1]) / 0.003));
+      for (let j = 0; j <= n; j++) { const x = cut[0][0] + (cut[1][0] - cut[0][0]) * j / n; if (Math.abs(cut[0][1] + (cut[1][1] - cut[0][1]) * j / n) < 0.011) rows[i].push(x); }
+    }
+  }
+  const front = rows.map((r) => r.reduce((m, x) => (x < at.x + 0.05 && x > m ? x : m), -Infinity));
+  let foot = 0; while (foot < N && front[foot] === -Infinity) foot++;
+  for (let i = foot + 18; i < N - 27; i++) {
+    const F = front.slice(i - 10, i - 2).sort((a, b) => a - b)[4];
+    if (!Number.isFinite(F) || !rows[i].some((x) => x > F + 0.006 && x < F + 0.02)) continue;
+    // (la barra puede bajar hacia la boca o subir: vale lo que haya a ±12 mm de esa altura)
+    const near = rows.slice(i - 8, i + 9).flat(); let full = 0;
+    for (let k = 0; k < 9; k++) if (near.some((x) => x >= F + 0.008 + k * 0.004 && x < F + 0.012 + k * 0.004)) full++;
+    if (full < 8) continue;
+    // (y por encima sigue habiendo arma delante —el arco o el cajón—; sobre la base del cargador no hay nada)
+    let up = 0; for (let j = i + 1; j <= i + 26; j++) if (rows[j].some((x) => x > F + 0.012 && x < F + 0.09)) up++;
+    if (up < 12) continue;
+    const a = Math.max(foot, i - 34), hi = front.slice(i - 10, i - 2), lo = front.slice(a, a + 8), med = (v: number[]) => v.filter(Number.isFinite).sort((p, q) => p - q)[v.filter(Number.isFinite).length >> 1] ?? F;
+    const dy = Math.max(0.012, (i - 6 - (a + 4)) * ST);
+    return { y: Y0 + i * ST, x: F, foot: Y0 + foot * ST, axis: new THREE.Vector3(THREE.MathUtils.clamp(med(hi) - med(lo), 0, 0.6 * dy), dy, 0).normalize() };
+  }
+  return null;
+}
 /** Inclinación máxima (rad, desde la vertical) que sigue la mano de disparo. */
 export const GRIP_RAKE_MAX = THREE.MathUtils.degToRad(20);
 /** Empuñaduras muy tumbadas (revólveres, culatas de rifle): los dedos las cruzan en diagonal y la muñeca queda baja, como en
@@ -320,6 +356,14 @@ export function seatUnderGuard(s: GripSection, frame: { pos: THREE.Vector3 }, g:
   const ax = s.axis.clone().normalize(), now = frame.pos.clone().sub(s.center).dot(ax);
   const want = Math.max(g.guard - FINGER_R - MIDDLE_OFF, g.foot + 0.026);
   frame.pos.addScaledVector(ax, THREE.MathUtils.clamp(want - now, -0.05, 0.05));
+}
+/** Armas cortas: la misma cuenta, pero en el arma y no en el eje medido (que en cachas curvas o de una pieza sale demasiado
+ *  tumbado): el eje del dedo medio corta la cara delantera a un radio de dedo por debajo del guardamonte. `low`, tope por
+ *  abajo de la palma. */
+export function seatMiddle(frame: { pos: THREE.Vector3 }, rake: number, g: { y: number; x: number; axis: THREE.Vector3 }, low = -Infinity): void {
+  const t = Math.min(rake, GRIP_RAKE_MAX), y = frame.pos.y + MIDDLE_OFF * Math.cos(t) - (g.x - frame.pos.x - MIDDLE_OFF * Math.sin(t)) * Math.tan(t);
+  const dy = THREE.MathUtils.clamp(g.y - FINGER_R + 0.002 - y, Math.max(-0.06, Math.min(0, low - frame.pos.y)), 0.06); // (por debajo de `low` no hay de dónde agarrar)
+  frame.pos.y += dy; frame.pos.x += dy * g.axis.x / g.axis.y;
 }
 /** Retroceso del centro de la palma respecto a la cara delantera de la empuñadura (m). */
 const SEAT_BACK = 0.048;
@@ -1266,7 +1310,7 @@ export class HandV2 {
    * girando la mano lo justo. `pivot` es el centro de la palma; `free`, dedos que no tienen que apoyarse (índice recto
    * fuera del gatillo, que se alinea con el cañón); se calcula a trozos (un `yield` por tanteo) para no frenar el juego; `thumbSide`, lado por el que debe acabar el pulgar (−1 izquierda).
    */
-  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; /** Lado del arma (−1 izquierda, 1 derecha) al que tienen que llegar las yemas de los dedos que agarran, y a cuánto del plano medio (m). */ tips?: { side: 1 | -1; at: number }; seed?: GripResolved } = {}): Generator<void, GripResolved> {
+  *resolveGrip(solid: GripSolid, inv: THREE.Matrix4, pivot: THREE.Vector3, curl: Curl, thumbTurn: number, o: { free?: readonly number[]; thumbSide?: number; thumbTop?: number; wide?: boolean; /** Culata ancha (escopeta): el pulgar va a lo largo, de su lado, y el índice recto pegado al arma. */ along?: boolean; trigger?: boolean; /** Dónde va la yema del índice (espacio del arma, m): el gatillo. */ pull?: THREE.Vector3; /** Lado del arma (−1 izquierda, 1 derecha) al que tienen que llegar las yemas de los dedos que agarran, y a cuánto del plano medio (m). */ tips?: { side: 1 | -1; at: number }; seed?: GripResolved } = {}): Generator<void, GripResolved> {
     const bone = this.fingers[0][0].parent!;
     bone.updateWorldMatrix(true, true);
     const toM = inv.clone().multiply(bone.matrixWorld), scale = toM.getMaxScaleOnAxis();
@@ -1282,11 +1326,11 @@ export class HandV2 {
       const loose = !!o.free?.includes(f);
       // Índice recto: hacia la boca (la empuñadura va inclinada y, siguiendo la mano, apuntaba al suelo)
       const raw = Math.atan2(-lat.x, fwd.x); // (17-12: si el índice libre ya se separa >0,4 rad, suma un 45% de ese exceso; sobregiro acotado y continuo en 0,4)
-      const splay = loose ? splayLibre(raw) : 0;
+      const splay = loose ? splayLibre(raw) : 0, pull = o.trigger && f === 0 ? o.pull : undefined, sube = splayLibre(raw * 1.15);
       const want = [...(loose ? [0.12, 0.12, 0.1] : o.seed?.phal[f] ?? this.wantOf(curl, f)).slice(0, 3), splay];
       for (let a = loose ? -0.15 : 0; a <= (loose ? 0.6 : 1.6); a += loose ? 0.09 : 0.12) {
         const held = ch.map((b) => b.quaternion.clone());
-        for (let b = 0; b <= (loose ? 0.5 : 1.75); b += 0.14) for (const r of [0.35, 0.6, 0.9]) for (const q of loose ? [splay, splay * 0.5] : [0]) {
+        for (let b = 0; b <= (loose ? 0.5 : 1.75); b += 0.14) for (const r of [0.35, 0.6, 0.9]) for (const q of loose ? [splay, splay * 0.5] : pull ? [sube, sube * 0.6, sube * 0.25] : [0]) {
         const ang = [a, b, Math.min(b * r, 1.2), q];
         this.poseFinger(ch, ang);
         poses.push({ ang, pts: this.chainPts(ch, toM, false) });
@@ -1294,8 +1338,8 @@ export class HandV2 {
         ch.forEach((b, k) => b.quaternion.copy(held[k])); // (la mano se ve: nunca se deja a medias entre fotogramas)
         yield;
       }
-      jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : 0.5, stray: loose ? (o.along ? 4 : 12) : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
-        bias: loose || (o.trigger && f === 0) || (!o.wide && !o.tips) ? undefined
+      jobs.push({ poses, want, radius: 0.0085 * scale, contact: loose ? (o.along ? 1.2 : 0) : pull ? 0 : 0.5, stray: loose ? (o.along ? 4 : 12) : pull ? 0.6 : 3, follow: f > 0 && !o.free?.includes(f - 1) && !(o.trigger && f === 1) ? 9 : 0,
+        bias: pull ? (x, y, z) => Math.hypot(x - pull.x, (y - pull.y) * 1.4, z - pull.z) * 1600 : loose || (o.trigger && f === 0) || (!o.wide && !o.tips) ? undefined
           : (_x, y, z) => (o.wide ? Math.max(0, y - (o.thumbTop ?? 9)) * 2200 : 0) + (o.tips ? Math.max(0, o.tips.at - z * o.tips.side) * 1600 : 0) });
     }
     {
