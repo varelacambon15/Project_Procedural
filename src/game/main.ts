@@ -399,7 +399,7 @@ async function boot() {
   // nada de linternas ni focos nuevos). Cada tipo se ensambla una vez y se clona por enemigo; `Dummy.setWeapon`
   // ancla el punto de agarre (`handles.grip`) al hueso de la muñeca derecha. Si el ensamblado falla, el soldado
   // con `gun` conserva la reserva de primitivas y el de `melee` se queda con el puño cerrado del GLB.
-  const enemyGunCache = new Map<string, Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle: THREE.Vector3; support: THREE.Vector3; short: boolean } | null>>();
+  const enemyGunCache = new Map<string, Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle: THREE.Vector3; support: THREE.Vector3; mag: THREE.Vector3; short: boolean } | null>>();
   Dummy.weaponProvider = (kindKey) => {
     const type = kindKey.endsWith(":smg") ? "smg" as const : enemyWeapon(kindKey); // («cyberpistol:smg»: el cibersoldado que dispara ráfagas de subfusil)
     if (!type) return Promise.resolve(null);
@@ -412,7 +412,7 @@ async function boot() {
           // (regla del encargo: nada de luces nuevas —el generador puede sacar linterna o láser hasta en una común—)
           spec.tweaks.light = null; spec.tweaks.device = null;
           const w = await asm.assemble(spec);
-          return { group: w.group, grip: w.handles.grip.clone(), muzzle: w.muzzle.clone(), support: w.handles.support.clone(), short: type === "pistol" };
+          return { group: w.group, grip: w.handles.grip.clone(), muzzle: w.muzzle.clone(), support: w.handles.support.clone(), mag: w.handles.magwell.clone(), short: type === "pistol" };
         } catch { return null; }
       })();
       enemyGunCache.set(kindKey, p);
