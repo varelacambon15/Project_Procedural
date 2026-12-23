@@ -567,10 +567,12 @@ export class WeaponGenerator {
         // (forma parecida y también alto parecido: un cargador de caja de ametralladora en un AK quedaba gigante)
         const magH = (w: AssetEntry) => { const pb = w.partBounds?.magazine; return pb ? pb.max[1] - pb.min[1] : 0; };
         const hRatio = (w: AssetEntry) => (magH(base) > 0 ? magH(w) / magH(base) : 1);
+        // (22/12: ni el tambor de una escopeta revólver ni el tubo de una de corredera son cargadores que se puedan prestar o cambiar)
+        const quitable = (w: AssetEntry) => { const b = w.partBounds?.magazine; return !/revolver/.test(w.action ?? "") && !!b && b.max[0] - b.min[0] < (b.max[1] - b.min[1]) * 2.2; };
         const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
         // (E37: el que va por dentro de la empuñadura y el que va por delante no se intercambian: la atravesaba)
-        const sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null;
+        let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null;
         parts.push({ role: "magazine", from: (sitio && magInGrip(sitio) === magInGrip(base) ? sitio : base).id });
       }
     }
