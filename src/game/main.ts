@@ -2335,7 +2335,7 @@ async function boot() {
   // Marcador del núcleo en pantalla: icono con distancia, en el borde inferior si queda fuera de cámara (sin luces).
   const coreMark = document.createElement("div");
   coreMark.id = "coremark";
-  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(coreMark);
   function coreMarkHud() {
     if (!dmode.active || state !== "play") { coreMark.style.display = "none"; return; }
@@ -2627,7 +2627,7 @@ async function boot() {
   // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;

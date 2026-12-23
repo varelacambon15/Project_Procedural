@@ -36,7 +36,7 @@ if (process.argv.includes("--lista")) { lista(); process.exit(0); }
 const SOLO = new RegExp(arg("solo", ".")), SEG = Number(arg("seg", 158)), LANGS = arg("lang", "es,en").split(",");
 const t0 = Date.now(), queda = () => SEG - (Date.now() - t0) / 1000;
 // ---------- Los menús (cada uno se abre desde el estado base: jugando en el hall con el inventario lleno) ----------
-const cerrar = () => { const g = window.__game; g.loading.close(); document.querySelectorAll(".screen:not(#loading)").forEach((x) => { x.hidden = true; }); g.invScreen.isOpen = g.bench.isOpen = g.shop.isOpen = false; g.dialog.el.hidden = true; document.querySelectorAll(".tension-warning,[data-aud-tmp]").forEach((x) => x.remove()); if (g.furnMode.active) g.furnMode.stop(); g.start.close(); g.state = "play"; g.dmode.active = false; document.getElementById("toast").classList.remove("show"); document.body.classList.remove("dying"); };
+const cerrar = () => { const g = window.__game; g.loading.close(); document.querySelectorAll(".screen:not(#loading)").forEach((x) => { x.hidden = true; }); g.invScreen.isOpen = g.bench.isOpen = g.shop.isOpen = false; g.dialog.el.hidden = true; document.querySelectorAll(".tension-warning,[data-aud-tmp]").forEach((x) => x.remove()); if (g.furnMode.active) g.furnMode.stop(); g.start.close(); g.state = "play"; g.dmode.active = false; document.getElementById("toast").classList.remove("show"); document.body.classList.remove("dying"); for (const id of ["pickcard", "huntterm", "prompt"]) document.getElementById(id).hidden = true; };
 const inv = (tab, extra = "") => `g.openScreen("inventory"); g.invScreen.tab="${tab}"; ${extra} g.invScreen.render();`;
 const toca = (sel) => `document.querySelector('${sel}')?.click();`;
 const MENUS = {
