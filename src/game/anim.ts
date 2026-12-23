@@ -147,6 +147,7 @@ export interface AnimInput {
   /** Y local de la empuñadura (las armas cortas se colocan por ella: igual altura de mano en todas). */ gripY?: number;
   /** Sin óptica: al apuntar no se alinea la mira de hierro; el arma se acerca y se centra un poco (estilo Black). */ iron?: boolean;
   /** Miras de hierro montadas: X del alza respecto al centro del arma (el ojo queda a 2,5 cm detrás de ella (los cuerpos de las alzas no pasan de 1,5 cm detrás de su lente), como en un shooter moderno: la mirilla llena la vista). */ sightX?: number;
+  /** Miras montadas a un lado del arma (Z local, + derecha): al apuntar, el arma se corre para que queden en el centro. */ sightZ?: number;
   /** Con óptica montada (no mira de hierro): X local de su lente trasera. El ojo se coloca a `OPTIC_EYE` detrás de ella, igual que con el alza, y no según el largo del arma. */ opticX?: number;
   /** Progreso de la recarga 0..1, o null. */ reload: number | null;
   /** Progreso de sacar el arma (1 al empezar … 0 lista), de guardarla (0 … 1 guardada) y de la inspección (0..1 o null). */
@@ -230,7 +231,7 @@ export class ViewAnimator {
     const adsH = p.adsHip ?? [p.hip[0], p.hip[1]]; // (encuadre de cadera original: al apuntar no cambia)
     const adsHipZ = hipBulkZ(p, i);
     const ironPos: V3 = [adsH[0] * 0.45, adsH[1] * 0.78, adsHipZ + 0.05 - (p.adsGrip ? p.adsGrip * 0.6 : 0)]; // (pistolas: al apuntar, el brazo se extiende)
-    const tgt: V3 = i.iron ? ironPos : [0, -i.sightY, adsZ];
+    const tgt: V3 = i.iron ? ironPos : [-(i.sightZ ?? 0), -i.sightY, adsZ];
     // (armas cortas: la empuñadura siempre a la misma altura; un cargador largo o un tambor ya no suben el arma entera)
     const hipY = p.gripAnchor && i.gripY !== undefined ? p.hip[1] - i.gripY : p.hip[1];
     const h0: V3 = i.hip ? i.hip.pos : [p.hip[0], hipY, hipZ];

@@ -99,7 +99,7 @@ function sightPart(a: AssembledWeapon): AssembledWeapon["parts"][number] | null 
 /** Mueve el arma a la pose real de ADS (misma fórmula que gun.ts: grupo +X hacia delante) y devuelve la cámara. */
 function aim(a: AssembledWeapon, spec: { type: string; hold?: { stance?: string } }, cam: THREE.PerspectiveCamera) {
   const anim = new ViewAnimator(); anim.setClass(spec.type, spec.hold?.stance);
-  const inp = base({ length: a.length, sightY: a.sightY ?? 0.05, sightX: a.sightX, opticX: a.sightX === undefined ? a.opticX : undefined, gripX: a.handles.grip.x, gripY: a.handles.grip.y, nearEye: spec.type === "bullpup" });
+  const inp = base({ length: a.length, sightY: a.sightY ?? 0.05, sightX: a.sightX, sightZ: a.sightZ, opticX: a.sightX === undefined ? a.opticX : undefined, gripX: a.handles.grip.x, gripY: a.handles.grip.y, nearEye: spec.type === "bullpup" });
   for (let i = 0; i < 90; i++) anim.update(inp);
   const pose = anim.update(inp);
   a.group.rotation.y = Math.PI / 2;

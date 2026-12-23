@@ -755,7 +755,7 @@ export class Gun {
     const pts: THREE.Vector3[] = [];
     const lb = new THREE.Box3().setFromObject(m.group, true); lb.applyMatrix4(new THREE.Matrix4().copy(m.group.matrixWorld).invert());
     for (let c = 0; c < 8; c++) pts.push(new THREE.Vector3(c & 1 ? lb.max.x : lb.min.x, c & 2 ? lb.max.y : lb.min.y, c & 4 ? lb.max.z : lb.min.z).applyMatrix4(m.group.matrix));
-    const sight = new THREE.Vector3(m.sightX ?? (m.handles.grip.x + 0.06), this.sightY, 0).applyMatrix4(m.group.matrix);
+    const sight = new THREE.Vector3(m.sightX ?? (m.handles.grip.x + 0.06), this.sightY, m.sightZ ?? 0).applyMatrix4(m.group.matrix);
     const muzzle = new THREE.Vector3(m.muzzle.x, m.muzzle.y, 0).applyMatrix4(m.group.matrix);
     const base = this.anim.hipBase({ length: m.length, gripX: m.handles.grip.x, gripY: m.handles.grip.y, bulk: m.height });
     const t0 = spec?.type ?? "rifle", t = t0 === "revolver" ? "pistol" : t0, h = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2), w = h * this.camera.aspect;
@@ -834,7 +834,7 @@ export class Gun {
     if (this.model.bodyLine) return 0.02;
     // (auditoría 4c, 04/12) Solo hasta justo delante del alza, no 12 cm fijos: en el bullpup el alza va a ~20 cm y el
     // plano cortaba el cajón bajo el ojo (se veía hueco, con la mano dentro).
-    const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, 0).applyMatrix4(m.group.matrixWorld));
+    const m = this.model, p = this.camera.worldToLocal(new THREE.Vector3(m.sightX ?? m.handles.grip.x + 0.06, this.sightY, m.sightZ ?? 0).applyMatrix4(m.group.matrixWorld));
     const d = -p.z, far = this.spec?.type === "bullpup" ? (d < 0.12 ? THREE.MathUtils.clamp(d + 0.01, 0.02, 0.12) : 0.02) : Math.max(0.02, d - 0.05); // (13/12) siempre hasta el alza: lo que queda entre el ojo y ella tapaba el blanco
     // (E33, nota WWT62 «al apuntar la cámara queda dentro del arma») Desde el 13/12 el ojo va 16 cm tras el alza y el
     // plano queda ~8 cm antes de ella: ya no quita el alza, solo corta culata y cajón bajo el ojo, que se veían huecos
@@ -967,7 +967,7 @@ export class Gun {
     }
     this.gripOffset.set(m.handles.grip.x, m.handles.grip.y, m.handles.grip.z).applyMatrix4(m.group.matrix);
     this.muzzleOffset.set(m.muzzle.x, m.muzzle.y, m.muzzle.z).applyMatrix4(m.group.matrix);
-    this.sightOffset.set(m.sightX ?? m.opticX ?? m.handles.grip.x, m.sightY ?? m.handles.grip.y, 0).applyMatrix4(m.group.matrix);
+    this.sightOffset.set(m.sightX ?? m.opticX ?? m.handles.grip.x, m.sightY ?? m.handles.grip.y, m.sightZ ?? 0).applyMatrix4(m.group.matrix);
     this.sightY = m.sightY ?? new THREE.Box3().setFromObject(m.group).max.y;
     // Visor integrado en el modelo (sin óptica añadida): solo si de verdad hay una pieza de mira con aumentos
     // (solo francotiradores: en otras armas esa pieza suele ser un asa con alza, que apunta como mira de hierro)
@@ -1853,7 +1853,7 @@ export class Gun {
     }
     const pose = this.anim.update({
       dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: c.vy,
-      lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup", sightX: this.sight === "irons" ? this.model?.sightX : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
+      lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
       reload: reloadIn,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
       holster: dgi ? dgi.st.away : this.pending ? 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster) : 0,

@@ -540,7 +540,8 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         } run.push([x, Math.min(t, y0)]); }
       close();
       railAt = new THREE.Vector3((x0 + x1) / 2, y1, 0); railLength = x1 - x0; sightY = y1 + 0.008; sightX = x0 + 0.01;
-      rearSight(g, x0 + 0.01, y1 - 0.001, sightY); frontSight(g, x1 - 0.01, y1 - 0.001, sightY); // miras abatibles en los extremos
+      // (solo en escopetas: las demás montan las miras de hierro del catálogo, ver assembler `procIron`)
+      if (d.family === "shotgun") { rearSight(g, x0 + 0.01, y1 - 0.001, sightY); frontSight(g, x1 - 0.01, y1 - 0.001, sightY); } // miras abatibles en los extremos
     } else if (d.top === "optic") {
       // Mira integrada en carcasa (tipo óptica de bullpup): visor con su lente
       G("receiver").add(loft(p, "proctape", 1, 0.2, 5, 6, { fr: 0.012, soft: 0.004 })); const y = y1 - 0.016, L = x1 - x0 + 0.01;
@@ -556,7 +557,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       for (const z of [-1, 1]) g.add(block(x1 - x0 - 0.01, 0.0006, 0.0014, (x0 + x1) / 2, y1 + 0.0001, z * p.depth * 0.2, "procpad", 0.0002));
       g.add(turned([[0, 0.0024], [0.002, 0.0024], [0.0036, 0.0012], [0.004, 0]], [x1 - 0.006, y1 - 0.0002, 0], "procdisplay", 7, "y"));
       sightY = y1 + 0.002; sightX = x0 + (x1 - x0) * 0.2;
-    } else if (d.top === "iron") {
+    } else if (d.top === "iron" && d.family === "shotgun") {
       // Alza de corredera: base, hoja con su cursor y muesca entre dos orejas
       const sx = x0 + (x1 - x0) * 0.6;
       g.add(prism([[x0, y0], [x1, y0], [x1, y0 + 0.004], [x1 - 0.008, y0 + 0.007], [x0 + 0.004, y0 + 0.007], [x0, y0 + 0.004]], -p.depth * 0.75, p.depth * 0.75, "procmetal", 0.0012));
