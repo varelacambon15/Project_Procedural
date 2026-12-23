@@ -327,6 +327,12 @@ anade("x-k-skarn-61", "stock", "cantonera", (g, c) => {
   tira(g, curva(mm([[-218, -39], [-223.5, -26], [-228.5, -10], [-231.5, 4], [-229, 15]])), 0.0036, 0.0135, oscuro(c));
   for (const [x, y] of [[-221.4, -34], [-224.6, -25], [-227.6, -15.5], [-230.3, -6], [-232.4, 3.5]]) tira(g, mm([[x - 1.6, y - 1.8], [x - 2.6, y + 1.8]]), 0.0024, 0.0115, oscuro(c));
 });
+// x-subfusil-1 y x-subfusil-3: el guardamonte era una barra plana sin poste ni curva; pletina doblada del bajo del cajón a la empuñadura.
+saca("x-subfusil-1", "grip", "guardaCurva", [[-92.5, -91.8, -27.5, -17.8]]);
+for (const [id, fuera, P] of [
+  ["x-subfusil-1", [[-112, -88.5, -27.5, -17.8], [-91.8, -50.9, -27.5, -17.8], [-91.8, -91.4, -17.7, -17]], [[-101, -15], [-92, -23], [-80, -27], [-69, -25.5], [-62.5, -17], [-61, -4], [-61, 13]]],
+  ["x-subfusil-3", [[-60, -31.4, -12.9, -3.1], [-31.2, -2.7, -13, -3.2], [-59.3, -56.2, -10.3, -2.5], [-60.3, -58.9, -14, -11.5]], [[-68, -5], [-58, -12.5], [-45, -16.5], [-30, -16], [-20, -11], [-14.5, -1], [-12.5, 12]]],
+]) { saca(id, "receiver", "guardaCurva", fuera); anade(id, "receiver", "guardaCurva", (g, c) => tira(g, curva(mm(P)), 0.0028, 0.0064, c)); }
 // Recuento de triángulos al día en todos los modelos (los cortes y traspasos lo cambian).
 for (const e of MAN.weapons) if (e.file && e.triangles !== undefined) {
   const b = readFileSync(DIR + e.file), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), t = Math.round(j.meshes.flatMap((m) => m.primitives).reduce((q, p) => q + j.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0));
