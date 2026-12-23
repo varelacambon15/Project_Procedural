@@ -1667,10 +1667,15 @@ export class WeaponAssembler {
     else if (magBox && spec.type === "smg" && (magBox.min.x + magBox.max.x) / 2 < box.min.x + L * 0.5) grip = new THREE.Vector3((magBox.min.x + magBox.max.x) / 2, magBox.max.y - (magBox.max.y - magBox.min.y) * 0.25, 0);
     else if (magBox) grip = new THREE.Vector3(magBox.min.x - L * 0.09, box.min.y + H * 0.32, 0);
     else if (spec.type === "smg") grip = gripFromShape(parts, box) ?? grip;
+    // (AST-012) Cajones con el gatillo en su extremo trasero y sin empuñadura propia: los repartos de arriba (por el largo o
+    // por el cargador) caían por delante del gatillo y el guante tapaba la mira. La mano va a la muñeca de la culata.
+    const muneca = !gpart && !handgun ? MUNECA[`${spec.parts[0].from}+${part("stock")?.from.id}`] ?? MUNECA[spec.parts[0].from] : undefined, mbx = muneca && (part("receiver") ?? part("body"));
+    const mb0 = mbx ? boxOf(mbx.object) : null;
+    if (muneca && mb0) grip = new THREE.Vector3(mb0.min.x + (mb0.max.x - mb0.min.x) * muneca[0], mb0.min.y + (mb0.max.y - mb0.min.y) * muneca[1], 0);
     // Largo de tiro: en un arma de hombro la mano de disparo está a ≥ 30 cm del talón de la culata (si sale menos, el
     // punto estaba en la culata: «disparar con la culata»)
     // (23/12: con pistolete y sin culata no hay talón: la mano salía por delante del mango)
-    if (!handgun && spec.type !== "bullpup" && spec.type !== "smg" && grip.x < box.min.x + 0.3 && L > 0.8 && !pistolete) grip.x = box.min.x + Math.min(0.36, L * 0.3);
+    if (!handgun && spec.type !== "bullpup" && spec.type !== "smg" && grip.x < box.min.x + 0.3 && L > 0.8 && !pistolete && !muneca) grip.x = box.min.x + Math.min(0.36, L * 0.3);
     // Ninguna coordenada puede salir NaN/Infinity (una pieza sin malla daba cajas vacías y la empuñadura se perdía)
     if (![grip.x, grip.y, grip.z].every(Number.isFinite)) grip = new THREE.Vector3(box.min.x + L * (handgun ? 0.35 : 0.38), box.min.y + H * 0.3, 0);
     const fp = part("pump") ?? part("front");
@@ -1818,6 +1823,12 @@ function pistolStockAt(spec: WeaponSpec, s: ProcStock, prof: { x0: number; x1: n
   if (t == null || b == null || t - b < 0.07) return s; // (solo si la trasera es la propia empuñadura)
   return { ...s, at: [prof.x0 + (prof.x1 - prof.x0) * 0.1, Math.max(s.at[1], t + 0.003)] };
 }
+/** Muñeca de la culata (donde va la mano de disparo) por cajón, o por cajón+culata, en fracciones de la caja del cajón: x desde su trasera, y desde abajo. */
+const MUNECA: Record<string, [number, number]> = {
+  "x-p4-mosin": [-0.09, 0.42],
+  "x-p4-mosin+x-k-vorona-d": [-0.09, 0.3], // (culata con hueco para el pulgar: la mano abraza su montante)
+  "x-shotgun-1": [-0.4, 0.28],
+};
 function gripFromShape(parts: AssembledPart[], box: THREE.Box3): THREE.Vector3 | null {
   const body = parts.find((p) => p.role === "body"); if (!body) return null;
   const N = 48, L = box.max.x - box.min.x, minY = new Array<number>(N).fill(Infinity), v = new THREE.Vector3();
