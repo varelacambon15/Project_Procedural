@@ -16,7 +16,7 @@ export function toEar(p: P3, e: Ear): P3 {
   return { x: dx + w * tx + (y * tz - z * ty), y: dy + w * ty + (z * tx - x * tz), z: dz + w * tz + (x * ty - y * tx) };
 }
 /** Nivel de las camas y de los sucesos sobre sus referencias (dB): todo lo demás son diferencias. */
-export const LEVELS = { bed: -15, event: -3 } as const;
+export const LEVELS = { bed: -18, event: -6 } as const;
 /** Sucesos de las reacciones: hacen falta en cualquier sitio. */
 const REACT: EventId[] = ["sacudida", "cierre", "apertura", "apagado", "compuerta", "frenada"];
 const XFADE = 1.6, MAX_EVENTS = 5, ROLES: Role[] = ["aire", "maquina", "vida", "tension"];

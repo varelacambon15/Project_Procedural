@@ -22,7 +22,7 @@ export interface BedLayer {
 export interface EventDef { id: EventId; w: number; db?: number; at?: "pared" | "techo" | "suelo" | "lejos" }
 export interface Ambience {
   finish: Finish; open?: boolean;
-  /** Ajuste del conjunto (dB) para que cada sitio quede en su nivel (−34 a −42 LUFS): sale de medir. */ trim: number;
+  /** Ajuste del conjunto (dB) para que cada sitio quede en su nivel (−36 a −42 LUFS): sale de medir. */ trim: number;
   layers: BedLayer[]; events: EventDef[];
   /** Segundos entre sucesos, explorando. */ every: [number, number];
   /** Con qué responde la sala a una explosión, además de crujir. */ debris: EventId;
@@ -37,7 +37,7 @@ export const AMBIENCES: Record<AmbId, Ambience> = {
   // Centro de datos: ventiladores de armario, transformador y relés
   datacore: { finish: "servidores", trim: -5, every: [3, 7], debris: "chispas",
     layers: [L("aire", "ventiladores", 0, { lfo: { hz: 0.05, depth: 0.18, on: "nivel" } }), L("maquina", "zumbido", -4), L("vida", "electrico", 7, { filter: hp(900) }), tense(1.06)],
-    events: [ev("rele", 4), ev("datos", 3, "pared", -5), ev("maquina", 2), ev("chispas", 1.5), ev("vapor", 1, "techo", -3), ev("golpe", 1, "lejos"), ev("crujido", 0.6, "techo")] },
+    events: [ev("rele", 4), ev("datos", 3, "pared", -8), ev("maquina", 2), ev("chispas", 1.5), ev("vapor", 1, "techo", -3), ev("golpe", 1, "lejos"), ev("crujido", 0.6, "techo")] },
   // Fundición: horno, cinta y yunques
   foundry: { finish: "chapa", trim: -2.5, every: [3, 6.5], debris: "cascotes",
     layers: [L("aire", "horno", 0, { lfo: { hz: 0.07, depth: 0.25, on: "nivel" } }), L("maquina", "cinta", -5), L("vida", "grave", -5, { filter: lp(130) }), tense(0.94)],
@@ -69,20 +69,20 @@ export const AMBIENCES: Record<AmbId, Ambience> = {
   // Nexo: tonos de cristal en el vacío y ondas que llegan de lejos
   nexus: { finish: "vidrio", open: true, trim: -4, every: [3.5, 7.5], debris: "vidrio",
     layers: [L("vida", "vacio", 0), L("aire", "grave", -5, { filter: lp(160) }), L("maquina", "electrico", 0, { filter: hp(400) }), tense(1.19)],
-    events: [ev("onda", 4, "lejos", 2), ev("datos", 2, "pared", -5), ev("eco", 1.6, "lejos"), ev("vidrio", 1.6), ev("chispas", 1), ev("rele", 1)] },
+    events: [ev("onda", 4, "lejos", 2), ev("datos", 2, "pared", -8), ev("eco", 1.6, "lejos"), ev("vidrio", 1.6), ev("chispas", 1), ev("rele", 1)] },
   // Ciudadela: el motor gigantesco, planchas y sirenas
-  citadel: { finish: "blindaje", trim: 1.5, every: [3, 6.5], debris: "cascotes",
+  citadel: { finish: "blindaje", trim: -2.5, every: [3, 6.5], debris: "cascotes",
     layers: [L("maquina", "motor", 0), L("aire", "aire", -6, { filter: bp(420, 0.6) }), L("vida", "electrico", -9), tense(0.75)],
     events: [ev("porton", 2, "lejos", 3), ev("crujido", 2.5, "techo"), ev("golpe", 2), ev("maquina", 2), ev("sirena", 1, "lejos"), ev("vapor", 1.8), ev("tuberia", 1.2, "techo")] },
   // Hall: climatización y poco más (manda la música y la radio)
-  hall: { finish: "tratada", trim: -7, every: [7, 15], debris: "crujido",
+  hall: { finish: "tratada", trim: -4, every: [7, 15], debris: "crujido",
     layers: [L("aire", "aire", 0, { filter: bp(420, 0.5) }), L("maquina", "zumbido", -6)],
-    events: [ev("rele", 2, "pared", -3), ev("maquina", 1.5, "pared", -3), ev("golpe", 1, "lejos", -3), ev("vapor", 1, "techo", -6), ev("datos", 1, "pared", -8)] },
-  command: { finish: "tratada", trim: -9.5, every: [5, 11], debris: "crujido",
+    events: [ev("rele", 2, "pared", -3), ev("maquina", 1.5, "pared", -3), ev("golpe", 1, "lejos", -3), ev("vapor", 1, "techo", -6), ev("datos", 1, "pared", -11)] },
+  command: { finish: "tratada", trim: -6.5, every: [5, 11], debris: "crujido",
     layers: [L("aire", "ventiladores", 0), L("maquina", "zumbido", -5), L("vida", "electrico", 4, { filter: hp(1200) })],
-    events: [ev("datos", 4, "pared", -4), ev("rele", 3), ev("maquina", 1, "pared", -3)] },
+    events: [ev("datos", 4, "pared", -7), ev("rele", 3), ev("maquina", 1, "pared", -3)] },
   // Campo de tiro de día: aire libre
-  range: { finish: "calle", open: true, trim: -8, every: [6, 13], debris: "piedras",
+  range: { finish: "calle", open: true, trim: -5, every: [6, 13], debris: "piedras",
     layers: [L("aire", "viento", 0, { filter: lp(1100) }), L("maquina", "grave", -6, { filter: lp(150) })],
     events: [ev("rafaga", 4, "lejos"), ev("lata", 1.5, "suelo"), ev("cable", 1, "techo"), ev("crujido", 1), ev("golpe", 0.8, "lejos")] },
   // Campo de tiro de noche: callejón con neones y asfalto mojado
@@ -141,9 +141,9 @@ export const gainOf = (db: number) => (db <= -59 ? 0 : Math.pow(10, db / 20));
 
 /** Sucesos que añade el estilo de la sala (o su atrezo temático) a los del tema. */
 export const STYLE_EVENTS: Record<string, EventDef[]> = {
-  pit: [ev("burbujas", 2, "suelo"), ev("vapor", 2, "suelo")], foso: [ev("vapor", 2, "suelo")], racks: [ev("rele", 3), ev("datos", 2, "pared", -5)], datahall: [ev("rele", 3), ev("datos", 2, "pared", -5)],
+  pit: [ev("burbujas", 2, "suelo"), ev("vapor", 2, "suelo")], foso: [ev("vapor", 2, "suelo")], racks: [ev("rele", 3), ev("datos", 2, "pared", -8)], datahall: [ev("rele", 3), ev("datos", 2, "pared", -8)],
   pipes: [ev("vapor", 4), ev("goteo", 3, "techo"), ev("tuberia", 3, "techo")], reactorcore: [ev("onda", 3), ev("chispas", 2)], freight: [ev("maquina", 3), ev("golpe", 2), ev("porton", 1.5, "lejos")],
-  greenhouse: [ev("goteo", 4, "techo"), ev("rafaga", 1.5, "techo", -3)], medbay: [ev("vidrio", 2), ev("maquina", 1.5, "pared", -3)], mess: [ev("lata", 3, "suelo"), ev("neon", 1.5)], glitch: [ev("datos", 3, "pared", -4), ev("onda", 2)], trial: [ev("maquina", 2)], depot: [ev("golpe", 2), ev("lata", 1.5, "suelo")],
+  greenhouse: [ev("goteo", 4, "techo"), ev("rafaga", 1.5, "techo", -3)], medbay: [ev("vidrio", 2), ev("maquina", 1.5, "pared", -3)], mess: [ev("lata", 3, "suelo"), ev("neon", 1.5)], glitch: [ev("datos", 3, "pared", -7), ev("onda", 2)], trial: [ev("maquina", 2)], depot: [ev("golpe", 2), ev("lata", 1.5, "suelo")],
 };
 /** Qué suceso puede salir de cada pieza del atrezo: si hay una cerca, el sonido viene de ella. */
 export const PROP_EVENTS: Partial<Record<EventId, readonly string[]>> = {

@@ -16,13 +16,14 @@ import { renderJob, toBuffer, type RenderQueue } from "./ambrender";
  * (con ganancia `drive` y tope `clip`), la suaviza con una media móvil (`tau` s) y resta hasta `depth` dB entre `lo` y
  * `hi`. El tope alto frente a `hi` hace que baje en milisegundos, aguante un poco y vuelva despacio, sin bombeo.
  */
-export interface DuckSpec { depth: number; drive: number; clip: number; lo: number; hi: number }
+export interface DuckSpec { depth: number; /** Lo que baja a los sucesos sueltos, si no es lo mismo que a las camas. */ events?: number; drive: number; clip: number; lo: number; hi: number }
 export const DUCK_TAU = 0.15;
 export const DUCK: { sfx: DuckSpec; cue: DuckSpec } = {
   /** Pasos y casquillos se quedan por debajo de `lo`; cualquier disparo, también el silenciado, pasa de `hi`. */
   sfx: { depth: 12, drive: 1, clip: 0.35, lo: 0.02, hi: 0.05 },
-  /** Los avisos suenan flojos y duran 35-60 ms: el detector los satura para reaccionar igual a todos. */
-  cue: { depth: 18, drive: 60, clip: 1, lo: 0.02, hi: 0.07 },
+  /** Los avisos suenan flojos y duran 35-60 ms: el detector los satura para reaccionar igual a todos. Un suceso a 5 m
+   * suena más que un aviso, así que mientras dura el aviso casi desaparece. */
+  cue: { depth: 18, events: 34, drive: 60, clip: 1, lo: 0.02, hi: 0.07 },
 };
 /** Ganancia que resta el atenuador para un nivel del detector (0 = nada … 1−10^(−depth/20)). Suave en decibelios. */
 export function duckAmount(level: number, d: DuckSpec = DUCK.sfx): number {
@@ -93,10 +94,11 @@ export function buildMix(a: BaseAudioContext, dest: AudioNode, queue: RenderQueu
   sfx.connect(dest); cue.connect(dest); sfx.connect(room.input);
   bed.connect(duckBed[0]).connect(duckBed[1]).connect(dest); events.connect(duckEv[0]).connect(duckEv[1]); duckEv[1].connect(dest); duckEv[1].connect(room.input);
   const N = 4097, shaper = (f: (x: number) => number) => { const c = new Float32Array(N), w = a.createWaveShaper(); for (let i = 0; i < N; i++) c[i] = f((i / (N - 1)) * 2 - 1); w.curve = c; return w; };
-  ([[sfx, DUCK.sfx], [cue, DUCK.cue]] as const).forEach(([from, d], i) => {
-    const mono = g(d.drive), k = Math.exp(-1 / (DUCK_TAU * a.sampleRate)), avg = a.createIIRFilter([1 - k], [1, -k]), abs = shaper((x) => Math.min(d.clip, Math.abs(x))), law = shaper((x) => -duckAmount(x, d));
+  ([[sfx, DUCK.sfx], [cue, DUCK.cue]] as [GainNode, DuckSpec][]).forEach(([from, d], i) => {
+    const mono = g(d.drive), k = Math.exp(-1 / (DUCK_TAU * a.sampleRate)), avg = a.createIIRFilter([1 - k], [1, -k]), abs = shaper((x) => Math.min(d.clip, Math.abs(x))), law = shaper((x) => -duckAmount(x, d)), lawEv = d.events ? shaper((x) => -duckAmount(x, { ...d, depth: d.events! })) : law;
     mono.channelCount = 1; mono.channelCountMode = "explicit";
-    from.connect(mono).connect(abs).connect(avg).connect(law); law.connect(duckBed[i].gain); law.connect(duckEv[i].gain);
+    from.connect(mono).connect(abs).connect(avg).connect(law); if (lawEv !== law) avg.connect(lawEv);
+    law.connect(duckBed[i].gain); lawEv.connect(duckEv[i].gain);
   });
   return { sfx, cue, bed, events, room };
 }
