@@ -9,7 +9,7 @@ import { applyStasis, STASIS } from "./timegrenade";
 import { audio, loadSamples, out, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
 import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
 
-interface Flying { mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
+interface Flying { /** Para los avisos a los enemigos: número y segundos a sus pies. */ id?: number; near?: number; mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
 interface Blast { mesh: THREE.Mesh; t: number; dur: number; r: number }
 interface Pull { at: THREE.Vector3; t: number; g: GrenadeSpec }
 /** Onda de distorsión del pack (negra): esfera que crece al parar el tiempo y se encoge al reanudarlo. */
@@ -175,9 +175,14 @@ export class GrenadeFx {
     this.flying.push(f);
   }
 
+  /** Las que están a punto de estallar cerca del suelo: los enemigos se apartan. La pegajosa ya pegada no se esquiva; humo, sirena y tinta no hacen daño. */
+  threats(): { id: number; at: THREE.Vector3; r: number; age: number }[] {
+    return this.flying.filter((f) => !f.stuck && !f.mini && f.near !== undefined && !/^(smoke|siren|ink)$/.test(f.g.kind)).map((f) => ({ id: f.id!, at: f.mesh.position, r: f.g.radius, age: f.near! }));
+  }
+  private nextId = 1;
   update(dt: number) {
     for (const f of [...this.flying]) {
-      f.t -= dt;
+      f.t -= dt; f.id ??= this.nextId++; if (f.near !== undefined) f.near += dt; else if (f.mesh.position.y < 1.2 && f.v.y <= 0.1) f.near = 0; // (a la vista desde que cae a los pies)
       if (f.stuck) f.mesh.position.copy(f.stuck.group.position).add(f.stuckOff);
       else {
         f.v.y -= 18 * dt; f.mesh.position.addScaledVector(f.v, dt); f.mesh.rotation.x += dt * 12;

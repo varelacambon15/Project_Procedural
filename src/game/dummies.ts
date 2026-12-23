@@ -885,7 +885,7 @@ export class Dummy {
   respawn = true;
   /** Ha terminado de desintegrarse (se puede quitar de la escena). */
   gone = false;
-  chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number } | null = null;
+  chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number; /** Mete un destino dentro de su sala. */ clamp?: (p: THREE.Vector3) => void } | null = null;
   /** Dispara a distancia: solo ataca si ve a su objetivo (lo pone `Waves`; con la lista de cajas vacía no cambia nada). */
   needsLos = false;
   // Escuadra (02/12, squad.ts): número estable, destino que le da la escuadra (flanco o cobertura), si ya está en su
@@ -893,6 +893,8 @@ export class Dummy {
   readonly num = ++dummyNum;
   squadGoal: THREE.Vector3 | null = null;
   squadHold = false;
+  /** Corre (granada a los pies o malherido): más deprisa y sin pararse a disparar. */ squadRun = false;
+  /** Fuego de supresión: dispara a este punto aunque no vea al jugador. */ suppressAt: THREE.Vector3 | null = null;
   seesPlayer = false;
   private losT = Math.random() * 0.3;
   /** Cúpula de escudo del sanitario (fase 2): daño que absorbe antes de tocar la vida (0: sin cúpula). */
@@ -1874,6 +1876,7 @@ export class Dummy {
       // (cuerpo a cuerpo: el alcance tiene en cuenta la altura — no se golpea a través del suelo de una pasarela;
       //  a distancia y drones siguen igual. La persecución directa se mantiene: si la escalera cae en su recta, sube)
       const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
+      const yawTo = this.suppressAt && !this.seesPlayer ? Math.atan2(this.suppressAt.x - this.group.position.x, this.suppressAt.z - this.group.position.z) : Math.atan2(to.x, to.z);
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
       if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
@@ -1893,7 +1896,7 @@ export class Dummy {
         const p = this.group.position, wp = climbStep({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z });
         if (wp) { climbTo = new THREE.Vector3(wp.x, 0, wp.z); goal = new THREE.Vector3(wp.x - p.x, 0, wp.z - p.z); }
       }
-      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1);
+      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1) * (this.squadRun ? 1.4 : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
       // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
       //  en zigzag — notas-enemigos, punto 1)
@@ -1905,7 +1908,7 @@ export class Dummy {
       } else this.hasSqS = false;
       let sqMove = !!sq && sq.length() > 0.5 && !this.squadHold && !climbTo;
       if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
-      const inReach = reach(c.range) || (this.squadHold && reach(c.range + 6));
+      const inReach = reach(c.range) || ((this.squadHold || !!this.suppressAt) && reach(c.range + 6));
       // Fase 3: el élite esquiva de lado cuando el jugador le apunta (con enfriamiento y alternando el lado).
       if (this.dodgeT <= 0 && wantsDodge(this.kind.key, this.aimed, this.dodgeCd)) { this.dodgeT = 0.26; this.dodgeCd = 2.6; this.dodgeSide = -this.dodgeSide; }
       const dodging = this.dodgeT > 0;
@@ -1927,10 +1930,10 @@ export class Dummy {
       }
       // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
       else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
-      if (inReach && (!sqMove || d <= c.range || dodging)) {
+      if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
-        this.seesPlayer = seen; this.spotT = seen ? this.spotT + dt : 0;
+        this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
           // Humanoides a distancia: se reacomodan por rachas (paran, cambian de lado), no se mecen sin parar; y si
@@ -1962,15 +1965,15 @@ export class Dummy {
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
-        const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < arc;
-        if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
+        const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
+        if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (!heals) this.onWind?.(wind, melee); }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }
       }
-      this.aimYaw = Math.atan2(to.x, to.z);
-      if (this.kind.gun) { this.aimPt.copy(tgt).y += (this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4; this.hasAim = true; }
+      this.aimYaw = yawTo;
+      if (this.kind.gun) { this.aimPt.copy(this.suppressAt ?? tgt).y += (this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4; this.hasAim = true; }
       // Alerta (D3): justo al GANAR visión (flanco de subida de `seesPlayer`, el dato real de LOS) arranca una
       // reacción corta: giro rápido del torso/cabeza al jugador y respingo de postura de 5 cm en 0,3 s. Sin
       // destellos ni luces nuevas; sin audio nuevo (la escuadra ya suelta su «spot» por radio en el mismo flanco).
@@ -1986,7 +1989,7 @@ export class Dummy {
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
-        const face = this.model?.humanoid && inReach && c.range > 3 && (this.seesPlayer || !this.needsLos) ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
+        const face = this.model?.humanoid && inReach && c.range > 3 && (this.seesPlayer || !this.needsLos || this.suppressAt) ? yawTo : Math.atan2(goal.x, goal.z);
         // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave; en la
         //  reacción de alerta mira al jugador de golpe: el torso gira a 16 rad/s y la cabeza adelanta con `rel`)
         this.group.rotation.y = turnToward(this.group.rotation.y, this.alertT > 0 ? this.aimYaw : face, dt * (this.alertT > 0 ? 16 : this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
@@ -1994,7 +1997,7 @@ export class Dummy {
       // Velocidad real (también de lado o hacia atrás): la zancada va con ella, no con «se está acercando»
       { const v = Math.hypot(this.group.position.x - px0, this.group.position.z - pz0) / Math.max(1e-4, dt); this.speedNow += (v - this.speedNow) * Math.min(1, dt * 10); }
       if (this.model?.humanoid) moving = Math.max(moving, Math.min(1, this.speedNow / 2.2));
-      this.aimW += ((inReach && (this.seesPlayer || !this.needsLos) && this.kind.gun ? 1 : 0) - this.aimW) * Math.min(1, dt * 6);
+      this.aimW += ((inReach && !this.squadRun && (this.seesPlayer || !this.needsLos || this.suppressAt) && this.kind.gun ? 1 : 0) - this.aimW) * Math.min(1, dt * 6);
       // Andar: las piernas se balancean (más rápido cuanto más rápido avanza)
       // (los humanoides de GLB llevan su zancada en `animHumanoid`: aquí solo les avanza el reloj del paso)
       if ((this.legs.length || this.model?.humanoid) && ((d > c.range && !this.squadHold) || sqMove || (this.model?.humanoid && this.speedNow > 0.3))) {
