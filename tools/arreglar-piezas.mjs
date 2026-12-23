@@ -246,6 +246,7 @@ function sinMira(id, cajas) {
   e.sinMira = true; e.triangles = Math.round(ps.reduce((t, p) => t + p.idx.length / 3, 0)); console.log(id, "sin mira:", (r.idx.length - n0) / 3, "tri; raíl a", a?.[1]);
 }
 sinMira("x-k-krone-45", [[-41, 70, 99.7, 105.4], [-41, 70, 99.7, 146, 108.1]]);
+sinMira("x-k-mauler-b", [[-28, -18, 74, 99.5], [2, 17, 74, 91]]);
 sinMira("x-k-laker-7", [[-165, -59, 52, 75.5]]);
 sinMira("x-k-pioneer-c", [[-179, -139, 94, 145]]);
 sinMira("x-k-sirocco-t", [[-217, -176, 86.5, 116]]);
@@ -313,4 +314,9 @@ pasa("x-k-krone-7", "grip", "receiver", "astillaEnCajon", (b) => b[0] > -0.0108 
 // x-smg45: el arranque del guardamonte iba con la empuñadura (prestada otra, el guardamonte quedaba suelto por detrás) y la bisagra dejaba ver el interior de la culata.
 pasa("x-smg45", "grip", "receiver", "arranqueEnCajon", (b, m) => m[0] > -0.0325 && m[1] < -0.001 && m[1] > -0.016);
 anade("x-smg45", "receiver", "tapaBisagra", (g, c) => bisel(g, mm([[-109, 40], [-98, 37], [-98, 85.5], [-109, 84]]), -0.0132, 0.0132, 0.0012, c.map((q) => q * 0.75)));
+// Recuento de triángulos al día en todos los modelos (los cortes y traspasos lo cambian).
+for (const e of MAN.weapons) if (e.file && e.triangles !== undefined) {
+  const b = readFileSync(DIR + e.file), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), t = Math.round(j.meshes.flatMap((m) => m.primitives).reduce((q, p) => q + j.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0));
+  if (t !== e.triangles) { console.log(e.id, "triángulos", e.triangles, "->", t); e.triangles = t; }
+}
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

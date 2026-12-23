@@ -105820,7 +105820,7 @@
      ]
     }
    },
-   "triangles": 15274,
+   "triangles": 15354,
    "pack": "kit39",
    "action": "semiautomatica",
    "anchors": {
@@ -116961,7 +116961,7 @@
     "top": {
      "pos": [
       -0.1121,
-      0.099,
+      0.0775,
       0
      ],
      "type": "top_surface"
@@ -116984,7 +116984,7 @@
     ],
     "max": [
      0.3262,
-     0.099,
+     0.0819,
      0.0507
     ]
    },
@@ -116997,7 +116997,7 @@
      ],
      "max": [
       0.0291,
-      0.099,
+      0.0775,
       0.0285
      ]
     },
@@ -117075,10 +117075,10 @@
       0.0775,
       0.0775,
       0.0746,
-      0.099,
       0.0746,
-      0.0805,
-      0.0904,
+      0.0746,
+      0.0746,
+      0.0746,
       0.0746
      ],
      "bot": [
@@ -117333,7 +117333,7 @@
      ]
     }
    },
-   "triangles": 14101,
+   "triangles": 13913,
    "pack": "kit39",
    "action": "automatica",
    "anchors": {
@@ -117437,7 +117437,8 @@
    "file": "kit39/x-k-mauler-b.glb",
    "label": "MAULER-B",
    "era": "modern",
-   "corteMango": true
+   "corteMango": true,
+   "sinMira": true
   },
   {
    "id": "x-k-meridian",
