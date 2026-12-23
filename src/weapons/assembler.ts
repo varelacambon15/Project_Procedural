@@ -787,8 +787,10 @@ export class WeaponAssembler {
         // Cargador de tambor (pieza cilíndrica, como los reales) en el pozo
         const d = drumOf(bodyE);
         const drum = new THREE.Group();
-        drum.add(drumMag(d.R, d.w, 0, "drum"), block(Math.min(0.044, d.w * 0.95), 0.03, 0.026, 0, d.R, 0, "drum", 0.002));
-        drum.position.set(d.x, d.y, 0);
+        // (el tambor cuelga justo bajo la boca del brocal, y un cuello a la medida del pozo entra en él)
+        const boca = bocaDelBrocal(parts.filter((p) => p.role === "receiver").map((p) => p.object), d.x, d.cuello[0], group), y = boca === null ? d.y : Math.min(d.y, boca - d.R + 0.003), alto = d.y + d.R + 0.012 - (y + d.R * 0.8);
+        drum.add(drumMag(d.R, d.w, 0, "drum"), block(d.cuello[0], alto, d.cuello[1], 0, d.R * 0.8 + alto / 2, 0, "drum", 0.002));
+        drum.position.set(d.x, y, 0);
         add(drum, "magazine", { id: "drum", label: "Drum", pack: "proc" } as AssetEntry, [0, -1.2, 0]);
       } else if (magPick && bodyE.sockets.magazine) {
         const magS = get(magPick.from), magE = magS.sockets.magazine ? magS : bodyE; // (partidas guardadas con un cargador que ya no existe: el suyo)
@@ -936,6 +938,15 @@ export class WeaponAssembler {
         const d = (rt.y + ironSet.riser.min + ironSet.rear.h) - (rf.y + ironSet.riser.min + ironSet.front.h);
         return d > 0 ? [ironSet.riser.min, Math.min(0.1, ironSet.riser.min + d)] : [Math.min(0.1, ironSet.riser.min - d), ironSet.riser.min];
       })();
+      // Alza casi pegada al punto (23/12: ak12, smg-s y smg45 con un frente corto, 45 a 80 mm entre las dos): se retrasa por el
+      // mismo lomo, sin salir del cajón, hasta dejar 20 cm.
+      if (spec.layout === "modular-long" && railFront.x - railTop.x < 0.16) {
+        group.updateMatrixWorld(true); const sol: THREE.Object3D[] = parts.filter((p) => p.role === "receiver").map((p) => p.object), b = new THREE.Box3(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); for (const o of sol) b.expandByObject(o);
+        const topAt = (x: number) => { let top = -Infinity; for (const z of [0, -0.006, 0.006]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        let mejor: THREE.Vector3 | null = null;
+        for (let x = railTop.x - 0.01; x > Math.max(b.min.x + 0.05, railFront.x - 0.2); x -= 0.005) { const T = [-0.014, 0, 0.014].map((d) => topAt(x + d)); if (Math.abs(T[1] - railTop.y) < 0.012 && Math.max(...T) - Math.min(...T) < 0.0045) mejor = new THREE.Vector3(x, Math.max(...T), 0); }
+        if (mejor) railTop = mejor;
+      }
       let [ar, af] = risers(railTop, railFront);
       // Punto de mira sobre lo que haya de verdad (auditoría 4c, 04/12): el ancla raíl_frontal es la del frente original
       // del cajón; con un frente prestado más bajo el poste flotaba 1,4–2,4 cm (helvet-9 con evo3, vectra-8 con
@@ -2104,6 +2115,12 @@ function jsonToGlb(json: { buffers?: { uri?: string; byteLength: number }[] }): 
   if (bin.length) { const o = 20 + jLen; dv.setUint32(o, bLen, true); dv.setUint32(o + 4, 0x004e4942, true); out.set(bin, o + 8); }
   jsonBytes = new Uint8Array(0);
   return out.buffer;
+}
+/** Altura de la boca del brocal: lo más bajo del cajón en la franja del pozo (rayos desde abajo), en coordenadas del arma. */
+function bocaDelBrocal(cajon: THREE.Object3D[], x: number, len: number, group: THREE.Object3D): number | null {
+  group.updateMatrixWorld(true); const rc = new THREE.Raycaster(), up = new THREE.Vector3(0, 1, 0), H: number[] = [];
+  for (let i = -4; i <= 4; i++) for (let k = -4; k <= 4; k++) { rc.set(new THREE.Vector3(x + (i / 8) * len, -0.6, k * 0.005), up); const h = rc.intersectObjects(cajon, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h) H.push(h.point.y); }
+  return H.length ? Math.min(...H) : null;
 }
 
 /** Cargador ajeno: donde asoma del brocal se centra con el propio del cajón (a lo largo y a lo ancho) y, si se queda corto, sube hasta tocar. */

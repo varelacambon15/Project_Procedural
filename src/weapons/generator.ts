@@ -841,7 +841,7 @@ export class WeaponGenerator {
     }
     const magPick = parts.find((p) => p.role === "magazine");
     if (magPick && base.sockets.magazine) {
-      if (tw.drum) { const d = drumOf(base); boxes.push({ x0: d.x - d.w / 2, x1: d.x + d.w / 2, y0: d.y - d.R, y1: d.y + d.R }); }
+      if (tw.drum) { const m = base.sockets.magazine!, R = Math.min(0.07, Math.max(0.045, (m.size?.[1] ?? 0.1) * 0.42)), w = Math.min(0.05, Math.max(0.035, (base.bounds.max[2] - base.bounds.min[2]) * 0.8)) / 2; boxes.push({ x0: m.pos[0] - w, x1: m.pos[0] + w, y0: m.pos[1] - 2 * R - 0.006, y1: m.pos[1] - 0.006 }); }
       else {
         const m = this.byId.get(magPick.from); const prof = m?.profiles?.magazine; const have = m?.sockets.magazine, want = base.sockets.magazine;
         if (prof && have) {
@@ -1600,8 +1600,9 @@ export const bodyZones = (prof: { x0: number; x1: number }, t: Tweaks): Stretch[
 /** Cargador de tambor en el pozo del cargador: centro, radio y grueso (a lo largo del cañón: el eje va paralelo a él). */
 export function drumOf(base: AssetEntry) {
   const m = base.sockets.magazine!; const h = m.size?.[1] ?? 0.1;
-  const R = Math.min(0.07, Math.max(0.045, h * 0.42));
-  return { x: m.pos[0], y: m.pos[1] - R - 0.006, R, w: Math.min(0.05, Math.max(0.035, (base.bounds.max[2] - base.bounds.min[2]) * 0.8)) };
+  // (23/12: a la medida del brocal; de 35 a 50 mm de ancho en un pozo de 100 parecía una rueda suelta)
+  const R = Math.min(0.068, Math.max(0.052, h * 0.5)), len = m.size?.[0] ?? 0.07, mb = base.partBounds?.magazine;
+  return { x: m.pos[0], y: m.pos[1] - R - 0.006, R, w: Math.min(0.07, Math.max(0.044, len * 0.7)), cuello: [Math.min(0.092, len * 0.84), Math.min(0.03, mb ? (mb.max[2] - mb.min[2]) * 0.88 : 0.024)] as const };
 }
 
 /** Longitud de referencia de cada tipo (m), la misma que usa el conversor. */
