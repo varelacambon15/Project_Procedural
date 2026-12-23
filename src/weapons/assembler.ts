@@ -1596,6 +1596,9 @@ export class WeaponAssembler {
     const muzzleOut = (muzzle ?? new THREE.Vector3(box.max.x, center.y, 0)).clone().sub(center);
     group.updateMatrixWorld(true);
     const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group), muzzleOut);
+    // Muchos modelos traen paredes de una sola cara (tapas, tambores, gomas de ocular): desde el otro lado se veía el hueco y el fondo. En la mano ya
+    // iban a dos caras (`Gun.equip`); ahora también en el taller, los iconos y el suelo. Los cristales, no; las sombras, con la cara de siempre.
+    group.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const q of Array.isArray(m) ? m : [m]) if (!q.transparent && q.side === THREE.FrontSide) { q.side = THREE.DoubleSide; q.shadowSide ??= THREE.BackSide; q.needsUpdate = true; } });
     return { ao, height: raw.max.y - raw.min.y, group, parts, length, muzzle: muzzleOut, sightY: sight === null ? null : sight - center.y, sightX: ironRearX === null ? undefined : ironRearX - center.x, sightZ: miraZ ? miraZ * size : undefined, opticX: opticX === undefined ? undefined : opticX - center.x, ownSight, bodyLine, zoom, handles, mounts };
   }
 
