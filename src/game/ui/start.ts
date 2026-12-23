@@ -13,7 +13,7 @@ type Panel = "show" | "settings" | "saves" | "controls";
 export interface StartHooks {
   /** "title" antes de empezar; "pause" con una partida en curso. */
   mode(): "title" | "pause";
-  play(): void; newGame(): void; /** «Volver a ver los avisos» de los primeros minutos. */ resetTips(): void;
+  play(): void; achievements(): void; newGame(): void; /** «Volver a ver los avisos» de los primeros minutos. */ resetTips(): void;
   hasSaves(): boolean;
   continueLatest(): void;
   listSlots(): Promise<SlotSummary[]>;
@@ -57,7 +57,7 @@ export class StartScreen {
     $("start-ver").textContent = `v${VERSION} · ${t("ui.simBuild")}`;
     $("start-mode").textContent = pause ? t("ui.pause") : t("ui.simReady");
     const items: [string, string, boolean][] = pause
-      ? [["play", t("ui.resume"), true], ["hub", t("ui.toHub"), !!this.hooks.canHub?.()], ["saves", t("ui.saves"), true], ["settings", t("ui.settings"), true], ["controls", t("ui.controls"), true], ["lang", `${t("ui.language")}: ${LANGS.find((l) => l.id === getLang())!.name}`, true], ["title", t("ui.toTitle"), true]]
+      ? [["play", t("ui.resume"), true], ["hub", t("ui.toHub"), !!this.hooks.canHub?.()], ["saves", t("ui.saves"), true], ["achievements", t("ach.title"), true], ["settings", t("ui.settings"), true], ["controls", t("ui.controls"), true], ["lang", `${t("ui.language")}: ${LANGS.find((l) => l.id === getLang())!.name}`, true], ["title", t("ui.toTitle"), true]]
       : [["continue", t("ui.continue"), this.hooks.hasSaves()], ["new", t("ui.newGame"), true], ["saves", t("ui.load"), true], ["settings", t("ui.settings"), true], ["controls", t("ui.controls"), true], ["lang", `${t("ui.language")}: ${LANGS.find((l) => l.id === getLang())!.name}`, true], ["quit", t("ui.quit"), this.hooks.canQuit()]];
     $("start-menu").innerHTML = items.filter(([, , show]) => show).map(([id, label]) => `<button type="button" class="mi ${this.panel === id ? "on" : ""}" data-menu="${id}"><span class="caret">▸</span>${label}</button>`).join("");
     const sub = $("start-sub");
@@ -157,6 +157,7 @@ export class StartScreen {
     const m = target.closest<HTMLElement>("[data-menu]")?.dataset.menu;
     if (m) {
       if (m === "play") return this.hooks.play();
+      if (m === "achievements") return this.hooks.achievements();
       if (m === "continue") return this.hooks.continueLatest();
       if (m === "new") return this.hooks.newGame();
       if (m === "quit") return this.hooks.quit();
