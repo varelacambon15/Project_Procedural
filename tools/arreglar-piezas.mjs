@@ -314,6 +314,11 @@ pasa("x-k-krone-7", "grip", "receiver", "astillaEnCajon", (b) => b[0] > -0.0108 
 // x-smg45: el arranque del guardamonte iba con la empuñadura (prestada otra, el guardamonte quedaba suelto por detrás) y la bisagra dejaba ver el interior de la culata.
 pasa("x-smg45", "grip", "receiver", "arranqueEnCajon", (b, m) => m[0] > -0.0325 && m[1] < -0.001 && m[1] > -0.016);
 anade("x-smg45", "receiver", "tapaBisagra", (g, c) => bisel(g, mm([[-109, 40], [-98, 37], [-98, 85.5], [-109, 84]]), -0.0132, 0.0132, 0.0012, c.map((q) => q * 0.75)));
+// gseries: mecanismo interior que no se ve desde ningún lado (581 triángulos): el modelo vuelve a quedar por debajo de 15.000.
+saca("x-p6-gseries", "receiver", "sinTripas", [[32, 134, 64.6, 85.2], [-28.7, 138.2, 56.6, 84.9], [-27.1, -1.5, 57.7, 72.5], [-28.5, 125.4, 66.9, 70.4]]);
+saca("x-p6-gseries", "magazine", "sinTripas2", [[80.7, 105.9, -18.8, -12.1]]);
+{ const e = MAN.weapons.find((w) => w.id === "x-p6-gseries"), ps = parse(readFileSync(DIR + e.file)); e.sinTripas = e.sinTripas2 = true;
+  for (const rol of ["receiver", "magazine"]) { const p = ps.find((q) => q.role === rol), B = boxOf([{ ...p, P: [...p.idx].flatMap((v) => [p.P[v * 3], p.P[v * 3 + 1], p.P[v * 3 + 2]]), idx: p.idx.map((_, i) => i) }]); e.partBounds[rol] = { min: B.lo.map(r4), max: B.hi.map(r4) }; } }
 // Recuento de triángulos al día en todos los modelos (los cortes y traspasos lo cambian).
 for (const e of MAN.weapons) if (e.file && e.triangles !== undefined) {
   const b = readFileSync(DIR + e.file), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), t = Math.round(j.meshes.flatMap((m) => m.primitives).reduce((q, p) => q + j.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0));

@@ -101282,7 +101282,7 @@
       -0.0386
      ],
      "max": [
-      0.1382,
+      0.1274,
       0.1069,
       0.0377
      ]
@@ -101326,8 +101326,8 @@
     "magazine": {
      "min": [
       0.0335,
-      -0.1334,
-      -0.0125
+      -0.1332,
+      -0.0121
      ],
      "max": [
       0.1238,
@@ -101619,7 +101619,7 @@
      ]
     }
    },
-   "triangles": 15445,
+   "triangles": 14864,
    "pack": "kit39",
    "action": "semiautomatica",
    "anchors": {
@@ -101741,7 +101741,9 @@
    "herrajes": true,
    "arregloMango": true,
    "culataNueva": true,
-   "juntas": true
+   "juntas": true,
+   "sinTripas2": true,
+   "sinTripas": true
   },
   {
    "id": "x-p6-fx05",
