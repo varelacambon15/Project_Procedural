@@ -168,7 +168,7 @@ export class ShaftRun {
       this.paint(`-${s.floor + 1}`);
     } else this.paint(s.phase === "lockedOut" ? "LOCK" : `-${s.floor}`);
     // Puertas: se deslizan a los lados (eje z local) en ~0,9 s
-    this.door = THREE.MathUtils.clamp(this.door + Math.sign(this.doorGoal - this.door) * dt / 0.9, 0, 1);
+    const was = this.door; this.door = THREE.MathUtils.clamp(this.door + Math.sign(this.doorGoal - this.door) * dt / 0.9, 0, 1);
     const go = liftEase(this.door) * 0.98;
     if (this.doorL) this.doorL.position.z = this.doorLz + (this.doorLz >= 0 ? 1 : -1) * go;
     if (this.doorR) this.doorR.position.z = this.doorRz + (this.doorRz >= 0 ? 1 : -1) * go;

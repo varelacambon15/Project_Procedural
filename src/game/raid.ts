@@ -1536,7 +1536,7 @@ export class Raid {
       props: (r?.props ?? []).map((q) => ({ id: q.id, x: RAID_ORIGIN.x + q.x, z: RAID_ORIGIN.z + q.z })), started: !!st?.started, cleared: !!st?.cleared };
   }
   /** Barreras de energía cerradas ahora en la sala actual: dónde están (el ambiente oye cómo se cierran y se abren). */
-  get gates(): THREE.Vector3[] { return this.current?.barriers.map((b) => b.mesh.position) ?? []; }
+  get doorSpots(): THREE.Vector3[] { return this.current?.barriers.map((b) => b.mesh.position) ?? []; }
 
   /** Sala en la que está el jugador (por dentro de sus paredes). */
   private roomAt(p: THREE.Vector3): RoomState | null {
@@ -1833,7 +1833,7 @@ export class Raid {
   private recall(st: RoomState, dt: number) {
     const r = st.room, O = RAID_ORIGIN, hx = r.w / 2, hz = r.d / 2, doors = doorsOf(this.map!, r).map((s) => [s, doorWidth(this.map!, r, s) / 2 + 0.6] as const);
     for (const d of st.mobs) {
-      if (!d.alive || d === st.drone) continue; const p = d.group.position, x = p.x - O.x - r.cx, z = p.z - O.z - r.cz, ox = Math.abs(x) - hx, oz = Math.abs(z) - hz;
+      if (!d.alive) continue; const p = d.group.position, x = p.x - O.x - r.cx, z = p.z - O.z - r.cz, ox = Math.abs(x) - hx, oz = Math.abs(z) - hz;
       const viaDoor = doors.some(([s, w]) => (s === "n" ? z > 0 && Math.abs(x) < w && ox < 0 : s === "s" ? z < 0 && Math.abs(x) < w && ox < 0 : s === "e" ? x > 0 && Math.abs(z) < w && oz < 0 : x < 0 && Math.abs(z) < w && oz < 0));
       if ((ox < 0.1 && oz < 0.1) || viaDoor) { this.strayT.delete(d); continue; }
       const t = (this.strayT.get(d) ?? 0) + dt; this.strayT.set(d, t); if (t < 2) continue;
