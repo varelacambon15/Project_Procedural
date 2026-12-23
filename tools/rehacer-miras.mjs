@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Miras, supresores y palancas de montar del kit que eran cajas y tubos lisos (o cortados), hechos de nuevo por código en el mismo sitio: la lente
+// Miras, bocachas, luces, empuñaduras delanteras y palancas de montar del kit que eran cajas y tubos lisos (o cortados), hechos de nuevo por código en el mismo sitio: la lente
 // conserva su centro, así que se apunta igual. El `k-att-reddot-lp5prmg338` solo pierde las piezas que flotaban.
 import { readFileSync, writeFileSync } from "node:fs";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
@@ -31,12 +31,12 @@ const prisma = (m, { x0, x1, y, h, punto }) => {
   m.ext("z", [[a - 3, h - 0.5], [b + 3, h - 0.5], [b - 2, h + 6], [a + 2, h + 6]], -9.5, 9.5, 0.8, { bisel: 0.7 }); m.garra(x0 + 11, x1 - 7, h);
 };
 /** Supresor: rosca con planos, cuerpo anillado y tapa con muescas. */
-const supresor = (m, { L, r, y = 0, modo }) => {
-  const b = 18, P = [[0, 0], [0, r * 0.62], [1, r * 0.68], [b - 3, r * 0.68], [b - 2, r * 0.8], [b, r * 0.94], [b + 2, r]], F = L - 8, f = (x, w, d) => P.push([x, r], [x + 0.4, r - d], [x + w, r - d], [x + w + 0.4, r]);
+const supresor = (m, { x0 = 0, L, r, y = 0, modo, b = 18 + x0 }) => {
+  const P = [[x0, 0], [x0, r * 0.62], [x0 + 1, r * 0.68], [b - 3, r * 0.68], [b - 2, r * 0.8], [b, r * 0.94], [b + 2, r]], F = L - 8, f = (x, w, d) => P.push([x, r], [x + 0.4, r - d], [x + w, r - d], [x + w + 0.4, r]);
   if (modo === "anillos") for (let x = b + 10; x < F - 8; x += 11) f(x, 2.4, 1.1); else if (modo === "aletas") { for (let x = b + 5; x < F - 4; x += 5.4) f(x, 2.4, 2.4); } else { for (const x of [b + 8, b + 11.5, b + 15]) f(x, 1.6, 0.8); for (const x of [F - 18, F - 14.5, F - 11]) f(x, 1.6, 0.8); }
   P.push([F, r], [F + 0.5, r - 0.9], [F + 2, r - 0.9], [F + 2.5, r - 0.2], [L - 1.2, r - 0.2], [L, r - 1.6], [L, r * 0.55]); m.tor("x", P, [y, 0], 0.9, { n: 32 }); m.tor("x", [[L, r * 0.55], [L - 2, r * 0.5], [L - 2, 5.6]], [y, 0], 0.6, { n: 32 }); m.tor("x", [[L - 2, 5.6], [L - 24, 5.6], [L - 24, 0]], [y, 0], 0.15, { n: 32 });
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; m.tor("x", [[L - 0.1, 1.5], [L + 0.05, 1.5], [L + 0.05, 0]], [y + Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.76], 0.15, { n: 10 }); }
-  m.tor("x", [[4, r * 0.6], [4, r * 0.72], [12, r * 0.72], [12, r * 0.6]], [y, 0], 0.7, { n: 6, ang: 10 });
+  if (b - x0 > 14) m.tor("x", [[x0 + 4, r * 0.6], [x0 + 4, r * 0.72], [x0 + 12, r * 0.72], [x0 + 12, r * 0.6]], [y, 0], 0.7, { n: 6, ang: 10 });
   if (modo === "liso") for (let i = 0; i < 3; i++) for (const s of [1, -1]) m.ext("z", rr(L * 0.38 + i * L * 0.13, L * 0.05, y - 2.2, y + 2.2, 2.1, 4), Math.min(s * (r - 0.6), s * (r + 0.35)), Math.max(s * (r - 0.6), s * (r + 0.35)), 0.55, { bisel: 0.2 });
 };
 /** Palanca de montar en T: vástago, cruceta y cerrojos estriados (uno, o uno por lado). */
@@ -46,7 +46,67 @@ const palanca = (m, { a, dos }) => {
   for (const s of dos ? [-1, 1] : [-1]) { const q = (P) => (s > 0 ? P : P.map(([x, z]) => [x, -z]).reverse()); m.ext("y", redondo(q([[-8, 9], [6, 9], [10, a - 7], [8, a + 3], [-3, a + 4], [-8, a - 3]]), 1.2), -4.6, 4.4, 0.7, { bisel: 0.9 }); for (let i = 0; i < 5; i++) m.ext("y", rr(-3.4 + i * 2.6, 0.7, Math.min(s * (a + 2), s * (a + 4.6 - i * 0.25)), Math.max(s * (a + 2), s * (a + 4.6 - i * 0.25)), 0.5, 2), -3.6, 3.4, 0.6, { bisel: 0.25 }); m.tornillo("y", 4.2, 5, 1.9, [1, s * 13], 0.9); }
   if (!dos) for (let i = 0; i < 4; i++) m.ext("y", rr(-3 + i * 2.6, 0.7, a - 1, a + 0.8, 0.5, 2), -4, 2, 0.6, { bisel: 0.25 }); for (const z of [-4, 0, 4]) m.ext("x", rr(z, 0.7, -3.6, 1.4, 0.5, 2), -10.7, -9.6, 0.5, { bisel: 0.2 });
 };
+const gajoR = (r0, r1, a0, a1, n = 6) => { const g = (r, i) => { const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; return [Math.cos(a) * r, Math.sin(a) * r]; }; return [...Array.from({ length: n + 1 }, (_, i) => g(r1, i)), ...Array.from({ length: n + 1 }, (_, i) => g(r0, n - i))]; };
+/** Compensador de bloque: tacos con ánima unidos por el suelo y los costados, con lumbreras arriba. */
+const bloque = (m, { x0, x1, z, y, a, n }) => {
+  const L = x1 - x0, B = [circulo(0, 0, a, 24)], w = L * 0.2, q = (L - 2 * w) / n; for (const [p, r] of [[x0, x0 + w], [x1 - w, x1]]) m.ext("x", rr(0, z, -y, y, z * 0.28), p, r, 0.88, { bisel: 0.8, huecos: B }); for (let i = 1; i < n; i++) m.ext("x", rr(0, z - 0.3, -y + 0.3, y - 0.3, z * 0.28), x0 + w + q * i - q * 0.18, x0 + w + q * i + q * 0.18, 0.8, { bisel: 0.4, huecos: B });
+  for (const s of [1, -1]) m.ext("z", rr((x0 + x1) / 2, L / 2 - w * 0.6, -y * 0.86, y * 0.1, 0.8, 2), Math.min(s * (a + 0.8), s * (z - 0.8)), Math.max(s * (a + 0.8), s * (z - 0.8)), 0.8, { bisel: 0.3 }); m.ext("y", rr((x0 + x1) / 2, L / 2 - w * 0.6, -z * 0.8, z * 0.8, 0.8, 2), -y + 0.6, -a - 0.4, 0.8, { bisel: 0.3 });
+  for (const s of [1, -1]) { m.tornillo("z", s * (z - 0.2), s * (z + 0.7), y * 0.16, [x0 + w * 0.55, -y * 0.3]); m.ext("z", rr(x1 - w * 0.5, w * 0.12, -y * 0.6, y * 0.6, w * 0.1, 2), Math.min(s * (z - 0.3), s * (z + 0.2)), Math.max(s * (z - 0.3), s * (z + 0.2)), 0.35, { bisel: 0 }); }
+};
+/** Montura para el raíl de abajo: canal abierto arriba (o placa si `placa`) con mordaza y tornillos a los lados. */
+const colgar = (m, x0, x1, { placa } = {}) => {
+  m.ext("x", espejo(placa ? [[9, 0], [12.4, -1.4], [12.4, -6], [8.5, -10]] : [[7, -2], [8.8, 2], [10.2, 3.3], [11.6, 2.2], [11.6, -5], [8, -9]]), x0, x1, 0.85, { bisel: 0.7 }); const L = x1 - x0, xs = L > 34 ? [x0 + L * 0.25, x1 - L * 0.25] : [(x0 + x1) / 2], y = placa ? -3.8 : -1.8, z = placa ? 12.2 : 11.4;
+  for (const x of xs) { m.tornillo("z", z, z + 1.6, 2.8, [x, y]); m.ext("z", circulo(x, y, 2.8, 6), -z - 1.6, -z, 0.7, { bisel: 0.3 }); } for (const s of [1, -1]) m.ext("z", rr((x0 + x1) / 2, L / 2 - 2.5, y - 3.6, y - 2.9, 0.3, 1), Math.min(s * (z - 0.1), s * (z + 0.3)), Math.max(s * (z - 0.1), s * (z + 0.3)), 0.25, { bisel: 0 });
+};
+/** Empuñadura vertical: torneado con cinturas para los dedos, bandas estriadas y tapa roscada. */
+const vertical = (m, { y0, y1, r, ondas = 4 }) => {
+  const H = y0 - y1, P = [[y1, 0], [y1, r * 0.9], [y1 + 1.4, r * 1.12], [y1 + 8, r * 1.12], [y1 + 9, r * 1.02], [y1 + 9.5, r * 0.96]], a = y1 + 10, b = y0 - 8; for (let i = 0; i <= ondas * 8; i++) { const t = i / (ondas * 8); P.push([a + (b - a) * t, r * (0.95 + 0.06 * Math.cos(t * ondas * 2 * Math.PI))]); } P.push([b + 3, r * 0.92], [y0, r * 0.98], [y0, 0]); m.tor("y", P, [0, 0], 0.8, { n: 28 });
+  m.tor("y", [[y1 + 2, r], [y1 + 2, r * 1.17], [y1 + 7.4, r * 1.17], [y1 + 7.4, r]], [0, 0], 0.6, { n: 40, mol: 0.6 }); for (let k = 0; k < ondas; k++) { const c = a + ((b - a) * (k + 0.5)) / ondas; for (const d of [-3.2, 0, 3.2]) m.tor("y", [[c + d - 0.8, r * 0.86], [c + d - 0.6, r * 0.97], [c + d + 0.6, r * 0.97], [c + d + 0.8, r * 0.86]], [0, 0], 0.6, { n: 28 }); }
+  m.ext("y", rr(0, r * 0.5, -0.9, 0.9, 0.7, 2), y1 - 0.2, y1 + 0.3, 0.2, { bisel: 0 }); void H;
+};
+/** Foco: casquillo con dientes, reflector y cristal. */
+const foco = (m, x0, x1, r, y, z) => { m.tor("x", [[x0, r * 0.7], [x0, r * 0.94], [x0 + 1, r], [x1 - 1.4, r], [x1 - 0.8, r * 0.94], [x1 - 0.8, r * 0.82]], [y, z], 0.85); m.tor("x", [[x1 - 0.8, r * 0.82], [x1 - 5.5, r * 0.3], [x1 - 5.5, 0]], [y, z], 1); for (let i = 0; i < 8; i++) m.ext("x", gajoR(r * 0.8, r * 0.99, i * 45 + 6, i * 45 + 34, 3).map(([a, b]) => [z + a, y + b]), x1 - 1.6, x1, 0.8, { bisel: 0.2 }); };
 const M = {
+  "k-device-flashlight-01": (m) => {
+    const y = -22.6; colgar(m, -20, 18); m.ext("z", redondo([[-16, -7], [14, -7], [11, -16], [-13, -16]], 1.2), -6, 6, 0.8, { bisel: 0.8 }); m.ext("x", circulo(0, y, 11, 28), -11, 9, 0.75, { bisel: 0.7, huecos: [circulo(0, y, 8.6, 28)] });
+    m.pomo("x", -17, -28, 9.8, [y, 0], 0.7, { ranura: false }); m.tor("x", [[-29.4, 0], [-29.4, 4], [-28.4, 5.4], [-27.6, 5.4]], [y, 0], 0.4, { n: 20 }); m.tor("x", [[-18, 0], [-18, 8.8], [-13, 8.8], [-12.6, 8.2], [10, 8.2], [10.6, 8.8], [14, 8.8], [16, 10.4], [18, 12.2], [22, 12.2], [22.5, 10.8], [24, 10.8], [24.5, 12.2], [26, 12.2], [26.5, 10.8], [28, 10.8], [28.5, 12.2], [30, 12.2], [30.5, 10.8], [32, 10.8], [32.5, 12.2], [37, 12.2]], [y, 0], 0.88); foco(m, 36, 44.7, 12.9, y, 0); m.pomo("z", 10.4, 13.4, 3.6, [-1, y], 0.7, { n: 20 });
+  },
+  "k-device-laser-01": (m) => {
+    const y = -20.6; colgar(m, -20, 18); m.ext("x", gajo(10.8, -32, -7.6, 4), -25, 33, 0.88, { bisel: 1.1 }); m.tor("x", [[32, 8.6], [35, 8.6], [36, 7.6], [39, 7.6], [39, 5]], [y, 0], 0.75); m.tor("x", [[39, 5], [36.4, 2.4], [36.4, 0]], [y, 0], 0.25); m.pomo("x", -24.5, -29, 8.4, [y, 0]);
+    for (const s of [1, -1]) { m.ext("z", rr(-4, 15, -26, -14, 1.4), Math.min(s * 10.5, s * 11.5), Math.max(s * 10.5, s * 11.5), 0.65, { bisel: 0.4 }); for (const [x, yy] of [[-21, -12], [-21, -28], [28.5, -12]]) m.tornillo("z", s * 10.6, s * 11.4, 1.3, [x, yy]); m.pomo("z", s * 10.5, s * 12.6, 3, [21.5, -19], 0.7, { n: 18 }); } m.pomo("y", -31.8, -34, 3, [21.5, 0], 0.7, { n: 18 }); for (const x of [-12, -6, 0, 6]) m.ext("y", rr(x, 1, -6, 6, 0.8, 2), -32.7, -31.6, 0.55, { bisel: 0.3 });
+  },
+  "k-device-laserlight-01": (m) => {
+    colgar(m, -14, 16); m.ext("x", rr(0, 16.6, -27.6, -7.4, 4), -21, 23, 0.88, { bisel: 1.4 }); foco(m, 22, 28.6, 7.2, -17.4, 7.6); m.tor("x", [[22, 4.6], [27, 4.6], [27.6, 4], [27.6, 2.6]], [-17.4, -8.4], 0.75, { n: 20 }); m.tor("x", [[27.6, 2.6], [25.6, 1.4], [25.6, 0]], [-17.4, -8.4], 0.25, { n: 20 });
+    for (const s of [1, -1]) { m.ext("x", rr(s * 8.4, 5.6, -22, -13, 1.6), -24, -20.6, 0.45, { bisel: 0.7 }); m.ext("z", rr(1, 14, -22, -12.6, 1.4), Math.min(s * 16.2, s * 17.3), Math.max(s * 16.2, s * 17.3), 0.7, { bisel: 0.4 }); m.tornillo("z", s * 16.2, s * 17.2, 1.4, [-17, -17.4]); m.pomo("z", s * 16.2, s * 18, 2.4, [19, -13], 0.7, { n: 16 }); } m.ext("y", rr(0, 15, -10, 10, 2), -28.4, -27, 0.7, { bisel: 0.4 }); m.pomo("y", -27.8, -29.4, 4.6, [8, 0], 0.7, { n: 24 });
+  },
+  "k-device-foregrip-01": (m) => { colgar(m, -26.8, 26.8); m.ext("z", redondo([[-25, -8], [25, -8], [16, -17], [-16, -17]], 2), -10, 10, 0.85, { bisel: 1.4 }); vertical(m, { y0: -16, y1: -105, r: 14.4 }); },
+  "k-device-foregrip-02": (m) => {
+    colgar(m, -22, 28); m.ext("z", redondo([[-20, -7.5], [27, -7.5], [27, -16], [-20, -16]], 2), -10, 10, 0.85, { bisel: 1.4 }); m.ext("z", redondo([[-14, -14], [18, -14], [18, -24], [12, -36], [9, -52], [2, -66], [-2, -83], [-34, -72], [-27, -54], [-20, -40], [-13, -28]], 3), -12.4, 12.4, 0.8, { bisel: 3.6 }); m.ext("z", redondo([[-1, -81], [-3.4, -87], [-37, -75.5], [-34.6, -70]], 1.4), -13, 13, 0.6, { bisel: 1 });
+    for (const s of [1, -1]) { for (let i = 0; i < 9; i++) { const y = -31 - i * 4.4, x = -4 - i * 1.55; m.ext("z", redondo([[x - 8.5, y - 1.6], [x + 8.5, y + 1.4], [x + 8.5, y + 2.8], [x - 8.5, y - 0.2]], 0.5), Math.min(s * 12, s * 13.1), Math.max(s * 12, s * 13.1), 0.6, { bisel: 0.4 }); } m.tornillo("z", s * 12, s * 13, 2.4, [0, -21]); }
+  },
+  "k-device-foregrip-lagvertical": (m) => { colgar(m, -20, 20, { placa: true }); vertical(m, { y0: -9, y1: -100, r: 13.4, ondas: 3 }); },
+  "k-device-foregrip-lagangulado": (m) => {
+    colgar(m, -30, 30, { placa: true }); m.ext("z", redondo([[-39, -9], [39, -9], [36, -14.5], [-15, -40], [-25, -41], [-38, -30]], 3), -11.6, 11.6, 0.82, { bisel: 2.4, huecos: [redondo([[-29, -15], [14, -15], [-16, -30.5], [-28, -26]], 2.4)] });
+    for (let i = 0; i < 10; i++) { const t = i / 9, x = 26 - t * 36, y = -19.7 - t * 18; m.ext("z", redondo([[x - 1, y - 1.4], [x + 1, y - 0.4], [x + 1, y + 1.6], [x - 1, y + 0.6]], 0.4), -8.4, 8.4, 0.6, { bisel: 0.4 }); } for (const s of [1, -1]) for (const [x, y] of [[-33.5, -13.5], [25, -12.6]]) m.tornillo("z", s * 11.4, s * 12.2, 1.5, [x, y]);
+  },
+  "k-device-foregrip-lagtope": (m) => {
+    colgar(m, -20, 20, { placa: true }); m.ext("z", redondo([[-18, -9], [18, -9], [14, -17], [11, -31], [6, -35], [-1, -34], [-8, -22]], 2.4), -10.8, 10.8, 0.82, { bisel: 2, huecos: [redondo([[-6, -13.5], [9, -13.5], [6, -27], [2, -27]], 1.8)] }); for (let i = 0; i < 5; i++) { const t = i / 4, x = -9.6 + t * 8, y = -20 - t * 11.6; m.ext("z", rr(x, 1, y - 1, y + 1, 0.6, 2), -8, 8, 0.6, { bisel: 0.3 }); }
+  },
+  "k-muzzledevice-556-01": (m) => supresor(m, { x0: -7.8, L: 128.6, r: 13, modo: "anillos" }),
+  "k-muzzledevice-556-02": (m) => supresor(m, { x0: -7.8, L: 128.6, r: 13.4, modo: "aletas" }),
+  "k-muzzledevice-9-01": (m) => supresor(m, { x0: -3.3, L: 108.6, r: 13.4, modo: "liso" }),
+  "k-muzzledevice-9-02": (m) => supresor(m, { x0: -3.3, L: 62, r: 17.4, modo: "aletas", b: 8 }),
+  "k-muzzledevice-12ga-01": (m) => supresor(m, { x0: -10.1, L: 128.6, r: 19, modo: "anillos" }),
+  "k-muzzledevice-9-03": (m) => bloque(m, { x0: -3.3, x1: 27, z: 12.4, y: 10.6, a: 6, n: 3 }),
+  "k-muzzledevice-12ga-03": (m) => bloque(m, { x0: -10, x1: 70, z: 19, y: 17.4, a: 11, n: 5 }),
+  "k-muzzledevice-556-03": (m) => { // apagallamas de tres puntas
+    m.tor("x", [[-7.8, 6], [-7.8, 9.6], [-7, 10.2], [-1, 10.2], [0, 9.2], [6, 9.2], [7, 10.6], [12, 10.6], [14, 10.6], [14, 5]], [0, 0], 0.88); m.tor("x", [[-6, 9], [-6, 10.9], [-2, 10.9], [-2, 9]], [0, 0], 0.7, { n: 6, ang: 10 }); m.tor("x", [[14, 5.2], [-7.8, 5.2]], [0, 0], 0.2);
+    for (let i = 0; i < 3; i++) m.ext("x", gajoR(6.2, 10.6, i * 120 + 14, i * 120 + 106, 8), 12, 49.8, 0.88, { bisel: 0.5, def: (x, y, z) => { const k = 1 - Math.max(0, x - 40) * 0.012; return [x, y * k, z * k]; } });
+  },
+  "k-muzzledevice-12ga-02": (m) => { // rompepuertas con corona
+    m.tor("x", [[-10, 11], [-10, 16.4], [-9, 17.2], [4, 17.2], [6, 19], [16, 19], [16.6, 17.6], [18.6, 17.6], [19.2, 19], [40, 19], [40, 11]], [0, 0], 0.88, { n: 32 }); m.tor("x", [[40, 11], [-10, 11]], [0, 0], 0.2, { n: 32 }); m.tor("x", [[58, 12.6], [58, 19], [66, 19], [66, 12.6]], [0, 0], 0.88, { n: 32 }); m.tor("x", [[66, 12.6], [58, 12.6]], [0, 0], 0.4, { n: 32 });
+    for (let i = 0; i < 6; i++) { m.ext("x", gajoR(12.6, 18.7, i * 60 + 6, i * 60 + 34, 4), 39, 59, 0.85, { bisel: 0.4 }); m.ext("x", gajoR(12.6, 18.9, i * 60, i * 60 + 42, 6), 65, 80, 0.8, { bisel: 0.5, def: (x, y, z) => { const k = x > 70 ? 1 - (x - 70) * 0.012 : 1; return [x, y * k, z * k]; } }); m.tor("x", [[8 + 0, 18.6], [8, 19.7], [9.4, 19.7], [9.4, 18.6]], [0, 0], 0.6, { n: 40, mol: 0.4 }); }
+  },
   "k-charginghandle-556-01": (m) => palanca(m, { a: 23 }),
   "k-charginghandle-556-02": (m) => palanca(m, { a: 25, dos: true }),
   "k-att-reddot-lprabiertocompacto": (m) => { // microrrojo cerrado de caja

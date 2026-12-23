@@ -557,7 +557,10 @@ export class Gun {
     this.strobe = lk === "strobe";
     m.group.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(part.object).applyMatrix4(m.group.matrixWorld.clone().invert());
-    const c = b.getCenter(new THREE.Vector3()), r = Math.max(0.004, Math.min(b.max.y - b.min.y, b.max.z - b.min.z) * 0.32);
+    // El foco va en la cara de delante del aparato (el centro de la caja entera, con la montura, caía por encima de la bombilla)
+    const cara = new THREE.Box3(), inv0 = m.group.matrixWorld.clone().invert(), pv = new THREE.Vector3();
+    part.object.traverse((o) => { const me = o as THREE.Mesh, p = me.isMesh ? me.geometry.getAttribute("position") : null; if (p) for (let i = 0; i < p.count; i++) if (pv.fromBufferAttribute(p, i).applyMatrix4(me.matrixWorld).applyMatrix4(inv0).x > b.max.x - 0.0025) cara.expandByPoint(pv); });
+    const ok = !cara.isEmpty() && cara.max.y - cara.min.y > 0.004, f = ok ? cara : b, c = f.getCenter(new THREE.Vector3()), r = Math.max(0.004, Math.min(f.max.y - f.min.y, f.max.z - f.min.z) * (ok ? 0.4 : 0.32));
     const root = new THREE.Group(); root.position.set(b.max.x + 0.001, c.y, c.z); m.group.add(root);
     // Variedad por arma (semilla): color del láser y tono/apertura de la linterna
     let sd = ((this.item?.spec.seed ?? 1) * 2654435761) >>> 0; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
