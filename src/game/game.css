@@ -591,12 +591,13 @@ body.touch #furnhud .fh-btns button, body.touch #furnbar .fh-slot { min-height: 
 #xphud b { background: rgba(4, 8, 10, .6); padding: 1px 5px; }
 #superhud .sp-dial { background: radial-gradient(circle closest-side, rgba(4, 8, 10, .6) 92%, transparent); } #superhud:not(.ready):not(.on) { color: #cfc8b8; }
 #tensionrisk { opacity: 1; color: #ffb48a; }
+#modestatus { max-width: min(720px, calc(100vw - 680px)); }
 @media (max-width: 1100px) { #xphud .bar { width: 90px; } #modestatus { max-width: calc(100vw - 590px); } #modestatus::before, #modestatus::after { display: none; } }
 @media (max-height: 520px) { .tension-warning .tension-card { margin-top: 78px; } }
 body:not(.in-menu) #savedot { background: rgba(4, 8, 10, .5); padding: 1px 5px; }
 body.touch #weaponhud { background: linear-gradient(to left, rgba(6, 13, 16, .72) 85%, rgba(10, 20, 24, 0)); } body.touch #wname, body.touch #ammo small { color: #e4f6f7; }
 /* Mientras sale el aviso de tensión, el otro aviso espera a la izquierda (caía sobre el dial y los botones) */
-@media (max-height: 520px) { body:has(.tension-warning) #toast { left: 16px; right: auto; transform: none; max-width: 380px; box-sizing: border-box; bottom: 100px !important; } }
+@media (max-height: 900px) { body:has(.tension-warning) #toast { left: 16px; right: auto; transform: none; max-width: 380px; box-sizing: border-box; bottom: 100px !important; } }
 body.touch:has(.tension-warning):not(.in-menu) #toast { left: 128px; right: auto; transform: none; max-width: 230px; box-sizing: border-box; font-size: 14px; bottom: 84px !important; }
 @media (max-width: 760px) and (orientation: portrait) {
   body.touch:has(.tension-warning):not(.in-menu) #toast { left: 12px; bottom: 310px !important; }
