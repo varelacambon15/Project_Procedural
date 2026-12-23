@@ -20,6 +20,6 @@ describe("tamaño del texto", () => {
     const left = [...out.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:font-size|--fs|[{;\s]font)\s*:\s*([^;}]+)/g)].filter((m) => /\dpx/.test(m[1]) && !m[1].includes("--tx"));
     expect(left.map((m) => m[0])).toEqual([]);
     const flat = (s: string) => s.replace(/\s+/g, " ").replace(/ (?=[;}!])/g, "");
-    expect(flat(undo(out))).toBe(flat(css));
+    expect(flat(undo(out)) === flat(undo(css))).toBe(true); // (undo también en la hoja: algún tamaño ya lleva --txg a mano)
   });
 });

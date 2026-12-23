@@ -1,7 +1,7 @@
 // Opciones de la tarea 24: migración de lo guardado, sensibilidad por mira, zona muerta y sacudidas.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasKey } from "../src/i18n";
-import { stick } from "../src/game/input";
+import { BIND_ORDER, PAD_ORDER, stick } from "../src/game/input";
 import { COLOR_MODES, lookScale, migrateSettings, RANGES, sideFov, zoomSensKey, type Settings } from "../src/game/settings";
 
 const KEY = "pp.settings";
@@ -76,7 +76,7 @@ describe("zona muerta del mando", () => {
 
 describe("textos y límites de las opciones nuevas", () => {
   it("todo tiene texto en los dos idiomas", () => {
-    const keys = [...Object.keys(RANGES).map((k) => `set.${k}`), ...COLOR_MODES.map((m) => `set.cb.${m}`), ...["foe", "boss", "ally", "goal"].map((k) => `set.cb.${k}`), "set.stickL", "set.stickR"];
+    const keys = [...Object.keys(RANGES).map((k) => `set.${k}`), ...COLOR_MODES.map((m) => `set.cb.${m}`), ...["foe", "boss", "ally", "goal"].map((k) => `set.cb.${k}`), "set.stickL", "set.stickR", ...BIND_ORDER.map((a) => `bind.${a}`), ...PAD_ORDER.map((a) => `pbind.${a}`)];
     for (const l of ["es", "en"] as const) expect(keys.filter((k) => !hasKey(l, k))).toEqual([]);
   });
   it("el campo de visión dice cuánto se ve a lo ancho", () => { expect(sideFov(75, 16 / 9)).toBe(108); expect(sideFov(60, 16 / 9)).toBe(91); expect(sideFov(100, 16 / 9)).toBe(129); });

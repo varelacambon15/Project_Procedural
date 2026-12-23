@@ -633,20 +633,21 @@ body.touch:has(.tension-warning):not(.in-menu) #toast { left: 128px; right: auto
 :root[data-tx] #slots { flex-direction: column; align-items: flex-end; gap: 2px; }
 :root[data-tx] #slots span { max-width: 260px; }
 :root[data-tx] #xphud small { position: absolute; left: 0; top: calc(100% + 26px); white-space: nowrap; }
+/* la ayuda de teclas, ya más alta, no cabe entre la vida y el arma sin tapar granada y equipo: va encima de la vida */
+:root[data-tx] #hint { left: max(24px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); max-width: 280px; text-align: left; line-height: 1.35; }
+:root[data-tx] :is(#objmark, #coremark) span { background: rgba(4, 8, 10, .92) !important; } /* la marca se mueve: si cruza la ayuda, se lee la marca */
 @media (max-width: 1100px) {
-  :root[data-tx] body:not(.touch) #hint { max-width: 29vw; }
-  :root[data-tx] body:not(.touch) #eqdock { bottom: 76px; }
-  :root[data-tx] body:not(.touch) #superhud { bottom: 122px; }
   :root[data-tx] body:not(.touch) #huntterm { bottom: 128px; gap: 6px; }
 }
 @media (max-height: 520px) { :root[data-tx] #pickcard { top: 36%; zoom: .74; } :root[data-tx] body:not(.touch) #prompt { top: 52%; } }
 :root[data-tx] body.touch #weaponhud { padding-block: 0; row-gap: 0; } :root[data-tx] body.touch #ammo { font-size: 34px; } :root[data-tx] body.touch #wicon { width: 36px; }
 :root[data-tx] body.touch:not(.in-menu) #toast { font-size: 14px; max-width: 250px; }
+:root[data-tx] body.touch #cpobj span { font-size: calc(13px * var(--txg, 1)); } :root[data-tx] body.touch #modestatus { font-size: calc(15px * var(--txg, 1)); } :root[data-tx] body.touch #cpobj b { font-size: calc(11px * var(--txg, 1)); } :root[data-tx] body.touch #cpobj .cpch { font-size: calc(10px * var(--txg, 1)); } /* en el móvil el objetivo crece la mitad: con todo no cabría sobre la vida */
 @media (max-height: 520px) and (orientation: landscape) {
-  :root[data-tx] body.touch:not(.in-menu) #toast { top: 96px; left: 128px; transform: none; box-sizing: border-box; }
+  :root[data-tx] body.touch:not(.in-menu) #toast { top: 100px; left: 128px; transform: none; box-sizing: border-box; }
   :root[data-tx] body.touch #prompt { max-width: 200px; }
   :root[data-tx] body.touch #pickcard { top: 58%; zoom: .64; }
-  :root[data-tx] body.touch #cpobj { max-width: calc(100vw - 430px); }
+  :root[data-tx] body.touch #cpobj { max-width: calc(100vw - 430px); } :root[data-tx] body.touch #cpobj .cpch { flex: 0 1 auto; min-width: 0; }
   :root[data-tx] #furntouch { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 760px) and (orientation: portrait) {

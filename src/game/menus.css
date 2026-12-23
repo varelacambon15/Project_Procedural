@@ -856,6 +856,7 @@ body.touch .cyc { align-items: center; }
 :root[data-tx] .tile .lbl { letter-spacing: -.02em; }
 :root[data-tx] .tile:is(:has(.fav), :has(.pinned)) .dm { padding-right: 44px; }
 :root[data-tx] .tile.small .fav { left: auto; right: 6px; } :root[data-tx] .tile.small .pinned { left: auto; right: 24px; } :root[data-tx] .tile.small .fresh { left: auto; right: 6px; top: 6px; bottom: auto; }
+:root[data-tx] .stats { column-gap: 7px; } :root[data-tx] .stats .meter { min-width: 18px; }
 :root[data-tx] .hknode b { overflow-wrap: anywhere; font-size: 1em; }
 :root[data-tx] .zone { grid-template-columns: auto minmax(0, 1fr); }
 :root[data-tx] .zone > .btn { grid-column: 1 / -1; justify-self: end; }
@@ -874,6 +875,8 @@ body.touch .cyc { align-items: center; }
   :root[data-tx] .slotbtn { padding-inline: 7px; } :root[data-tx] .slotbtn .zst { max-width: 150px; }
   :root[data-tx] .ws .view { grid-template-rows: minmax(190px, 1fr) auto; }
   :root[data-tx] .ws .card .stats { font-size: 12px; }
+  :root[data-tx] .ctrl { grid-template-columns: minmax(0, 1fr); }
+  :root[data-tx] .cmprows { font-size: 11px; } :root[data-tx] .cmprows > * { padding-left: 6px; } :root[data-tx] .cmprows .k { padding-left: 0; overflow-wrap: anywhere; }
 }
 @media (max-height: 420px) and (orientation: landscape) {
   :root[data-tx] .brandcol { gap: 4px; } :root[data-tx] .mi { font-size: 16px; letter-spacing: 0; line-height: 1.05; }
