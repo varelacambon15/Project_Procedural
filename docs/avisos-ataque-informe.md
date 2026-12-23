@@ -27,7 +27,7 @@ Corregidos 14 tipos. Sin medir, según el código: jefes de etapa 900, núcleo 1
 ## Cambios
 
 - **Imagen:** brillo en la boca del arma (o delante del cuerpo) y un aro que se cierra hasta el golpe; rojo si hace 12 o más de daño, naranja si no. Sin luces.
-- **Sonido:** antes, ninguno. Seis avisos procedurales con posición (golpe, disparo, carga, láser, caída, pitido) que suben hacia el impacto. Máximo cinco a la vez y prioridad al más cercano.
+- **Sonido:** antes, ninguno. Seis avisos procedurales con posición, que suben hacia el impacto. Máximo cinco a la vez y prioridad al más cercano.
 - **Kamikaze:** comportamiento y aspecto intactos; ahora pita más deprisa al acercarse.
 - **Error corregido:** el centinela y el rodante de reserva (salen si falla su modelo) daban error al crearse.
 
@@ -42,5 +42,5 @@ La cadencia y el daño no cambian: la espera corre durante el aviso.
 ## No visto en juego
 
 - El volumen frente a disparos y música no se ha escuchado con altavoces.
-- Si 350 ms bastan jugando de verdad en las dificultades altas.
-- El rendimiento con muchos avisos a la vez en una gráfica real.
+- Si 350 ms bastan en dificultades altas.
+- Rendimiento en una gráfica real.
