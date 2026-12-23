@@ -30,6 +30,8 @@ function prisma(g, poly, z0, z1, c) {
   for (let k = 0; k < 2; k++) { const s = k ? -1 : 1; prisma(g, [[0.003, -0.0035], [0.0072, -0.0035], [0.0072, 0.0035], [0.003, 0.0035]], s > 0 ? 0.0116 : -0.0128, s > 0 ? 0.0128 : -0.0116, c); } // (planos para la llave)
   const q = { ...ps[0], P: g.P, N: g.N, C: g.C, idx: g.idx }, b = boxOf([q]); writeFileSync(DIR + e.file, build([q])); e.bounds = { min: b.lo.map(r4), max: b.hi.map(r4) }; if (e.profile) e.profile = profile([q], e.profile.top?.length ?? 16); e.triangles = g.idx.length / 3; console.log("k-att-brake-lp5bolpm1:", antes, "->", g.idx.length / 3, "tri", JSON.stringify(e.bounds));
 }
+/** Caja en x de la isla (vértices soldados) a la que pertenece cada vértice. */
+function islas(p) { const n = p.P.length / 3, par = Array.from({ length: n }, (_, i) => i), F = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map(); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(p.P[i * 3 + c] * 1e4)).join(); if (m.has(k)) par[F(i)] = F(m.get(k)); else m.set(k, i); } for (let i = 0; i < p.idx.length; i += 3) { par[F(p.idx[i])] = F(p.idx[i + 1]); par[F(p.idx[i + 1])] = F(p.idx[i + 2]); } const C = new Map(); for (const i of p.idx) { const r = F(i), b = C.get(r) ?? [9, -9]; C.set(r, [Math.min(b[0], p.P[i * 3]), Math.max(b[1], p.P[i * 3])]); } return (i) => C.get(F(i)); }
 /** Añade triángulos a la pieza `rol` de un arma y pone al día sus cajas. */
 function anade(id, rol, marca, f) {
   const e = MAN.weapons.find((w) => w.id === id); if (e[marca]) return; const ps = parse(readFileSync(DIR + e.file)), r = ps.find((p) => p.role === rol), g = nuevo(), k = r.C?.k ?? 3, col = r.C ? [0, 1, 2].map((c) => { const v = r.C.d.filter((_, i) => i % k === c).sort((a, b) => a - b); return v[v.length >> 1]; }) : [1, 1, 1]; f(g, col, e);
@@ -91,4 +93,10 @@ anade("x-k-borgia-12", "front", "tapaDeposito", (g, c) => torno(g, [[0.392, 0.01
     q.sockets.muzzle = { ...q.sockets.muzzle, pos: [0.5545, 0.0693, 0.0009], diameter: 0.0252 };
   });
 }
+// Guardamontes que acababan en una pletina al aire delante del gatillo: se cierran hasta el cajón
+anade("x-fusil-1", "grip", "guardamonte", (g, c) => tira(g, curva([[-0.104, -0.0605], [-0.0935, -0.0585], [-0.0875, -0.05], [-0.0855, -0.03], [-0.086, 0.0], [-0.0885, 0.02]]), 0.0048, 0.013, c));
+anade("x-subfusil-1", "grip", "guardamonte", (g, c) => tira(g, curva([[-0.06, -0.0245], [-0.0515, -0.0232], [-0.0475, -0.0175], [-0.0485, -0.008], [-0.0535, 0.003], [-0.0575, 0.0125]]), 0.0034, 0.0085, c));
+// x-sniper-2: un aro diminuto pegado a la empuñadura y ningún gatillo. Fuera el aro; guardamonte hasta el cajón y gatillo curvo.
+{ const e = MAN.weapons.find((w) => w.id === "x-sniper-2"); if (!e.gatillo) { const ps = parse(readFileSync(DIR + e.file)), p = ps.find((q) => q.role === "grip"), M = islas(p); p.idx = p.idx.filter((_, i) => { const b = M(p.idx[i - (i % 3)]); return !(b[1] > -0.2145 && b[0] > -0.25); }); writeFileSync(DIR + e.file, build(ps)); } }
+anade("x-sniper-2", "grip", "gatillo", (g, c) => { tira(g, curva([[-0.25, -0.044], [-0.238, -0.0505], [-0.222, -0.0525], [-0.2085, -0.048], [-0.2025, -0.035], [-0.2015, -0.018], [-0.2015, -0.001]]), 0.0032, 0.0075, c); tira(g, curva([[-0.2245, 0.0], [-0.2215, -0.012], [-0.2225, -0.022], [-0.2215, -0.031], [-0.2175, -0.0385]]), 0.0042, 0.006, c.map((q) => q * 0.8)); });
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

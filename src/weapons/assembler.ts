@@ -909,6 +909,14 @@ export class WeaponAssembler {
         if (Number.isFinite(yr) && Number.isFinite(yf)) { railTop = railTop ?? new THREE.Vector3(xr, yr, 0); railFront = railFront ?? new THREE.Vector3(xf, yf, 0); }
       }
     }
+    // Ancla del alza en la cola del cajón, más baja que su lomo (tundra-7: sobre la muñeca, en un poste): se asienta en el lomo
+    if (ironSet && railTop && railFront && spec.layout === "modular-long" && spec.type !== "shotgun") {
+      group.updateMatrixWorld(true);
+      const rs: THREE.Object3D[] = parts.filter((p) => p.role === "receiver").map((p) => p.object), b = new THREE.Box3(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); for (const o of rs) b.expandByObject(o);
+      const topAt = (x: number) => { let top = -Infinity; for (const z of [0, -0.005, 0.005]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(rs, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+      const x = b.min.x + (b.max.x - b.min.x) * 0.4, y = b.isEmpty() ? -Infinity : topAt(x);
+      if (railTop.x < b.min.x + (b.max.x - b.min.x) * 0.2 && y > railTop.y + 0.012) railTop = new THREE.Vector3(x, y, 0);
+    }
     if (ironSet && railTop && railFront) {
       // Miras de hierro: alza en raíl_superior y punto en raíl_frontal, con los alzadores a la altura que deja la línea
       // centro_lente → punta paralela al cañón (si se sale del rango, al máximo)
