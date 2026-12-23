@@ -46,7 +46,7 @@ export class InventoryScreen {
   constructor(private inv: Inventory, private thumbs: Thumbnails, private hooks: InventoryHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
     this.el.addEventListener("mouseover", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile && document.body.classList.contains("pad")) this.select(Number(tile.dataset.uid)); });
-    this.el.addEventListener("focusin", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile) this.select(Number(tile.dataset.uid), false); });
+    this.el.addEventListener("focusin", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile && !this.restoring) this.select(Number(tile.dataset.uid), false); });
     this.el.addEventListener("contextmenu", (e) => { e.preventDefault(); const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile) { this.select(Number(tile.dataset.uid)); this.quickEquip(); } });
     inv.onChange(() => { if (this.isOpen) this.render(); });
     this.dragAndDrop();
@@ -151,7 +151,7 @@ export class InventoryScreen {
     // E36: la entrada de los paneles (sube 10 px y aparece) solo al abrir, no en cada redibujo
     this.el.classList.add("opening"); clearTimeout(this.openT); this.openT = setTimeout(() => this.el.classList.remove("opening"), 600);
     this.drawn = ""; this.grab = null; this.selArmor = this.selNade = this.selGadget = null;
-    if (this.pin != null && !(storage ? this.inv.all : this.inv.carried).some((x) => x.uid === this.pin)) this.pin = null;
+    this.pin = null; // (cada visita empieza sin comparar)
     this.el.classList.toggle("storage-mode", storage);
     this.el.querySelector("h1")!.textContent = t(storage ? "ui.storage" : "ui.inventory");
     const w = this.selected && this.inv.find(this.selected.uid);
@@ -251,6 +251,7 @@ export class InventoryScreen {
     el.innerHTML = (InventoryScreen.TABS).map((k) => `<button type="button" class="chip ${this.tab === k ? "on" : ""}" data-tab="${k}">${t(`sp.tab.${k}`)}</button>`).join("");
   }
 
+  private restoring = false;
   /** Pestaña (y modo almacén) del último dibujo: el desplazamiento solo se conserva si se redibuja lo mismo. */
   private drawn = "";
   /** Redibuja conservando el desplazamiento de los paneles y el foco (E36: antes volvían arriba en cada refresco). */
@@ -264,7 +265,8 @@ export class InventoryScreen {
     // Si lo enfocado ya no está (vendida, guardada, desactivado), el foco pasa a lo que ocupa su sitio: nunca se pierde
     const again = this.el.querySelector<HTMLElement>(key), tiles = this.el.querySelectorAll<HTMLElement>(TILES);
     const to = again && !(again as HTMLButtonElement).disabled ? again : at >= 0 ? tiles[Math.min(at, tiles.length - 1)] : this.el.querySelector<HTMLElement>(".list .tile.sel") ?? tiles[0];
-    to?.focus({ preventScroll: true });
+    // (devolver el foco a su loseta no la elige: con el cursor del mando sobre otra, la elección saltaba de vuelta)
+    this.restoring = to === again && this.selected != null; to?.focus({ preventScroll: true }); this.restoring = false;
   }
   private draw() {
     this.renderTabs();
@@ -402,7 +404,7 @@ export class InventoryScreen {
     if (this.sel === uid) return;
     this.sel = uid;
     { const it = this.inv.byUid(uid); if (it?.fresh) { it.fresh = false; this.el.querySelector(`.tile[data-uid="${uid}"] .fresh`)?.remove(); } } // (4e: vista = deja de ser nueva)
-    if (rerender) { const f = document.activeElement as HTMLElement | null; const keep = f?.closest<HTMLElement>(".tile")?.dataset.uid; this.render(); if (keep) this.el.querySelector<HTMLElement>(`.tile[data-uid="${keep}"]`)?.focus({ preventScroll: true }); }
+    if (rerender) this.render(); // (conserva el foco)
     else this.renderDetail();
   }
   private renderDetail() {

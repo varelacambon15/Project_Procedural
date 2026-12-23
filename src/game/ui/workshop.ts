@@ -124,7 +124,7 @@ export class WorkshopScreen {
     this.tuneBase = null; this.tuneDirty = false; this.loadoutsOpen = false; this.loPreview = null;
     this.fitCache.clear(); this.pvUid = null; this.explainKey = null; this.slotGeo = {};
     this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
-    if (this.pin != null && !this.inv.carried.some((x) => x.uid === this.pin)) this.pin = null;
+    this.pin = null; // (cada visita empieza sin comparar)
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.view.onSlots = (p) => this.drawSlots(p);
     this.render();
@@ -148,9 +148,10 @@ export class WorkshopScreen {
   /** Orden, filtros, favorita y comparar: van dentro de la lista (se desplazan con ella y no le quitan sitio). */
   private toolsHTML() {
     const it = this.sel, fav = !!it?.spec.fav, pinned = !!it && this.pin === it.uid, f = this.filter;
-    const cyc = (k: string, lab: string, v: string) => `<button type="button" class="cyc" data-cyc="${k}"><span>${lab}</span><b>${v}</b></button>`;
+    const favT = t(fav ? "ui.unfav" : "ui.favBtn"), cmpT = t(this.pin == null ? "cmp.do" : pinned ? "cmp.stop" : "cmp.other");
+    const cyc = (k: string, lab: string, v: string) => `<button type="button" class="cyc" data-cyc="${k}" title="${lab}" aria-label="${lab}: ${v}"><span>${lab}</span><b>${v}</b></button>`;
     return `<div class="wstools">${cyc("sort", t("ui.sortBy"), t(`sort.${this.sort}`))}${cyc("cls", t("ui.class"), f.cls === "all" ? t("ui.all") : t(`type.${f.cls}`))}${cyc("mark", "★", t(`mark.${f.mark}`))}
-      ${it ? `<button type="button" class="chip ${fav ? "on" : ""}" data-act="fav" aria-pressed="${fav}">★ ${t(fav ? "ui.unfav" : "ui.favBtn")}</button><button type="button" class="chip ${pinned ? "on" : ""}" data-act="cmp" aria-pressed="${pinned}">⇄ ${t(this.pin == null ? "cmp.do" : pinned ? "cmp.stop" : "cmp.other")}</button>` : ""}</div>`;
+      ${it ? `<button type="button" class="chip ${fav ? "on" : ""}" data-act="fav" aria-pressed="${fav}" title="${favT}" aria-label="${favT}">★ <span>${favT}</span></button><button type="button" class="chip ${pinned ? "on" : ""}" data-act="cmp" aria-pressed="${pinned}" title="${cmpT}" aria-label="${cmpT}">⇄ <span>${cmpT}</span></button>` : ""}</div>`;
   }
   /** Arma fijada con la que se compara la elegida (null si no hay o es la misma). */
   private get pinned(): WeaponSpec | null { const p = this.pin != null && this.pin !== this.sel?.uid ? this.inv.byUid(this.pin) : null; return p?.spec ?? null; }

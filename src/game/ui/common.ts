@@ -71,7 +71,7 @@ export function compareCard(a: WeaponSpec, b: WeaponSpec, title = "") {
     <div class="cmpfx">${fxList(a)}${fxList(b)}</div></div>`;
 }
 export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", opts: { wide?: boolean } = {}) {
-  const dd = cmp ? shotDamage(s) - shotDamage(cmp) : 0;
+  const dd = cmp ? Math.round(shotDamage(s)) - Math.round(shotDamage(cmp)) : 0;
   const renamed = s.customName ? `<span class="orig">${esc(s.name)}</span>` : "";
   return `<div class="card ${opts.wide ? "wide" : ""}" style="--c:${s.rarity.color}">
     ${title ? `<span class="vs">${title}</span>` : ""}
@@ -87,7 +87,7 @@ export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", o
 /** Loseta de arma (rejilla de inventario, lista del taller). Con `cmp` enseña la diferencia de daño respecto a esa arma. */
 export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean; cmp?: WeaponSpec | null; /** Fijada para comparar. */ pin?: boolean } = {}) {
   const s = it.spec;
-  const dd = o.cmp ? shotDamage(s) - shotDamage(o.cmp) : 0;
+  const dd = o.cmp ? Math.round(shotDamage(s)) - Math.round(shotDamage(o.cmp)) : 0;
   const cmpChip = o.cmp && Math.abs(dd) >= 0.5 ? `<span class="cmpv ${diffClass(dd)}">${diffText(dd)}</span>` : "";
   return `<button type="button" class="tile ${o.small ? "small" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} r-${s.rarity.id}" style="--c:${s.rarity.color}" data-uid="${it.uid}" data-nav>
     ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}${o.pin ? `<span class="pinned" title="${t("cmp.pinned")}">⇄</span>` : ""}

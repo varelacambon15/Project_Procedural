@@ -172,6 +172,8 @@ export class ShopScreen {
     $("shop-history").innerHTML = st.history.length ? st.history.map((h) => `<li style="--c:${color(h.rarity)}"><b>${esc(h.name)}</b><span>${t(`rarity.${h.rarity}`)} · ${this.source(h.tier)}</span><span>${h.price < 0 ? `+${-h.price}` : `−${h.price}`} ${t("unit.cr")}</span></li>`).join("") : `<li class="none">${t("shop.noHistory")}</li>`;
     $("shop-reveal").hidden = !this.reveal;
     $("shop-bulk").hidden = !this.bulk;
+    // (con la ventana delante, lo de detrás no recibe ni el tabulador ni el lector de pantalla)
+    for (const x of this.el.querySelectorAll(".termbar, .shopgrid")) x.toggleAttribute("inert", !!this.bulk || !!this.reveal);
     $("shop-foot").innerHTML = this.bulk ? this.bulkFoot() : keyHint("Enter", "Ⓐ", t("shop.buyKey")) + keyHint("V", "Start", t("bulk.open")) + keyHint("Q", "RB", t("bulk.jump")) + (this.undos.length ? keyHint("Z", "LB", t("ui.undo")) : "") + keyHint("Esc", "Ⓑ", this.reveal ? t("shop.skip") : t("ui.back"));
   }
   /** Ficha de lo elegido en el escaparate, comparada con lo que llevas. */
@@ -285,7 +287,7 @@ export class ShopScreen {
     this.hooks.toast(t("bulk.undone", { n: this.count(u.n) })); this.render();
   }
 
-  openBulk() { if (this.reveal) return; this.bulk = { marks: new Set(), kind: "weapon", sort: "cheap", ask: false }; if (!this.listed().some(inGroup) && sellables(this.inv).some(inGroup)) this.bulk.kind = "all"; this.render(); this.drawBulk("[data-mark]:not(:disabled), [data-bk-close]"); }
+  openBulk() { if (this.reveal) return; this.bulk = { marks: new Set(), kind: "weapon", sort: "cheap", ask: false }; if (!this.listed().some(inGroup) && sellables(this.inv).some(inGroup)) this.bulk.kind = "all"; this.render(); this.drawBulk("[data-mark]"); }
   private closeBulk() { this.bulk = null; this.render(); this.el.querySelector<HTMLElement>('[data-bulk="top"]')?.focus({ preventScroll: true }); }
   /** Lo que enseña la ventana: lo marcable primero, lo puesto detrás y las favoritas (bloqueadas) al final. */
   private listed() {
@@ -326,7 +328,8 @@ export class ShopScreen {
     });
     $("shop-foot").innerHTML = this.bulkFoot();
     if (!key) return;
-    const again = [...el.querySelectorAll<HTMLElement>(key)].find((x) => !(x as HTMLButtonElement).disabled) ?? el.querySelector<HTMLElement>("[data-mark]:not(:disabled), [data-bk-close], [data-bk-back]");
+    // Lo mismo que estaba enfocado; si ya no está o se ha desactivado, la primera fila y, si no hay filas, el botón de volver
+    const again = [key, "[data-mark]", "[data-bk-close]", "[data-bk-back]"].map((q) => [...el.querySelectorAll<HTMLElement>(q)].find((x) => !(x as HTMLButtonElement).disabled)).find(Boolean);
     again?.focus({ preventScroll: true }); again?.scrollIntoView?.({ block: "nearest" });
   }
   private clickBulk(target: HTMLElement) {

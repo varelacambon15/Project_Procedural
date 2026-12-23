@@ -55,12 +55,16 @@ const MENUS = {
   "inventario-supers": inv("skills"),
   "inventario-progreso": inv("tree"),
   "inventario-vacio": `const I=g.inv, k=[...I.equip], p=[...I.pack], q=[I.grenades,I.gadgets,I.armors,{...I.worn}]; I.equip.fill(null); I.pack.fill(null); I.grenades=[]; I.gadgets=[]; I.armors=[]; g.invScreen.sel=null; ${inv("gear")} g.__restaura = () => { k.forEach((x,i)=>I.equip[i]=x); p.forEach((x,i)=>I.pack[i]=x); [I.grenades,I.gadgets,I.armors,I.worn]=q; };`,
+  "inventario-comparar": `g.openScreen("inventory"); { const w = g.inv.pack.filter(Boolean); g.invScreen.select(w[0].uid); g.invScreen.action("cmp"); g.invScreen.select(w[1].uid); }`,
   "almacen": `g.openScreen("inventory", true);`,
   "taller": `g.openScreen("workbench"); g.bench.bankKind="all"; g.bench.render();`,
   "taller-ranura": `g.openScreen("workbench"); g.bench.bankKind="optic"; g.bench.render();`,
   "taller-config": `g.openScreen("workbench"); g.bench.loadoutsOpen=true; g.bench.render();`,
+  "taller-comparar": `g.openScreen("workbench"); g.bench.action("cmp"); g.bench.sel = g.inv.pack.find(Boolean); g.bench.render();`,
   "taller-inspeccion": `g.bench.inspect=true; g.openScreen("workbench");`,
   "tienda": `g.openScreen("shop");`,
+  "tienda-lote": `g.openScreen("shop"); g.shop.openBulk(); g.shop.markAll("comun");`,
+  "tienda-lote-confirmar": `g.openScreen("shop"); g.shop.openBulk(); g.shop.markAll(); g.shop.askBulk();`,
   "tienda-arma": `g.openScreen("shop"); g.shop.sel=0; g.shop.render();`,
   "tienda-extra": `g.openScreen("shop"); g.shop.sel=4; g.shop.render();`,
   "tienda-capsula": `g.openScreen("shop"); g.shop.show({kind:"weapon", spec:g.inv.pack.find(Boolean).spec}, "pack", false); g.shop.drawReveal(0.3);`,
@@ -233,7 +237,7 @@ async function preparar(armas) {
 /** Lo que mide, dentro de la página. */
 function medidor() {
   const visible = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  const raiz = () => { const r = document.getElementById("shop-reveal"); const ps = [...document.querySelectorAll(".screen")].filter((x) => !x.hidden && visible(x)); if (!ps.length) return document.body; const z = ps.sort((a, c) => (+getComputedStyle(c).zIndex || 0) - (+getComputedStyle(a).zIndex || 0))[0]; return z.id === "shop" && r && !r.hidden ? r : z; };
+  const raiz = () => { const r = ["shop-reveal", "shop-bulk"].map((x) => document.getElementById(x)).find((x) => x && !x.hidden); /* (ventanas opacas sobre la tienda) */ const ps = [...document.querySelectorAll(".screen")].filter((x) => !x.hidden && visible(x)); if (!ps.length) return document.body; const z = ps.sort((a, c) => (+getComputedStyle(c).zIndex || 0) - (+getComputedStyle(a).zIndex || 0))[0]; return z.id === "shop" && r && !r.hidden ? r : z; };
   const rueda = (e) => { const c = getComputedStyle(e); return { y: /auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 1, x: /auto|scroll/.test(c.overflowX) && e.scrollWidth > e.clientWidth + 1, clip: c.overflowX !== "visible" || c.overflowY !== "visible" }; };
   window.__desplaza = (k) => { let n = 1; for (const e of raiz().querySelectorAll("*")) { if (!visible(e) || !rueda(e).y) continue; const paso = e.clientHeight * 0.85, total = Math.ceil((e.scrollHeight - e.clientHeight) / paso) + 1; n = Math.max(n, total); e.scrollTop = k * paso; } return n; };
   const nombre = (e) => { const uno = (x) => x.id ? `#${x.id}` : x.tagName.toLowerCase() + [...x.classList].filter((c) => !/^(sel|on|r-.*|small|wide|ready|sm|in|touch)$/.test(c)).slice(0, 2).map((c) => `.${c}`).join(""); let s = uno(e), q = e.parentElement; for (let i = 0; i < 2 && q && !s.startsWith("#") && q !== document.body; i++, q = q.parentElement) s = `${uno(q)} ${s}`; return s; };
