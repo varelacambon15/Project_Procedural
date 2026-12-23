@@ -711,7 +711,7 @@ export class WeaponAssembler {
           add(pf.group, "front", { id: `proc-front-${tw.pfront.kind}`, label: "Handguard", pack: "proc" } as AssetEntry, [1.1, 0.2, 0]);
           add(pf.barrel, "barrel", { id: "proc-barrel", label: "Barrel", pack: "proc" } as AssetEntry, [1.6, 0, 0]);
           muzzle = pf.muzzle; muzzleDiameter = tw.pfront.d;
-        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE && spec.type !== "pistol" && spec.type !== "revolver") glued("front", fr.node, glueX(fr.node, recv, -1)); }
+        } else { fr = await attach("front", "front", "frontFace", [1.1, 0.2, 0]); if (fr.donor !== bodyE && spec.type !== "pistol") glued("front", fr.node, glueX(fr.node, recv, -1, spec.type === "revolver" ? 0.02 : undefined)); }
         // (22/12) Donde el guardamanos o la culata no tienen la sección del cajón, una embocadura hace la transición: sin escalones secos
         if (spec.type !== "pistol" && spec.type !== "revolver") {
           group.updateMatrixWorld(true); const mag = bodyE.sockets.magazine, stk = parts.find((p) => p.role === "stock");
@@ -721,7 +721,7 @@ export class WeaponAssembler {
         }
         if (spec.parts.some((p) => p.role === "grip")) { const gp = await attach("grip", "grip", "gripFace", [0, -1, 0]); if (gp.donor !== bodyE && spec.type !== "pistol" && spec.type !== "revolver") {
           if (bodyE.id !== "x-subfusil-3") sinGuarda(gp.node); /* (ese cajón tiene gatillo pero no guardamonte: vale el prestado) */ glued("grip", gp.node, glueUp(gp.node, recv));
-        } }
+        } else if (gp.donor !== bodyE && spec.type === "revolver") glued("grip", gp.node, glueUp(gp.node, recv, 0.02)); }
         { const a = bodyE.anchors?.["raíl_superior"]; if (a) railTop = new THREE.Vector3(a[0], a[1], 0); }
         // Arma corta: la corredera (propia o ajena) puede tapar el raíl del armazón; la mira se apoya en lo más alto de verdad
         if (railTop && fr && (spec.type === "pistol" || spec.type === "revolver")) {
@@ -1172,8 +1172,9 @@ export class WeaponAssembler {
     // Gatillo y guardamonte cuando la empuñadura prestada venía sin ellos (con el cargador ya en su sitio: marca el tope)
     {
       const rc = parts.find((p) => p.role === "receiver"), gp = parts.find((p) => p.role === "grip"), mg = parts.find((p) => p.role === "magazine");
-      if (rc && gp && gp.from !== rc.from && rc.from.pack !== "proc" && !/^(k-platform|x-p4-sr25$)/.test(rc.from.id) && spec.type !== "pistol" && spec.type !== "revolver" && spec.type !== "bullpup") {
-        group.updateMatrixWorld(true); const g = gatillo(rc.object, gp.object, mg ? new THREE.Box3().setFromObject(mg.object).min.x : Infinity); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
+      if (rc && gp && gp.from !== rc.from && rc.from.pack !== "proc" && !/^(k-platform|x-p4-sr25$)/.test(rc.from.id) && spec.type !== "pistol" && spec.type !== "revolver" && (spec.type !== "bullpup" || rc.from.id === "x-tar-21" /* (lo lleva en la empuñadura) */)) {
+        group.updateMatrixWorld(true); const mb = mg ? new THREE.Box3().setFromObject(mg.object) : null, gb = new THREE.Box3().setFromObject(gp.object);
+        const g = gatillo(rc.object, gp.object, mb && mb.max.x > gb.max.x ? mb.min.x : Infinity); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
       }
     }
     // Acabado único por rol (descarta colores y texturas de origen)

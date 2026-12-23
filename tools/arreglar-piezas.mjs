@@ -99,4 +99,31 @@ anade("x-subfusil-1", "grip", "guardamonte", (g, c) => tira(g, curva([[-0.06, -0
 // x-sniper-2: un aro diminuto pegado a la empuñadura y ningún gatillo. Fuera el aro; guardamonte hasta el cajón y gatillo curvo.
 { const e = MAN.weapons.find((w) => w.id === "x-sniper-2"); if (!e.gatillo) { const ps = parse(readFileSync(DIR + e.file)), p = ps.find((q) => q.role === "grip"), M = islas(p); p.idx = p.idx.filter((_, i) => { const b = M(p.idx[i - (i % 3)]); return !(b[1] > -0.2145 && b[0] > -0.25); }); writeFileSync(DIR + e.file, build(ps)); } }
 anade("x-sniper-2", "grip", "gatillo", (g, c) => { tira(g, curva([[-0.25, -0.044], [-0.238, -0.0505], [-0.222, -0.0525], [-0.2085, -0.048], [-0.2025, -0.035], [-0.2015, -0.018], [-0.2015, -0.001]]), 0.0032, 0.0075, c); tira(g, curva([[-0.2245, 0.0], [-0.2215, -0.012], [-0.2225, -0.022], [-0.2215, -0.031], [-0.2175, -0.0385]]), 0.0042, 0.006, c.map((q) => q * 0.8)); });
+/** Parte por el plano y = `y` los triángulos que lo cruzan. */
+function parte(p, y) {
+  const k = p.C?.k ?? 3, V = (i) => [...p.P.slice(i * 3, i * 3 + 3), ...p.N.slice(i * 3, i * 3 + 3), ...(p.C ? p.C.d.slice(i * k, i * k + k) : [])], P = [...p.P], N = [...p.N], C = p.C ? [...p.C.d] : null, idx = [], pon = (v) => { P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); if (C) C.push(...v.slice(6)); return P.length / 3 - 1; };
+  for (let t = 0; t < p.idx.length; t += 3) {
+    const I = [0, 1, 2].map((q) => p.idx[t + q]), v = I.map(V), a = v.map((q) => q[1] - y); if (!(Math.min(...a) < -1e-6 && Math.max(...a) > 1e-6)) { idx.push(...I); continue; }
+    for (const s of [1, -1]) { const R = []; for (let q = 0; q < 3; q++) { const w = (q + 1) % 3; if (a[q] * s >= 0) R.push(v[q]); if (a[q] * a[w] < 0) { const f = a[q] / (a[q] - a[w]); R.push(v[q].map((x, z) => x + (v[w][z] - x) * f)); } } const j = R.map(pon); for (let q = 1; q + 1 < j.length; q++) idx.push(j[0], j[q], j[q + 1]); }
+  }
+  p.P = P; p.N = N; if (C) p.C.d = C; p.idx = idx;
+}
+/** Pasa de la pieza `de` a la pieza `a` los triángulos que cumplen `es` (caja en x de su isla, centro del triángulo), y pone al día cajas y perfiles. */
+function pasa(id, de, a, marca, es, despues) {
+  const e = MAN.weapons.find((w) => w.id === id); if (e[marca]) return;
+  const ps = parse(readFileSync(DIR + e.file)), D = ps.filter((q) => q.role === de), r = ps.find((q) => q.role === a), kr = r.C?.k ?? 3; let n = 0;
+  for (const p of D) { const M = islas(p), va = (i) => { const t = i - (i % 3), v = [0, 1, 2].map((k) => p.idx[t + k]), m = [0, 1].map((c) => v.reduce((q, j) => q + p.P[j * 3 + c], 0) / 3); return es(M(v[0]), m); }, kp = p.C?.k ?? 3; p.idx.forEach((v, i) => { if (!va(i)) return; const b = r.P.length / 3; r.P = [...r.P, ...p.P.slice(v * 3, v * 3 + 3)]; r.N = [...r.N, ...p.N.slice(v * 3, v * 3 + 3)]; if (r.C) r.C.d = [...r.C.d, ...(p.C ? [...p.C.d.slice(v * kp, v * kp + 3)] : [1, 1, 1]), ...(kr === 4 ? [1] : [])]; r.idx = [...r.idx, b]; n++; }); p.idx = p.idx.filter((_, i) => !va(i)); }
+  const quedan = ps.filter((q) => q.idx.length), usa = (rol) => quedan.filter((q) => q.role === rol).map((q) => ({ ...q, P: [...q.idx].flatMap((v) => [q.P[v * 3], q.P[v * 3 + 1], q.P[v * 3 + 2]]), idx: q.idx.map((_, i) => i) }));
+  writeFileSync(DIR + e.file, build(quedan)); for (const rol of [de, a]) { const B = boxOf(usa(rol)); e.partBounds[rol] = { min: B.lo.map(r4), max: B.hi.map(r4) }; if (e.profiles?.[rol]) e.profiles[rol] = profile(usa(rol)); } e[marca] = true; despues?.(e); console.log(id + ":", n / 3, "tri de", de, "a", a);
+}
+// x-fusil-1: el gatillo, el guardamonte y el suelo del cajón que hay encima iban en la empuñadura, y al montarle otra se
+// quedaba sin los tres. Pasan al cajón (las islas por delante del mango).
+pasa("x-fusil-1", "grip", "receiver", "gatilloEnCajon", (b) => b[0] > -0.19);
+// Revólveres con el mango dentro del armazón: la empuñadura prestada colgaba de la punta (rb-454) o quedaba metida en el
+// marco (mp412rex). El mango pasa a la empuñadura y se cambia entero.
+pasa("x-p2-rb-454", "receiver", "grip", "mangoEnEmpunadura", (b) => (Math.abs(b[0] + 0.12) < 0.0004 && Math.abs(b[1] + 0.0686) < 0.0004) || b[1] < -0.12, (e) => { for (const j of ["grip", "gripFace"]) { e.joints[j].pos = [-0.1033, 0.033, 0]; e.joints[j].size = [0.0693, 0]; } });
+// (aquí el mango es una sola malla con el armazón: se parte por un plano, bajo la cabeza de la empuñadura)
+{ const e = MAN.weapons.find((w) => w.id === "x-p6-mp412rex"); if (!e.mangoEnEmpunadura) { const ps = parse(readFileSync(DIR + e.file)); for (const p of ps) if (p.role === "receiver") parte(p, -0.004); writeFileSync(DIR + e.file, build(ps)); } }
+pasa("x-p6-mp412rex", "receiver", "grip", "mangoEnEmpunadura", (b, m) => m[1] < -0.004 && m[0] < -0.0625);
+anade("x-p6-mp412rex", "receiver", "tapaMango", (g, c) => prisma(g, [[-0.112, -0.0039], [-0.0635, -0.0039], [-0.0635, 0.001], [-0.109, 0.001]], -0.0074, 0.0074, c)); // (el corte queda cerrado por debajo)
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");

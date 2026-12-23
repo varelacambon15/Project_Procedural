@@ -753,6 +753,8 @@ export class WeaponGenerator {
           if (/revolver/.test(base.action ?? "") && !hg && ["x-k-cobb-500", "x-k-borgia-f", "x-k-borgia-12", "x-p5-esc1", "x-p3-toz-106"].includes(c.front.id)) c.front = base;
           // (el aro del punto de mira del subfusil corto, 3,5 cm sobre un cajón bajo, obligaba a un alza en lo alto de un poste)
           if (base.id === "x-k-krone-7" && c.front.id === "x-k-krone-5k") c.front = base;
+          // (alimentado por la empuñadura: con otra, el cargador salía por delante o por detrás de ella)
+          if (base.id === "x-subfusil-6") c.grip = base;
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
         }

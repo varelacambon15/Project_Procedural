@@ -43,7 +43,8 @@ export function palanca(g, F, [x0, x1, y], c, s = 1, { k = 1, pomo = 0.011 } = {
 export function selector(g, F, [x, y], c, s, { k = 1, giro = 0.35 } = {}) {
   const r = 0.0052 * k, Z = F(x - r, x + r, y - r, y + r, s); if (!Z) return; placa(g, circulo(x, y, r), Z, s, 0.0011 * k, tono(c, 0.75), 0.0004); placa(g, circulo(x, y, r * 0.72), Z, s, 0.0027 * k, tono(c, 0.95), 0.0006);
   const co = Math.cos(giro), se = Math.sin(giro), P = [[-0.003, -0.0026], [0.012, -0.0017], [0.0132, 0], [0.012, 0.0017], [-0.003, 0.0026]].map(([a, b]) => [x + (a * co - b * se) * k, y + (a * se + b * co) * k]); placa(g, P, Z, s, 0.0036 * k, tono(c, 0.85), 0.0007, 0);
-  for (const a of [giro, giro + 0.7, giro - 0.7]) placa(g, circulo(x + Math.cos(a) * 0.0165 * k, y + Math.sin(a) * 0.0165 * k, 0.0009 * k, 8), Z, s, 0.0004, tono(c, 1.5), 0.0001);
+  // Marcas de posición: solo donde haya chapa debajo y a su altura
+  for (const a of [giro, giro + 0.7, giro - 0.7]) { const u = x + Math.cos(a) * 0.0165 * k, v = y + Math.sin(a) * 0.0165 * k, w = 0.0012 * k, Zm = F(u - w, u + w, v - w, v + w, s); if (Zm) placa(g, circulo(u, v, 0.0009 * k, 8), Zm, s, 0.0004, tono(c, 1.5), 0.0001); }
 }
 /** Pasador: cabeza avellanada con su hueco. */
 export function pasador(g, F, [x, y], c, s, r = 0.0032) { const Z = F(x - r, x + r, y - r, y + r, s); if (!Z) return; placa(g, circulo(x, y, r, 14), Z, s, 0.0009, tono(c, 1.1), 0.0004); placa(g, circulo(x, y, r * 0.5, 6), Z, s, 0.00098, tono(c, 0.25), 0.00005); }

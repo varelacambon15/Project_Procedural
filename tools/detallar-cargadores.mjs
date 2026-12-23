@@ -38,4 +38,19 @@ for (const id of ["k-magazine-12ga-6shell", "k-magazine-12ga-8shell"]) {
   torno(g, P, cy, cz, c, { lados: 24, anima: false }); if (k === 4 && r.C) { const d = []; for (let i = 0; i < g.C.d.length; i += 3) d.push(g.C.d[i], g.C.d[i + 1], g.C.d[i + 2], 1); g.C = { d, k: 4 }; }
   guarda(e, [{ ...r, P: g.P, N: g.N, C: r.C ? g.C : undefined, idx: g.idx }], g.idx.length / 3);
 }
+// Cargador del x-fusil-1: dos fundas solapadas y el retén suelto en el aire. Uno solo, inclinado, con acanaladuras,
+// costillas de agarre, testigos y tapa.
+{ const e = MAN.weapons.find((w) => w.id === "x-fusil-1");
+  if (!e.cargador) { const ps = parse(readFileSync(DIR + e.file)), r = ps.find((p) => p.role === "magazine"), k = r.C?.k ?? 3, col = r.C ? [0, 1, 2].map((c) => { const v = r.C.d.filter((_, i) => i % k === c).sort((a, b) => a - b); return v[v.length >> 1]; }) : [1, 1, 1], g = nuevo(), L = (y) => -0.026 + 0.347 * (y - 0.0118), W = 0.106;
+    const par = (y0, y1, a, b) => [[L(y0) + a, y0], [L(y0) + W + b, y0], [L(y1) + W + b, y1], [L(y1) + a, y1]];
+    tapa(g, par(-0.202, 0.0118, 0, 0), 0.0165, col, 0.0042); tapa(g, par(-0.196, -0.118, -0.0022, 0.0022), 0.0185, col, 0.0042); // cuerpo y funda de agarre
+    const q = { P: g.P, N: g.N, idx: g.idx }, F = H.flanco(q), E = borde(q);
+    for (const s of [1, -1]) {
+      curvo(F, E, g, col, s, [0.2, 0.36], -0.018, -0.11, { a: 0.0019, h: 0.0015 }); H.nervio(g, F, [[L(-0.116) + 0.004, -0.116], [L(-0.116) + W - 0.004, -0.116]], col, s, { a: 0.0017, h: 0.0016 });
+      for (let i = 0; i < 5; i++) { const y = -0.028 - i * 0.0185, x = L(y) + W * 0.68, Z = F(x - 0.007, x + 0.007, y - 0.004, y + 0.004, s); if (!Z) continue; H.placa(g, H.rect(x - 0.0095, x + 0.0095, y - 0.0052, y + 0.0052, 0.002), Z, s, 0.0009, col, 0.0004); H.placa(g, H.rect(x - 0.0072, x + 0.0072, y - 0.003, y + 0.003, 0.0012), Z, s, 0.00105, tono(col, 0.2), 0.0001); }
+      for (let i = 0; i < 6; i++) { const y = -0.128 - i * 0.0112; H.nervio(g, F, [[L(y) + 0.008, y], [L(y) + W - 0.008, y]], col, s, { a: 0.0021, h: 0.0017 }); }
+    }
+    tapa(g, par(-0.213, -0.2, -0.0042, 0.0042), 0.0212, tono(col, 0.8), 0.002); tapa(g, [[L(-0.21) + W + 0.003, -0.2105], [L(-0.21) + W + 0.0115, -0.2085], [L(-0.21) + W + 0.0115, -0.2045], [L(-0.21) + W + 0.003, -0.2025]], 0.009, tono(col, 0.8), 0.001);
+    if (r.C && k === 4) { const d = []; for (let i = 0; i < g.C.d.length; i += 3) d.push(g.C.d[i], g.C.d[i + 1], g.C.d[i + 2], 1); g.C = { d, k: 4 }; }
+    Object.assign(r, { P: g.P, N: g.N, C: r.C ? g.C : undefined, idx: g.idx }); writeFileSync(DIR + e.file, build(ps)); const B = boxOf([r]), T = boxOf(ps); e.partBounds.magazine = { min: B.lo.map(r4), max: B.hi.map(r4) }; e.bounds = { min: T.lo.map(r4), max: T.hi.map(r4) }; if (e.profiles?.magazine) e.profiles.magazine = profile([r]); e.cargador = true; e.triangles = Math.round(ps.reduce((a, p) => a + p.idx.length / 3, 0)); console.log("x-fusil-1 cargador", g.idx.length / 3, "tri", JSON.stringify(e.partBounds.magazine)); } }
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
