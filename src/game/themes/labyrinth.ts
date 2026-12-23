@@ -56,7 +56,7 @@ export function labyrinthKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, 60, 64, 4);
   });
   const wallTex = [plainSlab, niche, band];
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 1 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c3e3c, map: ribbed, emissive: 0x2c2e2d, emissiveMap: ribbed, roughness: 1 }); ceilMat.userData.dressed = true; // (no recibe luz desde abajo; losa de hormigón: casi negro, parecía que no había techo)
   const slabMat = new THREE.MeshStandardMaterial({ color: 0x6e6f6a, roughness: 0.95 });
   const slabLight = new THREE.MeshStandardMaterial({ color: 0xa8a69e, roughness: 0.95 });
   const slabMid = new THREE.MeshStandardMaterial({ color: 0x7a7c76, roughness: 0.95 });
@@ -216,8 +216,9 @@ export function labyrinthKit(_pal: ThemePalette): ThemeKit {
         const ph = i * 1.7 + hash(px, pz) * 3;
         world.tick((t) => {
           const o = Math.sin(t * 0.35 + ph) * 0.85;
-          a.position.x = world.O.x + px + (alongX ? -1.2 + o : 0); a.position.z = world.O.z + pz + (alongX ? 0 : -1.2 + o);
-          b.position.x = world.O.x + px + (alongX ? 1.2 - o : 0); b.position.z = world.O.z + pz + (alongX ? 0 : 1.2 - o);
+          // (cada panel por su carril, a 10 cm del eje: en el mismo plano se cruzaban y parpadeaban)
+          a.position.x = world.O.x + px + (alongX ? -1.2 + o : 0.1); a.position.z = world.O.z + pz + (alongX ? 0.1 : -1.2 + o);
+          b.position.x = world.O.x + px + (alongX ? 1.2 - o : -0.1); b.position.z = world.O.z + pz + (alongX ? -0.1 : 1.2 - o);
         });
         // pilares del marco con colisión (el hueco entre ambos deja paso)
         for (const s of [-1, 1]) {
