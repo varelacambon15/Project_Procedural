@@ -66,6 +66,8 @@ export const SIN_CAMBIO_EMPUNADURA = new Set<string>(["x-p5-sr410"]);
 const ARO_MAX = 0.975;
 /** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el aro del Mauler, del talón al cajón): solo les vale el suyo, y a otro cajón no se presta. */
 const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
+/** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal). */
+const CARGADOR_PROPIO = new Set<string>(["x-k-mauler-b", "x-p6-gseries"]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -588,7 +590,7 @@ export class WeaponGenerator {
         const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
         // (E37: el que va por dentro de la empuñadura y el que va por delante no se intercambian: la atravesaba)
-        let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null; if ((type === "smg" && magInGrip(base)) || base.id === "x-k-mauler-b" /* (mango a 2 cm por delante: uno inclinado lo atravesaba) */) sitio = null; // (ídem al revés: ahí solo entra el suyo)
+        let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null; if ((type === "smg" && magInGrip(base)) || CARGADOR_PROPIO.has(base.id) || (sitio && CARGADOR_PROPIO.has(sitio.id))) sitio = null; // (ídem al revés: ahí solo entra el suyo)
         parts.push({ role: "magazine", from: (sitio && magInGrip(sitio) === magInGrip(base) ? sitio : base).id });
       }
     }

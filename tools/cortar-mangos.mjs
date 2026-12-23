@@ -5,7 +5,7 @@
 // llevarse el guardamonte ni el gatillo) y se recalculan cajas, perfiles y junta.
 import { readFileSync, writeFileSync } from "node:fs";
 import { nuevo } from "./lib/torno.mjs";
-import { curva, empunadura, tira } from "./lib/empunadura.mjs";
+import { bisel, curva, empunadura, tira } from "./lib/empunadura.mjs";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
 const DIR = "assets/weapons/", MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8")), LEJOS = 900;
 /** Tramos convexos (mm) a la izquierda de la frontera delantera `F` ([x, y] de arriba abajo); el primer punto da la altura de la tapa. */
@@ -36,6 +36,7 @@ Object.assign(CORTES, {
 const caja = (x0, y0, x1, y1) => [[x0, y1], [x1, y1], [x1, y0], [x0, y0]];
 const AL_CAJON = {
   "x-fusil-3": [[[-131, 12], [-40, 12], [-40, -30], [-142, -30], [-142, 3]]], "x-fusil-7": [[[-94.8, 1], [-70, 1], [-70, -12], [-99.4, -12]]],
+  "x-mp9": [[[3.4, 18.3], [30, 18.3], [30, 7.6], [1.2, 7.6], [2.2, 14]]], // (la guarda y la punta del gatillo salían del color del mango)
   "x-subfusil-1": [caja(-84.5, -35, -40, 10.2), caja(-91.8, -28.5, -84.5, -17)], "x-subfusil-2": [[[-118, 1], [-80, 1], [-80, -10], [-119.5, -10]]], "x-subfusil-3": [[[-57.2, -2.5], [-25, -2.5], [-25, -14], [-60.3, -14]]],
   "x-subfusil-4": [caja(-95.9, -40, -70, 0.5)], "x-subfusil-5": [caja(-101, 0, -70, 19)], "x-subfusil-6": [caja(-66, -32, -10, 11), [[-76.5, -17.5], [-66, -17.5], [-66, -31], [-78, -31]]],
   "x-p5-lpm1": [caja(-75.5, -25, -55, 8)], "x-p4-m24": [caja(-206.5, -30, -180, 40)], "x-arx-160": [[[-30, 12], [10, 12], [10, -16], [-42.3, -16]], [[-42.3, -16], [10, -16], [10, -31.5], [-60.5, -31.5]], [[-60.5, -31.5], [10, -31.5], [10, -90], [-71, -90], [-71, -40.5]]],
@@ -96,13 +97,6 @@ for (const [id, R] of Object.entries(CORTES)) {
 function prisma(g, P, z0, z1, c) {
   const s = giro(P), t = (a, b, d) => { const u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); for (const v of [a, b, d]) g.pon([...v, ...n.map((q) => q / l), ...c]); }, Q = s > 0 ? P : [...P].reverse();
   for (let i = 1; i + 1 < Q.length; i++) { t([...Q[0], z1], [...Q[i], z1], [...Q[i + 1], z1]); t([...Q[0], z0], [...Q[i + 1], z0], [...Q[i], z0]); } for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; t([...a, z0], [...b, z0], [...b, z1]); t([...a, z0], [...b, z1], [...a, z1]); }
-}
-/** Como `prisma`, con las aristas de los costados matadas (`b`, a 45°): el perfil entero por dentro y encogido `b` en las dos caras. */
-function bisel(g, P, z0, z1, b, c) {
-  const Q = giro(P) > 0 ? P : [...P].reverse(), n = Q.length, L = Q.map((p, i) => { const q = Q[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }), R = Q.map((p, i) => { const a = L[(i + n - 1) % n], d = L[i], k = 1 + a[0] * d[0] + a[1] * d[1]; return [p[0] - (b * (a[1] + d[1])) / k, p[1] + (b * (a[0] + d[0])) / k]; });
-  const t = (a, u, d) => { const v = u.map((q, i) => q - a[i]), w = d.map((q, i) => q - a[i]), m = [v[1] * w[2] - v[2] * w[1], v[2] * w[0] - v[0] * w[2], v[0] * w[1] - v[1] * w[0]], l = Math.hypot(...m) || 1; for (const q of [a, u, d]) g.pon([...q, ...m.map((x) => x / l), ...c]); }, qd = (a, u, d, e) => { t(a, u, d); t(a, d, e); };
-  for (let i = 1; i + 1 < n; i++) { t([...R[0], z1], [...R[i], z1], [...R[i + 1], z1]); t([...R[0], z0], [...R[i + 1], z0], [...R[i], z0]); }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; qd([...Q[i], z0 + b], [...Q[j], z0 + b], [...Q[j], z1 - b], [...Q[i], z1 - b]); qd([...Q[i], z1 - b], [...Q[j], z1 - b], [...R[j], z1], [...R[i], z1]); qd([...R[i], z0], [...R[j], z0], [...Q[j], z0 + b], [...Q[i], z0 + b]); }
 }
 const T2 = (g, P, gr, w, c, k = 1) => tira(g, curva(P), gr, w, c.map((q) => q * k)), ARREGLOS = {
   "x-sniper-1": { cajon: (g, c) => T2(g, [[-0.288, -0.0612], [-0.2965, -0.0565], [-0.306, -0.053], [-0.314, -0.052]], 0.0036, 0.0145, c) }, // (la guarda moría justo en su mango: 1,5 cm más hacia dentro, para que con otro más estrecho no quede al aire)

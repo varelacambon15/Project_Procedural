@@ -57,3 +57,10 @@ export function almohada(g, x0, x1, y0, y1, w, c, { n = 3.2, zc = 0, r = 0.007 }
   for (let i = 0; i + 1 < T.length; i++) for (let k = 0; k < K; k++) { const j = (k + 1) % K, N = [nor(i, k), nor(i, j), nor(i + 1, j), nor(i + 1, k)]; tri(g, [P[i][k], P[i][j], P[i + 1][j]], [N[0], N[1], N[2]], c); tri(g, [P[i][k], P[i + 1][j], P[i + 1][k]], [N[0], N[2], N[3]], c); }
   for (const [i, s] of [[0, -1], [T.length - 1, 1]]) for (let k = 0; k < K; k++) tri(g, [cen(i), P[i][k], P[i][(k + 1) % K]], [[s, 0, 0], [s, 0, 0], [s, 0, 0]], c);
 }
+/** Prisma de perfil convexo `P` (x, y) entre z0 y z1, con las aristas de los costados matadas (`b`, a 45°): el perfil entero por dentro y encogido `b` en las dos caras. */
+export function bisel(g, P, z0, z1, b, c) {
+  const Q = P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? P : [...P].reverse(), n = Q.length, L = Q.map((p, i) => { const q = Q[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }), R = Q.map((p, i) => { const a = L[(i + n - 1) % n], d = L[i], k = 1 + a[0] * d[0] + a[1] * d[1]; return [p[0] - (b * (a[1] + d[1])) / k, p[1] + (b * (a[0] + d[0])) / k]; });
+  const t = (a, u, d) => { const v = u.map((q, i) => q - a[i]), w = d.map((q, i) => q - a[i]), m = [v[1] * w[2] - v[2] * w[1], v[2] * w[0] - v[0] * w[2], v[0] * w[1] - v[1] * w[0]], l = Math.hypot(...m) || 1; for (const q of [a, u, d]) g.pon([...q, ...m.map((x) => x / l), ...c]); }, qd = (a, u, d, e) => { t(a, u, d); t(a, d, e); };
+  for (let i = 1; i + 1 < n; i++) { t([...R[0], z1], [...R[i], z1], [...R[i + 1], z1]); t([...R[0], z0], [...R[i + 1], z0], [...R[i], z0]); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; qd([...Q[i], z0 + b], [...Q[j], z0 + b], [...Q[j], z1 - b], [...Q[i], z1 - b]); qd([...Q[i], z1 - b], [...Q[j], z1 - b], [...R[j], z1], [...R[i], z1]); qd([...R[i], z0], [...R[j], z0], [...Q[j], z0 + b], [...Q[i], z0 + b]); }
+}

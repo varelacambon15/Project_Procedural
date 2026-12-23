@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { boxOf, build, parse, profile, r4 } from "./glb-piezas.mjs";
 import { nuevo, torno } from "./lib/torno.mjs";
-import { almohada, curva, empunadura, tira } from "./lib/empunadura.mjs";
+import { culata } from "./lib/rehacer.mjs";
+import { almohada, bisel, curva, empunadura, tira } from "./lib/empunadura.mjs";
 const DIR = "assets/weapons/", MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8"));
 /** Prisma recto de un polígono (x, y) entre dos z, con caras vivas. */
 function prisma(g, poly, z0, z1, c) {
@@ -187,4 +188,12 @@ pasa("x-p4-mosin", "magazine", "receiver", "gatilloEnCajon", () => true, (e) => 
 { const e = MAN.weapons.find((w) => w.id === "x-p2-rd-556"), d = 0.042;
   if (!e.pozoAdelante) { const ps = parse(readFileSync(DIR + e.file)); for (const p of ps) { const M = islas(p); if (p.role === "receiver") p.idx = p.idx.filter((_, i) => { const b = M(p.idx[i - (i % 3)]); return !(b[0] < -0.158 && b[1] < -0.1 && b[3] < 0.035); }); const va = new Set(p.idx.filter((v) => p.role === "magazine" || (p.role === "receiver" && M(v)[3] < 0.0497 && M(v)[1] < -0.07))); for (const v of va) p.P[v * 3] += d; }
     writeFileSync(DIR + e.file, build(ps)); for (const rol of ["magazine", "receiver"]) { const q = ps.filter((p) => p.role === rol), B = boxOf(q); e.partBounds[rol] = { min: B.lo.map(r4), max: B.hi.map(r4) }; if (e.profiles?.[rol]) e.profiles[rol] = profile(q); } e.sockets.magazine.pos[0] = r4(e.sockets.magazine.pos[0] + d); e.anchors.pozo_cargador[0] = r4(e.anchors.pozo_cargador[0] + d); e.pozoAdelante = true; console.log("x-p2-rd-556: pozo adelantado"); } }
+// Culatas a medio hacer: la zapata en sierra del evo3, la puntera suelta de la pioneer-c y el frente abierto de la lvoa-c.
+const mm = (P) => P.map((p) => p.map((q) => q / 1e3));
+anade("x-p4-evo3", "stock", "zapata", (g, c) => { bisel(g, mm([[-267, -27.5], [-259, -27.5], [-236.8, 0], [-236.8, 17], [-267, 17]]), -0.0118, 0.0141, 0.0016, c); for (const [x, y] of [[-255.5, -14], [-249.5, -6.6], [-243.5, 0.8]]) bisel(g, mm([[x - 7, y + 5.6], [x + 1.2, y - 2], [x + 3, y], [x - 5.2, y + 7.6]]), -0.0126, 0.0149, 0.0006, c.map((q) => q * 0.6)); });
+anade("x-k-pioneer-c", "stock", "puntera", (g, c) => bisel(g, mm([[-505, -58], [-489, -100], [-481, -85.5], [-458, -48], [-462, -30], [-502, -30]]), -0.0122, 0.0126, 0.0014, c));
+anade("x-p4-lvoa-c", "stock", "frente", (g, c) => { const cc = c.map((q) => q * 0.9); for (const z of [[-0.0278, 0.0252, 51.5, 68], [-0.0206, 0.019, 67, 80], [-0.0128, 0.0112, 79, 92.4]]) bisel(g, mm([[-242, z[2]], [-232.2, z[2]], [-232.2, z[3]], [-242, z[3]]]), z[0], z[1], 0.0008, cc); });
+// La culata de la gseries era una malla agujereada: la esqueleto, a su medida.
+{ const e = MAN.weapons.find((w) => w.id === "x-p6-gseries"); if (!e.culataNueva) { const ps = parse(readFileSync(DIR + e.file)), st = ps.find((p) => p.role === "stock"); st.P = []; st.N = []; st.idx = []; const k = st.C?.k ?? 3, col = [0, 1, 2].map((c) => { const v = [...st.C.d].filter((_, i) => i % k === c).sort((a, b) => a - b); return v[v.length >> 1]; }), { P, N } = culata({ lo: [-0.2695, -0.0171, -0.0205], hi: [-0.1047, 0.0902, 0.0197] }, [0.061, 0.0885, 0.0165], "esqueleto");
+  st.P = P; st.N = N; st.idx = Array.from({ length: P.length / 3 }, (_, i) => i); st.C.d = Array.from({ length: P.length / 3 }, () => [...col, ...(k === 4 ? [1] : [])]).flat(); writeFileSync(DIR + e.file, build(ps)); const B = boxOf([st]), T = boxOf(ps); e.partBounds.stock = { min: B.lo.map(r4), max: B.hi.map(r4) }; e.bounds = { min: T.lo.map(r4), max: T.hi.map(r4) }; if (e.profiles?.stock) e.profiles.stock = profile([st]); e.triangles = Math.round(ps.reduce((a, p) => a + p.idx.length / 3, 0)); e.culataNueva = true; console.log("x-p6-gseries: culata nueva,", st.idx.length / 3, "tri"); } }
 writeFileSync(DIR + "manifest.json", JSON.stringify(MAN, null, 1) + "\n");
