@@ -5,8 +5,10 @@
 // Las zonas arrancadas con el desmembramiento pixelado NO pasan a ragdoll (ni lo que cuelga de ellas).
 import * as THREE from "three";
 import { Physics as PhysicsClass, coneExcess, type Body, type Physics, type V3 } from "./physics";
+import { deathVelocity, type BodyBit, type DeathHit } from "./deathstyle";
 
-export type SegId = "torso" | "head" | "armL" | "foreL" | "armR" | "foreR" | "thighL" | "shinL" | "thighR" | "shinR";
+/** `gun` = el arma que llevaba: suelta, sin articulación (cae de las manos). */
+export type SegId = "gun" | "torso" | "head" | "armL" | "foreL" | "armR" | "foreR" | "thighL" | "shinL" | "thighR" | "shinR";
 export interface JointPlan { child: SegId; parent: SegId; kind: "sphere" | "hinge"; /** cono (rad) o [min, max] de la bisagra */ cone?: number; limits?: [number, number] }
 /** Esqueleto del humanoide: padre, tipo de articulación y límites. */
 // (conos: un cadáver es blando y sus extremidades se abren donde las deja la gravedad; con conos de postureo
@@ -44,9 +46,16 @@ export interface HumanoidParts {
   /** Eje local de codos y rodillas (el de la animación), por defecto X. Los humanoides de GLB (encargo 72) doblan
    *  en su eje Z (hacia el frente del modelo) y el signo elegido casa con los límites de `SKELETON`. */
   hingeAxis?: THREE.Vector3;
+  /** Arma en la mano: se suelta y cae aparte (si va dentro del antebrazo, su caja mide un metro y atraviesa la pared). */
+  gun?: THREE.Object3D | null;
+  /** Golpe que lo mató (zona y arma): decide cómo arranca la caída. Sin él, el vuelco de siempre. */
+  hit?: DeathHit | null;
 }
+/** Caja sólida del nivel (suelo, pared o cobertura) cerca del muerto. */
+export interface Solid { x0: number; x1: number; z0: number; z1: number; y0: number; top: number }
 
-interface Seg { id: SegId; pivot: THREE.Group; body: Body; nodes: { o: THREE.Object3D; parent: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3 }[]; axis: THREE.Vector3; /** Extensión del colisionador hacia abajo desde su centro, según su orientación. */ low: (q: THREE.Quaternion) => number }
+interface Seg { id: SegId; pivot: THREE.Group; body: Body; nodes: { o: THREE.Object3D; parent: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3; mat: THREE.Matrix4 | null }[]; axis: THREE.Vector3; /** Extensión del colisionador hacia abajo desde su centro, según su orientación. */ low: (q: THREE.Quaternion) => number;
+  /** Semiejes de la caja envolvente al nacer. */ ext: THREE.Vector3; /** Pose dibujada al morir y pose del paso anterior (para interpolar entre pasos). */ born: THREE.Vector3; p0: THREE.Vector3; q0: THREE.Quaternion }
 
 /** Frenado por paso de física mientras está retenido (con 0,8 se para en ~0,3 s: apenas se desplaza del sitio). */
 const HOLD_DAMP = 0.8;
@@ -54,10 +63,22 @@ const HOLD_DAMP = 0.8;
  *  sin empuje se quedaba en pie. */
 const RELEASE_MIN = 1.2;
 const v = (p: { x: number; y: number; z: number }) => new THREE.Vector3(p.x, p.y, p.z);
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+const BIT: Record<SegId, BodyBit> = { gun: "torso", torso: "torso", head: "head", armL: "armL", foreL: "armL", armR: "armR", foreR: "armR", thighL: "legL", shinL: "legL", thighR: "legR", shinR: "legR" };
+/** Lo más que se aparta un cuerpo al nacer metido en una pared (m), y lo que tarda en verse ese ajuste (s). */
+const PUSH_OUT = 0.6, BLEND = 0.14;
 const plain = (p: THREE.Vector3): V3 => ({ x: p.x, y: p.y, z: p.z });
 
 /** Cambio de velocidad (m/s) máximo que hereda el ragdoll del impacto o la explosión que lo mató. */
 const KICK_MAX = 4;
+
+/** ¿Se ve (él y todos sus padres)? */
+const shown = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
+/** Devuelve un nodo a su padre y a su pose (o lo suelta, si no tenía). */
+const back = (n: Seg["nodes"][number]) => {
+  if (n.parent) n.parent.add(n.o); else n.o.removeFromParent();
+  n.o.position.copy(n.pos); n.o.quaternion.copy(n.quat); n.o.scale.copy(n.scale); if (n.mat) { n.o.matrix.copy(n.mat); n.o.matrixWorldNeedsUpdate = true; }
+};
 
 /** Un ragdoll vivo: crea los cuerpos, copia su pose a las mallas cada fotograma y lo deshace al acabar. */
 export class Ragdoll {
@@ -68,11 +89,14 @@ export class Ragdoll {
   /** Eje local de codos y rodillas (X en los muñecos; Z en los humanoides de GLB). */
   private hingeAxis = new THREE.Vector3(1, 0, 0);
   age = 0;
+  /** Segundos de actividad desde que nació o lo despertó algo, y pasos seguidos sin moverse. */
+  private act = 0; private quiet = 0; private wakes = 0;
+  private hit: DeathHit | null = null;
   /**
    * `kick` es el cambio de velocidad heredado de la muerte (m/s; se reparte en impulsos según la masa de cada pieza)
    * y `groundAt(x, z, maxY)` da la altura del suelo bajo un punto, para que el ragdoll nazca sin clavarlo.
    */
-  constructor(private ph: Physics, private scene: THREE.Scene, parts: HumanoidParts, kick: THREE.Vector3, hitPoint: THREE.Vector3 | null, groundAt?: (x: number, z: number, maxY: number) => number, launch: THREE.Vector3 | null = null) {
+  constructor(private ph: Physics, private scene: THREE.Scene, parts: HumanoidParts, kick: THREE.Vector3, hitPoint: THREE.Vector3 | null, groundAt?: (x: number, z: number, maxY: number) => number, launch: THREE.Vector3 | null = null, solids?: Solid[]) {
     if (parts.hingeAxis) this.hingeAxis.copy(parts.hingeAxis);
     const objs = new Map<SegId, THREE.Object3D[]>();
     objs.set("torso", [parts.body]);
@@ -88,6 +112,7 @@ export class Ragdoll {
     pair(lL?.[0], (lL as THREE.Object3D[] | undefined)?.[1], "thighL", "shinL");
     pair(lR?.[0], (lR as THREE.Object3D[] | undefined)?.[1], "thighR", "shinR");
     for (const os of objs.values()) for (const o of os) this.roots.add(o);
+    if (parts.gun) this.roots.add(parts.gun);
     // Arrancado = todas sus mallas propias ocultas (recorrido completo del subárbol sin los segmentos hijos: los
     // humanoides de GLB llevan las mallas de cada nodo anidadas en grupos de primitivas y piezas `pieza_*`)
     const sev = new Set<SegId>();
@@ -114,6 +139,10 @@ export class Ragdoll {
         s.body.collider(0).setDensity(985 * target / raw[i]);
       });
     }
+    if (parts.gun && shown(parts.gun)) {
+      this.makeSeg("gun", [parts.gun]);
+      const b = this.segs.get("gun")!.body; b.collider(0).setDensity(985 * 4 / Math.max(0.01, b.mass())); b.setAngularDamping(1); // (4 kg)
+    }
     // Nacer sin clavar el suelo: si la pieza más baja queda por debajo del terreno (plataforma a otra altura, pose
     // girada…), el conjunto entero sube lo justo antes de unirlo (mover solo una pieza rompería las articulaciones)
     if (groundAt) {
@@ -129,6 +158,8 @@ export class Ragdoll {
         s.pivot.position.y += lift;
       }
     }
+    if (solids?.length) this.pushOut(solids);
+    for (const s of this.segs.values()) { const p = s.body.translation(); s.born.sub(_p.set(p.x, p.y, p.z)); s.p0.set(p.x, p.y, p.z); } // (lo que se ha movido al colocarlo)
     for (const s of this.segs.values()) s.pivot.updateMatrixWorld(true); // (solo sus piezas: la escena entera costaba ~1 ms por muerto)
     // (si una articulación falla —cuerpo no válido en el motor—, se deshace todo: las piezas vuelven a su sitio y el enemigo no
   // queda a medio desmontar ni desaparece; quien lo creó cae al método de siempre)
@@ -142,7 +173,10 @@ export class Ragdoll {
     const lows = (["shinL", "shinR"] as const).filter((id) => this.segs.has(id));
     const feet = lows.length ? lows : (["thighL", "thighR"] as const).filter((id) => this.segs.has(id));
     const flat = v0.clone().setY(0), sp = v0.length();
-    if (t && flat.lengthSq() > 1e-6 && !launch) {
+    this.hit = parts.hit ?? null; parts.body.getWorldQuaternion(this.face0);
+    if (t) { this.base = Infinity; for (const s of this.segs.values()) if (s.id !== "gun") this.base = Math.min(this.base, s.body.translation().y - s.ext.y); this.stand = t.body.translation().y - this.base; }
+    if (t && this.hit && !launch) this.kill(this.hit, parts.body);
+    else if (t && flat.lengthSq() > 1e-6 && !launch) {
       const dir = flat.normalize();
       // Pivote: bajo los pies (o el torso si no hay piernas), a la altura del punto más bajo del ragdoll
       let base = Infinity;
@@ -173,6 +207,7 @@ export class Ragdoll {
     if (launch && t) {
       const sp = launch.length(), w = new THREE.Vector3(0, 1, 0).cross(launch).setLength(Math.min(4.5, 1.8 + sp * 0.35)), c = v(t.body.translation());
       for (const [id, s] of this.segs) {
+        if (id === "gun") { const g = launch.clone().multiplyScalar(0.8).add(new THREE.Vector3(Math.random() - 0.5, 0.6, Math.random() - 0.5)); s.body.setLinvel(plain(g), true); s.body.setAngvel({ x: 3, y: 4, z: 2 }, true); continue; }
         const k = id === "torso" ? 0 : 0.22 * sp, j = () => (Math.random() - 0.5) * k;
         const vel = w.clone().cross(v(s.body.translation()).sub(c)).add(launch).add(new THREE.Vector3(j(), j(), j()));
         this.ph.applyImpulse(s.body, plain(vel.multiplyScalar(s.body.mass()))); s.body.setAngvel(plain(w), true);
@@ -185,31 +220,84 @@ export class Ragdoll {
     }
   }
 
+  /** Arranque de la caída según la zona y el arma (deathstyle.ts): cada pieza con su velocidad. */
+  private kill(h: DeathHit, body: THREE.Object3D) {
+    const t = v(this.segs.get("torso")!.body.translation()), sc = Math.max(0.3, body.getWorldScale(_p).y);
+    const face = new THREE.Vector3(0, 0, 1).applyQuaternion(body.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+    const feet = (["shinL", "shinR"] as const).map((id) => this.segs.get(id)).filter((s): s is Seg => !!s), piv = t.clone();
+    if (feet.length) { piv.set(0, 0, 0); for (const f of feet) piv.add(v(f.body.translation())); piv.multiplyScalar(1 / feet.length); }
+    piv.y = Infinity; for (const s of this.segs.values()) if (s.id !== "gun") piv.y = Math.min(piv.y, s.body.translation().y - s.ext.y);
+    const S = h.style, fall = new THREE.Vector3(h.dir.z, 0, -h.dir.x).multiplyScalar(S.topple), lat = new THREE.Vector3(face.z, 0, -face.x); // (arriba × rumbo; lat: adelanta la rodilla con giro negativo)
+    for (const [id, s] of this.segs) {
+      const p = v(s.body.translation()), leg = BIT[id] === "legL" || BIT[id] === "legR";
+      const vel = v(deathVelocity(h, p.clone().sub(piv).multiplyScalar(1 / sc), p.clone().sub(t).multiplyScalar(1 / sc), id === "gun" ? "torso" : BIT[id], face, leg ? 0.55 : 0));
+      if (vel.length() > KICK_MAX + 1) vel.setLength(KICK_MAX + 1);
+      const w = fall.clone(); w.y += Math.max(-3, Math.min(3, S.twist * h.side * Math.sign(face.x * h.dir.x + face.z * h.dir.z || 1)));
+      if (leg) w.addScaledVector(lat, (id.startsWith("thigh") ? -3.4 : 2.6) * S.buckle);
+      if (id === "gun") w.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
+      s.body.setLinvel(plain(vel), true); s.body.setAngvel(plain(w), true);
+    }
+  }
+  /**
+   * Saca el cuerpo de las paredes y coberturas en las que nace metido (brazos y equipo asoman del radio con el que camina
+   * el enemigo): todo él, hacia el lado en el que está el torso. Sin esto el motor podía empujar un brazo por la cara de
+   * atrás de una pared fina y arrastrar el resto detrás.
+   */
+  private pushOut(solids: Solid[]) {
+    const t = this.segs.get("torso"); if (!t) return;
+    const c = t.body.translation(), all = [...this.segs.values()], sh = { x: 0, z: 0 };
+    let feet = Infinity; for (const s of all) if (s.id !== "gun") feet = Math.min(feet, s.body.translation().y - s.ext.y);
+    for (const b of solids) {
+      if (b.top < feet + 0.25) continue; // (suelo o escalón bajo: se cae encima)
+      const dx = Math.max(b.x0 - c.x, c.x - b.x1), dz = Math.max(b.z0 - c.z, c.z - b.z1), ax = dx > dz ? "x" as const : "z" as const, o = ax === "x" ? "z" as const : "x" as const;
+      const lo = ax === "x" ? b.x0 : b.z0, hi = ax === "x" ? b.x1 : b.z1, ol = ax === "x" ? b.z0 : b.x0, oh = ax === "x" ? b.z1 : b.x1, before = c[ax] < (lo + hi) / 2;
+      for (const s of all) {
+        const p = s.body.translation(); if (p.y - s.ext.y > b.top - 0.02 || p.y + s.ext.y < b.y0 || p[o] - s.ext[o] > oh || p[o] + s.ext[o] < ol) continue;
+        const need = before ? lo - 0.01 - (p[ax] + s.ext[ax]) : hi + 0.01 - (p[ax] - s.ext[ax]);
+        if (before ? need >= 0 : need <= 0) continue;
+        // (el arma, suelta, se aparta ella sola: no arrastra al muerto)
+        if (s.id === "gun") { if (Math.abs(need) < 1.6) { s.body.setTranslation({ x: p.x + (ax === "x" ? need : 0), y: p.y, z: p.z + (ax === "z" ? need : 0) }, true); s.pivot.position[ax] += need; } }
+        else if (Math.abs(need) > Math.abs(sh[ax])) sh[ax] = Math.max(-PUSH_OUT, Math.min(PUSH_OUT, need));
+      }
+    }
+    if (sh.x || sh.z) for (const s of all) if (s.id !== "gun") { const p = s.body.translation(); s.body.setTranslation({ x: p.x + sh.x, y: p.y, z: p.z + sh.z }, true); s.pivot.position.x += sh.x; s.pivot.position.z += sh.z; }
+  }
+
   private makeSeg(id: SegId, os: THREE.Object3D[]) {
-    // Caja de sus mallas propias (sin los segmentos hijos) en el mundo: da la posición, el tamaño y el eje del cuerpo
+    // Caja de sus mallas propias (sin los segmentos hijos) alineada con el HUESO: con la caja alineada al mundo, un brazo
+    // doblado o un enemigo girado 45° llevaban un colisionador mucho mayor que la pieza (quedaban flotando y a trompicones)
+    const cq = os[0].getWorldQuaternion(new THREE.Quaternion()), inv = new THREE.Matrix4().makeRotationFromQuaternion(cq.clone().invert()), M = new THREE.Matrix4();
     const box = new THREE.Box3();
-    for (const o of os) o.traverse((m) => { if ((m as THREE.Mesh).isMesh && m.visible && this.ownerOf(m, os)) box.expandByObject(m, true); });
-    if (box.isEmpty()) for (const o of os) box.expandByObject(o);
-    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    const grow = (m: THREE.Mesh) => {
+      const P = m.geometry?.attributes.position; if (!P) return; m.updateWorldMatrix(true, false); M.multiplyMatrices(inv, m.matrixWorld);
+      for (let i = 0, k = P.count > 900 ? 2 : 1; i < P.count; i += k) box.expandByPoint(_p.fromBufferAttribute(P as THREE.BufferAttribute, i).applyMatrix4(M));
+    };
+    for (const o of os) o.traverse((m) => { if ((m as THREE.Mesh).isMesh && m.visible && this.ownerOf(m, os)) grow(m as THREE.Mesh); });
+    if (box.isEmpty()) for (const o of os) o.traverse((m) => { if ((m as THREE.Mesh).isMesh) grow(m as THREE.Mesh); });
+    if (box.isEmpty()) { const w = os[0].getWorldPosition(new THREE.Vector3()).applyMatrix4(inv); box.setFromCenterAndSize(w, new THREE.Vector3(0.1, 0.1, 0.1)); }
+    const c = box.getCenter(new THREE.Vector3()).applyQuaternion(cq), size = box.getSize(new THREE.Vector3());
     const pivot = new THREE.Group(); pivot.position.copy(c); this.scene.add(pivot);
-    const nodes = os.map((o) => ({ o, parent: o.parent!, pos: o.position.clone(), quat: o.quaternion.clone(), scale: o.scale.clone() }));
+    // (el arma empuñada lleva su matriz puesta a mano: se guarda también)
+    const nodes = os.map((o) => ({ o, parent: o.parent!, pos: o.position.clone(), quat: o.quaternion.clone(), scale: o.scale.clone(), mat: o.matrixAutoUpdate ? null : o.matrix.clone() }));
     for (const o of os) pivot.attach(o);
     // (densidad del cuerpo humano, ~985 kg/m³: con 1 kg/m³ cada pieza pesaba gramos y cualquier impulso la lanzaba lejos)
     // (todas las piezas, caja de su AABB exacto: con cápsulas, las botas y los guantes sobresalían del colisionador
     //  y sus esquinas se clavaban en el suelo aunque el colisionador no lo hiciera)
     const half = { x: Math.max(0.02, size.x / 2), y: Math.max(0.02, size.y / 2), z: Math.max(0.02, size.z / 2) };
-    const body = this.ph.box(plain(c), half, 985);
+    const body = this.ph.box(plain(c), half, 985, undefined, { x: cq.x, y: cq.y, z: cq.z, w: cq.w });
     // (las piezas se solapan al empezar: si chocaran entre sí, el muñeco estallaba)
     this.ph.setGroups(body, PhysicsClass.RAGDOLL_GROUPS);
     // (amortiguación angular alta: las extremidades ligeras azotaban como látigos al caer y el cadáver no reposaba;
     //  la cabeza, más todavía: es la que más se zarandea en las caídas)
     body.setAngularDamping(id === "head" ? 3.5 : 2.2);
     // Extensión hacia abajo del colisionador según su orientación (para no nacer clavado en el suelo ni medir mal)
-    const low = (q: THREE.Quaternion) => {
-      const ax = v({ x: 1, y: 0, z: 0 }).applyQuaternion(q), ay = v({ x: 0, y: 1, z: 0 }).applyQuaternion(q), az = v({ x: 0, y: 0, z: 1 }).applyQuaternion(q);
+    const low = (q0: THREE.Quaternion) => {
+      const q = q0.clone().multiply(cq), ax = v({ x: 1, y: 0, z: 0 }).applyQuaternion(q), ay = v({ x: 0, y: 1, z: 0 }).applyQuaternion(q), az = v({ x: 0, y: 0, z: 1 }).applyQuaternion(q);
       return half.x * Math.abs(ax.y) + half.y * Math.abs(ay.y) + half.z * Math.abs(az.y);
     };
-    this.segs.set(id, { id, pivot, body, nodes, axis: new THREE.Vector3(0, 1, 0), low });
+    const ex = v({ x: half.x, y: 0, z: 0 }).applyQuaternion(cq), ey = v({ x: 0, y: half.y, z: 0 }).applyQuaternion(cq), ez = v({ x: 0, y: 0, z: half.z }).applyQuaternion(cq);
+    const ext = new THREE.Vector3(Math.abs(ex.x) + Math.abs(ey.x) + Math.abs(ez.x), Math.abs(ex.y) + Math.abs(ey.y) + Math.abs(ez.y), Math.abs(ex.z) + Math.abs(ey.z) + Math.abs(ez.z));
+    this.segs.set(id, { id, pivot, body, nodes, axis: new THREE.Vector3(0, 1, 0), low, ext, born: c.clone(), p0: c.clone(), q0: new THREE.Quaternion() });
   }
   /** ¿Pertenece la malla a este segmento y no a uno hijo (los grupos de codo y rodilla cuelgan del de hombro y cadera)? */
   private ownerOf(m: THREE.Object3D, os: THREE.Object3D[]) {
@@ -238,8 +326,15 @@ export class Ragdoll {
     else {
       // Eje de la bisagra: el eje de codo/rodilla del grupo hijo al nacer (X en los muñecos, Z en los humanoides de
       // GLB). Con el eje fijo del mundo, los muñecos girados doblaban codos y rodillas hacia el lado equivocado
-      const axisW = this.hingeAxis.clone().applyQuaternion(b.nodes[0].o.getWorldQuaternion(new THREE.Quaternion()));
-      this.ph.hinge(a.body, b.body, local(a), local(b), plain(axisW), j.limits![0], j.limits![1]);
+      const qb = b.nodes[0].o.getWorldQuaternion(new THREE.Quaternion()), qa = a.nodes[0].o.getWorldQuaternion(new THREE.Quaternion());
+      const flexes = -j.limits![0] > j.limits![1] ? -1 : 1, max = Math.max(-j.limits![0], j.limits![1]);
+      const axisW = this.hingeAxis.clone().applyQuaternion(qb).multiplyScalar(flexes);
+      // (el motor cuenta el ángulo desde la pose en la que nace: a un codo que ya empuña a 90° le quedaba doblar otros
+      //  137° y atravesarse el brazo. Se mide lo que ya está doblado —y sobre qué eje— y se descuenta del límite)
+      const da = new THREE.Vector3(0, -1, 0).applyQuaternion(qa), db = new THREE.Vector3(0, -1, 0).applyQuaternion(qb), cr = da.clone().cross(db), sin = cr.length();
+      if (sin > 0.3 && cr.dot(axisW) > 0) axisW.copy(cr).normalize();
+      const cur = Math.max(-0.1, Math.min(max, Math.atan2(cr.dot(axisW), da.dot(db))));
+      this.ph.hinge(a.body, b.body, local(a), local(b), plain(axisW), Math.min(0, -cur), max - cur);
     }
   }
 
@@ -247,7 +342,15 @@ export class Ragdoll {
   limitCones() {
     // (pasados 2 s se acepta la pose final: si no, una pose que no puede satisfacer el cono la mantendría en
     //  movimiento para siempre y el cadáver nunca reposaría; las bisagras siguen limitadas por el motor)
-    if (this.settled || this.age > 2) return;
+    if (this.settled) return;
+    const T = this.segs.get("torso");
+    // (recién muerto el cuerpo aún está tenso: las extremidades siguen al torso y se van soltando)
+    const st = this.hit?.style.stiff ?? 0;
+    if (T && this.age < st) {
+      const k = 0.4 * (1 - this.age / st), w = T.body.angvel();
+      for (const s of this.segs.values()) if (s !== T && s.id !== "gun") { const a = s.body.angvel(); s.body.setAngvel({ x: a.x + (w.x - a.x) * k, y: a.y + (w.y - a.y) * k, z: a.z + (w.z - a.z) * k }, false); }
+    }
+    if (this.age > 2) return;
     this.coneOver = 0;
     for (const j of this.joints) {
       if (j.kind !== "sphere" || j.cone === undefined) continue;
@@ -274,6 +377,7 @@ export class Ragdoll {
   }
   /** Red de seguridad: ninguna pieza acelera hasta el estallido (nacer dentro de una cobertura la expulsaba a 40 m/s). */
   guard() {
+    if (this.settled) return;
     // (al nacer, mucho más exigente: si el solver expulsa una pieza de una cobertura, que sea despacio)
     const lim = this.age < 0.5 ? 6 : 18;
     for (const s of this.segs.values()) {
@@ -283,25 +387,65 @@ export class Ragdoll {
       if (w > 25) s.body.setAngvel({ x: a.x * 25 / w, y: a.y * 25 / w, z: a.z * 25 / w }, false);
     }
   }
-  /** Cuando el conjunto se ha aquietado lo duerme; sin esto, los límites blandos lo retienen despierto para siempre. */
+  /** Altura de la cadera al morir y del suelo bajo los pies. */
+  private stand = 0; private base = 0; private folds = 0; private stuck = 0;
+  /** ¿Se ha quedado de pie, apoyado en algo? (un muerto no se tiene en pie: ver `fold`) */
+  private upright() {
+    const T = this.segs.get("torso"); if (!T || this.folds > 150 || !(this.segs.has("thighL") || this.segs.has("thighR"))) return false;
+    const q = T.body.rotation(), up = 1 - 2 * (q.x * q.x + q.z * q.z); return up > 0.5 && T.body.translation().y - this.base > this.stand * 0.68;
+  }
+  /**
+   * Le fallan las piernas: los pies se le van hacia el lado libre y el tronco baja resbalando por lo que lo sujetaba. (El
+   * tobillo no dobla —pie y espinilla son una pieza—: adelantar solo la rodilla lo dejaba trabado sobre la puntera.)
+   */
+  private fold() {
+    const T = this.segs.get("torso")!, q = T.body.rotation(), f = _p.set(0, 0, 1).applyQuaternion(this.face0).applyQuaternion(_q.set(q.x, q.y, q.z, q.w)).setY(0).normalize(), lat = { x: f.z, z: -f.x }, k = this.folds++ > 50 ? 1.6 : 1;
+    for (const s of this.segs.values()) {
+      const thigh = s.id.startsWith("thigh"), shin = s.id.startsWith("shin"); if (s.id === "gun") continue;
+      if (shin && this.folds === 1) this.ph.slippery(s.body);
+      if (thigh) s.body.setAngvel({ x: lat.x * -2.6 * k, y: 0, z: lat.z * -2.6 * k }, true);
+      const l = s.body.linvel(), to = shin ? 1.3 * k : thigh ? 0.6 * k : 0, now = l.x * f.x + l.z * f.z, add = to ? Math.max(0, to - now) : 0;
+      s.body.setLinvel({ x: l.x + f.x * add, y: shin ? l.y : Math.min(l.y, -0.8 * k), z: l.z + f.z * add }, true);
+    }
+  }
+  private face0 = new THREE.Quaternion();
+  /**
+   * Cuando el conjunto se ha aquietado lo duerme. El cadáver pierde energía poco a poco desde el segundo y pico —como un
+   * cuerpo de verdad, que no rebota—, así llega al reposo solo; antes se congelaba de golpe a los 2 s con piezas aún a
+   * 0,8 m/s, y hasta entonces temblaba.
+   */
   settle() {
     if (this.releaseT > 0) return; // (recién soltado de la estasis: que caiga antes de dormirlo)
     if (this.settled) {
-      for (const s of this.segs.values()) if (!s.body.isSleeping()) { this.settled = false; break; }
-      if (this.settled) return;
+      // (si algo despierta UNA pieza —un contacto nuevo, una explosión—, se despiertan todas: medio dormido, el motor les
+      //  seguía aplicando la gravedad sin sus contactos y el cadáver caía a través del suelo)
+      let woke = false, fast = 0; for (const s of this.segs.values()) if (!s.body.isSleeping()) { woke = true; const l = s.body.linvel(); fast = Math.max(fast, Math.hypot(l.x, l.y, l.z)); }
+      if (!woke) return;
+      // (apoyado en un canto, el mismo contacto lo despierta una y otra vez: a la cuarta se queda como estaba)
+      if (fast <= 1.5 && ++this.wakes > 3) { for (const s of this.segs.values()) { s.body.setTranslation(plain(s.p0), false); s.body.setRotation(s.q0, false); s.body.setLinvel({ x: 0, y: 0, z: 0 }, false); s.body.setAngvel({ x: 0, y: 0, z: 0 }, false); s.body.sleep(); } return; }
+      this.settled = false; this.quiet = 0; if (fast > 1.5) { this.act = 0.4; this.wakes = 0; }
+      for (const s of this.segs.values()) { if (fast <= 0.6) { s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } s.body.wakeUp(); }
     }
-    if (this.age < 0.6) return;
-    // (pasado un segundo y medio se acepta la pose final aunque un cono blando siga algo exigido: si no, la
-    //  corrección lo mantiene en movimiento para siempre y el cadáver nunca reposa)
-    if (this.coneOver > 0.25 && this.age < 1.5) return;
-    // (a partir de 2 s se asienta del todo: se perdona algo de balanceo para que el cadáver repose de una vez)
-    const hard = this.age > 2, limLin = hard ? 0.8 : 0.15, limAng = hard ? 1.5 : 0.35;
+    if (this.act < 0.5) return;
+    const T = this.segs.get("torso"), falling = !!T && Math.abs(T.body.linvel().y) > 1.2; // (cayendo por un borde: que caiga)
+    // (mientras el tronco sigue alto —venciéndose contra una pared— no se frena: si no, caía como dentro de miel)
+    const high = !!T && this.act < 2.6 && T.body.translation().y - this.base > this.stand * 0.5, k = falling || high ? 0 : Math.min(0.3, Math.max(0, (this.act - 0.9) * 0.22)) + (this.act > 2.8 && !falling ? 0.25 : 0), hard = this.act > 2.2;
+    let still = true;
     for (const s of this.segs.values()) {
-      const l = s.body.linvel(), a = s.body.angvel();
-      if (Math.hypot(l.x, l.y, l.z) > limLin || Math.hypot(a.x, a.y, a.z) > limAng) return;
+      const l = s.body.linvel(), a = s.body.angvel(), sl = Math.hypot(l.x, l.y, l.z), sa = Math.hypot(a.x, a.y, a.z);
+      if (sl > (hard ? 0.4 : 0.1) || sa > (hard ? 1 : 0.45)) still = false;
+      // (frena más lo que casi no se mueve: el temblor muere sin que una caída larga parezca bajo el agua)
+      if (k > 0) { const q = 1 - k / (1 + sl * 2), w = 1 - k / (1 + sa * 0.4); s.body.setLinvel({ x: l.x * q, y: l.y < 0 ? l.y : l.y * q, z: l.z * q }, false); s.body.setAngvel({ x: a.x * w, y: a.y * w, z: a.z * w }, false); }
     }
-    for (const s of this.segs.values()) { s.body.setLinvel({ x: 0, y: 0, z: 0 }, false); s.body.setAngvel({ x: 0, y: 0, z: 0 }, false); s.body.sleep(); }
-    this.settled = true;
+    // (sostenido de pie por una pared a la que se ha arrimado: se escurre por ella hasta sentarse)
+    if (this.upright()) {
+      still = false; const l = T!.body.linvel(), a = T!.body.angvel(); if (Math.hypot(l.x, l.y, l.z) < 0.5 && Math.hypot(a.x, a.y, a.z) < 0.6) this.stuck++;
+      if (this.stuck > 4 && l.y > -1) this.fold(); // (parado de pie, no a medio volcar)
+    }
+    this.quiet = still ? this.quiet + 1 : 0;
+    if (this.quiet < 5) return;
+    for (const s of this.segs.values()) { const t = s.body.translation(), q = s.body.rotation(); s.p0.set(t.x, t.y, t.z); s.q0.set(q.x, q.y, q.z, q.w); s.body.setLinvel({ x: 0, y: 0, z: 0 }, false); s.body.setAngvel({ x: 0, y: 0, z: 0 }, false); s.body.sleep(); }
+    this.settled = true; this.drawn = false;
   }
   /** Retenido por una cúpula de estasis (granada de tiempo): sin gravedad y frenado hasta quedarse quieto. */
   held = false; private frozenV = new Map<SegId, number[]>(); private releaseT = 0;
@@ -329,19 +473,32 @@ export class Ragdoll {
         s.body.wakeUp();
       }
       this.frozenV.clear(); this.releaseT = 0.8;
-      this.settled = false;
+      this.settled = false; this.act = 0;
     }
     this.held = on;
   }
   /** Posición del torso (o null si ya no hay cuerpos). */
   torso(): V3 | null { const s = this.segs.get("torso"); return s ? s.body.translation() : null; }
-  /** Copia la pose de los cuerpos a las mallas. */
-  sync(dt: number) {
-    this.age += dt; this.releaseT = Math.max(0, this.releaseT - dt);
+  /** Antes de cada paso: apunta la pose, para dibujar entre dos pasos (a más de 60 imágenes por segundo iba a tirones). */
+  capture() {
+    if (this.settled) return;
+    for (const s of this.segs.values()) { const t = s.body.translation(), q = s.body.rotation(); s.p0.set(t.x, t.y, t.z); s.q0.set(q.x, q.y, q.z, q.w); }
+  }
+  /** Ya se ha dibujado la pose de reposo (dormido: no hay nada que copiar). */
+  private drawn = false;
+  /** Copia la pose de los cuerpos a las mallas; `alpha` = fracción del paso siguiente ya transcurrida. */
+  sync(dt: number, alpha = 1) {
+    this.age += dt; this.act += dt; this.releaseT = Math.max(0, this.releaseT - dt);
+    if (this.settled && this.drawn) return;
+    const b = this.age < BLEND ? this.age / BLEND : 1;
     for (const s of this.segs.values()) {
       const t = s.body.translation(), q = s.body.rotation();
       s.pivot.position.set(t.x, t.y, t.z); s.pivot.quaternion.set(q.x, q.y, q.z, q.w);
+      if (alpha < 1 && !this.settled) { s.pivot.position.lerpVectors(s.p0, _p.set(t.x, t.y, t.z), alpha); s.pivot.quaternion.slerpQuaternions(s.q0, _q.set(q.x, q.y, q.z, q.w), alpha); }
+      // (el apartarse de la pared o subir al suelo se reparte en los primeros fotogramas: sin salto)
+      if (b < 1) s.pivot.position.addScaledVector(s.born, (1 - b) * (1 - b));
     }
+    this.drawn = this.settled;
   }
   /** Segmentos que siguen en el ragdoll. */
   ids(): SegId[] { return [...this.segs.keys()]; }
@@ -437,8 +594,7 @@ export class Ragdoll {
       this.ph.remove(s.body);
       this.scene.remove(s.pivot);
       for (const n of s.nodes) {
-        n.parent.add(n.o);
-        n.o.position.copy(n.pos); n.o.quaternion.copy(n.quat); n.o.scale.copy(n.scale);
+        back(n);
         n.o.visible = false; roots.push(n.o);
       }
       this.segs.delete(sid);
@@ -450,7 +606,7 @@ export class Ragdoll {
   /** Deshace el ragdoll: quita los cuerpos y devuelve cada malla a su padre con su transformación original. */
   dispose() {
     for (const s of this.segs.values()) {
-      for (const n of [...s.nodes].reverse()) { n.parent.add(n.o); n.o.position.copy(n.pos); n.o.quaternion.copy(n.quat); n.o.scale.copy(n.scale); n.o.visible = true; }
+      for (const n of [...s.nodes].reverse()) { back(n); n.o.visible = true; }
       this.scene.remove(s.pivot); this.ph.remove(s.body);
     }
     this.segs.clear();
