@@ -122,8 +122,6 @@ export const secretLook = (theme: string): SecretLook => SECRET_LOOKS[theme] ?? 
 /** Placas a los lados del vano: visten el trozo de pared liso y no dejan que la puerta sea lo único que resalta. */
 export const flankParts = (): PropPart[] => [B("metal", 0.72, 1.3, 0.03, 0, 1.45, 0.015, 0.01), ...bolts(0.72, 1.3, 0, 1.45, 0.034), B("dark", 0.72, 0.04, 0.05, 0, 0.72, 0.025, 0.008), ...louver(0.5, 0, 1.0, 0.04, 5, 0.06), B("paper", 0.24, 0.14, 0.006, -0.14, 1.85, 0.033), B("dark", 0.16, 0.02, 0.004, -0.14, 1.88, 0.038), B("dark", 0.1, 0.02, 0.004, -0.14, 1.83, 0.038)];
 
-/** Palanca del atajo: caja en la pared (origen en la pared, a la altura de la mano; mira a +Z). La palanca va aparte. */
-export const latchParts = (): PropPart[] => [B("dark", 0.46, 0.7, 0.05, 0, 0, 0.025, 0.015), B("yellow", 0.4, 0.62, 0.12, 0, 0, 0.1, 0.025), B("dark", 0.14, 0.42, 0.02, 0.06, 0.02, 0.165, 0.008), ...bolts(0.4, 0.62, 0, 0, 0.162), B("paper", 0.09, 0.2, 0.006, -0.12, 0.1, 0.163), ...row(3, (i) => B("dark", 0.06, 0.012, 0.004, -0.12, 0.15 - i * 0.045, 0.168)), W("rubber", 0.022, [[-0.1, 0.34, 0.08], [-0.1, 0.8, 0.07], [-0.02, 1.4, 0.05], [0, 2.2, 0.04]]), W("rubber", 0.018, [[0.08, 0.34, 0.08], [0.1, 0.9, 0.06], [0.05, 2.2, 0.04]])];
 
 /** Poste del reto: atril con pantalla, aro de color y pulsador. Mira a +Z; 1,25 m. */
 export const dareParts = (): PropPart[] => [C("dark", 0.34, 0.06, 0, 0.03, 0, undefined, 18), C("metal", 0.28, 0.05, 0, 0.08, 0, undefined, 18), T("tint", 0.31, 0.012, 0, 0.066, 0, X90), B("metal", 0.2, 0.86, 0.16, 0, 0.52, -0.02, 0.03, undefined, 0.8), B("dark", 0.05, 0.7, 0.02, 0, 0.5, 0.055, 0.006), B("tint", 0.018, 0.6, 0.012, 0, 0.5, 0.066),
