@@ -13,7 +13,7 @@ type Panel = "show" | "settings" | "saves" | "controls";
 export interface StartHooks {
   /** "title" antes de empezar; "pause" con una partida en curso. */
   mode(): "title" | "pause";
-  play(): void; newGame(): void;
+  play(): void; newGame(): void; /** «Volver a ver los avisos» de los primeros minutos. */ resetTips(): void;
   hasSaves(): boolean;
   continueLatest(): void;
   listSlots(): Promise<SlotSummary[]>;
@@ -93,6 +93,7 @@ export class StartScreen {
       ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("screenShake")}${toggle("hitArrows")}${toggle("minimap")}${toggle("padRumble")}${toggle("arms")}${toggle("night")}${toggle("bloom")}${toggle("reduceFlash")}${toggle("goreReduced")}
       <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
       ${range("renderScale", 0.5, 1, 0.05, (v) => `${Math.round(v * 100)}%`)}${toggle("showFps")}
+      ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <div class="row"><span>${t("ui.language")}</span><div class="seg">${LANGS.map((l) => `<button type="button" class="chip ${l.id === getLang() ? "on" : ""}" data-lang="${l.id}">${l.name}</button>`).join("")}</div></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}
       ${s.dev ? `<p class="note">${t("set.devNote")}</p><div class="row dev-actions">${["lvl1", "lvl10", "cr", "modules", "armor", "gear", "acc"].map((a) => `<button type="button" class="chip" data-dev="${a}">${t(`set.dev.${a}`)}</button>`).join("")}</div>` : ""}
@@ -173,6 +174,7 @@ export class StartScreen {
     if (bd && this.hooks.bindKey) { this.waiting = bd; this.render(); this.hooks.bindKey(bd, () => { this.waiting = null; this.render(); }); return; }
     const pb = target.closest<HTMLElement>("[data-pbind]")?.dataset.pbind;
     if (pb && this.hooks.bindPad) { this.waiting = "pad:" + pb; this.render(); this.hooks.bindPad(pb, () => { this.waiting = null; this.render(); }); return; }
+    if (target.closest("[data-tipsagain]")) { this.hooks.resetTips(); if (!settings.tips) { setSetting("tips", true); this.render(); } return; }
     if (target.closest("[data-pbindreset]")) { setSetting("padBinds", {}); this.render(); return; }
     if (target.closest("[data-bindreset]")) { setSetting("binds", {}); this.render(); return; }
     const dv = target.closest<HTMLElement>("[data-dev]")?.dataset.dev;
