@@ -522,6 +522,8 @@ export async function loadHumanoidModel(s: HumanoidShape): Promise<EnemyModel | 
 
 // ---------- Respaldo procedural (mismas piezas y pivotes que el GLB, sin el detalle) ----------
 const M = (color: number, metal = 0.6, rough = 0.45, emissive = 0, ei = 0) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, emissive, emissiveIntensity: ei });
+/** Malla con nombre y girada (con `Object.assign` sobre `rotation`, que es de solo lectura, daba error y el robot no aparecía). */
+const turned = (m: THREE.Mesh, name: string, x: number, y: number, z: number) => { m.name = name; m.rotation.set(x, y, z); return m; };
 function buildProcedural(s: ModelShape): THREE.Group {
   const g = new THREE.Group();
   const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, parent: THREE.Object3D = g) => {
@@ -547,7 +549,7 @@ function buildProcedural(s: ModelShape): THREE.Group {
     const arm = pivot("mov_brazo", 0.088, 0.076, 0.17); box("mov_brazo_m", 0.3, 0.04, 0.04, 0.15, 0, 0, steel, arm);
   } else if (s === "gunroller") {
     const paint = M(0x1a1d22, 0.5, 0.5), steel = M(0x525e6e, 0.8, 0.35), orange = M(0x301000, 0.2, 0.4, 0xff7a1a, 2.5);
-    const wheel = pivot("mov_rueda", 0, 0.28, 0); wheel.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 16), M(0x0a0a0a, 0.1, 0.9)), { name: "mov_rueda_m", rotation: new THREE.Euler(Math.PI / 2, 0, 0) }));
+    const wheel = pivot("mov_rueda", 0, 0.28, 0); wheel.add(turned(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 16), M(0x0a0a0a, 0.1, 0.9)), "mov_rueda_m", Math.PI / 2, 0, 0));
     box("chasis", 0.5, 0.3, 0.34, 0.02, 0.56, 0, paint); box("proa", 0.06, 0.12, 0.24, 0.29, 0.58, 0, orange);
     const tur = pivot("mov_torreta", 0, 0.74, 0); box("mov_torreta_m", 0.34, 0.12, 0.2, 0.08, 0.04, 0, steel, tur); box("canon_m", 0.3, 0.04, 0.04, 0.3, 0.05, 0, steel, tur);
   } else if (s === "bomber") {
@@ -598,7 +600,7 @@ function buildProcedural(s: ModelShape): THREE.Group {
     const paint = M(0x0b1015, 0.5, 0.5), steel = M(0x525e6e, 0.8, 0.35), cyan = M(0x042a34, 0.2, 0.4, 0x2ad8ff, 2.5);
     const shield = new THREE.MeshStandardMaterial({ color: 0x46b8ff, emissive: 0x1a80e6, emissiveIntensity: 1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     box("casco", 0.42, 0.34, 0.42, 0, 0.42, 0, paint); box("domo_sensor", 0.16, 0.12, 0.16, 0.02, 0.66, 0, cyan);
-    const ring = pivot("mov_anillo", 0, 0.126, 0); ring.add(Object.assign(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 20), steel), { name: "mov_anillo_m", rotation: new THREE.Euler(Math.PI / 2, 0, 0) }));
+    const ring = pivot("mov_anillo", 0, 0.126, 0); ring.add(turned(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 20), steel), "mov_anillo_m", Math.PI / 2, 0, 0));
     const can = pivot("mov_canon", 0.19, 0.54, 0); box("mov_canon_m", 0.34, 0.07, 0.07, 0.17, 0, 0, steel, can);
     box("escudo_panel_1", 0.03, 0.5, 0.62, 0.5, 0.4, 0, shield);
   }
