@@ -116,6 +116,7 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
 
   // ---------- Rótulos de neón en los muros del callejón ----------
   // Texto propio (palabras genéricas de una galería de tiro y de la calle), dibujado con halo; detrás, una chapa oscura
+  const frame = new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.7, roughness: 0.45 });
   const neonSign = (lines: string[], color: number, at: THREE.Vector3, facing: number, vertical: boolean, size = 1) => {
     const hex = "#" + color.toString(16).padStart(6, "0");
     const cw = vertical ? 32 : 32 + 24 * Math.max(...lines.map((l) => l.length)), ch = vertical ? 32 * lines[0].length + 8 : 26 * lines.length + 8;
@@ -130,7 +131,11 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
     const sw = (cw / 32) * 0.55 * size, sh = (ch / 32) * 0.55 * size;
     const back = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.1, sh + 0.1, 0.08), new THREE.MeshLambertMaterial({ color: 0x0b1114 }));
     const plane = decal(new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat)); plane.position.z = 0.05;
-    const holder = new THREE.Group(); holder.add(back, plane); holder.position.copy(at); holder.rotation.y = facing; g.add(holder);
+    const holder = new THREE.Group(); holder.add(back, plane);
+    // Caja con marco de chapa, dos escuadras al muro y la acometida
+    const bit = (w: number, h: number, d: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frame); m.position.set(x, y, z); holder.add(m); };
+    for (const e of [-1, 1]) { bit(sw + 0.2, 0.05, 0.14, 0, e * (sh / 2 + 0.075), 0.01); bit(0.05, sh + 0.2, 0.14, e * (sw / 2 + 0.075), 0, 0.01); bit(0.06, 0.06, 0.26, e * sw * 0.32, sh / 2 + 0.12, -0.05); }
+    bit(0.03, 0.6, 0.03, sw * 0.3, sh / 2 + 0.4, 0); holder.position.copy(at); holder.rotation.y = facing; g.add(holder);
     flickers.push({ m: mat, base: 1, ph: r() * 10, rate: 0.2 + r() * 0.5 });
     // Luz y reflejo en el suelo mojado (mancha alargada del mismo color)
     const normal = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));

@@ -179,7 +179,7 @@ export function archiveKit(_pal: ThemePalette): ThemeKit {
       // Caserones de luz cálida y balcones de madera en dos lados: atrio de varios pisos.
       for (let z = cz - d / 2 + 4; z < cz + d / 2 - 1; z += 9) {
         for (const s of [-1, 1]) box(w - 2, 0.22, 0.14, cx, h - 0.11, z + s * 0.62, wood, false); // artesón: dos largueros con vidrieras encendidas entre ellos
-        const n = Math.max(1, Math.round((w - 4) / 6)); for (let i = 0; i < n; i++) world.lamp?.("laylight", { L: 3, low: settings.quality === "low" }, cx - w / 2 + 1 + ((w - 2) * (i + 0.5)) / n, h, z, 0, { tint: 0xffd890, k: 0.6, room: room.i });
+        const n = Math.max(1, Math.round((w - 4) / 6)); for (let i = 0; i < n; i++) world.lamp?.("laylight", { L: 3, low: settings.quality !== "high" }, cx - w / 2 + 1 + ((w - 2) * (i + 0.5)) / n, h, z, 0, { tint: 0xffd890, k: 0.6, room: room.i });
       }
       for (const s of [-1, 1]) {
         const bx = cx + s * (w / 2 - 2.4);

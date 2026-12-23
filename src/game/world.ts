@@ -980,7 +980,7 @@ export function buildRange(scene: THREE.Scene): World {
     // Noche legible: carteles atenuados (no deslumbran con el resplandor) y sala de oleadas con luz más suave
     for (const m of signMats) { m.emissiveIntensity = on ? 0.06 : 0.25; m.color.setScalar(on ? 0.75 : 1); }
     for (const m of boardMats) m.color.setScalar(on ? 0.55 : 1);
-    waveLum.uniforms.uGain.value = on ? 0.5 : 1;
+    waveLum.uniforms.uGain.value = on ? 0.75 : 1;
     key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 1.3 : 3.4;
     key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12); keyOff.copy(key.position).sub(key.target.position.set(0, 0, 20));
     // Las lámparas de la sala pasan a ser la luz de los rótulos y farolas (mismo número de luces: sin coste extra)

@@ -872,7 +872,7 @@ export class Raid {
         paved(surf.ceil, H, ceilMat, false);
       }
       // Luminarias con carcasa y luz pintada (luminaires.ts), en las filas de los antiguos paneles; balizas en las salas que se sellan
-      lightRoom(lum, signs, kit.id, O, { i: room.i, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
+      lightRoom(lum, signs, kit.id, O, { i: room.i, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
       if (kit.plain) for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
@@ -1160,7 +1160,7 @@ export class Raid {
           if (sf) projectUV(me.geometry, sf.tile);
           me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me);
         }
-        lightLeg(lum, kit.id, O, leg, { lo: gLo + 1, hi: gHi - 1, W, H: HC, parapet: kit.openSky ? WV : undefined, low: settings.quality === "low" }, rng(ci * 389 + li * 53 + map.seed * 7 + 3));
+        lightLeg(lum, kit.id, O, leg, { lo: gLo + 1, hi: gHi - 1, W, H: HC, parapet: kit.openSky ? WV : undefined, low: settings.quality === "low" || (settings.quality !== "high" && HC > 4.5) }, rng(ci * 389 + li * 53 + map.seed * 7 + 3));
         // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
         for (const p of leg.pieces) {
           const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);

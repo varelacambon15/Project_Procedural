@@ -35,7 +35,7 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
   const hang = (x: number, z: number, role: PropRole = "steel", chain = false) => {
     if (d < 0.08) return; C("metal", 0.045, 0.03, x, -0.015, z, undefined, 8);
     if (!chain) { B(role, 0.014, d, 0.014, x, -d / 2, z); return; }
-    const n = Math.max(2, Math.round(d / (low ? 0.24 : 0.15))); for (const i of range(n)) B(role, i % 2 ? 0.034 : 0.012, d / n + 0.012, i % 2 ? 0.012 : 0.034, x, -((i + 0.5) * d) / n, z);
+    const n = Math.max(2, Math.round(d / (low ? 0.34 : 0.15))); for (const i of range(n)) B(role, i % 2 ? 0.034 : 0.012, d / n + 0.012, i % 2 ? 0.012 : 0.034, x, -((i + 0.5) * d) / n, z);
   };
   const feed = (x: number, z: number, y = 0) => { if (d < 0.12) return; B("dark", 0.13, 0.05, 0.1, x, -0.025, z); W("rubber", 0.009, [x, -0.04, z], [x + 0.07, -d * 0.45, z + 0.05], [x - 0.03, -d * 0.8, z + 0.02], [x * 0.7, -d + y, z * 0.4]); };
   const row = (L: number, y: number, r: number, e: number, step = 0.95) => { const n = Math.max(1, Math.round(L / step)); for (const i of range(n)) halos.push({ at: [n > 1 ? -L / 2 + (L * (i + 0.5)) / n : 0, y, 0], r, e }); };
@@ -59,7 +59,7 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
   if (kind === "bell") { // campana de nave: caja del balasto con aletas, cuello, pantalla abierta, ampolla y jaula, colgada de cadena
     const R = o.w ?? 0.46, y = -d, body = o.body ?? "olive"; hang(0, 0, "steel", true); T("steel", 0.045, 0.01, 0, y + 0.02, 0); feed(0.12, 0, 0.0);
     B("dark", 0.24, 0.2, 0.2, 0, y - 0.11, 0, undefined, 0.018); if (!low) for (const i of range(4)) for (const s of [-1, 1]) B("dark", 0.17, 0.012, 0.03, 0, y - 0.05 - i * 0.04, s * 0.112);
-    C("steel", 0.075, 0.08, 0, y - 0.245, 0, undefined, 10); C(body, R, 0.3, 0, y - 0.43, 0, undefined, 16, 0.24, true); T("steel", R, 0.013, 0, y - 0.58, 0, X90);
+    C("steel", 0.075, 0.08, 0, y - 0.245, 0, undefined, 10); C(body, R, 0.3, 0, y - 0.43, 0, undefined, low ? 10 : 16, 0.24, true); T("steel", R, 0.013, 0, y - 0.58, 0, X90);
     cone(0, y - 0.43, 0, R * 0.23, R * 0.985, 0.295, 0.85, 0.3); dome(0, y - 0.4, 0, 0.085, 0.13, 1.7, 1.3);
     for (const i of range(low ? 4 : 6)) { const a = (i * Math.PI * 2) / (low ? 4 : 6), c = Math.cos(a), s = Math.sin(a); W("steel", 0.007, [c * R, y - 0.58, s * R], [c * R * 0.72, y - 0.66, s * R * 0.72], [c * 0.13, y - 0.69, s * 0.13]); } T("steel", 0.13, 0.008, 0, y - 0.69, 0, X90); if (!low) T("steel", R * 0.62, 0.007, 0, y - 0.665, 0, X90);
     halos.push({ at: [0, y - 0.6, 0], r: 1.15, e: 0.7 }); return { parts, lens, halos, src: [0, y - 0.55, 0], half: 0.1, reach: d + 0.7, wide: R * 2 };
@@ -79,7 +79,7 @@ export function fixture(kind: LumKind, o: LumOpt = {}): Fixture {
   }
   if (kind === "pendant") { // lámpara de biblioteca: barra de hierro, tres pantallas esmaltadas con ampolla y remate
     const L = o.L ?? 2.6, y = -d, xs = L < 1.6 ? [0] : [-L * 0.36, 0, L * 0.36]; if (xs.length > 1) { B("wood", L * 0.62, 0.04, 0.16, 0, -0.02, 0, undefined, 0.008); hang(-L * 0.24, 0, "dark", true); hang(L * 0.24, 0, "dark", true); B("dark", L, 0.035, 0.035, 0, y - 0.018, 0); for (const e of [-1, 1]) C("yellow", 0.026, 0.05, e * (L / 2 + 0.02), y - 0.018, 0, Z90, 8); } else { hang(0, 0, "dark", true); feed(0.05, 0); }
-    for (const x of xs) { C("dark", 0.012, 0.16, x, y - 0.1, 0, undefined, 6); C("yellow", 0.032, 0.07, x, y - 0.2, 0, undefined, 8); C(o.body ?? "olive", 0.23, 0.17, x, y - 0.3, 0, undefined, 14, 0.3, true); T("yellow", 0.23, 0.008, x, y - 0.385, 0, X90); cone(x, y - 0.3, 0, 0.066, 0.226, 0.167, 0.95, 0.5); dome(x, y - 0.3, 0, 0.05, 0.08, 1.7, 1.4); halos.push({ at: [x, y - 0.38, 0], r: 0.62, e: 0.6 }); }
+    for (const x of xs) { C("dark", 0.012, 0.16, x, y - 0.1, 0, undefined, 6); C("yellow", 0.032, 0.07, x, y - 0.2, 0, undefined, 8); C(o.body ?? "olive", 0.23, 0.17, x, y - 0.3, 0, undefined, low ? 9 : 14, 0.3, true); T("yellow", 0.23, 0.008, x, y - 0.385, 0, X90); cone(x, y - 0.3, 0, 0.066, 0.226, 0.167, 0.95, 0.5); dome(x, y - 0.3, 0, 0.05, 0.08, 1.7, 1.4); halos.push({ at: [x, y - 0.38, 0], r: 0.62, e: 0.6 }); }
     return { parts, lens, halos, src: [0, y - 0.36, 0], half: xs.length > 1 ? L * 0.4 : 0.1, reach: d + 0.4, wide: 0.48 };
   }
   if (kind === "grow") { // barra de cultivo: disipador de aletas, tres tiras de diodos, tensores en V y cable
@@ -162,7 +162,7 @@ export function hangDrop(kind: LumKind, want: number, H: number, top: number, bo
 }
 const stateOf = (st: LumStyle, r: () => number): LumState => { const k = r(); return k < st.dead ? "dead" : k < st.dead + st.flick ? "flick" : "on"; };
 
-export interface RoomLum { H: number; w: number; d: number; /** Altura del peto si no hay techo. */ parapet?: number; /** Lo más alto que se pisa. */ top: number; /** Puertas: lado y ancho. */ doors: readonly (readonly ["n" | "s" | "e" | "w", number])[]; /** Coberturas altas (coordenadas de sala). */ tall: readonly Box2[]; /** Sala que se sella: lleva balizas. */ sealed: boolean; low?: boolean; /** Pared con contrafuertes: posiciones prohibidas. */ keep?: (t: number, len: number) => boolean }
+export interface RoomLum { H: number; w: number; d: number; /** Altura del peto si no hay techo. */ parapet?: number; /** Lo más alto que se pisa. */ top: number; /** Puertas: lado y ancho. */ doors: readonly (readonly ["n" | "s" | "e" | "w", number])[]; /** Coberturas altas (coordenadas de sala). */ tall: readonly Box2[]; /** Sala que se sella: lleva balizas. */ sealed: boolean; low?: boolean; /** Las del techo de sala (a 5 m o más) en versión sencilla: solo Alta lleva la completa. */ lowCeil?: boolean; /** Pared con contrafuertes: posiciones prohibidas. */ keep?: (t: number, len: number) => boolean }
 /** Luminarias de una sala (origen en su centro). Las de techo ocupan las mismas filas que los paneles de antes. */
 export function roomLuminaires(theme: string, q: RoomLum, r: () => number): Placed[] {
   const st = lumStyle(theme), out: Placed[] = [], open = q.parapet !== undefined, { w, d, H } = q;
@@ -171,7 +171,7 @@ export function roomLuminaires(theme: string, q: RoomLum, r: () => number): Plac
     for (let x = -w / 2 + 5; x < w / 2; x += 10) nx.push(x);
     for (let z = -d / 2 + 4; z < d / 2; z += 8) for (const x of nx) {
       const L = st.L, cx = Math.min(w / 2 - L / 2 - 0.4, x); if (q.tall.some((c) => Math.abs(c.x - cx) < (c.w + L) / 2 + 0.1 && Math.abs(c.z - z) < c.d / 2 + 0.5)) continue; // (columnas hasta el techo)
-      out.push({ kind: st.ceil, opt: { L, drop, low: q.low, body: st.body }, x: cx, y: H, z: theme === "foundry" && Math.abs(z) < 1.1 ? (z < 0 ? -1.3 : 1.3) : z /* (el puente grúa corre por el eje) */, yaw: 0, mount: "techo", state: stateOf(st, r), phase: +(r() * 40).toFixed(2) });
+      out.push({ kind: st.ceil, opt: { L, drop, low: q.low || q.lowCeil, body: st.body }, x: cx, y: H, z: theme === "foundry" && Math.abs(z) < 1.1 ? (z < 0 ? -1.3 : 1.3) : z /* (el puente grúa corre por el eje) */, yaw: 0, mount: "techo", state: stateOf(st, r), phase: +(r() * 40).toFixed(2) });
     }
   }
   const sides = [["n", true, 1], ["s", true, -1], ["e", false, 1], ["w", false, -1]] as const;

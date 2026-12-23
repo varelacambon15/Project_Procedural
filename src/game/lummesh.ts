@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { fixture, floorFall, POOL_R, poolAmp, poolHalf, wallAmp, wallFall, WALL_S, WALL_T, type Fixture, type Lens, type LumKind, type LumOpt, type LumState } from "./luminaires";
 import type { PropRole } from "./props/catalog";
 import { roleMat, roleTile } from "./props/mesh";
-import { partsByRole } from "./props/shapes";
+import { partsByRole, propShape } from "./props/shapes";
 import { settings } from "./settings";
 import { liftMat } from "./surfmesh";
 
@@ -29,7 +29,7 @@ const built = new Map<string, Built>();
 /** Tipo ya montado (se calcula una vez por medida y se reutiliza). */
 export function buildFixture(kind: LumKind, opt: LumOpt = {}): Built {
   const key = `${kind}|${JSON.stringify(opt)}`; let b = built.get(key);
-  if (!b) { const f = fixture(kind, opt); b = { f, body: partsByRole(f.parts, roleTile, false), lens: f.lens.map((l) => lensTris(l, !!opt.low)) }; built.set(key, b); }
+  if (!b) { const f = fixture(kind, opt); const was = propShape.low; propShape.low ||= !!opt.low; b = { f, body: partsByRole(f.parts, roleTile, false), lens: f.lens.map((l) => lensTris(l, !!opt.low)) }; propShape.low = was; built.set(key, b); }
   return b;
 }
 /** Triángulos de una luminaria: carcasa y lo que luce. */

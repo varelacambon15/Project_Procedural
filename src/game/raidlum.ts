@@ -7,10 +7,10 @@ import { legLuminaires, lumStyle, roomLuminaires, signSpot, type Placed, type Ro
 import type { Clip, LumBatch, PutOpt, SignSheet } from "./lummesh";
 
 export type Door = readonly ["n" | "s" | "e" | "w", number];
-export interface RoomSite { i: number; kind: string; cx: number; cz: number; w: number; d: number; H: number; parapet?: number; doors: readonly Door[]; covers: readonly { x: number; z: number; w: number; d: number; h: number; y?: number }[]; tops: readonly { x: number; z: number; w: number; d: number; top: number }[]; sealed: boolean; low: boolean; keep?: RoomLum["keep"] }
+export interface RoomSite { i: number; kind: string; cx: number; cz: number; w: number; d: number; H: number; parapet?: number; doors: readonly Door[]; covers: readonly { x: number; z: number; w: number; d: number; h: number; y?: number }[]; tops: readonly { x: number; z: number; w: number; d: number; top: number }[]; sealed: boolean; low: boolean; lowCeil?: boolean; keep?: RoomLum["keep"] }
 const LIFT = 0.03, DOOR_H = 4.2;
 /** Lo que se cuenta de una sala para repartir sus luces (en coordenadas de sala). */
-export const roomSpec = (q: RoomSite): RoomLum => ({ H: q.H, w: q.w, d: q.d, parapet: q.parapet, top: Math.max(0, ...q.tops.map((c) => c.top)), doors: q.doors, tall: q.covers.filter((c) => (c.y ?? 0) + c.h > 2.4).map((c) => ({ x: c.x - q.cx, z: c.z - q.cz, w: c.w, d: c.d })), sealed: q.sealed, low: q.low, keep: q.keep });
+export const roomSpec = (q: RoomSite): RoomLum => ({ H: q.H, w: q.w, d: q.d, parapet: q.parapet, top: Math.max(0, ...q.tops.map((c) => c.top)), doors: q.doors, tall: q.covers.filter((c) => (c.y ?? 0) + c.h > 2.4).map((c) => ({ x: c.x - q.cx, z: c.z - q.cz, w: c.w, d: c.d })), sealed: q.sealed, low: q.low, lowCeil: q.lowCeil, keep: q.keep });
 
 export function lightRoom(b: LumBatch, signs: SignSheet, theme: string, O: THREE.Vector3, q: RoomSite, r: () => number): Placed[] {
   const st = lumStyle(theme), spec = roomSpec(q), X = O.x + q.cx, Z = O.z + q.cz, list = roomLuminaires(theme, spec, r);

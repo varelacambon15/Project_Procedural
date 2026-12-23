@@ -188,7 +188,7 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
         box(0.28, 7.4, 0.28, px, 3.7, pz, dark, false);
         box(2.2, 0.22, 0.22, px, 7.3, pz, dark, false);
         const head = new THREE.Group(); head.position.set(O.x + px, 7.1, O.z + pz); g.add(head);
-        const lum = new LumBatch(); for (const i of [0, 1, 2]) lum.put("flood", { low: settings.quality === "low" }, -0.75 + i * 0.75, 0, 0.1, 0, { tint: 0xfff0c8, room: room.i }, 0.6);
+        const lum = new LumBatch(); for (const i of [0, 1, 2]) lum.put("flood", { low: settings.quality !== "high" }, -0.75 + i * 0.75, 0, 0.1, 0, { tint: 0xfff0c8, room: room.i }, 0.6);
         for (const m of lum.finish()) { m.userData.noMerge = true; head.add(m); }
         const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 12, 1, true), beamMat);
         beam.position.y = -4.5; beam.rotation.x = Math.PI; beam.userData.noMerge = true; head.add(beam);

@@ -179,7 +179,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
       const n = Math.max(1, Math.floor(w / 12));
       for (let i = 0; i < n; i++) {
         const lx = cx - w / 4 + (i * w) / Math.max(1, 2 * n - 1), lz = cz + (hash(i, room.i) - 0.5) * d * 0.4;
-        world.lamp?.("grow", { L: 2.6, drop: 1.0, low: settings.quality === "low" }, lx, h, lz, 0, { tint: 0xc8ffb0, k: 0.9, room: room.i });
+        world.lamp?.("grow", { L: 2.6, drop: 1.0, low: settings.quality !== "high" }, lx, h, lz, 0, { tint: 0xc8ffb0, k: 0.9, room: room.i });
         const vine = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.2, 0.05), world.glow(0x365c34));
         vine.position.set(O.x + lx + 1.6, h - 1.8, O.z + lz); vine.userData.noMerge = true; g.add(vine);
         world.tick((t) => { vine.rotation.z = Math.sin(t * 0.5 + i) * 0.08; });
