@@ -28,7 +28,7 @@ Antes no había ninguna señal en las salas. Ahora cada una dice dónde estás, 
 - Ningún cartel invade el paso. No frenan balas.
 - Cada cartel se apoya en una pared lisa comprobada; si no la hay, usa un poste.
 - Placa en más del 90 % de las puertas de cada tema. En la Arena, el 86 %: las gradas no dejan sitio.
-- Capturas a 960×470 y 1280×720 en `docs/capturas/carteleria/`.
+- Capturas en `docs/capturas/carteleria/`.
 
 ## No visto en juego
 - Una partida a mano, ni el efecto en FPS con una gráfica real.
