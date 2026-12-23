@@ -121,6 +121,7 @@ import { platformStorage, storeFail, type StoreFail } from "./storage";
 import { preloadEnemyModels } from "./enemymodels";
 import { enemyRelief } from "./enemydetail";
 import { LoadingScreen, type LoadStep } from "./loading";
+import { LaterQueue, shaderKey, type LightLike } from "./boot";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
 import { grenadeIcon } from "./grenadeicons";
@@ -238,10 +239,12 @@ onMusicToggle((on) => music.setRadio(!on));
 /** Aviso de botín por rareza; la legendaria suena además con su momento musical. */
 function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legendary"); }
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
-void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
+/** Lo que no hace falta para ver el menú: se pide después (o al entrar a un nivel). */
+const later = new LaterQueue();
+void initSounds("./sonidos/").then((m) => { if (m) later.add(() => void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
   ...(["rifle", "pistol", "shotgun"] as const).flatMap((w) => (m.tipos[w]?.disparo ?? []).slice(0, 3)), // (disparos de los soldados cibernéticos)
-  ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? [])); });
+  ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? []))); });
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
 const grabShot = async (): Promise<string | null> => {
   try {
@@ -1648,6 +1651,10 @@ async function boot() {
   // ---------- Pantalla de carga (encargo 78) ----------
   /** Fases que se hacen con la pantalla visible: modelos del destino, shaders de la escena ya montada y un dibujo
    *  fuera de pantalla para subir buffers/texturas sin presentar el mundo todavía. */
+  /** Combinaciones de luces y calidad para las que los enemigos ya están compilados. */
+  const warmed = new Set<string>();
+  /** Compila la escena montada para el destino en el que se dibuja (cadena de efectos o lienzo). */
+  const compileScene = () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget()); try { return renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(prev); } };
   function loadingPhases(): LoadStep[] {
     return [
       { label: t("load.phase.assets"), run: async () => {
@@ -1655,23 +1662,25 @@ async function boot() {
       } },
       { label: t("load.phase.shaders"), run: async () => {
         // (02/12) un enemigo de cada tipo fuera de la vista: sus materiales (piezas fundidas, visor, robots, plano de
-        //  recorte) quedan compilados y el primero que aparezca en combate no da tirón
-        const warmFoes = new THREE.Group(); warmFoes.position.set(0, -80, 0); scene.add(warmFoes);
-        const foes: Dummy[] = [], nobar = document.createElement("div");
-        for (const k of Object.keys(KINDS)) { try { const d = new Dummy(KINDS[k], `warm-${k}`, new THREE.Vector3(), nobar, () => {}); foes.push(d); warmFoes.add(d.group); } catch { /* */ } }
-        try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
+        //  recorte) quedan compilados y el primero que aparezca en combate no da tirón. Una vez por juego de luces.
+        const lights: LightLike[] = []; scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lights.push(o as unknown as LightLike); });
+        const key = shaderKey(lights, { fog: scene.fog ? (scene.fog as { isFogExp2?: boolean }).isFogExp2 ? "exp2" : "lineal" : "", target: !!post.warmTarget(), quality: settings.quality, shadows: renderer.shadowMap.enabled });
+        const warmFoes = new THREE.Group(), foes: Dummy[] = []; warmFoes.position.set(0, -80, 0);
+        if (!warmed.has(key)) {
+          warmed.add(key); scene.add(warmFoes); const nobar = document.createElement("div");
+          for (const k of Object.keys(KINDS)) { try { const d = new Dummy(KINDS[k], `warm-${k}`, new THREE.Vector3(), nobar, () => {}); foes.push(d); warmFoes.add(d.group); } catch { /* */ } }
+        }
+        // (tarea 31) Contra el destino en el que de verdad se dibuja: antes se compilaba cada material dos veces, una para
+        //  el lienzo y otra para un destino aparte, y solo se usaba una de las dos.
+        try { await compileScene(); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
         scene.remove(warmFoes); for (const d of foes) d.bar.remove();
         try {
-          // Un fotograma real en un target tiny: compila los materiales del destino y sube su geometría a GPU,
-          // pero no se ve (la pantalla de carga sigue tapando el lienzo).
-          const rt = new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true });
-          const prev = renderer.getRenderTarget();
-          renderer.setRenderTarget(rt);
+          // Un fotograma real diminuto: sube geometría y texturas a la GPU. No se ve: la pantalla de carga tapa el lienzo.
+          const prev = renderer.getRenderTarget(), chain = !!post.warmTarget(), rt = chain ? new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true }) : null;
           const wg = gore.warmGroup(); if (wg) scene.add(wg); // (05/12: variantes de corte de los enemigos)
-          renderer.render(scene, camera);
-          wg?.removeFromParent();
-          renderer.setRenderTarget(prev);
-          rt.dispose();
+          const vp = renderer.getViewport(new THREE.Vector4());
+          renderer.setRenderTarget(rt); if (!rt) renderer.setViewport(0, 0, 64, 64);
+          try { renderer.render(scene, camera); } finally { wg?.removeFromParent(); renderer.setViewport(vp); renderer.setRenderTarget(prev); rt?.dispose(); }
         } catch { /* sin target fuera de pantalla: el juego sigue funcionando */ }
       } },
     ];
@@ -1680,7 +1689,7 @@ async function boot() {
   /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases.
    *  `after` (opcional) corre cuando la pantalla ya se ha cerrado: para cosas que deben verse con el mundo destapado. */
   function withLoading<T>(destination: string, work: () => T, after?: () => void): T {
-    loading.start(destination);
+    loading.start(destination); later.flush();
     let out: T;
     try { out = work(); }
     catch (e) { void loadFailure(e); return undefined as T; }
@@ -1757,7 +1766,7 @@ async function boot() {
     el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
   let waveHurt = false;
-  void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
+  later.add(() => void preloadEnemyModels()); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) { inv.records.survival = i + 1; checkSpiritUnlock(); } chain("wave", i + 1); // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
       php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); if (!dailyRun.active) waveObjStart(i + 1); }, // (reto diario sin cambios: decision del usuario pendiente)
@@ -3485,11 +3494,10 @@ async function boot() {
   await refreshLatest();
   openStart();
   // Precalentado (en la pantalla de inicio): se montan armas de muestra de cada tipo y se compilan sus materiales,
-  // también los recortados del efecto de aparición, aquí y en el renderizador de miniaturas. Así la primera vez que
+  // aquí y en el renderizador de miniaturas. Así la primera vez que
   // aparece un arma en la tienda, el suelo o la mano no hay que compilar nada en mitad del juego.
   setTimeout(async () => {
     const warm = new THREE.Group(); warm.position.set(0, -60, 0); scene.add(warm);
-    const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
     const types = ["rifle", "smg", "pistol", "shotgun", "sniper", "lmg", "bullpup", "revolver"] as const;
     for (let i = 0; i < types.length * 2; i++) {
       try {
@@ -3499,16 +3507,19 @@ async function boot() {
         // de dibujo extra en cada pasada de sombras mientras dura el precalentado. Compilar no necesita proyectar sombra.
         built.group.traverse((o) => { o.castShadow = false; });
         warm.add(built.group);
-        const clipped = built.group.clone(); clipped.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = ([] as THREE.Material[]).concat(m.material).map((x) => { const c = x.clone(); c.clippingPlanes = [clip]; return c; })[0]; }); warm.add(clipped);
         thumbs.warm(built.group);
       } catch { /* (un arma de muestra que falle no importa) */ }
       await new Promise((r) => setTimeout(r, 30));
     }
-    try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
+    try { await prewarm(warm); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
     scene.remove(warm);
   }, 1500);
   let sheet: THREE.Object3D[] = [];
-  loop();
+  // (tarea 31) Primero el menú y luego el mundo: el primer fotograma compila todos los materiales del hall y, hecho de
+  //  golpe, dejaba la página en negro. Se deja pintar el menú y se compila en segundo plano, con un tope de espera.
+  await new Promise<void>((r) => { const go = () => { clearTimeout(k); r(); }, k = setTimeout(go, 250); requestAnimationFrame(() => requestAnimationFrame(go)); });
+  await Promise.race([compileScene().catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]);
+  loop(); later.start();
   const propSheet = (part = 0, at = new THREE.Vector3(2000, 0, 2000)) => {
     // Hoja de contacto del atrezo (capturas y revisión): un cuarto del catálogo por captura, dos variantes por celda,
     // sobre una tarima oscura lejos del complejo. El arma en primera persona se oculta para no tapar la rejilla.
