@@ -9,7 +9,7 @@ import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
-import { Post } from "./post";
+import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
 import { LoopGuard } from "./loopguard";
@@ -187,7 +187,7 @@ const deathFx = new DeathFx(camera);
 const vmCam = new THREE.PerspectiveCamera(VM_FOV, 1, 0.02, 30); vmCam.position.z = VM_BACK; vmCam.layers.set(1); camera.add(vmCam);
 // Cadena de postprocesado (post.ts): tono filmic, bloom, viñeta, grano y aberración al recibir daño.
 // El nivel de calidad decide qué entra; si falla, se cae sola a Bajo (render directo) sin errores.
-const post = new Post(renderer, scene, camera, vmCam, settings.quality);
+const post = new Post(renderer, scene, camera, vmCam, settings.quality); setGunRim(rim);
 // Intensidad del mapa de entorno según «Calidad gráfica» y día/noche; se re-aplica cada pocos fotogramas para que
 // lo que se añade después (armas, enemigos) herede el mismo ajuste
 let envI = envIntensityFor(settings.quality, settings.night);
