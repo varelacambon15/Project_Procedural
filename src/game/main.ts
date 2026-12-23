@@ -2393,7 +2393,7 @@ async function boot() {
   // Marcador del núcleo en pantalla: icono con distancia, en el borde inferior si queda fuera de cámara (sin luces).
   const coreMark = document.createElement("div");
   coreMark.id = "coremark";
-  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(coreMark);
   function coreMarkHud() {
     if (!dmode.active || state !== "play") { coreMark.style.display = "none"; return; }
@@ -2688,7 +2688,7 @@ async function boot() {
   // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
     const g = state === "play" && raid.active ? raid.guideTarget() : null;
@@ -2697,7 +2697,7 @@ async function boot() {
     const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
-    objMark.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
+    objMark.style.transform = `translate(clamp(8px, calc(${Math.round(at.x)}px - 50%), calc(100vw - 100% - 8px)), ${Math.round(at.y)}px) translateY(-50%)`; // (la etiqueta, siempre entera: en el borde se cortaba)
     objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`;
   }
 
@@ -3422,6 +3422,9 @@ async function boot() {
     makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
+    /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
+    openForge, openContracts, openBuildMenu, hackChoice,
+    showSummary: (r: Partial<Run>, loss: typeof deathLoss, drops: number[]) => { beginRun(r.mode ?? "raid"); Object.assign(run!, r, { uids0: new Set(inv.all.map((x) => x.uid).filter((u) => !drops.includes(u))) }); deathLoss = loss; showRunSummary(); },
     /** Recursos vivos de la escena (geometrías, materiales y texturas): para comprobar fugas al ir y volver del nivel. */
     sceneResources: () => countResources(scene),
     /** Materiales PBR KTX2: promesa de aplicación, modo viejo (?mats=old) y VRAM estimada. */

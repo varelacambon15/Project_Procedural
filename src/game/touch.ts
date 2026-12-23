@@ -46,6 +46,9 @@ export class TouchControls implements TouchState {
     for (const ev of ["pointerup", "pointercancel"]) this.el.addEventListener(ev, (e) => this.up(e as PointerEvent));
     this.el.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("touchstart", () => this.enable(), { passive: true });
+    // En un teléfono o tableta la maquetación táctil está puesta desde el arranque: antes entraba con el primer toque
+    // y los botones cambiaban de tamaño justo bajo el dedo.
+    if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) this.enable();
   }
 
   enable() { if (this.active) return; this.active = true; this.el.hidden = false; document.body.classList.add("touch"); }
