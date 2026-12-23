@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { boxOf, parse, r4 } from "./glb-piezas.mjs";
 const DIR = new URL("../assets/weapons/", import.meta.url).pathname, MAN = JSON.parse(readFileSync(DIR + "manifest.json", "utf8")), VER = process.argv.includes("--ver");
 /** Medidos a mano: la pieza no tiene un cuello que se pueda leer (tapas en rampa, marcos cerrados, faldones: cuenta el frente, que es donde va el dedo). [x centro, ancho] */
-const A_MANO = { "x-p5-esc1": [-0.242, 0.054], "x-arx-160": [-0.066, 0.06], "x-fusil-3": [-0.172, 0.065], "x-sniper-0": [-0.284, 0.058], "x-k-krone-sg": [-0.203, 0.042], "x-p4-qb327": null, "x-lev-12": null, "x-p4-nagant": null, "x-k-cobb-500": null };
+const A_MANO = { "x-p5-esc1": [-0.242, 0.054], "x-arx-160": [-0.0792, 0.053], "x-fusil-3": [-0.172, 0.065], "x-sniper-0": [-0.284, 0.058], "x-k-krone-sg": [-0.203, 0.042], "x-p4-qb327": null, "x-lev-12": null, "x-p4-nagant": null, "x-k-cobb-500": null };
 /** Intervalos de x que ocupa la pieza a la altura `y` (los trozos sueltos —un guardamonte por delante— quedan aparte). */
 function cortes(G, y, aire = 0.003) {
   const L = []; for (let i = 0; i < G.idx.length; i += 3) { const x = []; for (let k = 0; k < 3; k++) { const a = G.idx[i + k] * 3, c = G.idx[i + ((k + 1) % 3)] * 3, d0 = G.P[a + 1] - y, d1 = G.P[c + 1] - y; if (d0 * d1 < 0) x.push(G.P[a] + ((G.P[c] - G.P[a]) * d0) / (d0 - d1)); } if (x.length === 2) L.push([Math.min(...x), Math.max(...x)]); }
