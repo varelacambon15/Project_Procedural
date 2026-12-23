@@ -5,6 +5,7 @@
 import { buildRoomSet, isRoomSet, roomsetForTheme, type DecoSpec, type RoomSetStyle } from "./roomsets";
 import type { PropAmbience, PropInstance } from "./props/place";
 import { TASK_KINDS, type TaskKind } from "./roomtask";
+import { ROOM_EVENTS, type RoomEventKind } from "./roomevent";
 
 export type RoomKind = "start" | "fight" | "loot" | "boss";
 /** Distribución de una sala: cajas sueltas, bosque de pilares, filas de servidores o un ruedo con barreras bajas. */
@@ -18,7 +19,7 @@ export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ri
 export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
 /** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas, limpiarla a contrarreloj (premio extra) o uno propio (roomtask.ts). */
 export type RoomGoal = "purge" | "waves" | "timed" | TaskKind;
-export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
+export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; /** Evento a mitad de sala (incursión). */ event?: RoomEventKind; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
   deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number; /** Atrezo de escenario (sin colisión) colocado en el build de raid.ts. */ props?: PropInstance[] }
 /** Caja en el plano (centro, medidas) y altura. */
@@ -493,7 +494,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   const boss = rooms.find((x) => x.kind === "boss")!;
   for (const f of fights) if (f.enemies.length >= 9 && r() < 0.4) f.enemies[0] = "commander";
   boss.enemies = ["warden", ...roomEnemies(r, nFights, nFights, opt.difficulty).slice(0, 3 + opt.difficulty * 2)];
-  if (opt.objectives) assignTasks(fights, seed);
+  if (opt.objectives) { assignTasks(fights, seed); assignEvents(fights, seed); }
   return { seed, rooms, corridors, palette: theme.palettes[Math.floor(r() * theme.palettes.length)], theme: theme.id };
 }
 
@@ -512,6 +513,17 @@ export function assignTasks(fights: RaidRoom[], seed: number) {
     const ok = bag.filter((k) => k !== "escort" || Math.max(f.w, f.d) >= 24); // (la escolta pide recorrido)
     f.goal = (ok.length ? ok : ["hunt" as const])[Math.floor(r() * Math.max(1, ok.length))]; f.limit = 0;
     const i = bag.indexOf(f.goal); if (i >= 0) bag.splice(i, 1);
+  }
+}
+
+/**
+ * Eventos a mitad de sala (roomevent.ts): como mucho uno por sala y uno de cada tres salas de combate (al menos una
+ * oportunidad), nunca en la primera ni donde ya haya objetivo o contrarreloj, y sin repetir. Con su propio azar.
+ */
+export function assignEvents(fights: RaidRoom[], seed: number) {
+  const r = rng((seed ^ 0x3c6ef372) >>> 0), free = fights.slice(1).filter((f) => f.goal === "purge"), bag = [...ROOM_EVENTS];
+  for (let k = Math.max(1, Math.round(fights.length / 3)); k > 0 && free.length; k--) {
+    const f = free.splice(Math.floor(r() * free.length), 1)[0], ev = bag.splice(Math.floor(r() * bag.length), 1)[0]; if (r() < 0.9) f.event = ev;
   }
 }
 

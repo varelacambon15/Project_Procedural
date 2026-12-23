@@ -15,7 +15,7 @@ export const isTask = (k: string): k is TaskKind => (TASK_KINDS as readonly stri
 /** Andar del jugador (m/s) con el que se calculan los tiempos: sin correr. */
 const WALK = 4.6;
 /** Medio lado (m) y alto de lo sólido de cada pieza. */
-export const TASK_SIZE = { antenna: [0.6, 1.5], reactor: [1.05, 2.5], valve: [0.3, 1.15], console: [0.45, 1.1], breaker: [0.4, 1.9], relay: [0.3, 1.3], cart: [0.62, 0.78] } as const;
+export const TASK_SIZE = { antenna: [0.6, 1.5], reactor: [1.05, 2.5], valve: [0.3, 1.15], console: [0.45, 1.1], breaker: [0.4, 1.9], relay: [0.3, 1.3], cart: [0.62, 0.78], kiosk: [1.0, 2.2], leak: [0.45, 0.9] } as const;
 export type SpotKind = keyof typeof TASK_SIZE | "dock";
 export interface TaskSpot extends Pt { kind: SpotKind; /** Lleva colisión (hay paso libre alrededor). */ solid: boolean; /** Cuartos de vuelta: hacia dónde mira. */ q: number }
 export interface TaskHud { key: string; p: Record<string, string | number>; frac: number | null }

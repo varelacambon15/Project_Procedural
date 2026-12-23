@@ -4,29 +4,30 @@
 import * as THREE from "three";
 import type { PropPart } from "./props/catalog";
 import { coverMeshes } from "./props/mesh";
+import { kioskParts, leakParts } from "./props/eventparts";
 import { antennaParts, breakerParts, cartParts, consoleParts, dockParts, leverParts, reactorParts, relayParts, rodParts, valveParts, wheelParts } from "./props/taskparts";
 import { DefendTask, EscortTask, HackTask, HuntTask, ReactorTask, type RoomTask, type TaskSpot } from "./roomtask";
 
 const OK = 0x5cffb0, GO = 0x4fd6ff, WARN = 0xffa63a, BAD = 0xff4a3a;
-const PARTS = { cart: cartParts, dock: dockParts, antenna: antennaParts, reactor: reactorParts, valve: valveParts, console: consoleParts, breaker: breakerParts, relay: relayParts, wheel: wheelParts, lever: leverParts, rods: rodParts };
+export const PARTS = { cart: cartParts, dock: dockParts, antenna: antennaParts, reactor: reactorParts, valve: valveParts, console: consoleParts, breaker: breakerParts, relay: relayParts, kiosk: kioskParts, leak: leakParts, wheel: wheelParts, lever: leverParts, rods: rodParts };
 const cache = new Map<string, [THREE.BufferGeometry, THREE.Material][]>();
-const own = <T extends THREE.Object3D>(o: T): T => { o.traverse((m) => { m.userData.noMerge = m.userData.noBlock = true; }); return o; };
+export const own = <T extends THREE.Object3D>(o: T): T => { o.traverse((m) => { m.userData.noMerge = m.userData.noBlock = true; }); return o; };
 /** Máquina montada; la geometría se calcula una vez por tipo y acento. */
-function model(kind: keyof typeof PARTS, accent: number): THREE.Group {
+export function model(kind: keyof typeof PARTS, accent: number): THREE.Group {
   const key = `${kind}|${accent}`; let l = cache.get(key);
   if (!l) { l = coverMeshes(PARTS[kind]() as PropPart[], accent).map((m) => [m.geometry, m.material as THREE.Material]); cache.set(key, l); }
   const g = new THREE.Group(); for (const [geo, m] of l) { const o = new THREE.Mesh(geo, m); o.receiveShadow = true; o.castShadow = true; g.add(o); }
   g.name = `obj-${kind}`; return own(g);
 }
-const glow = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
-const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+export const glow = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+export const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 /** Piloto: tapa emisiva con su aro. */
-function lamp(r: number, x: number, y: number, z: number, sideways = false): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+export function lamp(r: number, x: number, y: number, z: number, sideways = false): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, r * 0.7, 14), glow(GO)); m.position.set(x, y, z); if (sideways) m.rotation.x = Math.PI / 2; return own(m);
 }
 const SEG = 48;
 /** Aro del suelo: fino para la zona y grueso para el avance (se llena girando). */
-class Ring {
+export class Ring {
   readonly g = new THREE.Group(); private base: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; private arc: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   constructor(r: number, x: number, z: number) {
     this.base = new THREE.Mesh(new THREE.RingGeometry(r - 0.07, r, 56), flat(GO, 0.55)); this.arc = new THREE.Mesh(new THREE.RingGeometry(r - 0.3, r - 0.12, SEG), flat(OK, 0.85));

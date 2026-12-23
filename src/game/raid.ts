@@ -1,6 +1,10 @@
 // Incursión: mapa generado (raidgen.ts) que se construye lejos del complejo, salas que se cierran al entrar hasta
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
+import { EV, GOODS, eventFits, makeEvent, type Good, type RoomEvent, type RoomEventKind } from "./roomevent";
+import { EventView } from "./eventview";
+import { SHOWCASE, showcasePrice } from "./shop";
+import type { RarityId } from "../weapons/types";
 import * as THREE from "three";
 import { setFoeTheme } from "./enemyvariant";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -62,6 +66,8 @@ export interface RaidHooks {
   /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
+  /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
+  /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
   /** Aspecto de la etapa (tema actual o null al salir): main ajusta exposición y bloom para que no deslumbre. */
   onLook?(theme: string | null): void;
   /** Calidad Baja activa: desactiva el barrido de materialización de sala (07). */
@@ -92,6 +98,8 @@ interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue:
   escT?: number;
   /** Objetivo de sala en marcha (roomtask.ts), su dibujo, la caja del carro, el objetivo de la caza y sus guardaespaldas. */
   task?: RoomTask | null; view?: TaskView; cartBox?: THREE.Box3; prey?: Dummy; guards?: Dummy[]; preyOut?: number;
+  /** Evento a mitad de sala (roomevent.ts), su dibujo, el enemigo de élite y la caja del mercader. */
+  ev?: RoomEvent; evView?: EventView; foe?: Dummy; evBox?: THREE.Box3;
   /** Segundos seguidos del jugador fuera de la sala cerrada. */ outT?: number;
   // Objetivos nuevos (campaña): estado de los marcadores de esta sala.
   zoneG?: THREE.Group; /** Ya ha pisado la zona de ahora (antes no cuenta el tiempo fuera). */ zoneIn?: boolean;
@@ -302,6 +310,7 @@ export class Raid {
     this.tickers = []; this.animT = 0;
     stopAmbience();
     if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
+    if (this.lastDark) { this.lastDark = 0; this.hooks.onDark?.(0); }
     this.hooks.onLook?.(null);
     this.hooks.mobs.stop();
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
@@ -430,6 +439,51 @@ export class Raid {
     const l = this.states.filter((x) => x.room.kind === "fight"); return { ...k.hud(), kind: k.kind, n: l.indexOf(st) + 1, of: l.length };
   }
 
+  // ---------- Eventos a mitad de sala (roomevent.ts): incursión y campaña ----------
+  private lastDark = 0;
+  /** Prepara el evento de la sala al entrar: sus máquinas ya se ven, en reposo. Si no cabe, la sala se queda sin él. */
+  private beginEvent(st: RoomState, kind: RoomEventKind, player: THREE.Vector3) {
+    const O = RAID_ORIGIN, r = st.room, g = this.grid(st, player); if (!eventFits(kind, g)) return;
+    const ev = (st.ev = makeEvent(kind, g, this.opt.difficulty, { x: player.x, z: player.z }, rng((((this.map?.seed ?? 1) ^ 0x71c9b3) + r.i * 6151) >>> 0)));
+    for (const s of [ev.spot, ev.leak]) if (s?.solid) {
+      const [h, top] = TASK_SIZE[s.kind as "valve"], b = new THREE.Box3(new THREE.Vector3(s.x - h, 0, s.z - h), new THREE.Vector3(s.x + h, top, s.z + h));
+      if (kind === "merchant") st.evBox = b; else { this.boxes.push(b); this.hooks.colliders.push(b); }
+    }
+    const walls = doorsOf(this.map!, r).flatMap((s) => { const ns = s === "n" || s === "s", k = doorWidth(this.map!, r, s) / 2 + 1.1, w = (ns ? r.d : r.w) / 2 - 0.06, d = s === "n" || s === "e" ? 1 : -1; return [-k, k].map((q) => ({ x: O.x + r.cx + (ns ? q : d * w), z: O.z + r.cz + (ns ? d * w : q), yaw: s === "n" ? Math.PI : s === "s" ? 0 : s === "e" ? -Math.PI / 2 : Math.PI / 2 })); });
+    st.evView = new EventView(ev, r.accent ?? PALETTES[(this.map?.palette ?? 0) % PALETTES.length].accent, walls); this.group.add(st.evView.g);
+  }
+  private eventTick(st: RoomState, dt: number, player: THREE.Vector3, here: RoomState | null) {
+    const ev = st.ev!, foe = st.foe, s = ev.spot; ev.tick(dt, { x: player.x, y: player.y, z: player.z, here: here === st, clear: st.cleared, alive: foe?.alive });
+    const at = () => new THREE.Vector3(s?.x ?? player.x, 1.2, s?.z ?? player.z);
+    for (const e of ev.drain()) {
+      if (e.t === "say") this.hooks.announce(e.key, e.p);
+      else if (e.t === "hurt") this.hooks.mobs.hitPlayer(e.dmg, "orb");
+      else if (e.t === "squad") this.reinforce(st, e.n);
+      else if (e.t === "champion") {
+        const d = (st.foe = this.spawnIn(st, player, (["cybercaptain", "cyberelite", "commander"] as const)[this.opt.difficulty]));
+        for (const l of d.layers) l.max = l.value = Math.round(l.max * EV.champion.hp); this.hooks.announce("ev.champion.on");
+      } else if (e.t === "chest") {
+        if (st.chest) continue; const p = foe!.group.position, q = this.grid(st, player).pick(1.2, (x, z) => Math.hypot(x - p.x, z - p.z));
+        st.chest = this.chest(new THREE.Vector3(q?.x ?? p.x, 0, q?.z ?? p.z), 0xffd040); st.chest.position.y = 0;
+      } else this.hooks.onEvent?.(e.t === "alarm" && ev.kind === "merchant" ? "land" : e.t, at());
+    }
+    // El puesto del mercader se hace sólido al llegar (si no hay nadie justo debajo)
+    if (st.evBox && ev.phase === "on" && !st.evBox.clone().expandByScalar(0.45).containsPoint(new THREE.Vector3(player.x, 0.5, player.z))) { this.boxes.push(st.evBox); this.hooks.colliders.push(st.evBox); st.evBox = undefined; }
+    st.evView!.update(dt, st.foe?.alive ? { x: st.foe.group.position.x, y: st.foe.group.position.y, z: st.foe.group.position.z, top: (st.foe.kind.top ?? 1.9) * (st.foe.kind.scale ?? 1) } : null);
+  }
+  /** Lo que dice el evento de la sala en curso, para el HUD (null si no hay o aún no ha saltado). */
+  eventHud(): (TaskHud & { n: number; of: number }) | null {
+    const st = this.current, h = st?.ev && !st.cleared ? st.ev.hud() : null; if (!st || !h) return null;
+    const l = this.states.filter((x) => x.room.kind === "fight"); return { ...h, n: l.indexOf(st) + 1, of: l.length };
+  }
+  /** Hueco del mercader que tienes delante: qué vende, a qué precio (escaparate de la tienda) y cómo se marca vendido. */
+  stall(p: THREE.Vector3, level: number): { good: Good; price: number; rarity: RarityId; sold: boolean; take(): void } | null {
+    const st = this.states.find((x) => x.ev?.kind === "merchant" && x.ev.phase === "on" && Math.hypot(x.ev.spot!.x - p.x, x.ev.spot!.z - p.z) < EV.buy), ev = st?.ev; if (!st || !ev || p.y > 1.2) return null;
+    const a = (ev.spot!.q * Math.PI) / 2, dx = p.x - ev.spot!.x, dz = p.z - ev.spot!.z, side = dx * Math.cos(a) - dz * Math.sin(a), front = dx * Math.sin(a) + dz * Math.cos(a); if (front < 0.3) return null;
+    const good = GOODS[side < -0.29 ? 0 : side < 0.29 ? 1 : 2], rarity: RarityId = rng(((this.map?.seed ?? 1) ^ 0x1d3f77) >>> 0)() < 0.7 ? "rara" : "epica";
+    return { good, price: good === "weapon" ? showcasePrice(rarity, level) : this.campaign ? 0 : SHOWCASE.price.comun, rarity, sold: ev.sold.has(good), take: () => void ev.sold.add(good) };
+  }
+
   // ---------- Campaña Hack (tarea 3) ----------
   /** Cadena de objetivos de la partida de campaña en curso (null fuera de la campaña). */
   campaign: CampaignRun | null = null;
@@ -464,7 +518,11 @@ export class Raid {
     const fights = hasBoss ? path : path.slice(0, -1);
     fights.forEach((st, k) => { st.obj = run.roomObjective(k + 1); });
     // Sucesos del nivel: cada uno queda asignado a su sala de combate (1..rooms).
-    for (const ev of run.level.events ?? []) { const st = fights[ev.room - 1]; if (st) st.cpEv = ev; }
+    // Nunca encima de un objetivo ni dos en la misma: si la suya está ocupada, pasa a la libre más cercana (y si no hay, no sale).
+    for (const ev of run.level.events ?? []) {
+      const free = fights.filter((s) => s.room.kind === "fight" && !s.cpEv && (!s.obj || s.obj.type === "clear")), k = ev.room - 1;
+      const st = free.sort((a, b) => Math.abs(fights.indexOf(a) - k) - Math.abs(fights.indexOf(b) - k))[0]; if (st) st.cpEv = ev;
+    }
     // Registro recogible de la etapa: en una sala de combate al azar (determinista por la semilla del plan).
     if (run.level.record && fights.length) {
       const r = rng((run.plan.seed ^ 0x6d2b79f5) >>> 0), st = fights[Math.floor(r() * fights.length)];
@@ -524,11 +582,14 @@ export class Raid {
     const run = this.campaign!;
     if (run.firedEvents.has(ev.kind)) return;
     run.firedEvents.add(ev.kind);
+    // (apagón, refuerzos y mercader son los mismos eventos que en la incursión: avisan ellos cuando saltan)
+    const same = ({ blackout: "blackout", merchant: "merchant", reinforcements: "squad" } as Partial<Record<LevelEventKind, RoomEventKind>>)[ev.kind];
+    if (same) { this.beginEvent(st, same, player); return; }
     this.hooks.announce(`cp.ev.${ev.kind}`);
     const r = st.room, O = RAID_ORIGIN, extra = () => roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 3);
     switch (ev.kind) {
-      case "ambush": case "reinforcements": {
-        const n = ev.kind === "ambush" ? 4 + this.opt.difficulty : 3 + this.opt.difficulty;
+      case "ambush": {
+        const n = 4 + this.opt.difficulty;
         for (let i = 0; i < n; i++) st.queue.push(extra()[0] ?? "cyberpistol");
         break;
       }
@@ -537,7 +598,7 @@ export class Raid {
         if (ev.kind === "stash") for (let i = 0; i < 4; i++) st.queue.push(extra()[0] ?? "cyberpistol");
         break;
       }
-      case "lowgrav": case "blackout": case "merchant":
+      case "lowgrav":
         this.hooks.onLevelEvent?.(ev.kind);
         break;
     }
@@ -775,10 +836,11 @@ export class Raid {
   contains(p: THREE.Vector3) { return p.x > RAID_ORIGIN.x - CELL * 12; }
 
   /** Punto guia del objetivo actual de campana (marcador discreto): terminal, nucleo, objetivo o salida. */
-  guideTarget(): { pos: THREE.Vector3; exit: boolean } | null {
+  guideTarget(): { pos: THREE.Vector3; exit: boolean; /** Texto de la marca, si no es la del objetivo. */ tag?: string } | null {
     // (objetivo de sala en marcha, también en la incursión: adonde diga él)
     const tk = this.current && !this.current.cleared && this.current.task?.status === "run" ? this.current.task.guide() : null;
     if (tk) return { pos: new THREE.Vector3(tk.x, 2.1, tk.z), exit: false };
+    const eg = this.current?.ev?.guide(); if (eg) return { pos: new THREE.Vector3(eg.x, this.current!.ev!.kind === "merchant" ? 2.7 : 2.1, eg.z), exit: false, tag: `ev.mark.${this.current!.ev!.kind}` };
     const run = this.campaign, cur = run?.current; if (!run || !cur) return null;
     const O = RAID_ORIGIN;
     if (cur.type === "extract" || !this.states.some((s) => s.obj === cur && !s.cleared)) {
@@ -1459,6 +1521,8 @@ export class Raid {
       }
     }
     if (this.campaign) this.campaignWorld(dt, player);
+    for (const s of this.states) if (s.ev) this.eventTick(s, dt, player, here);
+    { const k = here?.ev?.dark ?? 0; if (k !== this.lastDark) { this.lastDark = k; this.hooks.onDark?.(k); } }
     if (!this.populated && !this.holdBegin) this.populate(player);
     if (this.sleepers.size) this.wake(player, here);
     if (!st || st.cleared) return;
@@ -1555,6 +1619,7 @@ export class Raid {
     // Objetivo de sala (incursión o campaña): se monta antes que los enemigos, para que sepan a qué van
     const mine: TaskKind | null = st.obj ? (st.obj.type === "eliminate" ? null : isTask(st.obj.type) ? st.obj.type : null) : isTask(st.room.goal) ? st.room.goal : null;
     if (mine && !this.beginTask(st, mine, player, st.obj ?? null)) st.room.goal = "purge";
+    if (!this.campaign && !st.task && !st.ev && st.room.goal === "purge" && st.room.event) this.beginEvent(st, st.room.event, player);
     // (la mayoría ya está en la sala al entrar; el resto llega como refuerzos)
     for (let k = Math.ceil(st.queue.length * 0.7); k > 0 && st.queue.length; k--) this.spawnIn(st, player, st.queue.shift()!);
     st.spawnT = 2.5;
