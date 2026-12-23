@@ -700,6 +700,24 @@
       "icon": "★"
     },
     {
+      "id": "rc-l-anchor",
+      "tier": "L",
+      "family": "sig",
+      "trigger": "onShot",
+      "cond": "nth",
+      "action": "pull",
+      "value": 2,
+      "n": 10,
+      "radius": 6,
+      "cooldown": 6,
+      "cost": 24,
+      "name": {
+        "es": "Ancla de gravedad",
+        "en": "Gravity Anchor"
+      },
+      "icon": "★"
+    },
+    {
       "id": "rc-l-hailstorm",
       "tier": "L",
       "family": "sig",
@@ -923,7 +941,7 @@
     }
   ],
   "controlStates": {
-    "_doc": "Estados de control: NO implementados (punto de decisión del usuario), salvo el Pozo de gravedad aprobado (Event Horizon). Listados aquí para decidir.",
+    "_doc": "Estados de control: NO implementados (punto de decisión del usuario), salvo la atracción, aprobada para Event Horizon y Ancla de gravedad. Listados aquí para decidir.",
     "pending": [
       "ralentizar (slow)",
       "aturdir (stun)",
@@ -934,7 +952,8 @@
       "congelar (freeze; además no es un elemento permitido)"
     ],
     "approved": [
-      "atraer (Event Horizon, legendario: tope de 1,2 s y 8 m, enfriamiento de 6 s)"
+      "atraer (Event Horizon, legendario: tope de 1,2 s y 8 m, enfriamiento de 6 s)",
+      "atraer (Ancla de gravedad, legendario, aprobado el 22/12: 2 s y 6 m cada 10 disparos, enfriamiento de 6 s)"
     ],
     "discarded": [
       "dron acompañante y cualquier aliado o enemigo convertido"

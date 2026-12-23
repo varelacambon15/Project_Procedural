@@ -2,7 +2,7 @@
 // el arma pregunta "¿qué cambia este disparo / impacto / baja?" y recibe multiplicadores y ACCIONES (explotar,
 // encadenar, prender…), que ejecuta la capa de juego. Así no hay lógica de efectos suelta en gun.ts.
 import data from "../data/effects.json";
-import type { Effect, RarityId, WeaponSpec } from "./types";
+import type { Effect, FireMode, RarityId, WeaponSpec } from "./types";
 import { RECIPE_DEFS, TRADEOFF_MAX, type Recipe, type RStat } from "./recipes";
 import { moduleAdsMult, moduleBurstRate, moduleEquipMult, moduleReloadMult, moduleShotMults } from "./modules";
 
@@ -23,6 +23,10 @@ export const EFFECT_DEFS: EffectDef[] = [
   // Recetas (05-C): se suman al catálogo con el mismo formato
   ...RECIPE_DEFS.map((r) => ({ id: r.id, tier: r.tier, family: r.family, tags: r.tags, cost: r.cost, events: r.events, element: r.element, icon: r.icon, color: r.element ? EL_COLOR[r.element] : TIER_COLOR[r.tier], name: r.name, names: r.names, recipe: r.recipe })),
 ];
+/** Conversión elemental: orden en que rota el elemento al recargar. */
+const EL_CYCLE: El[] = ["fuego", "electrico", "explosive"];
+/** Penalización de daño directo por elemento: la misma que aplica computeStats a los elementos fijos. */
+export const EL_DIRECT: Record<El, number> = { fuego: 1, electrico: 0.9, explosive: 0.85 };
 export const effectDef = (id: string) => EFFECT_DEFS.find((e) => e.id === id);
 export const EFFECTS_A = EFFECT_DEFS.filter((e) => e.tier === "A");
 export const EFFECTS_B = EFFECT_DEFS.filter((e) => e.tier === "B");
@@ -31,11 +35,14 @@ const P = (id: string, k: string, d = 0) => effectDef(id)?.params?.[k] ?? d;
 const RARITY_ORDER: RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 
 /**
- * Núcleo Solar (legendaria pedida el 03/12): dispara esferas de energía lentas que estallan al impactar, no gasta balas
+ * Núcleo de Plasma (legendaria pedida el 03/12; «Núcleo Solar» hasta el 22/12, de ahí el id `suncore`, que se conserva
+ * porque está en las partidas guardadas): dispara esferas de plasma lentas que estallan al impactar, no gasta balas
  * y se sobrecalienta (bloqueo largo). `direct` y `splash` multiplican el daño base del arma; `minGap` limita la
  * cadencia (s entre esferas) para que sea un arma de golpes gordos y no una manguera.
  */
 export const SUNCORE = { speed: 34, life: 2.5, direct: 2.4, splash: 1.0, radius: 2.6, heat: 0.15, overheat: 3.0, minGap: 0.3 } as const;
+/** Impacto directo de la esfera por tipo: las automáticas pegan poco por bala y la cadencia de las esferas (`minGap`) las hundía. */
+const PLASMA_DIRECT: Partial<Record<string, number>> = { rifle: 5.8, smg: 7.4, lmg: 8.8 };
 
 /**
  * Perdigonada (E05): revólveres morados o legendarios que disparan como una escopeta. Número de perdigones, daño total
@@ -71,10 +78,33 @@ export function tradeoffCount(defs: EffectDef[]) {
 /** Coste de poder total de los efectos de un arma (en %). */
 export const effectsCost = (effects: Pick<Effect, "id">[]) => effects.reduce((a, e) => a + (effectDef(e.id)?.cost ?? 0), 0);
 
+/**
+ * Familia de armas lanzables: al recargar se lanza el arma y otra se construye en la mano (recarga «digistruct», E14).
+ * `ThrowAux` lleva los números de los modos que disparan o persiguen.
+ */
+export type ThrowMode = "seek" | "cluster" | "legs" | "boomerang" | "orbit";
+export interface ThrowAux { shot?: number; every?: number; seconds?: number; range: number; targets?: number; speed?: number }
+const THROWN_GUNS = new Set(["throwaway", "bloodhound", "scatterbrain", "legs", "boomerang", "orbit"]);
+export const isThrownGun = (sig: string | null | undefined) => !!sig && THROWN_GUNS.has(sig);
+
+/** Alcance por defecto de cada salto de un rayo encadenado (m). Hasta E40 se usaba el número de objetivos como metros. */
+export const CHAIN_RANGE = 5;
+/** Enemigos a los que salta un rayo: cada salto va al más cercano al anterior, sin repetir y a menos de `range` m. */
+export function chainHops<E>(from: E, all: E[], dist: (a: E, b: E) => number, jumps: number, range: number): E[] {
+  const out: E[] = [];
+  for (let src = from; out.length < jumps;) {
+    let best: E | null = null, bd = range;
+    for (const e of all) { if (e === from || out.includes(e)) continue; const d = dist(src, e); if (d < bd) { bd = d; best = e; } }
+    if (best === null) break;
+    out.push(best); src = best;
+  }
+  return out;
+}
+
 /** Acciones que pide un efecto; las ejecuta el juego (que sabe de posiciones, rayos y enemigos). */
 export type FxAction<T, V> =
   | { type: "explode"; at: V; dmg: number; element: El | null; except?: T; color?: number }
-  | { type: "chain"; from: T; dmg: number; n: number }
+  | { type: "chain"; from: T; dmg: number; n: number; /** Alcance de cada salto (m); sin él, CHAIN_RANGE. */ range?: number }
   | { type: "bounce"; from: T; at: V; dmg: number }
   | { type: "igniteNear"; at: V; radius: number; dmg: number; except?: T }
   | { type: "unstableNear"; at: V; radius: number; seconds: number; except?: T }
@@ -92,7 +122,9 @@ export type FxAction<T, V> =
   // Tanda 1 de efectos (03/12): curarse, empujar, arma lanzada que explota y balas por encima del cargador
   | { type: "heal"; n: number }
   | { type: "push"; target: T; at: V; k: number }
-  | { type: "throwGun"; dmg: number; mode?: "seek" | "cluster" }
+  | { type: "throwGun"; dmg: number; mode?: ThrowMode; aux?: ThrowAux }
+  // Cañón fantasma (E40): réplica de la bala que atraviesa enemigos y paredes
+  | { type: "ghost"; dmg: number; range: number }
   // Tanda 2 (04/12): botín extra y enemigos a la vista a través de las paredes
   | { type: "loot"; target: T }
   | { type: "reveal"; at: V; radius: number; seconds: number }
@@ -101,6 +133,9 @@ export type FxAction<T, V> =
   | { type: "super"; n: number }
   | { type: "mine"; at: V; delay: number; dmg: number; radius: number }
   | { type: "mark"; target: T; seconds: number }
+  // Tanda 7 (E40): recargar la otra arma y daño por tiempo (`dps` ya suma las pilas; renueva la duración)
+  | { type: "reloadOther" }
+  | { type: "dot"; target: T; dps: number; seconds: number }
   | { type: "floatGun"; shot: number; blast: number; seconds: number; every: number; range: number };
 
 /**
@@ -164,6 +199,13 @@ export class EffectRunner<T, V> {
   private jumpT = 0; private airShot = false; private wasAir = false; private doubleT = 0; private ammoLeft = 99; private grow = 0;
   // Tanda 5 (17/12): cierre rápido, gatillo templado, puntería creciente, mano derecha, carga por cabeza, aéreo y eco de recarga
   private quickClose = false; private aimStreak = 0; private aerialT = 0; private echoReload = false; private mainHand = false;
+  // Tanda 6 (E40): aliento de combate, marca de calor, cadena de bajas y conversión elemental
+  private combatT = 0; private combatIdle = 99; private heat = new Map<T, { until: number; shot: number; spent: number }>();
+  private chainN = 0; private chainT = 0; private chainBolt = false; private cycleEl = 0;
+  // Tanda 7 (E40): doble recarga, ventana de oportunidad, lluvia ácida, modo de ruptura y modo por apuntado
+  private reloadOther = false; private slideBonusT = 0; private acid = new Map<T, { n: number; until: number }>();
+  private breakHits = 0; private breakT = 0; private singleShot = false;
+  private pelletN = 1; // (Cañón fantasma: la réplica lleva el daño de todos los perdigones del arma)
 
   constructor(readonly spec: WeaponSpec) {
     const ids = new Set(spec.effects.map((e) => e.id));
@@ -214,7 +256,7 @@ export class EffectRunner<T, V> {
       case "ignite": return [{ type: "igniteNear", at, radius: r.radius ?? 4, dmg: baseDmg * r.value * 2, except }];
       case "shards": return [{ type: "shards", at, n: r.targets ?? 3, dmg: baseDmg * r.value }];
       case "strike": return [{ type: "strikeAt", at, radius: r.radius ?? 6, dmg: baseDmg * r.value }];
-      case "pull": return [{ type: "pull", at, radius: r.radius ?? 8, seconds: Math.min(1.2, r.value), then: baseDmg * 1.5 }];
+      case "pull": return [{ type: "pull", at, radius: r.radius ?? 8, seconds: Math.min(2, r.value), then: baseDmg * 1.5 }];
       default: return [];
     }
   }
@@ -226,27 +268,44 @@ export class EffectRunner<T, V> {
   heatPerShot() { return this.sig === "suncore" ? SUNCORE.heat : this.tradeoff("heat") ? 0.045 : 0; }
   /** Segundos bloqueada al sobrecalentarse. */
   overheatTime() { return this.sig === "suncore" ? SUNCORE.overheat : 2.2; }
-  /** Dispara esferas de energía en vez de balas (Núcleo Solar). */
+  /** Dispara esferas de energía en vez de balas (Núcleo de Plasma). */
   orbs() { return this.sig === "suncore"; }
+  /** Multiplicador del impacto directo de la esfera, según el tipo de arma. */
+  orbDirect() { return PLASMA_DIRECT[this.spec.type] ?? SUNCORE.direct; }
   /** Fuego automático forzado (modo furia). */
-  autoFire() { return this.furyT > 0; }
+  autoFire() { return this.furyT > 0 || this.breakT > 0; }
+  /** Modo de disparo efectivo. Modo por apuntado: ráfaga en cadera y tiro a tiro al apuntar; una ráfaga empezada no cambia. */
+  fireMode(base: FireMode, inBurst = false): FireMode {
+    if (this.autoFire()) { this.singleShot = false; return "auto"; }
+    if (!this.has("aimmode")) return base;
+    if (!inBurst) this.singleShot = this.ctx.aiming;
+    return this.singleShot ? "semi" : "burst";
+  }
+  /** Disparos de la ráfaga que impone un efecto (null: los del arma). */
+  burstSize() { return this.has("aimmode") ? P("aimmode", "burst", 3) : null; }
   /** Estado de furia (para la interfaz). */
   get fury() { return this.furyT; }
 
   /** Elemento actual (el "alternador" cambia entre fuego y eléctrico en cada cargador). */
   element(): El | null {
     if (this.sig === "alternator") return this.altFire ? "fuego" : "electrico";
+    if (this.has("elemcycle")) return EL_CYCLE[this.cycleEl];
     return (this.spec.effects.find((e) => e.element)?.element as El | undefined) ?? null;
   }
 
   /** Paso de tiempo: temporizadores y efectos que dependen de apuntar, disparar o esprintar. */
-  tick(dt: number, c: { aiming: boolean; firing: boolean; sprinting: boolean; grounded?: boolean }) {
+  tick(dt: number, c: { aiming: boolean; firing: boolean; sprinting: boolean; grounded?: boolean; sliding?: boolean }) {
     const dec = (x: number) => Math.max(0, x - dt);
     this.killT = dec(this.killT); this.killclipT = dec(this.killclipT); this.frenzyT = dec(this.frenzyT);
     this.rampageT = dec(this.rampageT); if (this.rampageT <= 0) this.rampage = 0;
     this.tallyT = dec(this.tallyT); if (this.tallyT <= 0) this.tally = 0;
     this.reflexT = dec(this.reflexT); this.quarryT = dec(this.quarryT); this.doubleT = dec(this.doubleT); this.jumpT = dec(this.jumpT);
     this.aerialT = dec(this.aerialT);
+    // Aliento de combate: cuenta mientras haya impactos recientes; se pierde al recibir daño o al salir del combate
+    this.combatIdle += dt; this.combatT = this.combatIdle <= P("battlebreath", "gap", 4) ? this.combatT + dt : 0;
+    this.slideBonusT = c.sliding && this.has("opportunity") ? P("opportunity", "seconds", 3) : dec(this.slideBonusT); // (cuenta desde que acaba el deslizamiento)
+    this.breakT = dec(this.breakT);
+    this.chainT = dec(this.chainT); if (this.chainT <= 0) this.chainN = 0;
     if (!c.firing) this.aimStreak = Math.max(0, this.aimStreak - P("growingaim", "decay", 60) * dt); // puntería creciente: se enfría al soltar
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
     for (const [k, b] of this.buffs) { b.t -= dt; if (b.t <= 0) this.buffs.delete(k); }
@@ -278,22 +337,23 @@ export class EffectRunner<T, V> {
     let m = 1;
     if (this.frenzyT > 0) m *= 1 + P("frenzy", "rate", 50) / 100;
     if (this.reflexT > 0) m *= 1 + P("reflexes", "rate", 15) / 100;
+    if (this.has("battlebreath") && this.combatT >= P("battlebreath", "need", 10)) m *= 1 + P("battlebreath", "rate", 6) / 100;
     if (this.quickClose) m *= 1 + P("quickclose", "faster", 20) / 100;
     if (this.sig === "spinup") m *= 1 + this.spin / 100;
     const rb = this.statBonus("rate"); if (rb) m *= 1 + rb / 100;
-    if (explosiveAuto(this.spec)) m *= EXPLOSIVE_AUTO_RATE;
+    if (explosiveAuto(this.spec) || (this.spec.fireMode === "auto" && this.has("elemcycle") && this.element() === "explosive")) m *= EXPLOSIVE_AUTO_RATE;
     return m;
   }
 
   /** El jugador recibe daño (reflejos: más cadencia un momento). */
-  hurt() { if (this.has("reflexes")) this.reflexT = P("reflexes", "seconds", 2); }
+  hurt() { this.combatT = 0; if (this.has("reflexes")) this.reflexT = P("reflexes", "seconds", 2); }
   /** Bonus de la presa abatida en curso (s), para la interfaz y las pruebas. */
   get quarryBonus() { return this.quarryT; }
 
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */
   shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean; airborne?: boolean; ammoLeft?: number }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
-    this.ammoLeft = c.ammoLeft ?? 99; if (c.airborne && this.has("jumpulse")) this.airShot = true;
+    this.pelletN = c.pellets; this.ammoLeft = c.ammoLeft ?? 99; if (c.airborne && this.has("jumpulse")) this.airShot = true;
     const jumpBonus = this.jumpT > 0 ? Math.max(0, 1 - P("jumpulse", "bonus", 10) / 100) : 1;
     const m: ShotMods = { dmg: 1, pellets: c.pellets, recoil: 1 - this.val("steady") / 100, recoilV: 1, pierce: 1, critMult: 2 * (1 + this.val("headhunter") / 100), forceCrit: false, spread: 1, element: this.element() };
     // Módulos internos de la ranura Módulo (selectores y piezas de control).
@@ -329,6 +389,10 @@ export class EffectRunner<T, V> {
     }
     if (this.has("righthand") && this.mainHand) m.dmg *= 1 + P("righthand", "bonus", 12) / 100;
     if (this.aerialT > 0) m.dmg *= 1 + P("aerial", "dmg", 10) / 100;
+    if (this.has("elemcycle") && this.sig !== "alternator") m.dmg *= EL_DIRECT[EL_CYCLE[this.cycleEl]];
+    if (this.slideBonusT > 0) m.dmg *= 1 + P("opportunity", "bonus", 25) / 100;
+    if (this.breakT > 0) m.recoil *= 1 - P("breakmode", "recoil", 35) / 100;
+    if (this.singleShot) m.dmg *= 1 + P("aimmode", "bonus", 45) / 100;
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
     m.pierce = Math.max(overPierce, this.has("piercing") ? 3 : this.has("pierce") ? 2 : 1);
@@ -373,11 +437,18 @@ export class EffectRunner<T, V> {
     if (this.has("heavyhit")) m *= 1 + P("heavyhit", "bonus", 8) / 100;
     if (t.target != null && t.now != null && (this.tracked.get(t.target) ?? 0) > t.now) m *= 1 + P("tracker", "bonus", 15) / 100;
     if (t.target != null && t.now != null) { const r = this.rupture.get(t.target); if (r && r.until > t.now) m *= 1 + (r.n * P("rupture", "perStack", 6)) / 100; }
+    if (t.target != null && t.now != null && this.heatReady(t.target, t.now)) m *= 1 + P("thermal", "bonus", 35) / 100;
     if (this.has("instigator") && t.full) m *= 1 + P("instigator", "bonus", 20) / 100;
     if (this.has("giantslayer") && t.big) m *= 1 + P("giantslayer", "bonus", 25) / 100;
     // Recetas "contra objetivos grandes" (daño; el crítico se aplica si el impacto es crítico)
     if (t.big) for (const { r } of this.recipes) if (r.cond === "big" && r.action === "stat") { if (r.stat === "dmg") m *= 1 + r.value / 100; if (r.stat === "crit" && t.crit) m *= 1 + r.value / 200; }
     return m;
+  }
+
+  /** Marca de calor que aprovecha este disparo: la dejó uno anterior o la está gastando este mismo (todos sus perdigones cuentan). */
+  private heatReady(target: T, now: number) {
+    const h = this.heat.get(target);
+    return !!h && (h.spent === this.shotN || (h.spent < 0 && h.shot < this.shotN && h.until > now));
   }
 
   /** Acciones tras un impacto a un enemigo. */
@@ -388,6 +459,19 @@ export class EffectRunner<T, V> {
     if (el === "explosive" && !this.has("timedpayload") && !this.has("unstable")) out.push({ type: "explode", at: h.point, dmg: h.dmg * 0.4, element: "explosive", except: h.target });
     if (this.has("timedpayload")) out.push({ type: "later", delay: P("timedpayload", "delay", 0.6), action: { type: "explode", at: h.point, dmg: h.dmg * 0.55, element: "explosive" } });
     if (el === "electrico") out.push({ type: "chain", from: h.target, dmg: h.dmg * 0.4, n: 2 });
+    this.combatIdle = 0;
+    // Térmica: un disparo marca y el siguiente gasta la marca (no la renueva), así que el bonus llega en disparos alternos
+    if (this.has("thermal")) {
+      if (this.heatReady(h.target, h.now)) this.heat.get(h.target)!.spent = this.shotN;
+      else if (this.heat.get(h.target)?.shot !== this.shotN) this.heat.set(h.target, { until: h.now + P("thermal", "seconds", 2), shot: this.shotN, spent: -1 });
+    }
+    if (this.has("breakmode") && this.breakT <= 0 && ++this.breakHits >= P("breakmode", "hits", 10)) { this.breakHits = 0; this.breakT = P("breakmode", "seconds", 6); }
+    if (this.has("acidrain")) {
+      const a = this.acid.get(h.target), s = P("acidrain", "seconds", 4), n = Math.min(P("acidrain", "stacks", 3), (a && a.until > h.now ? a.n : 0) + 1);
+      this.acid.set(h.target, { n, until: h.now + s });
+      out.push({ type: "dot", target: h.target, dps: n * (P("acidrain", "flat", 4) + h.baseDmg * P("acidrain", "percent", 5) / 100), seconds: s });
+    }
+    if (this.chainBolt) { this.chainBolt = false; out.push({ type: "chain", from: h.target, dmg: h.baseDmg * P("killchain", "mult", 1.2), n: P("killchain", "targets", 3), range: P("killchain", "range", 12) }); }
     if (this.volt) { out.push({ type: "chain", from: h.target, dmg: h.baseDmg * 0.8, n: P("voltshot", "targets", 3) }); this.volt = false; }
     if (this.has("rebote")) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
     if (this.has("magbounce") && this.ammoLeft > 0 && this.ammoLeft <= P("magbounce", "shots", 5)) out.push({ type: "bounce", from: h.target, at: h.point, dmg: h.dmg * 0.5 });
@@ -432,6 +516,10 @@ export class EffectRunner<T, V> {
       if (this.doubleT > 0) { out.push({ type: "super", n: P("doublekill", "charge", 6) / 100 }); this.doubleT = 0; }
       else this.doubleT = P("doublekill", "window", 2);
     }
+    if (this.has("killchain")) {
+      this.chainN++; this.chainT = P("killchain", "window", 3);
+      if (this.chainN >= P("killchain", "kills", 3)) { this.chainN = 0; this.chainBolt = true; }
+    }
     if (this.has("scavenger")) out.push({ type: "ammo", n: 1 });
     if (this.has("frenzy")) this.frenzyT = P("frenzy", "seconds", 5);
     if (this.has("rampage")) { this.rampage = Math.min(P("rampage", "max", 3), this.rampage + 1); this.rampageT = P("rampage", "seconds", 4); }
@@ -449,7 +537,7 @@ export class EffectRunner<T, V> {
     if (this.has("reloadecho")) this.echoReload = true;
     if (this.has("coldhead") && k.head) out.push({ type: "ammo", n: Math.ceil(k.mag * P("coldhead", "refill", 50) / 100) });
     if (this.sig === "quarry" && this.quarry === k.target) { this.quarry = null; this.quarryT = P("quarry", "seconds", 8); out.push({ type: "refill" }); }
-    this.tracked.delete(k.target); this.rupture.delete(k.target);
+    this.tracked.delete(k.target); this.rupture.delete(k.target); this.heat.delete(k.target); this.acid.delete(k.target);
     if (this.sig === "deadhand") this.deadhand = true;
     if (this.sig === "stormcaller") out.push({ type: "strike", target: k.target, radius: 8, dmg: k.baseDmg * 1.2 });
     for (const { id, r } of this.recipes) {
@@ -473,6 +561,8 @@ export class EffectRunner<T, V> {
       out.push(...this.act(r, c.firstHit, c.firstTarget ?? null, c.baseDmg));
     }
     if (this.sig === "requiem" && c.shotCount % 6 === 0 && c.firstHit) out.push({ type: "shards", at: c.firstHit, n: 6, dmg: c.baseDmg * 0.4 });
+    if (!c.echo && this.sig === "ghostcannon" && c.shotCount % P("ghostcannon", "every", 7) === 0)
+      out.push({ type: "ghost", dmg: c.baseDmg * this.pelletN * P("ghostcannon", "mult", 2.5), range: P("ghostcannon", "range", 120) });
     if (!c.echo && this.has("doubletap")) out.push({ type: "echo", delay: P("doubletap", "delay", 0.07) });
     if (!c.echo && this.has("eco") && c.shotCount % 5 === 0) out.push({ type: "echo", delay: 0.5 });
     if (!c.echo && this.sig === "echochamber" && c.shotCount % 4 === 0) out.push({ type: "echo", delay: 0.25 }, { type: "echo", delay: 0.5 });
@@ -495,7 +585,7 @@ export class EffectRunner<T, V> {
     let m = moduleReloadMult(this.spec.tweaks?.light?.id);
     if (this.has("tactical") && ammoFrac > 0) m *= 1 - P("tactical", "faster", 25) / 100;
     if (this.has("emptyreload") && ammoFrac <= 0) m *= 1 - P("emptyreload", "faster", 20) / 100;
-    if (this.sig === "throwaway" || this.sig === "bloodhound" || this.sig === "scatterbrain" || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
+    if (isThrownGun(this.sig) || this.sig === "partingshot") m *= 0.6; // (no se recarga: aparece un arma nueva en la mano)
     if (this.killT > 0 && this.has("killreload")) m *= 1 - this.val("killreload") / 100;
     if (this.has("rapid")) m *= 1 - P("rapid", "reload", 10) / 100;
     // Recetas: recarga más rápida (con su condición o tras una baja), contrapartida de recarga lenta y resaca de la furia
@@ -509,9 +599,14 @@ export class EffectRunner<T, V> {
   /** Al empezar a recargar: el arma de usar y tirar sale volando y explota (más fuerte cuantas más balas le queden). */
   reloadStart(ammoLeft: number, baseDmg: number): FxAction<T, V>[] {
     const dmg = baseDmg * (2 + 0.5 * ammoLeft);
+    this.reloadOther = ammoLeft <= 0 && this.has("doublereload");
     if (this.sig === "throwaway") return [{ type: "throwGun", dmg }];
     if (this.sig === "bloodhound") return [{ type: "throwGun", dmg, mode: "seek" }];      // (rueda hasta el enemigo más cercano)
     if (this.sig === "scatterbrain") return [{ type: "throwGun", dmg: dmg * 0.4, mode: "cluster" }]; // (4 cargas de racimo)
+    if (this.sig === "legs" || this.sig === "boomerang" || this.sig === "orbit") {
+      const v = (k: string) => effectDef(this.sig!)?.params?.[k], shot = v("shot");
+      return [{ type: "throwGun", dmg: dmg * v("blast")! / 100, mode: this.sig, aux: { shot: shot == null ? undefined : baseDmg * shot / 100, every: v("every"), seconds: v("seconds"), range: v("range")!, targets: v("targets"), speed: v("speed") } }];
+    }
     if (this.sig === "partingshot") return [{ type: "floatGun", shot: baseDmg * P("partingshot", "shot", 60) / 100, blast: baseDmg * P("partingshot", "blast", 3), seconds: P("partingshot", "seconds", 5), every: P("partingshot", "every", 0.2), range: P("partingshot", "range", 30) }];
     return [];
   }
@@ -519,11 +614,13 @@ export class EffectRunner<T, V> {
   reloadEnd(): FxAction<T, V>[] {
     const out: FxAction<T, V>[] = [];
     this.grow = 0;
+    if (this.reloadOther) { this.reloadOther = false; out.push({ type: "reloadOther" }); }
     this.quickClose = this.has("quickclose");
     if (this.has("reloadecho") && this.echoReload) { out.push({ type: "ammo", n: P("reloadecho", "ammo", 1) }); this.echoReload = false; }
     if (this.reloadAfterKill && this.has("killclip")) this.killclipT = P("killclip", "seconds", 4);
     if (this.reloadAfterKill && this.has("voltshot")) { this.volt = true; this.voltT = P("voltshot", "seconds", 5); }
     if (this.sig === "alternator") this.altFire = !this.altFire;
+    this.cycleEl = (this.cycleEl + 1) % EL_CYCLE.length;
     for (const { id, r } of this.recipes) if (r.cond === "afterreload" || (r.trigger === "onReloadEnd" && r.action === "buff")) this.startBuff(id, r);
     return out;
   }

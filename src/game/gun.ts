@@ -13,7 +13,8 @@ import { isLight, lightKind } from "../weapons/lights";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
-import { EffectRunner, SUNCORE, effectDef, type FxAction, SELF_BLAST_RANGE } from "../weapons/effects";
+import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
+import { CHAIN_RANGE, EffectRunner, SUNCORE, chainHops, effectDef, isThrownGun, SELF_BLAST_RANGE, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
@@ -91,7 +92,8 @@ export function ghostHit(o: THREE.Object3D): boolean {
 }
 /** Primer impacto que de verdad para la bala. */
 const solidFirst = (hits: THREE.Intersection[]) => hits.find((h) => h.object.userData.dummy || !ghostHit(h.object));
-const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo Solar)
+const ORB_CORE_GEO = new THREE.SphereGeometry(0.075, 12, 8), ORB_HALO_GEO = new THREE.SphereGeometry(0.17, 14, 10); // (Núcleo de Plasma)
+const LEG_LEN = 0.24, LEG_GEO = new THREE.BoxGeometry(0.022, LEG_LEN, 0.03).translate(0, -LEG_LEN / 2, 0), LEG_MAT = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.6, roughness: 0.5 }); // (arma con patas, E40)
 const MINE_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1.3, 0.55, 1.3); // (mina de bala: rombo achatado)
 
 export interface ShotHooks {
@@ -118,7 +120,7 @@ export interface ShotHooks {
   /** Sacudida de cámara (retroceso de clases pesadas: revólveres, escopetas y francotiradores). */
   shake?(n: number): void;
 }
-export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
+export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Deslizándose (efecto «Ventana de oportunidad»). */ sliding?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
 
 /**
  * Recarga como máquina de fases con nombre. Duraciones en fracción del tiempo total de recarga, que ya se escala con
@@ -192,11 +194,11 @@ export class Gun {
   private cooldown = 0;
   /** Calor (0..1) y sobrecalentamiento (s): armas cuyo efecto se sobrecalienta. */
   heat = 0; overheatT = 0;
-  /** Esferas del Núcleo Solar en vuelo (siguen aunque cambies de arma; guardan su daño y sus efectos al salir). */
+  /** Esferas del Núcleo de Plasma en vuelo (siguen aunque cambies de arma; guardan su daño y sus efectos al salir). */
   private orbShots: { core: THREE.Mesh; halo: THREE.Mesh; vel: THREE.Vector3; t: number; dmg: number; critMult: number; fx: EffectRunner<Dummy, THREE.Vector3> }[] = [];
   /** Calor del arma para el HUD (null si no se sobrecalienta). */
   get heatGauge() { const fx = this.fx; return fx && fx.heatPerShot() ? { heat: this.heat, over: this.overheatT > 0, orbs: fx.orbs() } : null; }
-  /** Atracciones activas (Event Horizon). */
+  /** Atracciones activas (Event Horizon y Ancla de gravedad). */
   private pulls: { at: THREE.Vector3; radius: number; t: number }[] = [];
   reloadT = 0; private reloadDur = 1;
   private triggerHeld = false;
@@ -1217,7 +1219,7 @@ export class Gun {
     }
     const startFx = this.fx && this.item.ammo >= 0 ? this.fx.reloadStart(this.item.ammo, s.stats.dano) : []; // (arma de usar y tirar)
     // E14: la Throwaway no se recarga: se lanza al final de la preparación (digistruct.ts) y un arma nueva se construye en la mano
-    const digiGun = this.fx?.sig === "throwaway";
+    const digiGun = isThrownGun(this.fx?.sig); // (E40: toda la familia, no solo la Throwaway)
     if (digiGun) { this.anim.reloadOverride = null; this.reloadAmmo = 0; this.breakEjected = false; }
     if (!digiGun) this.runFx(startFx, 0);
     time *= (this.fx?.reloadMult(this.item.ammo / this.magCap) ?? 1) * Math.max(0.5, 1 - this.perks.reload); // (armadura: recarga más rápida)
@@ -1437,17 +1439,30 @@ export class Gun {
   }
 
   /**
-   * Esfera del Núcleo Solar: núcleo claro y halo magenta. Sale de la boca del arma pero viaja por la línea de la
+   * Esfera del Núcleo de Plasma: núcleo blanco y halo violeta que tiembla. Sale de la boca del arma pero viaja por la línea de la
    * mirada (se acerca a ella en los primeros metros), así acierta donde apunta la retícula.
    */
   private spawnOrb(eye: THREE.Vector3, muzzle: THREE.Vector3, dir: THREE.Vector3, dmg: number, critMult: number, fx: EffectRunner<Dummy, THREE.Vector3>) {
-    const core = new THREE.Mesh(ORB_CORE_GEO, new THREE.MeshBasicMaterial({ color: 0xffe2c4, toneMapped: false }));
-    const halo = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xff4fc8, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const core = new THREE.Mesh(ORB_CORE_GEO, new THREE.MeshBasicMaterial({ color: 0xf1e4ff, toneMapped: false }));
+    const halo = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0x9a4dff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     core.add(halo); core.position.copy(muzzle); this.scene.add(core);
-    if (!settings.reduceFlash) this.combat.charge(muzzle, 0xffe2c4, 0.14);
+    if (!settings.reduceFlash) this.combat.charge(muzzle, 0xf1e4ff, 0.14);
     core.userData.eye = eye.clone(); core.userData.dir = dir.clone(); core.userData.dist = 0; // (línea de la mirada)
     this.orbShots.push({ core, halo, vel: dir.clone().multiplyScalar(SUNCORE.speed), t: SUNCORE.life, dmg, critMult, fx });
     this.sfx("boom");
+  }
+
+  /** Veneno (efecto «Lluvia ácida»): daño cada medio segundo mientras dura. */
+  private dots = new Map<Dummy, { dps: number; t: number; tick: number }>();
+  private updateDots(dt: number) {
+    for (const [d, v] of this.dots) {
+      v.t -= dt; v.tick -= dt;
+      if (d.alive && v.tick <= 0) {
+        v.tick += 0.5; this.combat.blast(d.center, 0x7ee04a, 0.22);
+        if (this.spec) this.applyHit(d, "body", d.center.clone(), v.dps * 0.5, null, false, false); else d.damage(v.dps * 0.5, null, false, d.center);
+      }
+      if (!d.alive || v.t <= 0) this.dots.delete(d);
+    }
   }
 
   /** Minas de bala (efecto B): rombo naranja que parpadea cada vez más rápido y detona tras `delay`. */
@@ -1483,19 +1498,108 @@ export class Gun {
     this.sfx("cycle");
   }
   private floatRay = new THREE.Raycaster();
+  /** Enemigos vivos a la vista desde `at` (sin pared en medio), del más cercano al más lejano. */
+  private visibleFrom(at: THREE.Vector3, range: number, max = 1): Dummy[] {
+    const out: Dummy[] = [];
+    const near = this.hooks.dummies().filter((d) => d.alive).map((d) => ({ d, dist: d.center.distanceTo(at) })).filter((x) => x.dist < range).sort((x, y) => x.dist - y.dist);
+    for (const { d, dist } of near) {
+      this.floatRay.set(at, d.center.clone().sub(at).normalize()); this.floatRay.far = dist - 0.4;
+      if (this.floatRay.intersectObjects(this.world, false).length) continue;
+      out.push(d); if (out.length >= max) break;
+    }
+    return out;
+  }
+  /** Metros libres desde `at` en la dirección `dir` (tope `max`). */
+  private freeDist(at: THREE.Vector3, dir: THREE.Vector3, max: number) {
+    this.floatRay.set(at, dir); this.floatRay.far = max;
+    return solidFirst(this.floatRay.intersectObjects(this.world, false))?.distance ?? max;
+  }
+
+  /** Bumerán, Patas y Órbita (E40): copia del arma que vuela o corre por su cuenta y acaba explotando (trayectorias en thrownguns.ts). */
+  private flyers: { obj: THREE.Object3D; mode: "legs" | "boomerang" | "orbit"; dmg: number; aux: ThrowAux; t: number; cd: number; vel: THREE.Vector3; yaw: number; from: THREE.Vector3; fwd: THREE.Vector3; right: THREE.Vector3; reach: number; width: number; extra?: THREE.Object3D }[] = [];
+  private startFlyer(obj: THREE.Object3D, mode: "legs" | "boomerang" | "orbit", dmg: number, aux: ThrowAux, dir: THREE.Vector3) {
+    const up = new THREE.Vector3(0, 1, 0), fwd = dir.clone().normalize();
+    if (mode === "legs") { fwd.setY(0); if (fwd.lengthSq() < 1e-4) this.camera.getWorldDirection(fwd).setY(0); }
+    else fwd.y = Math.max(0, fwd.y); // (mirando al suelo, sale en horizontal)
+    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+    fwd.normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, up); if (right.lengthSq() < 1e-4) right.set(1, 0, 0); right.normalize();
+    const from = obj.position.clone(); let reach = 0, width = 0;
+    if (mode === "boomerang") { // El arco se encoge para caber en el sitio
+      reach = Math.max(1, this.freeDist(from, fwd, BOOMERANG.reach + 0.5) - 0.5);
+      const mid = from.clone().addScaledVector(fwd, reach / 2);
+      width = Math.max(0, Math.min(BOOMERANG.width, this.freeDist(mid, right, 4) - 0.4, this.freeDist(mid, right.clone().negate(), 4) - 0.4));
+    }
+    let extra: THREE.Object3D | undefined;
+    if (mode === "legs") { extra = new THREE.Group(); for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(LEG_GEO, LEG_MAT); l.position.set(i % 2 ? 0.07 : -0.07, 0, i < 2 ? 0.13 : -0.13); extra.add(l); } this.scene.add(extra); obj.rotation.set(0, 0, 0); }
+    if (mode === "orbit") {
+      extra = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      extra.scale.setScalar(0.1); this.scene.add(extra);
+    }
+    extra?.traverse((o) => { o.userData.noHook = true; });
+    this.flyers.push({ obj, mode, dmg, aux, t: 0, cd: 0.3, vel: mode === "orbit" ? fwd.clone().multiplyScalar(6) : new THREE.Vector3(), yaw: Math.atan2(-fwd.x, -fwd.z), from, fwd, right, reach, width, extra });
+  }
+  private updateFlyers(dt: number) {
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const f of [...this.flyers]) {
+      f.t += dt; f.cd -= dt;
+      const at = f.obj.position; let boom = false;
+      if (f.mode === "boomerang") {
+        const u = f.t / BOOMERANG.seconds, p = boomerangAt(u, f.reach, f.width);
+        at.copy(f.from).addScaledVector(f.fwd, p.fwd).addScaledVector(f.right, p.side); f.obj.rotation.set(0, f.t * 16, Math.PI / 2 * 0.15);
+        boom = u >= BOOMERANG.boomAt;
+      } else if (f.mode === "legs") {
+        f.yaw = legsHeading(f.yaw, (y) => this.freeDist(at, new THREE.Vector3(-Math.sin(y), 0, -Math.cos(y)), 3));
+        at.x += -Math.sin(f.yaw) * f.aux.speed! * dt; at.z += -Math.cos(f.yaw) * f.aux.speed! * dt;
+        // (pega las patas al suelo que tenga debajo; al pasar un borde, cae)
+        const drop = this.freeDist(at.clone().add(new THREE.Vector3(0, 0.4, 0)), new THREE.Vector3(0, -1, 0), 3) - 0.4;
+        const ground = Math.max(0, at.y - drop); at.y += THREE.MathUtils.clamp(ground + LEG_LEN + Math.abs(Math.sin(f.t * 16)) * 0.04 - at.y, -4 * dt, 4 * dt);
+        boom = f.t >= f.aux.seconds!;
+      } else {
+        const v = this.visibleFrom(at, f.aux.range)[0] ?? null;
+        const n = orbitVelocity(f.vel, at, v?.center ?? null, f.aux.speed!, dt); f.vel.set(n.x, n.y, n.z);
+        const len = f.vel.length() * dt;
+        if (len > 1e-5 && this.freeDist(at, f.vel.clone().normalize(), len + 0.2) < len + 0.2) f.vel.multiplyScalar(0); else at.addScaledVector(f.vel, dt);
+        f.obj.rotation.x += dt * 7; f.obj.rotation.y += dt * 9; f.obj.scale.setScalar(Math.max(0.35, 1 - f.t * 1.6)); // (el arma se encoge dentro de la esfera)
+        f.extra!.position.copy(at); f.extra!.scale.setScalar(Math.min(1.5, f.t * 5) * (1 + 0.12 * Math.sin(f.t * 20)));
+        boom = f.t >= f.aux.seconds! || (!!v && v.center.distanceTo(at) < 0.9 * (v.kind.scale ?? 1));
+      }
+      if (f.aux.shot) {
+        const seen = this.visibleFrom(at, f.aux.range, f.aux.targets ?? 1);
+        if (f.mode === "legs" && seen[0]) f.obj.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(at, seen[0].center, up)), Math.min(1, dt * 12));
+        else if (f.mode === "legs") f.obj.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(up, f.yaw), Math.min(1, dt * 12));
+        if (f.cd <= 0 && !boom) {
+          f.cd += f.aux.every!; if (seen.length || f.mode === "boomerang") this.sfx("shot");
+          for (const d of seen) { this.tracer(at, d.center, "#ffd27a", 0.06); if (this.spec) this.applyHit(d, "body", d.center.clone(), f.aux.shot, null, false, false); }
+          // (bumerán: trazas sueltas alrededor, para que se vea que dispara en todas direcciones)
+          if (f.mode === "boomerang") for (let k = 0; k < 3; k++) { const a = f.t * 9 + k * 2.1, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); this.tracer(at, at.clone().addScaledVector(dir, this.freeDist(at, dir, 5)), "#ffd27a", 0.05); }
+        }
+      }
+      if (f.mode === "legs") { f.extra!.position.set(at.x, at.y - LEG_LEN * 0.3, at.z); f.extra!.rotation.y = f.yaw; f.extra!.children.forEach((l, i) => { l.rotation.x = Math.sin(f.t * 22 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7; }); }
+      if (!boom) continue;
+      this.flyers.splice(this.flyers.indexOf(f), 1); this.scene.remove(f.obj);
+      if (f.extra) { this.scene.remove(f.extra); if (f.mode === "orbit") ((f.extra as THREE.Mesh).material as THREE.Material).dispose(); }
+      this.explode(at.clone(), f.dmg, "explosive", undefined, f.mode === "orbit" ? 0x6fd8ff : 0xffb060, false, 3.2);
+    }
+  }
+  /** Cañón fantasma: réplica de la bala por la línea de la mirada; atraviesa paredes y a todos los enemigos que cruza. */
+  private ghostShot(dmg: number, range: number) {
+    const eye = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3()), seen = new Set<Dummy>();
+    this.ray.set(eye, dir); this.ray.far = range;
+    const hits = this.ray.intersectObjects(this.hooks.dummies().filter((d) => d.alive && !d.intangible).flatMap((d) => d.hitboxes), false);
+    this.combat.beam(this.flash.getWorldPosition(new THREE.Vector3()), eye.clone().addScaledVector(dir, range), 0xb48cff, 0.22);
+    for (const h of hits) {
+      const d = h.object.userData.dummy as Dummy | undefined; if (!d || seen.has(d)) continue;
+      seen.add(d); this.applyHit(d, "body", h.point.clone(), dmg, null, false, false); this.combat.blast(h.point, 0xb48cff, 0.3);
+    }
+  }
   private updateFloats(dt: number) {
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i]; f.t -= dt; f.cd -= dt;
       f.obj.position.copy(f.base).y += Math.sin(f.t * 5) * 0.05; // (flota)
       const at = f.obj.position;
       // Enemigo vivo más cercano a la vista (sin pared en medio)
-      let best: Dummy | null = null, bd = f.range;
-      for (const d of this.hooks.dummies()) {
-        if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd >= bd) continue;
-        const dir = d.center.clone().sub(at).normalize(); this.floatRay.set(at, dir); this.floatRay.far = dd - 0.4;
-        if (this.floatRay.intersectObjects(this.world, false).length) continue;
-        best = d; bd = dd;
-      }
+      const best = this.visibleFrom(at, f.range)[0] ?? null;
       if (best) { // apunta (el cañón del modelo mira a −Z) y dispara a ritmo fijo
         const look = new THREE.Matrix4().lookAt(at, best.center, new THREE.Vector3(0, 1, 0));
         f.obj.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(look), Math.min(1, dt * 12));
@@ -1511,8 +1615,8 @@ export class Gun {
   }
 
   /** Armas lanzadas (legendaria «Throwaway»): una copia del arma sale girando, cae y explota al tocar algo. */
-  private thrown: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; dmg: number; mode?: "seek" | "cluster"; rolling?: boolean }[] = [];
-  private throwGun(dmg: number, mode?: "seek" | "cluster", own = false) {
+  private thrown: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; dmg: number; mode?: ThrowMode; aux?: ThrowAux; rolling?: boolean }[] = [];
+  private throwGun(dmg: number, mode?: ThrowMode, own = false, aux?: ThrowAux) {
     const m = this.model; if (!m) return;
     const obj = m.group.clone(true); obj.scale.setScalar(1);
     // E14 (`own`): la copia lleva materiales propios, para que lo que se le haga al arma de la mano no la afecte en vuelo
@@ -1524,7 +1628,8 @@ export class Gun {
     const eye = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3());
     obj.position.copy(eye).addScaledVector(dir, 0.6).add(new THREE.Vector3(0, -0.15, 0)); obj.quaternion.copy(this.camera.getWorldQuaternion(new THREE.Quaternion()));
     obj.traverse((o) => { o.layers.set(0); }); this.scene.add(obj);
-    this.thrown.push({ obj, vel: dir.multiplyScalar(14).add(new THREE.Vector3(0, 2.2, 0)), spin: new THREE.Vector3(9 + Math.random() * 4, 3, 2), t: 1.6, dmg, mode });
+    if (aux && (mode === "boomerang" || mode === "orbit")) { this.startFlyer(obj, mode, dmg, aux, dir); return; }
+    this.thrown.push({ obj, vel: dir.multiplyScalar(14).add(new THREE.Vector3(0, 2.2, 0)), spin: new THREE.Vector3(9 + Math.random() * 4, 3, 2), t: 1.6, dmg, mode, aux });
   }
   private updateThrown(dt: number) {
     for (const g of [...this.thrown]) {
@@ -1545,6 +1650,7 @@ export class Gun {
       if (!boom) for (const d of this.hooks.dummies()) if (d.alive && d.center.distanceTo(next) < 0.6 * (d.kind.scale ?? 1)) { boom = true; break; }
       if (!boom) { const seg = next.clone().sub(prev), len = seg.length(); if (len > 1e-5) { this.ray.set(prev, seg.divideScalar(len)); this.ray.far = len; const hit = solidFirst(this.ray.intersectObjects(this.world, false)); if (hit) { next.copy(hit.point); boom = true; } } }
       g.obj.position.copy(next);
+      if (boom && g.mode === "legs" && g.aux && g.t > 0) { this.thrown.splice(this.thrown.indexOf(g), 1); this.startFlyer(g.obj, "legs", g.dmg, g.aux, g.vel); continue; } // (cae de pie y echa a correr)
       if (boom && g.mode === "seek" && !g.rolling && g.t > 0) { g.rolling = true; g.t = 2.5; g.obj.rotation.set(0, 0, 0); continue; } // (cae y echa a rodar)
       if (boom) {
         this.scene.remove(g.obj); this.thrown.splice(this.thrown.indexOf(g), 1); this.explode(next, g.dmg, "explosive", undefined, 0xffb060, false, 3.2);
@@ -1562,7 +1668,7 @@ export class Gun {
     d.t += dt; d.st = digiState(d.plan, d.t);
     if (!d.thrown && d.st.phase !== "windup") {
       d.thrown = true;
-      for (const a of d.throwFx) if (a.type === "throwGun") this.throwGun(a.dmg, a.mode, true); else this.runFx([a], 0);
+      for (const a of d.throwFx) if (a.type === "throwGun") this.throwGun(a.dmg, a.mode, true, a.aux); else this.runFx([a], 0);
     }
     // Sin arma en la mano desde que sale volando hasta que empieza a construirse la nueva
     this.anchor.visible = d.st.phase !== "gone";
@@ -1582,7 +1688,7 @@ export class Gun {
   private digiArm() {
     for (const [mat, prev] of this.digiMats) mat.clippingPlanes = prev;
     this.digiMats = [];
-    if (!this.model || this.fx?.sig !== "throwaway") return;
+    if (!this.model || !isThrownGun(this.fx?.sig)) return;
     this.digiPlane.constant = 1e6;
     for (const mat of digiMaterials(this.model.group)) { this.digiMats.push([mat, mat.clippingPlanes]); mat.clippingPlanes = [this.digiPlane]; }
   }
@@ -1676,20 +1782,21 @@ export class Gun {
         }
       }
       o.core.position.copy(boom ?? next);
-      const pulse = 1 + 0.18 * Math.sin(performance.now() / 45);
-      o.halo.scale.setScalar(pulse);
+      const ms = performance.now(); // (plasma: el halo tiembla de forma irregular, no late como un sol)
+      o.halo.scale.set(1 + 0.22 * Math.sin(ms / 31), 1 + 0.22 * Math.sin(ms / 23 + 2), 1 + 0.22 * Math.sin(ms / 41 + 4));
+      if (!boom && Math.random() < dt * 24) this.combat.beam(next, next.clone().add(new THREE.Vector3().randomDirection().multiplyScalar(0.34)), 0xc9a0ff, 0.06); // (arcos cortos alrededor)
       if (!boom && o.t > 0) continue;
       const at = boom ?? next;
       this.scene.remove(o.core); (o.core.material as THREE.Material).dispose(); (o.halo.material as THREE.Material).dispose();
       this.orbShots.splice(this.orbShots.indexOf(o), 1);
       if (victim) {
         const crit = zone === "head", big = (victim.kind.scale ?? 1) > 1.2 || !!victim.kind.boss;
-        const dmg = o.dmg * SUNCORE.direct * o.fx.hitMult(hitCtx(victim, big, crit)) * (crit ? o.critMult : 1);
+        const dmg = o.dmg * o.fx.orbDirect() * o.fx.hitMult(hitCtx(victim, big, crit)) * (crit ? o.critMult : 1);
         this.applyHit(victim, zone, at, dmg, null, crit, true);
         this.runFx(o.fx.afterHit({ target: victim, point: at.clone(), dmg, crit, baseDmg: o.dmg, now: performance.now() / 1000 }), 0);
       }
-      this.explode(at, o.dmg * SUNCORE.splash, null, victim ?? undefined, 0xff4fc8, false, SUNCORE.radius);
-      const flare = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xffe2c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      this.explode(at, o.dmg * SUNCORE.splash, null, victim ?? undefined, 0x9a4dff, false, SUNCORE.radius);
+      const flare = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xf1e4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
       flare.position.copy(at); this.scene.add(flare); this.bursts.push({ mesh: flare, t: 0.35 }); // (destello claro en el centro)
     }
   }
@@ -1756,7 +1863,7 @@ export class Gun {
     this.cooldown -= dt; if (this.model || !this.item) this.equipT = Math.max(0, this.equipT - dt); this.cycleT = Math.max(0, this.cycleT - dt); this.cockT = Math.max(0, this.cockT - dt);
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
     this.grounded = c.grounded !== false;
-    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting, grounded: this.grounded }); this.crouched = !!c.crouched;
+    this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting, grounded: this.grounded, sliding: c.sliding }); this.crouched = !!c.crouched;
     this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
     this.walkT += ((c.sprinting ? 0 : Math.min(1, c.moving)) - this.walkT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
@@ -1782,8 +1889,8 @@ export class Gun {
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
     if (this.overheatT > 0) { this.overheatT -= dt; if (this.overheatT <= 0) this.heat = 0.3; } else if (!c.fire) this.heat = Math.max(0, this.heat - dt * 0.3);
-    // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope)
-    for (const pl of this.pulls) { pl.t -= dt; for (const d of this.hooks.dummies()) { if (!d.alive) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, 6 * dt)); } }
+    // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope); los fijos no se mueven y los jefes apenas
+    for (const pl of this.pulls) { pl.t -= dt; if (Math.random() < dt * 30) { const a = Math.random() * Math.PI * 2, r = pl.radius * (0.3 + Math.random() * 0.5); this.combat.beam(pl.at.clone().add(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.8, Math.sin(a) * r)), pl.at, 0x8060ff, 0.12); } for (const d of this.hooks.dummies()) { if (!d.alive || d.kind.fixed) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, (d.kind.boss ? 1.8 : 6) * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
     const busy = this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
     const canAim = !!s && !c.sprinting && this.reloadT <= 0;
@@ -1807,7 +1914,7 @@ export class Gun {
           else if (st && st.reserve > 0) { this.sfx("empty"); this.startUbglReload(); }
         }
       } else {
-        const mode = this.fx?.autoFire() ? "auto" : effectiveFireMode(s); // modo furia: automático un rato
+        const mode = this.fx?.fireMode(effectiveFireMode(s), this.burstLeft > 0) ?? effectiveFireMode(s); // (furia y ruptura: automático un rato; modo por apuntado)
         const burstRate = s.stats.cadencia * 1.6 * (this.fx?.burstRate() ?? 1);
         if (this.burstLeft > 0) {
           this.burstTimer -= dt;
@@ -1815,7 +1922,7 @@ export class Gun {
           if (it.ammo <= 0) this.burstLeft = 0;
         } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire : pressed)) {
           if (it.ammo > 0) {
-            if (mode === "burst") { this.burstLeft = (effectiveBurst(s) || 3) - 1; this.burstTimer = 60 / burstRate; }
+            if (mode === "burst") { this.burstLeft = (this.fx?.burstSize() ?? (effectiveBurst(s) || 3)) - 1; this.burstTimer = 60 / burstRate; }
             this.fire(c.moving);
           } else if (pressed) { this.sfx("empty", s?.type); this.startReload(); }
         }
@@ -1829,8 +1936,8 @@ export class Gun {
     this.updateCasings(dt);
     this.updateUbgl(dt);
     this.updateOrbs(dt);
-    this.updateThrown(dt);
-    this.updateMines(dt); this.updateFloats(dt);
+    this.updateThrown(dt); this.updateFlyers(dt);
+    this.updateMines(dt); this.updateFloats(dt); this.updateDots(dt);
     this.updateRevealed(dt);
 
     // Recuperación del retroceso
@@ -3679,7 +3786,7 @@ export class Gun {
       return;
     }
     const tracerColor = pickTracerColor({ element, sig, sigColor: sig ? effectDef(sig)?.color : undefined });
-    // Núcleo Solar: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
+    // Núcleo de Plasma: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
     if (fx.orbs()) {
       for (let p = 0; p < pellets; p++) {
         const dir = new THREE.Vector3(0, 0, -1), a = THREE.MathUtils.degToRad(spreadDeg) * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
@@ -3728,7 +3835,7 @@ export class Gun {
     for (const a of actions) {
       switch (a.type) {
         case "explode": this.explode(a.at, a.dmg, a.element, a.except, a.color); break;
-        case "chain": this.chain(a.from, a.dmg, a.n); break;
+        case "chain": this.chain(a.from, a.dmg, a.n, a.range); break;
         // (E17: el rebote suena al rebotar; antes solo se oía el impacto en el segundo enemigo. Duro si sale de un mech.)
         case "bounce": { const next = this.nearest(a.from, a.at, 15); if (next) { this.playFx(a.from.mech ? "rebote_duro" : "rebote_medio", 0.3); this.tracer(a.at, next.center, "#e8e1d3"); this.applyHit(next, "body", next.center, a.dmg, this.fx?.element() as Element ?? null, false, false); } break; }
         case "igniteNear": for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) { this.tracer(a.at, o.center, "#ff9a4a", 0.15); this.applyHit(o, "body", o.center, a.dmg * 0.3, "fuego", false, false); } break;
@@ -3744,6 +3851,8 @@ export class Gun {
         case "super": this.hooks.superGain?.(a.n); break;
         case "mine": this.plantMine(a.at, a.delay, a.dmg, a.radius); break;
         case "mark": this.reveal(a.target.center, 0.05, a.seconds); break;
+        case "reloadOther": { const o = this.spare?.(); if (o) { o.ammo = Math.max(o.ammo, o.spec.stats.cargador); this.sfx("cycle"); } break; }
+        case "dot": { const d = this.dots.get(a.target); this.dots.set(a.target, { dps: a.dps, t: a.seconds, tick: d?.tick ?? 0.5 }); break; }
         case "floatGun": this.floatGun(a.shot, a.blast, a.seconds, a.every, a.range); break;
         case "later": { const item = it; setTimeout(() => { if (this.item === item) this.runFx([a.action], moving); }, a.delay * 1000); break; }
         case "ammo": it.ammo = Math.max(it.ammo, Math.min(this.magCap, it.ammo + a.n)); break;
@@ -3751,7 +3860,8 @@ export class Gun {
         case "overfill": it.ammo = Math.min(Math.floor(this.magCap * a.cap), it.ammo + a.n); break;
         case "heal": this.hooks.heal?.(a.n); break;
         case "push": if (a.target.alive) a.target.push(a.target.center.clone().sub(this.camera.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), a.k); break;
-        case "throwGun": this.throwGun(a.dmg, a.mode); break;
+        case "throwGun": this.throwGun(a.dmg, a.mode, false, a.aux); break;
+        case "ghost": this.ghostShot(a.dmg, a.range); break;
         case "loot": this.hooks.extraLoot?.(a.target); break;
         case "reveal": this.reveal(a.at, a.radius, a.seconds); break;
         case "echo": { const item = it; setTimeout(() => { if (this.item === item) this.fire(moving, true); }, a.delay * 1000); break; }
@@ -3761,7 +3871,7 @@ export class Gun {
           break;
         }
         case "pull": {
-          // Atracción (Event Horizon): tope de duración y de fuerza; al terminar, explota en el centro
+          // Atracción (Event Horizon y Ancla de gravedad): tope de duración y de fuerza; al terminar, explota en el centro
           this.pulls.push({ at: a.at.clone(), radius: a.radius, t: a.seconds });
           const item = it; setTimeout(() => { if (this.item === item) this.explode(a.at, a.then, null, undefined, 0x8060ff); }, a.seconds * 1000);
           break;
@@ -3811,14 +3921,12 @@ export class Gun {
     return this.hooks.dummies().filter((d) => d !== from && d.alive && !skip.includes(d) && d.center.distanceTo(at) < max)
       .sort((x, y) => x.center.distanceTo(at) - y.center.distanceTo(at))[0];
   }
-  /** Descarga eléctrica: salta a 1-2 enemigos cercanos con un arco corto. */
-  private chain(from: Dummy, dmg: number, range: number) {
-    const done: Dummy[] = [];
+  /** Descarga eléctrica: salta a `jumps` enemigos, cada uno a menos de `range` m del anterior, con un arco corto. */
+  private chain(from: Dummy, dmg: number, jumps: number, range = CHAIN_RANGE) {
     let src = from.center;
-    for (let i = 0; i < 2; i++) {
-      const n = this.nearest(from, src, range, done); if (!n) break;
-      done.push(n); this.tracer(src, n.center, "#8fd8ff", 0.15);
-      this.applyHit(n, "body", n.center, dmg, null, false, false); n.applyStatus("electrico", dmg); src = n.center;
+    for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
+      const at = n.center; this.tracer(src, at, "#8fd8ff", 0.15); src = at;
+      this.applyHit(n, "body", at, dmg, null, false, false); n.applyStatus("electrico", dmg);
     }
   }
   /** Explosión: destello, onda y daño a los enemigos cercanos (`fxOnly`: solo el efecto, p. ej. bombas enemigas). */

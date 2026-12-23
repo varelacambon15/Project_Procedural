@@ -99,9 +99,9 @@ describe("efectos como recetas (05-C)", () => {
     expect(rage.reloadMult()).toBeGreaterThanOrEqual(1.9); // la resaca: recarga muy lenta
   });
 
-  it("estados de control: solo la atracción aprobada (un legendario); el resto listado aparte y sin implementar", () => {
+  it("estados de control: solo la atracción aprobada (dos legendarios); el resto listado aparte y sin implementar", () => {
     const pulls = RECIPE_DEFS.filter((d) => d.recipe.action === "pull");
-    expect(pulls.map((d) => d.id)).toEqual(["rc-l-horizon"]);
+    expect(pulls.map((d) => d.id)).toEqual(["rc-l-horizon", "rc-l-anchor"]);
     expect(CONTROL_STATES.pending.length).toBeGreaterThan(3);
     for (const d of RECIPE_DEFS) expect(["stat", "buff", "explode", "chain", "ignite", "shards", "strike", "pellets", "pull", "fury"]).toContain(d.recipe.action);
   });
