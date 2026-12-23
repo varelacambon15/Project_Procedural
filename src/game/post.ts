@@ -87,7 +87,7 @@ const FinishShader = {
       } else col = texture2D(tDiffuse, vUv).rgb;
       // Etalonaje: curva de contraste en S, sombras frias y luces calidas
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.55);
+      vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.30); // (E24: 0,55 aplastaba a negro la mitad de las salas oscuras)
       g += vec3(-0.020, 0.002, 0.028) * (1.0 - smoothstep(0.0, 0.6, l)) + vec3(0.030, 0.010, -0.024) * smoothstep(0.45, 1.0, l);
       g = mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.08);
       col = mix(col, clamp(g, 0.0, 1.0), uGrade);

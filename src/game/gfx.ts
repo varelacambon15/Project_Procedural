@@ -1,6 +1,7 @@
 // Calidad gráfica (02/12): qué cambia de verdad en cada nivel, para que subir se note en la imagen y bajar en el
 // rendimiento. El postprocesado sigue en `postPlan` (post.ts); aquí, resolución, sombras, antialiasing y filtrado.
 import * as THREE from "three";
+import { pbrAlbedoOf } from "./pbrmaterials";
 import type { Quality } from "./settings";
 
 export interface GfxPlan {
@@ -50,7 +51,7 @@ export function tuneMaterials(root: THREE.Object3D, a: number, twoSidedAlpha: bo
       // Todos los slots con textura (mapa, normal, rugosidad, metalicidad, AO, emisivo), no solo `map`: si solo
       // se afina el albedo, el normal/ORM PBR quedan con el anisotropy de carga y el rasante se emborrona.
       const sm = m as THREE.MeshStandardMaterial;
-      for (const tex of [sm.map, sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap]) {
+      for (const tex of [sm.map, sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap, pbrAlbedoOf(m)]) {
         if (tex && tex.anisotropy !== aniso && tex.minFilter !== THREE.NearestFilter) { tex.anisotropy = aniso; tex.needsUpdate = true; }
       }
     }

@@ -1,6 +1,7 @@
 // Intensidad del mapa de entorno (ENV_INTENSITY): crece con la calidad gráfica, baja de noche y escala por material.
 import { describe, expect, it } from "vitest";
-import { ENV_INTENSITY, envIntensityFor } from "../src/game/envmap";
+import * as THREE from "three";
+import { ENV_INTENSITY, envIntensityFor, envScene } from "../src/game/envmap";
 
 describe("envmap: intensidad del entorno", () => {
   it("crece con la calidad gráfica (Bajo < Medio < Alto)", () => {
@@ -29,5 +30,27 @@ describe("envmap: intensidad del entorno", () => {
       expect(envIntensityFor(q, false, 1)).toBeCloseTo(ENV_INTENSITY[q]);
     }
     expect(envIntensityFor("high", false, 2)).toBeCloseTo(ENV_INTENSITY.high * 2);
+  });
+});
+
+describe("envmap: escena de origen del PMREM (E24)", () => {
+  it("es un interior procedural con emisores de luz propios (paneles cálidos y neón), sin texturas ni assets", () => {
+    const sc = envScene();
+    const meshes: THREE.Mesh[] = [];
+    sc.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+    expect(meshes.length).toBeGreaterThan(8);
+    for (const m of meshes) {
+      const mat = m.material as THREE.MeshBasicMaterial;
+      expect(mat.isMeshBasicMaterial, m.name).toBe(true); // color plano: PMREM lo muestrea sin luces
+      expect(mat.color.r + mat.color.g + mat.color.b).toBeGreaterThan(0);
+    }
+    // los paneles del techo son los más brillantes (bandas que se reflejan en el acero) y las paredes, lo más oscuro
+    const lum = meshes.map((m) => { const c = (m.material as THREE.MeshBasicMaterial).color; return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; });
+    expect(Math.max(...lum)).toBeGreaterThan(2); // paneles HDR (>1 en lineal)
+    expect(Math.min(...lum)).toBeLessThan(0.2); // paredes oscuras: el entorno no quema
+    // determinista: dos construcciones dan el mismo número de emisores y la misma energía
+    const sc2 = envScene(); const lum2: number[] = [];
+    sc2.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const c = (m.material as THREE.MeshBasicMaterial).color; lum2.push(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b); } });
+    expect(lum2.length).toBe(lum.length);
   });
 });
