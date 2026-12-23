@@ -169,6 +169,14 @@ export function desviacion(a, b, celda = 0.006) {
  * Normales de una malla reducida tomadas de la fina de la que sale: en cada esquina se promedian las caras finas de alrededor
  * (hasta `radio`) que miran como la cara reducida. El relieve perdido sigue viéndose en la luz y no salen aristas falsas.
  */
+/** Sombreado pesado por el área de las caras (dentro de `ang` grados): las caras planas quedan planas y solo se redondean los
+ *  chaflanes. Para mallas limpias (sin alisar): tomar el sombreado de la malla fina abolla las caras grandes. */
+export function normalesArea(P, ang = 40) {
+  const cos = Math.cos((ang * Math.PI) / 180), n = P.length / 9, F = new Float64Array(n * 3), G = new Map(), K = (i) => `${Math.round(P[i] * 5e4)},${Math.round(P[i + 1] * 5e4)},${Math.round(P[i + 2] * 5e4)}`, S = new Array(P.length), ks = new Array(n * 3);
+  for (let t = 0; t < n; t++) { const i = t * 9, u = [0, 1, 2].map((k) => P[i + 3 + k] - P[i + k]), v = [0, 1, 2].map((k) => P[i + 6 + k] - P[i + k]); F[t * 3] = u[1] * v[2] - u[2] * v[1]; F[t * 3 + 1] = u[2] * v[0] - u[0] * v[2]; F[t * 3 + 2] = u[0] * v[1] - u[1] * v[0]; for (let c = 0; c < 3; c++) { const k = (ks[t * 3 + c] = K(i + c * 3)); (G.get(k) ?? G.set(k, []).get(k)).push(t); } }
+  for (let t = 0; t < n; t++) { const a = F[t * 3], b = F[t * 3 + 1], c = F[t * 3 + 2], l = Math.hypot(a, b, c) || 1; for (let q = 0; q < 3; q++) { let x = 0, y = 0, z = 0; for (const o of G.get(ks[t * 3 + q])) { const d = F[o * 3], e = F[o * 3 + 1], f = F[o * 3 + 2], m = Math.hypot(d, e, f); if (m && a * d + b * e + c * f >= cos * l * m) { x += d; y += e; z += f; } } const m = Math.hypot(x, y, z), w = m ? [x / m, y / m, z / m] : [a / l, b / l, c / l]; S[t * 9 + q * 3] = w[0]; S[t * 9 + q * 3 + 1] = w[1]; S[t * 9 + q * 3 + 2] = w[2]; } }
+  return S;
+}
 export function normalesDe(alta, P, radio, ang = 42) {
   const cos = Math.cos((ang * Math.PI) / 180), G = new Map(), K = (x, y, z) => (x + 4096) * 67108864 + (y + 4096) * 8192 + z + 4096, F = (x) => Math.floor(x / radio), n = alta.T.length / 3, N = new Float64Array(n * 3), C = new Float64Array(n * 3), o = [0, 0, 0];
   for (let t = 0; t < n; t++) { nor(alta.P, alta.T, t, o); for (let c = 0; c < 3; c++) { N[t * 3 + c] = o[c]; C[t * 3 + c] = (alta.P[alta.T[t * 3] * 3 + c] + alta.P[alta.T[t * 3 + 1] * 3 + c] + alta.P[alta.T[t * 3 + 2] * 3 + c]) / 3; } const k = K(F(C[t * 3]), F(C[t * 3 + 1]), F(C[t * 3 + 2])); (G.get(k) ?? G.set(k, []).get(k)).push(t); }
