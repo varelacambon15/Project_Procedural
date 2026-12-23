@@ -328,6 +328,8 @@ export class Raid {
     // (con el jugador fuera de la sala, se mira desde una de sus puertas)
     if (Math.abs(from.x - cx) > hx + 0.4 || Math.abs(from.z - cz) > hz + 0.4) { const d = doorsOf(this.map!, r)[0]; from = new THREE.Vector3(cx + (d === "e" ? hx - 1 : d === "w" ? 1 - hx : 0), 0, cz + (d === "n" ? hz - 1 : d === "s" ? 1 - hz : 0)); }
     const pads = this.pads.map((p) => ({ x0: p.x - 0.9, x1: p.x + 0.9, z0: p.z - 0.9, z1: p.z + 0.9 }));
+    // (pilares y estantes cuentan siempre: en archive, datacore, labyrinth, biolab y citadel el tema los dibuja sin colisión)
+    for (const c of r.covers) if ((c.kind === "pillar" || c.kind === "rack") && (c.y ?? 0) < 1) pads.push({ x0: O.x + c.x - c.w / 2 - 0.35, x1: O.x + c.x + c.w / 2 + 0.35, z0: O.z + c.z - c.d / 2 - 0.35, z1: O.z + c.z + c.d / 2 + 0.35 });
     const a = new RoomGrid(rect, this.hooks.colliders, [from], { avoid: [...this.hazards, ...pads] });
     if (a.area * 0.25 > 60) return a; // (si el foso parte la sala y esto es un rincón, se cuenta también con cruzarlo)
     const b = new RoomGrid(rect, this.hooks.colliders, [from], { avoid: pads }); return b.area > a.area * 1.5 ? b : a;

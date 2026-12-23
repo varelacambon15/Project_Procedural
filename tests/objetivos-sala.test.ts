@@ -171,3 +171,22 @@ describe("reparto, modelos y textos", () => {
     for (const [k, v] of D) { expect(v.length, k).toBe(2); expect(hasKey("en", k) && hasKey("es", k), k).toBe(true); expect(h(v[1]), k).toEqual(h(v[0])); expect(v[1], k).not.toBe(v[0]); }
   });
 });
+
+describe("nada dentro de un pilar", () => {
+  // En archive, datacore, labyrinth y biolab los pilares se dibujan sin caja de colisión: mirando solo las cajas, la antena salía dentro.
+  it("ni las piezas ni la ruta del carro caen dentro de pilares o estantes, tengan caja o no", () => {
+    let spots = 0, inside = 0, route = 0, routeIn = 0;
+    for (const kind of TASK_KINDS) for (const theme of ["archive", "datacore", "labyrinth", "biolab", "citadel"] as const) for (const seed of [1, 2]) {
+      const r = rig({ raid: { rooms: 6, difficulty: 0, theme, objectives: true }, prep: (m) => { for (const f of m.rooms) if (f.kind === "fight") f.goal = kind; } }, seed);
+      for (const st of r.states.filter((s) => s.room.kind === "fight")) {
+        const rm = st.room; r.raid.update(0.05, new THREE.Vector3(700 + rm.cx, 0, rm.cz)); if (!st.task) continue;
+        const hit = (x: number, z: number) => rm.covers.some((c) => (c.kind === "pillar" || c.kind === "rack") && (c.y ?? 0) < 1 && Math.abs(x - 700 - c.x) < c.w / 2 + 0.2 && Math.abs(z - c.z) < c.d / 2 + 0.2);
+        for (const q of st.task.spots) { spots++; if (hit(q.x, q.z)) inside++; }
+        if (st.task.kind === "escort") { const k = st.task as EscortTask; for (k.s = 0; k.s < k.len; k.s += 0.25) { route++; if (hit(k.at.x, k.at.z)) routeIn++; } }
+      }
+      r.raid.end();
+    }
+    console.log(`piezas ${spots}, dentro ${inside}; ruta ${route}, dentro ${routeIn}`);
+    expect(spots).toBeGreaterThan(150); expect([inside, routeIn]).toEqual([0, 0]);
+  }, 200000);
+});

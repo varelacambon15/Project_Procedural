@@ -2610,7 +2610,7 @@ async function boot() {
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
-    ms.hidden = !txt; if (txt) ms.textContent = txt;
+    ms.hidden = !txt || (raid.active && !raid.campaign && !!raid.taskHud()); if (txt) ms.textContent = txt; // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
@@ -2618,7 +2618,7 @@ async function boot() {
     el.hidden = !show; if (!show) return;
     const track = (f: number | null) => { const bar = el.querySelector<HTMLElement>(".cptrack")!; bar.hidden = f === null; if (f !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; };
     if (!cr) { // (incursión: solo mientras dura el objetivo de la sala)
-      el.querySelector<HTMLElement>("b")!.textContent = t("ob.title", { n: tk!.n, of: tk!.of }); el.querySelector<HTMLElement>("span")!.textContent = t(tk!.key, tk!.p);
+      el.querySelector<HTMLElement>("b")!.textContent = t("ob.title", { n: tk!.n, of: tk!.of }) + (raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""); el.querySelector<HTMLElement>("span")!.textContent = t(tk!.key, tk!.p);
       el.querySelector<HTMLElement>(".cpch")!.hidden = true; track(tk!.frac); return;
     }
     const h = tk ?? cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
