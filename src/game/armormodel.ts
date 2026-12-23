@@ -213,7 +213,8 @@ export function armorAura(color: string, legendary: boolean): THREE.Group {
   const n = legendary ? 18 : 9, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 0.5, Math.random() * 1.2, (Math.random() - 0.5) * 0.5], i * 3);
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: legendary ? 0.05 : 0.04, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  // (con el punto difuminado: sin textura cada chispa era un cuadradito)
+  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ map: auraTex, color, size: legendary ? 0.08 : 0.065, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   motes.name = "motes"; grp.add(motes);
   return grp;
 }
