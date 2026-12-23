@@ -1,0 +1,18 @@
+# Animaciones en primera persona
+
+Base `claude/agarre-astra` en `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Diagnóstico sobre `ecf4aabdb72192f24f4a0e6c9473fa7ccc7a1bed`, mismo código. Sin cambios jugables.
+
+## Observaciones, de mayor a menor impacto
+
+1. [Francotirador](animaciones/antes/sniper.webp). El cajón oculta la entrada de la mano en el 409. Entre disparos el [Harrier 373](animaciones/antes/cerrojo.webp) enseña la palma abierta sobre la manilla. Véase AST-015. Los 60 mm de la pieza frente a los 75 del objetivo de la derecha son una pista. La causa queda por verificar.
+2. [Pistola](animaciones/antes/pistol.webp). En la V7309-RCGP el guante izquierdo cubre la corredera al entrar y salir de inspección. La segunda vista queda casi de canto. El cierre termina al 71 % y el sonido está programado al 81,2 %, unos 154 ms después. [Campo de tiro](animaciones/antes/campo.webp).
+3. [Bullpup](animaciones/antes/bullpup.webp) y [ametralladora](animaciones/antes/lmg.webp). El antebrazo cruza el cajón y cuesta distinguir el encaje en las semillas 10 y 1 respectivamente.
+4. [Revólver](animaciones/antes/revolver.webp). La palma tapa el tambor al cerrar. Durante la inspección permanece cerrado.
+5. [Escopeta](animaciones/antes/shotgun.webp). La EX-20 Mk II (13) abre los cañones y retira la mano. No confirmo que quede encima de forma sostenida.
+6. [Fusil](animaciones/antes/rifle.webp) y [subfusil](animaciones/antes/smg.webp). Suben y giran con un patrón muy parecido. El apoyo apenas cambia durante la inspección.
+
+## Método
+
+Por arma y resolución, cuatro filas de 16 muestras a 60 Hz de simulación. Sacar, táctica, vacía e inspección. Hojas de 1280×720 recortadas aquí. Ambos tamaños, incluido 960×470, completos en la entrega privada. Visor aislado con Gun, modelos reales, brazos V2 y renderizado por software. Excluyo piezas expulsadas que parecen suspendidas por la altura del suelo del visor. Contrasté pistol:1 en vmcap. Su temporizador de 2,6 s omite el inicio de la inspección de 3,8 s que sí recoge el visor.
+
+38 armas en 9 clases, 298 secuencias. Distancia de la empuñadura entre último paso activo y primero en reposo, con respiración. Máximo de 1,26 mm en las ocho clases habituales. [Lanzaarpones](animaciones/antes/harpoon.webp) fuera del sorteo, 4,08–9,43 mm al sacar. Tres monotiros sin táctica, filas vacías. Lanzador y lanzallamas sin modelos generables.

@@ -22,6 +22,18 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 
 ### Se nota
 
+#### AST-015 · La palma pasa por encima del cerrojo del Harrier 373 · A
+
+- Se nota. Visor aislado, sin sala. Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Harrier 373 (`sniper:1`), 1 de 1. Comparación con Raven 7 (`sniper:12`).
+- Equipa el arma, espera en cadera y dispara una vez. Avanza a 60 Hz. En [el fotograma 8, a 0,367 s](animaciones/antes/cerrojo.webp), la manilla está atrás y la palma queda abierta por encima. Se debería ver cómo los dedos arrastran la pieza y la acompañan de vuelta. Sin excepción asociada. Hubo respuestas HTTP 404 sin atribución en el visor.
+- Sospecha en `src/game/gun.ts`, líneas 2007 y 3332–3333. La manilla se traslada 60 mm sin giro y el objetivo de la derecha retrocede 75 mm con una elevación de 18 mm. Es una diferencia de recorridos, no una distancia medida entre superficies. Revisar el ancla respecto a la pieza animada. La expulsión usa un temporizador real (línea 3721), por lo que su instante en el visor a paso fijo no sirve para juzgar el juego.
+
+#### AST-016 · El lanzaarpones salta al terminar de sacarlo · A
+
+- Se nota. Visor aislado en `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Clase fuera del sorteo. Forzar harpoon con semillas 1, 10, 11 y 12, equipar y activar equipT = equipDur. A 60 Hz medir handles.grip en coordenadas mundiales al pasar equipT a cero.
+- [Sacar, primera fila de cada arma](animaciones/antes/harpoon.webp), 8/8 en ambos tamaños. Barb O Mk II (1) a 0,55 s, 9,43 mm. Mínimo del lote 4,08 mm, objetivo inferior a 3 mm. Sin excepción asociada.
+- Sospecha en `src/game/anim.ts` líneas 360–364. Esta clase no tiene pista draw y usa la transición procedural. Pendiente de la tarea 8.
+
 #### AST-014 · En el primer equipamiento la mano tarda en alcanzar el guardamonte · A
 
 **Se nota.** Mismo banco y commit, V7309-RCGP, pistol 1, partida aislada sin escena de mundo. Crear Gun y equipar directamente como primera arma con caché fría. Dejarla quieta. [A 1,667 s y 11,667 s simulados](03/03-ajuste.webp). A los 100 pasos el índice queda detrás del guardamonte, 2/2. En la repetición larga ya está dentro a los 340 pasos y mantiene la postura a los 700. Se esperaba conservar un apoyo aproximado desde el primer encuadre. Sin error atribuible.
