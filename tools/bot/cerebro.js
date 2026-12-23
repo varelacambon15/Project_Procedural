@@ -23,13 +23,13 @@
     g.debug.manual = true; g.debug.noDraw = true;
     { const r = g.renderer; r.compile = () => new Set(); r.compileAsync = async (s) => s; r.render = () => {}; } // (nada de sombreadores ni dibujo: solo la partida)
     const keys = new Set(), key = (c, on) => { if (on === keys.has(c)) return; on ? keys.add(c) : keys.delete(c); window.dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: c, key: c, bubbles: true })); };
-    const tap = (c) => { window.dispatchEvent(new KeyboardEvent("keydown", { code: c, key: c, bubbles: true })); real.set(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: c, key: c, bubbles: true })), 0); };
+    const tap = (c) => { if (c === "KeyE" && g.shaft?.active && g.shaft.canLeave) return; /* (junto a la botonera, E acaba la partida) */ window.dispatchEvent(new KeyboardEvent("keydown", { code: c, key: c, bubbles: true })); real.set(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: c, key: c, bubbles: true })), 0); };
     const release = () => { for (const c of [...keys]) key(c, false); g.debug.fire = g.debug.aim = false; };
 
     // ---------- Mapa: rejilla con alturas sobre las colisiones de verdad (mismas reglas que Player.move) ----------
     const R = P.radius, buckets = new Map(), B = 4;
     let nCol = -1;
-    const index = () => { buckets.clear(); nCol = g.world.colliders.length; for (const b of g.world.colliders) { if (b.max.x - b.min.x > 4000) continue; for (let x = Math.floor((b.min.x - 1) / B); x <= Math.floor((b.max.x + 1) / B); x++) for (let z = Math.floor((b.min.z - 1) / B); z <= Math.floor((b.max.z + 1) / B); z++) { const k = x * 100003 + z; let l = buckets.get(k); if (!l) buckets.set(k, l = []); l.push(b); } } };
+    let idxT = 0; const index = () => { buckets.clear(); nCol = g.world.colliders.length; for (const b of g.world.colliders) { if (b.max.x - b.min.x > 4000) continue; for (let x = Math.floor((b.min.x - 1) / B); x <= Math.floor((b.max.x + 1) / B); x++) for (let z = Math.floor((b.min.z - 1) / B); z <= Math.floor((b.max.z + 1) / B); z++) { const k = x * 100003 + z; let l = buckets.get(k); if (!l) buckets.set(k, l = []); l.push(b); } } };
     const near = (x, z) => buckets.get(Math.floor(x / B) * 100003 + Math.floor(z / B)) ?? [];
     const blocked = (x, z, y, ground, m = 0.03) => { for (const b of near(x, z)) { if (y > b.max.y - 0.05 || y + 1.8 < b.min.y || (ground && b.max.y - y <= STEP)) continue; if (x + R + m > b.min.x && x - R - m < b.max.x && z + R + m > b.min.z && z - R - m < b.max.z) return true; } return false; };
     const groundAt = (x, z, maxY) => { let h = 0; const r = R * 0.6; for (const b of near(x, z)) if (b.max.y <= maxY && b.max.y > h && x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z) h = b.max.y; return h; };
@@ -126,7 +126,7 @@
     const raidOrigin = () => { const s = raid.spawnAt ?? P.pos, r = raid.map.rooms[0]; return { x: s.x - r.cx, z: s.z - r.cz }; };
     let outT = 0, inBox = 0, lastFree = null;
     /** ¿Metido dentro de algo sólido? (al aparecer una cobertura encima, por un empujón…): el sitio y la caja. */
-    const trail = []; const checkInside = () => { trail.push([+simT.toFixed(2), ...at(P.pos), g.shaft?.s?.phase, g.shaft?.s?.floor, g.shaft?.inside, P.onGround, g.world.colliders.length]); if (trail.length > 24) trail.shift(); if (g.world.colliders.length !== nCol) index(); const p = P.pos, b = near(p.x, p.z).find((c) => p.x > c.min.x + 0.05 && p.x < c.max.x - 0.05 && p.z > c.min.z + 0.05 && p.z < c.max.z - 0.05 && p.y < c.max.y - 0.3 && p.y + 1.7 > c.min.y); if (!b) { inBox = 0; lastFree = p.clone(); return; } if ((inBox += DT) > 0.5) { inBox = -1e9; note("dentro-de-solido", { caja: [at(b.min), at(b.max)], antes: at(lastFree), rastro: opt.rastro ? trail.slice() : undefined, ev: g.shaft?.active ? g.shaft.ev?.id : undefined }); } };
+    const trail = []; const checkInside = () => { trail.push([+simT.toFixed(2), ...at(P.pos), g.shaft?.s?.phase, g.shaft?.s?.floor, g.shaft?.inside, P.onGround, g.world.colliders.length]); if (trail.length > 24) trail.shift(); if (g.world.colliders.length !== nCol || simT - idxT > 0.5) { idxT = simT; index(); } const p = P.pos, b = near(p.x, p.z).find((c) => p.x > c.min.x + 0.05 && p.x < c.max.x - 0.05 && p.z > c.min.z + 0.05 && p.z < c.max.z - 0.05 && p.y < c.max.y - 0.3 && p.y + 1.7 > c.min.y); if (!b) { inBox = 0; lastFree = p.clone(); return; } if ((inBox += DT) > 0.5) { inBox = -1e9; note("dentro-de-solido", { caja: [at(b.min), at(b.max)], antes: at(lastFree), rastro: opt.rastro ? trail.slice() : undefined, ev: g.shaft?.active ? g.shaft.ev?.id : undefined }); } };
     const checkOut = () => { if (P.pos.y < -3 || !Number.isFinite(P.pos.x + P.pos.y + P.pos.z)) { note("caida", {}); return true; } if (raid.active && raid.map && !g.shaft.active && !insideRaid(P.pos)) { outT += DT; if (outT > 1) { outT = -30; note("fuera-del-mapa", {}); } } else outT = Math.min(0, outT + DT) ; return false; };
 
     // ---------- Preparar ----------
@@ -194,13 +194,13 @@
     } else if (mode === "ascensor") {
       g.startShaft(); await waitLoad(); info.meta = "planta 10"; let fl = 0; const S = g.shaft, evs = info.plantas = [];
       step = () => {
-        if (!S.active) { ended ??= "cerrado"; return null; } const s = S.s; if (s.floor !== fl) { fl = s.floor; progress = simT; evs.push(S.ev?.id); } if (fl > 10) ended = "ganada";
+        if (!S.active) { if (!ended) note("cerrado", { obj: info.obj, vida: P.hp ?? g.vitals?.hp, menu: document.getElementById("raidmenu")?.innerText.slice(0, 160) }); ended ??= "cerrado"; return null; } const s = S.s; if (s.floor !== fl) { fl = s.floor; progress = simT; evs.push(S.ev?.id); } if (fl > 10) ended = "ganada";
         const L = foes(), f = fight(L); if (f) progress = Math.max(progress, simT - 30); if (S.inside && s.phase !== "open") { stop(); return f; }
         const E = g.shaftEv, room = S.active && raid.map ? null : null; void room;
         let p = null, rad = 1.3; const pk = E.handles?.find((h) => g.pickups.list.includes(h) && !E.picked);
         if (S.doorsOpen && s.phase === "open") { if (L.length) { if (!f) hunt(L); else stop(); return f; } if (E.panels?.length && !E.choice) p = E.panels[0].at ?? E.panels[0].pos ?? E.panels[0].o?.position; else if (pk) p = pk.root.position; else if (raid.states?.[1]?.chest && !raid.states[1].chest.userData.open) p = raid.states[1].chest.position; }
-        if (p) { const r = go("e" + at(p), closeTo(p, rad)); if (r === "there") { aimAt(p); if (!S.inside && Math.floor(simT * 4) % 2) tap("KeyE"); /* (dentro de la cabina, E es salir de la partida) */ } else if (r === "no" && (S.__no = (S.__no ?? 0) + 1) === 5) note("objetivo-inalcanzable", { obj: S.ev?.id, en: at(p) }); return f; }
-        const c = S.world(0, 0, 0); const r = go("cab" + fl, closeTo(c, 1)); if (r === "no" && (S.__cno = (S.__cno ?? 0) + 1) === 30) note("cabina-inalcanzable", { ev: S.ev?.id }); return f;
+        if (p) { const r = go("e" + at(p), closeTo(p, rad)); info.obj = { va: at(p), r, fase: s.phase, puertas: S.doorsOpen, dentro: S.inside, elegido: E.choice, cofre: !!raid.states?.[1]?.chest?.userData.open }; if (r === "there") { aimAt(p); if (!S.inside && Math.floor(simT * 4) % 2) tap("KeyE"); /* (dentro de la cabina, E es salir de la partida) */ } else if (r === "no" && (S.__no = (S.__no ?? 0) + 1) === 5) note("objetivo-inalcanzable", { obj: S.ev?.id, en: at(p) }); return f; }
+        const c = S.world(0, 0, 0); const r = go("cab" + fl, closeTo(c, 1)); info.obj = { cabina: at(c), r, fase: s.phase, puertas: S.doorsOpen, dentro: S.inside }; if (r === "no" && (S.__cno = (S.__cno ?? 0) + 1) === 30) note("cabina-inalcanzable", { ev: S.ev?.id }); return f;
       };
     } else if (mode === "caceria") {
       g.startHunt(); await waitLoad(); const H = g.hunt; info.meta = "clon";

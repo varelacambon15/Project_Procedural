@@ -12,7 +12,7 @@ import { corridorDecor, type DecorMat } from "./corridordecor";
 import { clipToLanes, doorLanes } from "./doorclip";
 import { planCorridors } from "./corridorplan";
 import { legGear, type GearMat } from "./corridorgear";
-import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, clearCabin, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
 import { ALBEDO_CAP, dressPainted, paintedTex } from "./paintedtex";
@@ -267,6 +267,7 @@ export class Raid {
     if (vertical && kind === "fight" && !bare && !clearFloor) {
       const r = rng(seed ^ 0x2c1b3c6d); room.covers = []; room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
       verticalRoom(room, r, doorsOf(this.map, room));
+      { const dx = room.cx - start.cx, dz = room.cz - start.cz, l = Math.hypot(dx, dz) || 1; clearCabin(room, { x: dx / l, z: dz / l }); } // (la cabina se abre dentro de esta sala)
     }
     this.opt = { rooms: 2, difficulty: 0 }; this.active = true; this.won = false; this.fightsDone = 0; this.bossPhase = 1; this.lastTimedOk = false;
     this.build(this.map);
