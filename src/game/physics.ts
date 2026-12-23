@@ -84,14 +84,18 @@ export class Physics {
   /** Suelo (plano en y = 0, 4 m de espesor para que nada lo atraviese a gran velocidad) y cajas estáticas de la escena. */
   // (2 km de lado: la incursión se genera a x ≈ 700, fuera del cuadrado de 500 que había; los ragdolls caían al vacío)
   addGround(y = 0) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(0, y - 2, 0)); this.world.createCollider(this.R.ColliderDesc.cuboid(2000, 2, 2000).setFriction(0.9), b); }
-  addStaticBox(center: V3, half: V3) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z)); this.world.createCollider(this.R.ColliderDesc.cuboid(Math.max(0.01, half.x), Math.max(0.01, half.y), Math.max(0.01, half.z)).setFriction(0.9), b); return b; }
+  addStaticBox(center: V3, half: V3, q?: { x: number; y: number; z: number; w: number }, friction = 0.9) { const d = this.R.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z); if (q) d.setRotation(q); const b = this.world.createRigidBody(d); this.world.createCollider(this.R.ColliderDesc.cuboid(Math.max(0.01, half.x), Math.max(0.01, half.y), Math.max(0.01, half.z)).setFriction(friction).setFrictionCombineRule(friction < 0.5 ? this.R.CoefficientCombineRule.Min : this.R.CoefficientCombineRule.Average), b); return b; }
 
   private dyn(p: V3, q?: { x: number; y: number; z: number; w: number }, damp = 0.05) {
     const d = this.R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setLinearDamping(damp).setAngularDamping(0.6).setCcdEnabled(true);
     if (q) d.setRotation(q);
     return this.world.createRigidBody(d);
   }
-  box(p: V3, half: V3, density = 1, q?: { x: number; y: number; z: number; w: number }) { const b = this.dyn(p, q); this.world.createCollider(this.R.ColliderDesc.cuboid(half.x, half.y, half.z).setDensity(density).setFriction(0.8), b); return b; }
+  /** `cq` = giro de la caja dentro del cuerpo (el cuerpo nace alineado con el mundo). */
+  box(p: V3, half: V3, density = 1, q?: { x: number; y: number; z: number; w: number }, cq?: { x: number; y: number; z: number; w: number }) {
+    const b = this.dyn(p, q), c = this.R.ColliderDesc.cuboid(half.x, half.y, half.z).setDensity(density).setFriction(0.8);
+    if (cq) c.setRotation(cq); this.world.createCollider(c, b); return b;
+  }
   sphere(p: V3, r: number, density = 1) { const b = this.dyn(p); this.world.createCollider(this.R.ColliderDesc.ball(r).setDensity(density), b); return b; }
   /** Cápsula a lo largo del eje Y local (semialtura del tramo recto y radio). */
   capsule(p: V3, halfH: number, r: number, density = 1, q?: { x: number; y: number; z: number; w: number }) { const b = this.dyn(p, q, 0.1); this.world.createCollider(this.R.ColliderDesc.capsule(halfH, r).setDensity(density).setFriction(0.9), b); return b; }
@@ -108,6 +112,8 @@ export class Physics {
     const j = this.world.createImpulseJoint(this.R.JointData.revolute(aa, ab, axis), a, b, true) as RAPIER_NS.RevoluteImpulseJoint;
     j.setLimits(min, max); j.setContactsEnabled(false); return j;
   }
+  /** Que resbale con todo (los pies de un muerto que se escurre por una pared). */
+  slippery(b: Body) { for (let i = 0; i < b.numColliders(); i++) { b.collider(i).setFriction(0.05); b.collider(i).setFrictionCombineRule(this.R.CoefficientCombineRule.Min); } }
   remove(b: Body) { this.world.removeRigidBody(b); }
 
   /**
@@ -145,6 +151,8 @@ export class Physics {
     const body = h.collider.parent(); if (!body) return null;
     return { body, toi: h.timeOfImpact, point: { x: o.x + dir.x * h.timeOfImpact, y: o.y + dir.y * h.timeOfImpact, z: o.z + dir.z * h.timeOfImpact } };
   }
+  /** Fracción del paso siguiente ya transcurrida (para dibujar entre dos pasos). */
+  get alpha() { return this.clock.alpha; }
   /** Avanza con paso fijo; `beforeStep` se llama antes de cada paso (límites cónicos de los ragdolls). */
   update(dt: number, beforeStep?: () => void) {
     const n = this.clock.advance(dt); if (!n) return 0;

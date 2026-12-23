@@ -99,6 +99,7 @@ import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx,
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
+import { hitClass } from "./deathstyle";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
 import { WorkshopScreen } from "./ui/workshop";
@@ -510,7 +511,7 @@ async function boot() {
       if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
       const wasAlive = d.alive, dealt = d.damage(dmg, element, crit, point);
       // Respuesta física al impacto (retroceso por zona, partículas, marca, destello) y pausa mínima al matar o hacer crítico
-      d.react(zone, point, point.clone().sub(camera.position).normalize(), dmg, crit, settings.impactFx);
+      d.react(zone, point, point.clone().sub(camera.position).normalize(), dmg, crit, settings.impactFx, hitClass({ weapon: notGun ? null : gun.spec?.type, element, melee }));
       const cat = categorize({ element, melee, dmg, maxHp: d.maxHp });
       // Sonido de impacto por zona en los disparos normales (cabeza seca y aguda, torso sordo). No frena el tiempo.
       if (dealt > 0 && (cat === "bullet" || cat === "heavyBullet")) impactHit(zone === "shield" ? "body" : zone as "head" | "body" | "limb", cat === "heavyBullet");
