@@ -4,7 +4,7 @@ import { buildLight } from "./lights";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { NO_TWEAKS, type AssetEntry, type PartRole, type WeaponSpec } from "./types";
-import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magInGrip, magScaleCap, pieceScale, slideFront, type WeaponGenerator } from "./generator";
+import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magAjenoCap, magInGrip, magScaleCap, pieceScale, slideFront, type WeaponGenerator } from "./generator";
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
 import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
@@ -794,7 +794,7 @@ export class WeaponAssembler {
         const k = THREE.MathUtils.clamp((want.size?.[0] ?? 1) / (have.size?.[0] ?? 1), 0.6, 1.6);
         // cargador alargado: crece hacia abajo desde el pozo (con el tope de alto del tipo, igual que la silueta)
         const mb = magE.partBounds?.magazine, magH = mb ? mb.max[1] - mb.min[1] : magE.bounds.max[1] - magE.bounds.min[1];
-        const ky = magScaleCap(spec.type, magH, k * (tw2.magLen ?? 1));
+        let ky = magScaleCap(spec.type, magH, k * (tw2.magLen ?? 1)); if (magE.id !== bodyE.id) ky = magAjenoCap(bodyE.type, magH, ky);
         // (E31) Grosor del cargador ajeno: entre ×0,7 y ×1,35 del cargador propio del cajón (como culata y guardamanos,
         // ver `pieceScale`): escalado solo por el largo del pozo, uno grueso asomaba por los costados del cajón
         let kz = k; const omb = bodyE.partBounds?.magazine;
@@ -1315,6 +1315,11 @@ export class WeaponAssembler {
     const thick = raw.max.z - raw.min.z, long = raw.max.x - raw.min.x;
     const maxRatio = MAX_THICKNESS[spec.type] ?? 0.1;
     if (thick / long > maxRatio) group.scale.z = Math.max(0.6, (maxRatio * long) / thick);
+    // (23/12) …pero lo redondo que se atornilla encima (miras y bocas) no: el aro de la mira y el supresor salían ovalados
+    if (group.scale.z < 0.995) for (const p of parts) {
+      const o = p.object, r = o.rotation; if ((p.role !== "scope" && p.role !== "muzzle") || (p.from.pack !== "kit" && p.from.pack !== "acc") || o.parent !== group || Math.abs(r.x) + Math.abs(r.y) + Math.abs(r.z) > 0.01) continue;
+      o.scale.z /= group.scale.z;
+    }
 
     // Modelos con escala propia (compactos que el conversor agrandó): se encoge el arma entera alrededor del origen
     // Ranura 4 (accesorio): linterna o láser. En armas largas, en el costado izquierdo del tramo delantero (pegado a la

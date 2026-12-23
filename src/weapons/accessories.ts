@@ -116,11 +116,6 @@ export const isAccessory = (id: string | null) => !!id && id.startsWith("acc:");
 
 const black = () => new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 });
 const polymer = () => new THREE.MeshStandardMaterial({ name: "Polymer", color: 0x232426, metalness: 0.15, roughness: 0.65 });
-// Óptica: único uso de MeshPhysicalMaterial (clearcoat sobre el mapa de entorno: el visor devuelve un reflejo nítido
-// de vidrio real). El resto del mundo y del arma sigue en estándar para no encarecer los shaders.
-// (E19: antes metalness 0.9 y opacity 0.55 con depthWrite: el disco tapaba la vista al apuntar; vidrio claro que no ocluye)
-const glass = () => new THREE.MeshPhysicalMaterial({ name: "Glass", color: 0xbfe4ff, metalness: 0.05, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-const redDot = () => new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
 /** Cilindro tumbado a lo largo de +X, empezando en x=0. */
 function tube(r: number, len: number, mat: THREE.Material, x0 = 0, seg = 16, open = false) {
@@ -232,55 +227,4 @@ export function buildFrontSight(): THREE.Group {
   return g;
 }
 
-/** Mira. Origen en la base (centro inferior), eje +X hacia delante. `rail` = largo disponible del raíl. */
-export function buildOptic(id: string, rail: number, L: number): { group: THREE.Group; sightHeight: number } {
-  const g = new THREE.Group();
-  const steel = black(), poly = polymer();
-  const base = (w: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.008, 0.022), steel); b.position.y = 0.004; g.add(b); };
-  let h = 0.03;
-  if (id === "acc:reddot") {
-    base(0.05);
-    // Cuerpo bajo y capuchón hueco: se mira a través de él
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.016, 0.026), poly); body.position.set(0, 0.016, 0); g.add(body);
-    const hoodGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.03, 20, 1, true);
-    const hoodMat = steel.clone(); hoodMat.side = THREE.DoubleSide;
-    const hood = new THREE.Mesh(hoodGeo, hoodMat); hood.rotation.z = -Math.PI / 2; hood.position.set(0, 0.04, 0); g.add(hood);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.013, 20), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(0.016, 0.04, 0); g.add(lens);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0012, 6, 4), redDot()); dot.position.set(0.01, 0.04, 0); g.add(dot);
-    h = 0.04;
-  } else if (id === "acc:reflex") {
-    // Mira réflex: ventana abierta y baja, sin tubo; cristal en un marco fino
-    base(0.045);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.028), poly); body.position.set(0.004, 0.014, 0); g.add(body);
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0025, 8, 20), steel); frame.rotation.y = Math.PI / 2; frame.position.set(-0.008, 0.044, 0); g.add(frame);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.017, 20), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(-0.008, 0.044, 0); g.add(lens);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.005, 16), redDot()); ring.rotation.y = Math.PI / 2; ring.position.set(-0.006, 0.044, 0); g.add(ring);
-    h = 0.044;
-  } else if (id === "acc:holo") {
-    // Holográfica tipo caja: cuerpo macizo delante (batería), capucha con paredes gruesas detrás y cristal tintado
-    base(0.08);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.026, 0.032), poly); body.position.set(0.016, 0.021, 0); g.add(body);
-    const btn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.012), steel); btn.position.set(0.02, 0.036, 0); g.add(btn);
-    for (const z of [-1, 1]) { const wall = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.03, 0.006), poly); wall.position.set(-0.018, 0.047, z * 0.016); g.add(wall); }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.007, 0.038), poly); roof.position.set(-0.018, 0.064, 0); g.add(roof);
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.006, 0.032), poly); floor.position.set(-0.018, 0.031, 0); g.add(floor);
-    for (const x of [-0.034, -0.002]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.026), glass()); win.rotation.y = Math.PI / 2; win.position.set(x, 0.047, 0); g.add(win); }
-    const dot = new THREE.Mesh(new THREE.RingGeometry(0.0025, 0.0035, 16), redDot()); dot.rotation.y = Math.PI / 2; dot.position.set(-0.003, 0.047, 0); g.add(dot);
-    h = 0.047;
-  } else {
-    const long = id === "acc:scope6", compact = id === "acc:acog-c" || id === "acc:scope2";
-    const len = compact ? Math.min(Math.max(0.09, L * 0.13), rail * 1.6 + 0.05) : Math.min(Math.max(0.14, L * (long ? 0.36 : 0.18)), rail * 1.6 + 0.08);
-    const R = long ? 0.017 : compact ? 0.013 : 0.016;
-    for (const x of [-len * 0.25, len * 0.22]) { const ring = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.03, 0.026), steel); ring.position.set(x, 0.015, 0); g.add(ring); }
-    // (02/12: tubos abiertos y por dentro visibles: cerrados, al apuntar se veía la tapa trasera como un disco negro)
-    const inner = steel.clone(); inner.side = THREE.DoubleSide;
-    const main = tube(R, len * 0.62, inner, -len * 0.31, 20, true); main.position.y = 0.03 + R; g.add(main);
-    const obj = tube(R * (long ? 1.55 : 1.3), len * 0.24, inner, len * 0.26, 24, true); obj.position.y = 0.03 + R; g.add(obj);
-    const eye = tube(R * 1.25, len * 0.16, inner, -len * 0.48, 24, true); eye.position.y = 0.03 + R; g.add(eye);
-    for (const [x, r1] of [[-len * 0.32, R * 1.25], [len * 0.26, R * (long ? 1.55 : 1.3)]] as const) { const st = new THREE.Mesh(new THREE.RingGeometry(R * 0.98, r1, 24), inner); st.rotation.y = Math.PI / 2; st.position.set(x, 0.03 + R, 0); g.add(st); } // (escalones entre tubos)
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R * 0.55, R * 1.1, 12), steel); turret.position.set(0, 0.03 + R * 2.5, 0); g.add(turret); // (02/12: apoyada encima del tubo; centrada en su borde asomaba dentro y tapaba la parte alta al apuntar)
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(R * (long ? 1.45 : 1.2), 24), glass()); lens.rotation.y = Math.PI / 2; lens.position.set(len * 0.5 + 0.001, 0.03 + R, 0); g.add(lens);
-    h = 0.03 + R;
-  }
-  return { group: g, sightHeight: h };
-}
+export { buildOptic } from "./optmesh";

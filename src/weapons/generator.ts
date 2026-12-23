@@ -26,7 +26,7 @@ export type BaseType = Exclude<WeaponType, "accessory">;
  */
 export const SNUB_MAX_SIMILARITY = 0.92;
 /** Tope de alto del cargador montado (m) por tipo: un cargador de 200 mm en una pistola desentona (auditoría 22a). */
-export const MAG_MAX_H: Partial<Record<WeaponType, number>> = { pistol: 0.155, revolver: 0.155, sniper: 0.21, smg: 0.23, rifle: 0.26, bullpup: 0.21, lmg: 0.26 }; // (largas, 23/12: el de sniper 42 medía 38 cm)
+export const MAG_MAX_H: Partial<Record<WeaponType, number>> = { pistol: 0.155, revolver: 0.155 };
 /**
  * Puerta de escala del cargador: la escala vertical pedida (`want`) se recorta si el cargador montado pasaría del alto
  * máximo del tipo. `naturalH` es el alto natural del cargador (m), ya estirado por `magLen`.
@@ -36,6 +36,9 @@ export function magScaleCap(type: WeaponType, naturalH: number, want: number): n
   if (!maxH || naturalH <= 0 || naturalH * want <= maxH) return want;
   return Math.max(0.55, maxH / naturalH);
 }
+/** Tope aparte para el cargador PRESTADO en armas largas (23/12: uno alargado de otra medía 38 cm en la sniper 42); el propio no se toca. */
+const MAG_AJENO_H: Partial<Record<WeaponType, number>> = { sniper: 0.21, smg: 0.23, rifle: 0.26, bullpup: 0.21, lmg: 0.26 };
+export const magAjenoCap = (type: WeaponType, naturalH: number, want: number): number => { const m = MAG_AJENO_H[type]; return m && naturalH * want > m ? Math.max(0.55, m / naturalH) : want; };
 /**
  * Piezas que no prestan su (rol) a otras armas aunque sigan en la biblioteca (auditoría 22a): la empuñadura del
  * `x-shotgun-1` lleva su guardamonte integrado (segundo guardamonte al frente), el frente de `x-subfusil-9` y los
@@ -838,7 +841,7 @@ export class WeaponGenerator {
         if (prof && have) {
           const k = Math.min(1.6, Math.max(0.6, (want.size?.[0] ?? 1) / (have.size?.[0] ?? 1)));
           const mb = m.partBounds?.magazine, magH = mb ? mb.max[1] - mb.min[1] : m.bounds.max[1] - m.bounds.min[1];
-          const ky = magScaleCap(base.type, magH, k * (tw.magLen ?? 1)); // (tope de alto del cargador, igual que el ensamblador)
+          let ky = magScaleCap(base.type, magH, k * (tw.magLen ?? 1)); if (m.id !== base.id) ky = magAjenoCap(base.type, magH, ky); // (tope de alto del cargador, igual que el ensamblador)
           put("magazine", { profile: prof, scale: [k, ky, k], offset: [want.pos[0] - have.pos[0] * k, want.pos[1] - have.pos[1] * ky, 0] });
         }
       }

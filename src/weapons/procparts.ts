@@ -138,7 +138,7 @@ export function buildStock(s: ProcStock): THREE.Group {
     g.add(prism(body, -z, z, mn, safeBevel(body, gaps, Math.min(depth * (k === "polymer" ? 0.24 : 0.32), 0.0095)), gaps));
     // Pasadores de la cantonera y anilla de la correa
     screws2(g, ax - s.len * 0.93, ay - (k === "polymer" ? 0.004 : s.drop * 0.93), z, 0.0028);
-    { const lx = ax - s.len * (k === "polymer" ? 0.92 : 0.8), ly = k === "polymer" ? by - s.h * 0.62 + 0.001 : botY(0.8) - 0.002; g.add(new THREE.Mesh(sweep(arcPath(lx, ly - 0.004, 0.0055, 0, Math.PI * 2, 10), 0.0018, 0.0022, { closed: true }), new THREE.MeshStandardMaterial({ name: "procmetal" }))); }
+    { const lx = ax - s.len * (k === "polymer" ? 0.92 : 0.8), ly = k === "polymer" ? by - s.h * 0.62 + 0.001 : (() => { let y = Infinity; for (let q = 0; q < body.length; q++) { const a = body[q], b = body[(q + 1) % body.length]; if ((a[0] - lx) * (b[0] - lx) <= 0 && a[0] !== b[0]) y = Math.min(y, a[1] + ((b[1] - a[1]) * (lx - a[0])) / (b[0] - a[0])); } return (Number.isFinite(y) ? y : botY(0.8)) + 0.002; })(); /* (medido en la panza curva: la anilla quedaba suelta por debajo) */ g.add(new THREE.Mesh(sweep(arcPath(lx, ly - 0.004, 0.0055, 0, Math.PI * 2, 10), 0.0018, 0.0022, { closed: true }), new THREE.MeshStandardMaterial({ name: "procmetal" }))); }
     // Unión a la junta (adaptador de metal)
     g.add(box(0.016, s.h * 0.55, s.w * 0.7, ax - 0.006, ay - s.h * 0.02, "procmetal"));
   } else {

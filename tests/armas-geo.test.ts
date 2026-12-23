@@ -30,8 +30,8 @@ function longGaps(w: WeaponSpec): { stock: number; grip: number } {
 
 describe("geometría de armas: regresiones 17/12", () => {
   it("pistolas kit (R001-R006): largo total dentro del límite de 1,45 veces el tipo", () => {
-    const combos: [string, number, RarityId][] = [
-      ["R001", 7, "comun"], ["R002", 138, "epica"], ["R003", 215, "rara"],
+    const combos: [string, number, RarityId][] = [  // (R003: 23/12, la 215 da ahora una pistola de corredera; la 843 es la misma pistola de kit, piezas y cañón)
+      ["R001", 7, "comun"], ["R002", 138, "epica"], ["R003", 843, "rara"],
       ["R004", 45, "rara"], ["R005", 79, "epica"], ["R006", 121, "comun"],
     ];
     for (const [num, seed, rarity] of combos) {
