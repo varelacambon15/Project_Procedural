@@ -29,6 +29,8 @@ export interface WaveEvents {
   onBlast?(at: THREE.Vector3, r: number): void;
   /** Un soldado cibernético dispara desde `at` (el sonido del arma lo pone quien escucha). */
   onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
+  /** Dispara un enemigo sin arma del pack (esferas, artillero, francotirador, mech): su sonido va por tipo (foedefs.ts). */
+  onFoeShot?(d: Dummy): void;
 }
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
@@ -253,7 +255,7 @@ export class Waves {
     else m.add(new THREE.Mesh(orbHalo, new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
     m.position.copy(at).addScaledVector(dir, 0.6 * (from.kind.scale ?? 1));
     this.scene.add(m); this.orbs.push({ mesh: m, v: dir.multiplyScalar(speed), t: 5, dmg, core: !!core });
-    return m.position.clone();
+    if (!gm) this.ev.onFoeShot?.(from); return m.position.clone();
   }
 
   /** Cibergranadero: virote explosivo LENTO (se ve venir y se esquiva); estalla al chocar o al agotarse, en un radio `boom`. */

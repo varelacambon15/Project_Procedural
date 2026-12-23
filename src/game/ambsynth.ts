@@ -276,3 +276,5 @@ export function renderEvent(id: EventId, variant = 0, sr = 48000): Float32Array 
   for (let i = 0; i < n; i++) dc[i] *= g * (i > n - f ? (n - i) / f : 1);
   return dc;
 }
+/** Piezas de síntesis, para las recetas de los enemigos (foesynth.ts). */
+export { add, biq, brown, buf, env, jit, metal, modal, pink, puff, saw, sweep, TAU, white };

@@ -26,7 +26,7 @@ import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
-import { ambient, audio, cueOut, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { ambient, audio, cueOut, foeSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import { ambScene } from "./ambdefs";
@@ -58,7 +58,7 @@ import { onSettings, replaceSettings, setSetting, settings, type Settings } from
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
-import { setBlockers } from "./projblock";
+import { blockers, setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { ArmorFx, PlayerShield } from "./armorfx";
@@ -1666,6 +1666,7 @@ async function boot() {
   /** Disparo de un soldado cibernético (E06): muestra del arma, atenuada por la distancia y más baja que la del jugador. */
   function enemyShot(weapon: "rifle" | "pistol" | "shotgun", at: THREE.Vector3) {
     const l = soundManifest?.tipos[weapon]?.disparo; if (!l?.length) return;
+    const fs = foeSounds(); if (fs) { fs.shot(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at); return; } // (entra en el tope de voces de los enemigos)
     playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.95 + Math.random() * 0.1 });
   }
   /** Destello de pantalla de los súperes (intensidad 0..1 y color); con «Reducir destellos» la CSS lo va suave. */
@@ -1690,7 +1691,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1804,12 +1805,12 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });
   mobs.playerLevel = () => inv.progress.level;
   // Radio de la escuadra (02/12): una para todo el juego; voces en assets/sonidos/voces (si faltan, queda muda)
-  const radio = new Radio(); void radio.load();
+  const radio = new Radio(); void radio.load(); radio.player = (buf, gain, pos) => { const fs = foeSounds(); return fs ? fs.say(buf, gain, pos) : false; };
   const radioEar = () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) });
   for (const w of [waves, mobs]) { w.radio = radio; w.listener = radioEar; }
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
@@ -2988,7 +2989,7 @@ async function boot() {
   const boomAt = (at: THREE.Vector3) => ambient()?.react("explosion", at);
   { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); return gx(at, dmg, el, ...o); };
     const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); nx(g, at, scale); }; }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) ambient()?.stop(); }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { ambient()?.stop(); foeSounds()?.stop(); } }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
   function ambientTick(dt: number) {
     const amb = ambient(); if (!amb) return;
     // Nivel nuevo: se calcula en su pantalla de carga (o con la cabina cerrada, en el ascensor)
@@ -3018,6 +3019,17 @@ async function boot() {
       }));
     }
     amb.update(dt, ambEar);
+    foeTick(dt);
+  }
+  /** Enemigos (foesound.ts): pasos, motores, voces y disparos. Callan con el mundo parado: menús, pausa, carga y parada del tiempo. */
+  function foeTick(dt: number) {
+    const fs = foeSounds(); if (!fs) return;
+    if (state !== "play" || loading.active || sfx.timeScale < 0.1) { fs.stop(); return; }
+    if (!fs.floorAt) {
+      fs.boxes = blockers; fs.floorAt = (p) => surfaceUnder(p.x, p.y, p.z);
+      fs.pack = (w) => { const l = soundManifest?.tipos[w]?.disparo; const k = Math.floor(Math.random() * (l?.length ?? 0)); for (let i = 0; i < (l?.length ?? 0); i++) { const b = sample(l![(k + i) % l!.length]); if (b) return b; } return null; }; // (la que toque; si aún se está cargando, otra)
+    }
+    fs.update(dt, dummies, ambEar);
   }
   sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level, calidad: settings.quality, pr: +renderer.getPixelRatio().toFixed(2) });
   // ---------- Tarea 7: pasos según el suelo, salto, aterrizaje y equipo al esprintar ----------
@@ -3025,8 +3037,9 @@ async function boot() {
   let stepDist = 0, wasGround = true, sprintGearT = 0;
   const playKey = (key: string, gain: number, rate = 1) => { const f = stepPick.pick(key, soundManifest?.efectos[key]); if (f) playSample(sample(f), gain, rate * pitchVar()); };
   /** Superficie bajo los pies: lo primero que toca un rayo hacia abajo (malla etiquetada o por su material). */
-  function floorSurface() {
-    stepRay.set(new THREE.Vector3(player.pos.x, player.pos.y + 0.5, player.pos.z), stepDown); stepRay.far = 1.2;
+  const floorSurface = () => surfaceUnder(player.pos.x, player.pos.y, player.pos.z);
+  function surfaceUnder(x: number, y: number, z: number) {
+    stepRay.set(new THREE.Vector3(x, y + 0.5, z), stepDown); stepRay.far = 1.2;
     const hit = stepRay.intersectObjects(world.shootables, false)[0];
     if (!hit) return surfaceOf({});
     const m = (Array.isArray((hit.object as THREE.Mesh).material) ? ((hit.object as THREE.Mesh).material as THREE.Material[])[0] : (hit.object as THREE.Mesh).material) as THREE.MeshStandardMaterial | undefined;
@@ -3392,7 +3405,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Recursos vivos de la escena (geometrías, materiales y texturas): para comprobar fugas al ir y volver del nivel. */
