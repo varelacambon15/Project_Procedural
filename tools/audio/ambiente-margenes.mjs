@@ -1,6 +1,6 @@
 // Margen de disparos y avisos sobre el ambiente ya atenuado, con audio.ts real sobre OfflineAudioContext:
 // node tools/audio/ambiente-margenes.mjs <puerto> <sitios separados por comas | todos> [salida.json] [estímulos a omitir]
-import { readFileSync, writeFileSync } from "node:fs"; import { chromium } from "playwright";
+import { readFileSync, writeFileSync } from "node:fs"; import { createRequire } from "node:module"; const { chromium } = createRequire(import.meta.url)("playwright");
 const [port, IDS, OUT] = process.argv.slice(2);
 const b = await chromium.launch(), p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => { if (m.type() === "error") console.log("C", m.text()); });
 await p.route("**/med.html", (r) => r.fulfill({ contentType: "text/html", body: "<body></body>" }));

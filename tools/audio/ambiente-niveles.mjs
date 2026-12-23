@@ -1,6 +1,6 @@
 // Niveles del ambiente (LUFS, pico, bandas) con la mezcla real sobre OfflineAudioContext. Con `npx vite` en marcha:
 // node tools/audio/ambiente-niveles.mjs <puerto> camas[,todos][,capas][,sucesos][,cpu][,coste] [salida.json]
-import { readFileSync, writeFileSync } from "node:fs"; import { chromium } from "playwright";
+import { readFileSync, writeFileSync } from "node:fs"; import { createRequire } from "node:module"; const { chromium } = createRequire(import.meta.url)("playwright");
 const [port, FASE, OUT] = process.argv.slice(2), F = FASE.split(",");
 const b = await chromium.launch(), p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => { if (m.type() === "error") console.log("C", m.text()); });
 await p.route("**/med.html", (r) => r.fulfill({ contentType: "text/html", body: "<body></body>" }));
