@@ -94,6 +94,8 @@ import { pickRemoteShot } from "./sounds";
 import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
+import * as ach from "./achievements";
+import { achievementsHTML } from "./ui/achscreen";
 import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound } from "./audio";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
@@ -329,7 +331,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); post.setSize(inne
 addEventListener("resize", resize); resize();
 
 // ---------- Estado ----------
-type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "raidmenu" | "furniture" | "furnmode" | "forge";
+type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "achievements" | "raidmenu" | "furniture" | "furnmode" | "forge";
 let state: State = "title";
 let inGame = false; // hay una partida empezada (nueva o cargada)
 const input = new Input(renderer.domElement);
@@ -554,7 +556,8 @@ async function boot() {
       if (!notGun && gun.item && !d.respawn) { gun.item.spec.kills = (gun.item.spec.kills ?? 0) + 1; gun.refreshCounter(); }
       // (tarea 5: bajas con óptica: desbloquean retículas)
       if (!notGun && gun.item && !d.respawn) for (const id of addReticleKill(inv.reticles, opticFamily(gun.item.spec.optic, gun.sight))) toast(t("rt.unlocked", { n: t(`rt.n.${id}`) }));
-      { const h = lastHit.get(d); contractEvent({ type: "kill", weapon: h?.weapon ?? null, head: !!h?.head, dist: h?.dist ?? 0, boss: !!d.kind.boss }); }
+      { const h = lastHit.get(d); contractEvent({ type: "kill", weapon: h?.weapon ?? null, head: !!h?.head, dist: h?.dist ?? 0, boss: !!d.kind.boss });
+        if (!d.respawn) { ach.addKill(achs, { weapon: h?.weapon ?? null, head: !!h?.head && !meleeKilled.has(d), dist: h?.dist ?? 0, boss: !!d.kind.boss, blast: notGun }); achCheck(); } }
       if (d.kind.boss) toast(t("ui.bossDown"));
       if (d.kind.key === "roller") gun.explode(d.center, 220, "explosive", d); // (el kamikaze revienta sobre los suyos)
       if (!d.respawn && !sfx.casting && !sfx.busy) meter.kill(!!d.kind.boss);
@@ -841,7 +844,7 @@ async function boot() {
   }, gen, thumbs);
   const start = new StartScreen(view, {
     mode: () => (inGame ? "pause" : "title"),
-    play: () => resume(), newGame: () => { newGame(); resume(); },
+    play: () => resume(), achievements: () => openAchievements("pause"), newGame: () => { newGame(); resume(); },
     hasSaves: () => latestSave !== null, continueLatest: () => void (latestSave && loadSlot(latestSave)),
     listSlots: () => saves.list(),
     save: (slot) => saveSlot(slot), load: (slot) => loadSlot(slot), remove: async (slot) => { await saves.remove(slot); toast(t("save.deleted")); await refreshLatest(); },
@@ -894,6 +897,25 @@ async function boot() {
   }
   /** Tablero de contratos: lista, progreso y cobro de los completados. */
   /** Reto diario y cadena semanal (03/12), encima de los contratos. */
+  // ---------- Registro de logros (achievements.ts): medallas permanentes, desde la pausa y el tablero de contratos ----------
+  let achs = ach.newAch(), achFrom: "pause" | "contracts" = "pause";
+  const achSnap = (): ach.Snapshot => ({ level: inv.progress.level, survival: inv.records.survival, defense: inv.records.defense, shaft: inv.records.shaft, raids: inv.raidsDone,
+    campaign: Object.values(camp.levels).filter((l) => l.done).length, legends: inv.all.filter((it) => it.spec.rarity.id === "legendaria").length, supers: inv.supersOwned.length, furniture: inv.furniture.length });
+  /** Mira si se ha alcanzado algún grado y lo anuncia (varios a la vez, en un solo aviso). */
+  function achCheck(quiet = false) {
+    const l = ach.check(achs, achSnap()); if (!l.length || quiet) return l.length;
+    const x = l[0]; toast(t(l.length > 1 ? "ach.gotMore" : "ach.got", { a: t(`ach.${x.ach.id}`), g: t(`ach.g.${ach.GRADES[x.grade - 1]}`), n: l.length - 1 })); lootChime(2); return l.length;
+  }
+  function openAchievements(from: typeof achFrom) {
+    achFrom = from; achCheck(true); state = "achievements"; input.unlock(); start.close(); $("contracts").hidden = true;
+    const el = $("achievements"); el.hidden = false; el.innerHTML = achievementsHTML(achs, achSnap(), inv.credits);
+    nav.setRoot(el); setTimeout(() => nav.first(), 0);
+  }
+  function closeAchievements() { $("achievements").hidden = true; if (achFrom === "contracts") openContracts(); else openStart(); }
+  $("achievements").addEventListener("click", (e) => {
+    const tg = e.target as HTMLElement; if (tg.closest("[data-close]")) return closeAchievements();
+    if (tg.closest("[data-achclaim]")) { const c = ach.claim(achs); if (c) { inv.credits += c; creditsHud(); toast(t("ach.paid", { c })); lootChime(3); autosave(); } openAchievements(achFrom); }
+  });
   function challengePanel() {
     challenges = refreshChallenges(challenges, new Date());
     const d = dailyChallenge(challenges.day), st = challenges.stage;
@@ -912,7 +934,7 @@ async function boot() {
     const row = (c: Contract) => `<div class="ct-row${c.done ? " done" : ""}${c.claimed ? " claimed" : ""}"><span class="ct-what">${contractText(c)}</span>
       <span class="ct-bar"><i style="width:${Math.round((c.progress / c.goal) * 100)}%"></i></span><span class="ct-n">${c.progress}/${c.goal}</span><span class="ct-cr">${c.claimed ? t("ct.claimed") : `${c.reward} CR`}</span></div>`;
     const ready = contracts.list.filter((c) => c.done && !c.claimed).length;
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("ct.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("ct.title")}</h1><button type="button" class="btn ghost sm" data-ach="1">${t("ach.title")}</button><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <div class="ct-scroll">${challengePanel()}
       <section class="panel ct-list"><h2>${t("ct.daily")}</h2>${contracts.list.filter((c) => c.period === "day").map(row).join("")}
       <h2>${t("ct.weekly")}</h2>${contracts.list.filter((c) => c.period === "week").map(row).join("")}
@@ -1051,6 +1073,7 @@ async function boot() {
   $("contracts").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (tg.closest("[data-close]")) return closeContracts();
+    if (tg.closest("[data-ach]")) return openAchievements("contracts");
     if (tg.closest("[data-chdaily]")) { closeContracts(); startSurvival(dailyChallenge(refreshChallenges(challenges, new Date()).day)); return; }
     if (tg.closest("[data-chweek]")) { if (claimWeek(challenges)) { earn(WEEK_PRIZE.credits); const r = deliverPurchase(WEEK_PRIZE.rarity); toast(t("ch.weekPaid", { c: WEEK_PRIZE.credits, n: displayName(r.spec) })); autosave(); } openContracts(); return; }
     if (tg.closest("[data-claim]")) { const n = claimAll(contracts); if (n) { earn(n); gainXp(n * PROGRESS.contractXpPerCredit); toast(t("ct.paid", { c: n })); autosave(); } openContracts(); }
@@ -1080,7 +1103,7 @@ async function boot() {
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
     // Se empieza sin nada: puños y 0 créditos. El primer dinero sale de golpear o disparar a los muñecos de práctica.
     inv.gadgets = []; inv.gadgetActive = -1; hallProps.apply(new Set(inv.furniture), inv.placed); // (03/12: se empieza sin nada, tampoco equipamiento)
-    inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true;
+    inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true; achs = ach.newAch();
     applyPerks(); inv.changed(); php.reset();
     // El aviso de prácticas no debe quedar flotando sobre el inicio/pausa: espera a estar en juego.
     let tipTries = 0;
@@ -1105,7 +1128,7 @@ async function boot() {
     const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
       .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
   function apply(d: SaveData) {
     rouletteCancel();
@@ -1136,6 +1159,8 @@ async function boot() {
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
+    achs = ach.parseAch(d.achievements); if (!d.achievements) ach.seedFromWeapons(achs, inv.all.map((it) => it.spec));
+    if (achCheck(true)) setTimeout(() => { const p = ach.pending(achs); if (p.n) toast(t("ach.waiting", { n: p.n })); }, 1500);
   }
   let latestSave: SlotId | null = null;
   async function refreshLatest() {
@@ -1214,7 +1239,7 @@ async function boot() {
   // +50 % de créditos al ganarlos dentro de una zona de tensión (bajas, oleadas y botín de incursión).
   // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
   // hayan apagado al cobrar (encargo 82b).
-  function earn(n: number, mode?: string) { if (!n) return; inv.credits += tensionCredits(n, mode ?? tensionModeNow()); creditsHud(); }
+  function earn(n: number, mode?: string) { if (!n) return; const c = tensionCredits(n, mode ?? tensionModeNow()); inv.credits += c; ach.add(achs, "credits", c); creditsHud(); }
   // La cifra del HUD es inv.credits exacto (sin formatear ni aproximar). El aviso de ganancia es un
   // refuerzo CSS de un ciclo; se re-dispara como mucho una vez por segundo, como el destello de vida.
   let crHud = -1, crGainT = 0;
@@ -1685,7 +1710,7 @@ async function boot() {
       php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); if (!dailyRun.active) waveObjStart(i + 1); }, // (reto diario sin cambios: decision del usuario pendiente)
     onWaveEnd: (i, last, reward) => {
       waveObjEnd();
-      contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
+      contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); if (!waveHurt) ach.add(achs, "cleanWaves"); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
       if ((i + 1) % BOSS_EVERY === 0 && arena.layout) { arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos); toast(t("ui.arenaShift")); }
       else if ((i + 1) % 3 === 0 && arena.layout) {
         // Supervivencia: el escenario cambia (derrumbe, niebla o línea de metro) además de mover coberturas.
@@ -1976,6 +2001,7 @@ async function boot() {
   /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
   let hubBack: HubArrival = "modes";
   function returnHub(won: boolean) {
+    setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
@@ -2059,6 +2085,7 @@ async function boot() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall();
     toast(t("sv.end", { n }));
+    setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {
       dailyRun.active = false; waves.forceMod = null; dailyLoanEnd();
       challenges = refreshChallenges(challenges, new Date());
@@ -2166,7 +2193,7 @@ async function boot() {
   function huntEnd(result: "won" | "lost" | "extracted" | "left") {
     if (!hunt.active) return;
     session.event("fin-cacería", { resultado: result });
-    if (result === "won") { earn(400 + inv.progress.level * 10); inv.data += 30; gainXp(600); }
+    if (result === "won") { ach.add(achs, "hunts"); earn(400 + inv.progress.level * 10); inv.data += 30; gainXp(600); }
     else if (result === "extracted") earn(60);
     if (run) run.result = result;
     hunt.end(); mobs.stop(); sfx.reset();
@@ -2461,6 +2488,7 @@ async function boot() {
   let hackBuffOpts: HackBuff[] = [];
   /** Guardián derrotado: premio grande, elegir mejora y luego extraer o bajar. */
   function hackSectorDone() {
+    ach.best(achs, "hackDepth", hack.depth);
     const bonus = Math.round(roomData() * 3.5); hack.data += bonus; hack.extractable = true; lootChime(4);
     toast(t("hk.guardDown", { n: bonus }));
     setTimeout(() => {
@@ -2881,6 +2909,7 @@ async function boot() {
     uiSound("back");
     if (dialog.isOpen) return dialog.cancel();
     if (state === "contracts") closeContracts();
+    else if (state === "achievements") return closeAchievements();
     else if (state === "forge") closeForge();
     if (state === "furniture") closeFurniture();
     else if (state === "furnmode") stopPlacing();
@@ -3262,7 +3291,7 @@ async function boot() {
       const boss = raid.active ? dummies.find((d) => d.alive && !!d.kind.boss) : undefined;
       const inten = musicInt.update(dt, enemies, now - lastFightT < 1.5);
       const cp = raid.campaign ? levelPos(raid.campaign.level.id) : null;
-      const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" ? "command"
+      const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" || state === "achievements" ? "command"
         : raid.active && boss && inten > 0 ? "boss" : shaft.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";

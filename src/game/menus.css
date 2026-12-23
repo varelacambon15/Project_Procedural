@@ -769,3 +769,22 @@ body.touch:not(.pad) .screen.modal:has(.osk) { align-items: start; }
 body.touch .slotbtn, body.touch .zone[data-zone], body.touch .ct-row.fg-w { min-height: 44px; box-sizing: border-box; }
 @media (max-height: 430px) and (orientation: landscape) { body.touch .mainmenu { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.touch .mi { min-width: 0; gap: 6px; padding-inline: 8px 4px; line-height: 1; } }
 body.touch .cyc { align-items: center; }
+
+/* Registro de logros (tarea 20) */
+.ach-body { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow: hidden; } .ach-body .ct-scroll { flex: 1; }
+.ach-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; }
+.ach-sum { display: grid; justify-content: start; grid-template-columns: auto auto minmax(80px, 260px); align-items: center; gap: 4px 12px; flex: 1; } .ach-sum b { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1; color: var(--amber); } .ach-sum > span:nth-child(2) { color: var(--t-dim); font-size: 13px; }
+.ach-sum .ct-bar i { background: var(--amber); }
+.ach-cat { flex: none; } .ach-cat h2 { margin: 0 0 10px; } .ach-cat:focus-visible { outline: 2px solid var(--sim); outline-offset: -2px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); gap: 10px; }
+.ach { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid var(--t-line); }
+.ach.due { border-left-color: var(--amber); } .ach.full { border-left-color: #e8b64a; }
+.ach-t b { font-family: var(--display); font-weight: 400; font-size: 17px; letter-spacing: .02em; } .ach-t > span { display: block; font-size: 13px; line-height: 1.35; color: var(--t-dim); }
+.ach-p { display: flex; align-items: center; gap: 10px; margin-top: 6px; } .ach-p .ct-bar { flex: 1; height: 6px; } .ach-p em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ach.full .ct-bar i { background: #e8b64a; }
+.ach-r { display: grid; justify-items: end; gap: 6px; font-family: var(--display); font-size: 15px; color: var(--amber); white-space: nowrap; min-width: 62px; }
+.pips { display: flex; gap: 4px; padding: 0 2px; } .pips i { width: 11px; height: 11px; transform: rotate(45deg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); } .pips .bronze { background: #c98350; box-shadow: none; } .pips .silver { background: #cfd8de; box-shadow: none; } .pips .gold { background: #f2c14e; box-shadow: none; }
+.ach-medal { width: 36px; height: 43px; } .ach-medal .rb { fill: #2f6f78; } .ach-medal .rim { fill: var(--m2); } .ach-medal .disc { fill: var(--m1); } .ach-medal .star { fill: var(--m3); }
+.ach-medal.g0 { --m1: #1b2529; --m2: #38474d; --m3: #38474d; } .ach-medal.g0 .rb { fill: #223238; } .ach-medal.g1 { --m1: #a9653a; --m2: #d79562; --m3: #f3c79f; } .ach-medal.g2 { --m1: #93a1a9; --m2: #d3dde2; --m3: #fff; } .ach-medal.g3 { --m1: #c8932a; --m2: #f6cf69; --m3: #fff3c4; } .ach-medal.g3 .rb { fill: #8c2f3a; }
+@media (max-height: 520px) { .ach { padding: 6px 10px; gap: 10px; } .ach-t b { font-size: 15px; } .ach-t > span { font-size: 12px; } .ach-p { margin-top: 3px; } .ach-sum b { font-size: 22px; } .ach-top { padding-block: 6px; } }
+@media (max-width: 520px) { .ach-top { flex-wrap: wrap; } .ach-top .btn { width: 100%; } }
