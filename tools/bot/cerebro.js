@@ -60,6 +60,8 @@
 
     // ---------- Un paso del juego ----------
     const W = (window.__botW = { paso: 0 }); let steps = 0, ammoOut = 0, dmgTaken = 0;
+    // El bot no muere (mide si la partida se puede terminar), pero apunta los golpes que matarían de uno solo con la vida llena
+    const hit0 = g.php.__hit0 ??= g.php.hit; let deadly = 0; g.php.hit = function (d) { if (d >= this.max && deadly++ < 3) note("golpe-mortal", { dano: Math.round(d), max: this.max, cerca: foes().sort((a, b) => a.group.position.distanceTo(P.pos) - b.group.position.distanceTo(P.pos)).slice(0, 3).map((e) => [e.kind.key, +e.group.position.distanceTo(P.pos).toFixed(1)]) }); return hit0.call(this, Math.min(d, Math.max(0, this.value - 1))); };
     const frame = async () => {
       if (g.php.value < g.php.max) dmgTaken += g.php.max - g.php.value; g.php.value = g.php.max;
       const it = g.inv.current; if (it && it.ammo <= 0) { it.ammo = it.spec.stats.cargador; ammoOut++; }
