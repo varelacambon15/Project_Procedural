@@ -1,4 +1,7 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import { loadGadgetModel } from "./gadgetmodel";
+import { gadgetIcon } from "./gadgetthumb";
+import { GroundItem, LOOT_LEVEL, newFall } from "./lootdrop";
 import { DeathFx } from "./deathfx";
 import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from "./hallprops";
 import { flatIcon } from "./iconstudio";
@@ -1380,7 +1383,7 @@ async function boot() {
     gun.gadgetGesture("soft"); // (la mano libre baja a por la pieza mientras el objeto vuela hacia la mano)
     if (ground) {
       // (fuera de la lista para que no se pueda volver a apuntar; al llegar a la mano se libera como siempre)
-      const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1);
+      const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1); ground.mark.group.visible = false; // (la marca no viaja)
       flyToHand(root, () => {
         pickups.list.push(ground); pickups.remove(ground);
         const slot = inv.active, old = inv.equip[slot];
@@ -1390,15 +1393,15 @@ async function boot() {
       });
     } else if (gnade) {
       if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
-      nadeDrops.splice(nadeDrops.indexOf(gnade), 1);
+      nadeDrops.splice(nadeDrops.indexOf(gnade), 1); gnade.gi.unmark();
       flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); });
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
-      armorDrops.splice(armorDrops.indexOf(garmor), 1);
+      armorDrops.splice(armorDrops.indexOf(garmor), 1); garmor.gi.unmark();
       flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
-      gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1);
+      gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1); ggad.gi.unmark();
       flyToHand(ggad.mesh, () => { inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); });
     }
   }
@@ -1983,7 +1986,7 @@ async function boot() {
     raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
     const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.vel.set(0, 0, 0); p.resting = false; });
+    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
@@ -2744,27 +2747,44 @@ async function boot() {
   // Probabilidad, suelo, tope y rarezas en src/data/loot.json; la lógica (sin dibujo) en weapons/loot.ts.
   const loot = new LootDirector(Math.random);
   let gameTime = 0;
-  const LEVEL: Record<string, number> = { comun: 0, poco: 1, rara: 2, epica: 3, legendaria: 4 };
-  // Granadas en el suelo: esfera brillante con haz; se recogen al pasar por encima y caducan como el botín
-  const nadeDrops: { g: GrenadeSpec; mesh: THREE.Group; t: number; wait: number }[] = [];
-  // Armaduras en el suelo: como las granadas (pieza girando con su haz de rareza; se recogen con usar)
-  let armorNade = 1;
-  const armorDrops: { a: ArmorSpec; mesh: THREE.Group; t: number; wait: number }[] = [];
-  function dropArmor(a: ArmorSpec, at: THREE.Vector3, byPlayer = false) {
-    const grp = new THREE.Group(), col = new THREE.Color(ARMOR_RARITY[a.rarity].color);
-    const body = armorObject(a.slot, a.variant, a.rarity); body.scale.setScalar(0.9); grp.add(body);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
-    if (a.epic || a.legendary) { const au = armorAura(ARMOR_RARITY[a.rarity].color, !!a.legendary); grp.add(au); (beam.material as THREE.MeshBasicMaterial).opacity = a.legendary ? 0.6 : 0.48; } // (22b: brillo de las piezas con efecto)
-    grp.position.copy(at).setY(0.35); scene.add(grp); armorDrops.push({ a, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
-    rarityChime(LEVEL[a.rarity] ?? 0);
+  const LEVEL = LOOT_LEVEL;
+  // Botín que no es un arma: su modelo real, con la misma caída y la misma marca que las armas (lootdrop.ts)
+  interface GroundDrop { gi: GroundItem; mesh: THREE.Group; t: number; wait: number }
+  /** Salto corto hacia un lado: lo que sale de un cuerpo o de una caja. */
+  const lootKick = (a = Math.random() * Math.PI * 2) => new THREE.Vector3(Math.cos(a) * 1.2, 3.2, Math.sin(a) * 1.2);
+  const landSound = (at: THREE.Vector3, force: number, rate = 1) => {
+    const l = soundManifest?.efectos.rebote_granada ?? soundManifest?.efectos.bala_metal; if (!l?.length) return;
+    playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), Math.min(0.5, 0.09 * force), at.clone(), camera.position, camera.quaternion, { rate: rate * (0.94 + Math.random() * 0.12) });
+  };
+  pickups.onLand = (at, f) => landSound(at, f, 0.72);
+  function groundDrop(at: THREE.Vector3, byPlayer: boolean, rarity: string, color: string, rate: number): GroundDrop {
+    const vel = byPlayer ? new THREE.Vector3(-Math.sin(player.yaw) * 1.6, 1.2, -Math.cos(player.yaw) * 1.6) : lootKick();
+    const gi = new GroundItem(scene, world.colliders, at.clone().setY(at.y + (byPlayer ? 0.2 : 1)), vel, rarity, color, (f) => landSound(gi.mesh.position, f, rate));
+    rarityChime(LEVEL[rarity] ?? 0);
+    return { gi, mesh: gi.mesh, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 };
   }
-  function updateArmorDrops(dt: number) {
-    for (const n of [...armorDrops]) { n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 1.5; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); if (n.t <= 0) { scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1); } }
+  function updateDrops<T extends GroundDrop>(list: T[], dt: number) {
+    for (const n of [...list]) {
+      n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.gi.update(dt, camera.position); n.gi.blink(n.t, gameTime);
+      if (n.t <= 0) { n.gi.remove(); list.splice(list.indexOf(n), 1); }
+    }
   }
-  function armorTarget(look: THREE.Vector3) {
-    let best: (typeof armorDrops)[number] | null = null, bd = 1e9;
-    for (const n of armorDrops) { if (n.wait > 0) continue; const to = n.mesh.position.clone().sub(camera.position), d = to.length(); if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; } }
+  /** El objeto del suelo al que se mira (como las armas: se recoge con usar). */
+  function dropTarget<T extends GroundDrop>(list: T[], look: THREE.Vector3): T | null {
+    let best: T | null = null, bd = 1e9;
+    for (const n of list) {
+      if (n.wait > 0) continue; const to = n.mesh.position.clone().setY(n.mesh.position.y + 0.12).sub(camera.position), d = to.length();
+      if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; }
+    }
     return best;
+  }
+  const nadeDrops: (GroundDrop & { g: GrenadeSpec })[] = [];
+  let armorNade = 1;
+  const armorDrops: (GroundDrop & { a: ArmorSpec })[] = [];
+  function dropArmor(a: ArmorSpec, at: THREE.Vector3, byPlayer = false) {
+    const d = groundDrop(at, byPlayer, a.rarity, ARMOR_RARITY[a.rarity].color, 0.6), body = armorObject(a.slot, a.variant, a.rarity); body.scale.setScalar(0.9); d.gi.setModel(body);
+    if (a.epic || a.legendary) { const au = armorAura(ARMOR_RARITY[a.rarity].color, !!a.legendary); au.position.y = 0.2; d.mesh.add(au); } // (22b: brillo de las piezas con efecto)
+    armorDrops.push({ ...d, a });
   }
   function pickArmor(n: (typeof armorDrops)[number]) {
     if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
@@ -2772,30 +2792,12 @@ async function boot() {
     inv.armors.push(n.a); if (inv.worn[n.a.slot] == null) { inv.worn[n.a.slot] = n.a.uid; if (n.a.slot === "head") gun.helmetEquip(); applyPerks(); }
     toast(t("ar.found", { n: t(`ar.name.${n.a.slot}.${n.a.variant}`), r: t(`rarity.${n.a.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5, 0.8); }
-    scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1);
+    n.gi.remove(); armorDrops.splice(armorDrops.indexOf(n), 1);
   }
   function dropNade(g: GrenadeSpec, at: THREE.Vector3, byPlayer = false) {
-    const grp = new THREE.Group(), col = new THREE.Color(GRENADE_RARITY[g.rarity].color);
-    const body = new THREE.Group(); grp.add(body); void (g.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
-    grp.position.copy(at).setY(0.2); scene.add(grp); nadeDrops.push({ g, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
-    rarityChime(LEVEL[g.rarity] ?? 0);
-  }
-  function updateNadeDrops(dt: number) {
-    for (const n of [...nadeDrops]) {
-      n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 2; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05;
-      // (las que suelta el jugador no se recogen hasta que se aleja un momento)
-      if (n.t <= 0) { scene.remove(n.mesh); nadeDrops.splice(nadeDrops.indexOf(n), 1); }
-    }
-  }
-  /** Granada del suelo a la que se mira (como las armas: se recoge con usar). */
-  function nadeTarget(look: THREE.Vector3) {
-    let best: (typeof nadeDrops)[number] | null = null, bd = 1e9;
-    for (const n of nadeDrops) {
-      if (n.wait > 0) continue; const to = n.mesh.position.clone().sub(camera.position), d = to.length();
-      if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; }
-    }
-    return best;
+    const d = groundDrop(at, byPlayer, g.rarity, GRENADE_RARITY[g.rarity].color, 1);
+    void (g.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => d.gi.setModel(grenadeObject(m, g.kind, g.rarity, 0.22)));
+    nadeDrops.push({ ...d, g });
   }
   function pickNade(n: (typeof nadeDrops)[number]) {
     if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
@@ -2803,25 +2805,14 @@ async function boot() {
     inv.grenades.push(n.g); if (inv.grenadeActive < 0) inv.grenadeActive = inv.grenades.length - 1;
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6); }
-    scene.remove(n.mesh); nadeDrops.splice(nadeDrops.indexOf(n), 1);
+    n.gi.remove(); nadeDrops.splice(nadeDrops.indexOf(n), 1);
   }
-  // Equipamiento en el suelo: un cristal girando del color de su rareza, con su haz; se recoge con usar
-  const gadgetDrops: { g: GadgetSpec; mesh: THREE.Group; t: number }[] = [];
+  // Equipamiento en el suelo: el aparato de verdad (el mismo modelo que se despliega); si no llega, su icono 3D
+  const gadgetDrops: (GroundDrop & { g: GadgetSpec })[] = [];
   function dropGadget(g: GadgetSpec, at: THREE.Vector3) {
-    const grp = new THREE.Group(), col = new THREE.Color(GADGET_RARITY[g.rarity].color), body = new THREE.Group(); grp.add(body);
-    body.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0x20242c, metalness: 0.6, roughness: 0.35, emissive: col, emissiveIntensity: 0.6 })));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.015, 6, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; body.add(ring);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
-    grp.position.copy(at).setY(0.35); scene.add(grp); gadgetDrops.push({ g, mesh: grp, t: LOOT.expireSeconds });
-    rarityChime(LEVEL[g.rarity] ?? 0);
-  }
-  function updateGadgetDrops(dt: number) {
-    for (const n of [...gadgetDrops]) { n.t -= dt; n.mesh.rotation.y += dt * 2; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; if (n.t <= 0) { scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1); } }
-  }
-  function gadgetTarget(look: THREE.Vector3) {
-    let best: (typeof gadgetDrops)[number] | null = null, bd = 1e9;
-    for (const n of gadgetDrops) { const to = n.mesh.position.clone().sub(camera.position), d = to.length(); if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; } }
-    return best;
+    const d = groundDrop(at, false, g.rarity, GADGET_RARITY[g.rarity].color, 0.85);
+    void loadGadgetModel(g.kind).then((m) => { const o = m ?? gadgetIcon(g.kind, g.rarity), s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z); o.scale.multiplyScalar(THREE.MathUtils.clamp(big, 0.26, 0.5) / big); d.gi.setModel(o); });
+    gadgetDrops.push({ ...d, g });
   }
   function pickGadget(n: (typeof gadgetDrops)[number]) {
     const k = `gd.${n.g.kind}`;
@@ -2831,7 +2822,7 @@ async function boot() {
     toast(t("gd.found", { n: t(k), r: t(`rarity.${n.g.rarity}`) }));
     hallBot.event("newGadget");
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
-    scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
+    n.gi.remove(); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
   }
   function dropLoot(source: LootSource, at: THREE.Vector3, force = false) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
@@ -2859,7 +2850,7 @@ async function boot() {
       toast(t("ui.lootAcc", { n: accName(m.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
     }
     const spec = rollWeapon(rarity);
-    pickups.spawn(makeItem(spec), at.clone().setY(1.1), new THREE.Vector3(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2), { compile: true, expires: LOOT.expireSeconds });
+    pickups.spawn(makeItem(spec), at.clone().setY(at.y + 1.1), lootKick(a), { compile: true, expires: LOOT.expireSeconds });
     rarityChime(LEVEL[rarity] ?? 0);
     if (LEVEL[rarity] >= 3) toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: spec.name }));
   }
@@ -3091,7 +3082,7 @@ async function boot() {
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
       const ground = pickups.target(camera.position, look);
-      const gnade = ground ? null : nadeTarget(look), garmor = ground || gnade ? null : armorTarget(look), ggad = ground || gnade || garmor ? null : gadgetTarget(look);
+      const gnade = ground ? null : dropTarget(nadeDrops, look), garmor = ground || gnade ? null : dropTarget(armorDrops, look), ggad = ground || gnade || garmor ? null : dropTarget(gadgetDrops, look);
       const near = ground || gnade || garmor || ggad ? null : nearInteractable();
       $("prompt").hidden = !ground && !near && !gnade && !garmor && !ggad;
       if (ground) $("prompt").innerHTML = `${key}${t("ui.pickup")}`;
@@ -3222,7 +3213,7 @@ async function boot() {
     toastTimer -= dt; if (toastTimer <= 0) $("toast").classList.remove("show");
     saveDotT -= dt; $("savedot").hidden = saveDotT <= 0; if (saveDotT > 0) $("savedot").textContent = t("save.autoDot");
 
-    pickups.update(state === "play" ? dt : 0); // (en los menús el botín del suelo tampoco caduca)
+    pickups.update(state === "play" ? dt : 0, camera.position); // (en los menús el botín del suelo tampoco caduca)
     if (state === "play") {
       // Las oleadas viven en su sala: salir por la puerta las detiene
       if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
@@ -3247,7 +3238,7 @@ async function boot() {
       syncGadget(); gpouch.update(dt); gadgets.update(state === "play" ? dt : 0); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
       physicsTick(bodyDt(dt, ts)); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
-      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
+      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
         if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
         campHp = php.value;
