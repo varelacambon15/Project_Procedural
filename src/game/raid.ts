@@ -97,7 +97,7 @@ interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue:
   chargeG?: THREE.Group[]; charges?: number; chargeCd?: number;
   frags?: THREE.Group[];
   courier?: Dummy; courierMark?: THREE.Object3D;
-  switches?: THREE.Group[]; switchOrder?: number[]; switchNext?: number; switchCd?: number;
+  switches?: THREE.Group[]; switchOrder?: number[]; 
   coreG?: THREE.Group; coreMark?: THREE.Object3D; coreT?: number; coreOpen?: boolean;
   captive?: THREE.Group; captiveHp?: number; captiveMax?: number;
   /** Campaña: suceso de nivel asignado a esta sala y registro recogible de la etapa. */
@@ -624,7 +624,7 @@ export class Raid {
       st.courierMark = this.objMark(cp.x, cp.z, 0xff7a3a, 3.2);
     }
     if (o.type === "power") {
-      const n = o.count ?? 3; st.switches = []; st.switchOrder = o.order ?? Array.from({ length: n }, (_, i) => i + 1); st.switchNext = 0;
+      const n = o.count ?? 3; st.switches = []; st.switchOrder = o.order ?? Array.from({ length: n }, (_, i) => i + 1);
       const order = st.switchOrder;
       for (let i = 0; i < n; i++) {
         const p = this.spot(st, i, n, 0.34), g = new THREE.Group(); g.position.copy(p); g.position.y = this.floorAt(p.x, p.z);
@@ -686,7 +686,8 @@ export class Raid {
     }
     if (o.type === "chase" && st.courier) {
       const d = st.courier;
-      if (!d.alive) { finish("cp.done.chase"); return true; }
+      // (abatirlo también vale: antes la sala se abría pero la cadena no avanzaba y la partida se quedaba sin nada que hacer)
+      if (!d.alive) { run.complete("chase"); if (st.courierMark) this.group.remove(st.courierMark); st.courierMark = undefined; finish("cp.done.chase"); return true; }
       const away = d.group.position.clone().sub(player).setY(0); const dist = away.length();
       const res = run.chaseTick(dt, dist < 2.4);
       if (res === "done") { if (st.courierMark) this.group.remove(st.courierMark); st.courierMark = undefined; finish("cp.done.chase"); return true; }
@@ -700,16 +701,21 @@ export class Raid {
       return true;
     }
     if (o.type === "power" && st.switches) {
-      st.switchCd = (st.switchCd ?? 0) - dt;
+      // Cada interruptor pide quedarse medio segundo: antes saltaba al rozarlo y, si te quedabas en el que acababas de
+      // accionar, contaba como error y borraba lo hecho. Los ya accionados no se repiten hasta que se reinicia el orden.
+      const done = new Set(st.switchOrder!.slice(0, run.powerStep));
       for (const g of st.switches) {
-        const lamp = g.getObjectByName("lamp") as THREE.Mesh, mine = g.userData.idx as number;
-        // las luces muestran el orden: parpadea el que toca
-        const want = (st.switchOrder?.[run.powerStep] ?? 0) === mine && (st.switchCd ?? 0) <= 0;
-        (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = want ? 2.4 : 0.7;
-        if (st.switchCd > 0 || Math.hypot(player.x - g.position.x, player.z - g.position.z) > 1.7) continue;
-        st.switchCd = 0.8; const res = run.powerPull(mine);
+        const lamp = g.getObjectByName("lamp") as THREE.Mesh, m = lamp.material as THREE.MeshStandardMaterial, mine = g.userData.idx as number;
+        // las luces muestran el orden: parpadea el que toca y los accionados se quedan en verde
+        const want = st.switchOrder![run.powerStep] === mine, on = done.has(mine);
+        m.emissive.setHex(on ? 0x5cffb0 : 0x3fd0d8); m.emissiveIntensity = want ? 1.5 + Math.sin(st.t * 7) : on ? 1.4 : 0.35;
+        if (Math.hypot(player.x - g.position.x, player.z - g.position.z) > 1.7) { g.userData.stay = 0; continue; }
+        if (on || g.userData.stay < 0) continue; // (-1: ya ha contado en esta visita)
+        g.userData.stay = (g.userData.stay ?? 0) + dt; if (g.userData.stay < (want ? 0.35 : 0.9)) continue;
+        g.userData.stay = -1; const res = run.powerPull(mine);
         if (res === "win") { finish("cp.done.power"); return true; }
-        if (res === "bad") this.hooks.announce("cp.powerWrong");
+        if (res === "bad") { this.hooks.announce("cp.powerWrong"); break; }
+        this.hooks.onTask?.("step", g.position); break;
       }
       return true;
     }
@@ -780,11 +786,12 @@ export class Raid {
     else if (this.coreItem) base = this.coreItem.position.clone();
     else if (st.pylons) { const p = st.pylons.find((x) => x.alive) ?? st.pylons[0]; if (p) base = p.group.position.clone(); }
     else if (st.coreG) base = st.coreG.position.clone();
-    else if (st.chargeG?.length) base = st.chargeG[0].position.clone();
-    else if (st.frags?.length) base = st.frags[0].position.clone();
+    else if (st.chargeG?.length) base = (st.chargeG.find((g) => !g.userData.placed) ?? st.chargeG[0]).position.clone();
+    else if (st.frags?.length) base = (st.frags.find((g) => !g.userData.got) ?? st.frags[0]).position.clone();
     else if (st.zoneG) base = st.zoneG.position.clone();
     else if (st.courier) base = st.courier.group.position.clone();
     else if (st.captive) base = st.captive.position.clone();
+    else if (st.switches) base = st.switches.find((g) => g.userData.idx === st.switchOrder?.[run.powerStep])?.position.clone() ?? null;
     if (!base) base = new THREE.Vector3(O.x + st.room.cx, 2.2, O.z + st.room.cz);
     base.y = Math.max(base.y + 1.2, 2.0);
     return { pos: base, exit: false };
@@ -1637,8 +1644,10 @@ export class Raid {
       const d = this.convoy;
       if (!d.alive) { run.fail(); } else {
         if (d.group.position.distanceTo(player) > 7) d.group.position.lerp(player.clone().setY(d.group.position.y), Math.min(1, dt * 0.9));
-        const foes = this.hooks.mobs.list.filter((m) => m.alive && m !== d && m.group.position.distanceTo(d.group.position) < 9).length;
-        if (foes) d.damage(foes * 3 * dt, null, false, d.center);
+        // (solo cuentan los despiertos que lo ven, y hasta tres: antes le pegaban los que dormían al otro lado del muro y caía
+        //  al empezar; sin nadie cerca se repara, y mientras se escolta el carro los enemigos van a por el carro)
+        const foes = this.current?.task instanceof EscortTask && !this.current.cleared ? 0 : Math.min(3, this.hooks.mobs.list.filter((m) => m.alive && m !== d && m.chase && m.group.position.distanceTo(d.group.position) < 9 && !segmentBlocked(m.center, d.center, this.hooks.colliders)).length);
+        if (foes) d.damage(foes * 3 * dt, null, false, d.center); else d.layers[0].value = Math.min(d.layers[0].max, d.layers[0].value + 6 * dt);
       }
     }
     // Registros recogibles de la etapa: al acercarse, se guardan y se avisa con su texto.

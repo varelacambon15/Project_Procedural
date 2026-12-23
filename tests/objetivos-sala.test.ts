@@ -95,7 +95,7 @@ describe("campaña: los objetivos de los niveles a mano se terminan", () => {
   it.each(cases)("%s", (_n, l, k) => {
     const bad: string[] = [];
     for (const seed of [1, 2]) for (const how of ["normal", "peor caso"] as const) {
-      if (how === "peor caso" && l.kind === "convoy") continue; // (la regla del convoy —un dron aliado que cae si no matas a nadie— es del nivel, no del objetivo)
+
       const r = rig({ level: l }, seed); r.run!.idx = k; const st = r.states.find((s) => s.obj === l.objectives[k])!;
       r.raid.update(dt, new THREE.Vector3()); const e = play(r, st, how); note(`campaña ${how}`, e);
       if (e.result !== "hecho" || r.run!.idx !== k + 1) bad.push(`semilla ${seed} ${how}: ${e.result} en ${e.t} s`); r.raid.end();
