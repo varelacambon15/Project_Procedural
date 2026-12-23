@@ -36,3 +36,18 @@ describe("nadie se queda metido en un muro", () => {
     expect(bad + out).toBeLessThanOrEqual(Math.round(n * 0.002));
   }, 60000);
 });
+
+describe("quien salta el muro vuelve a la sala", () => {
+  it("a los 2 s está dentro y en suelo libre; el que sale por la puerta no se toca", () => {
+    for (const [k, theme] of ["arena", "skyline", "foundry"].entries()) {
+      const colliders: THREE.Box3[] = [], list: { alive: boolean; group: THREE.Group; kind: { key: string }; layers: unknown[]; center: THREE.Vector3; damage(): void }[] = [];
+      const mobs = { list, core: null, stop() {}, hitPlayer() {}, spawnAt(key: string, at: THREE.Vector3) { const g = new THREE.Group(); g.position.copy(at); const d = { alive: true, group: g, kind: { key }, layers: [{ value: 1, max: 1 }], center: g.position, damage() { d.alive = false; } }; list.push(d); return d; } };
+      const raid = new Raid(new THREE.Scene(), { mobs: mobs as never, colliders, shootables: [], toast() {}, onClear() {}, onWin() {}, onChest() {}, announce() {} } as RaidHooks); raid.start(31 + k, { rooms: 6, difficulty: 1, theme });
+      const r = raid.map!.rooms.find((x) => x.kind === "fight")!, c = new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz), step = (s: number) => { for (let i = 0; i < s * 20; i++) raid.update(0.05, c); }; step(1);
+      const mine = (raid as unknown as { states: { room: unknown; mobs: typeof list }[] }).states.find((s) => s.room === r)!.mobs; expect(mine.length).toBeGreaterThan(0);
+      const d = mine[0]; d.group.position.set(c.x + r.w / 2 + 4, 0, c.z + r.d / 2 + 2); step(1.5); expect(Math.abs(d.group.position.x - c.x)).toBeGreaterThan(r.w / 2); step(1);
+      expect(Math.abs(d.group.position.x - c.x), theme).toBeLessThan(r.w / 2); expect(Math.abs(d.group.position.z - c.z), theme).toBeLessThan(r.d / 2); expect(colliders.some((b) => inside(d.group.position, b)), `${theme}: vuelve dentro de una caja`).toBe(false);
+      raid.end();
+    }
+  }, 30000);
+});

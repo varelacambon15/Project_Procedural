@@ -1,3 +1,4 @@
+import { unstickPoint } from "./projblock";
 // Incursión: mapa generado (raidgen.ts) que se construye lejos del complejo, salas que se cierran al entrar hasta
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
@@ -1367,6 +1368,7 @@ export class Raid {
     else if (st.room.kind === "boss" || st.room.enemies.includes("warden")) this.bossPhases(st, player);
     // Sala sellada con los enemigos fuera: se abre en vez de encerrar al jugador para siempre.
     this.releaseEscaped(st, dt);
+    if (here === st) this.recall(st, dt);
     if (this.campaign && this.campaignTick(st, dt, player)) return;
     if (!st.queue.length && this.roomLiving(st) === 0) {
       // Campaña, sobrevivir: cada oleada superada cuenta; la siguiente llega tras un respiro
@@ -1568,6 +1570,23 @@ export class Raid {
    * «sin enemigos» (notas-bugs). Se llama durante unos segundos seguidos para no abrir por un enemigo que solo pasó
    * el borde un instante.
    */
+  /** Segundos que lleva cada enemigo al otro lado del muro de su sala. */
+  private strayT = new WeakMap<Dummy, number>();
+  /**
+   * Con el jugador dentro, el enemigo que ha acabado al otro lado del muro (en la Arena y la azotea mide menos de 1,7 m y
+   * se salta desde la pasarela) vuelve a los 2 s al sitio de dentro más cercano: fuera no se le alcanza y la sala no se
+   * podía terminar. Los que salen por una puerta no cuentan: vienen por el pasillo.
+   */
+  private recall(st: RoomState, dt: number) {
+    const r = st.room, O = RAID_ORIGIN, hx = r.w / 2, hz = r.d / 2, doors = doorsOf(this.map!, r).map((s) => [s, doorWidth(this.map!, r, s) / 2 + 0.6] as const);
+    for (const d of st.mobs) {
+      if (!d.alive || d === st.drone) continue; const p = d.group.position, x = p.x - O.x - r.cx, z = p.z - O.z - r.cz, ox = Math.abs(x) - hx, oz = Math.abs(z) - hz;
+      const viaDoor = doors.some(([s, w]) => (s === "n" ? z > 0 && Math.abs(x) < w && ox < 0 : s === "s" ? z < 0 && Math.abs(x) < w && ox < 0 : s === "e" ? x > 0 && Math.abs(z) < w && oz < 0 : x < 0 && Math.abs(z) < w && oz < 0));
+      if ((ox < 0.1 && oz < 0.1) || viaDoor) { this.strayT.delete(d); continue; }
+      const t = (this.strayT.get(d) ?? 0) + dt; this.strayT.set(d, t); if (t < 2) continue;
+      const k = d.kind.scale ?? 1; p.x = O.x + r.cx + Math.max(1.2 - hx, Math.min(hx - 1.2, x)); p.z = O.z + r.cz + Math.max(1.2 - hz, Math.min(hz - 1.2, z)); unstickPoint(p, 0.32 * k, 1.5 * k, this.hooks.colliders); this.strayT.delete(d);
+    }
+  }
   private releaseEscaped(st: RoomState, dt: number) {
     if (st.cleared || !st.started || st.queue.length) { st.escT = 0; return; }
     const r = st.room, O = RAID_ORIGIN, alive = st.mobs.filter((d) => d.alive);
