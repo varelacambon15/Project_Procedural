@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import type { Mochila } from "./enemyvariant";
 const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => at(new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz).toNonIndexed();
 const cyl = (r: number, h: number, x: number, y: number, z: number, rx = 0, rz = 0, n = 8) => at(new THREE.CylinderGeometry(r, r, h, n), x, y, z, rx, 0, rz).toNonIndexed();
@@ -86,7 +87,7 @@ function prism(pts: [number, number][], map: (a: number, b: number, l: number) =
  * cantos cortados, placa de pecho en cuña, hombrera curva, capucha, cresta, visera y antena. Los cuerpos ya rondan los
  * 3.930 triángulos de 4.000, así que cada una cuesta entre 7 y 18 (la caja lisa de antes, 12).
  */
-export function gearGeometry(hueso: string, cara: string, tam: [number, number, number]): THREE.BufferGeometry {
+export function gearGeometry(hueso: string, cara: string, tam: [number, number, number], mochila: Mochila = "caja"): THREE.BufferGeometry {
   const [x, y, z] = [tam[0] / 2, tam[1] / 2, tam[2] / 2], out = cara === "izq" ? -1 : 1, head = /cabeza/.test(hueso), arm = /brazo/.test(hueso);
   // Antena o varilla: tres caras que se afinan
   if (tam[0] <= 0.035 && tam[2] <= 0.035) return prism([[-1, -1], [1, -1], [0, 1], [-1, -1]], (a, b, l) => [a * x, l * y, b * z], 1, 0.35, [0, -0.3]);
@@ -106,6 +107,13 @@ export function gearGeometry(hueso: string, cara: string, tam: [number, number, 
   const f = cara === "atras" ? -1 : 1;
   // Visera o protector de cara: cuña que cae hacia delante
   if (head) return prism([[-1, 1], [0.55, 0.35], [1, -0.7], [-1, -1]], (a, b, l) => [a * x, b * y, l * z], 0.8, 0.8, [-1, 0]);
+  // Mochila según el sitio, con las mismas caras que la de siempre: botella, petate atravesado, concha o bastidor
+  if (cara === "atras" && mochila !== "caja" && /torso/.test(hueso)) {
+    if (mochila === "tubo") return prism([[-1, 0.62], [0.2, 0.95], [1, 0.4], [1, -0.4], [0.2, -0.95], [-1, -0.62]], (a, b, l) => [-a * x, l * y, b * z * 0.86], 0.78, 0.55, [-0.2, 0]);
+    if (mochila === "rollo") return prism([[-1, 0.7], [0.3, 1], [1, 0.45], [1, -0.45], [0.3, -1], [-1, -0.7]], (a, b, l) => [-a * x, b * y * 0.72 + y * 0.2, l * z], 0.82, 0.82, [-0.2, 0]);
+    if (mochila === "concha") return prism([[-1, 1], [0.35, 0.7], [1, 0.2], [1, -0.2], [0.35, -0.7], [-1, -1]], (a, b, l) => [-a * x, l * y, b * z], 0.55, 0.96, [-1, 0]);
+    return prism([[-1, 0.92], [0.9, 0.92], [1, 0.8], [1, -0.8], [0.9, -0.92], [-1, -0.92]], (a, b, l) => [-a * x, l * y, b * z], 1, 1, [-1, 0]);
+  }
   // Mochila (atrás) o placa de pecho: cantos verticales cortados, y tapa y fondo más recogidos que el centro
   const cut = cara === "atras" ? 0.62 : 0.5;
   return prism([[-1, 1], [cut, 1], [1, 0.62], [1, -0.62], [cut, -1], [-1, -1]], (a, b, l) => [a * x * f, l * y, b * z], cara === "atras" ? 1 : 0.8, cara === "atras" ? 0.86 : 1, [-1, 0]);

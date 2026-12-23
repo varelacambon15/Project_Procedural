@@ -15,8 +15,10 @@ export class VertexPbrMaterial extends THREE.MeshStandardMaterial {
   readonly emK = { value: 1 };
   /** Detalle de superficie (`enemydetail.ts`): tono, relieve y desgaste de cantos. Va con `mergeByVertexPbr(…, detail)`. */
   detail = false;
+  /** Variante (`enemyvariant.ts`): segundo tono del camuflaje, fuerza (x), escala de la mancha (y), si va en bandas (z) y desfase (w); y desgaste de cantos. */
+  readonly camoC = { value: new THREE.Color(0, 0, 0) }; readonly camoK = { value: new THREE.Vector4(0, 1, 0, 0) }; readonly wearK = { value: 0.5 };
   constructor() { super({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 1 }); this.name = "mat_fusion"; }
-  copy(src: VertexPbrMaterial) { super.copy(src); if (src.emK) this.emK.value = src.emK.value; this.detail = !!src.detail; return this; }
+  copy(src: VertexPbrMaterial) { super.copy(src); if (src.emK) this.emK.value = src.emK.value; this.detail = !!src.detail; if (src.camoC) { this.camoC.value.copy(src.camoC.value); this.camoK.value.copy(src.camoK.value); this.wearK.value = src.wearK.value; } return this; }
   onBeforeCompile(sh: THREE.WebGLProgramParametersWithUniforms) {
     sh.uniforms.emK = this.emK;
     sh.vertexShader = sh.vertexShader
@@ -31,17 +33,20 @@ export class VertexPbrMaterial extends THREE.MeshStandardMaterial {
   }
   private patchDetail(sh: THREE.WebGLProgramParametersWithUniforms) {
     const relief = enemyRelief.on;
-    sh.uniforms.toneMap = { value: toneTexture() }; if (relief) sh.uniforms.reliefMap = { value: reliefTexture() };
+    sh.uniforms.toneMap = { value: toneTexture() }; sh.uniforms.camoC = this.camoC; sh.uniforms.camoK = this.camoK; sh.uniforms.wearK = this.wearK; if (relief) sh.uniforms.reliefMap = { value: reliefTexture() };
     // (rm.z = 1 en tela, rm.w = luz horneada; `vEd` = cercanía a las tres aristas del triángulo)
     sh.vertexShader = sh.vertexShader.replace("attribute vec2 rm;\nvarying vec2 vRm;", "attribute vec4 rm;\nvarying vec4 vRm;\nattribute vec2 duv;\nvarying vec2 vDuv;\nattribute vec3 ed;\nvarying vec3 vEd;").replace("vRm = rm;", "vRm = rm;\nvDuv = duv;\nvEd = ed;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("varying vec2 vRm;", `varying vec4 vRm;\nvarying vec2 vDuv;\nvarying vec3 vEd;\nuniform sampler2D toneMap;\n${relief ? "uniform sampler2D reliefMap;\n" : ""}`)
+      .replace("varying vec2 vRm;", `varying vec4 vRm;\nvarying vec2 vDuv;\nvarying vec3 vEd;\nuniform sampler2D toneMap;\nuniform vec3 camoC;\nuniform vec4 camoK;\nuniform float wearK;\n${relief ? "uniform sampler2D reliefMap;\n" : ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 dTone = texture2D(toneMap, vDuv * ${(1 / TONE_M).toFixed(4)}).rgb;
         float dCloth = step(0.5, vRm.z), dLit = step(0.02, dot(vEm, vec3(1.0))), dCut = (1.0 - max(vEd.x, max(vEd.y, vEd.z))) * ${EDGE_M.toFixed(3)};
+        // (camuflaje del tema: la misma textura a otra escala, recortada en manchas netas o estirada en bandas)
+        vec2 dP = vDuv * camoK.y * mix(vec2(1.0), vec2(0.35, 1.9), camoK.z) + camoK.w; float dCamo = 1.0 - smoothstep(0.60, 0.64, texture2D(toneMap, dP, -0.5).r);
+        diffuseColor.rgb = mix(diffuseColor.rgb, camoC, dCloth * (1.0 - dLit) * camoK.x * dCamo);
         // (el canto se ve entero de cerca y se desvanece cuando mide menos de un píxel: no parpadea de lejos)
         float dFar = clamp(0.007 / max(fwidth(dCut), 1e-5), 0.0, 1.0);
-        float dWear = (1.0 - dCloth) * (1.0 - dLit) * dFar * smoothstep(0.0075, 0.0015, dCut + (0.62 - dTone.b) * 0.03);
+        float dWear = (1.0 - dCloth) * (1.0 - dLit) * dFar * smoothstep(0.0075, 0.0015, dCut + (0.62 - dTone.b) * 0.03 - (wearK - 0.5) * 0.012);
         diffuseColor.rgb *= vRm.w * mix(dTone.g, dTone.r, dCloth) * 1.3 * (1.0 - 0.4 * dCloth * dFar * smoothstep(0.006, 0.001, dCut));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.262, 0.25), dWear * 0.65);`)
       .replace("float roughnessFactor = vRm.x;", "float roughnessFactor = clamp(vRm.x + (dTone.b - 0.5) * 0.35 + dCloth * 0.2 - dWear * 0.18, 0.2, 1.0);")
@@ -52,7 +57,7 @@ export class VertexPbrMaterial extends THREE.MeshStandardMaterial {
           vec3 dT = q1p * s0.x + q0p * s1.x, dB = q1p * s0.y + q0p * s1.y; float dD = max(dot(dT, dT), dot(dB, dB)), dK = dD == 0.0 ? 0.0 : inversesqrt(dD);
           normal = normalize(normal + (dT * dN.x + dB * dN.y) * dK); }`);
   }
-  customProgramCacheKey() { return this.detail ? (enemyRelief.on ? "vpbr2dr" : "vpbr2d") : "vpbr2"; }
+  customProgramCacheKey() { return this.detail ? (enemyRelief.on ? "vpbr3dr" : "vpbr3d") : "vpbr2"; }
 }
 
 /** Pieza de tela de los humanoides (camuflaje y tejido); el resto —placas del chaleco, correas, acento— es rígido y se desgasta. */

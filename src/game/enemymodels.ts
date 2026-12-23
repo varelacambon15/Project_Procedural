@@ -4,6 +4,7 @@
 // El envoltorio gira el modelo para que mire a +Z, como el resto de enemigos del juego, y lo escala.
 import * as THREE from "three";
 import { gearGeometry } from "./enemyparts";
+import type { Mochila } from "./enemyvariant";
 import { splitFeet } from "./footwork";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -424,8 +425,8 @@ function ranurasDelModelo(root: THREE.Object3D): Map<string, THREE.Material> {
 export const AS_IS = /^(carrion|gunner|cybergrenadier|roller)$/;
 /** Prendas de un tipo, fundidas por (hueso, ranura) para no añadir una llamada de dibujo por caja. */
 const EQUIPO_CACHE = new Map<string, { hueso: string; ranura: string; geo: THREE.BufferGeometry }[]>();
-function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE.Object3D) {
-  let g = EQUIPO_CACHE.get(kindKey);
+function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE.Object3D, mochila: Mochila = "caja") {
+  const ck = AS_IS.test(kindKey) ? kindKey : `${kindKey}|${mochila}`; let g = EQUIPO_CACHE.get(ck);
   if (g) return g;
   const S = HUMANOID_SILUETA[kindKey], grupos = new Map<string, THREE.BufferGeometry[]>();
   for (const p of S?.equipo || []) {
@@ -437,13 +438,13 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
     const carne = vertsHueso(hueso);
     const k = [1, 0.72, 0.5, 0.34, 0.18, 0].find((f) => !carne.length || distCajaVerts(lugarPrenda(caja, p, f), p.tam, carne) < 0.012) ?? 0;
     // (granaderos e incinerador conservan sus cajas: se quedan como están)
-    const geo = AS_IS.test(kindKey) ? new THREE.BoxGeometry(p.tam[0], p.tam[1], p.tam[2]) : gearGeometry(p.hueso, p.cara, p.tam);
+    const geo = AS_IS.test(kindKey) ? new THREE.BoxGeometry(p.tam[0], p.tam[1], p.tam[2]) : gearGeometry(p.hueso, p.cara, p.tam, mochila);
     geo.applyMatrix4(new THREE.Matrix4().makeTranslation(lugarPrenda(caja, p, k)));
     const kk = `${p.hueso}|${p.ranura}`;
     (grupos.get(kk) ?? grupos.set(kk, []).get(kk)!).push(geo);
   }
   g = [...grupos].map(([k, geos]) => ({ hueso: k.split("|")[0], ranura: k.split("|")[1], geo: mergeGeometries(geos, false) || geos[0] }));
-  EQUIPO_CACHE.set(kindKey, g);
+  EQUIPO_CACHE.set(ck, g);
   return g;
 }
 
@@ -457,7 +458,7 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
  * `fuseSegments` (se funden con las piezas del mismo hueso: ni dibujadas ni memoria extra) y no son caja de
  * impacto nueva: su zona es la del hueso al que van pegadas.
  */
-export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.Object3D>, kindKey: string) {
+export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.Object3D>, kindKey: string, mochila: Mochila = "caja") {
   const S = HUMANOID_SILUETA[kindKey];
   if (!S) return;
   const pone = (n: string, s: [number, number, number] | number) => {
@@ -471,7 +472,7 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
   if (S.brazo) for (const s of ["der", "izq"]) pone(`mov_brazo_${s}`, S.brazo);
   if (S.muslo) for (const s of ["der", "izq"]) pone(`mov_muslo_${s}`, S.muslo);
   const ranuras = ranurasDelModelo(root);
-  for (const prenda of equipoDe(kindKey, rig, root)) {
+  for (const prenda of equipoDe(kindKey, rig, root, mochila)) {
     const hueso = rig.get(prenda.hueso) ?? root.getObjectByName(prenda.hueso);
     if (!hueso) continue;
     const m = new THREE.Mesh(prenda.geo, ranuras.get(`mat_${prenda.ranura}`) ?? equipoMat(prenda.ranura));
