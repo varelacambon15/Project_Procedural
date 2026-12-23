@@ -531,6 +531,31 @@ export function assignEvents(fights: RaidRoom[], seed: number) {
 export const DECK_TOP = 3.2, DECK_T = 0.4, STEP_H = 0.4;
 
 /**
+ * Deja libre el sitio de la cabina del ascensor dentro de una sala de combate y su salida: `dir` va de la entrada al
+ * fondo y la cabina queda a `half − 2,4` del centro. Una pasarela que arranca allí se acorta y su escalera se adelanta
+ * entera (sigue subiéndose igual); lo que no es escalera ni losa y estorbe se quita. Antes la escalera nacía dentro de la
+ * cabina o tapaba la puerta en una de cada tres plantas.
+ */
+export function clearCabin(room: RaidRoom, dir: { x: number; z: number }, clear = 4.6): void {
+  const ax = Math.abs(dir.x) > 0.5, s = ax ? Math.sign(dir.x) : Math.sign(dir.z), half = (ax ? room.w : room.d) / 2, o = (ax ? room.cx : room.cz) - s * (half - 2.4), c0 = ax ? room.cz : room.cx;
+  /** Tramo de la pieza a lo largo (0 = centro de la cabina, + hacia el fondo) y a lo ancho. */
+  const span = (c: RaidBox) => { const m = ((ax ? c.x : c.z) - o) * s, l = (ax ? c.w : c.d) / 2, q = (ax ? c.z : c.x) - c0, w = (ax ? c.d : c.w) / 2; return { a: m - l, b: m + l, q0: q - w, q1: q + w }; };
+  const put = (c: RaidBox, a: number, b: number) => { const m = o + s * (a + b) / 2; if (ax) { c.x = m; c.w = b - a; } else { c.z = m; c.d = b - a; } };
+  /** Pasarela (losa, bloque bajo y largo sobre el foso) o escalera: se recorta en vez de quitarse. */
+  const slab = (c: RaidBox) => (c.kind === "deck" && (c.y ?? 0) + c.h < 2.4) || (c.kind === "block" && c.h < 1.5 && !c.y && Math.max(c.w, c.d) > 6), walk = (c: RaidBox) => c.kind === "step" || slab(c);
+  const inWay = (c: RaidBox) => { const p = span(c); return c.kind !== "hazard" && c.kind !== "notch" && (c.y ?? 0) < 2.4 && p.q0 < 2.3 && p.q1 > -2.3 && p.a < (walk(c) ? clear : 3.4); };
+  const bad = room.covers.filter(inWay); if (!bad.length) return;
+  const run = bad.filter(walk), first = Math.min(...run.map((c) => span(c).a)), d = clear - first;
+  // La losa puede empezar justo después del tramo libre: se busca la que sigue a la escalera
+  const decks = room.covers.filter((c) => slab(c) && span(c).q0 < 2.3 && span(c).q1 > -2.3 && span(c).a < first + 4);
+  const steps = room.covers.filter((c) => c.kind === "step" && span(c).b - span(c).a < 1.2 && span(c).q0 < 2.3 && span(c).q1 > -2.3 && span(c).a < first + 4);
+  if (run.length) { for (const c of steps) { const p = span(c); put(c, p.a + d, p.b + d); } for (const c of decks) { const p = span(c); if (p.b - p.a - d > 2) put(c, p.a + d, p.b); else room.covers.splice(room.covers.indexOf(c), 1); } }
+  // (lo que iba encima del trozo de losa quitado se quedaría flotando)
+  const edge = run.length ? Math.min(...decks.filter((c) => room.covers.includes(c)).map((c) => span(c).a)) : 0;
+  const floats = (c: RaidBox) => { const p = span(c); return (c.y ?? 0) > 0.3 && c.kind !== "deck" && p.q0 < 1.4 && p.q1 > -1.4 && p.a < edge && p.b > first; };
+  room.covers = room.covers.filter((c) => walk(c) || !(inWay(c) || (run.length && floats(c))));
+}
+/**
  * Monta una sala de recorrido (atrium, plaza o pit) dentro de `room`: la agranda si hace falta, fija su altura y añade
  * losas, edificios, escaleras, impulsores, foso y coberturas. Nada pisa las bocas de las puertas (franja de 9 m).
  */

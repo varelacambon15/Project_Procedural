@@ -16,7 +16,7 @@ import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, meleeW
 import { guardShield, spiderShell } from "./enemyparts";
 import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
-import { blockers, segmentBlocked, unstickPoint } from "./projblock";
+import { blockers, clearFlight, segmentBlocked, unstickPoint } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts, Ragdoll } from "./ragdoll";
 import { FLINCH, deathStyle, type DeathHit, type FlinchStyle, type HitClass, type HitPart } from "./deathstyle";
@@ -255,6 +255,7 @@ export class Dummy {
   openK = 0;
   /** Altura de vuelo propia (si no, la del tipo): el núcleo baja de 3,2 a 2,4 m al abrirse. */
   flyY = 0;
+  /** Altura de vuelo de ahora y a la que va (esquiva losas); `eyeY` = altura de los ojos del jugador. */ private flyNow = 0; private flyGoal = 0; private flyT = 0; private eyeY = 0;
   private deadT = 0;
   private flash = 0;
   /** Quemadura: segundos restantes y daño por segundo (no se apila: se renueva). */
@@ -873,7 +874,7 @@ export class Dummy {
     this.body.scale.setScalar(kind.scale ?? 1);
     this.group.add(this.body);
     if (kind.shape && kind.shape !== "humanoid") this.buildRobot(kind.shape); else this.build(kind);
-    if (this.flyY) this.group.position.y = this.flyY;
+    if (this.flyY) this.group.position.y = this.flyNow = this.flyGoal = this.flyY;
     // Cada muñeco usa sus propias copias de material con un plano de recorte: así se materializa y se desintegra
     // de arriba abajo con una línea de escaneo, sin afectar a los demás.
     this.top = (kind.top ?? 2.4) * (kind.scale ?? 1);
@@ -1837,7 +1838,11 @@ export class Dummy {
   /** Animación de los robots: rotores, pasos de la araña, bola que rueda, torreta que apunta, luz que parpadea. */
   private animRobot(dt: number, moving: number, toTarget: number) {
     for (const r of this.rotors) r.rotation.y += dt * (40 - 36 * this.looseW); // (en estasis se frenan)
-    if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) this.group.position.y = this.flyY + Math.sin(this.walkT * 0.7) * 0.18;
+    if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) {
+      // (rodea las losas de balcones y puentes por debajo o por encima: dentro no le llegaban las balas)
+      if ((this.flyT -= dt) <= 0) { this.flyT = 0.2; this.flyGoal = clearFlight(this.group.position.x, this.group.position.z, this.flyY, this.eyeY); }
+      this.flyNow += Math.max(-3 * dt, Math.min(3 * dt, this.flyGoal - this.flyNow)); this.group.position.y = this.flyNow + Math.sin(this.walkT * 0.7) * 0.18;
+    }
     // Patas en trípode alterno: cada pata avanza levantada y apoya hacia atrás; el cuerpo se balancea un poco
     // (D5: zancada y rebote crecen con la velocidad real del spider; la bola del rodante gira según m/s, no fijo)
     const legA = strideAmp(this.speedNow, 0.3, 0.55, 2.2, 5), gallop = strideK(this.speedNow, 2.2, 5);
@@ -1942,7 +1947,7 @@ export class Dummy {
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
-      const c = this.chase, tgt = c.target(), to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
+      const c = this.chase, tgt = c.target(); this.eyeY = tgt.y + 1.6; const to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
       const d = to.length(), dy = tgt.y - this.group.position.y; c.cd = Math.max(0, c.cd - dt);
       toTarget = d;
       // (cuerpo a cuerpo: el alcance tiene en cuenta la altura — no se golpea a través del suelo de una pasarela;

@@ -113,9 +113,19 @@ export class ShaftRun {
     this.cabin.position.set(at.pos.x - fx * 1.2, 0, at.pos.z - fz * 1.2);
     this.cabin.updateMatrixWorld(true);
     this.setColliders();
-    if (player && rel) player.copy(this.cabin.localToWorld(rel));
+    if (player && rel) {
+      // (red de seguridad: quien no esté en la cabina viaja en su centro; antes aparecía a la misma distancia de la
+      // cabina nueva, dentro de un muro o de una escalera)
+      if (Math.abs(rel.x) > 2.1 || Math.abs(rel.z) > 2.1) rel.set(0, 0, 0);
+      rel.x = Math.max(-1.6, Math.min(1.6, rel.x)); rel.z = Math.max(-1.6, Math.min(1.6, rel.z)); // (en el umbral: hacia dentro)
+      player.copy(this.cabin.localToWorld(rel));
+    }
     this.paint(`-${floor}`);
   }
+
+  /** ¿La puerta cierra el paso? A medio cerrar y, con el viaje en marcha, desde el primer instante (si no, se podía salir
+   *  corriendo en ese medio segundo y la planta siguiente se montaba con el jugador fuera). */
+  private get shut() { return this.door < 0.5 || (this.s?.phase === "travel" && this.doorGoal === 0); }
 
   private setColliders() {
     this.clearColliders();
@@ -126,7 +136,7 @@ export class ShaftRun {
     };
     this.boxes = WALLS.map(mk); this.doorBox = mk(DOORS);
     this.colliders.push(...this.boxes);
-    if (this.door < 0.5) this.colliders.push(this.doorBox);
+    if (this.shut) this.colliders.push(this.doorBox);
   }
   private clearColliders() {
     for (const b of [...this.boxes, this.doorBox]) { const i = this.colliders.indexOf(b); if (i >= 0) this.colliders.splice(i, 1); }
@@ -158,7 +168,6 @@ export class ShaftRun {
       this.paint(`-${s.floor + 1}`);
     } else this.paint(s.phase === "lockedOut" ? "LOCK" : `-${s.floor}`);
     // Puertas: se deslizan a los lados (eje z local) en ~0,9 s
-    const was = this.door;
     this.door = THREE.MathUtils.clamp(this.door + Math.sign(this.doorGoal - this.door) * dt / 0.9, 0, 1);
     const go = liftEase(this.door) * 0.98;
     if (this.doorL) this.doorL.position.z = this.doorLz + (this.doorLz >= 0 ? 1 : -1) * go;
@@ -167,7 +176,7 @@ export class ShaftRun {
     if (was !== this.door) { if (was === 0) gateSound("unlock", player.distanceTo(this.cabin.position)); else if (this.door === 0) gateSound("bolt", player.distanceTo(this.cabin.position)); }
     const st: GateState = this.door >= 1 ? "open" : this.door <= 0 ? "closed" : "moving";
     if (st !== this.shown) { this.shown = st; for (const m of this.signs) m.material = signMat(st); }
-    if ((was < 0.5) !== (this.door < 0.5)) this.setColliders();
+    if (this.shut !== this.colliders.includes(this.doorBox)) this.setColliders();
     this.hatchK = THREE.MathUtils.clamp(this.hatchK + Math.sign(this.hatchGoal - this.hatchK) * dt / 0.4, 0, 1);
     if (this.hatchObj) this.hatchObj.rotation.x = this.hatchRx - this.hatchK * 1.3;
     if (interact && this.canLeave) return this.leave();
