@@ -1846,7 +1846,7 @@ export class Raid {
     for (const d of st.mobs) {
       if (!d.alive) continue; const p = d.group.position, x = p.x - O.x - r.cx, z = p.z - O.z - r.cz, ox = Math.abs(x) - hx, oz = Math.abs(z) - hz;
       const viaDoor = doors.some(([s, w]) => (s === "n" ? z > 0 && Math.abs(x) < w && ox < 0 : s === "s" ? z < 0 && Math.abs(x) < w && ox < 0 : s === "e" ? x > 0 && Math.abs(z) < w && oz < 0 : x < 0 && Math.abs(z) < w && oz < 0));
-      if ((ox < 0.1 && oz < 0.1) || viaDoor) { this.strayT.delete(d); continue; }
+      if ((ox < 0.1 && oz < 0.1) || viaDoor || ox > 12 || oz > 12) { this.strayT.delete(d); continue; } // (más lejos no ha saltado el muro: de esos se ocupa la retirada de los escapados)
       const t = (this.strayT.get(d) ?? 0) + dt; this.strayT.set(d, t); if (t < 2) continue;
       const k = d.kind.scale ?? 1; p.x = O.x + r.cx + Math.max(1.2 - hx, Math.min(hx - 1.2, x)); p.z = O.z + r.cz + Math.max(1.2 - hz, Math.min(hz - 1.2, z)); unstickPoint(p, 0.32 * k, 1.5 * k, this.hooks.colliders); this.strayT.delete(d);
     }
