@@ -6,12 +6,12 @@ Rama `claude/luminarias` (sale de `claude/suelos-techos`). Capturas en `docs/cap
 
 - **Incursión:** los paneles blancos del techo son ahora lámparas con carcasa, difusor, soporte y cable, distintas por tema: rejilla, campana de nave, losa, regleta con jaula, colgante de biblioteca o lineal. A cielo abierto hay faroles en el peto.
 - **Pasillos:** no tenían ninguna lámpara; ahora hay una cada 6-8 m.
-- **Paredes:** apliques, y un rótulo luminoso con número y tipo de sala (español e inglés).
+- **Paredes:** apliques y un rótulo luminoso con número y tipo de sala (español e inglés).
 - **Balizas** con cúpula y jaula en salas de jefe y de objetivo especial: giran mientras la sala está sellada.
 - Algunas lámparas están fundidas o titubean. Con «Reducir destellos» todo queda fijo.
 - **Complejo:** campo de tiro, oleadas, mando y puestos del vestíbulo; de noche, farolas y marcos de neón.
 - **Cacería:** farolas.
-- La luz pintada aclara suelo y paredes con caída calculada. Hay zonas algo más claras que antes, sobre todo en los pasillos.
+- La luz pintada aclara suelo y paredes con caída calculada. Los pasillos quedan algo más claros.
 
 ## Antes → después
 
