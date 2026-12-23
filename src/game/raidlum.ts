@@ -7,7 +7,7 @@ import { legLuminaires, lumStyle, roomLuminaires, signSpot, type Placed, type Ro
 import type { Clip, LumBatch, PutOpt, SignSheet } from "./lummesh";
 
 export type Door = readonly ["n" | "s" | "e" | "w", number];
-export interface RoomSite { i: number; kind: string; cx: number; cz: number; w: number; d: number; H: number; parapet?: number; doors: readonly Door[]; covers: readonly { x: number; z: number; w: number; d: number; h: number; y?: number }[]; tops: readonly { x: number; z: number; w: number; d: number; top: number }[]; sealed: boolean; low: boolean; lowCeil?: boolean; keep?: RoomLum["keep"] }
+export interface RoomSite { i: number; kind: string; label?: string; cx: number; cz: number; w: number; d: number; H: number; parapet?: number; doors: readonly Door[]; covers: readonly { x: number; z: number; w: number; d: number; h: number; y?: number }[]; tops: readonly { x: number; z: number; w: number; d: number; top: number }[]; sealed: boolean; low: boolean; lowCeil?: boolean; keep?: RoomLum["keep"] }
 const LIFT = 0.03, DOOR_H = 4.2;
 /** Lo que se cuenta de una sala para repartir sus luces (en coordenadas de sala). */
 export const roomSpec = (q: RoomSite): RoomLum => ({ H: q.H, w: q.w, d: q.d, parapet: q.parapet, top: Math.max(0, ...q.tops.map((c) => c.top)), doors: q.doors, tall: q.covers.filter((c) => (c.y ?? 0) + c.h > 2.4).map((c) => ({ x: c.x - q.cx, z: c.z - q.cz, w: c.w, d: c.d })), sealed: q.sealed, low: q.low, lowCeil: q.lowCeil, keep: q.keep });
@@ -33,7 +33,7 @@ export function lightRoom(b: LumBatch, signs: SignSheet, theme: string, O: THREE
   const s = signSpot(spec);
   if (s) {
     const y = 2.75, yaw = s.yaw, { at } = b.put("box", { w: 1.9, h: 0.42, low: q.low }, X + s.x, y, Z + s.z, yaw, { tint: st.tint, k: 0.7, room: q.i }), w = walls.find((x) => x.s === s.side)!;
-    const n = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); signs.add(new THREE.Vector3(X + s.x, y, Z + s.z).addScaledVector(n, SIGN_FACE), yaw, 1.82, 0.4, String(q.i + 1).padStart(2, "0"), t(`lum.${q.kind}`));
+    const n = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); signs.add(new THREE.Vector3(X + s.x, y, Z + s.z).addScaledVector(n, SIGN_FACE), yaw, 1.82, 0.4, String(q.i + 1).padStart(2, "0"), (q.label ?? t(`lum.${q.kind}`)).toUpperCase());
     b.wash(at, w.wallX, w.face, 1.5, 0.45, w.clips, { tint: st.tint, room: q.i });
   }
   return list;
