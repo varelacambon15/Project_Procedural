@@ -20,7 +20,7 @@ import { renderJob, toBuffer, type RenderQueue } from "./ambrender";
 export interface DuckSpec { depth: number; /** Lo que baja a los sucesos sueltos, si no es lo mismo que a las camas. */ events?: number; drive: number; clip: number; lo: number; hi: number }
 export const DUCK_TAU = 0.15;
 /** Lo que se apartan pasos, motores y voces de los enemigos (foesound.ts) mientras hay disparos o avisos (dB). */
-export const FOE_DUCK = { sfx: 4, cue: 9 } as const;
+export const FOE_DUCK = { sfx: 4, cue: 14 } as const;
 export const DUCK: { sfx: DuckSpec; cue: DuckSpec } = {
   /** Pasos y casquillos se quedan por debajo de `lo`; cualquier disparo, también el silenciado, pasa de `hi`. */
   sfx: { depth: 12, drive: 1, clip: 0.35, lo: 0.02, hi: 0.05 },

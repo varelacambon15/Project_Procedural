@@ -20,7 +20,7 @@ export interface Foe {
   health: number; maxHp: number; intangible: boolean; stasisB: unknown; footwork?: { steps: number };
 }
 interface Mem { seq: number; x: number; z: number; speed: number; strike: number; steps: number; clock: number; turns: number; hp: number; hurt: number; hurtT: number; callT: number; saw: boolean; hot: number; cover: Cover; coverT: number; floor: StepFloor; floorT: number; jump: boolean; dist: number; threat: Threat; at: P3; loopT: number }
-interface Sound { v: Voice; foe: Foe | null; mem: Mem | null; at: P3; base: number; fall: Fall; feet: boolean; loop?: { id: NonNullable<FoeVoice["loop"]>; pos: number; rate: number; t: number }; cover: Cover }
+interface Sound { v: Voice; foe: Foe | null; mem: Mem | null; at: P3; /** Dónde está respecto a los pies de su dueño: le sigue. */ off: P3; base: number; fall: Fall; loop?: { id: NonNullable<FoeVoice["loop"]>; pos: number; rate: number; t: number }; cover: Cover }
 const db = (x: number) => Math.pow(10, x / 20), EMPTY: readonly THREE.Box3[] = [];
 /** Tras un ataque, cuánto sigue contando como «te está atacando» (s). */
 const HOT = 1.2;
@@ -68,13 +68,13 @@ export class FoeSounds {
     const c = coverBetween(this.ear.pos, at, this.boxes()); if (m) { m.cover = c; m.coverT = t; } return c;
   }
 
-  private ask(foe: Foe | null, m: Mem | null, group: Group, buf: AudioBuffer | null, base: number, at: P3, o: { rate?: number; fall?: Fall; feet?: boolean; bus?: AudioNode; threat?: Threat; kind?: string; id?: string; loop?: Sound["loop"]; offset?: number } = {}): Sound | null {
+  private ask(foe: Foe | null, m: Mem | null, group: Group, buf: AudioBuffer | null, base: number, at: P3, o: { rate?: number; fall?: Fall; bus?: AudioNode; threat?: Threat; kind?: string; id?: string; loop?: Sound["loop"]; offset?: number } = {}): Sound | null {
     if (!buf || this.quiet) return null;
     const fall = o.fall ?? FALL[group], d = Math.hypot(at.x - this.ear.pos.x, at.y - this.ear.pos.y, at.z - this.ear.pos.z); if (d >= fall.far) return null;
     const threat = o.threat ?? m?.threat ?? 1, rate = o.rate ?? 1, got = this.pool.ask(this.a.currentTime, { foe: foe?.id ?? o.id ?? "", kind: foe?.kind.key ?? o.kind ?? "", group, score: scoreOf(group, threat, d), secs: o.loop ? Infinity : buf.duration / rate });
     if (!got) { this.refused++; return null; }
     for (const v of got.cut) { this.stolen++; this.strips.cut(v.slot, CUT); this.sounds.delete(v); }
-    const cover = this.coverOf(m, m ? m.at : at), s: Sound = { v: got.voice, foe, mem: m, at: { x: at.x, y: at.y, z: at.z }, base, fall, feet: !!o.feet, loop: o.loop, cover };
+    const cover = this.coverOf(m, m ? m.at : at), p = foe?.group.position ?? at, s: Sound = { v: got.voice, foe, mem: m, at: { x: at.x, y: at.y, z: at.z }, off: { x: at.x - p.x, y: at.y - p.y, z: at.z - p.z }, base, fall, loop: o.loop, cover };
     this.sounds.set(got.voice, s);
     this.strips.start(got.voice.slot, buf, o.bus ?? this.mix.foe, this.placeOf(at, base, fall, cover), { rate, loop: !!o.loop, offset: o.offset, fade: o.loop ? 0.25 : 0, done: () => { this.pool.ended(got.voice); this.sounds.delete(got.voice); } });
     const n = this.pool.live.length; if (n > this.peak.voices) this.peak.voices = n; if (this.strips.sources > this.peak.sources) this.peak.sources = this.strips.sources;
@@ -104,13 +104,13 @@ export class FoeSounds {
   /**
    * Aviso de un ataque que llega en `dur` s (rama `claude/avisos-ataque`): `render` es su `renderWarn` y `gain` su
    * `WARN_SFX.gain[kind]`. Va por el bus de avisos, seco, y aparta ambiente y enemigos; ningún otro sonido se lo quita.
-   * En `beep`, `dur` es la cercanía (0..1) y sube el tono.
+   * Si nace en un enemigo le sigue; si es un punto del suelo (bomba, misil), se queda ahí. En `beep`, `dur` es la cercanía (0..1) y sube el tono.
    */
   warn<K extends string>(kind: K, at: P3, dur: number, heavy: boolean, render: (kind: K, dur: number, heavy: boolean, sr: number) => Float32Array, gain: number): boolean {
     if (this.quiet) return false;
     const beep = kind === "beep", len = beep ? 0.09 : Math.max(0.1, Math.min(1.6, Math.round(dur * 20) / 20)), key = `${kind}:${len}:${heavy}`; let b = this.warned.get(key);
     if (!b) { b = toBuffer(this.a, { sr: FOE_SR, ch: [render(kind, len, heavy, FOE_SR)] }); this.warned.set(key, b); }
-    const f = this.near(at, 3), m = f ? this.of(f) : null; if (m) { m.hot = this.a.currentTime + Math.max(HOT, dur); m.threat = 3; }
+    const f = this.near(at, 1), m = f ? this.of(f) : null; if (m) { m.hot = this.a.currentTime + Math.max(HOT, dur); m.threat = 3; }
     return !!this.ask(f, m, "aviso", b, gain * (heavy ? 1.15 : 1), at, { rate: beep ? 1 + 0.5 * dur : 1, bus: this.mix.cue, threat: 3, kind, id: f ? undefined : kind });
   }
 
@@ -149,7 +149,7 @@ export class FoeSounds {
       if (v.step) {
         const k = strikes(clock, v.step), st = f.footwork?.steps, hit = st !== undefined ? st !== m.steps : k !== m.strike && !Number.isNaN(m.strike);
         m.strike = k; m.steps = st ?? 0;
-        if (hit && !f.stasisB && m.speed > 0.25 && (v.step !== "mech" || awake)) this.ask(f, m, "paso", this.pick(`paso:${v.step}:${m.floor}`), db(stepDb(v.step, m.speed, f.kind.scale ?? 1)), { x: p.x, y: p.y + 0.05, z: p.z }, { rate: 0.94 + this.rand() * 0.12, feet: true, fall: v.big || v.step === "giga" ? BIG_FALL : undefined });
+        if (hit && !f.stasisB && m.speed > 0.25 && (v.step !== "mech" || awake)) this.ask(f, m, "paso", this.pick(`paso:${v.step}:${m.floor}`), db(stepDb(v.step, m.speed, f.kind.scale ?? 1)), { x: p.x, y: p.y + 0.05, z: p.z }, { rate: 0.94 + this.rand() * 0.12, fall: v.big || v.step === "giga" ? BIG_FALL : undefined });
       }
       const adv = clock - m.clock; m.clock = clock;
       if (v.loop?.gait) { const turns = Math.max(0, adv) * v.loop.gait; m.turns += ((dt > 1e-4 ? turns / dt : 0) - m.turns) * Math.min(1, dt * 12); }
@@ -189,7 +189,7 @@ export class FoeSounds {
   private body(f: Foe): P3 { const p = f.group.position; return { x: p.x, y: p.y + (f.kind.cy ?? 0.5) * (f.kind.scale ?? 1), z: p.z }; }
   private follow(s: Sound, t: number) {
     const f = s.foe, m = s.mem;
-    if (f && m && s.v.group !== "disparo") { const p = f.group.position; s.at = s.feet ? { x: p.x, y: p.y + 0.05, z: p.z } : s.v.group === "motor" ? this.body(f) : this.mouth(f); s.cover += (m.cover - s.cover) * 0.35; }
+    if (f && m && s.v.group !== "disparo") { const p = f.group.position; s.at.x = p.x + s.off.x; s.at.y = p.y + s.off.y; s.at.z = p.z + s.off.z; s.cover += (m.cover - s.cover) * 0.35; }
     let base = s.base;
     if (s.loop && m) {
       const l = s.loop, def = l.id, L = FOE_LOOPS[def.id]; let r: number;

@@ -14,26 +14,31 @@ const square = (p: number) => (p < 0.5 ? 1 : -1), soft = (x: Float32Array, d: nu
 export type StepSize = "ligera" | "media" | "pesada" | "giga" | "mech";
 /** Suelo: duro (hormigón, baldosa), metal (chapa, rejilla) y blando (tierra, madera). */
 export type StepFloor = "duro" | "metal" | "blando";
-interface StepSpec { len: number; /** Golpe grave: de `f0` a `f1` Hz en `th` s. */ f0: number; f1: number; th: number; body: number; /** Tacón y suela. */ click: number; fc: number; scuff: number; /** Segundos del talón a la punta. */ roll: number; /** Equipo que suena al apoyar. */ gear: number }
+interface StepSpec { len: number; /** Golpe grave: de `f0` a `f1` Hz, con caída de `th` s. */ f0: number; f1: number; th: number; body: number; /** Tacón y suela. */ click: number; fc: number; scuff: number; /** Segundos del talón a la punta. */ roll: number; /** Equipo que suena al apoyar. */ gear: number }
 const STEP: Record<StepSize, StepSpec> = {
-  ligera: { len: 0.24, f0: 165, f1: 82, th: 0.05, body: 0.75, click: 0.5, fc: 2300, scuff: 0.3, roll: 0.055, gear: 0.05 },
-  media: { len: 0.3, f0: 132, f1: 62, th: 0.07, body: 1, click: 0.5, fc: 1850, scuff: 0.34, roll: 0.07, gear: 0.09 },
-  pesada: { len: 0.42, f0: 104, f1: 46, th: 0.11, body: 1.25, click: 0.48, fc: 1350, scuff: 0.36, roll: 0.09, gear: 0.24 },
-  giga: { len: 0.75, f0: 78, f1: 31, th: 0.22, body: 1.6, click: 0.5, fc: 950, scuff: 0.4, roll: 0.12, gear: 0.3 },
-  mech: { len: 1.05, f0: 66, f1: 27, th: 0.3, body: 1.6, click: 0.55, fc: 1100, scuff: 0.2, roll: 0, gear: 0 },
+  ligera: { len: 0.24, f0: 330, f1: 96, th: 0.026, body: 0.8, click: 0.75, fc: 2300, scuff: 0.3, roll: 0.055, gear: 0.05 },
+  media: { len: 0.3, f0: 290, f1: 78, th: 0.036, body: 1, click: 0.75, fc: 1850, scuff: 0.32, roll: 0.07, gear: 0.09 },
+  pesada: { len: 0.42, f0: 250, f1: 60, th: 0.052, body: 1.15, click: 0.8, fc: 1400, scuff: 0.34, roll: 0.09, gear: 0.24 },
+  giga: { len: 0.75, f0: 215, f1: 45, th: 0.09, body: 1.35, click: 0.95, fc: 1050, scuff: 0.36, roll: 0.12, gear: 0.3 },
+  mech: { len: 1.05, f0: 190, f1: 38, th: 0.12, body: 1.35, click: 1, fc: 1200, scuff: 0.2, roll: 0, gear: 0 },
 };
+/** Golpe sordo con pegada: el tono cae deprisa y el cuerpo se apaga solo; algo saturado, para que se oiga en altavoces pequeños. */
+function thump(o: Float32Array, sr: number, f0: number, f1: number, dec: number, g: number) {
+  let ph = 0; const n = Math.min(o.length, Math.floor(dec * 7 * sr));
+  for (let i = 0; i < n; i++) { const t = i / sr; ph += (f1 + (f0 - f1) * Math.exp(-t / (dec * 0.32))) / sr; o[i] += (Math.tanh(2.2 * Math.sin(TAU * ph)) * 0.75) * g * Math.min(1, t / 0.0012) * Math.exp(-t / dec); }
+}
 const step = (size: StepSize, floor: StepFloor): Make => (r, sr) => {
   const s = STEP[size], o = buf(s.len, sr), v = jit(r, 0.07), hard = floor === "blando" ? 0.4 : 1;
-  sweep(o, sr, 0, s.th * 2.4, s.f0 * v, s.f1 * v, s.body, undefined, 0.0015, s.th * 2.2);
+  thump(o, sr, s.f0 * v, s.f1 * v, s.th, s.body);
   // Talón: contacto seco; la punta llega un poco después y arrastra algo
-  puff(o, sr, r, 0, 0.02 + s.th * 0.3, "bp", s.fc * jit(r, 0.12) * (floor === "blando" ? 0.45 : 1), 0.8, s.click * hard, undefined, 0.0006);
-  puff(o, sr, r, 0, s.th * 1.5, "lp", 620, 0.7, s.body * 0.55);
+  puff(o, sr, r, 0, 0.018 + s.th * 0.3, "bp", s.fc * jit(r, 0.12) * (floor === "blando" ? 0.45 : 1), 0.8, s.click * hard, undefined, 0.0006);
+  puff(o, sr, r, 0, s.th * 3, "bp", 340, 0.6, s.body * 0.9);
   if (s.roll) puff(o, sr, r, s.roll * jit(r, 0.12), 0.05 + s.roll * 0.4, "bp", s.fc * 0.72, 0.6, s.scuff * (floor === "blando" ? 1.1 : 0.7), s.fc * 1.5, 0.006);
-  if (floor === "metal") modal(o, sr, 0.001, metal(r, size === "giga" || size === "mech" ? 118 : 205 + (size === "ligera" ? 90 : 0), 0.07 + s.th * 0.5), r, 0.16 * (0.6 + s.body * 0.4));
-  if (floor === "blando") puff(o, sr, r, 0.004, 0.09 + s.th * 0.4, "bp", 520, 0.6, 0.45, 300, 0.008);
+  if (floor === "metal") modal(o, sr, 0.001, metal(r, size === "giga" || size === "mech" ? 118 : 205 + (size === "ligera" ? 90 : 0), 0.07 + s.th), r, 0.16 * (0.6 + s.body * 0.4));
+  if (floor === "blando") puff(o, sr, r, 0.004, 0.09 + s.th, "bp", 520, 0.6, 0.45, 300, 0.008);
   if (floor === "duro" && size === "giga") for (let i = 0; i < 5; i++) puff(o, sr, r, 0.05 + r() * 0.35, 0.02, "bp", 1500 + r() * 2200, 1.5, 0.1 * r());
   // Equipo: placas y hebillas que asientan tras el golpe
-  if (s.gear) for (let i = 0; i < 3; i++) modal(o, sr, s.roll * 0.6 + r() * s.th * 1.4, [[1450 * jit(r, 0.25), 0.5, 0.012], [2700 * jit(r, 0.25), 0.35, 0.008], [4300 * jit(r, 0.2), 0.2, 0.005]], r, s.gear * (0.4 + r() * 0.6));
+  if (s.gear) for (let i = 0; i < 3; i++) modal(o, sr, s.roll * 0.6 + r() * s.th * 2.5, [[1450 * jit(r, 0.25), 0.5, 0.012], [2700 * jit(r, 0.25), 0.35, 0.008], [4300 * jit(r, 0.2), 0.2, 0.005]], r, s.gear * (0.4 + r() * 0.6));
   if (size === "mech") { modal(o, sr, 0.004, metal(r, 94, 0.3), r, 0.4); puff(o, sr, r, 0.16, 0.6, "bp", 2300, 0.7, 0.32, 900, 0.03); sweep(o, sr, 0.14, 0.42, 210, 118, 0.1, saw, 0.03, 0.12); }
   return o;
 };

@@ -14,7 +14,7 @@ export interface FoeVoice {
   /** Se oye desde más lejos. */ big?: boolean; /** Tono de su voz (1 = tal cual). */ pitch?: number;
 }
 const TAU = Math.PI * 2;
-export const STEP_DB: Record<StepSize, number> = { ligera: -11, media: -8.5, pesada: -5.5, giga: -1, mech: 1 };
+export const STEP_DB: Record<StepSize, number> = { ligera: -7.5, media: -5, pesada: -2, giga: 2, mech: 3 };
 export const CALL_DB = -3, HURT_DB = -5;
 
 const raso: FoeVoice = { step: "ligera", call: "raso", hurt: "raso_ay" }, soldado: FoeVoice = { step: "media", call: "soldado", hurt: "soldado_ay" };
@@ -27,14 +27,14 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   elite: blindado, commander: { ...blindado, pitch: 0.85 }, sturdy: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 1.08 }, guardian: { ...blindado, call: "bruto", hurt: "bruto_ay" }, large: gigante,
   boss: coloso, carrion: coloso, butcher: { ...coloso, pitch: 1.08 }, polymorph: { ...soldado, call: "fallo", hurt: "fallo_ay" }, warden: { ...coloso, shot: { synth: "orbe_grande", db: 2 } },
   caster: { step: "ligera", call: "eter", hurt: "eter_ay", shot: { synth: "orbe", db: 0 } }, glitch: { step: "ligera", call: "fallo", hurt: "fallo_ay", jump: "fallo_salto" },
-  drone: { loop: { id: "helices", db: -16 }, call: "dron", hurt: "dron_ay", shot: { synth: "orbe_chico", db: -2 } },
-  repairer: { loop: { id: "helices_finas", db: -18 }, call: "reparador", hurt: "reparador_ay" },
-  bomber: { loop: { id: "helices_graves", db: -13 }, call: "bombardero", hurt: "bombardero_ay", big: true },
-  sentinel: { loop: { id: "levita", db: -14 }, call: "centinela", hurt: "centinela_ay", shot: { synth: "orbe_grande", db: 0 } },
-  turret: { loop: { id: "servo", db: -19 }, call: "torreta", hurt: "torreta_ay", shot: { synth: "orbe_chico", db: -1 } },
-  gunroller: { loop: { id: "monociclo", db: -14 }, call: "rodante", hurt: "rodante_ay", shot: { pack: "smg", gain: 0.3 } },
+  drone: { loop: { id: "helices", db: -12.5 }, call: "dron", hurt: "dron_ay", shot: { synth: "orbe_chico", db: -2 } },
+  repairer: { loop: { id: "helices_finas", db: -14.5 }, call: "reparador", hurt: "reparador_ay" },
+  bomber: { loop: { id: "helices_graves", db: -12 }, call: "bombardero", hurt: "bombardero_ay", big: true },
+  sentinel: { loop: { id: "levita", db: -11.5 }, call: "centinela", hurt: "centinela_ay", shot: { synth: "orbe_grande", db: 0 } },
+  turret: { loop: { id: "servo", db: -14.5 }, call: "torreta", hurt: "torreta_ay", shot: { synth: "orbe_chico", db: -1 } },
+  gunroller: { loop: { id: "monociclo", db: -11.5 }, call: "rodante", hurt: "rodante_ay", shot: { pack: "smg", gain: 0.3 } },
   roller: { loop: { id: "bola", db: -12, moving: true }, hurt: "bola_ay" },
-  mech: { step: "mech", loop: { id: "turbina", db: -14 }, call: "mech", hurt: "mech_ay", big: true, shot: { pack: "lmg", gain: 0.36, rate: 0.86 } },
+  mech: { step: "mech", loop: { id: "turbina", db: -11.5 }, call: "mech", hurt: "mech_ay", big: true, shot: { pack: "lmg", gain: 0.36, rate: 0.86 } },
   // (vueltas por radián: las mismas que mueven sus patas en `Dummy.animModel` y `animRobot`)
   hound: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay" },
   spider: { loop: { id: "patas", db: -11, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay" },
