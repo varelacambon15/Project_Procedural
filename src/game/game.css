@@ -633,3 +633,9 @@ body.touch.bigmap:not(.in-menu) #toast { top: 74px; } @media (orientation: lands
 body.touch #bigmap { z-index: 40; } body.touch.bigmap #touch .t-map { z-index: 41; border-color: var(--amber); color: var(--amber); }
 @media (max-height: 520px) { #bigmap { gap: 10px; padding: 8px; } #bigmap > canvas { width: min(84vh, 56vw); height: min(84vh, 56vw); } #bigmap .bm-side { width: 156px; font-size: 12px; } #bigmap ul { gap: 4px; margin-top: 6px; padding-top: 6px; } }
 @media (orientation: portrait) { #bigmap { flex-direction: column; } #bigmap > canvas { width: min(88vw, 56vh); height: min(88vw, 56vh); } #bigmap .bm-side { width: auto; } #bigmap ul { grid-template-columns: 1fr 1fr; } }
+/* Estado del modo: cada dato entero en su línea; el punto separador va dentro del hueco y no queda suelto al partir */
+#modestatus:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1.5em; } #modestatus span { white-space: nowrap; position: relative; }
+@media (min-width: 1101px) { #modestatus span + span::before { content: "·"; position: absolute; left: -.95em; } }
+body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
+/* Ventana estrecha: la ayuda de teclas, en el hueco entre la vida y el arma (pisaba el marco de la vida) */
+@media (max-width: 1100px) { #hint { left: 52.5%; max-width: 29vw; } }
