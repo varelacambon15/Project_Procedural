@@ -1,6 +1,7 @@
 // Partidas guardadas: formato con versión y migraciones, validación, resumen de ranura y gestor de ranuras sobre un
 // almacenamiento abstracto (storage.ts). Las armas se guardan como datos (su descripción completa), nunca como mallas.
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
+import { fixWatch } from "./watch";
 import { parseChallenges } from "./challenges";
 import { RARITIES, TYPE_INFO } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
@@ -54,7 +55,7 @@ export interface SaveData {
   /** Tarea 5: progreso de retículas (bajas por familia de óptica y formas desbloqueadas; opcional). */ reticles?: unknown;
   /** Tarea 3: campaña Hack (niveles completados, desafíos, mejores tiempos; opcional: se valida con migrateCampaign). */ campaign?: unknown;
   /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number; gallery?: number };
-  /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>;
+  /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>; /** Software del reloj (null: apagado). */ watch?: import("./watch").WatchSoft | null;
   /** Identificador de la partida (se crea al empezarla): distingue el autoguardado de una partida del de otra. */ game?: string;
   /** Lo que no se entendió al cargar (dañado o de otra versión), tal cual venía: no se borra y se vuelve a probar en cada carga. */ quarantine?: Quarantined[];
 }
@@ -282,6 +283,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     reticles: isObj(raw.reticles) ? { ...raw.reticles, unlocked: Array.isArray(raw.reticles.unlocked) ? raw.reticles.unlocked : [] } : undefined,
     armors: Array.isArray(raw.armors) || hasOld("armor") ? fixUids(sift("armor", raw.armors, fixArmor)) : undefined,
     worn: isObj(raw.worn) ? (Object.fromEntries(Object.entries(raw.worn).filter(([k, u]) => (ARMOR_SLOTS as string[]).includes(k) && (u === null || Number.isInteger(u)))) as SaveData["worn"]) : undefined,
+    ...(raw.watch != null ? { watch: fixWatch(raw.watch) } : {}),
     campaign: isObj(raw.campaign) ? raw.campaign : undefined,
     records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)), shaft: Math.max(0, Math.floor(Number((raw.records as Raw).shaft) || 0)), gallery: Math.max(0, Math.floor(Number((raw.records as Raw).gallery) || 0)) } : undefined,
     game: typeof raw.game === "string" ? raw.game : undefined,

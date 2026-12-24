@@ -41,6 +41,7 @@ export class Inventory {
   armors: import("./armor").ArmorSpec[] = [];
   worn: Record<import("./armor").ArmorSlot, number | null> = { head: null, torso: null, legs: null };
   wornOf(slot: import("./armor").ArmorSlot) { const u = this.worn[slot]; return u == null ? null : this.armors.find((a) => a.uid === u) ?? null; }
+  /** Software del reloj de la muñeca (null: apagado). */ watch: import("./watch").WatchSoft | null = null;
   get wornList() { return (["head", "torso", "legs"] as const).map((s) => this.wornOf(s)); }
   credits = 0;
   /** Datos de la ProcNet (DT): moneda de la forja digital (03/12). */
@@ -89,5 +90,5 @@ export class Inventory {
   /** Todas, también las del almacén. */
   get all(): Item[] { return [...this.equip, ...this.pack, ...this.storage].filter((x): x is Item => !!x); }
   /** Vacía todo (nueva partida o carga). */
-  clear() { this.equip.fill(null); this.pack.fill(null); this.storage.fill(null); this.bank = []; this.loadouts = []; this.credits = 0; this.data = 0; this.active = 0; this.grenades = []; this.grenadeActive = -1; this.gadgets = []; this.gadgetActive = -1; this.furniture = []; this.placed = []; this.progress = { level: 1, xp: 0, skills: {}, superTokens: 0 }; this.supersOwned = []; this.raidsDone = 0; this.records = { survival: 0, defense: 0, shaft: 0, gallery: 0 }; this.reticles = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] }; this.armors = []; this.worn = { head: null, torso: null, legs: null }; }
+  clear() { this.equip.fill(null); this.pack.fill(null); this.storage.fill(null); this.bank = []; this.loadouts = []; this.credits = 0; this.data = 0; this.watch = null; this.active = 0; this.grenades = []; this.grenadeActive = -1; this.gadgets = []; this.gadgetActive = -1; this.furniture = []; this.placed = []; this.progress = { level: 1, xp: 0, skills: {}, superTokens: 0 }; this.supersOwned = []; this.raidsDone = 0; this.records = { survival: 0, defense: 0, shaft: 0, gallery: 0 }; this.reticles = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] }; this.armors = []; this.worn = { head: null, torso: null, legs: null }; }
 }

@@ -56,6 +56,7 @@ import { shaftDifficulty } from "./shaft";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
 import { getLang, onLang, setLang, t, type Lang } from "../i18n";
+import { setWatch, tickWatch } from "./watch";
 import { DEFAULT_BINDS, DEFAULT_PAD, Input, PAD_NAMES } from "./input";
 import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
@@ -1157,7 +1158,7 @@ async function boot() {
   function collect(name = ""): SaveData {
     const { weapons, active } = savedWeapons(inv, loan());
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, campaign: camp, records: inv.records };
   }
   /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
   function apply(d: SaveData): number {
@@ -1172,7 +1173,7 @@ async function boot() {
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
-    inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
+    inv.watch = d.watch ?? null; inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
@@ -3364,6 +3365,7 @@ async function boot() {
         const on = gun.toggleDevice();
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
+      setWatch(inv.watch); tickWatch(dt, getLang());
       gun.update(dt, { kick: f.kick && !sfx.casting, fire: f.fire && !sfx.casting, aim: f.aim && !sfx.casting, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;

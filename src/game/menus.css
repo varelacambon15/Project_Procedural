@@ -684,7 +684,7 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 /* Pestaña Armadura: figura holográfica con las ranuras apiladas al lado. Cada pieza usa su color de rareza
    (--c) y su variante cambia la forma; las piezas vacías quedan en cian tenue. */
 .armor-rig { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 10px; }
-.armor-slots { display: grid; gap: 8px; }
+.armor-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .holo { width: 100%; height: 320px; filter: drop-shadow(0 0 6px rgba(95, 224, 255, .55)); }
 .holo .hb .pc { fill: color-mix(in srgb, var(--c, #5fe0ff) 42%, rgba(95, 224, 255, .08)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 75%, #bff8ff); stroke-width: 1.6; }
 .holo .hb .plate { fill: color-mix(in srgb, var(--c, #5fe0ff) 58%, rgba(95, 224, 255, .12)); stroke: color-mix(in srgb, var(--c, #5fe0ff) 85%, #bff8ff); stroke-width: 1.3; }
@@ -705,7 +705,13 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .holo .holo-grid circle { fill: none; stroke: rgba(95, 224, 255, .12); stroke-width: 1; stroke-dasharray: 4 6; }
 .holo .scan { stroke: rgba(191, 248, 255, .8); stroke-width: 1; animation: holoscan 3.2s linear infinite; }
 @keyframes holoscan { from { transform: translateY(0); } to { transform: translateY(300px); } }
-@media (max-width: 760px) { .armor-rig { grid-template-columns: 120px minmax(0, 1fr); } .holo { height: 210px; } }
+/* Reloj: ranura y programas (la imagen la pinta watch.ts) */
+.wt { display: block; width: auto; height: 60px; aspect-ratio: 11 / 12; border-radius: 9px; background: #050505; border: 2px solid #24262a; pointer-events: none; }
+.wt.big { height: 150px; border-radius: 20px; border-width: 4px; }
+.wt-slot { width: 100%; padding-top: 24px !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; } .wt-slot .wt { grid-row: 1 / 5; } .wt-slot .lbl { align-self: end; } .wt-slot .nm { align-self: start; }
+.inv2 .detail .wt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 6px 0; } .wt-card > div { display: grid; gap: 6px; }
+.wt-soft { justify-items: center; text-align: center; min-height: 0; } .wt-soft .nm { font-size: 16px; }
+@media (max-width: 760px) { .armor-slots { grid-template-columns: 1fr; } .armor-rig { grid-template-columns: 120px minmax(0, 1fr); } .holo { height: 210px; } }
 /* Modo Hack: nodos de la red */
 .hknodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 10px 0; }
 .hknode { display: flex; flex-direction: column; gap: 4px; padding: 14px; text-align: left; border-left: 3px solid #3fd0d8; }

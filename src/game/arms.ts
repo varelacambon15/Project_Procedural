@@ -14,6 +14,7 @@ import { ARM_MODEL_LENGTHS, type ArmRig, armModelNow, armModelReady, preloadArmM
 import { VM_FOV } from "./anim";
 import { VM_BACK } from "./vmfit";
 import { dress } from "./surfmaps";
+import { screenMat } from "./watch";
 
 /** Falange redondeada: cápsula a lo largo de -Z que empieza en el nudillo y mide `len` en total. */
 function phalanx(r: number, len: number, mat: THREE.Material, flat = 0.9) {
@@ -1128,6 +1129,7 @@ export function dressArm(m: THREE.Mesh) {
       return { map, normalMap };
     } catch { return null; }
   })();
+  if ((m.material as THREE.Material).name === "pantalla") { m.material = screenMat; return; } // (el cristal del reloj: watch.ts)
   for (const x of ([] as THREE.Material[]).concat(m.material) as THREE.MeshStandardMaterial[]) if (x.name === "guante" || x.name === "manga" || x.name === "refuerzo" || x.name === "parche") void armTex.then((t) => {
     if (!t || x.map) return;
     x.map = t.map; x.normalMap = t.normalMap; x.color.multiplyScalar(ARM_TEX_GAIN); x.needsUpdate = true;

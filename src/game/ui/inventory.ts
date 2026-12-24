@@ -15,7 +15,8 @@ import { RARITIES } from "../../weapons/generator";
 import { accName, typeName } from "../../weapons/labels";
 import { accessoriesOf } from "../../weapons/accbank";
 import { scrap } from "../../weapons/workshop";
-import { t } from "../../i18n";
+import { getLang, t } from "../../i18n";
+import { WATCH, WH, WW, drawWatch, watchDef, type WatchSoft } from "../watch";
 import { focusKey, keepScroll } from "./keepview";
 import type { Inventory, Item } from "../inventory";
 import { $, compareCard, keyHint, nameOf, softConfirm, tileHTML, weaponCard, type Thumbnails } from "./common";
@@ -150,7 +151,7 @@ export class InventoryScreen {
     this.storageMode = storage; this.isOpen = true; this.el.hidden = false; if (storage) this.tab = "gear";
     // E36: la entrada de los paneles (sube 10 px y aparece) solo al abrir, no en cada redibujo
     this.el.classList.add("opening"); clearTimeout(this.openT); this.openT = setTimeout(() => this.el.classList.remove("opening"), 600);
-    this.drawn = ""; this.grab = null; this.selArmor = this.selNade = this.selGadget = null;
+    this.drawn = ""; this.grab = null; this.selWatch = false; this.selArmor = this.selNade = this.selGadget = null;
     this.pin = null; // (cada visita empieza sin comparar)
     this.el.classList.toggle("storage-mode", storage);
     this.el.querySelector("h1")!.textContent = t(storage ? "ui.storage" : "ui.inventory");
@@ -321,12 +322,13 @@ export class InventoryScreen {
     const shield = i.wornList.reduce((s2, a) => s2 + (a ? shieldOf(a) : 0), 0); // escudo total de las piezas puestas (16-12)
     $("inv-body").innerHTML = `
       <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}${shield > 0 ? ` · +${shield} ${t("ar.shield")}` : ""}</small></h2>
-        <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}</div></div>
+        <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}${this.watchTile()}</div></div>
         <h2>${t("ar.stored")} <small>${i.armors.length}/12</small></h2>
         <div class="tiles" data-packzone>${bag.map((a) => armorTile(a, { sel: this.selArmor === a.uid, attrs: `data-armor="${a.uid}" draggable="true"` })).join("") || `<div class="tile empty wide">${t("ar.none")}</div>`}</div>
         <div class="dropzone" data-dropzone>${t("ui.dropZone")}</div>
       </section>
-      <section class="panel detail">${sel ? this.armorCardHTML(sel) : `<div class="card empty">${t("ar.pick")}</div>`}</section>`;
+      <section class="panel detail">${sel ? this.armorCardHTML(sel) : this.selWatch ? this.watchPanel() : `<div class="card empty">${t("ar.pick")}</div>`}</section>`;
+    this.animWatch();
     fillArmorThumbs(this.el);
     $("inv-credits").textContent = `${i.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Q / E", "LB / RB", t("ui.tabs")) + keyHint("Esc", "Ⓑ", t("ui.back"));
@@ -336,6 +338,29 @@ export class InventoryScreen {
     if (this.storageMode) return;
     const T = InventoryScreen.TABS, k = (T.indexOf(this.tab) + d + T.length) % T.length; this.tab = T[k]; this.render();
     this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true });
+  }
+  /** Ranura del reloj abierta en el panel de la derecha. */ private selWatch = false;
+  private watchTile() {
+    const w = watchDef(this.inv.watch);
+    return `<div class="slotwrap"><button type="button" class="tile wt-slot ${this.selWatch && !this.armorSel ? "sel" : ""}" style="--c:${w?.color ?? "#6d747c"}" data-watchslot data-nav><span class="slotno">${t("wt.key")}</span>
+      <canvas class="wt" width="${WW}" height="${WH}" data-watch="${w?.id ?? ""}"></canvas><span class="lbl">${t("wt.slot")}</span><span class="nm">${t(`wt.${w?.id ?? "off"}`)}</span></button></div>`;
+  }
+  /** Ficha del reloj: vista previa grande, qué hace y los programas que se le pueden poner. */
+  private watchPanel() {
+    const w = watchDef(this.inv.watch), b = (id: WatchSoft | "", c: string) => `<button type="button" class="tile wt-soft ${(w?.id ?? "") === id ? "sel" : ""}" style="--c:${c}" data-watchsoft="${id}" aria-pressed="${(w?.id ?? "") === id}" data-nav><canvas class="wt" width="${WW}" height="${WH}" data-watch="${id}"></canvas><span class="nm">${t(`wt.${id || "off"}`)}</span></button>`;
+    return `<div class="card wt-card" style="--c:${w?.color ?? "#6d747c"}"><canvas class="wt big" width="${WW}" height="${WH}" data-watch="${w?.id ?? ""}"></canvas><div><span class="rar">${t("wt.soft")}</span><span class="nm">${t(`wt.${w?.id ?? "off"}`)}</span><span class="meta">${t(`wt.d.${w?.id ?? "off"}`)}</span></div></div>
+      <div class="tiles wt-list">${b("", "#6d747c")}${WATCH.map((x) => b(x.id, x.color)).join("")}</div>`;
+  }
+  private watchRaf = 0;
+  /** Mueve las pantallas del reloj mientras se vean (12 dibujos por segundo; se para solo al cerrar o cambiar de pestaña). */
+  private animWatch() {
+    cancelAnimationFrame(this.watchRaf); let k = -1;
+    const paso = (ms: number) => {
+      const L = this.isOpen ? this.el.querySelectorAll<HTMLCanvasElement>("canvas[data-watch]") : null; if (!L?.length) return;
+      const q = Math.floor(ms / 83); if (q !== k) { k = q; L.forEach((c) => { const g = c.getContext("2d"); if (g) drawWatch(g, (c.dataset.watch || null) as WatchSoft | null, ms / 1000, getLang()); }); }
+      this.watchRaf = requestAnimationFrame(paso);
+    };
+    paso(performance.now());
   }
   /** Armadura elegida (uid). */ private selArmor: number | null = null;
   private get armorSel() { return this.selArmor == null ? null : this.inv.armors.find((a) => a.uid === this.selArmor) ?? null; }
@@ -429,8 +454,11 @@ export class InventoryScreen {
     if (ut) { this.hooks.useSuperToken?.(); this.render(); return; }
     const sp = target.closest<HTMLElement>("[data-super]");
     if (sp) { const id = sp.dataset.super as SuperId; this.spView = id; if (this.inv.hasSuper(id)) { this.inv.superId = id; this.spView = null; } this.render(); return this.el.querySelector<HTMLElement>(`[data-super="${this.inv.superId}"]`)?.focus({ preventScroll: true }); }
+    if (target.closest("[data-watchslot]")) { this.selWatch = true; this.selArmor = this.selNade = this.selGadget = null; this.render(); return; }
+    const ws = target.closest<HTMLElement>("[data-watchsoft]");
+    if (ws) { this.inv.watch = watchDef(ws.dataset.watchsoft)?.id ?? null; this.render(); return this.el.querySelector<HTMLElement>(`[data-watchsoft="${this.inv.watch ?? ""}"]`)?.focus({ preventScroll: true }); }
     const at = target.closest<HTMLElement>(".tile[data-armor]");
-    if (at) { this.selArmor = Number(at.dataset.armor); this.selNade = null; this.selGadget = null; this.sel = null; this.render(); return; }
+    if (at) { this.selWatch = false; this.selArmor = Number(at.dataset.armor); this.selNade = null; this.selGadget = null; this.sel = null; this.render(); return; }
     const aa = target.closest<HTMLElement>("[data-aact]");
     if (aa && this.armorSel) {
       const a = this.armorSel;
