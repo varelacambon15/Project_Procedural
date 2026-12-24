@@ -208,7 +208,7 @@ export function buildRangeKit(rg: THREE.Object3D, shootables: THREE.Object3D[], 
   return { group, live, update(dt) {
     for (const P of papers) {
       if (P.turn > 0) { // papel lleno: se pone de canto, cambia el papel y vuelve
-        P.turn = Math.max(0, P.turn - dt); const k = 1 - P.turn / 1.6; if (k > 0.5 && !P.back) { P.back = true; P.n = 0; P.holes.count = 0; P.shots = 0; P.last = -1; P.draw(); }
+        P.turn = Math.max(0, P.turn - dt); if (P.turn < 1e-9) P.turn = 0; const k = 1 - P.turn / 1.6; if (k > 0.5 && !P.back) { P.back = true; P.n = 0; P.holes.count = 0; P.shots = 0; P.last = -1; P.draw(); }
         P.root.rotation.y = Math.min(1, Math.min(k, 1 - k) / 0.28) * Math.PI / 2; if (P.turn === 0) P.root.rotation.y = 0;
       }
       if (P.vel || P.ang) { P.vel += (-P.ang * 46 - P.vel * 2.6) * dt; P.ang = Math.max(-0.5, Math.min(0.5, P.ang + P.vel * dt)); if (Math.abs(P.vel) < 0.003 && Math.abs(P.ang) < 0.0005) P.vel = P.ang = 0; P.swing.rotation.x = -P.ang; }
