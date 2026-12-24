@@ -98,6 +98,9 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda de la subfase Vestido de buildMap (solo medición, tools/buildmap-vestido.ts): apagada por defecto
+ *  y sin coste medible apagada (un boolean por marca); encendida acumula ms desde el inicio de Vestido. */
+export const buildMapProbe = { on: false, marks: [] as { phase: string; ms: number }[] };
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1385,8 +1388,11 @@ export class Raid {
     // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
     // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
     // como plástico. Los materiales propios de arriba ya van vestidos y las UV en metros.
+    const bp0 = buildMapProbe.on ? performance.now() : 0;
+    const bMark = (phase: string) => { if (buildMapProbe.on) buildMapProbe.marks.push({ phase, ms: performance.now() - bp0 }); };
     for (const m of [...lum.finish(), signs.finish(kit.tint)]) if (m) g.add(m);
     this.tickers.push((_, dt) => { for (const st of this.states) lum.seal(st.room.i, st.started && !st.cleared && st.barriers.length > 0); lum.update(dt); });
+    bMark("finish");
     const seen = new Set<THREE.Material>();
     g.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -1405,9 +1411,11 @@ export class Raid {
     // normales, con UV en metros. Los emisivos, cristales y pantallas no se tocan.
     g.traverse((o) => { const m = o as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial; if (m.isMesh && mt?.userData?.body && m.geometry.type !== "BufferGeometry") projectUV(m.geometry, mt.userData.surf?.tile ?? 1); }); // (las que no pasan por `box`)
     dressObject(g, 0.9);
+    bMark("traverses");
     // Cartelería: se mide sobre las mallas sueltas, antes de fundirlas. (Las plantas del ascensor y la
     // defensa son una sola sala con su cabina: ahí no hay por dónde perderse)
     if (map.rooms.length > 2) this.signs = buildSigns(map, { O, group: g, accent: pal.accent, openSky: !!kit.openSky, wallH: (r) => kit.parapet ?? r.h * kit.heightScale, doorH: CH });
+    bMark("signs");
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring), ...(this.extras?.keep ?? [])]));
