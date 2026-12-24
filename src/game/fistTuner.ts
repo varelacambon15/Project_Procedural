@@ -54,6 +54,26 @@ const THUMB_BASE = { R: [0.0375, -0.6804, 0.1735, 0.711], L: [0.0375, 0.6804, -0
 export const FIST_THUMB = [-0.857, 1.05, 1.055] as const;
 /** Desplazamiento de la base del pulgar (m; x hacia fuera, se refleja en la izquierda). */
 export const THUMB_SHIFT = [0.016, -0.0064, 0.016] as const;
+/** Gancho ascendente del remate (mano derecha): nudillos arriba y al frente, dorso hacia el blanco, codo debajo. */
+export const FIST_UPPER = { knuckles: [-0.34, 0.76, -0.56], back: [0.42, 0.5, -0.76] } as const;
+
+/** Un golpe en el instante `k` (0..1 de su duración): carga, extensión, vuelta y rebote del impacto. */
+export interface PunchPhase { /** 1 = directo de izquierda, 2 = cruzado de derecha, 3 = gancho ascendente. */ step: 1 | 2 | 3; wind: number; ext: number; back: number; jolt: number }
+const smooth = (x: number) => x * x * (3 - 2 * x);
+/**
+ * Ritmo del puñetazo: carga corta hacia atrás, extensión que acelera hasta el contacto (k = 0,27; el daño se resuelve en
+ * 0,28), el puño se clava un instante con un rebote seco y vuelve por debajo a la guardia.
+ */
+export function punchPhase(step: 1 | 2 | 3, k: number): PunchPhase {
+  const kw = step === 3 ? 0.12 : 0.08, kh = 0.27, ks = step === 3 ? 0.46 : 0.4;
+  if (k <= 0 || k >= 1) return { step, wind: 0, ext: 0, back: 0, jolt: 0 };
+  const wind = k < kw ? Math.sin((k / kw) * Math.PI / 2) : Math.max(0, 1 - (k - kw) / ((kh - kw) * 0.8));
+  if (k < kh) return { step, wind, ext: k < kw ? 0 : Math.pow((k - kw) / (kh - kw), 1.45), back: 0, jolt: 0 };
+  const h = (k - kh) / (ks - kh), jolt = h < 1 ? Math.sin(h * Math.PI * 2) * (1 - h) : 0;
+  if (k < ks) return { step, wind: 0, ext: 1, back: 0, jolt };
+  const u = (k - ks) / (1 - ks), e = smooth(1 - (1 - u) * (1 - u)); // (sale rápido del contacto y frena al llegar a la guardia)
+  return { step, wind: 0, ext: 1 - e, back: Math.sin(e * Math.PI), jolt: 0 };
+}
 const HANDS = ["las dos", "derecha", "izquierda"] as const;
 
 let d: Deltas = { R: {}, L: {} };
@@ -110,8 +130,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   if (document.body) mount(); else window.addEventListener("DOMContentLoaded", mount);
 }
 
-/** Aplica la guardia ajustada sobre la pose del puño; `ext` (0..1) la lleva al golpe directo y la devuelve. */
-export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false): HandPose {
+/** Aplica la guardia ajustada sobre la pose del puño; `punch` la lleva al golpe y la devuelve. */
+export function tuneFist(side: 1 | -1, p: HandPose, punch: PunchPhase | null): HandPose {
   const s = side > 0 ? "R" : "L", b = BASE[s], t = d[s];
   const x = (k: string) => (BAKE[k] ?? 0) + ((t as Record<string, number>)[k] ?? 0);
   const get = (k: Key) => x(k) * (side < 0 && PARAMS.find((p) => p[0] === k)![3] ? -1 : 1);
@@ -122,15 +142,18 @@ export function tuneFist(side: 1 | -1, p: HandPose, ext: number, heavy = false):
   const guard = new THREE.Quaternion().setFromEuler(new THREE.Euler(get("pitch"), get("yaw"), 0)).multiply(handBasis(knuckles, v(FIST_GUARD.back)));
   guard.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, -1).applyQuaternion(guard), b.palm + get("roll")));
   // Antebrazo en la línea de la mano (muñeca recta): el eje de los nudillos de la guardia ya ajustada
-  let pos = p.pos.clone().add(offset), orient = guard, fore = new THREE.Vector3(0, 0, -1).applyQuaternion(guard);
-  if (ext > 0) {
-    // Golpe directo (referencias del usuario): el puño viaja recto hacia el centro, el antebrazo se estira desde su
-    // esquina, nudillos al frente y la muñeca gira lo justo para dejar el dorso arriba.
-    const from = new THREE.Vector3(b.rest[0], b.rest[1], b.rest[2]).add(offset);
-    const to = new THREE.Vector3(side * 0.04, heavy ? -0.075 : -0.085, heavy ? -0.6 : -0.56);
-    pos = from.clone().lerp(to, ext); pos.z += 0.07 * Math.max(0, Math.sin(Math.min(1, ext / 0.45) * Math.PI)) * (ext < 0.45 ? 1 : 0);
-    const eje = v(FIST_HIT.knuckles); /* brazo y puño en la misma diagonal (muñeca recta) */ const hit = handBasis(eje, v(FIST_HIT.back));
-    orient = guard.clone().slerp(hit, ext); fore = new THREE.Vector3(0, 0, -1).applyQuaternion(orient);
+  const pos = p.pos.clone().add(offset); let orient = guard, fore = new THREE.Vector3(0, 0, -1).applyQuaternion(guard);
+  if (punch) {
+    // El puño viaja desde donde esté (también corriendo) hacia el centro y el antebrazo se estira desde su esquina con la
+    // muñeca recta. Directo y cruzado (referencias del usuario): nudillos al frente y dorso arriba. Remate: baja, y sube.
+    const { step, wind, ext, back, jolt } = punch, up = step === 3;
+    const to = up ? new THREE.Vector3(side * 0.035, 0.012, -0.5) : step === 2 ? new THREE.Vector3(side * 0.02, -0.062, -0.565) : new THREE.Vector3(side * 0.035, -0.07, -0.545);
+    pos.lerp(to, ext);
+    if (up) { pos.y -= 0.022 * wind + 0.045 * Math.sin(ext * Math.PI) * (back > 0 ? 0 : 1); pos.z += 0.028 * wind; pos.x += side * 0.015 * wind; pos.y += 0.022 * Math.max(0, jolt); }
+    else { pos.z += (step === 2 ? 0.07 : 0.05) * wind; pos.x += side * 0.012 * wind; pos.y -= 0.008 * wind; }
+    pos.z += (up ? 0.012 : 0.02) * jolt; pos.y -= 0.045 * back; pos.x += side * 0.012 * back;
+    const aim = up ? FIST_UPPER : FIST_HIT;
+    orient = guard.clone().slerp(handBasis(v(aim.knuckles), v(aim.back)), ext); fore = new THREE.Vector3(0, 0, -1).applyQuaternion(orient); // (brazo y puño en la misma diagonal)
   }
   const phal = p.curl.phal?.map((f) => (f ? [(f[0] ?? 0) + x("knu"), (f[1] ?? 0) + x("mid"), (f[2] ?? 0) + x("tip")] : f)) as typeof p.curl.phal;
   const thumbPhal = [(FIST_THUMB[0] + get("th0")) * side, FIST_THUMB[1] + x("th1"), FIST_THUMB[2] + get("th2"), 0] as [number, number, number, number];

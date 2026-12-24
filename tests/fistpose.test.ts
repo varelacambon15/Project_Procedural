@@ -10,6 +10,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { armV2Ready } from "../src/game/arms";
 import { VM_FOV } from "../src/game/anim";
 import { VM_BACK } from "../src/game/vmfit";
+import { punchPhase } from "../src/game/fistTuner";
 import { Gun, type Control } from "../src/game/gun";
 
 // Los GLB del brazo se leen del disco (en el juego los pide el cargador por URL)
@@ -114,5 +115,15 @@ describe("puños: pose medida sobre el esqueleto del guante", () => {
       for (let i = 0; i < 4; i++) gun.update(DT, ctrl()); // (enfriamiento corto: el siguiente entra en la ventana del combo)
     }
     expect(sides.size).toBe(2); // el combo alterna los puños
+  });
+});
+
+describe("puños: ritmo del golpe", () => {
+  it("carga, contacto antes de resolverse el daño (k = 0,28), clavada y vuelta a cero sin saltos", () => {
+    for (const step of [1, 2, 3] as const) {
+      expect(punchPhase(step, 0).ext).toBe(0); expect(punchPhase(step, 0.06).wind).toBeGreaterThan(0.6); expect(punchPhase(step, 0.06).ext).toBe(0);
+      expect(punchPhase(step, 0.28).ext).toBe(1); expect(punchPhase(step, 0.38).ext).toBe(1); expect(punchPhase(step, 0.999).ext).toBeLessThan(0.01); expect(punchPhase(step, 0.999).back).toBeLessThan(0.05);
+      for (let k = 0.41, a = punchPhase(step, 0.4).ext; k < 1; k += 0.01) { const e = punchPhase(step, k).ext; expect(e).toBeLessThanOrEqual(a + 1e-9); expect(a - e).toBeLessThan(0.06); a = e; }
+    }
   });
 });

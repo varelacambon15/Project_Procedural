@@ -1,7 +1,7 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
 import { claseDe, tipoManejo } from "../weapons/clase";
-import { tuneFist } from "./fistTuner";
+import { punchPhase, tuneFist } from "./fistTuner";
 import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
@@ -2333,7 +2333,7 @@ export class Gun {
       if (best && best.d > 1.3) this.hooks.lunge?.(best.dir, Math.min(best.d - 1.1, this.punchHeavy ? 3 : 2.2));
     }
     // El golpe se resuelve cuando el puño llega al final del recorrido
-    if (this.punchT > 0 && !this.punchDone && this.punchT >= this.punchDur * 0.28) { this.punchDone = true; this.punchResolve(); }
+    if (this.punchT > 0 && !this.punchDone && this.punchT >= this.punchDur * 0.28) { this.punchDone = true; this.punchResolve(); this.recoilYaw += this.punchSide * (this.punchHeavy ? 0.006 : 0.01); if (this.punchHeavy) this.recoil += 0.012; } // (el cuerpo acompaña: la vista gira medio grado con el hombro, también al aire)
   }
   /** Pierna de respaldo (primitivas): solo si el GLB de la bota no está disponible. */
   private proceduralLeg(): THREE.Group {
@@ -2457,7 +2457,7 @@ export class Gun {
     const raise = this.equipDur > 0 ? ease(1 - this.equipT / this.equipDur) : 1;
     const breathe = Math.sin(tm * 1.7) * 0.006;
     const k = this.punchT > 0 ? this.punchT / this.punchDur : 0;
-    const ext = k <= 0 ? 0 : k < 0.28 ? ease(k / 0.28) : 1 - ease((k - 0.28) / 0.72);
+    const hit = this.punchT > 0 ? punchPhase(this.punchStep, k) : null, ext = hit?.ext ?? 0;
     const fist = (side: 1 | -1): HandPose => {
       // Guardia como los puños de Garry's Mod (02/12-d, referencia del usuario): el antebrazo entra en diagonal desde
       // la esquina inferior de su lado (codo hacia fuera) y el puño sigue esa línea hacia arriba y hacia dentro, con el
@@ -2469,21 +2469,20 @@ export class Gun {
       const run = Math.sin(this.fistRun + (side > 0 ? 0 : Math.PI)); // un puño adelante mientras el otro va atrás
       const heave = 0.5 + 0.5 * Math.cos(this.fistRun * 2); // dos pisadas por zancada: el cuerpo baja en cada apoyo
       // (la guardia se mantiene visible: al esprintar sube ~2 cm en vez de hundirse fuera de pantalla)
-      base.z -= (0.075 * sp + 0.022 * wk) * run; base.y += (0.022 + 0.024 * run - 0.012 * heave) * sp + (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * (0.012 * sp + 0.004 * wk); // bombeo de carrera, sin vaivén lateral
+      base.z -= 0.022 * wk * run; base.y += (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * 0.004 * wk; // (al andar, como estaba)
+      // Carrera: el brazo pivota en el hombro con el codo doblado; el puño sube y se cierra hacia el centro al ir adelante, y baja y se abre al ir atrás
+      base.z -= (0.03 + 0.07 * run) * sp; base.y += (0.004 + 0.044 * run - 0.012 * heave) * sp; base.x += side * (0.008 - 0.022 * run) * sp;
       const hitting = this.punchT > 0 && side === this.punchSide;
-      let pos = base, back = new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2]);
-      if (hitting) {
-        // Recto al centro de la pantalla con giro de muñeca; el fuerte, más largo
-        const target = new THREE.Vector3(side * 0.04, this.punchHeavy ? -0.07 : -0.09, this.punchHeavy ? -0.52 : -0.47);
-        pos = base.clone().lerp(target, ext);
-        back = back.lerp(new THREE.Vector3(side * 0.25, 0.96, 0.1), ext); // (02/12-e, «¿quién pega torciendo el puño? es con el nudillo»: golpe recto, palma abajo y dorso arriba; antes el dorso iba al frente y el puño se torcía hacia dentro)
-      } else if (this.punchT > 0) pos = base.clone().add(new THREE.Vector3(-side * 0.015 * ext, -0.012 * ext, -0.06 * ext)); // la otra se recoge y acompaña al hombro, que avanza 6 cm con el golpe
-      const fingersDir = new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]).lerp(new THREE.Vector3(-side * 0.12, 0.06, -0.99), hitting ? ext : 0); // (nudillos hacia el blanco: la muñeca sigue al antebrazo)
-      const pose = tuneFist(side, { pos, orient: handBasis(fingersDir, back), curl: fistCurl(side), thumbTurn: 0.6, thumbSwing: 0.4, anchored: true, girth: 1.08, handScale: ARMS_V2 ? 1.24 : 1.28, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]).lerp(new THREE.Vector3(side * 0.32, -0.94, 0.12), hitting ? ext : 0) }, hitting ? ext : 0, this.punchHeavy);
+      if (hit && !hitting) base.add(new THREE.Vector3(-side * 0.018, 0.014, 0.035).multiplyScalar(ext)).addScaledVector(new THREE.Vector3(0, 0, -0.02), hit.wind); // (la otra se recoge hacia la barbilla mientras el tronco gira)
+      const pose = tuneFist(side, { pos: base, orient: handBasis(new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]), new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2])), curl: fistCurl(side), thumbTurn: 0.6, thumbSwing: 0.4, anchored: true, girth: 1.08, handScale: ARMS_V2 ? 1.24 : 1.28, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]) }, hitting ? hit : null);
       // Al correr la mano sube, baja y avanza: el antebrazo conserva el angulo del reposo y el brazo va de una pieza
-      const rest = this.restFore[side > 0 ? 1 : 0];
-      const stride = Math.min(1, sp + wk);
-      return !hitting && rest && stride > 0 ? { ...pose, foreDir: rest, foreMix: Math.min(1, stride * 3) } : pose;
+      const rest = this.restFore[side > 0 ? 1 : 0], stride = Math.min(1, sp + wk);
+      if (!hitting && rest && stride > 0) { pose.foreDir = rest.clone(); pose.foreMix = Math.min(1, stride * 3); }
+      if (sp > 0.001) { // (corriendo, brazo y mano cabecean juntos con la zancada: la muñeca no se dobla)
+        const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler((0.2 * run - 0.05) * sp * (1 - (hitting ? ext : 0)), side * 0.1 * run * sp * (1 - (hitting ? ext : 0)), 0));
+        pose.orient = swing.clone().multiply(pose.orient); pose.foreDir = pose.foreDir!.clone().applyQuaternion(swing);
+      }
+      return pose;
     };
     // Gesto de equipamiento/granada sobre la mano libre (también sin arma equipada)
     const gk = this.gesture.kind, gc = this.gesture.curve(), fl = fist(-1), fr = fist(1);
@@ -2493,7 +2492,7 @@ export class Gun {
     const swayK = Math.min(1, sp + 0.55 * wk);
     const sway = 0.01 * Math.sin(this.fistRun) * swayK, bounce = 0.008 * (0.5 + 0.5 * Math.cos(this.fistRun * 2)) * swayK;
     const hL = this.helmetEqHand(this.v2Clean(left), -1), hR = this.helmetEqHand(this.v2Clean(right), 1);
-    this.arms.update({ right: hR!, left: this.helmetLeft(hL), dt, shoulder: new THREE.Vector3(sway, -bounce, -0.06 * ext) });
+    this.arms.update({ right: hR!, left: this.helmetLeft(hL), dt, shoulder: new THREE.Vector3(sway - this.punchSide * 0.025 * ext, -bounce, -0.06 * ext + 0.03 * (hit?.wind ?? 0)) });
     if (sp < 0.02 && wk < 0.02 && this.punchT <= 0 && !gk) this.restFore = [this.arms.foreAxis(-1), this.arms.foreAxis(1)];
   }
   /** El cargador vacío cae al suelo (copia del real, con física simple como los casquillos). */
