@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque light del bucle de salas (solo medición, tools/light-costes.ts): apagada por defecto;
+ *  encendida separa la preparación del RoomSite en raid.ts de la llamada lightRoom (bloque negro). */
+export const lightProbe = {
+  on: false,
+  prepMs: 0, callMs: 0, lightMs: 0,
+  rooms: 0, luminaires: 0, doorsEntries: 0, topsEntries: 0, sealedRooms: 0,
+  reset() { this.prepMs = this.callMs = this.lightMs = 0; this.rooms = this.luminaires = this.doorsEntries = this.topsEntries = this.sealedRooms = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1069,7 +1077,11 @@ export class Raid {
         paved(surf.ceil, H, ceilMat, false);
       }
       // Luminarias con carcasa y luz pintada (luminaires.ts), en las filas de los antiguos paneles; balizas en las salas que se sellan
-      lightRoom(lum, signs, kit.id, O, { i: room.i, label: map.rooms.length > 2 ? roomName(map, room.i)[getLang() === "es" ? 0 : 1] : undefined, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
+      const lt0 = lightProbe.on ? performance.now() : 0;
+      const lightArgs = { i: room.i, label: map.rooms.length > 2 ? roomName(map, room.i)[getLang() === "es" ? 0 : 1] : undefined, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t: number, len: number) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined };
+      const lt1 = lightProbe.on ? performance.now() : 0;
+      const placedLum = lightRoom(lum, signs, kit.id, O, lightArgs, rng(room.i * 977 + map.seed * 13 + 5));
+      if (lightProbe.on) { const t = performance.now(); lightProbe.prepMs += lt1 - lt0; lightProbe.callMs += t - lt1; lightProbe.lightMs += t - lt0; lightProbe.rooms++; lightProbe.luminaires += placedLum.length; lightProbe.doorsEntries += lightArgs.doors.length; lightProbe.topsEntries += lightArgs.tops.length; if (lightArgs.sealed) lightProbe.sealedRooms++; }
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
       if (kit.plain) for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
