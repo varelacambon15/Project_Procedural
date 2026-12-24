@@ -1125,6 +1125,8 @@ export class Dummy {
   /** Blanco al que encara el arma (mundo) y su dirección suavizada en el marco del modelo. */
   readonly aimPt = new THREE.Vector3(); private aimDir = new THREE.Vector3(1, 0, 0); private hasAim = false;
   /** Boca del arma en el mundo; false si no lleva arma de fuego a la vista (sigue saliendo del pecho). */
+  /** Punta del arma cuerpo a cuerpo (mundo), para el aviso. */
+  puntaPos(out: THREE.Vector3): boolean { if (!this.kind.cqc || !this.gunWrist?.children.length) return false; this.gunWrist.updateWorldMatrix(true, false); out.set(CQC[this.kind.key as CqcId].filo[1], 0.02, 0).applyMatrix4(this.gunWrist.matrixWorld); return true; }
   muzzlePos(out: THREE.Vector3): boolean {
     if (!this.kind.gun || !this.held || !this.heldNode || this.ragdolled) return false;
     this.heldNode.updateWorldMatrix(true, false); out.copy(this.held.muzzle).applyMatrix4(this.heldNode.matrixWorld); return true;

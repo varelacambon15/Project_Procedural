@@ -45,6 +45,7 @@ export interface WaveEvents {
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
 import { escala, Reparto, Turnos } from "./tiroteo";
+import { TELL_GEO, tellMaterial } from "./tellfx";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 export type { WaveModifier };
 
@@ -94,10 +95,9 @@ const _mz = new THREE.Vector3(), _md = new THREE.Vector3(), _mf = new THREE.Vect
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
 /** Brillo del aviso de ataque (ver `tell`). */
-const tellCore = new THREE.SphereGeometry(0.07, 10, 8), tellRing = new THREE.RingGeometry(0.15, 0.175, 28);
 /** Cuánto sobresale el aviso del centro del cuerpo (m) en los robots más anchos. */
 const TELL_OUT: Record<string, number> = { sentinel: 0.95, turret: 0.6, hound: 0.75, mech: 1.1, spider: 0.6, bomber: 0.6 };
-const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, tellCore, tellRing]);
+const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, TELL_GEO]);
 /** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
 const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
 function tracerGeo(gm: GunmanProfile) {
@@ -366,23 +366,20 @@ export class Waves {
       if (f.t <= 0) { disposeLoose(f.m, SHARED_GEO); this.puffs.splice(this.puffs.indexOf(f), 1); }
     }
   }
-  /** Brillo del aviso en la boca del arma (o en el pecho): crece mientras se prepara el ataque. Dos mallas, solo visibles entonces. */
+  /** Aviso en la boca del arma, en la punta del machete o en el pecho: crece mientras se prepara el ataque (tellfx.ts). */
   private tell(d: Dummy) {
-    const k = d.warnK; let g = d.group.userData.tell as THREE.Group | undefined;
-    if (k <= 0) { if (g) g.visible = false; return; }
-    if (!g) {
-      const mat = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-      g = new THREE.Group(); g.userData.owned = true; const heavy = (d.chase?.damage ?? 0) >= HEAVY_HIT;
-      g.add(new THREE.Mesh(tellCore, mat(0xffe0b0)), new THREE.Mesh(tellRing, mat(heavy ? 0xff3a1e : 0xff9a3a))); d.group.add(g); d.group.userData.tell = g;
+    const k = d.warnK; let m = d.group.userData.tell as THREE.Mesh | undefined;
+    if (k <= 0) { if (m) m.visible = false; return; }
+    if (!m) {
+      const heavy = (d.chase?.damage ?? 0) >= HEAVY_HIT;
+      m = new THREE.Mesh(TELL_GEO, tellMaterial(d.kind.cqc ? CQC[d.kind.key as CqcId].color : heavy ? 0xff3a1e : 0xff8a2a, d.kind.cqc ? 0 : 1)); // (con un arma levantada ya se ve el tiempo del golpe: sin aro)
+      m.userData.owned = true; m.userData.noHit = true; m.renderOrder = 5; d.group.add(m); d.group.userData.tell = m;
     }
-    g.visible = true; const sc = d.kind.scale ?? 1;
-    const [core, ring] = g.children as THREE.Mesh[], eye = this.player();
+    m.visible = true; const sc = d.kind.scale ?? 1, eye = this.player();
     // (sin arma, delante del cuerpo por el lado que ves: si no, el propio enemigo lo tapa)
-    if (!d.muzzlePos(_vp)) { _vp.copy(d.center); _vd.set(eye.x - _vp.x, eye.y + 1.5 - _vp.y, eye.z - _vp.z).normalize(); _vp.addScaledVector(_vd, TELL_OUT[d.kind.shape ?? ""] ?? 0.5 * sc); }
-    g.position.copy(d.group.worldToLocal(_vp));
-    ring.lookAt(eye.x, eye.y + 1.5, eye.z);
-    core.scale.setScalar((0.25 + 0.75 * k) * sc); ring.scale.setScalar((1.9 - 1.1 * k) * sc); // (el aro se cierra: cuando llega al centro, sale el golpe)
-    (core.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * k; (ring.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.6 * k;
+    if (!(d.kind.cqc ? d.puntaPos(_vp) : d.muzzlePos(_vp))) { _vp.copy(d.center); _vd.set(eye.x - _vp.x, eye.y + 1.5 - _vp.y, eye.z - _vp.z).normalize(); _vp.addScaledVector(_vd, TELL_OUT[d.kind.shape ?? ""] ?? 0.5 * sc); }
+    m.position.copy(d.group.worldToLocal(_vp)); m.lookAt(eye.x, eye.y + 1.5, eye.z); m.scale.setScalar(0.8 * sc);
+    (m.material as THREE.ShaderMaterial).uniforms.k.value = k;
   }
   /** Impactos anunciados: un círculo rojo en el suelo que se llena; al acabar, explosión con daño de área al jugador. */
   private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: THREE.Mesh; fill: THREE.Mesh; shell?: { m: THREE.Mesh; from: THREE.Vector3 } }[] = [];
