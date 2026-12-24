@@ -2,6 +2,7 @@
 // nódulos, el verdugo que se sube a la pared, el engendro con condensadores y franjas del suelo, y el polymorph con su
 // clon. Sin luces reales: avisos planos en el suelo (dicen dónde duele) y, al golpear, los efectos de animefx.ts.
 import * as THREE from "three";
+import { groundDisc, groundFan, groundSize, groundStripe, groundTick, type GroundMark } from "./groundfx";
 import type { Dummy } from "./dummies";
 import { animeFx, sueloBajo } from "./animefx";
 import { stageBossSfx } from "./bossfx";
@@ -26,10 +27,6 @@ export interface StageFightWorld {
 /** Color de cada ataque: bilis, energía del reactor, fuego del salto y filo del zarpazo. */
 const COL = { vomit: 0x9ac83a, stripe: 0x4aa8ff, slam: 0xff7a2a, claw: 0xff4a2a } as const;
 
-const flat = (color: number, opacity = 0.85) => new THREE.MeshBasicMaterial({
-  color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-});
-
 /**
  * Pelea de un jefe de etapa. `update` lee el daño que han recibido el cuerpo y sus partes, avanza la máquina de
  * estados, coloca lo que se ve y aplica los ataques que tocan al jugador.
@@ -42,10 +39,10 @@ export class StageBossFight {
   private lastBody: number;
   private clone: Dummy | null = null;
   private lastClone = 0;
-  private readonly spots: THREE.Mesh[] = [];
-  private readonly lanes: THREE.Mesh[] = [];
-  private readonly slam: THREE.Mesh;
-  private readonly claw: THREE.Mesh;
+  private readonly spots: GroundMark[] = [];
+  private readonly lanes: GroundMark[] = [];
+  private readonly slam: GroundMark;
+  private readonly claw: GroundMark;
   private hitDone = false;
   private slamAt = new THREE.Vector3();
 
@@ -56,18 +53,18 @@ export class StageBossFight {
     boss.chase = null;
     // Charcos de la vomitoria (6 máx.) y aros del salto
     for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), flat(0xff8a2a, 0.4));
-      m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; this.g.add(m); this.spots.push(m);
+      const m = groundDisc(STAGE.carrion.vomitRadius, 0xff8a2a);
+      m.position.y = 0.04; m.visible = false; this.g.add(m); this.spots.push(m);
     }
     // Franjas del reactor (3): cajas largas que cruzan la sala
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(STAGE.overcharge.stripeWidth, this.w.radius * 2), flat(0x7ad8ff, 0.32));
-      m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.visible = false; this.g.add(m); this.lanes.push(m);
+      const m = groundStripe(STAGE.overcharge.stripeWidth, this.w.radius * 2, 0x7ad8ff);
+      m.position.y = 0.05; m.visible = false; this.g.add(m); this.lanes.push(m);
     }
-    this.slam = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40), flat(0xff6a2a, 0.5));
-    this.slam.rotation.x = -Math.PI / 2; this.slam.position.y = 0.05; this.slam.visible = false; this.g.add(this.slam);
-    this.claw = new THREE.Mesh(new THREE.CircleGeometry(1, 24, -Math.PI / 3, (Math.PI * 2) / 3), flat(0xff5a2a, 0.35));
-    this.claw.rotation.x = -Math.PI / 2; this.claw.visible = false; this.g.add(this.claw);
+    this.slam = groundDisc(STAGE.butcher.slamRadius, 0xff6a2a);
+    this.slam.position.y = 0.05; this.slam.visible = false; this.g.add(this.slam);
+    this.claw = groundFan(4, 0xff5a2a, Math.PI / 3);
+    this.claw.visible = false; this.g.add(this.claw);
     this.spawnParts();
     if (this.state.clone) this.spawnClone(this.state.clone.hp);
   }
@@ -165,24 +162,20 @@ export class StageBossFight {
     for (const m of this.lanes) m.visible = false;
     this.slam.visible = false; this.claw.visible = false;
     if (!a) return;
-    const warn = a.stage === "warn";
-    const col = warn ? 0xffa040 : 0xff4a2a;
+    const warn = a.stage === "warn", k = warn ? a.t / STAGE.warn : 1;
+    const col = warn ? 0xffa040 : 0xff4a2a, pinta = (m: GroundMark) => { m.visible = true; m.material.color.setHex(col); groundTick(m, k, this.state.t, !warn); };
     // (los avisos van sobre el suelo real de la sala: en las salas elevadas el 0,05 los dejaría bajo la plataforma)
     const gy = this.floor + 0.06;
     if (a.kind === "vomit") {
       a.spots.forEach((p, i) => {
         const m = this.spots[i]; if (!m) return;
-        m.visible = true; m.position.set(p.x, gy, p.z); m.scale.setScalar(STAGE.carrion.vomitRadius);
-        (m.material as THREE.MeshBasicMaterial).color.setHex(col);
-        (m.material as THREE.MeshBasicMaterial).opacity = warn ? 0.3 + 0.1 * Math.sin(this.state.t * 8) : 0.6;
+        pinta(m); m.position.set(p.x, gy, p.z);
       });
     } else if (a.kind === "stripe") {
       const c = this.centre();
       a.lanes.forEach((lane, i) => {
         const m = this.lanes[i]; if (!m) return;
-        m.visible = true; m.position.set(c.x + lane, gy, c.z);
-        (m.material as THREE.MeshBasicMaterial).color.setHex(col);
-        (m.material as THREE.MeshBasicMaterial).opacity = warn ? 0.25 + 0.1 * Math.sin(this.state.t * 9) : 0.55;
+        pinta(m); m.position.set(c.x + lane, gy, c.z);
       });
     } else if (a.kind === "slam") {
       if (warn && !this.slam.visible) {
@@ -191,15 +184,12 @@ export class StageBossFight {
         const ang = Math.atan2(p.z - c.z, p.x - c.x);
         this.slamAt.set(c.x + Math.cos(ang) * d, 0, c.z + Math.sin(ang) * d);
       }
-      this.slam.visible = true; this.slam.position.set(this.slamAt.x, gy, this.slamAt.z);
-      this.slam.scale.setScalar(STAGE.butcher.slamRadius);
-      (this.slam.material as THREE.MeshBasicMaterial).color.setHex(col);
+      pinta(this.slam); this.slam.position.set(this.slamAt.x, gy, this.slamAt.z);
     } else if (a.kind === "claw" || a.kind === "lunge") {
       // Abanico delante del jefe: el mismo ángulo y alcance que el golpe
       const b = this.boss.group.position;
-      this.claw.visible = true; this.claw.position.set(b.x, gy, b.z); this.claw.scale.setScalar(a.radius || 4);
-      this.claw.rotation.set(-Math.PI / 2, 0, -a.angle);
-      (this.claw.material as THREE.MeshBasicMaterial).color.setHex(col);
+      pinta(this.claw); groundSize(this.claw, a.radius || 4); this.claw.position.set(b.x, gy, b.z);
+      this.claw.rotation.y = -a.angle;
     }
   }
 

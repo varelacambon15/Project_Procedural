@@ -46,6 +46,7 @@ import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
 import { escala, Reparto, Turnos } from "./tiroteo";
 import { TELL_GEO, tellMaterial } from "./tellfx";
+import { GROUND_GEO, groundDisc, groundTick, type GroundMark } from "./groundfx";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 export type { WaveModifier };
 
@@ -97,7 +98,7 @@ const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Brillo del aviso de ataque (ver `tell`). */
 /** Cuánto sobresale el aviso del centro del cuerpo (m) en los robots más anchos. */
 const TELL_OUT: Record<string, number> = { sentinel: 0.95, turret: 0.6, hound: 0.75, mech: 1.1, spider: 0.6, bomber: 0.6 };
-const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, TELL_GEO]);
+const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, TELL_GEO, GROUND_GEO]);
 /** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
 const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
 function tracerGeo(gm: GunmanProfile) {
@@ -186,7 +187,7 @@ export class Waves {
     this.volleys = []; // (si no, el jefe ya retirado seguía lanzando ráfagas)
     this.bursts = []; for (const a of this.aims) disposeLoose(a.line, SHARED_GEO); this.aims = [];
     for (const b of this.beams) disposeLoose(b.m, SHARED_GEO); this.beams = [];
-    for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); disposeLoose(s.fill, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
+    for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
     for (const d of this.domes) { disposeLoose(d.m); if (d.d.alive) d.d.domeShield = 0; } this.domes = [];
     for (const m of this.mines) disposeLoose(m.mesh); this.mines = [];
     for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = [];
@@ -382,16 +383,13 @@ export class Waves {
     (m.material as THREE.ShaderMaterial).uniforms.k.value = k;
   }
   /** Impactos anunciados: un círculo rojo en el suelo que se llena; al acabar, explosión con daño de área al jugador. */
-  private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: THREE.Mesh; fill: THREE.Mesh; shell?: { m: THREE.Mesh; from: THREE.Vector3 } }[] = [];
+  private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: GroundMark; shell?: { m: THREE.Mesh; from: THREE.Vector3 } }[] = [];
   /** Mech: cuenta atrás hasta su próxima andanada de misiles. */ private salvos: { d: Dummy; t: number; dmg: number }[] = [];
   private strike(at: THREE.Vector3, r: number, t: number, dmg: number, from?: THREE.Vector3) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r, 40), toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }), "danger", 0xff3a1e));
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 40), toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }), "danger", 0xff3a1e));
-    for (const m of [ring, fill]) { m.rotation.x = -Math.PI / 2; m.position.set(at.x, 0.04, at.z); this.scene.add(m); }
-    fill.scale.setScalar(0.01);
+    const ring = groundDisc(r, 0xff3a1e); toned(ring.material, "danger", 0xff3a1e); ring.position.set(at.x, 0.04, at.z); this.scene.add(ring);
     let shell: { m: THREE.Mesh; from: THREE.Vector3 } | undefined;
     if (from) { const m = new THREE.Mesh(shellGeo, new THREE.MeshStandardMaterial({ color: 0x2a2620, emissive: 0xff6a1a, emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.4 })); m.position.copy(from); this.scene.add(m); shell = { m, from: from.clone() }; }
-    this.strikes.push({ at: at.clone().setY(0), r, t, max: t, dmg, ring, fill, shell }); this.ev.onWarn?.("fall", at.clone().setY(0.5), t, true);
+    this.strikes.push({ at: at.clone().setY(0), r, t, max: t, dmg, ring, shell }); this.ev.onWarn?.("fall", at.clone().setY(0.5), t, true);
   }
   /** Bombardero: suelta una bomba sobre donde estás; el círculo avisa 1,2 s antes. */
   private bomb(d: Dummy, dmg: number) {
@@ -586,7 +584,7 @@ export class Waves {
     }
     for (const s of [...this.strikes]) {
       s.t -= dt; const k = 1 - Math.max(0, s.t) / s.max;
-      s.fill.scale.setScalar(Math.max(0.01, k)); (s.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * Math.abs(Math.sin(k * k * 30));
+      groundTick(s.ring, k, s.max - s.t);
       if (s.shell) {
         _vp.copy(s.shell.m.position);
         s.shell.m.position.lerpVectors(s.shell.from, s.at, k * k); // (cae acelerando)
@@ -595,11 +593,11 @@ export class Waves {
         if (wall) {
           this.scene.remove(s.shell.m); s.shell = undefined;
           s.at.set(wall.x, 0, wall.z); s.t = Math.min(s.t, 0.02);
-          for (const m of [s.ring, s.fill]) m.position.set(wall.x, m.position.y, wall.z);
+          s.ring.position.set(wall.x, s.ring.position.y, wall.z);
         }
       }
       if (s.t > 0) continue;
-      for (const m of [s.ring, s.fill]) this.scene.remove(m); if (s.shell) this.scene.remove(s.shell.m);
+      disposeLoose(s.ring, SHARED_GEO); if (s.shell) this.scene.remove(s.shell.m);
       this.strikes.splice(this.strikes.indexOf(s), 1);
       this.ev.onBlast?.(s.at.clone().setY(0.3), s.r);
       const pl = this.decoy?.() ?? this.player(), hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
