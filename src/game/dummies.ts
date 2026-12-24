@@ -247,6 +247,22 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de Upkeep+Misc de update (solo medición, tools/upkeepmisc-costes.ts): apagada por
+ *  defecto; encendida subdivide ambos bloques por tramos reales y totaliza cada bloque. */
+export const upkeepProbe = {
+  on: false,
+  timersMs: 0, calleesMs: 0, stasisMs: 0, groundMs: 0, knockMs: 0, fallHeldMs: 0,
+  upkeepTotalMs: 0, upkeepCalls: 0,
+  glitchMs: 0, pathMs: 0, burnMs: 0, springsMs: 0,
+  miscTotalMs: 0, miscCalls: 0,
+  reset() {
+    this.timersMs = this.calleesMs = this.stasisMs = this.groundMs = this.knockMs = this.fallHeldMs = 0;
+    this.upkeepTotalMs = 0; this.upkeepCalls = 0;
+    this.glitchMs = this.pathMs = this.burnMs = this.springsMs = 0;
+    this.miscTotalMs = 0; this.miscCalls = 0;
+  },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1966,11 +1982,16 @@ export class Dummy {
   }
 
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
+    const um0 = upkeepProbe.on ? performance.now() : 0; let umL = um0;
+    const umMark = upkeepProbe.on ? (k: "timersMs" | "calleesMs" | "stasisMs" | "groundMs" | "knockMs" | "fallHeldMs") => { const t = performance.now(); upkeepProbe[k] += t - umL; umL = t; } : null;
+    const umEnd = upkeepProbe.on ? () => { upkeepProbe.upkeepTotalMs += performance.now() - um0; upkeepProbe.upkeepCalls++; } : null;
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
     this.dodgeT = Math.max(0, this.dodgeT - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    umMark?.("timersMs");
     this.cutTick(dt);
     this.tickMarks(dt);
     this.nivel(camera);
+    umMark?.("calleesMs");
     // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
     if (this.stasisB && this.alive) {
       const landed = stasisTick(this.stasisB, dt, this.flyY ? this.flyY : 0);
@@ -1985,22 +2006,26 @@ export class Dummy {
         }
       }
     }
+    umMark?.("stasisMs");
     if (this.liftT > 0 && this.alive) { this.liftT -= dt; const y = this.group.position.y; this.group.position.y = y + (this.liftH - y) * Math.min(1, dt * 3); this.group.rotation.z = Math.sin(this.liftT * 2) * 0.25; }
     // (04/12: el suelo puede estar en alto —balcones, azoteas de la ProcNet—; al salirse del borde, cae)
     const gy = this.flyY ? 0 : groundY(this.group.position.x, this.group.position.z, this.group.position.y + 0.45);
     if (this.liftT > 0 && this.alive) { /* (levantado: arriba) */ }
     else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
     else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
+    umMark?.("groundMs");
     this.staggerT = Math.max(0, this.staggerT - dt);
     // (E09, torreta: clavada a su base; sin esto el retroceso de cada disparo la empujaba fuera de la sala, y al salir
     //  del borde de su cobertura caía o se metía en las paredes. Lo que la mueva otro efecto vuelve aquí mismo)
     if (this.kind.fixed) { this.knock.set(0, 0, 0); if (this.alive) this.group.position.set(this.home.x, this.group.position.y, this.home.z); }
     else if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
+    umMark?.("knockMs");
     const px0 = this.group.position.x, pz0 = this.group.position.z;
     this.fallCd = Math.max(0, this.fallCd - dt); this.recentDmg = Math.max(0, this.recentDmg - dt / KNOCKDOWN.window * this.maxHp * KNOCKDOWN.frac);
     if (this.fallT >= 0) { this.fallT += dt; if (!this.alive || !knockPose(this.fallT)) this.fallT = -1; }
     if (this.reloadIn > 0) { this.reloadIn -= dt; if (this.reloadIn <= 0) this.reloadT = this.reloadDur; } else this.reloadT = Math.max(0, this.reloadT - dt);
     const held = this.fallT >= 0 || this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
+    umMark?.("fallHeldMs"); umEnd?.();
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
@@ -2164,6 +2189,9 @@ export class Dummy {
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
     if (!frozen) this.animStyle(dt, Math.max(moving, this.pathW));
     if (this.model && this.alive && !frozen) this.animModel(dt, Math.max(moving, this.pathW));
+    const mi0 = upkeepProbe.on ? performance.now() : 0; let miL = mi0;
+    const miMark = upkeepProbe.on ? (k: "glitchMs" | "pathMs" | "burnMs" | "springsMs") => { const t = performance.now(); upkeepProbe[k] += t - miL; miL = t; } : null;
+    const miEnd = upkeepProbe.on ? () => { upkeepProbe.miscTotalMs += performance.now() - mi0; upkeepProbe.miscCalls++; } : null;
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);
@@ -2175,6 +2203,7 @@ export class Dummy {
       this.body.visible = this.phaseT <= 0 && (settings.reduceFlash || !(Math.random() < 0.06));
       for (const m of this.mats) if (!this.glowSkip.has(m)) { if (settings.reduceFlash) m.emissive.setRGB(0.1, 0.8, 0.7).multiplyScalar(0.55); else m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4); }
     }
+    miMark?.("glitchMs");
     if (this.path && this.alive && !held) {
       const prev = this.group.position.clone();
       this.path.t += dt * this.path.speed / this.path.a.distanceTo(this.path.b);
@@ -2190,6 +2219,7 @@ export class Dummy {
         if (this.legs.length || this.model?.humanoid) this.walkT += dt * Math.min(30, gaitRate(v, this.model?.humanoid ? 0.5 * Math.min(1, v / 2.2) : 0.36)) / (this.kind.scale ?? 1);
       }
     }
+    miMark?.("pathMs");
     if (this.alive && this.burnT > 0) {
       this.burnT -= dt; this.burnTick += dt;
       if (this.burnTick >= 0.5) { this.burnTick = 0; this.damage(this.burnDps * 0.5, "fuego", false, this.center); }
@@ -2204,6 +2234,7 @@ export class Dummy {
       const p = this.group.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.45 * sc, (0.7 + Math.random() * 1.3) * sc, (Math.random() - 0.5) * 0.3 * sc));
       gore.bit(p, new THREE.Vector3((Math.random() - 0.5) * 0.4, fire ? 0.9 + Math.random() * 0.6 : (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.4), fire ? (Math.random() < 0.5 ? 0xff8a2a : 0xffc04a) : 0x9fe0ff, { glow: true, g: false, life: fire ? 0.7 : 0.18 });
     }
+    miMark?.("burnMs");
     // Empuje: muelle amortiguado que devuelve el cuerpo a su sitio
     this.pushOff.addScaledVector(this.pushV, dt); this.pushV.multiplyScalar(Math.max(0, 1 - dt * 6)); this.pushOff.multiplyScalar(Math.max(0, 1 - dt * 3));
     this.flash = Math.max(0, this.flash - dt);
@@ -2220,6 +2251,7 @@ export class Dummy {
     this.kick *= Math.exp(-14 * dt);
     this.limpT = Math.max(0, this.limpT - dt); const limp = hitCurve(this.limpT, this.limpDur), limpDip = 0.06 + 0.12 * this.limpK * (this.kind.scale ?? 1);
     this.snapV.addScaledVector(this.snap, -150 * dt); this.snapV.multiplyScalar(Math.max(0, 1 - 13 * dt)); this.snap.addScaledVector(this.snapV, dt).clampScalar(-0.75, 0.75);
+    miMark?.("springsMs"); miEnd?.();
     // Muerte: cae hacia donde le dispararon (rodillas que ceden, golpe contra el suelo con un pequeño rebote)
     const topples = !this.kind.shape || String(this.kind.shape) === "mech", heavy = topples && (!!this.kind.boss || !!this.kind.shape); // los robots grandes de suelo tambien caen
     if (!this.alive && this.deathTilt === 0 && topples) { this.deathTilt = 0.01; if (Math.abs(this.deathDir.x) + Math.abs(this.deathDir.y) < 0.1) this.deathDir.y = -1; } // (muertes sin disparo: fuego, súper…)
