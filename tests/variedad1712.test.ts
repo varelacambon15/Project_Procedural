@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HUMANOID_FOR_KIND, HUMANOID_SHAPES, humanoidFor, type HumanoidShape } from "../src/game/enemymodels";
+import { DETALLADOS, HUMANOID_FOR_KIND, HUMANOID_SHAPES, humanoidFor, type HumanoidShape } from "../src/game/enemymodels";
 
 interface Gltf {
   nodes: { name?: string; mesh?: number; children?: number[] }[];
@@ -71,8 +71,8 @@ describe("17/12: el granadero entra en el plantel (D6/D2)", () => {
     for (const [pieza, hueso] of esperado) expect(padreDe(g, pieza), `${pieza} no cuelga de ${hueso}`).toBe(hueso);
   });
 
-  it("todos los humanoides caben en 4.000 tris montados y el granadero va sin texturas, luces ni cámaras", () => {
-    for (const s of HUMANOID_SHAPES) expect(tris(glbJson(s)), `${s}: fuera de presupuesto`).toBeLessThanOrEqual(4000);
+  it("todos los humanoides caben en su tope (8.000 los detallados del 24/12, 4.000 el resto) y el granadero va sin texturas, luces ni cámaras", () => {
+    for (const s of HUMANOID_SHAPES) expect(tris(glbJson(s)), `${s}: fuera de presupuesto`).toBeLessThanOrEqual(DETALLADOS.has(s) ? 8000 : 4000);
     const g = glbJson("humanoide_granadero");
     expect(tris(g)).toBe(3874);
     const mats = new Set(g.materials.map((m) => m.name));

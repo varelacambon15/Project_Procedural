@@ -46,16 +46,19 @@ let scene: THREE.Scene | null = null;
 let backdrop: THREE.Mesh | null = null;
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
 
+/** Renderizador compartido de iconos y figuras de la interfaz (un solo contexto WebGL para todos). */
+export const studioRenderer = (): THREE.WebGLRenderer => (renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
+
 /**
  * Foto de un icono con el estudio común: vista 3/4, encuadre ortográfico al 82 %, fondo degradado y PNG con alfa.
  * Devuelve la imagen como data URL (se cachea fuera, por tipo y rareza).
  */
 export function renderIcon(object: THREE.Object3D, o: IconRenderOptions = {}): string {
   const W = o.width ?? 320, H = o.height ?? 140, aspect = W / H;
-  if (!renderer) {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  studioRenderer();
+  if (!scene) {
     scene = new THREE.Scene();
-    studioSetup(scene, renderer);
+    studioSetup(scene, renderer!);
     backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
       map: backdropTexture(), transparent: true, depthWrite: false, toneMapped: false,
     }));

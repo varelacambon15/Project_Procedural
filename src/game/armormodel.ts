@@ -43,6 +43,9 @@ function glbObject(src: THREE.Object3D, rarity: ArmorRarity): THREE.Group {
   return g;
 }
 
+/** Copia de la pieza buena (la de la foto) para la figura holográfica del inventario; null si aún no ha cargado. */
+export const armorHoloObject = (slot: ArmorSlot, variant: ArmorVariant): THREE.Object3D | null => glbs[`${variant}:${slot}:foto`]?.clone(true) ?? null;
+
 const plate = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.55 });
 const glow = (c: string) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: new THREE.Color(c), emissiveIntensity: 1.6 });
 

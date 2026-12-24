@@ -7,7 +7,7 @@ import { fillNadeThumbs } from "./shop";
 import { fillGadgetThumbs } from "../gadgetthumb";
 import type { GadgetSpec } from "../gadgets";
 import { armorCard, armorTile, gadgetCard, gadgetTile, grenadeCard, grenadeTile } from "./common";
-import { armorHoloSVG } from "./holo";
+import { HOLO_H, HOLO_W, runHoloFigure } from "./holofig";
 import { fillArmorThumbs } from "../armormodel";
 import { shieldOf } from "../armor";
 import type { ArmorSpec } from "../armor";
@@ -315,7 +315,7 @@ export class InventoryScreen {
   /** Pestaña Armadura: silueta holográfica con las tres ranuras apiladas al lado; debajo, las piezas guardadas. */
   private renderArmor() {
     const i = this.inv, sel = this.armorSel;
-    const holo = armorHoloSVG({ head: i.wornOf("head"), torso: i.wornOf("torso"), legs: i.wornOf("legs") });
+    const holo = `<canvas class="holo holo3d" width="${HOLO_W}" height="${HOLO_H}" data-holofig aria-hidden="true"></canvas>`;
     const slot = (sl: "head" | "torso" | "legs") => { const a = i.wornOf(sl); return `<div class="slotwrap" data-armorslot="${sl}">${a ? armorTile(a, { sel: this.selArmor === a.uid, slot: t(`ar.key.${sl}`), attrs: `data-armor="${a.uid}" draggable="true"` }) : `<div class="tile empty"><span class="slotno">${t(`ar.key.${sl}`)}</span>${t(`ar.slot.${sl}`)}</div>`}</div>`; };
     const bag = i.armors.filter((a) => !i.wornList.includes(a));
     const tot = i.wornList.reduce((s2, a) => s2 + (a?.reduction ?? 0), 0);
@@ -329,6 +329,7 @@ export class InventoryScreen {
       </section>
       <section class="panel detail">${sel ? this.armorCardHTML(sel) : this.selWatch ? this.watchPanel() : `<div class="card empty">${t("ar.pick")}</div>`}</section>`;
     this.animWatch();
+    runHoloFigure(this.el.querySelector<HTMLCanvasElement>("[data-holofig]"), { head: i.wornOf("head"), torso: i.wornOf("torso"), legs: i.wornOf("legs") }, watchDef(i.watch)?.color ?? null, () => this.isOpen);
     fillArmorThumbs(this.el);
     $("inv-credits").textContent = `${i.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Q / E", "LB / RB", t("ui.tabs")) + keyHint("Esc", "Ⓑ", t("ui.back"));
