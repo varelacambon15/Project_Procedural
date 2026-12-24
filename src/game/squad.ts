@@ -4,7 +4,7 @@ import type { P2 } from "./enemyai";
 import {
   assignRoles, assignTactics, baseTactic, CHARGERS, DOME_COOLDOWN, DOME_MAX_FRAC, DOME_SECONDS, eliteDownAlert,
   escortPoint, flankTarget, medicPost, pickDomeTarget, retreatPoint, roleTelegraph, shouldThrowGrenade, sniperMine,
-  sniperRelocate, sniperPost, SNIPER_MINE_COOLDOWN, SNIPER_RELOAD_SHOTS, wantsTurret,
+  sniperRelocate, sniperPost, SNIPER_MINE_COOLDOWN, SNIPER_RELOAD_SHOTS, wantsTurret, MUTE_KINDS, turretWakeCallout,
   FLUSH_AFTER, FLUSH_UNTIL, GRENADE_REACT, grenadeReaction, HURT_RETREAT_SECONDS, MAX_SUPPRESSING, PEEK_HIDE, PEEK_OUT, peekPoints, pickCoverSpot, wantsHurtRetreat, wantsSuppress,
   GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, RETREAT_SECONDS, type CoverBox, type CoverSpot, type Role, type Tactic, type TacticMember, type TacticOrder,
 } from "./squadai";
@@ -32,8 +32,8 @@ export interface SquadOut {
   /** Avisos de este paso, por prioridad (Waves los pasa a la radio, que filtra con su puerta). */ callouts: Callout[];
 }
 
-/** Tipos que no hablan por radio (jefes, glitch, lanzadores de esferas). */
-const MUTE = new Set(["warden", "boss", "glitch", "caster"]);
+/** Tipos que no hablan por radio (jefes, glitch, lanzadores de esferas); la lista vive en squadai (MUTE_KINDS). */
+const MUTE = MUTE_KINDS;
 /** Tipos que lanzan granada. */
 const THROWERS = new Set(["gunner", "cyberelite", "cybercaptain", "commander"]); // (E12: granadas del ciberélite y el cibercapitán; el gunner conserva la suya)
 /** Tipos que despliegan mini-torretas (E12: el cibercapitán y su equipo pesado). */
@@ -167,7 +167,7 @@ export class Squad {
       const dx = player.x - m.pos.x, dz = player.z - m.pos.z, l = Math.hypot(dx, dz) || 1;
       out.turrets.push({ num: m.num, at: { x: m.pos.x - (dz / l) * 1.2, z: m.pos.z + (dx / l) * 1.2 } });
       this.turretDone.add(m.num);
-      if (!MUTE.has(m.key)) out.callouts.push({ situacion: "order_suppress", num: m.num });
+      const wake = turretWakeCallout(m.key); if (wake) out.callouts.push({ situacion: wake, num: m.num });
     }
     // Sanitario: cúpula sobre el aliado malherido más cercano; francotirador: mina y huida si el jugador se acerca.
     for (const m of alive) {
@@ -243,7 +243,7 @@ export class Squad {
       if (!TURRET_CAPTAINS.has(m.key) || !m.sees) continue;
       const next = this.turretCd.get(m.num);
       if (next === undefined) { this.turretCd.set(m.num, now + TURRET_FIRST); continue; }
-      if (now >= next) { out.turrets.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z } }); this.turretCd.set(m.num, now + TURRET_COOLDOWN); }
+      if (now >= next) { out.turrets.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z } }); this.turretCd.set(m.num, now + TURRET_COOLDOWN); const wake = turretWakeCallout(m.key); if (wake) out.callouts.push({ situacion: wake, num: m.num }); }
     }
     out.callouts.sort((a, b) => (PRIORITY[a.situacion] ?? 3) - (PRIORITY[b.situacion] ?? 3));
     return out;

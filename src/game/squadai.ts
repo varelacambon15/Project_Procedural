@@ -127,6 +127,17 @@ export function wantsTurret(kind: string, deployed: number): boolean {
   return TURRETERS.test(kind) && deployed < MAX_TURRETS_PER_COMBAT;
 }
 
+/** Tipos que no hablan por radio (jefes, glitch, lanzadores): nunca emiten aviso de voz. */
+export const MUTE_KINDS: ReadonlySet<string> = new Set(["warden", "boss", "glitch", "caster"]);
+/**
+ * Aviso al desplegar una torreta (su «despertar»): reusa el cue `order_suppress` del banco, el mismo
+ * que ya anunciaba la torreta del comandante. Solo para tipos que despliegan torreta y pueden hablar;
+ * null si es mudo o no despliega torretas. Se emite una vez por despliegue (el relevo vive en squad.ts).
+ */
+export function turretWakeCallout(kind: string): string | null {
+  return TURRETERS.test(kind) && !MUTE_KINDS.has(kind) ? "order_suppress" : null;
+}
+
 /** Cúpula del sanitario (fase 2): umbral de herida del aliado, alcance, duración, enfriamiento y fracción de vida. */
 export const DOME_HURT = 0.5, DOME_REACH = 11, DOME_SECONDS = 6, DOME_COOLDOWN = 14, DOME_MAX_FRAC = 0.45;
 /** Aliado vivo (no el propio médico) más herido por encima de `minHurt` y a menos de `reach`; null si no hay. */
