@@ -247,6 +247,19 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de coste del subbloque base de piernas en Dummy.build (solo medición,
+ *  tools/dummybuildbase-costes.ts): apagada por defecto; encendida subdivide
+ *  esqueleto/muslo/espinilla/pie por pierna (lo intercalado va a ajenoMs). */
+export const baseProbe = {
+  on: false,
+  skelMs: 0, musloMs: 0, espinillaMs: 0, pieMs: 0, ajenoMs: 0,
+  totalMs: 0, calls: 0,
+  reset() {
+    this.skelMs = this.musloMs = this.espinillaMs = this.pieMs = this.ajenoMs = 0;
+    this.totalMs = this.calls = 0;
+  },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1000,20 +1013,30 @@ export class Dummy {
     }
     const cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 4, 10);
     const L = this.look;
+    const bb0 = baseProbe.on ? performance.now() : 0; let bbL = bb0;
+    const bbMark = baseProbe.on ? (k: "skelMs" | "musloMs" | "espinillaMs" | "pieMs" | "ajenoMs") => { const t = performance.now(); baseProbe[k] += t - bbL; bbL = t; } : null;
+    const bbEnd = baseProbe.on ? () => { baseProbe.totalMs += performance.now() - bb0; baseProbe.calls++; } : null;
     if (!L) {
       // (la peana va fuera del cuerpo: no se inclina con los impactos ni se desintegra)
       for (const [geo, y] of PEANA_GEO) { const m = new THREE.Mesh(geo, standMat); m.name = "peana"; m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
       this.part(cap(0.085, 0.62), skin, -0.11, 0.98, 0, "limb");
       this.part(cap(0.085, 0.62), skin, 0.11, 0.98, 0, "limb");
+      bbMark?.("ajenoMs"); bbMark?.("skelMs"); bbMark?.("musloMs"); bbMark?.("espinillaMs"); bbMark?.("pieMs"); bbEnd?.();
     } else {
       // Sin peana: piernas completas hasta el suelo, con pies; cada pierna gira desde la cadera al andar
       for (const x of [-0.11, 0.11]) {
+        bbMark?.("ajenoMs");
         const hip = new THREE.Group(); hip.position.set(x, 1.27, 0); this.body.add(hip); this.legs.push(hip);
         // Rodilla: la mitad baja de la pierna cuelga de ella y se dobla al dar el paso (antes la pierna era rígida)
         const knee = new THREE.Group(); knee.position.y = -0.6; hip.add(knee); this.knees.push(knee);
         const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, z = 0, zone: Zone | null = "limb") => { const m = new THREE.Mesh(geo, mat); const low = y < -0.6; m.position.set(0, low ? y + 0.6 : y, z); m.castShadow = true; (low ? knee : hip).add(m); if (zone) { m.userData = { dummy: this, zone }; this.hitboxes.push(m); } return m; };
-        add(cap(0.09, 0.5), skin, -0.33); add(cap(0.075, 0.5), skin, -0.92);
+        bbMark?.("skelMs");
+        add(cap(0.09, 0.5), skin, -0.33);
+        bbMark?.("musloMs");
+        add(cap(0.075, 0.5), skin, -0.92);
+        bbMark?.("espinillaMs");
         add(new THREE.BoxGeometry(0.13, 0.08, 0.24), skinDark, -1.23, 0.04);
+        bbMark?.("pieMs");
         // Soldado de la simulación (referencias de Coded Arms): rodillera, espinillera y bota gruesa con suela
         add(new THREE.BoxGeometry(0.13, 0.12, 0.1), armorMat, -0.62, 0.07, null);
         add(new THREE.BoxGeometry(0.11, 0.3, 0.06), armorMat, -0.9, 0.065, null);
@@ -1021,6 +1044,7 @@ export class Dummy {
         add(new THREE.BoxGeometry(0.16, 0.035, 0.3), soleMat, -1.26, 0.05, null);
         const vein = veinMat(kind); if (vein) { add(new THREE.BoxGeometry(0.012, 0.42, 0.012), vein, -0.4, 0.088, null); add(new THREE.BoxGeometry(0.012, 0.36, 0.012), vein, -0.9, 0.1, null); }
       }
+      bbMark?.("ajenoMs"); bbEnd?.();
     }
     this.part(new THREE.BoxGeometry(0.36, 0.2, 0.2), skinDark, 0, 1.38, 0, "body");
     this.part(cap(0.19, 0.38), skin, 0, 1.68, 0, "body").scale.set(1.15, 1, 0.75);
