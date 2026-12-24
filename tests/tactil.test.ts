@@ -59,3 +59,20 @@ describe("táctil: botón E mantenido (recoger del suelo)", () => {
     expect(dropped.interact).toBe(false);
   });
 });
+
+describe("táctil: equipamiento (gadget)", () => {
+  it("existe el botón y llega como gadget+gadgetHeld mantenidos hasta soltarlo", async () => {
+    const { Input } = await import("../src/game/input");
+    const input = new Input({ addEventListener: () => undefined } as never);
+    const touch = input.touch as unknown as { el: ReturnType<typeof makeEl>; enable(): void };
+    expect(touch.el.innerHTML).toContain('data-b="gadget"');
+    touch.enable();
+    touch.el.listeners.pointerdown(fakeEv("gadget"));
+    const held = input.read(1 / 60, []);
+    expect(held.gadget).toBe(true);
+    expect(held.gadgetHeld).toBe(true);
+    touch.el.listeners.pointerup(fakeEv("gadget"));
+    const dropped = input.read(1 / 60, []);
+    expect(dropped.gadgetHeld).toBe(false);
+  });
+});

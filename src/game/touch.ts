@@ -7,6 +7,8 @@ export interface TouchState {
   fire: boolean; aim: boolean; sprint: boolean; crouch: boolean;
   /** El botón de usar sigue pulsado (recoger del suelo al soltar, equipar al mantener, como E en teclado). */
   useHeld: boolean;
+  /** El botón de equipamiento sigue pulsado (gancho: quedar colgado, como X mantenido). */
+  gadgetHeld: boolean;
   /** Botones pulsados desde la última lectura: jump, reload, use, swap, inv, pause, inspect. */
   pressed: Set<string>;
 }
@@ -16,7 +18,7 @@ const STICK_R = 56; // radio del joystick (px)
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;
-  fire = false; aim = false; sprint = false; crouch = false; useHeld = false;
+  fire = false; aim = false; sprint = false; crouch = false; useHeld = false; gadgetHeld = false;
   pressed = new Set<string>();
   private el: HTMLDivElement;
   private knob!: HTMLDivElement; private base!: HTMLDivElement;
@@ -37,6 +39,7 @@ export class TouchControls implements TouchState {
       <button class="t-btn t-crouch" data-b="crouch">⤓</button>
       <button class="t-btn t-sm t-nade" data-b="nade">✹</button>
       <button class="t-btn t-sm t-super" data-b="super">✦</button>
+      <button class="t-btn t-sm t-gadget" data-b="gadget">◆</button>
       <button class="t-btn t-use" data-b="use">E</button>
       <button class="t-btn t-swap" data-b="swap">⇄</button>
       <button class="t-btn t-sm t-inv" data-b="inv">☰</button>
@@ -67,6 +70,7 @@ export class TouchControls implements TouchState {
       else if (b === "aim") { this.aimToggle = !this.aimToggle; this.aim = this.aimToggle; }
       else if (b === "crouch") this.crouch = true;
       else if (b === "use") { this.pressed.add(b); this.useHeld = true; }
+      else if (b === "gadget") { this.pressed.add(b); this.gadgetHeld = true; }
       else this.pressed.add(b);
       return;
     }
@@ -102,11 +106,12 @@ export class TouchControls implements TouchState {
       if (btn.dataset.b === "fire") this.fire = false;
       if (btn.dataset.b === "crouch") this.crouch = false;
       if (btn.dataset.b === "use") this.useHeld = false;
+      if (btn.dataset.b === "gadget") this.gadgetHeld = false;
     }
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
-    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = false; this.lookers.clear();
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = this.gadgetHeld = false; this.lookers.clear();
     this.lookDX = this.lookDY = 0; this.pressed.clear();
     this.el.querySelectorAll(".on").forEach((x) => x.classList.remove("on"));
   }
