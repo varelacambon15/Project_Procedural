@@ -3132,7 +3132,7 @@ async function boot() {
   /** Tecla, botón o icono táctil de cada aviso. */
   const tipKey = (id: TipId): string => {
     const act = { cover: "crouch", reload: "reload", super: "super", grenade: "grenade", gadget: "gadget", workshop: "use", inventory: "inventory", skills: "inventory" }[id];
-    if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "", use: "E", inventory: "☰" }[act]!;
+    if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "◆", use: "E", inventory: "☰" }[act]!;
     if (input.device === "pad") return act === "super" ? "LB+RB" : act === "inventory" ? "View" : PAD_NAMES[input.padBinds[act === "reload" || act === "use" ? "useReload" : act]] ?? "?";
     return act === "inventory" ? "Tab" : String(input.binds[act] ?? "").replace(/^Key|^Digit/, "").replace("ControlLeft", "Ctrl").replace("ShiftLeft", "Shift");
   };

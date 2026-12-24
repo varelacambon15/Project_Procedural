@@ -337,12 +337,16 @@ body.in-menu #touch { display: none; }
 #touch .t-crouch { right: calc(110px + env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-reload { right: calc(132px + env(safe-area-inset-right, 0px)); bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-super { right: calc(254px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+#touch .t-gadget { right: calc(310px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+#touch .t-kick { right: calc(56px + env(safe-area-inset-right, 0px)); bottom: calc(288px + env(safe-area-inset-bottom, 0px)); font-size: 20px; }
+#touch .t-light { right: calc(140px + env(safe-area-inset-right, 0px)); bottom: calc(302px + env(safe-area-inset-bottom, 0px)); font-size: 20px; }
 #touch .t-nade { right: calc(198px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-use { right: calc(48px + env(safe-area-inset-right, 0px)); bottom: calc(218px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-swap { right: calc(210px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-inv { left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 #touch .t-pause { left: calc(70px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 #touch .t-map { left: calc(124px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); display: grid; place-items: center; }
+#touch .t-inspect { left: calc(178px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); font-size: 20px; }
 body.touch #hint { display: none; }
 body.touch #weaponhud { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
 
@@ -691,7 +695,6 @@ body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
   :root[data-tx] #loading .load-dest { flex: 1 0 100%; }
 }
 /* ---------- Aparatos a distancia (remotehud.ts) ---------- */
-#touch .t-gadget { right: calc(198px + env(safe-area-inset-right, 0px)); bottom: calc(206px + env(safe-area-inset-bottom, 0px)); }
 #remotehud { --rc: #ffb45a; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: #f2f5f7; font-family: var(--mono); font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); box-shadow: inset 0 0 140px rgba(0, 0, 0, .6); }
 #remotehud.rc-recon { --rc: #8fe3ff; } #remotehud.rc-rccar { --rc: #ff8d62; }
 #remotehud::before { content: ""; position: absolute; inset: max(18px, 4vh) max(22px, 4vw); background: linear-gradient(var(--rc), var(--rc)) 0 0 / 34px 2px, linear-gradient(var(--rc), var(--rc)) 0 0 / 2px 34px, linear-gradient(var(--rc), var(--rc)) 100% 0 / 34px 2px, linear-gradient(var(--rc), var(--rc)) 100% 0 / 2px 34px, linear-gradient(var(--rc), var(--rc)) 0 100% / 34px 2px, linear-gradient(var(--rc), var(--rc)) 0 100% / 2px 34px, linear-gradient(var(--rc), var(--rc)) 100% 100% / 34px 2px, linear-gradient(var(--rc), var(--rc)) 100% 100% / 2px 34px; background-repeat: no-repeat; opacity: .85; }

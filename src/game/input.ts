@@ -176,10 +176,10 @@ export class Input {
     if (t.active) {
       const tk = this.touchSensitivity * (this.sensitivity / 0.0022);
       f.moveX += t.moveX; f.moveZ += t.moveZ; f.lookX += t.lookDX * tk; f.lookY += t.lookDY * tk; t.lookDX = t.lookDY = 0;
-      f.fire ||= t.fire; f.aim ||= t.aim; f.sprint ||= t.sprint; f.crouch ||= t.crouch;
+      f.fire ||= t.fire; f.aim ||= t.aim; f.sprint ||= t.sprint; f.crouch ||= t.crouch; f.useHeld ||= t.useHeld;
       const tp = (b: string) => t.pressed.has(b);
       f.jump ||= tp("jump"); f.reload ||= tp("reload"); f.interact ||= tp("use"); f.swap ||= tp("swap");
-      f.inventory ||= tp("inv"); f.pause ||= tp("pause"); f.map ||= tp("map"); f.inspect ||= tp("inspect"); f.grenade ||= tp("nade"); f.super ||= tp("super"); f.gadget ||= tp("gadget"); f.gadgetHeld ||= t.gadget;
+      f.inventory ||= tp("inv"); f.pause ||= tp("pause"); f.map ||= tp("map"); f.inspect ||= tp("inspect"); f.grenade ||= tp("nade"); f.super ||= tp("super"); f.gadget ||= tp("gadget"); f.gadgetHeld ||= t.gadgetHeld; f.kick ||= tp("kick"); f.light ||= tp("light");
       t.pressed.clear();
     }
     const len = Math.hypot(f.moveX, f.moveZ); if (len > 1) { f.moveX /= len; f.moveZ /= len; }

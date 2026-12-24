@@ -5,6 +5,10 @@
 export interface TouchState {
   moveX: number; moveZ: number; lookDX: number; lookDY: number;
   fire: boolean; aim: boolean; sprint: boolean; crouch: boolean;
+  /** El botón de usar sigue pulsado (recoger del suelo al soltar, equipar al mantener, como E en teclado). */
+  useHeld: boolean;
+  /** El botón de equipamiento sigue pulsado (gancho: quedar colgado, como X mantenido). */
+  gadgetHeld: boolean;
   /** Botones pulsados desde la última lectura: jump, reload, use, swap, inv, pause, inspect. */
   pressed: Set<string>;
 }
@@ -14,7 +18,7 @@ const STICK_R = 56; // radio del joystick (px)
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;
-  fire = false; aim = false; sprint = false; crouch = false; /** Botón de equipamiento mantenido (gancho). */ gadget = false;
+  fire = false; aim = false; sprint = false; crouch = false; useHeld = false; gadgetHeld = false;
   pressed = new Set<string>();
   private el: HTMLDivElement;
   private knob!: HTMLDivElement; private base!: HTMLDivElement;
@@ -40,7 +44,10 @@ export class TouchControls implements TouchState {
       <button class="t-btn t-swap" data-b="swap">⇄</button>
       <button class="t-btn t-sm t-inv" data-b="inv">☰</button>
       <button class="t-btn t-sm t-pause" data-b="pause">II</button>
-      <button class="t-btn t-sm t-map" data-b="map"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg></button>`;
+      <button class="t-btn t-sm t-map" data-b="map"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg></button>
+      <button class="t-btn t-sm t-kick" data-b="kick" aria-label="kick"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M8 3v9l-4 3v3h9l8 3c0-3-2-5-5-6l-2-1V3zM4 18v3h7"/></svg></button>
+      <button class="t-btn t-sm t-light" data-b="light" aria-label="light"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M3 9h7l4-3v12l-4-3H3zM17 12h4M17 7l3-2M17 17l3 2"/></svg></button>
+      <button class="t-btn t-sm t-inspect" data-b="inspect" aria-label="🔍">🔍</button>`;
     document.body.appendChild(this.el);
     this.base = this.el.querySelector(".t-base")!; this.knob = this.el.querySelector(".t-knob")!;
     this.el.addEventListener("pointerdown", (e) => this.down(e));
@@ -65,7 +72,9 @@ export class TouchControls implements TouchState {
       if (b === "fire") { this.fire = true; this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
       else if (b === "aim") { this.aimToggle = !this.aimToggle; this.aim = this.aimToggle; }
       else if (b === "crouch") this.crouch = true;
-      else { this.pressed.add(b); if (b === "gadget") this.gadget = true; }
+      else if (b === "use") { this.pressed.add(b); this.useHeld = true; }
+      else if (b === "gadget") { this.pressed.add(b); this.gadgetHeld = true; }
+      else this.pressed.add(b);
       return;
     }
     const zone = t.closest<HTMLElement>("[data-zone]")?.dataset.zone;
@@ -99,12 +108,13 @@ export class TouchControls implements TouchState {
       btn.classList.remove("on");
       if (btn.dataset.b === "fire") this.fire = false;
       if (btn.dataset.b === "crouch") this.crouch = false;
-      if (btn.dataset.b === "gadget") this.gadget = false;
+      if (btn.dataset.b === "use") this.useHeld = false;
+      if (btn.dataset.b === "gadget") this.gadgetHeld = false;
     }
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
-    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.gadget = this.crouch = this.aim = this.aimToggle = false; this.lookers.clear();
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = this.gadgetHeld = false; this.lookers.clear();
     this.lookDX = this.lookDY = 0; this.pressed.clear();
     this.el.querySelectorAll(".on").forEach((x) => x.classList.remove("on"));
   }
