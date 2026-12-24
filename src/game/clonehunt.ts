@@ -12,8 +12,7 @@ import { LumBatch } from "./lummesh";
 import { SKIES, Sky, skyOwner } from "./sky";
 import { settings } from "./settings";
 import * as THREE from "three";
-import { HUMANOID_FOR_KIND } from "./enemymodels";
-import { KINDS, type Dummy } from "./dummies";
+import { type Dummy } from "./dummies";
 import { CLONE, CloneBrain, cloneHealth, cloneHitChance, cloneWeapon } from "./cloneai";
 import { extractProgress, holdFraction, holdProgress, termPhase, type HuntUi } from "./huntterm";
 import { DISTRICT, HOLO_ADS, NEON, SIGN_TEXTS, type District, generateDistrict, insideBuilding, roofAt } from "./districtgen";
@@ -367,9 +366,7 @@ export class CloneHunt {
 
   // ---------- Clon ----------
   private spawnClone(d: District) {
-    // Tipo «clon» (se registra aquí: dummies.ts no se toca) con el modelo de soldado y fusil
-    const K = KINDS as unknown as Record<string, unknown>;
-    if (!K.clone) { K.clone = { key: "clone", health: 2000, level: 20, gun: "rifle", cy: 1.08, top: 1.91 }; (HUMANOID_FOR_KIND as Record<string, string>).clone = "soldado_base"; }
+    // La ficha «clone» vive en el catálogo (dummies.ts KINDS + enemymodels.ts soldado_base): aquí solo se crea.
     const w = this.hooks.weapon(), st = w ?? { dano: 30, cadencia: 400, type: "rifle", pellets: 1 };
     const cw = cloneWeapon(st, st.pellets); this.weapon = { rate: cw.rate, dmg: cw.dmg, type: st.type };
     const p = d.spawn.clone, c = this.hooks.spawn("clone", new THREE.Vector3(p.x, 0, p.z).add(HUNT_ORIGIN));
