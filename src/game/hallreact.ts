@@ -17,6 +17,11 @@ export interface HallSummary {
   records: HallRecords;
   lastRun: LastRunSummary | null;
 }
+/** Constructor puro del resumen que consumen `setHallSummary`/`commentLastRun`: copia los jefes
+ *  poseídos, y sanea récords y última partida. Sin estado global (hall-cableado lo rellena main). */
+export function buildHallSummary(bosses: Iterable<string>, records: Partial<HallRecords> | undefined, lastRun: Partial<LastRunSummary> | null): HallSummary {
+  return { bosses: new Set(bosses), records: sanitiseRecords(records), lastRun: sanitiseLastRun(lastRun) };
+}
 /** Resumen vacío (todo apagado): el estado por defecto de la vitrina/panel antes de cablear. */
 export function emptyHallSummary(): HallSummary {
   return { bosses: new Set<string>(), records: { survival: 0, defense: 0, shaft: 0, gallery: 0 }, lastRun: null };

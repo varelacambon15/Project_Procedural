@@ -8,7 +8,8 @@ import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
-import { HallBot } from "./hallbot";
+import { HallBot, type LastRunSummary } from "./hallbot";
+import { buildHallSummary } from "./hallreact";
 import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
@@ -184,7 +185,8 @@ const pbrReady = (async () => {
 })();
 void pbrReady;
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
-const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false });
+let ultimaPartida: LastRunSummary | null = null; // hall-cableado: última partida con Run (la comenta el asistente al entrar)
+const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
 // Postproceso: resplandor (bloom) sobre lo que brilla de verdad (neón, fogonazos); fuerte de noche, suave de día
 // Cámara del arma (como en los shooters, «viewmodel FOV»): arma y brazos se dibujan encima con un campo de visión más
@@ -1182,6 +1184,7 @@ async function boot() {
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido; las fichas retroactivas no quitan nada
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
     inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
+    pushHallSummary(); // hall que reacciona: panel con jefes y récords recién cargados
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
@@ -2084,13 +2087,17 @@ async function boot() {
   $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
   /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
   let hubBack: HubArrival = "modes";
+  /** Hall que reacciona (hall-cableado): vuelca jefes/récords/última partida al panel del hall. */
+  function pushHallSummary() { hallProps.setHallSummary(buildHallSummary(STAGES.filter((_, i) => stageDone(camp, i + 1)).map((s) => s.id), inv.records, ultimaPartida)); }
+  /** Al acabar una partida con Run: captura su resumen para el asistente y el panel; sin Run, el evento genérico. */
+  function finishHallRun(won: boolean) { if (!run) { hallBot.event(won ? "raidWon" : "raidLost"); return; } ultimaPartida = { mode: run.mode, won, kills: run.kills, credits: Math.max(0, inv.credits - run.cr0), recordBroken: false }; pushHallSummary(); }
   function returnHub(won: boolean) {
     setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
     hubBack = hubArrival(run?.mode);
-    raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
+    raid.end(); raidReturnT = -1; sfx.reset(); finishHallRun(won); creditsHud();
     const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
@@ -2293,7 +2300,7 @@ async function boot() {
     else if (result === "extracted") earn(60);
     if (run) run.result = result;
     hunt.end(); mobs.stop(); sfx.reset();
-    creditsHud(); hallBot.event(result === "won" ? "raidWon" : "raidLost");
+    creditsHud(); finishHallRun(result === "won");
     const pc = world.interactables.find((i) => i.id === "raid")!.position;
     player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
     php.reset(); autosave();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STAGES } from "../src/game/campaign";
 import {
-  BOSS_TROPHIES, TROPHY_STAGE_IDS, emptyHallSummary, formatRecord, lastRunEvent, lastRunModeKey,
+  BOSS_TROPHIES, TROPHY_STAGE_IDS, buildHallSummary, emptyHallSummary, formatRecord, lastRunEvent, lastRunModeKey,
   lastRunMood, lastRunSignature, sanitiseLastRun, sanitiseRecords, trophyState, visibleTrophies,
 } from "../src/game/hallreact";
 
@@ -23,6 +23,22 @@ describe("hall que reacciona: trofeos de jefe (★4)", () => {
     expect(visibleTrophies(bosses).map((t) => t.stage)).toEqual(["e1", "e3"]);
     expect(trophyState(emptyHallSummary().bosses).every((s) => !s.owned)).toBe(true);
     expect(trophyState(new Set(TROPHY_STAGE_IDS)).every((s) => s.owned)).toBe(true);
+  });
+});
+
+describe("hall que reacciona: constructor del resumen (hall-cableado)", () => {
+  it("copia los jefes y sanea récords y última partida", () => {
+    const bosses = ["e2", "e5"];
+    const s = buildHallSummary(bosses, { survival: 9.8, shaft: -2 }, { mode: "raid", won: true, kills: 12, credits: -5, recordBroken: false });
+    expect([...s.bosses]).toEqual(["e2", "e5"]);
+    expect(s.records).toEqual({ survival: 9, defense: 0, shaft: 0, gallery: 0 });
+    expect(s.lastRun).toEqual({ mode: "raid", won: true, kills: 12, credits: 0, recordBroken: false });
+    bosses.push("e9");
+    expect(s.bosses.has("e9")).toBe(false); // copia, no alias del iterable de entrada
+  });
+
+  it("con todo vacío devuelve el resumen apagado", () => {
+    expect(buildHallSummary([], undefined, null)).toEqual(emptyHallSummary());
   });
 });
 
