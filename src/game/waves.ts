@@ -32,6 +32,8 @@ export interface WaveEvents {
   onSelfDestruct?(d: Dummy): void;
   /** Explosión enemiga (bomba, misil) en `at` con radio `r`: solo el efecto; el daño al jugador ya lo pone `Waves`. */
   onBlast?(at: THREE.Vector3, r: number): void;
+  /** Un disparo enemigo da en una pared o cobertura (las que se rompen lo acusan). */
+  onWallHit?(at: THREE.Vector3): void;
   /** Un soldado cibernético dispara desde `at` (el sonido del arma lo pone quien escucha). */
   onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
   /** Un ataque enemigo empieza a prepararse en `at` y llega en `dur` s: suena su aviso (warnsfx.ts). `heavy`: pega fuerte. */
@@ -551,7 +553,7 @@ export class Waves {
       // el mismo tramo hay una pared antes que el jugador, gana la pared.
       const hitT = segmentHitsPlayer(_vp, p, eye);
       const len = _vp.distanceTo(p) || 1;
-      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { if (o.boom) this.blast(wall, o.boom, o.dmg, eye); else this.spark(wall); disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
+      if (wall && (hitT === null || _vp.distanceTo(wall) / len <= hitT)) { if (o.boom) this.blast(wall, o.boom, o.dmg, eye); else { this.spark(wall); this.ev.onWallHit?.(wall); } disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); continue; }
       const hit = hitT !== null;
       const coreHit = o.core && this.core && p.distanceTo(this.core.pos.clone().setY(1.2)) < 1.4;
       if (coreHit) this.core!.hit(o.dmg);

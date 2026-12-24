@@ -23,6 +23,8 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   if (!merged) return null;
   const first = list[0];
   const mesh = new THREE.Mesh(merged, first.material);
+  // (qué vértices de la fundida son de cada pieza: lo usan las coberturas que se rompen para despegarse, breakables.ts)
+  { let at = 0; list.forEach((m, i) => { const n = geos[i].attributes.position.count; m.userData.slot = { mesh, start: at, count: n }; at += n; }); }
   mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
   root.add(mesh);
   // La pieza suelta sigue en `shootables` como sombra de impacto: se le pasa su transformación de mundo a la local,

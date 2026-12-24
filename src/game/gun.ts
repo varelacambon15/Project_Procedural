@@ -1,6 +1,7 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
 import { claseDe, tipoManejo } from "../weapons/clase";
+import { PUNCH as BREAK_PUNCH } from "./breakables";
 import { punchPhase, tuneFist } from "./fistTuner";
 import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
@@ -3863,7 +3864,7 @@ export class Gun {
         //  colisión y los enemigos en pleno salto de fase dejan pasar la bala en vez de comérsela)
         if (dummy ? dummy.intangible : ghostHit(hit.object)) continue;
         end = hit.point; firstHit ??= hit.point.clone();
-        if (!dummy) { (hit.object.userData.onShot as ((p: THREE.Vector3) => void) | undefined)?.(hit.point); this.decal(hit, element === "fuego" || element === "explosive"); if (element === "explosive") this.explode(hit.point, s.stats.dano * 0.4 * dmgMult, element); break; }
+        if (!dummy) { (hit.object.userData.onShot as ((p: THREE.Vector3, k?: number) => void) | undefined)?.(hit.point, BREAK_PUNCH[claseDe(s)] ?? BREAK_PUNCH.rifle); this.decal(hit, element === "fuego" || element === "explosive"); if (element === "explosive") this.explode(hit.point, s.stats.dano * 0.4 * dmgMult, element); break; }
         if (seen.has(dummy)) continue; seen.add(dummy); firstTarget ??= dummy;
         const zone = hit.object.userData.zone as Zone;
         const falloff = hit.distance <= s.stats.alcance ? 1 : Math.max(0.45, 1 - (hit.distance - s.stats.alcance) / (s.stats.alcance * 2));
@@ -4034,6 +4035,8 @@ export class Gun {
   }
   /** Impacto en la sala: chispas/polvo del pool y marca pegada a la superficie (tope y desvanecido del pool). */
   private lastImpactT = 0;
+  /** Quita las marcas de bala pegadas a algo que se ha roto. */
+  clearMarks(box: THREE.Box3) { this.combat.clearMarks(box); }
   private decal(hit: THREE.Intersection, scorch = false) {
     // (tarea 7: sonido del impacto según el material; los perdigones de un mismo disparo suenan una vez)
     { const now = performance.now(); if (now - this.lastImpactT > 40) { this.lastImpactT = now; this.impactSound(hit); } }

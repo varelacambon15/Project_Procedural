@@ -18,6 +18,7 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
 import { disposeObject3D } from "./dispose";
 import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
+import { Breakables, breakKind, type BreakKind } from "./breakables";
 import { mergeStatic } from "./merge";
 import { LumBatch, SignSheet } from "./lummesh";
 import { lightLeg, lightRoom } from "./raidlum";
@@ -79,6 +80,7 @@ export interface RaidHooks {
   /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
   /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
+  /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
   /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
   /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
@@ -305,6 +307,7 @@ export class Raid {
 
   /** No empezar la sala aunque el jugador esté dentro (SHAFT//: con las puertas de la cabina cerradas). */
   holdBegin = false;
+  /** Coberturas, barreras y columnas que se rompen (breakables.ts). */ breakables: Breakables | null = null;
   startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false, vertical = false, props: PropAmbience = "shaft") {
     this.end();
     this.propMode = props;
@@ -358,7 +361,7 @@ export class Raid {
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; this.extras = null; }
     for (const b of [...this.states.flatMap((st) => st.barriers), ...this.releasing]) this.dropBarrier(b);
-    this.releasing = []; this.gates.clear();
+    this.releasing = []; this.gates.clear(); this.breakables?.clear(); this.breakables = null;
     // Todos los recursos del mapa (geometrías, materiales y texturas, incluidas las de líneas, puntos y sprites) se
     // liberan en un solo sitio (dispose.ts). Antes solo se recorrían mallas: cada visita dejaba basura en la GPU.
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
@@ -978,6 +981,7 @@ export class Raid {
     const greenMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, emissive: 0x1a4a20, emissiveIntensity: 0.5, roughness: 0.8 });
     const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
     const O = RAID_ORIGIN, g = this.group;
+    this.breakables = new Breakables({ scene: g, colliders: this.hooks.colliders, shootables: this.hooks.shootables, onBreak: (...a) => this.hooks.onBreak?.(...a) });
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
       // (15/12: las piezas tochas con colisión salen chaflanadas, 1 segmento y radio ≤ 6 cm. Se indexa con
       //  mergeVertices para que siga fusionando con las cajas planas del mismo material: 0 draw calls extra)
@@ -1170,8 +1174,11 @@ export class Raid {
         const pn = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, room.i * 13 + 5), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
         pn.position.set(O.x + cx - w / 2 + 0.06, Math.min(H - 2, 3.4), O.z + cz + d / 4); pn.rotation.y = Math.PI / 2; g.add(pn);
       }
+      // (lo que se rompe: se apunta lo que cada pieza añade a la sala, mallas y cajas, antes de fundirla con lo demás)
+      let cut: { bk: BreakKind; c: RaidBox; k: number; b: number } | null = null;
+      const closeCut = () => { if (cut) this.breakables!.add(cut.bk, cut.c, O, g.children.slice(cut.k), this.boxes.slice(cut.b)); cut = null; };
       for (const c of room.covers) {
-        const y0 = c.y ?? 0;
+        closeCut(); const y0 = c.y ?? 0, bk = breakKind(c, room.covers); if (bk) cut = { bk, c, k: g.children.length, b: this.boxes.length };
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
         if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
           const n = this.boxes.length; kit.cover(coverWorld, c, y0, room); this.solidCover(c, y0, n, g);
@@ -1227,6 +1234,7 @@ export class Raid {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
+      closeCut();
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
       if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
@@ -1590,7 +1598,7 @@ export class Raid {
 
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
-    this.playerPos.copy(player);
+    this.playerPos.copy(player); this.breakables?.update(dt, player);
     this.sky?.update(dt);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
     this.updateGates(dt, player);

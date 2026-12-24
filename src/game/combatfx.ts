@@ -278,6 +278,9 @@ export class CombatFx {
     it.mat.opacity = 0.9; it.t = it.max = 15; it.mesh.visible = true;
   }
 
+  /** Quita las marcas que caen dentro de una caja (la superficie donde estaban ya no existe). */
+  clearMarks(box: THREE.Box3) { this.decalPool.forEach((it) => { if (box.distanceToPoint(it.mesh.position) < 0.12) it.t = Math.min(it.t, 0.01); }); }
+
   /** Humo fino que sale de la boca tras una ráfaga larga. */
   smoke(at: THREE.Vector3) {
     const it = this.smokePool.acquire(); if (!it) return;
