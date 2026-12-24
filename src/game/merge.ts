@@ -77,3 +77,11 @@ export function mergeList(list: THREE.Object3D[]): THREE.Object3D[] {
   }
   return out;
 }
+
+/** Un objeto que se mueve entero (un ventilador, una noria): sus mallas sueltas del mismo material pasan a ser una. */
+export function compacta(g: THREE.Object3D): THREE.Object3D {
+  const pos = g.position.clone(), rot = g.quaternion.clone(), por = new Map<string, THREE.Mesh[]>(); g.position.set(0, 0, 0); g.quaternion.identity(); g.updateMatrixWorld(true);
+  for (const o of g.children) { const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material) || m.children.length || !m.visible) continue; const k = `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}|${m.geometry.index ? 1 : 0}`; (por.get(k) ?? por.set(k, []).get(k)!).push(m); }
+  for (const l of por.values()) if (l.length > 1) { const m = fuse(g, l); if (m) m.userData.noMerge = true; }
+  g.position.copy(pos); g.quaternion.copy(rot); g.updateMatrixWorld(true); return g;
+}

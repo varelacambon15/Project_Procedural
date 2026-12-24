@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { compacta } from "../merge";
 import { paintedTex as tex } from "../paintedtex";
 
 
@@ -165,7 +166,7 @@ export function datacoreKit(_pal: ThemePalette): ThemeKit {
           blade.rotation.y = (i * Math.PI * 2) / 5; blade.userData.noMerge = true; fan.add(blade);
         }
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8), metal); hub.userData.noMerge = true; fan.add(hub);
-        fan.userData.noMerge = true; world.g.add(fan);
+        compacta(fan); fan.userData.noMerge = true; world.g.add(fan); // (seis piezas por ventilador y decenas por nivel: un tercio de las llamadas)
         world.tick((_t, dt) => { fan.rotation.y += dt * (1.4 + hash(cx, cz) * 2.2); });
       }
     },

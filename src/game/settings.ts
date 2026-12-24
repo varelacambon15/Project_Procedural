@@ -1,3 +1,4 @@
+import { FPS_MAX, type FpsMax } from "./ritmo";
 // Ajustes del jugador (se guardan). Sin dibujo: el resto del juego los lee y se suscribe a cambios.
 /**
  * Calidad gráfica: Bajo (sin postprocesado ni sombras, 3/4 de resolución), Medio (tono, bloom a media resolución,
@@ -16,6 +17,8 @@ export const TEXT_SIZES: TextSize[] = [1, 1.15, 1.3];
 export const HUD_SIZES = [0.7, 0.85, 1, 1.15] as const;
 export type HudSize = (typeof HUD_SIZES)[number];
 export interface Settings {
+  /** Tope de fotogramas por segundo (0 = sin tope); en móvil, 60 de primeras: menos calor y ritmo parejo. */ fpsMax: FpsMax;
+  /** Baja un poco la resolución si el equipo no llega (`ritmo.ts`). */ autoRes: boolean;
   sensitivity: number;   // multiplicador de la sensibilidad del ratón/mando
   fov: number;           // campo de visión (grados)
   damageNumbers: boolean;
@@ -57,6 +60,7 @@ export interface Settings {
   padBinds: Record<string, number>; // botones del mando por acción
 }
 const KEY = "pp.settings";
+/** ¿Es la primera vez que se abre? (no hay ajustes guardados) */ export const sinAjustes = (() => { try { return !localStorage.getItem(KEY); } catch { return false; } })();
 /** Defecto: Medio en PC, Bajo en táctil (body.touch; si aún no se ha tocado la pantalla, por puntero grueso). */
 function defaultQuality(): Quality {
   try {
@@ -65,13 +69,13 @@ function defaultQuality(): Quality {
     return bodyTouch || coarse ? "low" : "medium";
   } catch { return "medium"; }
 }
-const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, padCursor: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, hudSize: 0.85, playerName: "", botVoice: true, binds: {}, padBinds: {} };
+const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, padCursor: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), fpsMax: defaultQuality() === "low" ? 60 : 0, autoRes: true, showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, hudSize: 0.85, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 /** Límites de cada número (los mismos que ofrece su deslizador). */
 export const RANGES = {
   sensitivity: [0.3, 2.5], fov: [60, 100], volume: [0, 1], music: [0, 1], renderScale: [0.5, 1], screenShake: [0, 1],
   adsSens: [0.3, 2], zoomSens1: [0.3, 2], zoomSens2: [0.3, 2], zoomSens6: [0.3, 2], padSens: [0.3, 2], padDeadL: [0, 0.5], padDeadR: [0, 0.5],
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number]>>;
-const CHOICES: Partial<Record<keyof Settings, readonly unknown[]>> = { quality: QUALITIES, colorblind: COLOR_MODES, textSize: TEXT_SIZES, hudSize: HUD_SIZES };
+const CHOICES: Partial<Record<keyof Settings, readonly unknown[]>> = { quality: QUALITIES, colorblind: COLOR_MODES, textSize: TEXT_SIZES, hudSize: HUD_SIZES, fpsMax: FPS_MAX };
 
 /**
  * Ajustes completos a partir de un guardado cualquiera: pone lo que falte, pasa lo antiguo a su forma nueva y cambia

@@ -119,7 +119,7 @@ export class HallProps {
   private trophySlots: { medal: THREE.Mesh; label: THREE.Mesh; dim: THREE.Mesh }[] = [];
   private boardCv = document.createElement("canvas"); private boardCtx: CanvasRenderingContext2D | null = null; private boardTex: THREE.CanvasTexture | null = null;
 
-  constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], shootables: THREE.Object3D[], private hooks: HallHooks) {
+  constructor(private scene: THREE.Object3D, private colliders: THREE.Box3[], shootables: THREE.Object3D[], private hooks: HallHooks) {
     // Cada objeto se construye en su propio grupo (con sus colisiones, blancos y puntos de uso) y solo se añade al hall
     // si está comprado en la tienda de mobiliario (`apply`); el armero es gratis.
     let into: THREE.Object3D = scene, cMeshes: THREE.Object3D[] = [], cWorld: THREE.Box3[] = [], cShoot: THREE.Object3D[] = [], cProps: HallProp[] = this.props;

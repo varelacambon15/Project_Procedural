@@ -48,6 +48,8 @@ export interface World {
   update(dt: number, data: RangeData): void;
   /** Noche (sala a oscuras con neón) o día (luz de mantenimiento). */
   setNight(on: boolean): void;
+  /** Apaga (o enciende) el vestíbulo y el campo de tiro enteros durante una misión. */ duerme(on: boolean): void; readonly dormido: boolean;
+  /** Objetos que otros módulos añaden al vestíbulo y que se apagan con él. */ delHall(...os: THREE.Object3D[]): void;
   readonly night: boolean;
   /** Del sistema local del campo de tiro (línea de tiro en z = 0, blancos hacia -z) al mundo (sala de detrás del hall). */
   rangePt(x: number, z: number): THREE.Vector3;
@@ -1014,8 +1016,19 @@ export function buildRange(scene: THREE.Scene): World {
 
   let lastMsg = "";
   let lastSig = "";
+  // En una misión el vestíbulo y el campo de tiro no se ven: se apagan enteros, con sus diez luces de punto (que se calculaban en
+  // cada píxel del nivel aunque quedaran a cien metros) y sin recalcular sus matrices. El sol y el cielo siguen.
+  const hall = new Map<THREE.Object3D, boolean>(); let dormido = false;
+  const delHall = (...os: THREE.Object3D[]) => { for (const o of os) hall.set(o, true); };
+  delHall(...scene.children.filter((o) => !(o as THREE.DirectionalLight).isDirectionalLight && !(o as THREE.HemisphereLight).isHemisphereLight && !(o as THREE.Camera).isCamera && o !== key.target));
+  const duerme = (on: boolean) => {
+    if (on === dormido) return; dormido = on;
+    for (const [o, v] of hall) { if (on) { hall.set(o, o.visible); o.visible = false; } else o.visible = v; o.matrixWorldAutoUpdate = !on; }
+  };
+  const ponNoche = (on: boolean) => { const d = dormido; duerme(false); setNight(on); duerme(d); };
   return {
-    setNight, get night() { return night; },
+    delHall, duerme, get dormido() { return dormido; },
+    setNight: ponNoche, get night() { return night; },
     colliders, shootables, lanes, rangeDoor: { half: DOOR, z: BACK }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
     survivalAt: { pos: new THREE.Vector3(0, 0, R0 + 3), yaw: Math.PI },
     interactables: [
@@ -1033,6 +1046,7 @@ export function buildRange(scene: THREE.Scene): World {
       if (__p) followShadow(__p);
       const __zone = hubZone(__p);
       if (__zone !== atmoZone) applyAtmo(__zone);
+      if (dormido) return;
       const __inRoom = !!(__p && __p.x > NX0 - 2 && __p.x < NX0 + NW + 2 && __p.z > NZ0 - 2 && __p.z < NZ1 + 2);
       // El panel solo se redibuja al cambiar la firma: nivel, súperes, campaña, récords, idioma o entrar/salir de la sala
       const __sig = JSON.stringify({ l: __g?.inv?.progress?.level, s: __g?.inv?.supersOwned?.length, c: __g?.camp, rec: __g?.inv?.records, lg: getLang(), r: __inRoom });

@@ -1,6 +1,12 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import * as THREE from "three";
+
+// (los enemigos dibujan sus texturas con canvas al cargarse el módulo: en Node, un lienzo de mentira)
+vi.hoisted(() => {
+  const ctx = new Proxy({}, { get: () => () => ({ data: new Uint8ClampedArray(4), addColorStop() {} }), set: () => true }), g = globalThis as unknown as Record<string, unknown>;
+  g.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }), createElementNS: () => ({ style: {}, setAttribute() {}, addEventListener() {} }) }; g.self = { ...globalThis };
+});
 import { abre, armados, ficheroArma, guarda } from "../src/game/enemyguns";
 import { TRIS_LIGERA, mallaLigera } from "../src/weapons/ligera";
 

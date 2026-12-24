@@ -4,6 +4,7 @@
 import { tone } from "./colorblind";
 import * as THREE from "three";
 import { climbStep, groundY } from "./ground";
+import { Bloque, tocaBloque } from "./bloque";
 import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
@@ -951,7 +952,7 @@ export class Dummy {
   private freeOwn() { for (const r of this.own) r.dispose(); this.own.clear(); }
   /** Se retira del juego: sin esto cada enemigo dejaba en la gráfica sus ~15 mallas fundidas para siempre. */
   dispose() {
-    this.estela?.dispose(); this.estela = null;
+    this.quitaBloque(); this.estela?.dispose(); this.estela = null;
     this.gone = true; // (la física retira su ragdoll y un GLB o un arma que lleguen tarde no se montan)
     for (const p of this.physRagdoll?.pivots() ?? []) p.visible = false; // (un fotograma más dibujado lo volvería a subir)
     this.adopt(); // (por si le cambiaron algo después de montarlo: el traje de color de las oleadas es una copia de su malla)
@@ -1204,7 +1205,7 @@ export class Dummy {
       if (!ok(m)) return;
       const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
     });
-    const ligera = lejosDe(md.root.name.replace("modelo_", "")), porNombre = new Map<string, THREE.Material>(); this.niveles.length = 0; this.lejano = false;
+    const ligera = lejosDe(md.root.name.replace("modelo_", "")), porNombre = new Map<string, THREE.Material>(); this.quitaBloque(); this.niveles.length = 0; this.lejano = false;
     if (ligera) for (const ms of groups.values()) for (const m of ms) porNombre.set((m.material as THREE.Material).name, m.material as THREE.Material);
     let mat: VertexPbrMaterial | null = null; const detail = !AS_IS.test(this.kind.key) || (!md.humanoid && !!ligera);
     for (const ms of groups.values()) {
@@ -1242,10 +1243,19 @@ export class Dummy {
     this.niveles.push({ m: f, cerca, lejos: n.geometry }); this.own.add(cerca); this.own.add(n.geometry);
   }
   /** Cambia al modelo ligero a partir de `LEJOS_M` metros (los que parece haber: el zoom de la mira acerca). */
+  private bloque: Bloque | null = null; private sinBloque = false;
+  /** De lejos y entero, el cuerpo se dibuja de una vez (`bloque.ts`); si no, por piezas. */
+  private enBloque() {
+    const N = this.niveles, ok = this.alive && this.lejano && !this.cutUndo.length && !this.charred && N.length > 1;
+    if (ok && !this.bloque && !this.sinBloque && tocaBloque()) { try { this.bloque = new Bloque(this.group, N.map((n) => n.m), N.map((n) => n.lejos), N[0].m.material as VertexPbrMaterial, this.top); } catch { this.sinBloque = true; } }
+    this.bloque?.pon(ok && this.bloque.vale((i) => N[i].lejos));
+  }
+  private quitaBloque() { this.bloque?.dispose(); this.bloque = null; this.sinBloque = false; }
   private nivel(camera: THREE.Camera) {
-    if (!this.niveles.length || !this.alive) return;
+    if (!this.niveles.length) return; if (!this.alive) { this.enBloque(); return; }
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 75, d = this.group.position.distanceTo(CAM.setFromMatrixPosition(camera.matrixWorld)) * (Math.tan((fov * Math.PI) / 360) / 0.767), l = d > (this.lejano ? LEJOS_M - 2 : LEJOS_M);
     if (l !== this.lejano) { this.lejano = l; for (const n of this.niveles) n.m.geometry = l ? n.lejos : n.cerca; }
+    this.enBloque();
   }
 
   /** Pinta las piezas de un segmento según su ranura, el sitio y el rango (antes de fundirlas: el color va al vértice). */
@@ -2015,13 +2025,19 @@ export class Dummy {
     if (this.navT <= 0) { this.navT = 0.4 + Math.random() * 0.2; this.navPt = detour(p, { x: p.x + to.x, z: p.z + to.z }, blockers(), 0.32 * sc, p.y, 1.5 * sc); }
     return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
   }
+  private quieto = new THREE.Vector3(NaN); private quietoN = 0; private quietoT = 0;
   private unstick() {
+    // (parado en un sitio que ya estaba libre no hay nada que mirar: con 26 enemigos y 600 cajas era un 5 % del fotograma)
+    const p = this.group.position, n = blockers().length; if (p.equals(this.quieto) && n === this.quietoN && ++this.quietoT < 30) return;
+    this.libre(); this.quieto.copy(p); this.quietoN = n; this.quietoT = 0;
+  }
+  private libre() {
     unstickPoint(this.group.position, 0.32 * (this.kind.scale ?? 1), 1.5 * (this.kind.scale ?? 1));
   }
 
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
-    this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
+    this.bloque?.pon(false); this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
     // (quien golpea lo afina enseguida en `react`; la quemadura y las muertes sin disparo se quedan con esto)
     { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.group.quaternion), cls: HitClass = element === "fuego" ? "fire" : element === "electrico" ? "shock" : "pistol"; this.lastBlow = 0; this.deathHit = null;
       this.idleHit = { cls, part: "torso", side: Math.random() < 0.5 ? -1 : 1, dir: { x: f.x, z: f.z }, style: deathStyle(cls, "torso") }; }
@@ -2365,7 +2381,7 @@ export class Dummy {
       // Como mucho 2 a la vista: aquí se marca el deseo (dataset.want) y layoutBossBars reparte los huecos y el «+N».
       this.engagedT = Math.max(0, this.engagedT - dt);
       const want = this.engagedT > 0 || this.alwaysBar || (!this.alive && this.deadT < 2);
-      b.dataset.want = want ? "1" : "";
+      { const w = want ? "1" : ""; if (b.dataset.want !== w) b.dataset.want = w; }
       b.style.opacity = this.alive ? "1" : "0.4";
       if (b.parentElement) layoutBossBars(b.parentElement); else b.style.display = want ? "" : "none";
       return;

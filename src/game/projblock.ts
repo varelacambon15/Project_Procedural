@@ -37,6 +37,7 @@ export function unstickPoint(p: THREE.Vector3, r: number, top: number, boxes: TH
   for (let pass = 0; pass < 2; pass++) {
     let moved = false;
     for (const b of boxes) {
+      if (p.x <= b.min.x - r || p.x >= b.max.x + r || p.z <= b.min.z - r || p.z >= b.max.z + r) continue; // (lejos: casi todas)
       // (suelo, escalones y plataformas por debajo de los pies o techo por encima: no cuentan como muro)
       if (b.max.y <= p.y + 0.6 || b.min.y >= p.y + top) continue;
       const pxL = p.x - (b.min.x - r), pxR = (b.max.x + r) - p.x;

@@ -5,6 +5,7 @@ import { settings } from "../settings";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { compacta } from "../merge";
 import { paintedTex as tex } from "../paintedtex";
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
@@ -208,11 +209,13 @@ export function archiveKit(_pal: ThemePalette): ThemeKit {
       }
       // carrusel de fichas que gira (movimiento)
       const car = new THREE.Group(); car.position.set(O.x + bx, 4.6, O.z + bz); car.userData.noMerge = true; g.add(car);
+      const ficha = new THREE.MeshBasicMaterial({ color: 0xe8dcc0, side: THREE.DoubleSide });
       for (let i = 0; i < 6; i++) {
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), new THREE.MeshBasicMaterial({ color: 0xe8dcc0, side: THREE.DoubleSide }));
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), ficha);
         const a = (i / 6) * Math.PI * 2;
         card.position.set(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15); card.rotation.y = -a; card.userData.noMerge = true; car.add(card);
       }
+      compacta(car);
       world.tick((_t, dt) => { car.rotation.y += dt * 0.5; });
       // hojas que caen
       const papers: THREE.Mesh[] = [];

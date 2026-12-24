@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { t as tr } from "../../i18n";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { compacta } from "../merge";
 import { paintedTex as tex } from "../paintedtex";
 
 
@@ -181,7 +182,7 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
       // aspa de ventilación que gira
       const fan = new THREE.Group(); fan.position.set(O.x + bx + 2.6, 2.2, O.z + bz);
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.3), world.glow(0x9aa0a6)); b.rotation.z = (i * Math.PI) / 2; b.userData.noMerge = true; fan.add(b); }
-      g.add(fan);
+      g.add(compacta(fan));
       world.tick((_t, dt) => { fan.rotation.y += dt * 4.2; });
       // banderines que se mecen (aviso visual de viento)
       const flags: THREE.Mesh[] = [];

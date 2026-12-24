@@ -1,3 +1,4 @@
+import { FPS_MAX, type FpsMax } from "../ritmo";
 import pkg from "../../../package.json";
 // Inicio y pausa en una sola pantalla con identidad: título, versión, menú (jugar/continuar, partidas, ajustes,
 // controles, idioma, salir) y un panel que muestra el arma equipada girando, los ajustes, las ranuras o los controles.
@@ -106,9 +107,11 @@ export class StartScreen {
       ${range("screenShake")}${toggle("reduceFlash")}${toggle("goreReduced")}
       <h3>${t("set.screen")}</h3>
       <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
-      ${range("renderScale")}
+      ${range("renderScale")}${toggle("autoRes")}
+      <div class="row"><span>${t("set.fpsMax")}</span><div class="seg">${FPS_MAX.map((v) => `<button type="button" class="chip ${s.fpsMax === v ? "on" : ""}" data-fpsmax="${v}">${v || t("set.fpsMax.no")}</button>`).join("")}</div></div>
       <div class="row"><span>${t("set.pixel")}</span><div class="seg">${PIXEL_LEVELS.map((p) => `<button type="button" class="chip ${p === pixelLevel() ? "on" : ""}" data-px="${p}">${p}</button>`).join("")}</div></div>
       ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
+      <div class="row"><span>${t("set.bench")}</span><button type="button" class="chip" data-bench="1">${t("set.benchBtn")}</button></div>
       ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}
       ${s.dev ? `<p class="note">${t("set.devNote")}</p><div class="row dev-actions">${["lvl1", "lvl10", "cr", "modules", "armor", "gear", "acc"].map((a) => `<button type="button" class="chip" data-dev="${a}">${t(`set.dev.${a}`)}</button>`).join("")}</div>` : ""}
@@ -229,6 +232,9 @@ export class StartScreen {
     if (tx) { const v = Number(tx.dataset.text) as TextSize; setSetting("textSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-text="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
     const hk = target.closest<HTMLElement>("[data-hudk]");
     if (hk) { const v = Number(hk.dataset.hudk) as HudSize; setSetting("hudSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-hudk="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
+    const fm = target.closest<HTMLElement>("[data-fpsmax]");
+    if (fm) { const v = Number(fm.dataset.fpsmax) as FpsMax; setSetting("fpsMax", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-fpsmax="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
+    if (target.closest("[data-bench]")) { if (this.hooks.mode() === "pause") this.hooks.play(); dispatchEvent(new Event("pp:bench")); return; }
     const px = target.closest<HTMLElement>("[data-px]")?.dataset.px;
     if (px) { setPixelLevel(Number(px)); this.render(); this.el.querySelector<HTMLElement>(`[data-px="${px}"]`)?.focus(); return; }
     const lang = target.closest<HTMLElement>("[data-lang]")?.dataset.lang;

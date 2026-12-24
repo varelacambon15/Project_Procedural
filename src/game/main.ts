@@ -20,6 +20,10 @@ import { preparaColoso } from "./coloso";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
 import * as THREE from "three";
+import "./matrices";
+import { pintaHTML } from "./dom";
+import { ResolucionAuto, Tope, graficaFloja } from "./ritmo";
+import { muestraBloque } from "./bloque";
 import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
@@ -75,7 +79,7 @@ import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
 import { colorMode, onColorMode, recolor, tone, watchColorMode } from "./colorblind";
-import { lookScale, onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
+import { lookScale, onSettings, replaceSettings, setSetting, settings, sinAjustes, type Settings } from "./settings";
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
@@ -163,6 +167,9 @@ const loading = new LoadingScreen();
 // ---------- Render ----------
 trackGpu(); // (antes de subir nada: lo que quede suelto se libera al volver al hall, ver `tidyAfterRun`)
 const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundidad logarítmica: caro en Android; las calcomanías usan polygonOffset, ver decal())
+renderer.debug.checkShaderErrors = import.meta.env.DEV; // (preguntar por cada sombreador obliga a esperar a la gráfica: en el juego publicado, no)
+// Primera vez y gráfica de móvil o integrada (también el juego de Windows emulado en Android): calidad baja y tope de 60
+if (sinAjustes && settings.quality === "medium") { try { const gl = renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"); if (x && graficaFloja(String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)))) { setSetting("quality", "low"); setSetting("fpsMax", 60); } } catch { /* sin extensión */ } }
 renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulación
 // (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
 let gfx = gfxPlan(settings.quality);
@@ -239,7 +246,8 @@ applyLook(); onSettings(applyLook);
 // (en los menús nadie recalcula el campo de visión: así se ve al momento detrás de Ajustes)
 { let last = settings.fov; onSettings((s) => { if (s.fov !== last) { last = s.fov; if (state !== "play") { camera.fov = s.fov; camera.updateProjectionMatrix(); } } }); }
 // Resolución del render (ajuste) y contador de FPS
-const applyScale = () => { const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
+const resAuto = new ResolucionAuto(), tope = new Tope();
+const applyScale = () => { if (!settings.autoRes) resAuto.reinicia(); const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1) * resAuto.escala; if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
 const fpsEl = (() => { const e = document.createElement("div"); e.id = "fps"; e.style.cssText = "position:fixed;top:6px;right:8px;z-index:50;font:12px monospace;color:#7affc8;background:rgba(0,0,0,0.5);padding:2px 6px;pointer-events:none"; e.hidden = true; document.body.appendChild(e); return e; })();
 let fpsN = 0, fpsT = performance.now();
 const fpsTick = () => { if (!settings.showFps) { fpsEl.hidden = true; return; } fpsN++; const n = performance.now(); if (n - fpsT >= 500) { fpsEl.hidden = false; fpsEl.textContent = `${Math.round((fpsN * 1000) / (n - fpsT))} FPS · ${renderer.info.render.calls} dc · ${Math.round(renderer.info.render.triangles / 1000)}k tri`; fpsN = 0; fpsT = n; } };
@@ -453,7 +461,9 @@ async function boot() {
   /** Aviso corto de la máquina de la sala (por tono y duración: alarma, pieza, fallo o cerrojo). */
   const beep = (f: number, len: number) => cueMat(len > 0.2 ? "alarma" : f > 1000 ? "pieza" : f < 300 ? "fallo" : "aviso", 0.3);
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)
-  const hallProps = new HallProps(scene, world.colliders, world.shootables, {
+  // (en su propio grupo: en una misión se apaga entero, como el resto del vestíbulo)
+  const hallGrupo = new THREE.Group(); hallGrupo.name = "hall_objetos"; scene.add(hallGrupo); world.delHall(hallGrupo, hallBot.mesh);
+  const hallProps = new HallProps(hallGrupo, world.colliders, world.shootables, {
     assemble: async (spec) => { const w = await asm.assemble(spec, { ao: "no" }); return { ...w, group: await ligeraAsync(w.group, 9000) }; }, // (vitrina: una malla por arma)
     rackItems: () => inv.storage.slice(0, 6),
     openStorage: () => openScreen("inventory", true),
@@ -1596,7 +1606,7 @@ async function boot() {
     const cur = it ? Math.max(0, Math.round(it.ammo)) : 0, cap = s ? Math.round(gun.magCap) : 0;
     const lowAmmo = !!it && !!s && !hg?.orbs && it.ammo <= Math.ceil(gun.magCap * 0.25);
     // El cargador se pinta como texto continuo: todos sus dígitos comparten color (el aviso por posición del último dígito se quitó).
-    ammo.innerHTML = it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${cur}<small> / ${cap}</small>`) : "";
+    pintaHTML(ammo, it && s ? (hg?.orbs ? `${Math.round((hg.over ? 1 : hg.heat) * 100)}<small> %</small>` : gun.reloading ? `<small>${t("ui.reloading")}</small>` : `${cur}<small> / ${cap}</small>`) : "");
     ammo.classList.toggle("low", lowAmmo);
     // 93: munición del lanzador bajo el cañón, en gris pequeño cuando no está activo
     const ubgl = s ? ubglOf(s) : null, ust = ubgl && s ? ubglState(s) : null, uel = $("ubglammo");
@@ -1609,14 +1619,14 @@ async function boot() {
     // Marca de alza sencilla al apuntar con el lanzador activo
     const mark = $("ubglmark");
     mark.hidden = !(gun.ubglOn && gun.aimT > 0.6 && state === "play");
-    $("hint").innerHTML = t(input.device === "pad" ? "hint.pad" : "hint.kbm");
+    pintaHTML($("hint"), t(input.device === "pad" ? "hint.pad" : "hint.kbm"));
     document.body.classList.toggle("pad", input.device === "pad");
     const moving = Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5);
     const spread = gun.spread(moving);
     const radius = 6 + Math.tan(THREE.MathUtils.degToRad(spread)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * innerHeight / 2;
     // Escopeta: círculo algo más pequeño (su dispersión es muy grande y el aro llenaba la pantalla)
     ch.style.setProperty("--r", `${((Math.max(10, radius) + gun.crossKick * 9) * (s && claseDe(s) === "shotgun" ? 0.65 : 1)).toFixed(1)}px`);
-    ch.dataset.type = s?.type ?? "fists";
+    { const k = s?.type ?? "fists"; if (ch.dataset.type !== k) ch.dataset.type = k; }
     // Francotirador: sin punto de mira salvo al apuntar (con su mira o con el zoom del arma)
     const sniperHidden = !!s && claseDe(s) === "sniper" && (gun.aimT < 0.4 || (gun.sight === "scope" && gun.aimT > 0.9)); // (con visor a pantalla completa, el visor ya trae su retícula)
     ch.style.opacity = state !== "play" || sniperHidden ? "0" : player.sprinting ? "0.9" : String(1 - gun.aimT * (gun.sight === "iron" ? 0.35 : 1));
@@ -1724,6 +1734,7 @@ async function boot() {
         try { await preloadEnemyModels(); } catch { /* si un GLB falla, queda el modelo procedural */ }
       } },
       { label: t("load.phase.shaders"), run: async () => {
+        world.duerme(raid.active); // (antes de compilar: sin el vestíbulo hay diez luces menos por píxel)
         // (02/12) un enemigo de cada tipo fuera de la vista: sus materiales (piezas fundidas, visor, robots, plano de
         //  recorte) quedan compilados y el primero que aparezca en combate no da tirón. Una vez por juego de luces.
         const lights: LightLike[] = []; scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lights.push(o as unknown as LightLike); });
@@ -1735,7 +1746,7 @@ async function boot() {
         }
         // (tarea 31) Contra el destino en el que de verdad se dibuja: antes se compilaba cada material dos veces, una para
         //  el lienzo y otra para un destino aparte, y solo se usaba una de las dos.
-        animeFx(scene).prepara(); await Promise.race([preparaColoso(), new Promise((r) => setTimeout(r, 4000))]); const muestras = muestrarioFx(); muestras.position.set(0, -80, 0); scene.add(muestras);
+        animeFx(scene).prepara(); await Promise.race([preparaColoso(), new Promise((r) => setTimeout(r, 4000))]); const muestras = muestrarioFx(); muestras.add(muestraBloque(true), muestraBloque(false)); muestras.position.set(0, -80, 0); scene.add(muestras);
         try { await compileScene(); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
         keepPrograms(renderer); scene.remove(warmFoes, muestras); for (const d of foes) { d.bar.remove(); d.dispose(); } // (los sombreadores se quedan; los enemigos de muestra, no)
         try {
@@ -2847,7 +2858,7 @@ async function boot() {
     const dist = Math.round(player.pos.distanceTo(g.pos)), col = tone(g.exit ? "ally" : "goal");
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
     objMark.style.transform = `translate(clamp(8px, calc(${Math.round(at.x)}px - 50%), calc(100vw - 100% - 8px)), ${Math.round(at.y)}px) translateY(-50%)`; // (la etiqueta, siempre entera: en el borde se cortaba)
-    objMark.innerHTML = `<span style="font-size:calc(15px * var(--tx, 1));line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`;
+    pintaHTML(objMark, `<span style="font-size:calc(15px * var(--tx, 1));line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`);
   }
 
   // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
@@ -3195,17 +3206,18 @@ async function boot() {
       console.info(lines.join("\n"));
     },
   });
-  window.addEventListener("keydown", (e) => {
-    if (e.key !== "F7" || e.repeat) return;
-    e.preventDefault();
+  window.addEventListener("keydown", (e) => { if (e.key === "F7" && !e.repeat) { e.preventDefault(); pruebaRendimiento(); } });
+  window.addEventListener("pp:bench", () => setTimeout(pruebaRendimiento, 400)); // (botón de Ajustes: en consolas y móviles no hay F7)
+  function pruebaRendimiento() {
     if (perfBench.active) { perfBench.abort("cancelada por el usuario"); benchOn = false; setTimeout(() => { benchBox.hidden = true; }, 2500); return; }
     if (!benchBox.hidden) { benchBox.hidden = true; return; } // (cierra el informe anterior)
     if (state !== "play" || loading.active || sessionCtx().modo !== "hall") { showBench("La prueba se hace en el vestíbulo, jugando (sin menús ni cargas). Entra al vestíbulo y pulsa F7 otra vez.", 6000); return; }
     benchOn = true; perfBench.start();
-  });
+  }
   let lastLoopT = performance.now();
   const loop = () => {
-    const t0 = performance.now(), realMs = t0 - lastLoopT; lastLoopT = t0; // (tiempo REAL entre fotogramas: el `dt` del juego se limita a 50 ms)
+    const t0 = performance.now(); if (!debug.manual && !tope.toca(t0, settings.fpsMax)) { requestAnimationFrame(loop); return; }
+    const realMs = t0 - lastLoopT; lastLoopT = t0; // (tiempo REAL entre fotogramas: el `dt` del juego se limita a 50 ms)
     // Una excepción en un fotograma se registra y el bucle sigue (antes mataba el bucle: imagen congelada, sin aviso).
     const res = guard.run(() => frame());
     // (si algo ha cortado el fotograma, al menos la vista sigue al jugador y se dibuja: nunca una imagen quieta con el juego en marcha)
@@ -3215,6 +3227,7 @@ async function boot() {
     try {
       const g = lastGpuMs; lastGpuMs = null;
       session.frame(realMs, res.ms, g);
+      if (settings.autoRes && state === "play" && !loading.active && !perfBench.active && !debug.manual && resAuto.mide(realMs, Math.max(1000 / 60, tope.refresco, settings.fpsMax ? 1000 / settings.fpsMax : 0))) applyScale();
       if (perfBench.active) {
         if (state !== "play" || loading.active || sessionCtx().modo !== "hall") { perfBench.abort("saliste del vestíbulo o abriste un menú"); benchOn = false; }
         else perfBench.feed(realMs, res.ms, g);
@@ -3654,6 +3667,7 @@ async function boot() {
     // (el inicio y la pausa la mantienen viva). Así abrir un menú no cuesta más que jugar.
     frameNo++; fpsTick();
     // Sombras: solo en el complejo (la luz que las proyecta no llega a la incursión), cada 1–3 fotogramas según la calidad
+    world.duerme(raid.active);
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !raid.active && shadowFrame(gfx, frameNo); // (cada cuántos, según la calidad)
     if (!debug.noDraw && (state === "play" || state === "furnmode" || state === "title" || state === "pause" || frameNo % 4 === 0)) draw(dt);
   }
@@ -3666,7 +3680,8 @@ async function boot() {
   setTimeout(async () => {
     const warm = new THREE.Group(); warm.position.set(0, -60, 0); scene.add(warm);
     const types = ["rifle", "smg", "pistol", "shotgun", "sniper", "lmg", "bullpup", "revolver"] as const;
-    for (let i = 0; i < types.length * 2; i++) {
+    const floja = settings.quality === "low"; // (en un móvil, una de cada tipo y con aire entre medias: compiten con las armas que sí se van a ver)
+    for (let i = 0; i < types.length * (floja ? 1 : 2); i++) {
       try {
         const spec = gen.generate(7001 + i * 37, types[i % types.length]);
         const built = await asm.assemble(spec);
@@ -3676,7 +3691,7 @@ async function boot() {
         warm.add(built.group);
         thumbs.warm(built.group);
       } catch { /* (un arma de muestra que falle no importa) */ }
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setTimeout(r, floja ? 150 : 30));
     }
     try { await prewarm(warm); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
     scene.remove(warm);
