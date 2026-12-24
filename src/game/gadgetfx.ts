@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
 import type { GadgetKind, GadgetSpec } from "./gadgets";
-import { GADGET_KINDS, GRAVITY_WELL, TURRET_INTERVAL } from "./gadgets";
+import { GADGET_KINDS, isDevice, GRAVITY_WELL, TURRET_INTERVAL } from "./gadgets";
 import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./gadgetmodel";
 import { BEAM_RADIUS } from "./combatfx";
 import { animeFx, esEnergia } from "./animefx";
@@ -325,6 +325,7 @@ private get anime() { return animeFx(this.scene); }
         break;
       }
     }
+    if (isDevice(g.kind)) for (const x of this.live) if (x.kind === g.kind) x.t = Math.max(x.t, x.g.duration); // (uno a la vez: el anterior se recoge)
     root.position.copy(L.pos); root.scale.set(1, 1, 1); this.scene.add(root); this.live.push(L); this.hooks.sound("zap");
     // Despliegue: arranca en el estado inicial (escala 0, mina 10 cm arriba) y una chispa al brotar la torreta
     const d0 = deployScale(g.kind, 0); root.scale.set(d0.sx, d0.sy, d0.sz); root.position.y = L.pos.y + d0.y;

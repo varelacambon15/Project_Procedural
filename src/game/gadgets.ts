@@ -61,6 +61,15 @@ export const GADGET_RARITY: Record<GadgetRarity, { mult: number; dur: number; ra
   epica: { mult: 1.45, dur: 1.35, radius: 1.14, charges: 1, recharge: 0.76, color: "#a35cf0", price: 480 },
   legendaria: { mult: 1.7, dur: 1.5, radius: 1.22, charges: 1, recharge: 0.66, color: "#f2a541", price: 780 },
 };
+/**
+ * Aparatos (torretas, drones, coche y generador): la rareza no les da más cargas sino más duración (24/12, petición del
+ * usuario). De común a legendaria, una mini torreta aguanta de 12 a unos 28 s. Solo hay uno en marcha a la vez: sacar
+ * otro recoge el anterior.
+ */
+export const DEVICES: readonly GadgetKind[] = ["turret", "drone", "suppress", "rturret", "recon", "rccar", "healgen"];
+export const isDevice = (k: string) => (DEVICES as readonly string[]).includes(k);
+export const DEVICE_DUR: Record<GadgetRarity, number> = { comun: 1, poco: 1.25, rara: 1.5, epica: 1.85, legendaria: 2.3 };
+const durOf = (k: GadgetKind, ra: GadgetRarity) => (isDevice(k) ? DEVICE_DUR : null)?.[ra] ?? GADGET_RARITY[ra].dur;
 export const GADGET_RARITIES = Object.keys(GADGET_RARITY) as GadgetRarity[];
 
 function rng(seed: number) { let s = seed >>> 0 || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
@@ -77,8 +86,8 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
     uid: uid++, kind: k, rarity: ra, seed,
     // (suppress conserva el daño de apoyo fijo en todas las rarezas: la rareza le mejora duración, radio, cargas y recarga)
     power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" || k === "recon" ? d.power : Math.round(d.power * q.mult * v()),
-    duration: +(d.duration * q.dur * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
-    charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1),
+    duration: +(d.duration * durOf(k, ra) * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
+    charges: d.charges + (isDevice(k) ? 0 : q.charges), recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
 export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
@@ -86,10 +95,13 @@ export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
 /**
  * Equipamiento de una partida guardada con los datos vigentes. La torreta de supresión pasó el 19/12 a un daño de
  * apoyo fijo (10 por disparo; antes 18 o más según rareza): las partidas guardadas antes conservaban ese daño y al
- * cargar pasan al valor actual. El resto de equipos no se toca.
+ * cargar pasan al valor actual. Los aparatos guardados antes del 24/12 cambian la carga extra por la duración nueva de
+ * su rareza (conservan su variación por semilla). El resto de equipos no se toca.
  */
 export function refreshGadget(g: GadgetSpec): GadgetSpec {
-  return g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
+  const x = g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
+  if (!isDevice(g.kind) || !(g.rarity in DEVICE_DUR)) return x; const d = GADGET_KINDS[g.kind], old = g.duration < d.duration * DEVICE_DUR[g.rarity] * 0.935; // (la duración vieja queda siempre por debajo del mínimo de la nueva)
+  return old || g.charges > d.charges ? { ...x, charges: Math.min(g.charges, d.charges), duration: old ? +(g.duration * DEVICE_DUR[g.rarity] / GADGET_RARITY[g.rarity].dur).toFixed(1) : g.duration } : x;
 }
 
 /** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
