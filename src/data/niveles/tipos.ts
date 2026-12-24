@@ -70,4 +70,5 @@ export interface Nivel {
   aparatos: Aparato[]; registros: Record<string, Registro>; voces: Record<string, Voz>; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
   /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
   cofres: { id: string; x: number; z: number; y?: number; giro?: number; zona: string }[]; /** Dónde nace la onda al volver la corriente. */ foco: V2;
+  /** Segundos del desafío «termina en menos de…», si toca: el del generador está pensado para salas en fila. */ contrarreloj?: number;
 }

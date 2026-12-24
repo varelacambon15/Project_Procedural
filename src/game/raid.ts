@@ -577,6 +577,7 @@ export class Raid {
   /** Nivel hecho a mano: el mismo ciclo (cajas, blancos, enemigos, objetivos, cofres y final), con el lugar dibujado en src/data/niveles. */
   private startLugar(run: CampaignRun, seed: number, n: Nivel): { pos: THREE.Vector3; yaw: number } {
     this.end(); this.opt = { rooms: 1, difficulty: run.level.difficulty }; this.active = true; this.won = false; this.fightsDone = 0; this.campaign = run; const O = RAID_ORIGIN, theme = run.level.theme;
+    if (run.challenge?.type === "time" && n.contrarreloj) run.challenge.goal = Math.max(run.challenge.goal, n.contrarreloj);
     this.map = { seed, rooms: [], corridors: [], palette: 0, theme }; setFoeTheme(theme);
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
     this.lugar = new Lugar(n, {

@@ -138,7 +138,7 @@ export const E1N1: Nivel = {
     ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.04, 0.04, 0.045], [0.25, 0.24, 0.22]] },
     escondite: { nombre: { es: "Detrás del cuadro 4", en: "Behind panel 4" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.09, 0.075, 0.055], [0.11, 0.095, 0.07]] },
   },
-  inicio: { x: 6.1, z: 21, mira: "e" }, niebla: { color: 0x0b1016, cerca: 14, lejos: 75 }, foco: [30, 37.4],
+  inicio: { x: 6.1, z: 21, mira: "e" }, niebla: { color: 0x0b1016, cerca: 14, lejos: 75 }, foco: [30, 37.4], contrarreloj: 300,
 
   escaleras: [
     { x: 18, z: 16.82, y0: 0, y1: 3.6, ancho: 1.5, sube: "e", zona: "vestibulo" },
