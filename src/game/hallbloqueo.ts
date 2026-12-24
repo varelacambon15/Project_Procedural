@@ -12,14 +12,15 @@ import { coverMeshes } from "./props/mesh";
 import { DESBLOQUEOS, type Desbloqueo, type Progresion } from "./progreso";
 import type { Interactable } from "./world";
 
+// (el cajón acaba a 2,06 m: más alto tapaba los carteles de la pared a quien se acerca)
 /** Persiana de cada mostrador, en el sistema del puesto (frente +Z): ancho, de qué altura a cuál, a qué distancia y fondo de los costados. */
 const PUESTO: Record<string, { w: number; y0: number; y1: number; z: number; fondo: number }> = {
-  chest: { w: 1.86, y0: 0, y1: 2.0, z: 0.74, fondo: 1.1 }, workbench: { w: 2.74, y0: 0, y1: 2.0, z: 0.74, fondo: 1.25 },
-  contracts: { w: 2.3, y0: 0.84, y1: 2.0, z: 0.2, fondo: 0.16 }, forge: { w: 2.44, y0: 0, y1: 2.0, z: 0.72, fondo: 1.1 }, furniture: { w: 1.24, y0: 0, y1: 1.94, z: 0.46, fondo: 0.7 },
+  chest: { w: 1.86, y0: 0, y1: 1.86, z: 0.74, fondo: 1.1 }, workbench: { w: 2.74, y0: 0, y1: 1.86, z: 0.74, fondo: 1.25 },
+  contracts: { w: 2.3, y0: 0.84, y1: 2.0, z: 0.2, fondo: 0.16 }, forge: { w: 2.44, y0: 0, y1: 1.86, z: 0.72, fondo: 1.1 }, furniture: { w: 1.24, y0: 0, y1: 1.94, z: 0.46, fondo: 0.7 },
 };
 const SITIO: Record<string, readonly [number, number, number]> = { furniture: [23.35, 4.2, -Math.PI / 2] };
 for (const s of HALL_STATIONS) SITIO[s.id === "bench" ? "workbench" : s.id] = [s.x, s.z, s.yaw];
-const LAMA = 0.092, CAJA = 0.3, SUBIDA = 1.7;
+const LAMA = 0.092, CAJA = 0.2, SUBIDA = 1.7;
 /** Nombre de cada puesto (los mismos textos de sus carteles). */
 export const NOMBRE: Record<string, string> = { chest: "sign.shop", workbench: "sign.workshop", contracts: "sign.contracts", furniture: "fs.sign", forge: "sign.forge", raid: "sign.raid", survival: "sign.survival", shaft: "sign.shaft", defense: "sign.defense", hunt: "sign.hunt", hack: "sign.hack" };
 
@@ -38,7 +39,7 @@ function armazon(p: { w: number; y0: number; y1: number; z: number; fondo: numbe
   }
   o.push(B("dark", p.w + 0.24, CAJA, 0.3, 0, Y, p.z - 0.06, 0.03), B("steel", p.w + 0.24, 0.025, 0.02, 0, p.y1 + 0.03, p.z + 0.095), B("rubber", p.w, 0.03, 0.06, 0, p.y1 + 0.004, p.z));
   for (let x = -p.w / 2 + 0.2; x < p.w / 2; x += 0.42) o.push(B("dark", 0.03, CAJA - 0.06, 0.02, x, Y, p.z + 0.095, 0.004));
-  o.push(B("yellow", 0.24, 0.15, 0.16, p.w / 2 - 0.06, Y + 0.2, p.z - 0.02, 0.02), C("dark", 0.05, 0.1, p.w / 2 - 0.23, Y + 0.2, p.z - 0.02, Z90)); // motor
+  o.push(B("yellow", 0.2, 0.09, 0.14, p.w / 2 - 0.08, Y + 0.13, p.z - 0.02, 0.02), C("dark", 0.035, 0.1, p.w / 2 - 0.23, Y + 0.13, p.z - 0.02, Z90)); // motor
   if (p.y0 > 0.1) o.push(B("dark", p.w + 0.2, 0.05, 0.12, 0, p.y0 - 0.02, p.z, 0.01)); // (la del tablero apoya en su repisa)
   return o;
 }

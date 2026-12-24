@@ -516,8 +516,8 @@ export function buildRange(scene: THREE.Scene): World {
   scene.add(storage); station(storage, SPOT.storage, 1.3, 2.1, 0.35);
 
   // ---------- Carteles de cada puesto (punto 34: mismo formato y misma altura, nunca tapados) ----------
-  // Un solo nivel de señalética a 2,75 m (bajo la entreplanta de la armería) pegado a la pared de su puesto.
-  const SIGN_Y = 2.75;
+  // Un solo nivel de señalética a 2,95 m (bajo la entreplanta de la armería) pegado a la pared de su puesto.
+  const SIGN_Y = 2.95;
   const hang = (text: string, color: string, [x, z, yaw]: readonly [number, number, number], w = 3.2) => {
     const m = sign(text, color, w, 0.8); m.rotation.y = yaw;
     if (Math.abs(yaw - Math.PI / 2) < 1e-6) m.position.set(-23.78, SIGN_Y, z); // pared izquierda
