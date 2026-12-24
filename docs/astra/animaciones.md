@@ -119,3 +119,7 @@ La lista de martillos fijos de acción simple queda vacía. En el manifiesto 0.3
 ### 13 · Hoja previa sobre a884b3d
 
 [Orden y mediciones](animaciones/serie2/super13.md). Revisadas las 24 invocaciones activas en visor de manos. Primero dash, sentry y shockwave por pérdida de encuadre. Últimas zerog, shards y storm por claridad de silueta. No he evaluado los efectos de combate ni modificado el juego en esta hoja.
+
+### 13 · Dash sobre 29706fe
+
+Subí los dos puños y después reduje la entrada de la izquierda. Se ve mejor el derecho, pero al volver sigue vacío el centro. Fuera de una ventana de ±85 ms del golpe, máximo de muñeca a 60 Hz de 68,95 a 124,18 y 35,46 mm. En el recorrido completo de 93,79 a 73,31 mm. Descartados ambos gestos. AST-024. [Base 960](animaciones/serie2/dash_A960.webp), [base 1280](animaciones/serie2/dash_A1280.webp), [segundo 960](animaciones/serie2/dash_C960.webp) y [segundo 1280](animaciones/serie2/dash_C1280.webp). Diez muestras por arma en visor sin efectos ni cámara de combate. TypeScript y 13 pruebas en verde.
