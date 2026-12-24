@@ -23,7 +23,7 @@ const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 export function holdProgress(t: number, inside: boolean, held: boolean, dt: number, hold: number, leak = TERM.leak): number {
   if (!inside) return 0;
   if (held) return Math.min(hold, t + dt);
-  return Math.max(0, t - dt * leak);
+  return Math.min(hold, Math.max(0, t - dt * leak));
 }
 
 /** Fase del terminal según su progreso: completado al llegar a `hold`, hackeando si algo, libre si nada. */
