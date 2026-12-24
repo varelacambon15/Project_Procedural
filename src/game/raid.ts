@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque gear de surf (solo medición, tools/gear-costes.ts): apagada por defecto;
+ *  encendida separa coverMeshes(hung), liftMat propio, coverMeshes(parts), decalMesh y colocación. */
+export const gearProbe = {
+  on: false,
+  hungMs: 0, liftMs: 0, partsMs: 0, decalMs: 0, placeMs: 0, gearMs: 0,
+  rooms: 0, hungPieces: 0, hungMeshes: 0, partsPieces: 0, partsMeshes: 0, decals: 0, decalMeshes: 0, placed: 0,
+  reset() { this.hungMs = this.liftMs = this.partsMs = this.decalMs = this.placeMs = this.gearMs = 0; this.rooms = this.hungPieces = this.hungMeshes = this.partsPieces = this.partsMeshes = this.decals = this.decalMeshes = this.placed = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1063,8 +1071,17 @@ export class Raid {
         m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + cx, y, O.z + cz); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m);
       };
       for (let v = 0; v < nv; v++) { const l = surf.floor.filter((p) => p.variant === v); if (l.length) paved(l, 0, floorFor(w, d, v), true); }
-      const hung = coverMeshes(surf.hung, pal.accent); for (const m of hung) m.material = liftMat(m.material as THREE.MeshStandardMaterial);
-      for (const m of [...coverMeshes(surf.parts, pal.accent), ...hung, decalMesh(surf.decals, H)]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
+      const gr0 = gearProbe.on ? performance.now() : 0;
+      const hung = coverMeshes(surf.hung, pal.accent);
+      const gr1 = gearProbe.on ? performance.now() : 0;
+      for (const m of hung) m.material = liftMat(m.material as THREE.MeshStandardMaterial);
+      const gr2 = gearProbe.on ? performance.now() : 0;
+      const partMeshes = coverMeshes(surf.parts, pal.accent);
+      const gr3 = gearProbe.on ? performance.now() : 0;
+      const decMesh = decalMesh(surf.decals, H);
+      const gr4 = gearProbe.on ? performance.now() : 0;
+      for (const m of [...partMeshes, ...hung, decMesh]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
+      if (gearProbe.on) { const t = performance.now(); gearProbe.hungMs += gr1 - gr0; gearProbe.liftMs += gr2 - gr1; gearProbe.partsMs += gr3 - gr2; gearProbe.decalMs += gr4 - gr3; gearProbe.placeMs += t - gr4; gearProbe.gearMs += t - gr0; gearProbe.rooms++; gearProbe.hungPieces += surf.hung.length; gearProbe.hungMeshes += hung.length; gearProbe.partsPieces += surf.parts.length; gearProbe.partsMeshes += partMeshes.length; gearProbe.decals += surf.decals.length; gearProbe.decalMeshes += decMesh ? 1 : 0; gearProbe.placed += partMeshes.length + hung.length + (decMesh ? 1 : 0); }
       if (!kit.openSky) {
         paved(surf.ceil, H, ceilMat, false);
       }
