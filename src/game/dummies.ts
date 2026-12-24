@@ -246,6 +246,11 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 }
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
+/** Telégrafo de rol (squadai.roleTelegraph): cuánto suma cada pose anunciada a la postura mientras dura su wind. */
+export const ROLE_TELEGRAPH_POSE: Record<string, { lean?: number; dip?: number; roll?: number }> = {
+  lean_blade: { lean: 0.16 }, brace_front: { lean: -0.04, dip: 0.08 }, kneel_scope: { dip: 0.18 },
+  reach_emitter: { lean: 0.1, roll: 0.06 }, shoulder_gun: { roll: 0.08 }, crouch_run: { lean: 0.12, dip: 0.1 }, low_brace: { lean: -0.03, dip: 0.12 },
+};
 
 export class Dummy {
   readonly group = new THREE.Group();
@@ -1718,6 +1723,10 @@ export class Dummy {
   }
   /** Postura extra de este fotograma (inclinación, agachado, alabeo) que suma cada estilo de animación. */
   private pose = { lean: 0, dip: 0, roll: 0 }; private cmdT = 3 + Math.random() * 4;
+  /** Telégrafo de rol vigente: pose que la escuadra anuncia y segundos de wind que le quedan. */
+  telegraphPose: string | null = null; telegraphT = 0;
+  /** Recibe el telégrafo de rol (waves.ts): su pose se suma a la postura durante `wind` segundos en update(). */
+  telegraph(pose: string, wind: number) { if (!(wind > 0) || !ROLE_TELEGRAPH_POSE[pose]) return; this.telegraphPose = pose; this.telegraphT = wind; }
   /**
    * Animación propia de cada tipo: cómo anda y cómo ataca (attackT se pone a 0,4 s en cada ataque).
    * Pequeños: corren encorvados y lanzan dos golpes rápidos. Grandes, resistentes y jefes: andar pesado de lado a lado
@@ -2227,6 +2236,13 @@ export class Dummy {
     if (!this.alive && !this.soft && !this.ragdolled && this.model?.humanoid && this.deadT < 0.5 && (!SoftFall.rapier || this.noRapier || this.noRagdoll || this.deadT > 0.12)) {
       const h = this.deathHit ?? this.idleHit;
       this.soft = SoftFall.make(this.model.rig, { hit: h, launch: this.launch, scale: this.kind.scale ?? 1, boxes: blockers(), ground: groundY, gun: this.gunWrist?.children.length ? this.gunWrist : null, rigid: this.stiffDeath });
+    }
+    // Telégrafo de rol: descuenta el wind y suma la pose anunciada a la postura de este fotograma.
+    if (this.telegraphT > 0) {
+      this.telegraphT = Math.max(0, this.telegraphT - dt);
+      const tp = this.telegraphPose ? ROLE_TELEGRAPH_POSE[this.telegraphPose] : null;
+      if (tp && this.telegraphT > 0) { this.pose.lean += tp.lean ?? 0; this.pose.dip += tp.dip ?? 0; this.pose.roll += tp.roll ?? 0; }
+      else if (this.telegraphT <= 0) this.telegraphPose = null;
     }
     const limpBody = !this.ragdolled && !this.soft; // (el cuerpo aún lo mueve esta función)
     if (this.soft && !this.ragdolled) this.soft.update(dt);
