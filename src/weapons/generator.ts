@@ -55,7 +55,7 @@ const PART_OUT = new Set<string>(["x-t-cigarra:front" /* (23/12: solo el cañón
   "x-k-shryke-b:front", // (22/12: lleva el asa del cañón de pie y su puño largo: en un fusil, dos postes sin sentido)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
-const BASE_OUT = new Set<string>(["x-k-whisper-6" /* (04/12, bloque 7: su cañón, fino y largo, va en el cajón y solo lo tapa su propia corredera; con cualquier otra asomaba como una varilla) */, "x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
+const BASE_OUT = new Set<string>(["x-p2-rb-454", /* (mango como un palo con un taco; el cañón sí se presta) */ "x-k-whisper-6" /* (04/12, bloque 7: su cañón, fino y largo, va en el cajón y solo lo tapa su propia corredera; con cualquier otra asomaba como una varilla) */, "x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
 /** Culatas de taco: tan cortas (< 10 cm) que solo tienen sentido en su propio cajón; prestadas dejaban el arma cortada por detrás. (En bullpup son lo normal.) */
 export const culataTaco = (w: { type: string; partBounds?: AssetEntry["partBounds"] }) => { const b = w.partBounds?.stock; return !!b && w.type !== "bullpup" && b.max[0] - b.min[0] < 0.1; };
 export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${role}`);
@@ -86,7 +86,7 @@ export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = 
 /** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
 export const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
 /** Corte por el que el mango entra en el armazón del revólver: lomo plano, diagonal o bloque recto (el del mp412rex, con aletas, solo vale para el suyo). */
-const CORTE_REV: Record<string, "plano" | "diagonal" | "bloque" | "entero"> = { "x-t-tejon": "entero", "x-t-jabali": "entero", "x-t-vencejo": "entero", "x-t-alce": "entero", "x-t-uro": "entero", /* (mango con el talón del armazón entero) */ "x-p4-nagant": "plano", "x-p5-magnum": "plano", "x-k-orsini-6": "plano", "x-p3-rev-45lc": "plano", "x-k-desperado": "diagonal", "x-k-judge-44": "diagonal", "x-rev-h": "bloque", "x-p2-rb-454": "bloque" };
+const CORTE_REV: Record<string, "plano" | "diagonal" | "bloque" | "entero"> = { "x-t-tejon": "entero", "x-t-jabali": "entero", "x-t-vencejo": "entero", "x-t-alce": "entero", "x-t-uro": "entero", /* (mango con el talón del armazón entero) */ "x-p4-nagant": "plano", "x-p5-magnum": "plano", "x-k-orsini-6": "plano", "x-p3-rev-45lc": "plano", "x-k-desperado": "diagonal", "x-k-judge-44": "diagonal", "x-rev-h": "diagonal" /* (le casan los de desperado y judge-44) */, "x-p2-rb-454": "bloque" };
 export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "front" | "grip"): boolean {
   const [lo, hi] = JOINT_RANGE[joint];
   // Armas cortas: cañón/corredera y empuñadura solo entre armas del mismo tipo
@@ -98,6 +98,8 @@ export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "fr
   // empuñadura se presta ahora entre revólveres con las mismas puertas de sección y silueta; la pistola sigue sin prestarla)
   if (hg(recv) && joint === "grip" && recv.type !== "revolver") return recv.id === donor.id;
   // (23/12) La cabeza del mango de revólver está hecha para la forma del armazón: solo se presta entre los del mismo corte
+  if (joint === "grip" && recv.id === "x-t-jabali" && donor.id === "x-t-alce") return false; // (el talón del mango asoma por detrás del armazón)
+  if (joint === "grip" && recv.id !== donor.id && (donor.id === "x-rev-h" || donor.id === "x-p2-rb-454")) return false; // (mangos hechos a su armazón: el del rb-454, en otro, era un palo con un taco)
   if (hg(recv) && joint === "grip" && recv.id !== donor.id && (!CORTE_REV[recv.id] || recv.id === "x-p6-mp412rex" ? CORTE_REV[donor.id] !== "plano" : CORTE_REV[recv.id] !== CORTE_REV[donor.id])) return false;
   if (joint === "rear" && (recv.noStock || donor.noStock)) return recv.id === donor.id;
   // Culata con empuñadura incorporada solo en cajones sin empuñadura propia, y al revés; la de bullpup (con el cargador
@@ -656,7 +658,7 @@ export class WeaponGenerator {
     // (23/12: con la amplitud alta, la empuñadura propia crecía hasta un 38 %, 170-260 mm: la mano no abarca más de unos 130)
     if (layout === "modular-long" && (tweaks.grip ?? 1) > 1) {
       const b = this.byId.get(parts.find((p) => p.role === "grip")?.from ?? "")?.partBounds?.grip;
-      if (b) tweaks = { ...tweaks, grip: Math.min(tweaks.grip!, Math.max(1, MANGO_MAX / (b.max[1] - b.min[1]))) };
+      if (b) tweaks = { ...tweaks, grip: Math.min(tweaks.grip!, Math.max(1, MANGO_MAX / (b.max[1] - b.min[1])), type === "revolver" ? 1.2 : 9) };
     }
     if (tweaks.long) { parts[0] = { role: "receiver", from: longKey(tweaks.long) }; this.ensureDesign({ tweaks, parts }); }
     if (tweaks.pistol) {
