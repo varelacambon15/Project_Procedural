@@ -449,6 +449,9 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
   return g;
 }
 
+/** Humanoides de Tripo (24/12): ~8.000 triángulos con el equipo modelado y versión ligera en `enemigos/lejos/`. */
+export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["soldado_base"]);
+
 /**
  * PASO 2 (16/12): proporción y bulto propios por tipo. Se llama al montar el modelo (`Dummy.useModel`), DESPUÉS
  * de `humanoidBasePose` y ANTES de la muñeca y el arma, sobre la copia de un solo enemigo.
@@ -473,6 +476,8 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
   if (S.brazo) for (const s of ["der", "izq"]) pone(`mov_brazo_${s}`, S.brazo);
   if (S.muslo) for (const s of ["der", "izq"]) pone(`mov_muslo_${s}`, S.muslo);
   const ranuras = ranurasDelModelo(root);
+  // (los soldados de Tripo ya traen bolsas, correas y placas modeladas: los bultos por código encima estorban)
+  if (DETALLADOS.has(root.name.replace("modelo_", ""))) { root.updateMatrixWorld(true); return; }
   for (const prenda of equipoDe(kindKey, rig, root, mochila)) {
     const hueso = rig.get(prenda.hueso) ?? root.getObjectByName(prenda.hueso);
     if (!hueso) continue;
@@ -485,12 +490,28 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
   root.updateMatrixWorld(true);
 }
 
+/**
+ * Los GLB comprimidos (posición en 16 bits) guardan su tamaño en la ESCALA del nodo, y aquí la escala de los `mov_*` es del
+ * juego (`humanoidSilhouette` la fija por tipo): se pasa a los vértices y el nodo se queda a 1.
+ */
+export function sinEscala(root: THREE.Object3D) {
+  const L: THREE.Object3D[] = []; root.traverse((o) => { if (/^(mov_|pelvis)/.test(o.name) && Math.abs(o.scale.x - 1) + Math.abs(o.scale.y - 1) + Math.abs(o.scale.z - 1) > 1e-6) L.push(o); });
+  for (const o of L) {
+    const e = o.scale.clone(); o.scale.set(1, 1, 1);
+    for (const c of [o, ...o.children]) {
+      const m = c as THREE.Mesh; if (c !== o) c.position.multiply(e); if (!m.isMesh) continue;
+      const a = m.geometry.attributes.position, P = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { P[i * 3] = a.getX(i) * e.x; P[i * 3 + 1] = a.getY(i) * e.y; P[i * 3 + 2] = a.getZ(i) * e.z; }
+      m.geometry.setAttribute("position", new THREE.BufferAttribute(P, 3)); m.geometry.boundingBox = null; m.geometry.boundingSphere = null;
+    }
+  }
+}
+
 const bases = new Map<ModelShape | HumanoidShape, Promise<THREE.Group | null>>();
 const ready = new Map<ModelShape | HumanoidShape, THREE.Group>();
 function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
   let p = bases.get(s);
   if (!p) {
-    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) splitFeet(g.scene); shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
+    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) { sinEscala(g.scene); splitFeet(g.scene); } shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
     bases.set(s, p);
   }
   return p;

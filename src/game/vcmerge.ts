@@ -67,6 +67,7 @@ const CLOTH = /^mat_traje$/;
 function vertexPbrGeometry(m: THREE.Mesh, conUv: boolean, bakeEm: (m: THREE.MeshStandardMaterial) => boolean, detail: boolean, seq = 0, local = true): THREE.BufferGeometry {
   const src = m.material as THREE.MeshStandardMaterial;
   const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+  const oc = g.attributes.color as THREE.BufferAttribute | undefined; // (sombra de los rincones que traen los modelos de Tripo: multiplica al color)
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && !(conUv && k === "uv")) g.deleteAttribute(k);
   if (!g.attributes.normal) g.computeVertexNormals();
   const fd = detail ? faceDetail(g, m.geometry) : null;
@@ -75,7 +76,7 @@ function vertexPbrGeometry(m: THREE.Mesh, conUv: boolean, bakeEm: (m: THREE.Mesh
   const c = src.color ?? new THREE.Color(1, 1, 1);
   // (emisivo ya multiplicado por su intensidad: es lo que suma el material estandar en totalEmissiveRadiance)
   const e = src.emissive && bakeEm(src) ? src.emissive.clone().multiplyScalar(src.emissiveIntensity ?? 1) : new THREE.Color(0, 0, 0);
-  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; rm[i * R] = src.roughness ?? 1; rm[i * R + 1] = src.metalness ?? 0; em[i * 3] = e.r; em[i * 3 + 1] = e.g; em[i * 3 + 2] = e.b; }
+  for (let i = 0; i < n; i++) { const o = oc ? oc.getX(i) : 1; col[i * 3] = c.r * o; col[i * 3 + 1] = c.g * o; col[i * 3 + 2] = c.b * o; rm[i * R] = src.roughness ?? 1; rm[i * R + 1] = src.metalness ?? 0; em[i * 3] = e.r; em[i * 3 + 1] = e.g; em[i * 3 + 2] = e.b; }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("rm", new THREE.BufferAttribute(rm, R)); g.setAttribute("em", new THREE.BufferAttribute(em, 3));
   if (fd) {
     const cloth = CLOTH.test(src.name) ? 1 : 0, Nn = g.attributes.normal;

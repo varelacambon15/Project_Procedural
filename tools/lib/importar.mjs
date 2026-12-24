@@ -165,7 +165,7 @@ export function paleta(m, col, k) {
   return { G, colores: real.map((r) => (r[3] ? [r[0] / r[3], r[1] / r[3], r[2] / r[3]] : [0.5, 0.5, 0.5])) };
 }
 /** Manchas pequeñas de una etiqueta (menos de `min` de la superficie total): pasan a la etiqueta que las rodea. `a` = área de cada triángulo. */
-function limpiarManchas(m, G, a, min) { // `min`: número, o uno por etiqueta
+export function limpiarManchas(m, G, a, min) { // `min`: número, o uno por etiqueta
   const mn = (g) => (typeof min === "number" ? min : min[g]);
   const n = G.length, nb = M.vecinos(m.T), tot = a.reduce((x, y) => x + y, 0);
   for (let it = 0; it < 8; it++) {
@@ -236,7 +236,7 @@ function ranuras(m, G, colores, emi, avisos) {
 export const TONOS = { negro: [[0.012, 0.013, 0.015], 0.1, 0.75], goma: [[0.008, 0.008, 0.009], 0, 0.92], traje: [[0.034, 0.036, 0.038], 0, 0.95], cuero: [[0.05, 0.034, 0.022], 0.05, 0.7], placa: [[0.052, 0.058, 0.066], 0.45, 0.52], placa_clara: [[0.13, 0.14, 0.15], 0.5, 0.45], metal: [[0.3, 0.31, 0.32], 0.9, 0.35], pavon: [[0.03, 0.032, 0.036], 0.85, 0.4], coyote: [[0.17, 0.12, 0.07], 0, 0.9], oliva: [[0.05, 0.06, 0.03], 0.1, 0.8], naranja: [[0.54, 0.12, 0.013], 0.1, 0.6], laton: [[0.45, 0.28, 0.09], 0.9, 0.35], cobre: [[0.42, 0.16, 0.07], 0.9, 0.4], cristal: [[0.01, 0.014, 0.018], 0.6, 0.08], visor: [[0.02, 0.03, 0.035], 0.7, 0.12], tipo: [[0.11, 0.13, 0.08], 0.15, 0.62], testigo: [[0.54, 0.12, 0.013], 0, 0.5, 1.6], luz: [[0.5, 0.8, 1], 0, 0.4, 2] };
 const materialTono = (n) => { const [c, me, ro, e] = TONOS[n]; return { name: n, pbrMetallicRoughness: { baseColorFactor: [...c, 1], metallicFactor: me, roughnessFactor: ro }, ...(e ? { emissiveFactor: c.map((x) => Math.min(1, x)), extensions: { KHR_materials_emissive_strength: { emissiveStrength: e } } } : {}) }; };
 /** Sombra de los rincones, por vértice: rayos cortos por una rejilla de la malla fina. Devuelve un gris por vértice (como `COLOR_0`). */
-function rincones(m, P, N, T, { celdas = 110, alcance = 0.1, fuerza = 0.75 } = {}) {
+export function rincones(m, P, N, T, { celdas = 110, alcance = 0.1, fuerza = 0.75 } = {}) {
   const g = T / celdas, H = new Set(), K = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512, F = (v) => Math.floor(v / g);
   for (let t = 0; t < m.T.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => m.T[t + k] * 3), n = Math.max(1, Math.ceil(Math.max(...[0, 1, 2].map((k) => Math.max(Math.abs(m.P[a + k] - m.P[b + k]), Math.abs(m.P[a + k] - m.P[c + k])))) / g)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v; H.add(K(...[0, 1, 2].map((k) => F(m.P[a + k] * w + m.P[b + k] * u + m.P[c + k] * v)))); } }
   const D = Array.from({ length: 32 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 32, r = Math.sqrt(1 - y * y), f = i * 2.399963; return [Math.cos(f) * r, y, Math.sin(f) * r]; }), pasos = Math.ceil((T * alcance) / g), memo = new Map(), C = new Array(P.length);
