@@ -106,7 +106,7 @@ export class StartScreen {
       <div class="row"><span>${t("set.quality")}</span><div class="seg">${QUALITIES.map((q) => `<button type="button" class="chip ${s.quality === q ? "on" : ""}" data-quality="${q}">${t(QLABEL[q])}</button>`).join("")}</div></div>
       ${range("renderScale")}
       <div class="row"><span>${t("set.pixel")}</span><div class="seg">${PIXEL_LEVELS.map((p) => `<button type="button" class="chip ${p === pixelLevel() ? "on" : ""}" data-px="${p}">${p}</button>`).join("")}</div></div>
-      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("arms")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
+      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
       ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}
       ${s.dev ? `<p class="note">${t("set.devNote")}</p><div class="row dev-actions">${["lvl1", "lvl10", "cr", "modules", "armor", "gear", "acc"].map((a) => `<button type="button" class="chip" data-dev="${a}">${t(`set.dev.${a}`)}</button>`).join("")}</div>` : ""}

@@ -23,7 +23,6 @@ export interface Settings {
   impactFx: boolean;     // marcas y chispas de impacto
   volume: number;        // 0..1
   music: number;         // 0..1, sobre el volumen general
-  arms: boolean;         // brazos low-poly en primera persona
   night: boolean;        // campo de tiro de noche con neón (si no, de día)
   bloom: boolean;
   /** Escala de resolución del render (1 = nativa; menos = más rápido en equipos flojos). */ renderScale: number;
@@ -62,7 +61,7 @@ function defaultQuality(): Quality {
     return bodyTouch || coarse ? "low" : "medium";
   } catch { return "medium"; }
 }
-const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, arms: true, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
+const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 /** Límites de cada número (los mismos que ofrece su deslizador). */
 export const RANGES = {
   sensitivity: [0.3, 2.5], fov: [60, 100], volume: [0, 1], music: [0, 1], renderScale: [0.5, 1], screenShake: [0, 1],
