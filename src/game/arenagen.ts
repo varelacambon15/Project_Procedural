@@ -148,6 +148,7 @@ function patternSpots(kind: ArenaPattern, b: ArenaBounds, c: ArenaCenter, r: () 
  * coberturas a dos alturas, pieza central y atrezo de silueta sin invadir las calles.
  */
 export function generateArena(seed: number, b: ArenaBounds, count = 22, theme?: ArenaThemeId): ArenaLayout {
+  nextId = 1; // (ids deterministas: misma semilla → misma arena también en los ids)
   const r = rng(seed);
   if (!theme) {
     const covers: ArenaCover[] = [];
@@ -173,6 +174,7 @@ export function generateArena(seed: number, b: ArenaBounds, count = 22, theme?: 
 
 /** Cambio ligero tras el jefe: ~25 % fuera, otras tantas nuevas, ~30 % se desplazan un poco; otro color de acento. */
 export function mutateArena(prev: ArenaLayout, b: ArenaBounds, mode: ArenaMode = "survival"): ArenaLayout {
+  nextId = Math.max(0, ...prev.covers.map((c) => c.id), ...prev.dressing.map((d) => d.id)) + 1; // (ids nuevos sin pisar los que siguen vivos)
   const stage = prev.stage + 1, r = rng(prev.seed * 31 + stage * 7919);
   const themed = !!prev.center;
   const event = themed && mode === "survival" ? makeEvent(prev, stage, b, r) : null;
