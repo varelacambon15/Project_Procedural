@@ -8,9 +8,13 @@ import { FoeSounds } from "./foesound";
 import { FxSounds } from "./fxsound";
 
 let ctx: AudioContext | null = null, master: GainNode | null = null, mix: Mix | null = null, amb: AmbientSound | null = null, foe: FoeSounds | null = null, fxs: FxSounds | null = null;
+/** Limitador de la salida: solo actúa en los picos (con varios estallidos y la música encima, la suma pasaba de 1 y crujía). El 0,82 compensa la subida que el compresor del navegador añade por su cuenta. */
+function limitador(c: AudioContext): AudioNode | null {
+  try { const l = c.createDynamicsCompressor(), g = c.createGain(); l.threshold.value = -3; l.knee.value = 2; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.08; g.gain.value = 0.82; l.connect(g).connect(c.destination); return l; } catch { return null; }
+}
 export function audio(): AudioContext {
   if (!ctx) {
-    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = settings.volume; master.connect(ctx.destination);
+    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = settings.volume; master.connect(limitador(ctx) ?? ctx.destination);
     onSettings((s) => { if (master) master.gain.value = s.volume; });
     try {
       const queue = typeof Worker === "undefined" ? null : new RenderQueue(async () => new (await import("./ambworker?worker&inline")).default());

@@ -4,7 +4,9 @@
 // - el holograma de la Corona del Arquitecto, que hace de señuelo unos segundos;
 // - los puntos débiles (la cabeza) que brillan con el Ojo del Pozo: solo si se ven (con profundidad), no a través de paredes.
 import * as THREE from "three";
+import { animeFx } from "./animefx";
 import type { Dummy } from "./dummies";
+import { settings } from "./settings";
 
 function diamondTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 64;
@@ -46,7 +48,7 @@ export class ArmorVis {
   pulse(at: THREE.Vector3, r: number) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2; m.position.set(at.x, at.y + 0.06, at.z); this.scene.add(m);
-    this.rings.push({ m, t: 0, r });
+    this.rings.push({ m, t: 0, r }); animeFx(this.scene).pulso(at.clone().setY(at.y + 0.1), 0xffa040, Math.min(r, 6), 0.5);
   }
   /** Holograma del jugador (Corona del Arquitecto) en `at`, `sec` segundos. */
   decoy(at: THREE.Vector3, yaw: number, sec: number) {
@@ -57,7 +59,7 @@ export class ArmorVis {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), mat); head.position.y = 1.62;
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.8, depthWrite: false }));
     halo.rotation.x = Math.PI / 2; halo.position.y = 1.9;
-    root.add(body, head, halo); root.position.copy(at); root.rotation.y = yaw; this.scene.add(root);
+    root.add(body, head, halo); root.position.copy(at); root.rotation.y = yaw; this.scene.add(root); animeFx(this.scene).haz(at.clone(), at.clone().setY(at.y + 2.4), 0x4ad8ff, 0.3, 0.4); animeFx(this.scene).pulso(at.clone().setY(at.y + 0.9), 0x4ad8ff, 1.6);
     this.holo = { root, t: sec };
   }
   /** Ojo del Pozo: brillo en la cabeza de los enemigos vivos a menos de `range` m de la cámara `from` (`on` = false lo quita todo). */
@@ -98,7 +100,7 @@ export class ArmorVis {
     }
     if (this.holo) {
       const h = this.holo; h.t -= dt;
-      h.root.visible = Math.random() > 0.07; // (parpadeo de fallo digital)
+      h.root.visible = settings.reduceFlash || Math.random() > 0.07; // (parpadeo de fallo digital)
       h.root.children[2].rotation.z += dt * 2;
       if (h.t <= 0) this.clearHolo();
     }
