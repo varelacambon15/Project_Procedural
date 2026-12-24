@@ -130,7 +130,7 @@ export class StartScreen {
   private waiting: string | null = null;
   private controlsHTML() {
     const kb: [string, string][] = [["WASD", "c.move"], ["Mouse", "c.look"], ["LMB / RMB", "c.fire"], ["R", "c.reload"], ["1 · 2 · Q · wheel", "c.swap"], ["Shift · Space", "c.sprint"], ["C · Ctrl", "c.crouch"], ["F", "c.inspect"], ["E", "c.use"], ["Tab", "c.inv"], ["Esc", "c.pause"], ["N · P · L", "c.toggles"]];
-    const pad: [string, string][] = [["Sticks", "c.sticks"], ["View", "c.inv"], ["Start", "c.pause"], ["✚ · Ⓐ · Ⓑ", "c.menus.d"]];
+    const pad: [string, string][] = [["Sticks", "c.sticks"], ["View", "c.inv"], ["Start", "c.pause"], ["LB + RB", "c.super"], ["✚ · Ⓐ · Ⓑ", "c.menus.d"]];
     const dl = (rows: [string, string][]) => `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${t(v)}</dd>`).join("")}</dl>`;
     const s = settings, tog = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("set.toggleMode") : t("set.holdMode")}</button></div>`;
     const flip = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("ui.on") : t("ui.off")}</button></div>`;
