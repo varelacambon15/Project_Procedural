@@ -10,7 +10,7 @@ describe("reducir destellos", () => {
     }
   });
   it("el aviso de que un arma del suelo caduca pasa a un pulso lento y los rótulos de la cacería no se apagan de golpe", () => {
-    expect(src("pickups.ts")).toMatch(/p\.root\.visible = left > 10 \|\| Math\.sin\(p\.t \* \(settings\.reduceFlash \? 3 :/);
+    expect(src("pickups.ts")).toMatch(/p\.root\.visible = p\.mark\.group\.visible = left > 10 \|\| Math\.sin\(p\.t \* \(settings\.reduceFlash \? 3 :/);
     expect(src("clonehunt.ts")).toContain("const off = !settings.reduceFlash &&");
   });
   it("la inversión de colores al parar el tiempo no salta y las animaciones de golpe se apagan por CSS", () => {

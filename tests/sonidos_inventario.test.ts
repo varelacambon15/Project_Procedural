@@ -41,7 +41,7 @@ const manifestFiles = new Set<string>([
  * de la rama de voces), `ia/` (95 wav del asistente del vestíbulo) y `efectos/granada_tiempo*.ogg` (suenan por ruta
  * directa en grenadefx.ts). */
 const FUERA: [clave: string, motivo: string][] = [
-  ["tipos.crossbow", "no hay arma tipo ballesta (WeaponType no la tiene); candidata para el arponero, pendiente de oído"],
+  ["tipos.crossbow", "no hay arma tipo ballesta (WeaponType no la tiene)"],
   ["efectos.melee_espada_swing", "no hay espada: el cuerpo a cuerpo son puños, patada, rodillazo, codo, culatazo y el cuchillo del gadget"],
   ["efectos.melee_hacha_golpe", "no hay hacha"],
   ["scifi_storm_psr", "set de un arma de la era sci-fi (carga, apagado, recarga): no existe tal arma y el Storm Caller no se toca"],
@@ -103,7 +103,7 @@ describe("disparo ajeno por distancia (clon de la cacería)", () => {
     const all = new Set(Array.from({ length: 50 }, (_, i) => rifle(40, () => i / 50).eco!));
     expect(all.size).toBe(m.tipos.rifle.lejano!.length);
     expect(m.tipos.rifle.lejano).toContain(pickRemoteShot(m, "bullpup", 40)!.eco);
-    expect(pickRemoteShot(m, "harpoon", 40)).toBeNull(); expect(pickRemoteShot(m, "launcher", 3)).toBeNull();
+    expect(pickRemoteShot(m, "flamethrower", 40)).toBeNull(); expect(pickRemoteShot(m, "launcher", 3)).toBeNull();
   });
 
   it("un tipo sin `lejano` sigue sonando con su muestra seca, también lejos", () => {

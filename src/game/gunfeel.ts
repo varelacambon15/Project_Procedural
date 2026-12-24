@@ -24,7 +24,6 @@ export const GUNFEEL: Record<string, ClassFeel> = {
   sniper: { ads: 0.42, draw: 0.62, reload: 2.6, emptyMult: 1.3 }, // (04/12: 2,9 → 2,6; en vacío pasaba de 4 s)
   lmg: { ads: 0.45, draw: 0.72, reload: 3.0, emptyMult: 1.2 }, // (04/12: 3,4 → 3,0; en vacío llegaba a 5 s)
   launcher: { ads: 0.45, draw: 0.7, reload: 3.2, emptyMult: 1 },
-  harpoon: { ads: 0.42, draw: 0.72, reload: 3.4, emptyMult: 1.15 },
   flamethrower: { ads: 0.32, draw: 0.6, reload: 2.8, emptyMult: 1 },
 };
 const feel = (type: string) => GUNFEEL[type] ?? GUNFEEL.rifle;
@@ -49,7 +48,7 @@ export function reloadTime(type: string, manejo: number, empty: boolean): number
 /** (notas de juego 04/12: «¿cómo pueden ser tan esponjas con escopetas, francotiradores y revólveres, que son más lentos
  *  por ser dañinos?») Contundencia por disparo de las clases lentas: el francotirador tumba a un soldado de un tiro al
  *  cuerpo y el revólver de dos o tres (su DPS queda a la altura de los fusiles, no por encima). */
-export const PUNCH: Readonly<Record<string, number>> = { sniper: 1.5, revolver: 1.3, shotgun: 1.15, harpoon: 1.3 };
+export const PUNCH: Readonly<Record<string, number>> = { sniper: 1.5, revolver: 1.3, shotgun: 1.15 };
 /** (notas 04/12: «las armas necesitan más retroceso, para hacer valer los accesorios y habilidades que lo controlan»)
  *  Escala general del retroceso de cámara (los accesorios y el manejo siguen multiplicando sobre esto). */
 export const RECOIL_SCALE = 1.35;
@@ -75,7 +74,6 @@ export const ADS_CAM_KICK: Readonly<Record<string, AdsCamKick>> = {
   shotgun: { pitch: 2.8 * DEG, carry: 0.2, recover: 0.8 },
   sniper: { pitch: 3.0 * DEG, carry: 0.2, recover: 0.8 },
   launcher: { pitch: 2.4 * DEG, carry: 0.2, recover: 0.8 },
-  harpoon: { pitch: 2.0 * DEG, carry: 0.2, recover: 0.8 },
   flamethrower: { pitch: 0.05 * DEG, carry: 0, recover: 1 },
 };
 export function adsCamKick(type: string): AdsCamKick { return ADS_CAM_KICK[type] ?? ADS_CAM_KICK.rifle; }

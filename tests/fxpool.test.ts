@@ -165,7 +165,7 @@ describe("fogonazos: tipo y tope por segundo", () => {
     expect(pistol).toBeLessThan(rifle);
     expect(sniper).toBeGreaterThan(rifle);
     // cualquier arma sin entrada propia cae en el tamaño de su tipo de fogonazo
-    expect(flashSize("normal", "rifle")).toBe(flashSize("normal", "harpoon"));
+    expect(flashSize("normal", "rifle")).toBe(flashSize("normal", "sin-entrada"));
     expect(flashSize("shotgun", "shotgun")).toBeGreaterThan(flashSize("normal", "rifle"));
     // silenciado: muy reducido en todas las armas, también en las de cañón largo
     expect(flashSize("suppressed", "sniper")).toBeLessThan(pistol);

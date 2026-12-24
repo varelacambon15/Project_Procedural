@@ -10,7 +10,7 @@ export type HitPart = "head" | "torso" | "arm" | "leg";
 
 const BY_WEAPON: Record<string, HitClass> = {
   pistol: "pistol", revolver: "revolver", smg: "auto", rifle: "auto", bullpup: "auto", lmg: "auto",
-  shotgun: "shotgun", sniper: "sniper", harpoon: "sniper", launcher: "blast", flamethrower: "fire",
+  shotgun: "shotgun", sniper: "sniper", launcher: "blast", flamethrower: "fire",
 };
 /** Tipo de golpe a partir de lo que ya llega al impacto: arma en la mano, elemento y si es cuerpo a cuerpo. */
 export function hitClass(o: { weapon?: string | null; element?: Element; melee?: boolean }): HitClass {

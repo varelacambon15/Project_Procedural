@@ -100,7 +100,7 @@ export class RoomGrid {
     const heap = [s]; g[s] = 0;
     const less = (a: number, b: number) => g[heap[a]] < g[heap[b]], swap = (a: number, b: number) => { const t = heap[a]; heap[a] = heap[b]; heap[b] = t; };
     while (heap.length) {
-      const n = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && less(l, m)) m = l; if (r < heap.length && less(r, m)) m = r; if (m === i) break; swap(i, m); i = m; } }
+      const n = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; for (let i = 0; i < heap.length;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && less(l, m)) m = l; if (r < heap.length && less(r, m)) m = r; if (m === i) break; swap(i, m); i = m; } }
       if (done[n]) continue; done[n] = 1;
       const i = n % W, j = (n - i) / W;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {

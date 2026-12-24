@@ -17,7 +17,7 @@ Ningún texto sin traducir, ninguna clave de menos, y las cifras coinciden entre
 | Género | el/la súper, el/la terminal | la súper, el terminal |
 | Tratamiento | «no disparen», «no pregunten» | tuteo |
 | Calidad gráfica | Bajo, Medio, Alto | Baja, Media, Alta |
-| Faltas | «un solo arma», «a cuerpo a cuerpo», «lanza arpones» | corregidas |
+| Faltas | «un solo arma», «a cuerpo a cuerpo» | corregidas |
 | Pantalla del terminal del hall | siempre en inglés | en tu idioma |
 
 También he corregido textos en `claude/logros` (el ascensor baja, no sube), `claude/tutorial` y `claude/eventos`.

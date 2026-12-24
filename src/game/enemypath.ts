@@ -61,7 +61,7 @@ export function detour(from: P2, to: P2, boxes: readonly PathBox[], r: number, y
   let best = start, bestH = h(start);
   while (heap.length) {
     const n = heap[0], last = heap.length - 1; swap(0, last); heap.pop(); key.pop();
-    for (let i = 0; ;) { const l = 2 * i + 1, q = l + 1; let m = i; if (l < last && key[l] < key[m]) m = l; if (q < last && key[q] < key[m]) m = q; if (m === i) break; swap(i, m); i = m; }
+    for (let i = 0; i < last;) { const l = 2 * i + 1, q = l + 1; let m = i; if (l < last && key[l] < key[m]) m = l; if (q < last && key[q] < key[m]) m = q; if (m === i) break; swap(i, m); i = m; }
     if (done[n]) continue; done[n] = 1;
     const hn = h(n); if (hn < bestH) { bestH = hn; best = n; }
     if (n === goal) { best = n; break; }

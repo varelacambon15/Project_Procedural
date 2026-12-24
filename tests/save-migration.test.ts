@@ -131,21 +131,15 @@ describe("reclasificación de equipamiento a granadas", () => {
     }
   });
 
-  it("el arpón granada no choca con el arma lanzaarpones (otro catálogo, otra rama)", () => {
-    const weapon = gen.generate(424242, "harpoon");
-    expect(weapon.type).toBe("harpoon");
-    const old = baseOld({
-      weapons: [{ spec: weapon, ammo: 1, area: "equip", index: 0 }], active: 0,
-      grenades: [], grenadeActive: -1,
-      gadgets: [movedGadget(9, "harpoon", 77)], gadgetActive: 0,
-    });
-    const r = parseSave(JSON.stringify(old));
+  it("un arma guardada de un tipo que ya no existe se aparta sin tocar lo demás", () => {
+    const ok = gen.generate(424242, "rifle"), retirada = { ...gen.generate(7, "shotgun"), type: "retirada" };
+    const r = parseSave(JSON.stringify(baseOld({
+      weapons: [{ spec: retirada, ammo: 1, area: "equip", index: 0 }, { spec: ok, ammo: 1, area: "equip", index: 1 }], active: 0,
+      grenades: [], grenadeActive: -1, gadgets: [movedGadget(9, "harpoon", 77)], gadgetActive: 0,
+    })), true);
     expect(r.ok).toBe(true); if (!r.ok) return;
-    expect(r.data.weapons).toHaveLength(1);
-    expect(r.data.weapons[0].spec.type).toBe("harpoon");
-    expect(r.data.weapons[0].spec.stats.cargador).toBe(1);
-    expect(r.data.grenades?.map((g) => g.kind)).toEqual(["harpoon"]);
-    expect(r.data.gadgets).toEqual([]);
+    expect(r.data.weapons.map((w) => w.spec.type)).toEqual(["rifle"]);
+    expect(r.data.grenades?.map((g) => g.kind)).toEqual(["harpoon"]); // (el arpón eléctrico es una granada y se queda)
   });
 
   it("el botín elige entre 18 granadas y el equipamiento generable son 21 tipos", () => {

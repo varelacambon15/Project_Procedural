@@ -15,7 +15,7 @@ const { chromium } = req("playwright");
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf("--" + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : d; };
 const URLA = arg("url", "http://localhost:5217/");
-const TIPOS = arg("tipos", "pistol,revolver,smg,rifle,lmg,bullpup,shotgun,sniper,harpoon").split(",");
+const TIPOS = arg("tipos", "pistol,revolver,smg,rifle,lmg,bullpup,shotgun,sniper").split(",");
 const SX = arg("sx", "1.28,1").split(",").map(Number);
 const GW = Number(arg("gw", "1024")), GH = Number(arg("gh", "576"));
 const PNG = arg("png", ""), ETI = arg("etiqueta", "prueba");

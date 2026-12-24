@@ -56,7 +56,7 @@ describe("reparto (mapa puro)", () => {
         for (const l of legs) { for (const q of rest) expect(hit(l, q)).toBe(false); for (const q of m.rooms) if (q !== A && q !== B) expect(hit(l, rect(q, 1))).toBe(false); }
         expect(corridorLegs(m, c)).toHaveLength(1);
       }
-      if (e.dare) { seen.dare++; const q = m.rooms[e.dare.room]; expect(q.kind).toBe("fight"); expect(q.goal).toBe("purge"); if (e.dare.room === e.secret?.host) expect(m.rooms.filter((x) => x.kind === "fight" && x.goal === "purge" && x.enemies.length && Math.min(x.w, x.d) >= 18 && !x.enemies.includes("warden"))).toHaveLength(1); }
+      if (e.dare) { seen.dare++; const q = m.rooms[e.dare.room]; expect(q.kind).toBe("fight"); expect(q.goal).toBe("purge"); if (e.dare.room === e.secret?.host) expect(m.rooms.filter((x) => x.kind === "fight" && x.goal === "purge" && x.enemies.length && Math.min(x.w, x.d) >= 18 && !x.enemies.includes("warden") && !x.event)).toHaveLength(1); }
     }
     expect(seen.secret / seen.n).toBeGreaterThan(0.95); expect(seen.dare / seen.n).toBeGreaterThan(0.7); expect(seen.shortcut / seen.auto).toBeGreaterThan(0.12); // (solo caben con salas vecinas sin paso: reparto normal y abierto)
   }, 60000);
