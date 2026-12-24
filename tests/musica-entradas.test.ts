@@ -114,6 +114,108 @@ describe("la música no se corta", () => {
   });
 });
 
+describe("transiciones restantes: las que el turno anterior no midió", () => {
+  const F0 = () => fullPower();
+  it("defensa: oleada a oleada (d1<->d2), en frío y con carga lenta", () => {
+    const F = F0();
+    for (const load of [0.05, 0.4, 2, 4]) {
+      bank = []; const m = new MusicDirector(); run(m, 8, R(2), F);
+      loadS = load; // la pista de defensa no está precargada desde incursión: este retraso es real
+      noCut(`defensa entra, carga ${load} s`, run(m, 6, { scene: "defense", intensity: 1, wave: false }, F));
+      noCut(`defensa, oleada, carga ${load} s`, run(m, 6, { scene: "defense", intensity: 2, wave: true }, F));
+      noCut(`defensa, calma, carga ${load} s`, run(m, 6, { scene: "defense", intensity: 0, wave: false }, F));
+    }
+  });
+  it("procnet5 (fase final): p1->p4 y procnet p3->p4 sin corte", () => {
+    const F = F0(), m = new MusicDirector(); run(m, 8, { scene: "procnet", intensity: 0 }, F);
+    noCut("procnet5 alerta", run(m, 6, { scene: "procnet5", intensity: 1 }, F));
+    noCut("procnet5 combate", run(m, 6, { scene: "procnet5", intensity: 2 }, F));
+    bank = []; const m2 = new MusicDirector(); run(m2, 8, { scene: "procnet", intensity: 2 }, F);
+    noCut("procnet3->5 en combate", run(m2, 6, { scene: "procnet5", intensity: 2 }, F));
+  });
+  it("bucle de jefe y de defensa, y cambio en la cola muda (j1/d1)", () => {
+    const F = F0();
+    for (const [name, c] of [["jefe", { scene: "boss", intensity: 2, bossPhase: 1 }], ["defensa d1", { scene: "defense", intensity: 0, wave: false }], ["defensa d2", { scene: "defense", intensity: 2, wave: true }]] as const) {
+      bank = []; const m = new MusicDirector(); run(m, 8, c, F);
+      noCut(`bucle ${name}`, run(m, 125, c, F));
+    }
+    bank = []; const m = new MusicDirector(); run(m, 8, { scene: "boss", intensity: 2, bossPhase: 1 }, F); run(m, 104, { scene: "boss", intensity: 2, bossPhase: 1 }, F);
+    noCut("jefe cambia de fase en la cola", run(m, 8, { scene: "boss", intensity: 2, bossPhase: 2 }, F));
+    bank = []; const m2 = new MusicDirector(); run(m2, 8, { scene: "defense", intensity: 0, wave: false }, F); run(m2, 101, { scene: "defense", intensity: 0, wave: false }, F);
+    noCut("defensa cambia de oleada en la cola", run(m2, 8, { scene: "defense", intensity: 2, wave: true }, F));
+  });
+  it("ascensor SHAFT: viaje (s1) entra y sale sin corte", () => {
+    const F = F0(), m = new MusicDirector(); run(m, 8, R(1), F);
+    noCut("entra el viaje", run(m, 7, { scene: "shaft", intensity: 0, travel: true }, F));
+    noCut("llega a la planta", run(m, 7, { scene: "shaft", intensity: 1, travel: false }, F));
+    noCut("vuelve el viaje", run(m, 7, { scene: "shaft", intensity: 2, travel: true }, F));
+  });
+  it("si el jefe aparece y desaparece cada poco (escena que oscila)", () => {
+    const F = F0(), m = new MusicDirector(); run(m, 8, R(2), F);
+    let w = { min: 9, jump: 0, off: 0 };
+    for (const c of [{ scene: "boss", intensity: 2, bossPhase: 1 }, R(2), { scene: "boss", intensity: 2, bossPhase: 2 }, R(1)] as MusicCtx[]) { const r = run(m, 0.55, c, F); w = { min: Math.min(w.min, r.min), jump: Math.max(w.jump, r.jump), off: Math.max(w.off, r.off) }; }
+    noCut("oscilación con jefe", w);
+    noCut("y al quedarse en jefe", run(m, 6, { scene: "boss", intensity: 2, bossPhase: 2 }, F));
+  });
+  it("hall<->campo de tiro oscilando y lista del hall al cerrar el bucle", () => {
+    const F = F0(), m = new MusicDirector(); run(m, 8, { scene: "range", intensity: 0 }, F);
+    let w = { min: 9, jump: 0, off: 0 };
+    for (const c of [{ scene: "hall", intensity: 0 }, { scene: "range", intensity: 0 }, { scene: "hall", intensity: 0 }, { scene: "range", intensity: 0 }] as MusicCtx[]) { const r = run(m, 0.55, c, F); w = { min: Math.min(w.min, r.min), jump: Math.max(w.jump, r.jump), off: Math.max(w.off, r.off) }; }
+    noCut("oscilación hall/campo", w);
+    noCut("hall se queda", run(m, 8, { scene: "hall", intensity: 0 }, F));
+    noCut("hall: ambient-03 -> h1", run(m, 125, { scene: "hall", intensity: 0 }, F));
+    noCut("hall: h1 -> ambient-03", run(m, 125, { scene: "hall", intensity: 0 }, F));
+  });
+  it("bucles de título, mando, campo de tiro y carga (l1 es corta y sin pulso)", () => {
+    const F = F0();
+    for (const [name, c, s] of [["título", { scene: "title", intensity: 0 }, 125], ["mando", { scene: "command", intensity: 0 }, 125], ["campo", { scene: "range", intensity: 0 }, 125], ["carga", { scene: "loading", intensity: 0 }, 40]] as const) {
+      bank = []; const m = new MusicDirector(); run(m, 8, c, F);
+      noCut(`bucle ${name}`, run(m, s, c, F));
+    }
+  });
+  it("silencio breve y largo: al volver no salta por fotograma", () => {
+    const F = F0();
+    for (const [name, sil] of [["silencio de 1 s", 1], ["silencio de 6 s", 6]] as const) {
+      bank = []; const m = new MusicDirector(); run(m, 8, R(2), F);
+      run(m, sil, { scene: "silent", intensity: 0 }, F); // bajar a silencio es a propósito: ahí no se mide mínimo
+      const r = run(m, 8, R(2), F);
+      const rec = r.pow.findIndex((p) => p > 0.95) / FPS;
+      show(name, { min: r.end, jump: r.jump, off: 0 }); if (process.env.MUSICA_NUM) console.log(`${name}: vuelve a pleno en ${rec.toFixed(2)} s`);
+      if (process.env.MUSICA_NUM) continue;
+      expect(r.jump, name).toBeLessThan(0.06); expect(r.end, name).toBeGreaterThan(0.95); expect(rec, name).toBeLessThan(4);
+    }
+  });
+  it("carga muy lenta en frío (10 s): la vieja no debe retirarse a mitad", () => {
+    const F = F0(), m = new MusicDirector(); run(m, 8, R(2), F);
+    loadS = 10;
+    noCut("defensa, carga de 10 s", run(m, 16, { scene: "defense", intensity: 1, wave: true }, F));
+  });
+  it("los cinco momentos cortos agachan la música en rampa", () => {
+    const F = F0();
+    for (const s of ["levelUp", "victory", "defeat", "legendary", "levelDone"] as const) {
+      bank = []; const m = new MusicDirector(); run(m, 8, R(2), F);
+      const music = () => bank.filter((a) => /^i/.test(a.id)).reduce((x, a) => x + a.power, 0) / F;
+      let last = music(), jump = 0, min = 1;
+      m.sting(s);
+      for (let i = 0; i < 16 * FPS; i++) { for (const a of bank) a.tick(DT); m.update(DT, R(2)); const p = music(); jump = Math.max(jump, Math.abs(p - last)); min = Math.min(min, p); last = p; }
+      show(`momento ${s}`, { min, jump, off: 0 });
+      if (process.env.MUSICA_NUM) continue;
+      expect(min, s).toBeLessThan(0.2); expect(jump, s).toBeLessThan(0.1); expect(last, s).toBeGreaterThan(0.95);
+    }
+  });
+  it("un momento corto durante un cruce de capas no rompe el cruce", () => {
+    const F = F0(), m = new MusicDirector(); run(m, 8, R(0), F);
+    run(m, 0.4, R(1), F);
+    m.sting("legendary");
+    const music = () => bank.filter((a) => /^i/.test(a.id)).reduce((x, a) => x + a.power, 0) / F;
+    let last = music(), jump = 0;
+    for (let i = 0; i < 12 * FPS; i++) { for (const a of bank) a.tick(DT); m.update(DT, R(1)); const p = music(); jump = Math.max(jump, Math.abs(p - last)); last = p; }
+    show("legendaria en pleno cruce", { min: last, jump, off: 0 });
+    if (process.env.MUSICA_NUM) return;
+    expect(jump).toBeLessThan(0.1); expect(last).toBeGreaterThan(0.95);
+  });
+});
+
 describe("entrada a compás", () => {
   const start = (m: MusicDirector, id: string) => { for (let i = 0; i < 6 * FPS; i++) { for (const a of bank) a.tick(DT); m.update(DT, ctx); const a = bank.find((x) => x.id === id && !x.paused); if (a) return bank.find((x) => x.id === from && !x.paused)!.currentTime; } return NaN; };
   let ctx: MusicCtx = R(0), from = "i1";
