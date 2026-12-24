@@ -4,21 +4,38 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Sonda del interior de prep/fuse (solo medición, tools/merge-prep-costes.ts): apagada por defecto;
+ *  la arma raid.ts solo en su llamada principal de buildMap y acumula ms/conteos por subfase de prep. */
+export const mergeProbe = {
+  on: false, armed: false,
+  headerMs: 0, cloneMs: 0, attrsMs: 0, applyMs: 0, prepMs: 0, totalMs: 0,
+  calls: 0, groups: 0, pieces: 0, verts: 0, deindexed: 0, normals: 0,
+  reset() { this.headerMs = this.cloneMs = this.attrsMs = this.applyMs = this.prepMs = this.totalMs = 0; this.calls = this.groups = this.pieces = this.verts = this.deindexed = this.normals = 0; },
+};
+const measuring = () => mergeProbe.on && mergeProbe.armed;
+
 /** Funde `list` (mallas que comparten material, sombra y orden) en una sola malla hija de `root`, en su espacio local. */
 function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
+  const fp0 = measuring() ? performance.now() : 0;
   const inv = root.matrixWorld.clone().invert();
   // Mismos atributos en todas: posición y normal siempre; UV y color solo si todas los tienen
   const has = (k: string) => list.every((m) => !!m.geometry.attributes[k]);
   const keepUv = has("uv"), keepColor = list.some((m) => !!m.geometry.attributes.color);
+  const mpF = measuring(); let pieceT = mpF ? performance.now() : 0;
+  if (mpF) mergeProbe.headerMs += pieceT - fp0;
   const geos = list.map((m) => {
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    if (mpF) { const t = performance.now(); mergeProbe.cloneMs += t - pieceT; mergeProbe.pieces++; mergeProbe.verts += g.attributes.position.count; if (m.geometry.index) mergeProbe.deindexed++; pieceT = t; }
     for (const k of Object.keys(g.attributes)) if (!(k === "position" || k === "normal" || (k === "uv" && keepUv) || (k === "color" && keepColor))) g.deleteAttribute(k);
-    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.normal) { g.computeVertexNormals(); if (mpF) mergeProbe.normals++; }
     if (keepColor && !g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+    if (mpF) { const t = performance.now(); mergeProbe.attrsMs += t - pieceT; pieceT = t; }
     g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
     g = g.index ? g.toNonIndexed() : g;
+    if (mpF) { const t = performance.now(); mergeProbe.applyMs += t - pieceT; pieceT = t; }
     return g;
   });
+  if (mpF) mergeProbe.prepMs += performance.now() - fp0;
   const merged = mergeGeometries(geos, false);
   if (!merged) return null;
   const first = list[0];
@@ -33,6 +50,7 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
 
 /** Fusiona las mallas bajo `root` (sin entrar en `skip`) que comparten material, sombra y orden de dibujo. */
 export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = new Set()): number {
+  const mp = measuring(), m0 = mp ? performance.now() : 0;
   root.updateMatrixWorld(true);
   const groups = new Map<string, THREE.Mesh[]>();
   const walk = (o: THREE.Object3D) => {
@@ -49,6 +67,7 @@ export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = ne
     if (list.length < 2) continue;
     if (fuse(root, list)) removed += list.length;
   }
+  if (mp) { mergeProbe.totalMs += performance.now() - m0; mergeProbe.calls++; mergeProbe.groups += groups.size; }
   return removed;
 }
 
