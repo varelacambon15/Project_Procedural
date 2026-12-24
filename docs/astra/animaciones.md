@@ -65,3 +65,7 @@ Sobre 5d426b7. [Antes 960×470](animaciones/serie2/ant2960.webp) y [1280×720](a
 ## Serie 2 · 02 · Carrera con puños
 
 Sobre 0e901b4. Antes [960](animaciones/serie2/runA960.webp) y [1280](animaciones/serie2/runA1280.webp), después [960](animaciones/serie2/runC960.webp) y [1280](animaciones/serie2/runC1280.webp). Doce muestras desde parado, 41 pasos de carrera y 19 de frenada. Máximo de ambas muñecas a 60 Hz en 960×470 de 17,55 a 1,60 mm y en 1280×720 de 21,14 a 1,63 mm. Los antebrazos oscilan en oposición y vuelven en 0,25 s. Los guantes siguen bajos y el gesto es discreto. No veo codos. Sin piernas en el visor no pude contrastar la fase con las pisadas.
+
+## Serie 2 · 03 · Culatazo descartado
+
+[Base](animaciones/serie2/golA1280.webp) 3d21627. Dos intentos en pistola, fusil, escopeta y ametralladora. Máximo de muñeca fuera del golpe de 0,68 a 0,24 mm a 60 Hz en el segundo intento. El fusil desaparecía en el contacto. Revertido, ver AST-017. No probé daño en partida.
