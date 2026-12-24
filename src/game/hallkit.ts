@@ -62,11 +62,13 @@ export function hallKitLayout(): KitPlacement[] {
   // Vigas del techo sobre las antiguas (z = 24, 16, 8), de pared a pared
   for (const z of [8, 16, 24]) for (let x = -X + 2; x < X; x += 4) out.push({ piece: "viga_techo", pos: [x, H - KIT_BOX.viga_techo[4], z], rotY: 0 });
   // Suelo 4 × 4 m, hundido 4,8 cm (la cara de hormigón queda 2 mm sobre el suelo antiguo, sin parpadeo). La franja amarillo/negro enmarca la zona central
-  // decorable (z 8–20): la fila de z = 6 la lleva en su borde de z = 8 y la de z = 22 en el de z = 20.
+  // decorable (x ±16, z 8–20) por sus cuatro lados: la fila de z = 6 la lleva en su borde de z = 8, la de z = 22 en el de z = 20 y las columnas
+  // x = ±18 (z = 10, 14, 18) con la raya mirando al centro (local +Z → ∓X según el lado).
   for (let z = 2; z < BACK; z += 4) for (let x = -X + 2; x < X; x += 4) {
-    const band = Math.abs(x) < 16 && (z === 6 || z === 22);
-    const rot = band ? (z === 6 ? 0 : Math.PI) : (((x * 3 + z * 5) & 3) * Math.PI) / 2;
-    out.push({ piece: band ? "suelo_banda" : "suelo_modulo", pos: [x, -0.048, z], rotY: rot });
+    const bandZ = Math.abs(x) < 16 && (z === 6 || z === 22);
+    const bandX = Math.abs(x) === 18 && (z === 10 || z === 14 || z === 18);
+    const rot = bandZ ? (z === 6 ? 0 : Math.PI) : bandX ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : (((x * 3 + z * 5) & 3) * Math.PI) / 2;
+    out.push({ piece: bandZ || bandX ? "suelo_banda" : "suelo_modulo", pos: [x, -0.048, z], rotY: rot });
   }
   // Contenedores de carga en la esquina del almacén (delante a la izquierda): dos en el suelo y uno encima
   out.push({ piece: "contenedor_carga", pos: [-15.5, 0, 2.6], rotY: Math.PI / 2, collide: true });
