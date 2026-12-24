@@ -324,12 +324,32 @@ function precisionTracks() {
     { t: 0.897, v: { ...lever, hand: "relax", off: [-0.052, 0, 0] } },
     { t: 0.98, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
   ];
-  empty.slide = [
-    { t: 0, v: 0 }, { t: 0.785, v: 0 }, { t: 0.823, v: 1, e: "o" },
-    { t: 0.836, v: 1 }, { t: 0.872, v: 0, e: "i" }, { t: 1, v: 0 },
-  ];
+  // El desplazamiento lo comparte con la mano derecha en reloadStroke.
+  empty.slide = undefined;
   return tracks;
 }
+
+const precision = precisionTracks();
+export const precisionRight: Track = {
+  ...precision.reloadEmpty,
+  // Tras el encaje, girar el cajón hacia la izquierda para enseñar la cara derecha.
+  gun: [
+    ...precision.reloadEmpty.gun!.filter(k => k.t <= standardMag.seat),
+    { t: 0.79, v: [-0.026, 0.039, -0.145, 0.105, 0.06, 0.62] },
+    { t: 0.823, v: [-0.031, 0.043, -0.131, 0.136, 0.055, 0.68], e: "o" },
+    { t: 0.872, v: [-0.026, 0.036, -0.148, 0.095, 0.07, 0.6], e: "i" },
+    { t: 0.905, v: [-0.021, 0.032, -0.119, 0.084, 0.065, 0.47], e: "o" },
+    { t: 0.978, v: [0.002, -0.003, 0, -0.01, 0, -0.012] },
+    { t: 1, v: Z, e: "o" },
+  ],
+  left: [
+    ...precision.reloadEmpty.left!.filter(k => k.t <= standardMag.seat),
+    { t: 0.756, v: { at: "magwell", off: [-0.048, -0.025, 0], hand: "relax" } },
+    { t: 0.83, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
+  ],
+};
+export const precisionTac: Track = { ...precisionRight, mag: precision.reload.mag };
+export const gateInspect: Track = { dur: 3.8, gun: revolverInspect, left: pistolInspectLeft };
 
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   // El cargador trasero requiere levantar la culata y apartar el codo hacia fuera.
@@ -338,7 +358,7 @@ export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   // La caja pesada sube más tarde. El encaje cae al 85 % de una fase de 0,18.
   lmg: handled({ ...standardMag, seat: 0.733, ready: [0.037, 0.087, -0.042, 0.15, 0.095, -0.43],
     raise: 0.252, dip: 0.021, swing: 0.078, check: 0.32, drawEnd: 0.715, recoil: 0.019 }),
-  sniper: precisionTracks(),
+  sniper: precision,
   rifle: handled(carbine),
   smg: handled(compact),
   pistol: {

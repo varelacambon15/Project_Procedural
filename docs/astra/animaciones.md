@@ -37,3 +37,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada camb
 ## 7 · bf4f51d
 
 [Ametralladora](animaciones/07/lmg.webp) y [bullpup](animaciones/07/bullpup.webp). Salto de 0,41/0,50 a 0,93/0,67 mm. En la BL-762 O el cargador sigue parcialmente fuera de cuadro.
+
+## Retorno · 4b0b123
+
+[Manos y cerrojos](animaciones/retorno/nota.md). Longshot, muñeca de 64 a 0 mm a 66 ms del final. Pulgar conectado. Manillas y martillos integrados en las mallas siguen fijos.

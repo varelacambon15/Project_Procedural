@@ -25,8 +25,9 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 #### AST-015 · La palma pasa por encima del cerrojo del Harrier 373 · A
 
 - Se nota. Visor aislado, sin sala. Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Harrier 373 (`sniper:1`), 1 de 1. Comparación con Raven 7 (`sniper:12`).
-- Equipa el arma, espera en cadera y dispara una vez. Avanza a 60 Hz. En [el fotograma 8, a 0,367 s](animaciones/antes/cerrojo.webp), la manilla está atrás y la palma queda abierta por encima. Se debería ver cómo los dedos arrastran la pieza y la acompañan de vuelta. Sin excepción asociada. Hubo respuestas HTTP 404 sin atribución en el visor.
-- Sospecha en `src/game/gun.ts`, líneas 2007 y 3332–3333. La manilla se traslada 60 mm sin giro y el objetivo de la derecha retrocede 75 mm con una elevación de 18 mm. Es una diferencia de recorridos, no una distancia medida entre superficies. Revisar el ancla respecto a la pieza animada. La expulsión usa un temporizador real (línea 3721), por lo que su instante en el visor a paso fijo no sirve para juzgar el juego.
+- Equipa el arma, espera en cadera y dispara una vez. Avanza a 60 Hz. En [el fotograma 8, a 0,367 s](animaciones/antes/cerrojo.webp), el gesto está en su fase de retroceso y la palma queda abierta por encima. Se debería ver cómo los dedos arrastran la pieza y la acompañan de vuelta. Sin excepción asociada. Hubo respuestas HTTP 404 sin atribución en el visor.
+- Sospecha en `src/game/gun.ts`, líneas 2007 y 3332–3333. El canal de animación pide 60 mm sin giro y el objetivo de la derecha retrocede 75 mm con una elevación de 18 mm. Es una diferencia de recorridos, no una distancia medida entre superficies. Revisar el ancla respecto a la pieza animada. La expulsión usa un temporizador real (línea 3721), por lo que su instante en el visor a paso fijo no sirve para juzgar el juego.
+- Revisión tras 4b0b123. [Vídeo desglosado](animaciones/retorno/nota.md). La pieza marcada era una decoración. Resuelto el gesto de la derecha, falta separar la manilla del cajón.
 
 #### AST-016 · El lanzaarpones salta al terminar de sacarlo · A
 

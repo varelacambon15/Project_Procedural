@@ -40,7 +40,9 @@ const sequenceOrientAt: typeof sequenceOrientAtRaw = (c, ...r) => (realOff(c) ? 
 const sequencePathAt: typeof sequencePathAtRaw = (c, ...r) => (realOff(c) ? null : sequencePathAtRaw(c, ...r));
 import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
-import { breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
+import { cockThumb } from "./vmhammer";
+import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
+import { precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./digistruct";
@@ -897,7 +899,7 @@ export class Gun {
     if (this.model && item !== this.item && !rebuild) {
       this.pending = { item, rebuild };
       if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1);
-      this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
+      this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
       this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
       this.digiEnd(false); // (E14: el arma lanzada no vuelve a la mano para guardarse)
       return;
@@ -912,7 +914,7 @@ export class Gun {
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.digiEnd(true); // (E14: el arma que se monte a continuación debe verse)
-    this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0;
+    this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
     this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
     this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
@@ -981,7 +983,11 @@ export class Gun {
     }
     this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
     this.moving = {};
-    for (const role of ["slide", "pump", "charging"] as MovingPart[]) { const part = m.parts.find((p) => p.role === role); if (part) this.moving[role] = part; }
+    for (const role of ["slide", "pump", "charging"] as MovingPart[]) {
+      // Algunas marcas del cajón se etiquetan como charging. No desplazarlas al disparar.
+      const part = m.parts.find(p => p.role === role && (role !== "charging" || p.from.pack !== "proc"));
+      if (part) this.moving[role] = part;
+    }
     // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
     this.ubglOn = false; this.ubglReload = null; this.ubglRegenT = 0; this.ubglPivots = []; this.ubglAnchors = null;
     for (const p of this.ubglShots) this.scene.remove(p.mesh);
@@ -1229,7 +1235,7 @@ export class Gun {
       this.digi = { plan, t: 0, st: digiState(plan, 0), thrown: false, throwFx: startFx, scan: null, box: new THREE.Box3() };
       time = plan.total * spd;
     }
-    this.reloadT = this.reloadDur = time; this.burstLeft = 0; this.inspectT = 0;
+    this.cockT = 0; this.reloadT = this.reloadDur = time; this.burstLeft = 0; this.inspectT = 0;
     this.tacReload = this.item.ammo > 0;
     // Variante de recarga fija del arma (por su semilla); cada paso suena en su fracción del tiempo de recarga
     this.reloadSnd = soundManifest ? pickReload(soundManifest, s.type, s.seed) : null; this.reloadDone = 0;
@@ -2565,10 +2571,15 @@ export class Gun {
       if (st === "shells") { this.shellTrack ??= shotgunShells(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
       if (st === "break") { this.shellTrack ??= breakAction(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
       if (st && st !== "mag") return null;
+      if (s.type === "sniper" && (s.fireMode === "bolt" || !this.tacReload) &&
+          chargeSide(s.parts[0].from, s.fireMode === "bolt", this.model.handles.charge.z) === "right")
+        return { action: "reload", t: this.reloadProg, track: this.tacReload ? precisionTac : precisionRight };
       const tr = (!this.tacReload ? trackFor(s.type, "reloadEmpty") : null) ?? trackFor(s.type, "reload");
       return tr ? { action: "reload", t: this.reloadProg, track: tr } : null;
     }
     this.shellTrack = null;
+    if (this.inspectIn !== null && s.type === "revolver" && this.actionOf?.(s) === "revolver_simple")
+      return { action: "inspect", t: this.inspectIn, track: gateInspect };
     if (this.inspectIn !== null) { const tr = trackFor(s.type, "inspect"); return tr ? { action: "inspect", t: this.inspectIn, track: tr } : null; }
     if (this.drawIn > 0) { const tr = trackFor(s.type, "draw"); return tr ? { action: "draw", t: 1 - this.drawIn, track: tr } : null; }
     return null;
@@ -2584,7 +2595,10 @@ export class Gun {
       const d = this.gripOffset.clone().applyQuaternion(q0).sub(this.gripOffset.clone().applyQuaternion(q1));
       pose.pos[0] += o[0] + d.x; pose.pos[1] += o[1] + d.y; pose.pos[2] += o[2] + d.z;
     }
-    if (ks.track.slide) {
+    if (ks.action === "reload" && this.spec?.type === "sniper") {
+      const manual = this.spec.fireMode === "bolt";
+      pose.parts.charging = manual || !this.tacReload ? this.anim.p.reload.rackTravel * reloadStroke(ks.t, manual).pull : 0;
+    } else if (ks.track.slide) {
       const v = sampleNum(ks.track.slide, ks.t), p = this.anim.p;
       if ((this.spec?.type === "pistol" || p.cycle.part === "pump") && p.cycle.part) pose.parts[p.cycle.part] = p.cycle.travel * v;
       else if (p.reload.rackPart) pose.parts[p.reload.rackPart] = Math.max(pose.parts[p.reload.rackPart], p.reload.rackTravel * v);
@@ -2638,7 +2652,12 @@ export class Gun {
           const d = sup.clone().sub(this.hinge), c = Math.cos(this.breakAng), sn = Math.sin(this.breakAng);
           return new THREE.Vector3(this.hinge.x + d.x * c - d.y * sn, this.hinge.y + d.x * sn + d.y * c, sup.z);
         }
-        case "charge": case "slide": return h.charge.clone();
+        case "charge": {
+          if (this.spec?.type !== "sniper") return h.charge.clone();
+          const id = this.spec.parts[0].from, side = chargeSide(id, false, h.charge.z);
+          return chargePoint(id, h.charge, side, m.parts.find(p => p.role === "receiver")?.object).add(V(0, side === "top" ? 0.027 : 0, -0.024));
+        }
+        case "slide": return h.charge.clone();
         case "grip": return h.grip.clone();
         case "muzzle": return m.muzzle.clone();
         default: return null;
@@ -3327,10 +3346,10 @@ export class Gun {
     }
     // Cerrojo: lo acciona la mano derecha (va a la manilla, a la derecha del cajón, tira atrás y vuelve); la izquierda sujeta
     // (cuatro tiempos: a la manilla, arriba, atrás, adelante, abajo y de vuelta a la empuñadura)
-    const bc = this.cycleT > 0 && this.spec?.fireMode === "bolt" ? boltCurve(1 - this.cycleT / this.cycleDur) : null;
+    const manual = this.spec?.fireMode === "bolt";
+    const bc = (this.keyed?.track === precisionRight || this.keyed?.track === precisionTac) ? reloadStroke(this.keyed.t, manual)
+      : this.cycleT > 0 && manual ? boltCurve(1 - this.cycleT / this.cycleDur) : null;
     const reach = bc?.reach ?? 0;
-    const rightAt = h.grip.clone().lerp(h.charge.clone().add(new THREE.Vector3(-0.02, -0.012, 0.045)), reach)
-      .add(new THREE.Vector3(-0.075 * (bc?.pull ?? 0), 0.018 * (bc?.lift ?? 0), 0.012 * (bc?.lift ?? 0)));
     // Agarre de cada mano (marco del arma en primera persona: -Z boca, +Y arriba, +X derecha)
     const hq = camQ.clone().multiply(this.holder.getWorldQuaternion(new THREE.Quaternion())); void orient;
     const kind: HandKind = ph ? (style === "shells" ? (ph.id === "rack" ? "under" : "grab") : ph.id === "rack" || ph.id === "settle" ? "grab" : "grab")
@@ -3344,8 +3363,7 @@ export class Gun {
     const onTrig = shortGun || this.onTrigT > 0 || this.aimT > 0.3 || this.trigT > 0.05 || this.reloadT > 0;
     // (90) Fuera del gatillo el índice va recto, siguiendo el eje del agarre hacia la boca (+X del arma).
     const idx = onTrig ? Math.max(shortGun ? 1.5 : 0.85, trig) + 0.15 * this.trigT - 0.1 * sp : 0;
-    const rightStyle: Curl = reach > 0.3 ? { fingers: [0.5, 0.55, 0.6, 0.65], thumb: 0.55 }
-      : { fingers: [idx, Math.max(1.7, 1.02) - 0.1 * sp, Math.max(1.7, 1.06) - 0.1 * sp, Math.max(1.7, 1.1) - 0.1 * sp], thumb: (shortGun ? 0.55 : 0.62) - 0.15 * sp };
+    const rightStyle: Curl = { fingers: [idx, Math.max(1.7, 1.02) - 0.1 * sp, Math.max(1.7, 1.06) - 0.1 * sp, Math.max(1.7, 1.1) - 0.1 * sp], thumb: (shortGun ? 0.55 : 0.62) - 0.15 * sp };
     // (encargo 68) Agarre por geometría: cada mano RODEA la sección real de la malla medida alrededor de su anclaje
     // (palma a ras de la cara correcta y falanges cerradas hasta tocar). `GRIPS` queda como estilo y respaldo.
     const gq = camQ.clone().multiply(m.group.getWorldQuaternion(new THREE.Quaternion()));
@@ -3361,9 +3379,9 @@ export class Gun {
         curl: fit ? this.geoCurl(fit, style, side, sp, under) : style, thumbTurn: fit?.thumbTurn, support: under || undefined,
       };
     };
-    const rightGeo = reach <= 0.02 ? geoPose(1, h.grip, rightStyle) : null;
+    const rightGeo = geoPose(1, h.grip, rightStyle);
     // (90) En el agarre medido manda la mano; el antebrazo y el hombro son los que ceden.
-    let right = rightGeo ? { ...rightGeo, anchored: true } : pose(rightAt, R, rightStyle);
+    let right = rightGeo ? { ...rightGeo, anchored: true } : pose(h.grip, R, rightStyle);
     // (91b) Pulgar de disparo por la izquierda, sobre los dedos: el ajuste libre lo escondía y la mano parecía una pinza.
     if (rightGeo && right.curl.thumbPhal) right.curl = { ...right.curl, thumbPhal: shortGun ? [0.35, 0.5, 0.4] : [0.6, 0.55, 0.45] };
     // (tarea 13: muñeca casi recta pero sin seguir del todo el eje de la mano: con 1 el antebrazo venía hacia la cámara y
@@ -3423,7 +3441,9 @@ export class Gun {
     // (AST-014) Al sacar, el «reposo» al que llega la pista es el agarre de verdad (medido, envuelto y con holgura): antes era uno
     //  sin medir y al acabar la mano izquierda saltaba 8–10 cm de golpe. Mientras la pista mande, solo sirve de destino.
     const drawing = this.drawIn > 0 && this.keyed?.action === "draw" && !!this.keyed.track.left;
-    const leftRest = !ph && this.cycleT <= 0 && (!this.keyed?.track.left || keyedRest || drawing) && !pathOrient && (this.drawIn <= 0 || drawing) && (this.inspectIn === null || keyedRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
+    // Resolver el apoyo medido en ambos extremos, también mientras la mano viaja.
+    const usesRest = !!kl && (kl.a.at === "rest" || kl.b.at === "rest");
+    const leftRest = !ph && (this.cycleT <= 0 || manual) && (!this.keyed?.track.left || usesRest || drawing) && !pathOrient && (this.drawIn <= 0 || drawing) && (this.inspectIn === null || usesRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
     const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
@@ -3463,7 +3483,7 @@ export class Gun {
     // (22/12) A dos manos también la compacta sin sitio delante de la empuñadura (`supportWrap`): antes la izquierda abrazaba el
     //  cajón por encima y los dedos tapaban la vista.
     const wrap = (kind === "wrap" && handgun) || (h.supportWrap && kind === "under" && leftRest && sNow === "front");
-    if (leftPose && wrap && (this.drawIn <= 0 || drawing) && this.inspectIn === null) {
+    if (leftPose && wrap && (this.drawIn <= 0 || drawing) && (this.inspectIn === null || usesRest)) {
       const r = m.group.worldToLocal(this.camera.localToWorld(right.pos.clone()));
       // (22/12) Pulgares adelante, como en los shooters modernos: la palma contra la cacha izquierda, en el hueco que dejan los
       //  dedos de la derecha, y los suyos por delante, bajo el guardamonte, encima de los otros.
@@ -3536,8 +3556,20 @@ export class Gun {
     this.clearApplied = { R: null, L: null };
     const steady = right.anchored && reach <= 0.02 && (!this.keyed || drawing) && !this.gesture.kind && !this.superPose && this.reloadT <= 0 && (this.drawIn <= 0 || drawing) && this.inspectIn === null
       && sp < 0.02 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
-    if (right.anchored && reach <= 0.02) right = cleared(right, keyR, this.arms.rightHand);
-    if (leftPose && (leftPose.support || (leftRest && this.reloadT <= 0))) leftPose = cleared(leftPose, keyL, this.arms.leftHand);
+    if (right.anchored) right = cleared(right, keyR, this.arms.rightHand);
+    if (bc && reach > 0 && this.spec) {
+      const knob = chargePoint(this.spec.parts[0].from, h.charge, "right", m.parts.find(p => p.role === "receiver")?.object);
+      knob.x -= bc.pull * ((this.keyed?.track === precisionRight || this.keyed?.track === precisionTac) ? this.anim.p.reload.rackTravel : this.anim.p.cycle.travel);
+      knob.y += bc.lift * 0.018;
+      knob.z += 0.027 + 0.035 * Math.sin(Math.PI * reach);
+      const hand = gq.clone().multiply(handBasis(V(0.55, 0.3, -0.78), V(0, 0.9, 0.42)));
+      const close = reach * reach;
+      right = { ...right, pos: right.pos.clone().lerp(toCam(knob), reach),
+        orient: right.orient.clone().slerp(hand, reach),
+        curl: { fingers: right.curl.fingers.map((f, i) => f + (0.95 + i * 0.08 - f) * close) as Curl["fingers"],
+          thumb: right.curl.thumb + (0.88 - right.curl.thumb) * close }, anchored: true };
+    }
+    if (leftPose && (leftPose.support || (leftRest && (usesRest || this.reloadT <= 0)))) leftPose = cleared(leftPose, keyL, this.arms.leftHand);
     if (this.keyed?.track.left) leftPose = this.keyedLeft(this.keyed, leftPose, m, toCam, hq, sup);
     // Gesto de equipamiento/granada (encargo 34): capa sobre la mano libre. La recarga no se cancela ni se toca: si la
     // izquierda está recargando, el gesto lo hace la derecha; el arma y sus piezas no cambian.
@@ -3602,6 +3634,9 @@ export class Gun {
     const settle = steady && drawing && !this.clearJob && (this.gripClear.get(keyR)?.hand !== this.arms.rightHand || (keyedRest && this.clearRest >= 6 && this.gripClear.get(keyL)?.hand !== this.arms.leftHand));
     const doneR = this.helmetEqHand(this.v2Clean(right), 1);
     this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt: settle ? 1 : dt, shoulder, ads: k });
+    if (this.cockT > 0 && tipo === "revolver" && !this.reloading && !this.hidden && this.spec) {
+      cockThumb(this.spec.parts[0].from, 0.42 - this.cockT, this.arms.rightHand.thumb, m.group, h.charge);
+    }
     // (encargo 68) Cierres por falanges: una vez por anclaje y mano, con la mano ya puesta en su marco. El resultado
     // se cachea por arma (solo se recalcula si cambia el anclaje o se sustituye la mano), no cuesta en cada fotograma.
     // (91) Con la mano quieta en su sitio: al sacar el arma aún venía de camino y el pulgar se ajustaba en el aire.
@@ -3719,9 +3754,9 @@ export class Gun {
       const kind = cycleKind(this.actionOf?.(s), s.fireMode, s.type), files = soundManifest && kind ? cycleSounds(soundManifest, s.type, kind) : [];
       if (files.length) { const a = audio(), t0 = a.currentTime + (s.fireMode === "bolt" ? 0.28 : 0.1), span = this.cycleDur * 0.6; files.forEach((f, k) => playSample(sample(f), 0.6, 1, t0 + (k / Math.max(1, files.length - 1)) * span * (files.length > 1 ? 1 : 0))); }
       setTimeout(() => { if (!files.length) this.sfx("cycle"); if (this.item === it) this.ejectCasing(); }, s.fireMode === "bolt" ? 380 : 170);
-    } else if (soundManifest && cycleKind(this.actionOf?.(s), s.fireMode, s.type) === "martillo") {
+    } else if (cycleKind(this.actionOf?.(s), s.fireMode, s.type) === "martillo") {
       // Revólver de acción simple: se amartilla tras cada disparo
-      const f = cycleSounds(soundManifest, s.type, "martillo")[0]; if (f) playSample(sample(f), 0.5, 1, audio().currentTime + 0.22);
+      const f = soundManifest && cycleSounds(soundManifest, s.type, "martillo")[0]; if (f) playSample(sample(f), 0.5, 1, audio().currentTime + 0.22);
       this.cockT = 0.42; // (gesto de amartillar: el pulgar tira del martillo y el arma se inclina un poco)
     }
     else if (!echo) this.ejectCasing();

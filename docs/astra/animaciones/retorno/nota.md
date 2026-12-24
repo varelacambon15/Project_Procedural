@@ -1,0 +1,7 @@
+# Retorno al apoyo y manillas
+
+Padre 4b0b123. Visor Gun a 60 Hz en cadera. Medí la posición del hueso de la muñeca izquierda en coordenadas del arma, redondeada al milímetro. En la táctica del Longshot 409, 66 ms antes de terminar, la muñeca se movía 64 mm en un paso. Los dos extremos del tramo usan ahora el mismo apoyo medido. En ese instante el paso se redondea a 0 mm. El Raven 7 (12) y el Sentry (24) daban saltos de 74 y 55 mm. La medición de la empuñadura por sí sola no detectaba este fallo.
+
+[Secuencias](cerrojos.webp). Por cada francotirador se muestra un disparo y la fase final de la recarga en vacío. Harrier 373 (1), Longshot (409), Spindle 762 (6) y W70 (24). Al final, los tres revólveres de la prueba del pulgar. La acción manual sigue el reloj de disparo y el de montaje de la recarga. En los semiautomáticos la mano solo monta en vacío. El gesto sigue la cara asignada al cajón. Las coordenadas son estimaciones visuales, especialmente la superior del W70. Cuando falta un dato uso la referencia del modelo y, si está centrada, una entrada superior en los semiautomáticos.
+
+Limitación de AST-015. Los cuatro cajones carecen de manilla independiente. La pieza marcada como móvil era la marca decorativa interna sim-mark. Se excluye del movimiento. El agente A debe separar los mecanismos y facilitar su pivote. No doy por verificado el contacto de los dedos con una pieza que permanece fija.
