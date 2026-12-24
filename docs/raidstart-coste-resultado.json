@@ -1,0 +1,551 @@
+{
+ "muestra": "objetivos: temas 0 (s0-2) y 5 (s0-1) rooms8 con prep forced; secretas: tema 0 i0-2 misma semilla con/sin secrets",
+ "passes": 2,
+ "casos": 11,
+ "medidas": [
+  {
+   "grupo": "objetivos",
+   "theme": "datacore",
+   "seed": 3,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 4484,
+   "genMs": 9,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 9,
+   "conteos": {
+    "salas": 11,
+    "pasillos": 10,
+    "colliders": 1069,
+    "mobsEnCola": 0,
+    "mallas": 1371
+   },
+   "repeatStartMs": 4857
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "datacore",
+   "seed": 20,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 6928,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 7,
+   "conteos": {
+    "salas": 13,
+    "pasillos": 15,
+    "colliders": 1291,
+    "mobsEnCola": 0,
+    "mallas": 1688
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "datacore",
+   "seed": 37,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 4945,
+   "genMs": 3,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 7,
+   "conteos": {
+    "salas": 12,
+    "pasillos": 13,
+    "colliders": 1208,
+    "mobsEnCola": 0,
+    "mallas": 1494
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "archive",
+   "seed": 503,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 3756,
+   "genMs": 2,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 14,
+   "conteos": {
+    "salas": 9,
+    "pasillos": 9,
+    "colliders": 4061,
+    "mobsEnCola": 0,
+    "mallas": 739
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "archive",
+   "seed": 520,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 6495,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 13,
+   "conteos": {
+    "salas": 13,
+    "pasillos": 14,
+    "colliders": 3239,
+    "mobsEnCola": 0,
+    "mallas": 1114
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 31,
+   "secrets": true,
+   "pass": 1,
+   "rigMs": 2426,
+   "genMs": 1,
+   "extrasMs": 12,
+   "prepMs": null,
+   "endMs": 4,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 7,
+    "colliders": 755,
+    "mobsEnCola": 0,
+    "mallas": 1006
+   },
+   "repeatStartMs": 2349
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 31,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 2303,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": null,
+   "endMs": 4,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 7,
+    "colliders": 746,
+    "mobsEnCola": 0,
+    "mallas": 916
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 5742,
+   "secrets": true,
+   "pass": 1,
+   "rigMs": 3521,
+   "genMs": 1,
+   "extrasMs": 6,
+   "prepMs": null,
+   "endMs": 10,
+   "conteos": {
+    "salas": 12,
+    "pasillos": 14,
+    "colliders": 1198,
+    "mobsEnCola": 0,
+    "mallas": 1513
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 5742,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 3628,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": null,
+   "endMs": 7,
+   "conteos": {
+    "salas": 12,
+    "pasillos": 13,
+    "colliders": 1153,
+    "mobsEnCola": 0,
+    "mallas": 1372
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 11453,
+   "secrets": true,
+   "pass": 1,
+   "rigMs": 2302,
+   "genMs": 1,
+   "extrasMs": 2,
+   "prepMs": null,
+   "endMs": 3,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 6,
+    "colliders": 636,
+    "mobsEnCola": 0,
+    "mallas": 947
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 11453,
+   "secrets": false,
+   "pass": 1,
+   "rigMs": 1793,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": null,
+   "endMs": 3,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 6,
+    "colliders": 634,
+    "mobsEnCola": 0,
+    "mallas": 835
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "datacore",
+   "seed": 3,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 4175,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 5,
+   "conteos": {
+    "salas": 11,
+    "pasillos": 10,
+    "colliders": 1069,
+    "mobsEnCola": 0,
+    "mallas": 1371
+   },
+   "repeatStartMs": 4469
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "datacore",
+   "seed": 20,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 5917,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 9,
+   "conteos": {
+    "salas": 13,
+    "pasillos": 15,
+    "colliders": 1291,
+    "mobsEnCola": 0,
+    "mallas": 1688
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "datacore",
+   "seed": 37,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 4843,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 6,
+   "conteos": {
+    "salas": 12,
+    "pasillos": 13,
+    "colliders": 1208,
+    "mobsEnCola": 0,
+    "mallas": 1494
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "archive",
+   "seed": 503,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 3485,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 14,
+   "conteos": {
+    "salas": 9,
+    "pasillos": 9,
+    "colliders": 4061,
+    "mobsEnCola": 0,
+    "mallas": 739
+   }
+  },
+  {
+   "grupo": "objetivos",
+   "theme": "archive",
+   "seed": 520,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 6669,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": 0,
+   "endMs": 12,
+   "conteos": {
+    "salas": 13,
+    "pasillos": 14,
+    "colliders": 3239,
+    "mobsEnCola": 0,
+    "mallas": 1114
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 31,
+   "secrets": true,
+   "pass": 2,
+   "rigMs": 2311,
+   "genMs": 1,
+   "extrasMs": 11,
+   "prepMs": null,
+   "endMs": 4,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 7,
+    "colliders": 755,
+    "mobsEnCola": 0,
+    "mallas": 1006
+   },
+   "repeatStartMs": 2435
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 31,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 2300,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": null,
+   "endMs": 4,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 7,
+    "colliders": 746,
+    "mobsEnCola": 0,
+    "mallas": 916
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 5742,
+   "secrets": true,
+   "pass": 2,
+   "rigMs": 3387,
+   "genMs": 1,
+   "extrasMs": 6,
+   "prepMs": null,
+   "endMs": 6,
+   "conteos": {
+    "salas": 12,
+    "pasillos": 14,
+    "colliders": 1198,
+    "mobsEnCola": 0,
+    "mallas": 1513
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 5742,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 3507,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": null,
+   "endMs": 6,
+   "conteos": {
+    "salas": 12,
+    "pasillos": 13,
+    "colliders": 1153,
+    "mobsEnCola": 0,
+    "mallas": 1372
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 11453,
+   "secrets": true,
+   "pass": 2,
+   "rigMs": 2522,
+   "genMs": 1,
+   "extrasMs": 2,
+   "prepMs": null,
+   "endMs": 3,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 6,
+    "colliders": 636,
+    "mobsEnCola": 0,
+    "mallas": 947
+   }
+  },
+  {
+   "grupo": "secretas",
+   "theme": "datacore",
+   "seed": 11453,
+   "secrets": false,
+   "pass": 2,
+   "rigMs": 1914,
+   "genMs": 1,
+   "extrasMs": null,
+   "prepMs": null,
+   "endMs": 4,
+   "conteos": {
+    "salas": 7,
+    "pasillos": 6,
+    "colliders": 634,
+    "mobsEnCola": 0,
+    "mallas": 835
+   }
+  }
+ ],
+ "grupos": {
+  "objetivos": {
+   "n": 10,
+   "rig": {
+    "medianaMs": 4945,
+    "rangoMs": [
+     3485,
+     6928
+    ]
+   },
+   "gen": {
+    "medianaMs": 1,
+    "sharePct": 0
+   },
+   "extras": {
+    "medianaMs": 0,
+    "sharePct": 0
+   },
+   "prep": {
+    "medianaMs": 0,
+    "sharePct": 0
+   },
+   "buildDerivado": {
+    "medianaMs": 4944,
+    "sharePct": 100
+   },
+   "end": {
+    "medianaMs": 9,
+    "rangoMs": [
+     5,
+     14
+    ]
+   },
+   "repeatStart": [
+    {
+     "seed": 3,
+     "ms": 4857
+    },
+    {
+     "seed": 3,
+     "ms": 4469
+    }
+   ]
+  },
+  "secretasCon": {
+   "n": 6,
+   "rig": {
+    "medianaMs": 2522,
+    "rangoMs": [
+     2302,
+     3521
+    ]
+   },
+   "gen": {
+    "medianaMs": 1,
+    "sharePct": 0
+   },
+   "extras": {
+    "medianaMs": 6,
+    "sharePct": 0.2
+   },
+   "prep": {
+    "medianaMs": 0,
+    "sharePct": 0
+   },
+   "buildDerivado": {
+    "medianaMs": 2515,
+    "sharePct": 99.7
+   },
+   "end": {
+    "medianaMs": 4,
+    "rangoMs": [
+     3,
+     10
+    ]
+   },
+   "repeatStart": [
+    {
+     "seed": 31,
+     "ms": 2349
+    },
+    {
+     "seed": 31,
+     "ms": 2435
+    }
+   ]
+  },
+  "secretasSin": {
+   "n": 6,
+   "rig": {
+    "medianaMs": 2303,
+    "rangoMs": [
+     1793,
+     3628
+    ]
+   },
+   "gen": {
+    "medianaMs": 1,
+    "sharePct": 0
+   },
+   "extras": {
+    "medianaMs": 0,
+    "sharePct": 0
+   },
+   "prep": {
+    "medianaMs": 0,
+    "sharePct": 0
+   },
+   "buildDerivado": {
+    "medianaMs": 2302,
+    "sharePct": 100
+   },
+   "end": {
+    "medianaMs": 4,
+    "rangoMs": [
+     3,
+     7
+    ]
+   },
+   "repeatStart": []
+  }
+ }
+}
