@@ -3787,8 +3787,8 @@ export class Gun {
       setTimeout(() => { if (!files.length) this.sfx("cycle"); if (this.item === it) this.ejectCasing(); }, s.fireMode === "bolt" ? 380 : 170);
     } else if (cycleKind(this.actionOf?.(s), s.fireMode, s.type) === "martillo") {
       // Revólver de acción simple: se amartilla tras cada disparo
-      const f = soundManifest && cycleSounds(soundManifest, s.type, "martillo")[0]; if (f) playSample(sample(f), 0.5, 1, audio().currentTime + 0.22);
-      this.cockT = 0.42; // (gesto de amartillar: el pulgar tira del martillo y el arma se inclina un poco)
+      const f = it.ammo > 0 && soundManifest && cycleSounds(soundManifest, s.type, "martillo")[0]; if (f) playSample(sample(f), 0.5, 1, audio().currentTime + 0.22);
+      this.cockT = it.ammo > 0 ? 0.42 : 0; // (gesto de amartillar: el pulgar tira del martillo y el arma se inclina un poco)
     }
     else if (!echo) this.ejectCasing();
     const quiet = !!accessory(s.muzzle)?.quiet;
