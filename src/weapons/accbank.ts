@@ -2,6 +2,7 @@
 // el raíl (láser, linterna, empuñadura). Lógica pura sobre la descripción del arma (WeaponSpec): desmontar, comprobar
 // si encaja (con el motivo si no) y montar, sin salir nunca de la banda de poder de la rareza del arma.
 // El aspecto (punto lógico de montaje, color y escala de la nueva base) lo resuelve el ensamblador al construir.
+import { tipoManejo } from "./clase";
 import { computeStats, powerScore, type WeaponGenerator } from "./generator";
 import { accessory, isUbgl } from "./accessories";
 import { fits, swap, type PartItem } from "./workshop";
@@ -27,11 +28,11 @@ export const setAccUid = (n: number) => { nextUid = Math.max(nextUid, n); };
 
 /** Margen de la banda de poder (el mismo ±5% que comprueban los tests del generador). */
 export const BAND = 0.05;
-const flatPower = (w: WeaponSpec) => powerScore(computeStats({ ...w, accTune: undefined, rarity: { ...w.rarity, budget: 0 } }), w.type);
+const flatPower = (w: WeaponSpec) => powerScore(computeStats({ ...w, accTune: undefined, rarity: { ...w.rarity, budget: 0 } }), w.type, w.clase);
 /** Fija la referencia de la banda (poder sin rareza del arma tal como es ahora) si aún no la tiene. */
 export function ensureBandRef(_gen: WeaponGenerator, w: WeaponSpec) { if (w.bandRef == null) w.bandRef = flatPower(w); return w.bandRef; }
 /** Relación de poder del arma respecto a su referencia (1 + presupuesto de su rareza, ±5%). */
-export function bandRatio(gen: WeaponGenerator, w: WeaponSpec) { return powerScore(w.stats, w.type) / ensureBandRef(gen, w); }
+export function bandRatio(gen: WeaponGenerator, w: WeaponSpec) { return powerScore(w.stats, w.type, w.clase) / ensureBandRef(gen, w); }
 export function inBand(gen: WeaponGenerator, w: WeaponSpec) {
   const r = bandRatio(gen, w), target = 1 + w.rarity.budget;
   return r <= target + BAND + 1e-9 && r >= target - BAND - 1e-9;
@@ -113,7 +114,7 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
   // Los lanzadores exigen un hueco real bajo el cañón: un arma larga sin ese hueco (p. ej. de era clásica) no puede montarlos.
   if (a.kind === "light" && isUbgl(a.id)) {
     const def = accessory(a.id);
-    if (def?.for && !def.for.includes(w.type)) return { ok: false, reason: "acc.wrongType" };
+    if (def?.for && !def.for.includes(tipoManejo(w))) return { ok: false, reason: "acc.wrongType" };
     if (!deviceHost(gen, w)) return { ok: false, reason: "acc.noZone.device" };
   }
   // Módulos internos: cada uno exige un tipo de arma y un modo de disparo (los selectores, que el modo cambie).
@@ -121,7 +122,7 @@ export function canMount(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "
   if (modBad) return { ok: false, reason: modBad };
   if (!fitsZone(gen, w, a)) {
     const def = accessory(a.id);
-    if ((a.kind === "optic" || a.kind === "light") && def?.for && !def.for.includes(w.type)) return { ok: false, reason: "acc.wrongType" };
+    if ((a.kind === "optic" || a.kind === "light") && def?.for && !def.for.includes(tipoManejo(w))) return { ok: false, reason: "acc.wrongType" };
     if (a.kind === "muzzle" && (w.type === "pistol" || w.type === "revolver") && a.id.startsWith("k-att-")) return { ok: false, reason: "acc.wrongType" };
     if (a.id.startsWith("k-") && !a.id.startsWith("k-att-") && a.kind !== "device") return { ok: false, reason: "acc.caliber" };
     if (a.kind === "device" && /foregrip/.test(a.id)) return { ok: false, reason: "acc.noForegrip" };
@@ -166,12 +167,12 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
   // Mira y boca: las mismas listas que usa el generador (accesorios propios, del kit y reales del pack de accesorios)
   if (a.kind === "optic") return gen.opticOptions(w).includes(a.id) || fits(gen, w, "scope", { uid: 0, role: "scope", from: a.id });
   if (a.kind === "muzzle") return gen.muzzleOptions(w).includes(a.id);
-  if (a.kind === "light") return isUbgl(a.id) ? !!accessory(a.id)?.for?.includes(w.type) && deviceHost(gen, w) : isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
+  if (a.kind === "light") return isUbgl(a.id) ? !!accessory(a.id)?.for?.includes(tipoManejo(w)) && deviceHost(gen, w) : isModule(a.id) || (!!w.tweaks.lightZone && isLight(a.id) && gen.lightPool().some((x) => x.id === a.id));
   if (isLight(a.id)) return false;
   // Piezas propias bajo el cañón (bípode 77b): su clase lo decide (nunca en armas cortas, que no tienen zona)
   if (a.id.startsWith("acc:")) {
     const def = accessory(a.id);
-    return !!def && def.kind === "device" && (!def.for || def.for.includes(w.type));
+    return !!def && def.kind === "device" && (!def.for || def.for.includes(tipoManejo(w)));
   }
   const part = gen.kit.byId.get(a.id); if (!part || part.slot !== "Device") return false;
   if (w.layout === "kit") return fits(gen, w, "device", { uid: 0, role: "device", from: a.id });

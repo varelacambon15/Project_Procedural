@@ -30,8 +30,8 @@ function longGaps(w: WeaponSpec): { stock: number; grip: number } {
 
 describe("geometría de armas: regresiones 17/12", () => {
   it("pistolas kit (R001-R006): largo total dentro del límite de 1,45 veces el tipo", () => {
-    const combos: [string, number, RarityId][] = [  // (R003: 23/12, la 215 da ahora una pistola de corredera; la 843 es la misma pistola de kit, piezas y cañón)
-      ["R001", 7, "comun"], ["R002", 138, "epica"], ["R003", 843, "rara"],
+    const combos: [string, number, RarityId][] = [  // (R003: 23/12, la 215 da ahora una pistola de corredera; la 843 es la misma pistola de kit, piezas y cañón; con el lote de armas nuevas cambian también R002, B004-B006 y F059: mismas bases, mismos límites)
+      ["R001", 7, "comun"], ["R002", 35, "epica"], ["R003", 843, "rara"],
       ["R004", 45, "rara"], ["R005", 79, "epica"], ["R006", 121, "comun"],
     ];
     for (const [num, seed, rarity] of combos) {
@@ -44,7 +44,7 @@ describe("geometría de armas: regresiones 17/12", () => {
 
   it("culatas propias (B004-B006) y empuñadura propia (F059) siguen pegadas al cajón", () => {
     const stocks: [string, number, "bullpup", RarityId][] = [
-      ["B004", 41, "bullpup", "comun"], ["B005", 48, "bullpup", "comun"], ["B006", 88, "bullpup", "rara"],
+      ["B004", 2, "bullpup", "comun"], ["B005", 4, "bullpup", "comun"], ["B006", 70, "bullpup", "rara"],
     ];
     for (const [num, seed, type, rarity] of stocks) {
       const w = gen.generate(seed, type, rarity);
@@ -52,7 +52,7 @@ describe("geometría de armas: regresiones 17/12", () => {
       expect(w.parts[0].from, num).toBe("x-k-mauler-b");
       expect(longGaps(w).stock, num).toBeLessThanOrEqual(0.003);
     }
-    const f = gen.generate(49, "rifle", "comun");
+    const f = gen.generate(48, "rifle", "comun");
     expect(f.layout).toBe("modular-long");
     expect(f.parts[0].from).toBe("x-p2-rd-556");
     expect(longGaps(f).grip).toBeLessThanOrEqual(0.006);

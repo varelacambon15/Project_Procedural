@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { WeaponGenerator } from "../src/weapons/generator";
+import { tipoManejo } from "../src/weapons/clase";
 import { ACCESSORIES, accessory } from "../src/weapons/accessories";
 import { KIT_RETIRED } from "../src/weapons/kit";
 import { accName } from "../src/weapons/labels";
@@ -161,7 +162,7 @@ describe("donantes con GLB propio (silenciadores MK23 y SMGSUPP)", () => {
       for (const w of ws) {
         const f = canMount(gen, w, { kind: "muzzle", id });
         if (f.ok) {
-          expect(w.type).toBe(type);
+          expect(tipoManejo(w)).toBe(type);   // (un subfusil bullpup lleva los accesorios de subfusil)
           const c = structuredClone(w);
           attach(gen, c, newAcc("muzzle", id));
           expect(mountedAcc(c, "muzzle")).toBe(id);
@@ -169,7 +170,7 @@ describe("donantes con GLB propio (silenciadores MK23 y SMGSUPP)", () => {
           expect(c.muzzle).toBe(id);
           ok++;
           if (ok >= 2) break;
-        } else if (w.type !== type) expect(f.reason).toMatch(/^acc\.(wrongType|noFit|caliber)$/);
+        } else if (tipoManejo(w) !== type) expect(f.reason).toMatch(/^acc\.(wrongType|noFit|caliber)$/);
       }
       expect(ok, `${id} no se pudo montar`).toBeGreaterThan(0);
     }

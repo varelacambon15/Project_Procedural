@@ -15,7 +15,8 @@ import { recipeStatMods } from "./effects";
 import { isLight, PROC_LIGHTS } from "./lights";
 import { moduleDef } from "./modules";
 import { tuneMods } from "./acctune";
-import { NO_TWEAKS, type AssetEntry, type IronSet, type Effect, type FireMode, type Manifest, type Paint, type PartPick, type PartRole, type Addon, type Rarity, type RarityId, type Stats, type StatKey, type Tweaks, type WeaponSpec, type WeaponType } from "./types";
+import { NO_TWEAKS, type AssetEntry, type IronSet, type Effect, type FireMode, type Manifest, type Paint, type PartPick, type PartRole, type Addon, type Rarity, type RarityId, type Stats, type StatKey, type Tweaks, type BullpupClase, type WeaponSpec, type WeaponType } from "./types";
+import { CLASE_ARQUETIPO, PARTE_BULLPUP, claseDe, tipoManejo } from "./clase";
 
 export type BaseType = Exclude<WeaponType, "accessory">;
 
@@ -129,8 +130,8 @@ export const UNDERBARREL_CHANCE: Partial<Record<RarityId, number>> = { epica: 0.
 /** Peso de cada estadística en la puntuación de poder (para repartir el presupuesto y comprobar las bandas). */
 export const POWER_WEIGHTS: Record<StatKey, number> = { dano: 0.35, cadencia: 0.25, precision: 0.12, alcance: 0.1, manejo: 0.1, cargador: 0.08 };
 /** Puntuación de poder: media ponderada de cada estadística respecto a la base de su tipo. */
-export function powerScore(stats: Stats, type: WeaponType): number {
-  const base = TYPE_INFO[type as BaseType].base;
+export function powerScore(stats: Stats, type: WeaponType, clase?: BullpupClase): number {
+  const base = infoDe({ type, clase }).base;
   let p = 0; for (const k of Object.keys(POWER_WEIGHTS) as StatKey[]) p += POWER_WEIGHTS[k] * (stats[k] / base[k]);
   return p;
 }
@@ -196,6 +197,22 @@ export const TYPE_INFO: Record<BaseType, TypeInfo> = {
     { id: "minigun", mode: "auto", w: 0, dano: 0.6, cadencia: 2.6, cargador: 2.5, precision: -10, manejo: -14 },
   ] },
 };
+/**
+ * Bullpups que no son fusiles: parten de su clase, con lo que da la disposición (cañón largo en un arma corta: más alcance y
+ * precisión que el subfusil; más manejo que la escopeta o el de precisión). Solo variantes que se recargan con cargador.
+ */
+const BULLPUP_INFO: Record<Exclude<BullpupClase, "rifle">, TypeInfo> = {
+  smg: { ...TYPE_INFO.smg, letter: "B", base: { ...TYPE_INFO.smg.base, precision: 57, alcance: 23, manejo: 76, cargador: 36 } },
+  shotgun: { ...TYPE_INFO.shotgun, letter: "B", base: { ...TYPE_INFO.shotgun.base, manejo: 62, cargador: 8 }, archetypes: [
+    { id: "semi", mode: "semi", w: 3, dano: 0.85, cadencia: 2.2 },
+    { id: "auto", mode: "auto", w: 1, dano: 0.7, cadencia: 3.6, cargador: 1.25 },
+  ] },
+  sniper: { ...TYPE_INFO.sniper, letter: "B", base: { ...TYPE_INFO.sniper.base, alcance: 100, manejo: 48 }, calibers: ["308", "762", "300"], archetypes: [
+    { id: "semi", mode: "semi", w: 1, dano: 0.7, cadencia: 2.6, cargador: 2, manejo: 6 },
+  ] },
+};
+/** Estadísticas base, calibres y variantes de un arma (en un bullpup, las de su clase). */
+export const infoDe = (s: { type: WeaponType; clase?: BullpupClase }): TypeInfo => (s.type === "bullpup" && s.clase && s.clase !== "rifle" ? BULLPUP_INFO[s.clase] : TYPE_INFO[s.type as BaseType]);
 /** Perdigones por disparo (solo escopetas). */
 export const PELLETS: Partial<Record<WeaponType, number>> = { shotgun: 8 };
 /**
@@ -214,7 +231,7 @@ export const MODE_SHIFTS: Partial<Record<BaseType, Shift[]>> = {
   lmg: [{ mode: "burst", w: 1, burst: [4, 5], dano: 1.1, cadencia: 1.1, precision: 8 }],
   launcher: [{ mode: "burst", w: 1, burst: [2, 3], dano: 0.7, cadencia: 2, cargador: 3 }],
 };
-export const shiftOf = (spec: Pick<WeaponSpec, "type" | "modeShift">) => (spec.modeShift ? MODE_SHIFTS[spec.type as BaseType]?.find((x) => x.mode === spec.modeShift) ?? null : null);
+export const shiftOf = (spec: Pick<WeaponSpec, "type" | "modeShift" | "clase">) => (spec.modeShift ? MODE_SHIFTS[tipoManejo(spec) as BaseType]?.find((x) => x.mode === spec.modeShift) ?? null : null);
 
 /**
  * El arma se comporta según el modelo: variante habitual y capacidad real del cargador.
@@ -372,7 +389,7 @@ const PP_HINTS: Record<string, { arch?: string; strict?: boolean }> = {
 const ppBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return archDesign(a, e as PEra); };
 /** Armas largas generadas por código (06-G): parte de bullpups, ametralladoras y escopetas (las bases de modelo de esos
  * tipos son muy pocas y se repetían). El resto sale de modelos y del kit. */
-const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.82, lmg: 0.85, shotgun: 0.6, harpoon: 1 };
+const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.4, lmg: 0.85, shotgun: 0.6, harpoon: 1 };
 /** Arquetipo de arma larga a partir del id: pl-<arquetipo>-<era>[-<huella>]. */
 export const plArchId = (id: string) => id.split("-").slice(0, 2).join("-");
 const plBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return longArchDesign(a, e as LEra); };
@@ -389,8 +406,8 @@ export function magInGrip(w: AssetEntry) {
 /** Peso de cada pack al elegir el cuerpo: los modelos más realistas salen más a menudo. */
 const PACK_WEIGHT: Record<string, number> = { modern: 4, asimov: 2.5, misc: 2.5, wp2: 2.5, zsky: 2, quaternius: 1.5, cosmo: 1 };
 
-export function archetypeOf(spec: Pick<WeaponSpec, "type" | "archetype">): Arch {
-  const info = TYPE_INFO[spec.type as BaseType];
+export function archetypeOf(spec: Pick<WeaponSpec, "type" | "archetype" | "clase">): Arch {
+  const info = infoDe(spec);
   return info.archetypes.find((a) => a.id === spec.archetype) ?? info.archetypes[0];
 }
 /** Pistola cuya pieza delantera es solo la punta del cañón: no se estira (asomaba como un tubito) ni lleva nada colgado o enrollado. */
@@ -445,15 +462,15 @@ export class WeaponGenerator {
    * Miras de hierro desmontables que caben en un arma de los packs del usuario: tipo compatible, con raíl_superior y
    * raíl_frontal, y alzadores dentro de su rango (cálculo del LEEME de las miras). Ids "iron:<juego>".
    */
-  ironOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
+  ironOptions(spec: Pick<WeaponSpec, "type" | "parts" | "clase">): string[] {
     const body = this.byId.get(spec.parts[0].from), rs = body?.anchors?.["raíl_superior"], rf = body?.anchors?.["raíl_frontal"];
     if (!rs || !rf) return [];
-    const type = spec.type === "bullpup" ? "rifle" : spec.type;
+    const type = claseDe(spec);
     return (this.manifest.iron ?? []).filter((j) => j.types.includes(type) && ironRisers(j, rs[1], rf[1]) !== null).map((j) => `iron:${j.id}`);
   }
 
-  opticOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
-    const procedural = () => ACCESSORIES.filter((a) => a.kind === "optic" && (!a.for || a.for.includes(spec.type))).map((a) => a.id);
+  opticOptions(spec: Pick<WeaponSpec, "type" | "parts" | "clase">): string[] {
+    const procedural = () => ACCESSORIES.filter((a) => a.kind === "optic" && (!a.for || a.for.includes(tipoManejo(spec)))).map((a) => a.id);
     // (E15) pistolas ametralladoras generadas (pp-machine-*): solo punto rojo o reflex, nunca visores de aumento
     const onlyMachine = (opts: string[]) => (/^pp-machine-/.test(spec.parts[0]?.from ?? "") ? opts.filter((id) => /reddot|reflex/.test(id)) : opts);
     // Las miras reales (Flat Gun Attachments) sustituyen a las hechas por código; se conservan solo las de aumento sin equivalente
@@ -470,8 +487,8 @@ export class WeaponGenerator {
     // Miras reales (preferidas al generar) y las hechas por código como alternativa
     return onlyMachine([...realOptics(this.kit, spec.type), ...procedural()]);
   }
-  muzzleOptions(spec: Pick<WeaponSpec, "type" | "parts">): string[] {
-    const type = spec.type, bodyId = spec.parts[0]?.from;
+  muzzleOptions(spec: Pick<WeaponSpec, "type" | "parts" | "clase">): string[] {
+    const type = tipoManejo(spec), bodyId = spec.parts[0]?.from;
     if (isKit(bodyId)) return kitMuzzleOptions(this.kit, spec);
     if (type === "launcher" || type === "flamethrower" || type === "harpoon" || (bodyId && INTEGRATED_MUZZLE.has(bodyId))) return [];
     // Revólveres: solo compensador y las piezas 77a de revólver (frenos y apagallamas de fusil quedaban desproporcionados en un cañón corto)
@@ -489,15 +506,15 @@ export class WeaponGenerator {
    * Arma nueva. Si una arma de modelo (entera o despiezada) sigue por encima de la banda de parecido con su base, se
    * descarta y se genera otra (hasta 5 intentos; si no, la más alejada).
    */
-  generate(seed: number, wanted?: BaseType, forceRarity?: RarityId): WeaponSpec {
+  generate(seed: number, wanted?: BaseType, forceRarity?: RarityId, clase?: BullpupClase): WeaponSpec {
     let best: WeaponSpec | null = null;
     // Semillas vecinas: dos armas seguidas de la misma base con los mismos cambios salían indistinguibles (sniper 2 y 3
     // de la auditoría 22a). Solo se compara en lotes por tipo (wanted), que es donde se ve el defecto; el generador
     // normal no paga el coste. Los modos forzados del banco tampoco (cada semilla es una decisión independiente).
-    const prev = wanted && seed > 1 && !this.ppForce && !this.plForce ? this.generateOne(seed - 1, wanted, forceRarity) : null;
+    const prev = wanted && seed > 1 && !this.ppForce && !this.plForce ? this.generateOne(seed - 1, wanted, forceRarity, clase) : null;
     const prevSil = prev && prev.layout === "body" ? this.silhouette(prev.layout, prev.parts, prev.tweaks ?? NO_TWEAKS, prev.barrelLength) : null;
     for (let k = 0; k < (prevSil ? 8 : 5); k++) {
-      const w = this.generateOne(seed + k * 104729, wanted, forceRarity);
+      const w = this.generateOne(seed + k * 104729, wanted, forceRarity, clase);
       const sim = w.lineage?.similarity ?? 0;
       // La banda de parecido vale para todos los layouts (antes el kit y los revólveres «snub» se colaban casi iguales
       // a su base: auditoría 22a). Un revólver recortado (cañón corto) cambia poco la silueta: se le admite hasta 0,92,
@@ -511,21 +528,28 @@ export class WeaponGenerator {
       // de silueta, no un clon, y recortaría la variedad sin necesidad.
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
-      if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro) && !twin) return k ? { ...w, seed } : w;
+      // (los modelos importados, x-t-…, son diseños propios: parecerse a su base no los convierte en copia de nada)
+      const propio = w.parts[0].from.startsWith("x-t-");
+      if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }
     return { ...best!, seed };
   }
 
-  private generateOne(seed: number, wanted?: BaseType, forceRarity?: RarityId): WeaponSpec {
+  private generateOne(seed: number, wanted?: BaseType, forceRarity?: RarityId, pideClase?: BullpupClase): WeaponSpec {
     const r = mulberry32(seed);
-    // El bullpup no es una categoría propia: es una variante de fusil (≈ 1 de cada 4 fusiles al azar).
-    // Por dentro conserva su tipo (piezas, animación y estadísticas propias); se muestra y se filtra como fusil.
+    // El bullpup no es una categoría propia: es la disposición de una parte de los subfusiles, fusiles, escopetas y armas
+    // de precisión (PARTE_BULLPUP). Por dentro conserva su tipo (piezas y animación); cuenta como su clase (clase.ts).
     let type = wanted ?? pick(r, this.types.filter((t) => t !== "bullpup"));
-    if (!wanted && type === "rifle" && this.types.includes("bullpup") && r() < 0.25) type = "bullpup";
-    const pool = this.byType.get(type);
-    if (!pool?.length) throw new Error(`No weapons of type ${type}`);
-    const info = TYPE_INFO[type];
+    if (!wanted && this.types.includes("bullpup")) {
+      // (fuera del fusil la tirada sale de la semilla, sin gastar `r`: las demás armas al azar siguen siendo las mismas)
+      const parte = PARTE_BULLPUP[type] ?? 0, sale = parte > 0 && (type === "rifle" ? r() : (hashString(`bullpup${seed}`) % 1000) / 1000) < parte;
+      if (sale) { pideClase = type as BullpupClase; type = "bullpup"; }
+    }
+    const claseBase = (id: string): BullpupClase => (id.startsWith("pl-") ? CLASE_ARQUETIPO[id.split("-")[1]] : this.byId.get(id)?.clase) ?? "rifle";
+    const vale = (id: string) => type !== "bullpup" || !pideClase || claseBase(id) === pideClase;
+    const pool = this.byType.get(type)?.filter((w) => vale(w.id));
+    if (!pool?.length && !(PROC_LONG_SHARE[type] ?? 0)) throw new Error(`No weapons of type ${type}`);
 
     // 1. Piezas
     const parts: PartPick[] = [];
@@ -534,10 +558,10 @@ export class WeaponGenerator {
     let kitBarrel = 1;
     let ppEra: PEra | null = null;
     const longShare = PROC_LONG_SHARE[type] ?? 0;
-    if (this.plForce || (!this.ppForce && longShare > 0 && r() < longShare)) {
+    if (this.plForce || (!this.ppForce && longShare > 0 && (r() < longShare || !pool?.some((w) => w.modular && mixable(w) && !BASE_OUT.has(w.id))))) {
       // Arma larga generada por código: arquetipo de su familia en una era (la variación viene después, en varyLong)
       const fam = type as LFamily;
-      const opts = longArchesFor(fam).flatMap((a) => a.eras.map((e) => ({ a, e })));
+      const opts = longArchesFor(fam).filter((a) => vale(`pl-${a.id}`)).flatMap((a) => a.eras.map((e) => ({ a, e })));
       const f = this.plForce;
       // Peso por arquetipo repartido entre sus eras: ningún arquetipo domina el lote
       const o = f ? { a: LONG_ARCHES.find((a) => a.id === f.arch)!, e: f.era } : weighted(r, opts, (x) => ERA_W[x.e] / x.a.eras.reduce((t, e) => t + ERA_W[e], 0));
@@ -557,7 +581,7 @@ export class WeaponGenerator {
       layout = "modular-pistol"; ppEra = o.e;
       parts.push({ role: "frame", from: `pp-${o.a.id}-${o.e}` });
     } else {
-      const all = pool.filter((w) => w.parts.some((p) => p.role === "body" || p.role === "receiver"));
+      const all = pool!.filter((w) => w.parts.some((p) => p.role === "body" || p.role === "receiver"));
       // Ninguna arma entera (decisión del usuario): solo bases despiezadas, que siempre salen con piezas mezcladas
       const bodies = all.some((w) => w.modular && mixable(w)) ? all.filter((w) => w.modular && mixable(w) && !BASE_OUT.has(w.id)) : all;
       if (!bodies.length) throw new Error(`No bodies of type ${type}`);
@@ -571,6 +595,8 @@ export class WeaponGenerator {
         tweaks = rollTweaks(r);
         if (base.type === "pistol" || base.type === "revolver") tweaks = { ...tweaks, stock: 1, front: 0.9 + r() * 0.22, grip: 1, gripAngle: 0 };
         chosen = this.mixLong(r, base, type, tweaks);
+        // (los modelos importados ya son diseños propios: si ninguna pieza ajena les casa, salen con las suyas)
+        if (!chosen && base.id.startsWith("x-t-")) chosen = { stock: base, front: base, grip: base };
         if (chosen) break;
         const rest = candidates.filter((x) => x !== base);
         if (!rest.length) { chosen = { stock: base, front: base, grip: base }; break; } // sin alternativa: el arma tal cual
@@ -593,13 +619,14 @@ export class WeaponGenerator {
         const hRatio = (w: AssetEntry) => (magH(base) > 0 ? magH(w) / magH(base) : 1);
         // (22/12: ni el tambor de una escopeta revólver ni el tubo de una de corredera son cargadores que se puedan prestar o cambiar)
         const quitable = (w: AssetEntry) => { const b = w.partBounds?.magazine; return !/revolver/.test(w.action ?? "") && !!b && b.max[0] - b.min[0] < (b.max[1] - b.min[1]) * 2.2; };
-        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
+        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && (w.clase ?? "") === (base.clase ?? "") /* (un cargador de subfusil no entra en una escopeta, aunque las dos sean bullpup) */ && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
         // (E37: el que va por dentro de la empuñadura y el que va por delante no se intercambian: la atravesaba)
         let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null; if ((type === "smg" && magInGrip(base)) || CARGADOR_PROPIO.has(base.id) || (sitio && CARGADOR_PROPIO.has(sitio.id))) sitio = null; // (ídem al revés: ahí solo entra el suyo)
         parts.push({ role: "magazine", from: (sitio && magInGrip(sitio) === magInGrip(base) ? sitio : base).id });
       }
     }
+    const clase = type === "bullpup" ? claseBase(parts[0].from) : undefined, info = infoDe({ type, clase }), cat = tipoManejo({ type, clase });
     const body = this.byId.get(parts[0].from) ?? ({ id: parts[0].from, pack: "kit", parts: [], sockets: {} } as unknown as AssetEntry);
     let barrelLength = layout === "kit" ? kitBarrel : 1;
     // Era (solo aspecto): decide qué cambios encajan (una clásica no lleva raíles ni linternas, etc.)
@@ -657,7 +684,7 @@ export class WeaponGenerator {
     // Kit de modernización (la era ya se decidió antes de las variaciones)
     const modLevel = rollModernization(r, era, rarity.id);
     // Modo de disparo: el de la variante o, en moradas y legendarias, a veces uno "raro" para su tipo
-    const shifts = (MODE_SHIFTS[type] ?? []).filter((x) => x.mode !== arch.mode);
+    const shifts = (MODE_SHIFTS[cat as BaseType] ?? []).filter((x) => x.mode !== arch.mode);
     const exotic = rarity.id === "epica" || rarity.id === "legendaria";
     const shift = exotic && shifts.length && r() < 0.45 ? weighted(r, shifts, (x) => x.w) : null;
     const fireMode: FireMode = shift?.mode ?? arch.mode;
@@ -669,17 +696,17 @@ export class WeaponGenerator {
     // (en los packs del usuario, kit39, la pieza "mira" del modelo es decorativa: se apunta solo con miras del pool)
     const ownScope = body.pack !== "kit39" && body.parts.some((p) => p.role === "scope");
     if (ownScope) optic = parts[0].from; // (en las pistolas procedurales, el diseño concreto, no el arquetipo)
-    let opticOpts = ownScope ? this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id) : this.opticOptions({ type, parts });
+    let opticOpts = ownScope ? this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id) : this.opticOptions({ type, parts, clase });
     // Una clásica solo lleva visores de época (de aumento sencillos); nada de puntos rojos ni holográficas
     // Miras de hierro: las de la era del arma, si las hay (si no, cualquiera compatible)
     const irons = opticOpts.filter(isIron), eraIrons = irons.filter((o) => this.manifest.iron?.find((j) => `iron:${j.id}` === o)?.eras.includes(era));
     if (eraIrons.length) opticOpts = opticOpts.filter((o) => !isIron(o) || eraIrons.includes(o));
     if (era === "classic") opticOpts = opticOpts.filter((o) => /scope/.test(o) || isIron(o));
-    const muzzleOpts = this.muzzleOptions({ type, parts });
+    const muzzleOpts = this.muzzleOptions({ type, parts, clase });
     const [amin, amax] = rarity.accessories;
     let nAcc = amin + Math.floor(r() * (amax - amin + 1));
     const slots = [opticOpts.length ? "optic" : "", muzzleOpts.length ? "muzzle" : ""].filter(Boolean);
-    if (arch.id === "marksman" && slots.includes("optic")) slots.sort((x) => (x === "optic" ? -1 : 1)); else if (r() < 0.5) slots.reverse();
+    if ((arch.id === "marksman" || clase === "sniper") && slots.includes("optic")) slots.sort((x) => (x === "optic" ? -1 : 1)); else if (r() < 0.5) slots.reverse();
     for (const slot of slots) {
       if (nAcc <= 0) break;
       if (slot === "optic") { const real = opticOpts.filter(isKit), irons = opticOpts.filter(isIron); optic = irons.length && r() < 0.4 ? pick(r, irons) : real.length && r() < 0.75 ? pick(r, real) : pick(r, opticOpts); } else muzzle = pick(r, muzzleOpts);
@@ -700,7 +727,7 @@ export class WeaponGenerator {
     const take = (def: EffectDef) => effects.push({ id: def.id, tier: def.tier, family: def.family, element: def.element, icon: def.icon, color: def.color, value: def.range ? def.range[0] + Math.floor(r() * (def.range[1] - def.range[0] + 1)) : undefined });
     for (const tier of rarity.tiers) {
       // Reglas de combinación: familias distintas, un solo efecto de racha, uno de multiplicar daño y un elemento
-      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, type, rarity.id));
+      const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, cat, rarity.id));
       if (pool.length) take(pick(r, pool));
     }
 
@@ -732,7 +759,7 @@ export class WeaponGenerator {
       changes = changes.filter((c) => !gone.has(c));
     }
     const lineage = { base: layout === "modular-pistol" ? ppArchId(parts[0].from) : parts[0].from, swaps: this.swapsOf(layout, parts), changes, ops: tweaks, similarity: +simNow.toFixed(3), era, modLevel };
-    const spec: WeaponSpec = { seed, type, archetype: arch.id, fireMode, modeShift: shift?.mode ?? null, burst, layout, parts, barrelLength, muzzle, optic, rarity, paint, level, stats: { ...info.base }, effects, name, statSeed, bonus, tweaks, lineage, era, modLevel };
+    const spec: WeaponSpec = { seed, type, ...(clase ? { clase } : {}), archetype: arch.id, fireMode, modeShift: shift?.mode ?? null, burst, layout, parts, barrelLength, muzzle, optic, rarity, paint, level, stats: { ...info.base }, effects, name, statSeed, bonus, tweaks, lineage, era, modLevel };
     // La serie «SD» nombra armas silenciadas: con los cañones nuevos la semilla de una SD podía montar un compensador
     // y el nombre mentía. Al generar se monta una boca que calla (estable por semilla), si el arma admite alguna.
     if (seriesCode(spec) === "SD" && spec.muzzle && !accessory(spec.muzzle)?.quiet) {
@@ -891,15 +918,15 @@ export class WeaponGenerator {
    * Arma para un lote (cofre, botín): no repite la base de las armas recientes y no se parece de perfil más de
    * BATCH_MAX_SIMILARITY a ninguna del mismo tipo. Determinista para la misma semilla y el mismo lote.
    */
-  generateDistinct(seed: number, wanted: BaseType | undefined, recent: WeaponSpec[], forceRarity?: RarityId): WeaponSpec {
+  generateDistinct(seed: number, wanted: BaseType | undefined, recent: WeaponSpec[], forceRarity?: RarityId, clase?: BullpupClase): WeaponSpec {
     for (let i = 0; i < 16; i++) {
-      const w = this.generate(seed + i * 7919, wanted, forceRarity);
+      const w = this.generate(seed + i * 7919, wanted, forceRarity, clase);
       const baseOf = (x: WeaponSpec) => x.lineage?.base ?? x.parts[0].from;
       if (recent.some((x) => baseOf(x) === baseOf(w))) continue;
       if (recent.some((x) => x.type === w.type && this.likeness(x, w) > BATCH_MAX_SIMILARITY)) continue;
       return w;
     }
-    return this.generate(seed, wanted, forceRarity);
+    return this.generate(seed, wanted, forceRarity, clase);
   }
 
   /** Parecido de silueta entre dos armas (1 = idénticas de perfil). */
@@ -1871,7 +1898,7 @@ function rollTweaks(r: Rng): Tweaks {
 }
 
 export function computeStats(spec: WeaponSpec): Stats {
-  const info = TYPE_INFO[spec.type as BaseType];
+  const info = infoDe(spec);
   const a = archetypeOf(spec);
   const s: Stats = { ...info.base };
   const hint = MODEL_HINTS[spec.parts[0].from];
@@ -1963,8 +1990,8 @@ export const smallCylinder = (type: string, s: Stats) => type === "revolver" && 
 /** Aplica el presupuesto de la rareza: sube las estadísticas elegidas hasta que el poder crece un `budget`. */
 function applyBudget(s: Stats, spec: WeaponSpec) {
   const budget = spec.rarity.budget; if (!budget) return;
-  const base = TYPE_INFO[spec.type as BaseType].base;
-  const total = powerScore(s, spec.type);
+  const base = infoDe(spec).base;
+  const total = powerScore(s, spec.type, spec.clase);
   let leftover = 0; // poder que no cabe por el tope de 100 en precisión o manejo: pasa al daño
   // Lo que recorta una contrapartida no lo devuelve la rareza: su parte del presupuesto pasa a las demás (o al daño)
   const blocked = recipeStatMods(spec.effects).blocked;
@@ -2013,13 +2040,13 @@ const NAME_WORDS: Record<string, string[]> = {
 /**
  * Código de serie del arma (letra del tipo + una de nueve, estable por base y arquetipo). «SD» es la serie silenciada.
  */
-function seriesCode(spec: Pick<WeaponSpec, "type" | "archetype" | "parts">): string {
-  const info = TYPE_INFO[spec.type as BaseType];
+function seriesCode(spec: Pick<WeaponSpec, "type" | "archetype" | "parts" | "clase">): string {
+  const info = infoDe(spec);
   return info.letter + "KRVMCLDTX"[hashString(spec.parts[0].from + spec.archetype) % 9];
 }
 
 export function technicalName(spec: WeaponSpec): string {
-  const info = TYPE_INFO[spec.type as BaseType];
+  const info = infoDe(spec);
   const body = spec.parts[0].from;
   const h = hashString(spec.parts.map((p) => p.from).join("|") + spec.archetype + spec.statSeed);
   const series = seriesCode(spec);

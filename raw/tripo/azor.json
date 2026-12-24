@@ -1,0 +1,35 @@
+{
+ "id": "azor",
+ "tipo": "sniper",
+ "nombre": "AZOR-7",
+ "era": "modern",
+ "accion": "semiautomatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_1": "culata",
+  "tripo_part_3": "culata",
+  "tripo_part_11": "culata",
+  "tripo_part_12": "culata",
+  "tripo_part_4": "empunadura",
+  "tripo_part_6": "cargador",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_5": "canon",
+  "tripo_part_2": "accesorio"
+ },
+ "cortes": {
+  "guardamanos": 0.05,
+  "empunadura": {
+   "x0": -0.5,
+   "x1": -0.49,
+   "y": -0.4,
+   "s0": -0.5,
+   "s1": -0.49
+  }
+ },
+ "estado": "aprobada"
+}

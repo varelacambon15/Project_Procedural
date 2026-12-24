@@ -1,3 +1,4 @@
+import { claseDe, esBullpup } from "./clase";
 import { KIT_ALIAS } from "./accessories";
 // Textos visibles de las armas, traducidos según el idioma elegido.
 import { getLang, t } from "../i18n";
@@ -9,6 +10,8 @@ import { effectiveBurst, effectiveFireMode } from "./modules";
 
 export const rarityName = (s: WeaponSpec) => t(`rarity.${s.rarity.id}`);
 export const typeName = (type: string) => t(`type.${type}`);
+/** Clase del arma para la ficha: «Subfusil bullpup», «Escopeta bullpup», «Fusil»… */
+export const className = (s: Pick<WeaponSpec, "type" | "clase" | "parts">) => { const c = typeName(claseDe(s)); return !esBullpup(s) ? c : getLang() === "en" ? `Bullpup ${c}` : `${c} bullpup`; };
 /** Calibre del revólver generado (ligero, medio, pesado o mágnum) o null. */
 export const calName = (s: WeaponSpec) => (s.tweaks?.pistol?.cyl ? t(`cal.${s.tweaks.pistol.cyl.cal}`) : null);
 /** Agarre del arma (perfil 05-E). */
@@ -87,6 +90,6 @@ export function damageText(s: WeaponSpec) {
   // Perdigonada: cada perdigón lleva su parte del daño total (×1,1 repartido entre 6)
   const perd = s.effects.some((e) => e.id === PERDIGONADA_ID) ? effectDef(PERDIGONADA_ID)?.params : undefined;
   if (perd?.pellets && perd.total) return `${Math.round(s.stats.dano * perd.total / perd.pellets)}<small> ×${perd.pellets}</small>`;
-  const pellets = (PELLETS[s.type] ?? 1) * (s.effects.some((e) => e.id === "doble") ? 2 : 1);
+  const pellets = (PELLETS[claseDe(s)] ?? 1) * (s.effects.some((e) => e.id === "doble") ? 2 : 1);
   return `${Math.round(s.stats.dano)}${pellets > 1 ? `<small> ×${pellets}</small>` : ""}`;
 }

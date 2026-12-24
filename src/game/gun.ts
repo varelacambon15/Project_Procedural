@@ -1,5 +1,6 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
+import { claseDe, tipoManejo } from "../weapons/clase";
 import { tuneFist } from "./fistTuner";
 import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
@@ -869,7 +870,7 @@ export class Gun {
   spread(moving: number) {
     const s = this.spec; if (!s) return 1;
     const focus = (this.fx?.spreadFocus(this.aimT) ?? 1) * this.hangSpread;
-    if (s.type === "shotgun") return 3.4 * (1 - this.aimT * 0.25) * focus;
+    if (claseDe(s) === "shotgun") return 3.4 * (1 - this.aimT * 0.25) * focus;
     return ((100 - s.stats.precision) * 0.055 + 0.08) * (1 - this.aimT * 0.75) * (1 + moving * 0.6) * focus;
   }
 
@@ -919,9 +920,9 @@ export class Gun {
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4), this.primaryHand?.() ?? false); }
-    this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(item.spec.type, item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
+    this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(tipoManejo(item.spec), item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
     this.equipT = this.equipDur;
-    if (item) this.drawSound(item.spec.type, seq);
+    if (item) this.drawSound(claseDe(item.spec), seq);
     // Vaciar la mano del todo (no solo el modelo conocido): si dos cargas se cruzaban, quedaban dos armas apiladas
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
     this.model = null; this.mag = null; this.moving = {};
@@ -1016,7 +1017,7 @@ export class Gun {
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
-    if (soundManifest) void loadSamples([...filesOfType(soundManifest, item.spec.type), ...(soundManifest.efectos.casquillo ?? [])]);
+    if (soundManifest) void loadSamples([...filesOfType(soundManifest, claseDe(item.spec)), ...(soundManifest.efectos.casquillo ?? [])]);
     // (4d, 04/12) La otra arma equipada se monta ya en segundo plano: el primer cambio no espera al montaje
     this.warmSpare();
     // Rendimiento: dentro de cada pieza (que se anima entera) se fusionan sus mallas por material
@@ -1189,7 +1190,7 @@ export class Gun {
     if (this.ubglOn) { this.startUbglReload(); return; }
     const s = this.spec; if (!s || !this.item || this.reloadT > 0 || this.item.ammo >= this.magCap || this.equipT > 0) return;
     // (tarea 13: tiempos por clase en gunfeel.ts; la de vacío dura algo más: hay que soltar la corredera o el cerrojo)
-    let time = reloadTime(s.type, s.stats.manejo, this.item.ammo === 0);
+    let time = reloadTime(tipoManejo(s), s.stats.manejo, this.item.ammo === 0);
     this.hooks.onReloadStart?.(this.item.ammo === 0);
     const missing = Math.max(1, this.magCap - this.item.ammo);
     // Escopetas: con cargador (cuelga bajo el cajón), cambio de cargador; con tubo, cartucho a cartucho los que falten
@@ -1233,7 +1234,7 @@ export class Gun {
     this.reloadT = this.reloadDur = time; this.burstLeft = 0; this.inspectT = 0;
     this.tacReload = this.item.ammo > 0;
     // Variante de recarga fija del arma (por su semilla); cada paso suena en su fracción del tiempo de recarga
-    this.reloadSnd = soundManifest ? pickReload(soundManifest, s.type, s.seed) : null; this.reloadDone = 0;
+    this.reloadSnd = soundManifest ? pickReload(soundManifest, claseDe(s) === "shotgun" ? s.type : claseDe(s), s.seed) : null; this.reloadDone = 0;
     // Revólver: cada paso del pack suena en su fase de la animación del tambor (abrir, vaciar, cargar, cerrar); con las
     // fracciones fijas del pack se oía el tambor cerrarse mientras la mano aún cargaba
     if (s.type === "revolver" && this.reloadSnd) {
@@ -1896,9 +1897,9 @@ export class Gun {
     const busy = this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
     const canAim = !!s && !c.sprinting && this.reloadT <= 0;
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
-    const adsSpeed = adsRate(adsTime(s?.type ?? "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
+    const adsSpeed = adsRate(adsTime(s ? tipoManejo(s) : "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
     this.aimT += ((c.aim && canAim ? 1 : 0) - this.aimT) * Math.min(1, dt * adsSpeed);
-    { const w = !!(c.aim && canAim); if (w !== this.aimWant) { this.aimWant = w; if (s) this.aimSound(w, s.type); } }
+    { const w = !!(c.aim && canAim); if (w !== this.aimWant) { this.aimWant = w; if (s) this.aimSound(w, claseDe(s)); } }
     // (02/12: alza de mirilla —diópter, anillo—: a 13–17 cm del ojo su disco tapaba el blanco; al apuntar del todo se
     //  oculta, como el desenfoque real, y el punto de mira manda)
     if (this.rearIron) this.rearIron.visible = this.aimT < 0.85;
@@ -1943,8 +1944,8 @@ export class Gun {
 
     // Recuperación del retroceso
     const handling = s?.stats.manejo ?? 50;
-    this.recoil += (0 - this.recoil) * Math.min(1, dt * (5 + handling / 12) * recoilRecover(s?.type ?? "") * camRecoverFactor(s?.type ?? "", this.aimT));
-    this.recoilYaw += (0 - this.recoilYaw) * Math.min(1, dt * 8 * recoilRecover(s?.type ?? ""));
+    this.recoil += (0 - this.recoil) * Math.min(1, dt * (5 + handling / 12) * recoilRecover(s ? tipoManejo(s) : "") * camRecoverFactor(s ? tipoManejo(s) : "", this.aimT));
+    this.recoilYaw += (0 - this.recoilYaw) * Math.min(1, dt * 8 * recoilRecover(s ? tipoManejo(s) : ""));
 
     // ---------- Animación (capa procedural: src/game/anim.ts) ----------
     // (encuadre por arma desactivado: empeoraba la mayoría; la pose de cadera es la de cada clase, como en la 0.16.0)
@@ -2538,12 +2539,12 @@ export class Gun {
   /** Casquillo expulsado por la ventana del cajón, con física simple. */
   private ejectCasing() {
     const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || this.breakAction) return; // (la basculante expulsa al abrirla)
-    const big = s.type === "sniper" || s.type === "shotgun";
+    const kl = claseDe(s), big = kl === "sniper" || kl === "shotgun";
     const port = m.group.localToWorld(m.handles.charge.clone().add(new THREE.Vector3(0.02, -0.01, 0)));
     const camQ = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const vel = new THREE.Vector3(1.6 + Math.random() * 0.6, 1.2 + Math.random() * 0.6, 0.4).applyQuaternion(camQ);
     // (el sonido ya no se programa a un tiempo fijo: suena al botar en el suelo, ver onCasingBounce en `combat`)
-    this.combat.casing(port, vel, s.type === "shotgun" ? "shell" : big ? "big" : "small", 18, this.hooks.floorY?.() ?? 0);
+    this.combat.casing(port, vel, kl === "shotgun" ? "shell" : big ? "big" : "small", 18, this.hooks.floorY?.() ?? 0);
   }
   private updateCasings(dt: number) {
     for (let i = this.casings.length - 1; i >= 0; i--) {
@@ -3700,7 +3701,7 @@ export class Gun {
   private fire(moving: number, echo = false) {
     const s = this.spec!, it = this.item!; this.trigT = 1;
     // Retícula: se abre con cada disparo y se acumula en ráfaga (solo visual: la dispersión real no cambia)
-    this.crossKick = Math.min(1.8, this.crossKick + 0.35 + (100 - s.stats.precision) / 160 + (s.type === "shotgun" || s.type === "sniper" || s.type === "revolver" ? 0.4 : 0));
+    this.crossKick = Math.min(1.8, this.crossKick + 0.35 + (100 - s.stats.precision) / 160 + (["shotgun", "sniper", "revolver"].includes(claseDe(s)) ? 0.4 : 0));
     const fx = this.fx!;
     const ammoBefore = it.ammo, cap = this.magCap;
     const fullMag = ammoBefore >= cap;
@@ -3717,7 +3718,7 @@ export class Gun {
     if (s.fireMode === "pump" || s.fireMode === "bolt") {
       this.cycleT = this.cycleDur = CYCLE_TIME[s.fireMode];
       // Ciclo con las muestras del pack (cerrojo: atrás/adelante…; bombeo: atrás/adelante), repartidas por el gesto
-      const kind = cycleKind(this.actionOf?.(s), s.fireMode, s.type), files = soundManifest && kind ? cycleSounds(soundManifest, s.type, kind) : [];
+      const kind = cycleKind(this.actionOf?.(s), s.fireMode, s.type), files = soundManifest && kind ? cycleSounds(soundManifest, claseDe(s), kind) : [];
       if (files.length) { const a = audio(), t0 = a.currentTime + (s.fireMode === "bolt" ? 0.28 : 0.1), span = this.cycleDur * 0.6; files.forEach((f, k) => playSample(sample(f), 0.6, 1, t0 + (k / Math.max(1, files.length - 1)) * span * (files.length > 1 ? 1 : 0))); }
       setTimeout(() => { if (!files.length) this.sfx("cycle"); if (this.item === it) this.ejectCasing(); }, s.fireMode === "bolt" ? 380 : 170);
     } else if (soundManifest && cycleKind(this.actionOf?.(s), s.fireMode, s.type) === "martillo") {
@@ -3728,7 +3729,7 @@ export class Gun {
     else if (!echo) this.ejectCasing();
     const quiet = !!accessory(s.muzzle)?.quiet;
     const sig = fx.sig;
-    this.sfx("shot", s.type, quiet);
+    this.sfx("shot", claseDe(s), quiet);
     // Pistola semiautomática: la corredera recorre su ciclo tras cada disparo (antes el pack tenía la muestra y no sonaba)
     if (s.type === "pistol" && s.fireMode !== "bolt") {
       const f = soundManifest ? cycleSounds(soundManifest, s.type, "corredera") : [];
@@ -3739,28 +3740,28 @@ export class Gun {
     // Lo que cambian los efectos en este disparo (multiplicadores, perdigones, perforación, elemento…); sprayT = segundos sin disparar (gatillo de pelo)
     const origin0 = this.camera.getWorldPosition(new THREE.Vector3());
     const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin0) < 8).length;
-    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[s.type] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore });
+    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[claseDe(s)] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore });
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
     const calKick = s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1;
     // (revólveres, escopetas y francotiradores: más retroceso y contundencia según calibre/daño, con retorno suave)
-    const kickPower = RECOIL_SCALE * rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * recoilPunch(s.type, s.stats.dano) * this.perks.armorRecoil;
+    const kickPower = RECOIL_SCALE * rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * recoilPunch(tipoManejo(s), s.stats.dano) * this.perks.armorRecoil;
     // Patrón de retroceso propio del arma: subida dominante + deriva lateral determinista (con un poco de ruido)
     const pat = recoilPattern(s.statSeed), i = Math.min(this.sprayIndex++, pat.length - 1);
     const lateral = accessory(s.muzzle)?.id === "acc:compensator" || accessory(s.muzzle)?.id === "acc:brake" ? 0.55 : 1;
     // (notas 19/12) Al apuntar, la cámara sube de verdad por clase (`camKickShot`); en cadera, el mismo valor de siempre
-    const ctrl = (1.4 - s.stats.manejo / 100) * mods.recoil * calKick * recoilPunch(s.type, s.stats.dano) * this.perks.armorRecoil * mods.recoilV * pat[i][0];
-    const ck = camKickShot(s.type, this.aimT, rp.vertical * kickPower * mods.recoilV * pat[i][0], ctrl);
+    const ctrl = (1.4 - s.stats.manejo / 100) * mods.recoil * calKick * recoilPunch(tipoManejo(s), s.stats.dano) * this.perks.armorRecoil * mods.recoilV * pat[i][0];
+    const ck = camKickShot(tipoManejo(s), this.aimT, rp.vertical * kickPower * mods.recoilV * pat[i][0], ctrl);
     this.recoil += ck.spring; this.recoilCarry += ck.carry;
     this.recoilYaw += rp.horizontal * kickPower * (pat[i][1] * lateral + (Math.random() - 0.5) * 0.3);
-    const shakeN = recoilShake(s.type, s.stats.dano, calKick) * mods.recoil * (quiet ? 0.4 : 1);
+    const shakeN = recoilShake(tipoManejo(s), s.stats.dano, calKick) * mods.recoil * (quiet ? 0.4 : 1);
     if (shakeN > 0) this.hooks.shake?.(shakeN);
     this.sprayT = 0;
     this.anim.shot(Math.min(2.2, kickPower / rp.power));
     const element = mods.element as Element;
     // Fogonazo propio + luz breve: variación por arma (pistola/subfusil cortos, francotirador largo) y silenciador (tenue);
     // con «Reducir destellos», al mínimo. La luz sigue el tamaño del fogonazo (pistola 0,9×; francotirador 1,1×).
-    const fp = flashProfile({ quiet, type: s.type, element });
+    const fp = flashProfile({ quiet, type: claseDe(s), element });
     const lightK = 0.7 + 0.3 * fp.scale;
     (this.flash.material as THREE.MeshBasicMaterial).opacity = quiet ? (red ? 0.08 : 0.12) : (red ? 0.22 : 0.55);
     this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 1.5)) * lightK;
@@ -3772,7 +3773,7 @@ export class Gun {
     if (!echo && !red && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, fp.kind, fp.life, fp.scale);
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
-    const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[s.type] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
+    const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[tipoManejo(s)] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
     // Lanza arpones: un solo arpón por disparo; al clavar a un enemigo lo deja sujeto unos segundos y se queda
     // clavado en el punto de impacto (con su cable hasta la boca).
     if (s.type === "harpoon") {

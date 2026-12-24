@@ -1,0 +1,35 @@
+{
+ "id": "armadillo",
+ "tipo": "bullpup",
+ "nombre": "ARMADILLO-12",
+ "era": "modern",
+ "accion": "semiautomatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "clase": "shotgun",
+ "largo": 0.75,
+ "piezas": {
+  "tripo_part_4": "culata",
+  "tripo_part_5": "empunadura",
+  "tripo_part_2": "cargador",
+  "tripo_part_0": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_1": "canon",
+  "tripo_part_3": "canon",
+  "tripo_part_9": "canon",
+  "tripo_part_8": "accesorio"
+ },
+ "recortes": {
+  "tripo_part_1": 0.122,
+  "tripo_part_2": -0.03
+ },
+ "estado": "aprobada",
+ "cortes": {
+  "cargador": null
+ }
+}

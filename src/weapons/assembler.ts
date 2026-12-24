@@ -1,4 +1,5 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
+import { tipoManejo } from "./clase";
 import * as THREE from "three";
 import "./rayo";
 import { buildLight } from "./lights";
@@ -1151,7 +1152,7 @@ export class WeaponAssembler {
     // El diámetro medido en las armas enteras es el del frontal del modelo (corredera, guardamanos), no el del ánima:
     // se limita por clase para que un supresor de pistola no salga con el grosor de una lata.
     const BORE_MAX: Record<string, number> = { pistol: 0.013, revolver: 0.014, smg: 0.015, rifle: 0.017, bullpup: 0.017, sniper: 0.018, lmg: 0.018, shotgun: 0.022 };
-    muzzleDiameter = Math.min(muzzleDiameter, BORE_MAX[spec.type] ?? 0.02);
+    muzzleDiameter = Math.min(muzzleDiameter, BORE_MAX[tipoManejo(spec)] ?? 0.02);
     // Ancla de la ranura de boca: la boca del cañón (antes de que el accesorio la alargue)
     if (!mounts.muzzle && muzzle) mounts.muzzle = muzzle.clone();
     const muzAcc = accessory(spec.muzzle);
@@ -1656,7 +1657,9 @@ export class WeaponAssembler {
       // Revólver: el armazón (o el modelo entero) es todo el arma (cañón, tambor y culata); la empuñadura es su parte baja trasera
       const b = boxOf(whole.object);
       if (b) { const w = b.max.x - b.min.x, hh = b.max.y - b.min.y; grip = new THREE.Vector3(b.min.x + w * 0.13, b.min.y + hh * 0.3, 0); }
-    } else if (gp) { const b = boxOf(gp.object); if (b) grip = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * (pistolete ? 0.27 : 0.35), 0); }
+    } else if (gp) { const b = boxOf(gp.object); if (b) grip = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * (pistolete ? 0.27 : 0.35), 0);
+      // (23/12: hay empuñaduras que traen el guardamonte: el centro de su caja caía sobre el gatillo y la mano no la cogía)
+      if (b && gpart && !handgun) { const x = ejeDelMango(gp.object, b, grip.y); if (x != null) grip.x = x; } }
     else if (spec.type === "pistol" && spec.layout === "body" && part("body") && boxOf(part("body")!.object)) {
       // (91d) Pistola de una pieza: la empuñadura se mide en su propio cuerpo (con culata, la caja entera la bajaba y la echaba atrás)
       const b = boxOf(part("body")!.object)!;
@@ -1674,8 +1677,8 @@ export class WeaponAssembler {
     if (muneca && mb0) grip = new THREE.Vector3(mb0.min.x + (mb0.max.x - mb0.min.x) * muneca[0], mb0.min.y + (mb0.max.y - mb0.min.y) * muneca[1], 0);
     // Largo de tiro: en un arma de hombro la mano de disparo está a ≥ 30 cm del talón de la culata (si sale menos, el
     // punto estaba en la culata: «disparar con la culata»)
-    // (23/12: con pistolete y sin culata no hay talón: la mano salía por delante del mango)
-    if (!handgun && spec.type !== "bullpup" && spec.type !== "smg" && grip.x < box.min.x + 0.3 && L > 0.8 && !pistolete && !muneca) grip.x = box.min.x + Math.min(0.36, L * 0.3);
+    // (23/12: solo sin empuñadura propia: con ella la mano va a ella, aunque la culata sea corta; salía 7-10 cm por delante)
+    if (!handgun && spec.type !== "bullpup" && spec.type !== "smg" && grip.x < box.min.x + 0.3 && L > 0.8 && !gpart && !muneca) grip.x = box.min.x + Math.min(0.36, L * 0.3);
     // Ninguna coordenada puede salir NaN/Infinity (una pieza sin malla daba cajas vacías y la empuñadura se perdía)
     if (![grip.x, grip.y, grip.z].every(Number.isFinite)) grip = new THREE.Vector3(box.min.x + L * (handgun ? 0.35 : 0.38), box.min.y + H * 0.3, 0);
     const fp = part("pump") ?? part("front");
@@ -1829,6 +1832,21 @@ const MUNECA: Record<string, [number, number]> = { "x-t-cigarra": [0.54, 0.38],
   "x-p4-mosin+x-k-vorona-d": [-0.09, 0.3], // (culata con hueco para el pulgar: la mano abraza su montante)
   "x-shotgun-1": [-0.4, 0.28],
 };
+/**
+ * Centro del mango a la altura `y` en una empuñadura que trae el guardamonte: la franja baja solo tiene mango y da su
+ * centro; la inclinación la da el canto trasero. `null` si a esa altura la pieza no es más ancha que un mango.
+ */
+function ejeDelMango(o: THREE.Object3D, b: THREE.Box3, y: number): number | null {
+  const h = b.max.y - b.min.y, v = new THREE.Vector3(), t = (y - b.min.y) / h, fr = [[0.08, 0.27], [0.38, 0.57], [t - 0.07, t + 0.07]].map(([a, c]) => ({ a, c, lo: Infinity, hi: -Infinity }));
+  o.updateMatrixWorld(true);
+  o.traverse((c) => {
+    const m = c as THREE.Mesh, pos = m.isMesh ? m.geometry.attributes.position : null; if (!pos) return;
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const k = (v.y - b.min.y) / h; for (const f of fr) if (k >= f.a && k <= f.c) { f.lo = Math.min(f.lo, v.x); f.hi = Math.max(f.hi, v.x); } }
+  });
+  const [bajo, medio, mano] = fr; if (!(mano.hi - mano.lo > 0.095) || !(bajo.hi - bajo.lo < 0.1) || !Number.isFinite(medio.lo)) return null;
+  const x = (bajo.lo + bajo.hi) / 2 + THREE.MathUtils.clamp((medio.lo - bajo.lo) / 0.3, -0.05, 0.25) * (t - 0.175);
+  return THREE.MathUtils.clamp(x, b.min.x, (b.min.x + b.max.x) / 2);
+}
 function gripFromShape(parts: AssembledPart[], box: THREE.Box3): THREE.Vector3 | null {
   const body = parts.find((p) => p.role === "body"); if (!body) return null;
   const N = 48, L = box.max.x - box.min.x, minY = new Array<number>(N).fill(Infinity), v = new THREE.Vector3();

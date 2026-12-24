@@ -24,6 +24,7 @@ export interface AssetEntry {
   modular?: boolean;
   /** Despiezada sin empuñadura suelta: la lleva la culata (solo se cambia por otra culata con empuñadura). */
   noGrip?: boolean;
+  /** Bullpup: de qué clase es (subfusil, fusil…); sin dato, fusil. */ clase?: BullpupClase;
   /** Despiezada sin ranura de culata (pistolas, revólveres y alguna corta). */
   noStock?: boolean;
   /** Piezas aprobadas para usarse sueltas (revisión visual); el generador solo usa estas. */
@@ -81,11 +82,14 @@ export interface Paint { id: string; color: [number, number, number] | null; sec
 export interface PartPick { role: PartRole; from: string }
 
 /** Descripción completa de un arma generada (todo lo necesario para montarla y mostrarla). */
+/** Un bullpup (cargador detrás del gatillo) no es una categoría: es la disposición de un subfusil, un fusil, una escopeta o un arma de precisión. */
+export type BullpupClase = "smg" | "rifle" | "shotgun" | "sniper";
 export interface WeaponSpec {
   seed: number;
   /** Bajas con esta arma (contador de bajas del accesorio). */ kills?: number;
   /** Tarea 5: retícula elegida en el taller (id del catálogo) y su color; sin ellos, la de la óptica en rojo. */ reticle?: string; reticleColor?: string;
   type: WeaponType;
+  /** Solo en bullpup: la clase a la que pertenece (estadísticas, calibre, munición, sonido y filtros). Sin dato (guardados antiguos), fusil. */ clase?: BullpupClase;
   /** Variante del tipo (p. ej. pistola automática, subfusil táctico). */
   archetype: string;
   fireMode: FireMode;

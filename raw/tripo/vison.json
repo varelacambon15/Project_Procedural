@@ -1,0 +1,28 @@
+{
+ "id": "vison",
+ "tipo": "bullpup",
+ "nombre": "VISON-9",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 20000,
+ "clase": "smg",
+ "largo": 0.62,
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_2": "culata",
+  "tripo_part_3": "empunadura",
+  "tripo_part_4": "cargador",
+  "tripo_part_1": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_5": "canon"
+ },
+ "cortes": {
+  "guardamanos": 0.166
+ },
+ "estado": "aprobada"
+}

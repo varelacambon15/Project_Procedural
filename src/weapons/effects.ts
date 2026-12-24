@@ -1,6 +1,7 @@
 // Efectos de rareza como módulos de datos (src/data/effects.json) con lógica por eventos. Sin dibujo ni Three.js:
 // el arma pregunta "¿qué cambia este disparo / impacto / baja?" y recibe multiplicadores y ACCIONES (explotar,
 // encadenar, prender…), que ejecuta la capa de juego. Así no hay lógica de efectos suelta en gun.ts.
+import { tipoManejo } from "./clase";
 import data from "../data/effects.json";
 import type { Effect, FireMode, RarityId, WeaponSpec } from "./types";
 import { RECIPE_DEFS, TRADEOFF_MAX, type Recipe, type RStat } from "./recipes";
@@ -271,7 +272,7 @@ export class EffectRunner<T, V> {
   /** Dispara esferas de energía en vez de balas (Núcleo de Plasma). */
   orbs() { return this.sig === "suncore"; }
   /** Multiplicador del impacto directo de la esfera, según el tipo de arma. */
-  orbDirect() { return PLASMA_DIRECT[this.spec.type] ?? SUNCORE.direct; }
+  orbDirect() { return PLASMA_DIRECT[tipoManejo(this.spec)] ?? SUNCORE.direct; }
   /** Fuego automático forzado (modo furia). */
   autoFire() { return this.furyT > 0 || this.breakT > 0; }
   /** Modo de disparo efectivo. Modo por apuntado: ráfaga en cadera y tiro a tiro al apuntar; una ráfaga empezada no cambia. */

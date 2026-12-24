@@ -1,0 +1,29 @@
+{
+ "id": "nutria",
+ "tipo": "smg",
+ "nombre": "NUTRIA-9",
+ "era": "modern",
+ "accion": "automatica",
+ "alisar": 0,
+ "triangulos": 18000,
+ "piezas": {
+  "tripo_part_2": "culata",
+  "tripo_part_5": "empunadura",
+  "tripo_part_0": "cargador",
+  "tripo_part_1": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_3": "canon",
+  "tripo_part_4": "canon",
+  "tripo_part_10": "canon",
+  "tripo_part_12": "canon",
+  "tripo_part_13": "canon",
+  "tripo_part_8": "accesorio",
+  "tripo_part_9": "accesorio"
+ },
+ "estado": "aprobada",
+ "cortes": {
+  "cargador": null
+ }
+}

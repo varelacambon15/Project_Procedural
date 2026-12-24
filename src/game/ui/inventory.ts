@@ -1,5 +1,6 @@
 // Inventario: rejilla por rareza con filtros y orden, ficha del arma elegida comparada con la equipada y acciones
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
+import { claseDe } from "../../weapons/clase";
 import { type GrenadeSpec } from "../grenades";
 import { SUPERS, SUPER_GLYPH, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
 import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "../progress";
@@ -13,8 +14,8 @@ import { shieldOf } from "../armor";
 import type { ArmorSpec } from "../armor";
 import { RARITIES } from "../../weapons/generator";
 import { accName, typeName } from "../../weapons/labels";
-/** Clase para filtrar: el bullpup va con los fusiles. */
-const cls = (t: string) => (t === "bullpup" ? "rifle" : t);
+/** Clase para filtrar: cada bullpup va con la suya (subfusil, fusil, escopeta o precisión). */
+const cls = claseDe;
 import { accessoriesOf } from "../../weapons/accbank";
 import { scrap } from "../../weapons/workshop";
 import { t } from "../../i18n";
@@ -168,7 +169,7 @@ export class InventoryScreen {
 
   private visible(list: Item[]) {
     const f = this.filter;
-    const ok = (it: Item) => (f.rarity === "all" || it.spec.rarity.id === f.rarity) && (f.cls === "all" || cls(it.spec.type) === f.cls) && (f.era === "all" || (it.spec.era ?? "modern") === f.era);
+    const ok = (it: Item) => (f.rarity === "all" || it.spec.rarity.id === f.rarity) && (f.cls === "all" || cls(it.spec) === f.cls) && (f.era === "all" || (it.spec.era ?? "modern") === f.era);
     const key = (it: Item): number | string => {
       const s = it.spec;
       switch (this.sort) {
@@ -445,7 +446,7 @@ export class InventoryScreen {
     if (cyc) {
       const k = cyc.dataset.cyc!;
       if (k === "sort") this.sort = SORTS[(SORTS.indexOf(this.sort) + 1) % SORTS.length];
-      else if (k === "cls") { const cl = ["all", ...new Set(this.inv.all.map((x) => cls(x.spec.type)))]; this.filter.cls = cl[(cl.indexOf(this.filter.cls) + 1) % cl.length]; }
+      else if (k === "cls") { const cl = ["all", ...new Set(this.inv.all.map((x) => cls(x.spec)))]; this.filter.cls = cl[(cl.indexOf(this.filter.cls) + 1) % cl.length]; }
       else this.filter.era = ERAS[(ERAS.indexOf(this.filter.era) + 1) % ERAS.length];
       return this.renderKeep(cyc);
     }

@@ -1,6 +1,7 @@
 // E05 (19/12): medida de balance de escopetas y revólveres frente a fusiles y subfusiles.
 // Daño por disparo, perdigones, caída por distancia (misma curva que gun.ts `falloff`) y TTK contra el enemigo
 // estándar de su nivel («basic»: 300 de vida de diseño, escalada por nivel). Es un MODELO: no dispara en el juego.
+import { claseDe, tipoManejo } from "../src/weapons/clase";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator, PELLETS, TYPE_INFO, computeStats, smallCylinder } from "../src/weapons/generator";
@@ -40,8 +41,8 @@ export const atLevel = (w: WeaponSpec): WeaponSpec => ({ ...w, level: LEVEL, sta
 export const interval = (w: WeaponSpec) => Math.max(60 / w.stats.cadencia, CYCLE_TIME[w.fireMode as keyof typeof CYCLE_TIME] ?? 0);
 export interface Shot { pellets: number; dmg: number; alcance: number; cone: number }
 /** Daño por disparo de un arma apuntando, a `d` m (con la fracción de perdigones que entran en el blanco). */
-export const damageAt = (w: WeaponSpec, d: number, s: Shot = { pellets: PELLETS[w.type] ?? 1, dmg: w.stats.dano, alcance: w.stats.alcance, cone: spreadDeg(w) }) =>
-  s.dmg * s.pellets * (PUNCH[w.type] ?? 1) * falloff(s.alcance, d) * (s.pellets > 1 ? hitFraction(s.cone, d) : 1);
+export const damageAt = (w: WeaponSpec, d: number, s: Shot = { pellets: PELLETS[claseDe(w)] ?? 1, dmg: w.stats.dano, alcance: w.stats.alcance, cone: spreadDeg(w) }) =>
+  s.dmg * s.pellets * (PUNCH[tipoManejo(w)] ?? 1) * falloff(s.alcance, d) * (s.pellets > 1 ? hitFraction(s.cone, d) : 1);
 /** Segundos en matar al enemigo estándar del nivel del arma con disparos al cuerpo, a `d` m. */
 export const ttk = (w: WeaponSpec, d: number, s?: Shot, hp = stdHealth(LEVEL)) => {
   const dmg = damageAt(w, d, s); if (dmg <= 0) return Infinity;
@@ -72,7 +73,7 @@ describe("E05: medida de balance (modelo, no juego)", () => {
     lines.push("|---|---|---|---|---|---|---|---|---|---|---|---|");
     const row = (name: string, ws: WeaponSpec[]) => {
       const st = ws.map((w) => w.stats);
-      const per = ws.map((w) => (PELLETS[w.type] ?? 1) * w.stats.dano * (PUNCH[w.type] ?? 1));
+      const per = ws.map((w) => (PELLETS[claseDe(w)] ?? 1) * w.stats.dano * (PUNCH[tipoManejo(w)] ?? 1));
       const cells = D.map((d) => ttkTxt(mean(ws.map((w) => Math.min(61, ttk(w, d))))));
       lines.push(`| ${name} | ${ws.length} | ${num(mean(per), 0)} | ${PELLETS[ws[0].type] ?? 1} | ${num(mean(st.map((s) => s.alcance)))} | ${num(mean(st.map((s) => s.cargador)))} | ${num(mean(st.map((s) => s.cadencia)))} | ${cells.join(" | ")} |`);
     };
@@ -89,7 +90,7 @@ describe("E05: medida de balance (modelo, no juego)", () => {
     lines2.push("|---|---|---|---|---|---|---|");
     for (const type of ["revolver", "smg", "rifle", "shotgun", "sniper"] as const) {
       const { all, by } = batchOf(type);
-      const per = (ws: WeaponSpec[]) => num(mean(ws.map((w) => (PELLETS[w.type] ?? 1) * w.stats.dano * (PUNCH[w.type] ?? 1))));
+      const per = (ws: WeaponSpec[]) => num(mean(ws.map((w) => (PELLETS[claseDe(w)] ?? 1) * w.stats.dano * (PUNCH[tipoManejo(w)] ?? 1))));
       lines2.push(`| ${type} | ${per(all)} | ${D.map((d) => ttkTxt(mean(all.map((w) => Math.min(61, ttk(w, d, undefined, hps)))))).join(" | ")} |`);
       for (const [k, list] of by) if (type === "revolver" || type === "shotgun") lines2.push(`| · ${k} | ${per(list)} | ${D.map((d) => ttkTxt(mean(list.map((w) => Math.min(61, ttk(w, d, undefined, hps)))))).join(" | ")} |`);
     }

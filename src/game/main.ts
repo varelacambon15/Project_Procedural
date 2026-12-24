@@ -32,7 +32,9 @@ import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { WeaponAssembler } from "../weapons/assembler";
-import { accName, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
+import { PARTE_BULLPUP, claseDe } from "../weapons/clase";
+import type { BullpupClase } from "../weapons/types";
+import { accName, className, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
 import { MODULES } from "../weapons/modules";
@@ -502,7 +504,7 @@ async function boot() {
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
       if (!d.respawn) dmg *= impulse.damageMult;
-      lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec?.type === "bullpup" ? "rifle" : gun.spec?.type ?? null) : null });
+      lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec ? claseDe(gun.spec) : null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
       if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
       const wasAlive = d.alive, dealt = d.damage(dmg, element, crit, point);
@@ -567,7 +569,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec?.type ?? ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) raid.campaign?.shot(); },
+    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) raid.campaign?.shot(); },
     onMelee(d) { meleeKilled.add(d); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
@@ -995,7 +997,7 @@ async function boot() {
     const btn = (attr: string, label: string, c: Cost | null, extra = "") => `<button type="button" class="btn sm" ${attr} ${!c || !canPay(wallet, c) ? "disabled" : ""} ${extra}>${label}${c ? ` · ${costTxt(c)}` : ""}</button>`;
     let body = "";
     if (forgeTab === "weapon") {
-      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${typeName(it.spec.type)}</span></button>`).join("");
+      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${className(it.spec)}</span></button>`).join("");
       const w = all.find((x) => x.uid === forgeSel)?.spec;
       let detail = `<p class="note">${t("fg.noWeapon")}</p>`;
       if (w) {
@@ -1003,7 +1005,7 @@ async function boot() {
         const to = upgradeTarget(w), up = to ? btn('data-fgup="1"', t("fg.upgrade", { r: t(`rarity.${to}`) }), upgradeCost(w)) : `<p class="note">${t(w.forge?.upgraded ? "fg.upDone" : "fg.upMax")}</p>`;
         const lvlTo = levelUpTarget(w, inv.progress.level);
         const lvl = lvlTo ? btn('data-fglvl="1"', t("fg.levelUp"), levelUpCost(w)) : `<p class="note">${t("fg.levelCap", { n: w.level, cap: levelCap(inv.progress.level) })}</p>`;
-        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${typeName(w.type)} · ${t("fg.lvl", { n: w.level })} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
+        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${className(w)} · ${t("fg.lvl", { n: w.level })} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
           <h2>${t("fg.level")}</h2><div class="actions">${lvl}</div>
           <h2>${t("fg.effects")}</h2>${fx}<h2>${t("fg.rarity")}</h2><div class="actions">${up}</div>`;
       }
@@ -1306,11 +1308,12 @@ async function boot() {
   let machineT = -1;
   const recentDrops: WeaponSpec[] = [];
   function rollWeapon(rarity: RarityId) {
-    // (el bullpup no es categoría propia: sale como una variante de fusil, 1 de cada 4)
+    // (el bullpup no es categoría propia: es la disposición de una parte de los subfusiles, fusiles, escopetas y de precisión)
     const types = gen.types.filter((t) => t !== "bullpup");
     let type: (typeof gen.types)[number] = types[Math.floor(Math.random() * types.length)];
-    if (type === "rifle" && gen.types.includes("bullpup") && Math.random() < 0.25) type = "bullpup";
-    const spec = gen.generateDistinct(Math.floor(Math.random() * 1e9), type, recentDrops, rarity);
+    const parte = gen.types.includes("bullpup") ? PARTE_BULLPUP[type] ?? 0 : 0, clase = parte && Math.random() < parte ? (type as BullpupClase) : undefined;
+    if (clase) type = "bullpup";
+    const spec = gen.generateDistinct(Math.floor(Math.random() * 1e9), type, recentDrops, rarity, clase);
     spec.level = rollWeaponLevel(inv.progress.level, Math.random()); gen.refresh(spec); // (al nivel del jugador)
     recentDrops.push(spec); if (recentDrops.length > 6) recentDrops.shift();
     return spec;
@@ -1476,10 +1479,10 @@ async function boot() {
     const spread = gun.spread(moving);
     const radius = 6 + Math.tan(THREE.MathUtils.degToRad(spread)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * innerHeight / 2;
     // Escopeta: círculo algo más pequeño (su dispersión es muy grande y el aro llenaba la pantalla)
-    ch.style.setProperty("--r", `${((Math.max(10, radius) + gun.crossKick * 9) * (s?.type === "shotgun" ? 0.65 : 1)).toFixed(1)}px`);
+    ch.style.setProperty("--r", `${((Math.max(10, radius) + gun.crossKick * 9) * (s && claseDe(s) === "shotgun" ? 0.65 : 1)).toFixed(1)}px`);
     ch.dataset.type = s?.type ?? "fists";
     // Francotirador: sin punto de mira salvo al apuntar (con su mira o con el zoom del arma)
-    const sniperHidden = s?.type === "sniper" && (gun.aimT < 0.4 || (gun.sight === "scope" && gun.aimT > 0.9)); // (con visor a pantalla completa, el visor ya trae su retícula)
+    const sniperHidden = !!s && claseDe(s) === "sniper" && (gun.aimT < 0.4 || (gun.sight === "scope" && gun.aimT > 0.9)); // (con visor a pantalla completa, el visor ya trae su retícula)
     ch.style.opacity = state !== "play" || sniperHidden ? "0" : player.sprinting ? "0.9" : String(1 - gun.aimT * (gun.sight === "iron" ? 0.35 : 1));
     ch.classList.toggle("sprint", state === "play" && player.sprinting);
     ch.classList.toggle("hit", gun.hitmarker > 0); ch.classList.toggle("crit", gun.critmarker > 0); ch.classList.toggle("kill", gun.killmarker > 0);
@@ -2129,7 +2132,7 @@ async function boot() {
     colliders: world.colliders, shootables: world.shootables, low: settings.quality === "low",
     spawn: (kind, pos) => mobs.spawnAt(kind as never, pos),
     player: () => ({ pos: player.pos, eye: new THREE.Vector3(player.pos.x, player.pos.y + player.eye, player.pos.z), vel: player.vel, grounded: player.onGround }),
-    weapon: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[s.type] ?? 1 } : null; },
+    weapon: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[claseDe(s)] ?? 1 } : null; },
     hurt: (dmg, from) => hurtPlayer(dmg, "orb", from),
     tracer: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
     shotSound: (at, type) => {

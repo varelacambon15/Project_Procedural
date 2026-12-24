@@ -1,6 +1,7 @@
 // Encargo E04: pozo de gravedad sin daño, charco de fuego de la incendiaria, cable grueso del arpón y daño de apoyo
 // de la torreta de supresión. Lógica pura de gadgets/granadas y, para lo visual, las clases de efectos sobre una
 // escena vacía (sin render), como gadgetmodel.test.ts y sonidos_conexion.test.ts.
+import { claseDe } from "../src/weapons/clase";
 import "./fakedom";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
@@ -175,7 +176,7 @@ describe("E04 · arpón eléctrico: cable grueso, destello y arco en el impacto"
 describe("E04 · torreta de supresión: daño de apoyo", () => {
   const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
   /** Segundos que tarda un arma en dejar fuera a un blanco de `hp` PV (sin recarga ni críticos): disparos menos uno, a su cadencia. */
-  const ttk = (w: ReturnType<WeaponGenerator["generate"]>, hp: number) => (Math.ceil(hp / (w.stats.dano * (PELLETS[w.type] ?? 1))) - 1) * 60 / w.stats.cadencia;
+  const ttk = (w: ReturnType<WeaponGenerator["generate"]>, hp: number) => (Math.ceil(hp / (w.stats.dano * (PELLETS[claseDe(w)] ?? 1))) - 1) * 60 / w.stats.cadencia;
 
   it("hace 10 por disparo en cualquier rareza y matar al enemigo estándar le cuesta ≥3× más que a un arma común de su nivel", () => {
     const hp = KINDS.basic.health, turret = turretKillTime(hp, GADGET_KINDS.suppress.power);

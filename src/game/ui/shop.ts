@@ -13,7 +13,7 @@ import { GADGET_RARITY, makeGadget, type GadgetRarity, type GadgetSpec } from ".
 import { ACCESSORIES, accessory } from "../../weapons/accessories";
 import { MODULES } from "../../weapons/modules";
 import { newAcc, type AccKind } from "../../weapons/accbank";
-import { accName } from "../../weapons/labels";
+import { accName, className } from "../../weapons/labels";
 import { fillArmorThumbs } from "../armormodel";
 import { fillGadgetThumbs } from "../gadgetthumb";
 import { ARMOR_RARITY, makeArmor, type ArmorRarity, type ArmorSpec } from "../armor";
@@ -113,7 +113,7 @@ export class ShopScreen {
         : `<button type="button" class="btn sm" data-buyslot="${i}" data-confirm="${t("shop.confirm", { c: price })}">${t("shop.buy", { c: price })}</button>`;
       return `<div class="sc-tile ${sold ? "sold" : ""} ${this.sel === i ? "sel" : ""}" data-slot="${i}" style="--c:${s.rarity.color}">
         <div class="img"><img data-thumb="${i}" alt=""></div>
-        <b class="nm">${esc(s.name)}</b><span class="meta">${t(`rarity.${s.rarity.id}`)} · ${t(`type.${s.type}`)} · ${t("label.level")} ${s.level}</span>
+        <b class="nm">${esc(s.name)}</b><span class="meta">${t(`rarity.${s.rarity.id}`)} · ${className(s)} · ${t("label.level")} ${s.level}</span>
         <div class="price"><strong>${price}</strong> ${t("unit.cr")}</div>${btn}</div>`;
     }).join("") + extra;
     const crates = CRATE_IDS.map((id) => {
@@ -208,7 +208,7 @@ export class ShopScreen {
     const rows = list.map((it) => {
       const w = this.inv.find(it.uid)!;
       return `<div class="sell-row" style="--c:${it.spec.rarity.color}"><span class="nm">${esc(displayName(it.spec))}</span>
-        <span class="meta">${t(`rarity.${it.spec.rarity.id}`)} · ${t(`type.${it.spec.type}`)}${w.area === "equip" ? ` · ${t("ui.equipped")} ${w.index + 1}` : ""}</span>
+        <span class="meta">${t(`rarity.${it.spec.rarity.id}`)} · ${className(it.spec)}${w.area === "equip" ? ` · ${t("ui.equipped")} ${w.index + 1}` : ""}</span>
         <button type="button" class="btn sm" data-sell="${it.uid}" ${it.spec.fav ? "disabled" : ""}>${it.spec.fav ? `★ ${t("ui.fav")}` : t("shop.sellFor", { c: sellPrice(it.spec) })}</button></div>`;
     }).join("") + this.inv.grenades.map((g) => `<div class="sell-row" style="--c:${GRENADE_RARITY[g.rarity].color}"><span class="nm">${t("gr.title1")}: ${t(`gr.${g.kind}`)}</span>
         <span class="meta">${t(`rarity.${g.rarity}`)}${g === this.inv.grenade ? ` · ${t("ui.equipped")}` : ""}</span>

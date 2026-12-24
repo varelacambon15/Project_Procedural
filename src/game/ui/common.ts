@@ -10,10 +10,10 @@ import { GADGET_RARITY, type GadgetSpec } from "../gadgets";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { backdropTexture, studioSetup } from "../iconstudio";
-import { TYPE_INFO } from "../../weapons/generator";
+import { infoDe } from "../../weapons/generator";
 import type { WeaponAssembler, WeaponMounts } from "../../weapons/assembler";
 import type { StatKey, WeaponSpec } from "../../weapons/types";
-import { archName, calName, holdName, damageText, effectCost, effectDesc, effectName, modeName, rarityName, typeName } from "../../weapons/labels";
+import { archName, calName, holdName, damageText, effectCost, effectDesc, effectName, modeName, rarityName, className } from "../../weapons/labels";
 import { displayName } from "../../weapons/naming";
 import { t } from "../../i18n";
 import type { Item } from "../inventory";
@@ -43,7 +43,7 @@ const STATS: [StatKey, (v: number) => string][] = [
 export const CARD = { playerLevel: 0 };
 /** Barras de estadísticas con la marca de `cmp` y la diferencia numérica: se reutiliza en la vista previa del taller. */
 export function statsHTML(s: WeaponSpec, cmp?: WeaponSpec | null) {
-  const base = TYPE_INFO[s.type as keyof typeof TYPE_INFO].base;
+  const base = infoDe(s).base;
   const delta = (k: StatKey) => {
     if (!cmp) return `<span class="d"></span>`;
     const d = s.stats[k] - cmp.stats[k]; if (Math.abs(d) < 0.5) return `<span class="d">=</span>`;
@@ -60,7 +60,7 @@ export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", o
   const renamed = s.customName ? `<span class="orig">${esc(s.name)}</span>` : "";
   return `<div class="card ${opts.wide ? "wide" : ""}" style="--c:${s.rarity.color}">
     ${title ? `<span class="vs">${title}</span>` : ""}
-    <span class="rar">${rarityName(s)} · ${typeName(s.type)} · ${eraName(s)} · ${t("label.level")} ${s.level}</span>
+    <span class="rar">${rarityName(s)} · ${className(s)} · ${eraName(s)} · ${t("label.level")} ${s.level}</span>
     <span class="nm">${nameOf(s)}</span>${renamed}${CARD.playerLevel && s.level > CARD.playerLevel ? `<span class="over">${t("label.over", { p: Math.round((1 - overPenalty(s.level, CARD.playerLevel)) * 100) })}</span>` : ""}
     <span class="meta">${archName(s)} · ${modeName(s)}${calName(s) ? ` · ${calName(s)}` : ""}${s.hold ? ` · ${holdName(s)}` : ""}</span>
     <div class="big"><strong>${damageText(s)}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 0.5 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
@@ -78,7 +78,7 @@ export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inH
     ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}
     <img class="thumb" data-thumb="${it.uid}" alt="">
     <span class="rlabel">${rarityName(s)}</span>
-    <span class="lbl">${typeName(s.type)} · ${eraName(s)}</span><span class="nm">${nameOf(s)}</span>
+    <span class="lbl">${className(s)} · ${eraName(s)}</span><span class="nm">${nameOf(s)}</span>
     <span class="dm">${damageText(s)} ${cmpChip}<span class="ty">${t("label.lv")} ${s.level}</span></span></button>`;
 }
 
