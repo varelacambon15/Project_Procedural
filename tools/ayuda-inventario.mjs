@@ -59,10 +59,10 @@ for (const [a, kb, pad, tc, dl, hi] of A) {
 // Líneas de ayuda contra la realidad: comprobaciones con cita.
 const checks = [];
 const menusD = EN.get("c.menus.d") ?? "";
-checks.push([`c.menus.d`, menusD, inv.includes('11: "drop"') && inv.includes("b === 4 || b === 5") ? "ERRÓNEA: soltar es botón 11 (R3) en inventory.ts:558; RB salta de pestaña (557)" : "?"]);
-checks.push([`bind.light/pbind.light`, EN.get("bind.light") ?? "—", main.includes("toggleDevice()") ? `ERRÓNEA: T/✚↑ alterna linterna/láser o lanzador (main.ts:3363-3366), no «módulo»` : "?"]);
-checks.push([`pbind.super`, "clave en dicts", !block(input, "DEFAULT_PAD", ";").includes("super") ? "SIN USO: PAD_ORDER no incluye super (combo LB+RB, input.ts:161); nadie la pinta" : "?"]);
-checks.push([`c.menus`, "clave en dicts", ![...start].some(Boolean) || !start.includes('"c.menus"') ? "SIN USO: solo se pinta c.menus.d (start.ts:133)" : "?"]);
+checks.push([`c.menus.d`, menusD, menusD.includes("RB drop") ? "ERRÓNEA: soltar es botón 11 (R3) en inventory.ts:558; RB salta de pestaña (557)" : "ok: dice R3 como inventory.ts:558"]);
+checks.push([`bind.light/pbind.light`, `${EN.get("bind.light") ?? "—"} / ${ES.get("bind.light") ?? "—"}`, main.includes("toggleDevice()") ? `T/✚↑ alterna linterna/láser o lanzador (main.ts:3363-3366): ${/flashlight/i.test(EN.get("bind.light") ?? "") ? "ok con ese nombre" : "ERRÓNEA: dice «módulo»"}` : "?"]);
+checks.push([`pbind.super`, EN.has("pbind.super") ? "clave en dicts" : "—", EN.has("pbind.super") ? "SIN USO: PAD_ORDER no incluye super (combo LB+RB, input.ts:161); nadie la pinta" : "retirada (nadie la pintaba)"]);
+checks.push([`c.menus`, EN.has("c.menus") ? "clave en dicts" : "—", EN.has("c.menus") ? "SIN USO: solo se pinta c.menus.d (start.ts:133)" : "retirada (solo se pinta c.menus.d)"]);
 checks.push([`resumen dl kb contra binds por defecto`, kbDl.slice(0, 12).map((r) => r.label).join(" / "), "ok en valores por defecto; si se reasignan, mandan las filas dinámicas de binds (start.ts:138,144)"]);
 checks.push([`barra colocación fh-keys`, "1–9, Q/E, clic, R, F, G, T, Esc", furn.includes("f.rotate") || furn.includes("rotate(-1)") ? `ok teclado (furnmode.ts:92-93,154-168); sin líneas de mando/táctil en la barra (LT/RT giran, :160)` : "?"]);
 console.log("\n| Línea de ayuda | Dice | Cruce |");
