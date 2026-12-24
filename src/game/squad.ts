@@ -4,7 +4,7 @@ import type { P2 } from "./enemyai";
 import {
   assignRoles, assignTactics, baseTactic, CHARGERS, DOME_COOLDOWN, DOME_MAX_FRAC, DOME_SECONDS, eliteDownAlert,
   escortPoint, flankTarget, medicPost, pickDomeTarget, retreatPoint, roleTelegraph, shouldThrowGrenade, sniperMine,
-  sniperRelocate, sniperPost, SNIPER_MINE_COOLDOWN, SNIPER_RELOAD_SHOTS, wantsTurret,
+  sniperRelocate, sniperPost, SNIPER_MINE_COOLDOWN, SNIPER_RELOAD_SHOTS, TAUNT_AFTER_SECONDS, TAUNT_RADIUS, wantsTurret,
   FLUSH_AFTER, FLUSH_UNTIL, GRENADE_REACT, grenadeReaction, HURT_RETREAT_SECONDS, MAX_SUPPRESSING, AVANCE_SUELTO, RELEVO, RELEVO_ENTRE, PEEK_HIDE, PEEK_OUT, peekPoints, pickCoverSpot, wantsHurtRetreat, wantsSuppress,
   GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, RETREAT_SECONDS, type CoverBox, type CoverSpot, type Role, type Tactic, type TacticMember, type TacticOrder,
 } from "./squadai";
@@ -33,7 +33,7 @@ export interface SquadOut {
 }
 
 /** Tipos que no hablan por radio (jefes, glitch, lanzadores de esferas). */
-const MUTE = new Set(["warden", "boss", "glitch", "caster"]);
+export const MUTE = new Set(["warden", "boss", "glitch", "caster"]);
 /** Tipos que lanzan granada. */
 const THROWERS = new Set(["gunner", "cyberelite", "cybercaptain", "commander"]); // (E12: granadas del ciberélite y el cibercapitán; el gunner conserva la suya)
 /** Tipos que despliegan mini-torretas (E12: el cibercapitán y su equipo pesado). */
@@ -61,7 +61,7 @@ export class Squad {
   private peak = 0; private lastSaid = false;
   private suppressSaid = new Set<number>();
   private orderSig = "";
-  /** Dónde vio la escuadra al jugador por última vez y desde cuándo no lo ve nadie (Infinity: nunca). */ private lastSeen: P2 | null = null; private lostT = Infinity; private lostSaid = true;
+  /** Dónde vio la escuadra al jugador por última vez y desde cuándo no lo ve nadie (Infinity: nunca). */ private lastSeen: P2 | null = null; private lostT = Infinity; private lostSaid = true; private tauntSaid = true;
   private spots = new Map<number, CoverSpot>(); private peek = new Map<number, { t: number; out: boolean; at: P2 | null }>();
   /** Segundos en el puesto actual, y quién se está adelantando a campo abierto. */ private puestoT = new Map<number, number>(); private avance = new Map<number, { t: number; at: P2 }>(); private relevoCd = 0;
   private hurtT = new Map<number, number>(); private hurtDone = new Set<number>(); private hurtGoal = new Map<number, P2>(); private fleeing = new Map<string, P2>();
@@ -81,7 +81,7 @@ export class Squad {
     if (this.retreatT > 0) this.retreatT = Math.max(0, this.retreatT - dt);
 
     // Memoria compartida: el último sitio donde alguien vio al jugador
-    if (alive.some((m) => m.sees)) { this.lastSeen = { x: player.x, z: player.z }; this.lostT = 0; this.lostSaid = false; } else this.lostT += dt;
+    if (alive.some((m) => m.sees)) { this.lastSeen = { x: player.x, z: player.z }; this.lostT = 0; this.lostSaid = false; this.tauntSaid = false; } else this.lostT += dt;
     for (const [k, v] of this.hurtT) this.hurtT.set(k, v - dt);
 
     this.relevoCd -= dt;
@@ -221,6 +221,8 @@ export class Squad {
       const at = this.lastSeen, can = alive.filter((m) => !out.running.has(m.num) && this.roles.get(m.num)?.role !== "flank" && wantsSuppress(m.key, m.sees, this.lostT, d2(m.pos, at), m.reach ?? 0)).sort((a, b) => d2(a.pos, at) - d2(b.pos, at));
       for (const m of can.slice(0, MAX_SUPPRESSING)) { out.suppress.set(m.num, at); if (!this.suppressSaid.has(m.num)) { out.callouts.push({ situacion: "suppress", num: m.num }); this.suppressSaid.add(m.num); } }
       if (!this.lostSaid && this.lostT > 1) { this.lostSaid = true; const t = alive.find((m) => !MUTE.has(m.key) && !out.suppress.has(m.num)); if (t) out.callouts.push({ situacion: "lost", num: t.num }); }
+      // Lleva rato escondido: el más cercano con voz se burla para que salga (una vez por escondite)
+      if (!this.tauntSaid && this.lostT > TAUNT_AFTER_SECONDS) { const t = alive.filter((m) => !MUTE.has(m.key) && !out.suppress.has(m.num) && d2(m.pos, at) <= TAUNT_RADIUS).sort((x, y) => d2(x.pos, at) - d2(y.pos, at))[0]; if (t) { out.callouts.push({ situacion: "taunt", num: t.num }); this.tauntSaid = true; } }
     }
 
     // Avisos
@@ -326,7 +328,7 @@ export class Squad {
   resetCombat() {
     this.turretDone.clear(); this.sniperReloc.clear(); this.relocDone.clear(); this.mineCd.clear(); this.fleeT.clear();
     this.turretCd.clear(); // (E12: en un combate nuevo el cibercapitán vuelve a esperar sus 6 s para la primera mini-torreta)
-    this.retreatT = 0; this.lastSeen = null; this.lostT = Infinity; this.lostSaid = true;
+    this.retreatT = 0; this.lastSeen = null; this.lostT = Infinity; this.lostSaid = true; this.tauntSaid = true;
     this.puestoT.clear(); this.avance.clear(); this.relevoCd = 0; this.spots.clear(); this.peek.clear(); this.hurtT.clear(); this.hurtDone.clear(); this.hurtGoal.clear(); this.fleeing.clear();
   }
 

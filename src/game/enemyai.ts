@@ -298,3 +298,6 @@ export function knockPose(t: number): { tilt: number; crouch: number; down: bool
 /** Disparos (andanadas) por cargador y duración de la recarga: cabe en la pausa que ya tenía, no cambia la cadencia. */
 export const ENEMY_MAG: Record<string, number> = { rifle: 3, pistol: 6, shotgun: 4, sniper: 3, crossbow: 1 };
 export const enemyReload = (interval: number) => Math.min(1.7, interval * 0.8);
+
+/** Entrada de un jefe de oleada: un aviso grave en el sitio por el que aparece. null si no es jefe. */
+export function bossEnterWarn(isBoss: boolean): { kind: "charge"; dur: number; heavy: boolean } | null { return isBoss ? { kind: "charge", dur: 0.6, heavy: true } : null; }
