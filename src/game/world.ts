@@ -56,6 +56,12 @@ export interface World {
 }
 
 /** Textura pixelada (filtro "nearest"), dibujada en un lienzo pequeño. */
+/** Mota de polvo: punto redondo de borde suave. */
+function motaTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!, gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,0.45)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
 function pixelTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   draw(c.getContext("2d")!);
@@ -944,12 +950,12 @@ export function buildRange(scene: THREE.Scene): World {
   const city = buildNightCity(rg as unknown as THREE.Scene, { W, FRONT, BACK: 4.5, H });
   const wallDay = wall.map, floorDay = floor.map;
 
-  // ---------- Partículas de datos: cuadraditos que suben despacio por las salas (la simulación «respira») ----------
+  // ---------- Polvo en suspensión: motas claras y tenues que flotan despacio por las salas (antes, cuadraditos turquesa) ----------
   const N = 700, mp = new Float32Array(N * 3);
   const zones: [number, number, number, number][] = [[-W / 2, W / 2, 0, RF - FRONT], [-30, 30, R0, R1], [W / 2 + 1, W / 2 + 61, -12, 48]];
   for (let i = 0; i < N; i++) { const z = zones[i % 3]; mp[i * 3] = z[0] + Math.random() * (z[1] - z[0]); mp[i * 3 + 1] = Math.random() * 7; mp[i * 3 + 2] = z[2] + Math.random() * (z[3] - z[2]); }
   const mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.BufferAttribute(mp, 3));
-  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: 0x5fd8e0, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false }));
+  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: 0xd9d2c4, map: motaTex(), size: 0.05, transparent: true, opacity: 0.5, depthWrite: false }));
   motes.frustumCulled = false; scene.add(motes);
   // ---------- Día y noche ----------
   const hemi = scene.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
@@ -1036,7 +1042,7 @@ export function buildRange(scene: THREE.Scene): World {
       holo.forEach((o, i) => { o.rotation.y += dt * (i === 0 ? 0.25 : 0.12 * (i % 2 ? 1 : -1)); });
       for (const cm of cams) { cm.phase += dt * 0.35; cm.head.rotation.y = cm.base + Math.sin(cm.phase) * 0.6; cm.rec.visible = Math.sin(cm.phase * 6) > -0.2; }
       if (new Date().getMinutes() !== clockMin) drawClock();
-      { const p = motes.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.15 + (i % 7) * 0.03); if (y > 7) y = 0; p.setY(i, y); } p.needsUpdate = true; }
+      { const p = motes.geometry.attributes.position as THREE.BufferAttribute; const tp = performance.now() / 1000; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (0.02 + (i % 7) * 0.008); if (y < 0) y = 7; p.setY(i, y); p.setX(i, p.getX(i) + dt * 0.05 * Math.sin(tp * 0.25 + i)); p.setZ(i, p.getZ(i) + dt * 0.05 * Math.cos(tp * 0.21 + i * 1.7)); } p.needsUpdate = true; } // (cae y se mece muy despacio)
       // Parpadeo: la mayoría estables; de vez en cuando una lámpara titila un instante (nunca por debajo de 0.6)
       for (const l of lamps) {
         l.phase += dt;
