@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda de la fase de materiales de buildMap (solo medición, tools/materiales-costes.ts): apagada por defecto;
+ *  encendida separa kit/muro-techo/fijos/helpers/lotes y cuenta creaciones bajo demanda de las cachés. */
+export const materialesProbe = {
+  on: false,
+  kitMs: 0, wallCeilMs: 0, fixedMs: 0, helpersMs: 0, batchMs: 0, materialesMs: 0,
+  accentCreated: 0, glowCreated: 0, bodyCreated: 0, ceilAdjusted: 0,
+  reset() { this.kitMs = this.wallCeilMs = this.fixedMs = this.helpersMs = this.batchMs = this.materialesMs = 0; this.accentCreated = this.glowCreated = this.bodyCreated = this.ceilAdjusted = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -926,6 +934,8 @@ export class Raid {
     this.hooks.applyPbr?.();
   }
   private buildMap(map: RaidMap) {
+    const mt0 = materialesProbe.on ? performance.now() : 0; let mtL = mt0;
+    const mtMark = (k: "kitMs" | "wallCeilMs" | "fixedMs" | "helpersMs") => { if (materialesProbe.on) { const t = performance.now(); materialesProbe[k] += t - mtL; mtL = t; } };
     const pal = PALETTES[map.palette];
     const kit = kitFor(map.theme, pal);
     this.kit = kit;
@@ -936,6 +946,7 @@ export class Raid {
     if (kit.background !== undefined || kit.fog) skyOwner.on = true;
     if (kit.sky) this.sky = new Sky(this.scene, kit.sky, this.hooks.lowSky?.());
     const floorFor = (w: number, d: number, v = 0) => kit.floor(v % Math.max(1, kit.floorVariants), w, d);
+    mtMark("kitMs");
     const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 }), shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x401018, emissive: pal.trim, emissiveIntensity: 1.1 });
     const wallMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall), roughness: 0.9 }), "concrete", 1.6);
@@ -949,9 +960,10 @@ export class Raid {
     const ceilMat = kit.ceiling() as THREE.MeshStandardMaterial;
     // Techos de color liso y casi negro: placas con textura, un punto más claras (en laberinto y nexo el techo no se ve a propósito)
     if (kit.id !== "labyrinth" && kit.id !== "nexus" && !kit.openSky && ceilMat.isMeshStandardMaterial && !ceilMat.userData.up) {
-      ceilMat.userData.up = true; if (!ceilMat.map) { ceilMat.color.multiplyScalar(2.2); surfaceMat(ceilMat, "ceiling", 2.4); }
+      ceilMat.userData.up = true; if (materialesProbe.on) materialesProbe.ceilAdjusted++; if (!ceilMat.map) { ceilMat.color.multiplyScalar(2.2); surfaceMat(ceilMat, "ceiling", 2.4); }
       ceilMat.emissive.copy(ceilMat.color).multiplyScalar(ceilMat.map && ceilMat.color.r > 0.9 ? 0.16 : 0.3); ceilMat.emissiveMap = ceilMat.map; ceilMat.emissiveIntensity = 1;
     }
+    mtMark("wallCeilMs");
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
@@ -973,10 +985,11 @@ export class Raid {
     const ledA = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x3aff8a, emissiveIntensity: 1.2 }), ledB = new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: pal.accent, emissiveIntensity: 1.2 });
     // Acento propio de cada sala temática (roomsets.ts): materiales emisivos, sin luces nuevas.
     const setAccent = new Map<number, THREE.MeshStandardMaterial>();
-    const accentFor = (c: number) => { let m = setAccent.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 }); setAccent.set(c, m); } return m; };
+    const accentFor = (c: number) => { let m = setAccent.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 }); if (materialesProbe.on) materialesProbe.accentCreated++; setAccent.set(c, m); } return m; };
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.26, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
     const greenMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, emissive: 0x1a4a20, emissiveIntensity: 0.5, roughness: 0.8 });
     const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
+    mtMark("fixedMs");
     const O = RAID_ORIGIN, g = this.group;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true) => {
       // (15/12: las piezas tochas con colisión salen chaflanadas, 1 segmento y radio ≤ 6 cm. Se indexa con
@@ -1004,7 +1017,7 @@ export class Raid {
         const c = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); const woody = hsl.h > 0.04 && hsl.h < 0.14 && hsl.s > 0.2 && kit.id === "archive", stony = hsl.s < 0.12 && hsl.l > 0.3;
         c.setHSL(hsl.h, hsl.s * 0.9, Math.min(0.7, hsl.l * 1.25 + 0.05));
         m = surfaceMat(new THREE.MeshStandardMaterial({ color: c, emissive: color, emissiveIntensity: 0.12, metalness: woody || stony ? 0 : 0.3, roughness: woody || stony ? 0.85 : 0.6 }), woody ? "wood" : stony ? "concrete" : "steel", woody ? 1 : 1.4);
-        m.userData.body = true; bodyCache.set(color, m);
+        m.userData.body = true; if (materialesProbe.on) materialesProbe.bodyCreated++; bodyCache.set(color, m);
       }
       return m;
     };
@@ -1032,7 +1045,7 @@ export class Raid {
         intensity ??= 1;
         const key = ((color & 0xffffff) * 16) + Math.round(intensity * 4);
         let m = glowCache.get(key);
-        if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); glowCache.set(key, m); }
+        if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); if (materialesProbe.on) materialesProbe.glowCreated++; glowCache.set(key, m); }
         return m;
       },
     };
@@ -1042,9 +1055,11 @@ export class Raid {
       if (intensity !== undefined) return world.glow(color, intensity);
       return bodyMat(color);
     } };
+    mtMark("helpersMs");
     const lum = new LumBatch(), signs = new SignSheet(); // (luminarias de todo el mapa: tres mallas de luz y sus carcasas por material)
     world.lamp = (kind, opt, x, y, z, yaw, o, tilt) => lum.put(kind, opt, O.x + x, y, O.z + z, yaw, o, tilt).at;
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
+    if (materialesProbe.on) { const t = performance.now(); materialesProbe.batchMs += t - mtL; materialesProbe.materialesMs += t - mt0; }
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
       // Lo que el kit construye alrededor de la sala se corta en las bocas de las puertas (doorclip.ts)
