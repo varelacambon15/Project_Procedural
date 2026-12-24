@@ -72,6 +72,8 @@ export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.8, cy: 1.05, top: 1.85, melee: "pistol" },
   basic: { key: "basic", health: 300, level: 10, cy: 1.08, top: 1.91, melee: "smg" },
+  // Cacería del clon (clonehunt.ts:372): copia del jugador con fusil; el literal que se registraba en runtime.
+  clone: { key: "clone", health: 2000, level: 20, gun: "rifle", cy: 1.08, top: 1.91 },
   large: { key: "large", health: 1600, level: 14, scale: 1.25, cy: 1.1, top: 1.95, melee: "shotgun" },
   sturdy: { key: "sturdy", health: 750, level: 12, scale: 1.04, cy: 1.1, top: 1.95, melee: "shotgun" },
   elite: { key: "elite", health: 1400, level: 15, scale: 1.08, cy: 1.09, top: 1.93, melee: "rifle" },
