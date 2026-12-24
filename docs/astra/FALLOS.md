@@ -45,6 +45,14 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 **Sospecha** en `src/game/gun.ts:2971-2973`. El objetivo se calcula con un desplazamiento fijo desde el guardamonte. Comparar contra la posición de cada gatillo.
 
 ### Se nota
+#### AST-025 · La entrada de manos supera el límite de desplazamiento · A
+
+- Visor a 60 Hz sin efectos. Invocar en reposo con V7309-RCGP 1, Sentry 24 y RNHX-34W 87. Dos resoluciones. En cada fila el máximo de la base supera 2 mm fuera de ±85 ms del efecto en las 6 combinaciones. HTTP 404 sin relación establecida. Sospecha en las distancias y tiempos de las claves de manos de supers.json y el temblor de SuperFx.pose. [Control con poses fijas](animaciones/serie2/super13.md). Los ensayos no sustituyen las animaciones del juego.
+
+|Súper|Base|Instante del pico inicial (s)|Máximo de base y ensayos (mm)|
+|---|---|---:|---|
+|[aegis](animaciones/serie2/aegis_A1280.webp)|7830dd8|0.633|91,765 → 42,664 → 23,98|
+
 #### AST-024 · Las manos se pierden por debajo del encuadre al invocar · A
 
 - Visor 29706fe, V7309-RCGP 1, Sentry 24, RNHX-34W 87. Invocar dash y observar a 0,17 s. En 6 de 6 casos solo asoma la mano derecha. Debería verse la extensión. [Base](animaciones/serie2/dash_A960.webp), columna 3. HTTP 404 sin relación establecida. Sospecha en supers.json, clave derecha a 0,18 s.
