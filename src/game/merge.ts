@@ -4,6 +4,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Sonda de la llamada mergeGeometries (solo medición, tools/mergegeom-costes.ts): apagada por defecto;
+ *  la arma raid.ts solo en su llamada principal de buildMap y acumula ms/conteos por bucket de tamaño. */
+export const mergeProbe = {
+  on: false, armed: false,
+  mergeMs: 0, totalMs: 0, calls: 0, groups: 0, geosTotal: 0, vertsTotal: 0,
+  buckets: [{ calls: 0, geos: 0, verts: 0, ms: 0 }, { calls: 0, geos: 0, verts: 0, ms: 0 }, { calls: 0, geos: 0, verts: 0, ms: 0 }],
+  reset() { this.mergeMs = this.totalMs = this.calls = this.groups = this.geosTotal = this.vertsTotal = 0; for (const b of this.buckets) { b.calls = b.geos = b.verts = b.ms = 0; } },
+};
+const measuring = () => mergeProbe.on && mergeProbe.armed;
+
 /** Funde `list` (mallas que comparten material, sombra y orden) en una sola malla hija de `root`, en su espacio local. */
 function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   const inv = root.matrixWorld.clone().invert();
@@ -19,7 +29,9 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
     g = g.index ? g.toNonIndexed() : g;
     return g;
   });
+  const mf0 = measuring() ? performance.now() : 0;
   const merged = mergeGeometries(geos, false);
+  if (measuring()) { const ms = performance.now() - mf0; let verts = 0; for (const g of geos) verts += g.attributes.position.count; const b = mergeProbe.buckets[geos.length <= 9 ? 0 : geos.length <= 32 ? 1 : 2]; mergeProbe.mergeMs += ms; mergeProbe.calls++; mergeProbe.geosTotal += geos.length; mergeProbe.vertsTotal += verts; b.calls++; b.geos += geos.length; b.verts += verts; b.ms += ms; }
   if (!merged) return null;
   const first = list[0];
   const mesh = new THREE.Mesh(merged, first.material);
@@ -33,6 +45,7 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
 
 /** Fusiona las mallas bajo `root` (sin entrar en `skip`) que comparten material, sombra y orden de dibujo. */
 export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = new Set()): number {
+  const mp = measuring(), m0 = mp ? performance.now() : 0;
   root.updateMatrixWorld(true);
   const groups = new Map<string, THREE.Mesh[]>();
   const walk = (o: THREE.Object3D) => {
@@ -49,6 +62,7 @@ export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = ne
     if (list.length < 2) continue;
     if (fuse(root, list)) removed += list.length;
   }
+  if (mp) { mergeProbe.totalMs += performance.now() - m0; mergeProbe.groups += groups.size; }
   return removed;
 }
 
