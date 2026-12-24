@@ -8,44 +8,45 @@ export interface FoeVoice {
   /** Pisada, una por apoyo del pie. */ step?: StepSize;
   /** Bucle: motor (siempre que está despierto) o carrera a cuatro o más patas (`gait`: solo si se mueve, sincronizada con ellas). */
   loop?: { id: FoeLoopId; db: number; /** Vueltas del paso por radián del reloj de animación. */ gait?: number; /** Solo suena moviéndose. */ moving?: boolean };
-  /** Al verte y al dolerse. */ call?: FoeCallId; hurt?: FoeCallId; /** Al saltar (fallo de código). */ jump?: FoeCallId;
+  /** Al verte y al dolerse. */ call?: FoeCallId; hurt?: FoeCallId; /** Al saltar (fallo de código). */ jump?: FoeCallId; /** Al morir. */ die?: FoeCallId; /** Lleva casco con radio: de un tiro en la cabeza no grita, se corta. */ radio?: boolean;
+  /** Mech: cañones que cogen vueltas al apuntar, purga de vapor tras la ráfaga y alarma con poca vida; `talk`: amenaza de viva voz (mechvoice.ts). */ arm?: FoeCallId; vent?: FoeCallId; alarm?: FoeCallId; talk?: boolean;
   /** Disparo de los que hoy salen mudos: síntesis o muestra del pack de armas. */
   shot?: { synth: FoeShotId; db: number } | { pack: "rifle" | "sniper" | "lmg" | "smg"; gain: number; rate?: number };
   /** Se oye desde más lejos. */ big?: boolean; /** Tono de su voz (1 = tal cual). */ pitch?: number;
 }
 const TAU = Math.PI * 2;
 export const STEP_DB: Record<StepSize, number> = { ligera: -7.5, media: -5, pesada: -2, giga: 2, mech: 3 };
-export const CALL_DB = -3, HURT_DB = -5;
+export const CALL_DB = -3, HURT_DB = -5, DIE_DB = -1.5, ARM_DB = -3, VENT_DB = -6, ALARM_DB = -4;
 
-const raso: FoeVoice = { step: "ligera", call: "raso", hurt: "raso_ay" }, soldado: FoeVoice = { step: "media", call: "soldado", hurt: "soldado_ay" };
-const blindado: FoeVoice = { step: "pesada", call: "soldado", hurt: "soldado_ay", pitch: 0.92 }, gigante: FoeVoice = { step: "giga", call: "bruto", hurt: "bruto_ay", big: true }, coloso: FoeVoice = { step: "giga", call: "coloso", hurt: "coloso_ay", big: true };
+const raso: FoeVoice = { step: "ligera", call: "raso", hurt: "raso_ay", die: "raso_muere", radio: true }, soldado: FoeVoice = { step: "media", call: "soldado", hurt: "soldado_ay", die: "soldado_muere", radio: true };
+const blindado: FoeVoice = { step: "pesada", call: "soldado", hurt: "soldado_ay", die: "soldado_muere", radio: true, pitch: 0.92 }, gigante: FoeVoice = { step: "giga", call: "bruto", hurt: "bruto_ay", die: "bruto_muere", big: true }, coloso: FoeVoice = { step: "giga", call: "coloso", hurt: "coloso_ay", die: "coloso_muere", big: true };
 /** Por tipo (clave de `KINDS`). Los generadores y las piezas del jefe final no se mueven ni hablan: no están. */
 export const FOE_VOICES: Record<string, FoeVoice> = {
   small: raso, basic: soldado, medic: { ...soldado, pitch: 1.08 }, mirror: soldado,
   cyberpistol: raso, cyberrifle: soldado, cybershotgun: blindado, cybergrenadier: blindado, cyberelite: { ...blindado, pitch: 0.97 }, cybercaptain: { ...blindado, pitch: 0.88 },
-  cyberblade: { ...raso, pitch: 1.06 }, cybershock: { ...soldado, pitch: 0.97 }, cyberbreacher: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 1.04 }, cyberaxe: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 0.94 },
+  cyberblade: { ...raso, pitch: 1.06 }, cybershock: { ...soldado, pitch: 0.97 }, cyberbreacher: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 1.04 }, cyberaxe: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 0.94 },
   gunner: { ...soldado, shot: { pack: "rifle", gain: 0.34 } }, sniper: { ...raso, pitch: 0.94, shot: { pack: "sniper", gain: 0.5 } },
-  elite: blindado, commander: { ...blindado, pitch: 0.85 }, sturdy: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 1.08 }, guardian: { ...blindado, call: "bruto", hurt: "bruto_ay" }, large: gigante,
-  boss: coloso, carrion: coloso, butcher: { ...coloso, pitch: 1.08 }, polymorph: { ...soldado, call: "fallo", hurt: "fallo_ay" }, warden: { ...coloso, shot: { synth: "orbe_grande", db: 2 } },
-  caster: { step: "ligera", call: "eter", hurt: "eter_ay", shot: { synth: "orbe", db: 0 } }, glitch: { step: "ligera", call: "fallo", hurt: "fallo_ay", jump: "fallo_salto" },
-  drone: { loop: { id: "helices", db: -12.5 }, call: "dron", hurt: "dron_ay", shot: { synth: "orbe_chico", db: -2 } },
-  repairer: { loop: { id: "helices_finas", db: -14.5 }, call: "reparador", hurt: "reparador_ay" },
-  bomber: { loop: { id: "helices_graves", db: -12 }, call: "bombardero", hurt: "bombardero_ay", big: true },
-  sentinel: { loop: { id: "levita", db: -11.5 }, call: "centinela", hurt: "centinela_ay", shot: { synth: "orbe_grande", db: 0 } },
-  turret: { loop: { id: "servo", db: -14.5 }, call: "torreta", hurt: "torreta_ay", shot: { synth: "orbe_chico", db: -1 } },
-  gunroller: { loop: { id: "monociclo", db: -11.5 }, call: "rodante", hurt: "rodante_ay", shot: { pack: "smg", gain: 0.3 } },
-  roller: { loop: { id: "bola", db: -12, moving: true }, hurt: "bola_ay" },
-  mech: { step: "mech", loop: { id: "turbina", db: -11.5 }, call: "mech", hurt: "mech_ay", big: true, shot: { pack: "lmg", gain: 0.36, rate: 0.86 } },
+  elite: blindado, commander: { ...blindado, pitch: 0.85 }, sturdy: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 1.08 }, guardian: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false }, large: gigante,
+  boss: coloso, carrion: coloso, butcher: { ...coloso, pitch: 1.08 }, polymorph: { ...soldado, call: "fallo", hurt: "fallo_ay", die: "fallo_muere", radio: false }, warden: { ...coloso, shot: { synth: "orbe_grande", db: 2 } },
+  caster: { step: "ligera", call: "eter", hurt: "eter_ay", die: "eter_muere", shot: { synth: "orbe", db: 0 } }, glitch: { step: "ligera", call: "fallo", hurt: "fallo_ay", die: "fallo_muere", jump: "fallo_salto" },
+  drone: { loop: { id: "helices", db: -12.5 }, call: "dron", hurt: "dron_ay", die: "dron_muere", shot: { synth: "orbe_chico", db: -2 } },
+  repairer: { loop: { id: "helices_finas", db: -14.5 }, call: "reparador", hurt: "reparador_ay", die: "dron_muere", pitch: 1.12 },
+  bomber: { loop: { id: "helices_graves", db: -12 }, call: "bombardero", hurt: "bombardero_ay", die: "robot_muere", big: true },
+  sentinel: { loop: { id: "levita", db: -11.5 }, call: "centinela", hurt: "centinela_ay", die: "centinela_muere", shot: { synth: "orbe_grande", db: 0 } },
+  turret: { loop: { id: "servo", db: -14.5 }, call: "torreta", hurt: "torreta_ay", die: "robot_muere", shot: { synth: "orbe_chico", db: -1 } },
+  gunroller: { loop: { id: "monociclo", db: -11.5 }, call: "rodante", hurt: "rodante_ay", die: "robot_muere", shot: { pack: "smg", gain: 0.3 } },
+  roller: { loop: { id: "bola", db: -12, moving: true }, hurt: "bola_ay", die: "patas_muere", pitch: 0.8 },
+  mech: { step: "mech", loop: { id: "turbina", db: -11.5 }, call: "mech", hurt: "mech_ay", die: "mech_muere", arm: "mech_canones", vent: "mech_vapor", alarm: "mech_alarma", talk: true, big: true, shot: { pack: "lmg", gain: 0.36, rate: 0.86 } },
   // (vueltas por radián: las mismas que mueven sus patas en `Dummy.animModel` y `animRobot`)
-  hound: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay" },
-  spider: { loop: { id: "patas", db: -11, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay" },
-  swarmling: { loop: { id: "patitas", db: -16, gait: 6 / TAU }, call: "enjambre", hurt: "enjambre_ay" },
+  hound: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay", die: "sabueso_muere" },
+  spider: { loop: { id: "patas", db: -11, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay", die: "patas_muere", pitch: 0.92 },
+  swarmling: { loop: { id: "patitas", db: -16, gait: 6 / TAU }, call: "enjambre", hurt: "enjambre_ay", die: "patas_muere", pitch: 1.35 },
 };
 /** Todo lo que puede sonar de un tipo sobre un suelo: para calcularlo antes de que haga falta. */
 export function soundsOf(kind: string, floor: StepFloor): FoeSoundId[] {
   const v = FOE_VOICES[kind]; if (!v) return []; const o: FoeSoundId[] = [];
   if (v.step) o.push(`paso:${v.step}:${floor}`); if (v.loop) o.push(`bucle:${v.loop.id}`); if (v.shot && "synth" in v.shot) o.push(`tiro:${v.shot.synth}`);
-  for (const c of [v.call, v.hurt, v.jump]) if (c) o.push(`voz:${c}`); return o;
+  for (const c of [v.call, v.hurt, v.jump, v.die, v.radio ? "casco_corte" as const : undefined, v.arm, v.vent, v.alarm]) if (c) o.push(`voz:${c}`); return o;
 }
 export const floorOf = (s: Surface): StepFloor => (s === "metal" || s === "rejilla" ? "metal" : s === "arena" || s === "madera" || s === "carne" ? "blando" : "duro");
 

@@ -1,5 +1,7 @@
 // Sonido de los enemigos: reparto de voces (prioridad, topes, liberación), recetas, sitio (distancia, paredes, detrás) y
 // FoeSounds con un AudioContext de mentira que cuenta nodos. Cómo suena no lo comprueba ningún test.
+import { existsSync } from "node:fs";
+import { MECH_FILES, MECH_LINES, mechFile, MechTalk } from "../src/game/mechvoice";
 import "./cortesdom";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
@@ -121,11 +123,27 @@ function world(seed = 1) { const f = fakeCtx(), mix = buildMix(f.ctx, f.ctx.crea
 const walk = (l: ReturnType<typeof foe>[], v = 2.4) => () => { for (const f of l) { f.group.position.x += v / 30; f.stepClock += 0.4; if (Math.abs(f.group.position.x) > 12) f.group.position.x = -12; } };
 
 describe("enemigos en marcha", () => {
-  it("dormido no suena; despierto pisa y su motor suena; al morir calla en el acto", () => {
+  it("dormido no suena; despierto pisa y su motor suena; al morir se cortan y solo queda su muerte", () => {
     const w = world(), d = foe("d", "drone", 3, -4), b = foe("b", "basic", 0, -5); d.chase = null; b.chase = null;
     w.step([d, b], 40); expect(w.s.stats().voices).toBe(0); d.chase = {}; b.chase = {};
     w.step([d, b], 60, walk([b])); expect(w.s.playing.map((p) => p.group)).toEqual(expect.arrayContaining(["motor", "paso"]));
-    d.alive = false; b.alive = false; w.step([d, b]); expect(w.s.playing).toEqual([]); w.step([d, b], 10); expect(w.raw.live).toBe(0);
+    d.alive = false; b.alive = false; w.step([d, b]); expect(w.s.playing.map((p) => [p.group, p.kind])).toEqual(expect.arrayContaining([["voz", "muere:drone"], ["voz", "muere:basic"]])); w.step([d, b], 60); expect(w.s.playing).toEqual([]); expect(w.raw.live).toBe(0); // (desde el 24/12 solo queda su último grito, una vez)
+  });
+  it("todos los que tienen voz suenan al morir, y un soldado con casco abatido en la cabeza no grita", () => {
+    for (const [k, v] of Object.entries(FOE_VOICES)) { expect(v.die, k).toBeTruthy(); expect(FOE_CALLS[v.die!], k).toBeTruthy(); }
+    const pide: string[] = [], w = world(), b = foe("b", "basic", 0, -5) as ReturnType<typeof foe> & { deathHit?: { part: string } }, s = w.s as unknown as { pick(id: string): unknown }, p = s.pick.bind(w.s); s.pick = (id) => { pide.push(id); return p(id); };
+    w.step([b], 5); b.deathHit = { part: "head" }; b.alive = false; w.step([b], 3); expect(pide).toContain("voz:casco_corte"); expect(pide).not.toContain("voz:soldado_muere");
+  });
+  it("el mech habla al verte, avisa de la andanada y no se repite ni se atropella", () => {
+    const T = new MechTalk(), R = mulberry32(3), dicho: { t: number; f: string }[] = [];
+    for (let t = 0; t < 120; t += 0.1) { const s = T.next("m", t, { sees: t > 2, salvo: Math.abs(t % 9 - 4) < 0.05, low: t > 90 }, R); if (s) { dicho.push({ t, f: mechFile(s.say, s.n) }); T.said("m", t, 2.5); } }
+    expect(dicho.length).toBeGreaterThan(6); expect(dicho.length).toBeLessThan(20); for (let i = 1; i < dicho.length; i++) { expect(dicho[i].t - dicho[i - 1].t).toBeGreaterThan(2.5); expect(dicho[i].f).not.toBe(dicho[i - 1].f); }
+    for (const f of MECH_FILES) expect(existsSync(`assets/sonidos/${f}`), f).toBe(true); expect(MECH_LINES.ve.length).toBeGreaterThan(1);
+  });
+  it("el mech coge vueltas al apuntar, purga vapor tras la ráfaga y da la alarma con poca vida", () => {
+    const w = world(), m = foe("m", "mech", 0, -8) as ReturnType<typeof foe> & { charge: number; fireT: number }, oye = () => w.s.playing.map((p) => p.kind); m.charge = 0; m.fireT = 0; w.step([m], 5);
+    m.charge = 0.2; w.step([m], 2); expect(oye()).toContain("mech"); expect(w.s.playing.some((p) => p.group === "aviso")).toBe(true); w.step([m], 60); m.charge = 0; m.fireT = 1; w.step([m], 3); m.fireT = 0; w.step([m], 2); expect(w.s.playing.some((p) => p.group === "aviso")).toBe(true); w.step([m], 90);
+    expect(w.s.playing.some((p) => p.group === "aviso")).toBe(false); m.health = 20; w.step([m], 2); expect(w.s.playing.some((p) => p.group === "aviso")).toBe(true);
   });
   it("50 enemigos: nunca más de 16 voces, el mismo número de nodos y ninguna fuente al parar", () => {
     const w = world(3), keys = ["cyberpistol", "cyberrifle", "basic", "large", "hound", "spider", "drone", "swarmling", "sentinel", "elite"], r = mulberry32(8), l = Array.from({ length: 50 }, (_, i) => foe("f" + i, keys[i % keys.length], (r() - 0.5) * 24, (r() - 0.5) * 24));

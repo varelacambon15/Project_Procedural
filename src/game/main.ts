@@ -31,6 +31,7 @@ import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
+import { mechFile } from "./mechvoice";
 import { ambient, audio, cueOut, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
@@ -3214,6 +3215,7 @@ async function boot() {
     const fs = foeSounds(); if (!fs) return;
     if (state !== "play" || loading.active || sfx.timeScale < 0.1) { fs.stop(); return; }
     if (!fs.floorAt) {
+      fs.line = (q, n) => sample(mechFile(q, n)); // (la primera vez la pide y calla: quedan cargadas al aparecer el mech)
       fs.boxes = blockers; fs.floorAt = (p) => surfaceUnder(p.x, p.y, p.z);
       fs.pack = (w) => { const l = soundManifest?.tipos[w]?.disparo; const k = Math.floor(Math.random() * (l?.length ?? 0)); for (let i = 0; i < (l?.length ?? 0); i++) { const b = sample(l![(k + i) % l!.length]); if (b) return b; } return null; }; // (la que toque; si aún se está cargando, otra)
     }

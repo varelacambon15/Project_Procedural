@@ -56,9 +56,10 @@ describe("17/12: el granadero entra en el plantel (gunner deja de clonar al Bás
     expect(humanoidFor("basic")).toBe("soldado_base");
     expect(humanoidFor("medic")).toBe("soldado_base");
     // (soldado_base pasó de 3 tipos a 2: el Ametrallador ya no es un clon más de Básico/Médico; desde E06 lo reutiliza
-    //  también el fusilero cibernético, que es un tipo nuevo y no un clon de Básico/Médico)
+    //  también el fusilero cibernético, que es un tipo nuevo y no un clon de Básico/Médico;
+    //  y desde el 24/12 el soldado de la porra eléctrica)
     const base = Object.keys(HUMANOID_FOR_KIND).filter((k) => HUMANOID_FOR_KIND[k] === "soldado_base");
-    expect(base.sort()).toEqual(["basic", "cyberrifle", "medic"]);
+    expect(base.sort()).toEqual(["basic", "cyberrifle", "cybershock", "medic"]);
   });
 
   it("el granadero trae sus piezas colgadas del hueso que las anima y los nodos mov_* de la zancada", () => {

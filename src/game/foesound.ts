@@ -3,12 +3,13 @@
 // También pasan por aquí los disparos del pack, la radio de la escuadra y los avisos de ataque (`warn`), para que un
 // solo tope mande sobre todo lo que hacen. Dormidos (sin persecución) y muertos: callados.
 import type * as THREE from "three";
-import { CALL_DB, FOE_VOICES, floorOf, gaitRate2, HURT_DB, motorRate, soundsOf, stepDb, strikes, wrapTurn, type FoeVoice } from "./foedefs";
+import { ALARM_DB, ARM_DB, CALL_DB, DIE_DB, FOE_VOICES, floorOf, gaitRate2, HURT_DB, motorRate, soundsOf, stepDb, strikes, VENT_DB, wrapTurn, type FoeVoice } from "./foedefs";
 import { airCut, BIG_FALL, coverBetween, direction, distanceGain, FALL, occlusionCut, occlusionGain, shelfOf, type Cover, type Ear3, type Fall, type P3 } from "./foespace";
 import { Strips, type Place } from "./foestrips";
-import { FOE_LOOPS, FOE_SR, isLoop, renderFoe, variantsOf, type FoeSoundId, type StepFloor } from "./foesynth";
+import { FOE_LOOPS, FOE_SR, isLoop, renderFoe, variantsOf, type FoeCallId, type FoeSoundId, type StepFloor } from "./foesynth";
 import { CAPS, CUT, scoreOf, SPARE, threatOf, VoicePool, type Group, type Threat, type Voice } from "./voicepool";
 import { toBuffer, type RenderQueue } from "./ambrender";
+import { MECH_DB, MechTalk, type MechSay } from "./mechvoice";
 import type { Mix } from "./mixbus";
 import type { Surface } from "./surfaces";
 
@@ -18,8 +19,9 @@ export interface Foe {
   group: { position: P3; visible: boolean }; chase: unknown; seesPlayer: boolean; needsLos: boolean;
   /** Reloj de la animación del paso y si está atacando o amagando. */ stepClock: number; attacking: boolean;
   health: number; maxHp: number; intangible: boolean; stasisB: unknown; footwork?: { steps: number };
+  /** Cómo ha muerto (zona del golpe). */ deathHit?: { part: string } | null; /** Mech: disparo que se carga, ráfaga en curso y andanada que viene. */ charge?: number; fireT?: number; salvoK?: number;
 }
-interface Mem { seq: number; x: number; z: number; speed: number; strike: number; steps: number; clock: number; turns: number; hp: number; hurt: number; hurtT: number; callT: number; saw: boolean; hot: number; cover: Cover; coverT: number; floor: StepFloor; floorT: number; jump: boolean; dist: number; threat: Threat; at: P3; loopT: number }
+interface Mem { dead?: boolean; mech?: { charge: number; fire: number; salvo: number; armT: number; ventT: number; alarmT: number }; seq: number; x: number; z: number; speed: number; strike: number; steps: number; clock: number; turns: number; hp: number; hurt: number; hurtT: number; callT: number; saw: boolean; hot: number; cover: Cover; coverT: number; floor: StepFloor; floorT: number; jump: boolean; dist: number; threat: Threat; at: P3; loopT: number }
 interface Sound { v: Voice; foe: Foe | null; mem: Mem | null; at: P3; /** Dónde está respecto a los pies de su dueño: le sigue. */ off: P3; base: number; fall: Fall; loop?: { id: NonNullable<FoeVoice["loop"]>; pos: number; rate: number; t: number }; cover: Cover }
 const db = (x: number) => Math.pow(10, x / 20), EMPTY: readonly THREE.Box3[] = [];
 /** Tras un ataque, cuánto sigue contando como «te está atacando» (s). */
@@ -49,6 +51,7 @@ export class FoeSounds {
     if (this.queue) { this.queue.ask("foe:" + key, { kind: "foe", id, v, sr: FOE_SR }, (r) => { if (!this.bank.has(key)) keep(toBuffer(this.a, r)); }); return null; }
     return keep(toBuffer(this.a, { sr: FOE_SR, ch: [renderFoe(id, v)] }));
   }
+  /** Frase del mech (la pone main.ts). */ line: ((s: MechSay, n: number) => AudioBuffer | null) | null = null; private talk = new MechTalk();
   /** Cualquier versión ya calculada; si no hay ninguna, la pide y calla. */
   private pick(id: FoeSoundId) { const n = variantsOf(id), k = Math.floor(this.rand() * n); for (let i = 0; i < n; i++) { const b = this.buffer(id, (k + i) % n); if (b) return b; } return null; }
   private known = new Set<string>();
@@ -133,7 +136,8 @@ export class FoeSounds {
     let floors = slow ? 1 : 0; const wants: { f: Foe; m: Mem; v: FoeVoice; score: number }[] = [], n = foes.length; this.rot = n ? (this.rot + 1) % n : 0;
     for (let i = 0; i < n; i++) {
       const f = foes[(i + this.rot) % n], v = FOE_VOICES[f.kind.key]; if (!v) continue; // (empieza cada vez por uno distinto: el presupuesto de paredes se reparte)
-      const m = this.of(f), p = f.group.position; if (f.alive && f.group.visible) m.seq = this.seq; else continue; // (sin marcar = callado: ver abajo)
+      const m = this.of(f), p = f.group.position; if (f.alive && f.group.visible) m.seq = this.seq; else { if (!f.alive && !m.dead) { m.dead = true; if (f.group.visible) this.dies(f, v); } continue; } // (sin marcar = callado: ver abajo)
+      m.dead = false;
       const sp = dt > 1e-4 ? Math.hypot(p.x - m.x, p.z - m.z) / dt : m.speed; m.speed += (Math.min(sp, 12) - m.speed) * Math.min(1, dt * 10); m.x = p.x; m.z = p.z;
       const d = (m.dist = Math.hypot(p.x - ear.pos.x, p.y - ear.pos.y, p.z - ear.pos.z)), awake = !!f.chase && !f.stasisB, clock = f.stepClock;
       m.at.x = p.x; m.at.y = p.y + Math.max(0.9, (f.kind.cy ?? 1) * (f.kind.scale ?? 1)); m.at.z = p.z;
@@ -163,6 +167,7 @@ export class FoeSounds {
       if (f.health < m.hp - 0.01) m.hurt += (m.hp - f.health) / Math.max(1, f.maxHp); else m.hurt = Math.max(0, m.hurt - dt * 0.15);
       m.hp = f.health;
       if (m.hurt > (f.kind.boss ? 0.05 : 0.12) && t - m.hurtT > 0.9 && v.hurt && f.chase) { m.hurtT = t; m.hurt = 0; const o = this.voiceOf(f, "voz"); if (o) this.end(o, CUT); this.ask(f, m, "voz", this.pick(`voz:${v.hurt}`), db(HURT_DB), this.mouth(f), { rate: (v.pitch ?? 1) * (0.95 + this.rand() * 0.1), fall: v.big ? BIG_FALL : undefined }); }
+      if (v.arm && awake) this.menace(f, m, v, t);
       if (slow && v.loop && awake && d < (v.big ? BIG_FALL : FALL.motor).far && (v.loop.gait ? m.turns > 0.4 : !v.loop.moving || m.speed > 0.4)) wants.push({ f, m, v, score: scoreOf("motor", m.threat, d) });
     }
     if (slow) this.motors(wants, t);
@@ -175,6 +180,21 @@ export class FoeSounds {
     for (const v of this.pool.overdue(t)) { const s = this.sounds.get(v); if (s) this.end(s, CUT); else this.pool.ended(v); }
     if (move) for (const s of this.sounds.values()) this.follow(s, t);
     this.ms += (performance.now() - t0 - this.ms) * 0.05;
+  }
+  /** Muere: lo suyo se corta en el acto (ver `update`) y queda el último grito, o el robot que se apaga, donde ha caído. */
+  private dies(f: Foe, v: FoeVoice) {
+    if (!v.die) return; const o = this.voiceOf(f, "voz"); if (o) this.end(o, CUT); const head = v.radio && f.deathHit?.part === "head";
+    this.ask(null, null, "voz", this.pick(`voz:${head ? "casco_corte" : v.die}`), db(DIE_DB), this.mouth(f), { rate: (v.pitch ?? 1) * (0.94 + this.rand() * 0.12), fall: v.big ? BIG_FALL : undefined, threat: 3, kind: `muere:${f.kind.key}`, id: `muere:${f.id}` });
+  }
+  /** Mech: cañones que cogen vueltas al empezar a apuntar, vapor al acabar la ráfaga, alarma con poca vida y frases. */
+  private menace(f: Foe, m: Mem, v: FoeVoice, t: number) {
+    const M = (m.mech ??= { charge: 0, fire: 0, salvo: 0, armT: -9, ventT: -9, alarmT: -9 }), ch = f.charge ?? 0, fi = f.fireT ?? 0, sa = f.salvoK ?? 0, low = f.health < f.maxHp * 0.25;
+    const suena = (id: FoeCallId, d: number) => this.ask(f, m, "aviso", this.pick(`voz:${id}`), db(d), this.mouth(f), { rate: 0.97 + this.rand() * 0.06, fall: BIG_FALL, threat: 3, kind: id });
+    if (v.arm && ch > 0 && M.charge <= 0 && t - M.armT > 2.5 && suena(v.arm, ARM_DB)) M.armT = t;
+    if (v.vent && fi <= 0 && M.fire > 0 && t - M.ventT > 5 && suena(v.vent, VENT_DB)) M.ventT = t;
+    if (v.alarm && low && t - M.alarmT > 6 && suena(v.alarm, ALARM_DB)) M.alarmT = t;
+    if (v.talk && this.line) { const s = this.talk.next(f.id, t, { sees: f.seesPlayer || m.threat >= 2, salvo: sa > 0 && M.salvo <= 0, low }, this.rand); if (s) { const b = this.line(s.say, s.n); if (b && this.ask(f, m, "radio", b, db(MECH_DB), this.mouth(f), { fall: BIG_FALL, threat: 3 })) this.talk.said(f.id, t, b.duration); } }
+    M.charge = ch; M.fire = fi; M.salvo = sa;
   }
   /** Motores: los que más importan; los demás esperan callados. Quien ya suena tiene preferencia, para que no parpadee. */
   private motors(wants: { f: Foe; m: Mem; v: FoeVoice; score: number }[], t: number) {

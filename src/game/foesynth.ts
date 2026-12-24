@@ -77,12 +77,33 @@ const man = (pitch: number, k: number, rough: number, cased: boolean, hurt: bool
   else { throat(o, sr, r, { f: [p * 1.02, p * 1.42, p * 1.18], dur: d, a: lower(OH, k), b: lower(r() < 0.5 ? EH : AH, k), rough, air: 0.22 }); }
   return cased ? helmet(o, sr, r, d + 0.02) : o;
 };
+/** Último aliento: grito que se rompe y cae, aire que se va y, con casco, la radio que se corta con su chasquido. */
+const dying = (pitch: number, k: number, rough: number, cased: boolean): Make => (r, sr) => {
+  const o = buf(cased ? 1.05 : 1.25, sr), p = pitch * jit(r, 0.09), m = r(), big = k < 0.9 ? 1.3 : 1, d = (m < 0.35 ? 0.3 : 0.46 + r() * 0.16) * big; // (uno de cada tres es corto: le corta la voz el golpe)
+  throat(o, sr, r, { f: [p * 1.35, p * (m < 0.35 ? 1.95 : 1.7), p * 0.62], dur: d, a: lower(r() < 0.6 ? AH : EH, k), b: lower(m < 0.5 ? OH : UH, k), rough: rough + 0.3, air: 0.45, att: 0.005 });
+  throat(o, sr, r, { f: [p * 0.7, p * 0.78, p * 0.5], dur: 0.26 * big, a: lower(UH, k), b: lower(OH, k * 0.92), rough: 0.95, air: 1, att: 0.04, at: d + 0.03, g: 0.4 }); // (estertor)
+  if (!cased) return o; helmet(o, sr, r, d + 0.3, 2.6); return cutRadio(o, sr, r, d + 0.31);
+};
+/** Radio que pierde a quien hablaba: siseo cerrado que se apaga y pitido plano de constantes. */
+function cutRadio(o: Float32Array, sr: number, r: Rng, at: number) {
+  const p = Math.max(1e-6, peak(o)); puff(o, sr, r, at, 0.16, "bp", 2500, 0.7, 0.42 * p, 1700, 0.004); modal(o, sr, at, [[1900, 0.4, 0.004], [3100, 0.3, 0.003]], r, 0.5 * p);
+  return sweep(o, sr, at + 0.05, 0.24, 1010, 996, 0.1 * p, (q) => Math.sin(TAU * q) + 0.3 * Math.sin(TAU * 3 * q), 0.006, 0.05);
+}
+/** Robot que se apaga: chasquido, tono que se hunde, chispazos sueltos y chapa que cae. */
+const shutdown = (f: number, len: number, junk: number): Make => (r, sr) => {
+  const o = buf(len, sr), k = jit(r, 0.06); puff(o, sr, r, 0, 0.03, "bp", 2600, 0.7, 0.9, 900, 0.0006); modal(o, sr, 0, metal(r, f * 0.8, 0.09), r, 0.45);
+  let q = 0; sweep(o, sr, 0.02, len * 0.72, f * 2.4 * k, f * 0.22 * k, 0.55, (p) => { q += (17 + 40 * r()) / sr; return Math.tanh(1.6 * (saw(p) + 0.5 * Math.sin(TAU * 2.01 * p))) * (0.72 + 0.28 * Math.sin(TAU * q)); }, 0.004, len * 0.3); biq(o, "lp", 3600, 0.8, sr, 700);
+  for (let t = 0.03; t < len * 0.8; t += 0.03 + r() * 0.13) puff(o, sr, r, t, 0.004 + r() * 0.012, "bp", 2500 + r() * 3500, 1.2, 0.55 * (0.4 + r() * 0.6) * Math.exp(-t * 2.2), undefined, 0.0005);
+  for (let i = 0; i < junk; i++) modal(o, sr, len * (0.42 + r() * 0.4), metal(r, f * (0.7 + r() * 0.9), 0.05), r, 0.3 * (0.4 + r() * 0.6)); return o;
+};
 const chirp = (o: Float32Array, sr: number, at: number, len: number, a: number, b: number, g: number, mod = 0, mr = 90) => { let q = 0; return sweep(o, sr, at, len, a, b, g, (p) => { q += mr / sr; return Math.sin(TAU * p + mod * Math.sin(TAU * q)); }, 0.006, len * 0.5); };
 
 export type FoeCallId =
   | "raso" | "raso_ay" | "soldado" | "soldado_ay" | "bruto" | "bruto_ay" | "coloso" | "coloso_ay" | "eter" | "eter_ay" | "fallo" | "fallo_ay" | "fallo_salto"
   | "dron" | "dron_ay" | "arana" | "arana_ay" | "sabueso" | "sabueso_ay" | "enjambre" | "enjambre_ay" | "torreta" | "torreta_ay" | "centinela" | "centinela_ay"
-  | "rodante" | "rodante_ay" | "bombardero" | "bombardero_ay" | "reparador" | "reparador_ay" | "mech" | "mech_ay" | "bola_ay";
+  | "rodante" | "rodante_ay" | "bombardero" | "bombardero_ay" | "reparador" | "reparador_ay" | "mech" | "mech_ay" | "bola_ay"
+  | "raso_muere" | "soldado_muere" | "bruto_muere" | "coloso_muere" | "eter_muere" | "fallo_muere" | "casco_corte" | "dron_muere" | "robot_muere" | "patas_muere" | "sabueso_muere" | "centinela_muere" | "mech_muere"
+  | "mech_canones" | "mech_vapor" | "mech_alarma";
 /** Chispazo y chapa: daño de cualquier robot, con el tono de su tamaño. */
 const spark = (f: number, len = 0.32): Make => (r, sr) => {
   const o = buf(len, sr); modal(o, sr, 0, metal(r, f, 0.06), r, 0.3); let t = 0; while (t < len * 0.6) { puff(o, sr, r, t, 0.005 + r() * 0.01, "bp", 2400 + r() * 3600, 1.2, 0.5 * (0.4 + r() * 0.6) * Math.exp(-t * 9), undefined, 0.0005); t += r() * 0.035 + 0.006; }
@@ -115,6 +136,30 @@ export const FOE_CALLS: Record<FoeCallId, Make> = {
   // Mech: sirena de barco y turbina que arranca
   mech: (r, sr) => { const o = buf(1.5, sr); for (const [f, g] of [[55, 0.6], [82.6, 0.45], [110.6, 0.4], [165, 0.25]] as const) sweep(o, sr, 0, 1.25, f, f * 0.985, g, saw, 0.09, 0.45); biq(o, "lp", 950, 0.8, sr); add(o, env(biq(white(Math.floor(sr * 1.2), r), "bp", 500, 0.9, sr, 1600), sr, 0.4, 0.3, 0.2), 0, 0.35); return o; }, mech_ay: spark(120, 0.55),
   bola_ay: spark(470, 0.24),
+  // ----- muertes -----
+  raso_muere: dying(172, 1.06, 0.15, true), soldado_muere: dying(130, 1, 0.22, true), bruto_muere: dying(88, 0.85, 0.5, false),
+  coloso_muere: (r, sr) => { const o = buf(1.55, sr), p = 62 * jit(r, 0.06); throat(o, sr, r, { f: [p * 1.7, p * 2.3, p * 0.6], dur: 1.2, a: lower(AH, 0.74), b: lower(OH, 0.66), rough: 0.9, air: 0.6, att: 0.02 }); throat(o, sr, r, { f: [p * 1.1, p * 1.5, p * 0.5], dur: 1.3, a: lower(EH, 0.7), b: lower(UH, 0.62), rough: 1, air: 0.7, att: 0.03, g: 0.7 }); return soft(o, 2.4); },
+  eter_muere: (r, sr) => { const o = buf(1.3, sr), p = 587 * jit(r, 0.03); for (let i = 0; i < 9; i++) modal(o, sr, i * i * 0.011 + r() * 0.02, [[p * (1 + r() * 3), 0.5, 0.05 + r() * 0.1], [p * (2.5 + r() * 4), 0.3, 0.04]], r, 0.5 * (1 - i * 0.07)); for (const k of [1, 1.498, 2.02]) sweep(o, sr, 0, 1.15, p * 0.8 * k, p * 0.16 * k, 0.24, undefined, 0.01, 0.6); return puff(o, sr, r, 0.1, 0.9, "bp", 2400, 0.8, 0.3, 500, 0.12); },
+  fallo_muere: (r, sr) => { const o = glitch(dying(140, 1, 0.3, false)(r, sr), sr, r, 1.1); return chirp(o, sr, 0.2, 0.7, 1900 * jit(r, 0.1), 60, 0.3, 4, 130); },
+  /** Tiro a la cabeza: no hay grito, solo el casco y la radio que se corta. */
+  casco_corte: (r, sr) => { const o = buf(0.55, sr); modal(o, sr, 0, metal(r, 620, 0.03), r, 0.5); puff(o, sr, r, 0, 0.03, "bp", 1500, 0.8, 0.9, 600, 0.0008); return cutRadio(o, sr, r, 0.07); },
+  dron_muere: shutdown(420, 0.85, 1), robot_muere: shutdown(210, 1.1, 3), patas_muere: shutdown(620, 0.6, 2), centinela_muere: shutdown(120, 1.4, 3),
+  sabueso_muere: (r, sr) => { const o = buf(1.05, sr); throat(o, sr, r, { f: [280, 390, 88], dur: 0.5, a: [760, 1750, 3000], b: [430, 1050, 2500], rough: 0.8, air: 0.4, att: 0.005 }); soft(o, 4); return add(o, shutdown(250, 0.8, 2)(r, sr), 0.18 * sr, 0.5); },
+  // Mech: revienta por dentro, la turbina se va a pique y la chapa se queja
+  mech_muere: (r, sr) => {
+    const o = buf(1.56, sr); thump(o, sr, 210, 32, 0.16, 1.5); puff(o, sr, r, 0, 0.35, "bp", 700, 0.5, 1, 180, 0.001); for (const [f, g] of [[340, 0.4], [343.5, 0.35], [170, 0.45]] as const) sweep(o, sr, 0.03, 1.4, f, f * 0.1, g, saw, 0.02, 0.5); biq(o, "lp", 2600, 0.8, sr, 420);
+    modal(o, sr, 0.01, metal(r, 74, 0.34), r, 0.6); sweep(o, sr, 0.5, 0.6, 330 * jit(r, 0.1), 205, 0.16, (p) => Math.sin(TAU * p + 3 * Math.sin(TAU * p * 0.51)), 0.2, 0.25); for (let i = 0; i < 5; i++) { const t = 0.35 + r() * 0.95; modal(o, sr, t, metal(r, 120 + r() * 240, 0.08), r, 0.35); puff(o, sr, r, t, 0.01, "bp", 3400, 1, 0.4, undefined, 0.0005); } return o;
+  },
+  // ----- amenazas del mech -----
+  /** Cañones que cogen vueltas: engranajes, silbido que sube y el tope que encaja. */
+  mech_canones: (r, sr) => {
+    const o = buf(1.05, sr), k = jit(r, 0.03); let q = 0; sweep(o, sr, 0, 0.95, 62 * k, 430 * k, 0.5, (p) => { q += (9 + 50 * Math.min(1, p / 180)) / sr; return Math.tanh(2 * saw(p)) * (0.6 + 0.4 * square(q % 1)); }, 0.05, 0.12); sweep(o, sr, 0, 0.95, 240 * k, 1720 * k, 0.2, undefined, 0.1, 0.1); biq(o, "lp", 900, 0.9, sr, 4200);
+    modal(o, sr, 0.0, metal(r, 190, 0.05), r, 0.45); for (let t = 0.03, d = 0.085; t < 0.9; t += d, d = Math.max(0.02, d * 0.88)) modal(o, sr, t, [[1300 * jit(r, 0.05), 0.5, 0.006], [2650, 0.3, 0.004]], r, 0.32); return modal(o, sr, 0.93, metal(r, 150, 0.03), r, 0.6);
+  },
+  /** Purga de calor tras la ráfaga: válvula, chorro de vapor y metal que se contrae. */
+  mech_vapor: (r, sr) => { const o = buf(1.4, sr); modal(o, sr, 0, metal(r, 260, 0.05), r, 0.5); puff(o, sr, r, 0.02, 1.2, "bp", 3600, 0.6, 1, 1500, 0.03); puff(o, sr, r, 0.02, 0.9, "bp", 900, 0.8, 0.5, 380, 0.05); for (let i = 0; i < 6; i++) modal(o, sr, 0.25 + r() * 1, [[2100 * jit(r, 0.2), 0.5, 0.01], [4700 * jit(r, 0.2), 0.3, 0.006]], r, 0.22); return o; },
+  /** Daño crítico: bocina de dos tonos que baja, rota. */
+  mech_alarma: (r, sr) => { const o = buf(1.3, sr); for (const t of [0, 0.42, 0.84]) for (const [f, g] of [[311, 0.5], [313.8, 0.4], [155.5, 0.4]] as const) sweep(o, sr, t, 0.36, f * 1.26, f, g, (p) => Math.tanh(2.4 * saw(p)), 0.008, 0.05); biq(o, "bp", 900, 0.5, sr); return puff(o, sr, r, 0.3 + r() * 0.6, 0.03, "bp", 3000, 0.8, 0.2 * peak(o), undefined, 0.001); },
 };
 /** Trocea en saltos de 20-60 ms (repite, invierte o calla) y baja la resolución: 0,3 ms por muestra y 5 bits. */
 function glitch(x: Float32Array, sr: number, r: Rng, secs: number): Float32Array {
