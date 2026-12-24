@@ -75,4 +75,16 @@ describe("táctil: equipamiento (gadget)", () => {
     const dropped = input.read(1 / 60, []);
     expect(dropped.gadgetHeld).toBe(false);
   });
+  it("patada y luz existen como botones y llegan al Frame", async () => {
+    const { Input } = await import("../src/game/input");
+    const input = new Input({ addEventListener: () => undefined } as never);
+    const touch = input.touch as unknown as { el: ReturnType<typeof makeEl>; enable(): void };
+    expect(touch.el.innerHTML).toContain('data-b="kick"');
+    expect(touch.el.innerHTML).toContain('data-b="light"');
+    touch.enable();
+    touch.el.listeners.pointerdown(fakeEv("kick"));
+    expect(input.read(1 / 60, []).kick).toBe(true);
+    touch.el.listeners.pointerdown(fakeEv("light"));
+    expect(input.read(1 / 60, []).light).toBe(true);
+  });
 });

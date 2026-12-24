@@ -337,6 +337,8 @@ body.in-menu #touch { display: none; }
 #touch .t-reload { right: calc(132px + env(safe-area-inset-right, 0px)); bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-super { right: calc(254px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-gadget { right: calc(310px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+#touch .t-kick { right: calc(56px + env(safe-area-inset-right, 0px)); bottom: calc(288px + env(safe-area-inset-bottom, 0px)); font-size: 20px; }
+#touch .t-light { right: calc(140px + env(safe-area-inset-right, 0px)); bottom: calc(302px + env(safe-area-inset-bottom, 0px)); font-size: 20px; }
 #touch .t-nade { right: calc(198px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-use { right: calc(48px + env(safe-area-inset-right, 0px)); bottom: calc(218px + env(safe-area-inset-bottom, 0px)); }
 #touch .t-swap { right: calc(210px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
