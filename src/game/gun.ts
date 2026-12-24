@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
+import { JumpOffset } from "./vmjump";
 import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
@@ -484,6 +485,9 @@ export class Gun {
   private lastDealt = new Map<number, number>();
   private crouched = false;
   private grounded = true;
+  private readonly jumpOffset = new JumpOffset();
+  private fixedLanding = 0;
+  private airborne = false;
   /** El jugador recibe daño (efecto «Reflejos»). */
   playerHurt() { this.fx?.hurt(); }
   private unstable = new Map<Dummy, number>();
@@ -1970,7 +1974,7 @@ export class Gun {
       this.hipSol = solveHipFit(this.model.height ?? 0, this.gripOffset, this.muzzleOffset, frame, frame, VM_FOV, this.camera.aspect, VM_BACK); this.hipAspect = this.camera.aspect;
     }
     const pose = this.anim.update({
-      dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: c.vy,
+      dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: 0,
       lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
       reload: reloadIn,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
@@ -1980,6 +1984,14 @@ export class Gun {
       keyed: ks ? { reload: ks.action === "reload", inspect: ks.action === "inspect", draw: ks.action === "draw" } : undefined,
       ...this.poseOverride,
     });
+    // ViewAnimator aporta una compresión fija de 25 mm durante 250 ms.
+    // Retirarla antes de aplicar la caída real, sin interferir en el balanceo aéreo.
+    const onGround = this.poseOverride?.grounded ?? c.grounded;
+    if (this.airborne && onGround) this.fixedLanding = 0.25;
+    this.airborne = !onGround;
+    this.fixedLanding = Math.max(0, this.fixedLanding - dt);
+    const jump = this.jumpOffset.update(dt, onGround, this.poseOverride?.vy ?? c.vy);
+    if (this.poseOverride?.vy === undefined) pose.pos[1] += jump + 0.025 * tri(1 - this.fixedLanding / 0.25, 0, 1);
     if (ks) this.applyKeyedGun(ks, pose);
     if (dgi?.st.phase === "windup") { const push = digiPush(dgi.st.windup); pose.pos[2] -= push; pose.pos[1] += push * 0.25; } // (E14: empujón de lanzamiento)
     this.reloadPhase = pose.phase;
