@@ -16,11 +16,14 @@ import { dressObject } from "./surfmaps";
 import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
+import { HallOcio, OCIO_IDS, type OcioHooks, type OcioId } from "./hallocio";
 import { vistePieza } from "./collect3d";
+import { coverMeshes } from "./props/mesh";
+import type { PropPart, PropRole } from "./props/catalog";
 import { COLLECTIBLES, collectState, nextStory } from "./hallcollect";
 import { BOSS_TROPHIES, emptyHallSummary, formatRecord, sanitiseRecords, trophyState, type HallRecords, type HallSummary } from "./hallreact";
 
-export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
+export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture" | OcioId;
 /** Entreplanta comprable: altura de la pisada y escalera (x0, x1, z0 suelo, z1 pisada). */
 export const MEZZANINE = { top: 3.4, stair: [-8, -6.6, 20.7, 24] as const };
 
@@ -50,19 +53,23 @@ export function mezzanineBoxes(): { name: string; box: THREE.Box3 }[] {
 /** Caja visible del armero (pared izquierda) y del terminal de la tienda, para el test de atrezo. */
 export const RACK_ATREZO_BOX = new THREE.Box3(new THREE.Vector3(-23.95, 0.55, 4.55), new THREE.Vector3(-23.77, 3.35, 9.05));
 export const SHOP_COLLIDER_BOX = new THREE.Box3(new THREE.Vector3(23, 0, 3.6), new THREE.Vector3(23.9, 1.8, 4.8));
-/** Objetos de la tienda de mobiliario (el armero es gratis y no se vende). */
+/** Artículos de Intendencia (la tienda del hall). `shop` es su propio terminal: siempre está y no se vende. */
 export type FurnId = "rack" | "shop" | "vending" | "cooler" | "board" | "radio" | "bag" | "benches" | "plants" | "crates" | "posters" | "drones"
-  | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine";
+  | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine" | OcioId;
 export type FurnCat = "fun" | "util" | "life" | "decor";
 /** Catálogo: precio, nivel mínimo y categoría (ocio, utilidad, vida, decoración). */
-export const FURNITURE: { id: Exclude<FurnId, "rack" | "shop">; price: number; level: number; cat: FurnCat }[] = [
+export const FURNITURE: { id: Exclude<FurnId, "shop">; price: number; level: number; cat: FurnCat }[] = [
   { id: "plants", price: 150, level: 1, cat: "decor" }, { id: "crates", price: 120, level: 1, cat: "decor" }, { id: "posters", price: 180, level: 1, cat: "decor" },
   { id: "rug", price: 220, level: 1, cat: "decor" }, { id: "benches", price: 250, level: 1, cat: "decor" }, { id: "neon", price: 600, level: 4, cat: "decor" },
   { id: "cooler", price: 150, level: 1, cat: "util" }, { id: "board", price: 200, level: 1, cat: "util" }, { id: "vending", price: 600, level: 3, cat: "util" },
-  { id: "coffee", price: 450, level: 2, cat: "util" },
+  { id: "coffee", price: 450, level: 2, cat: "util" }, { id: "rack", price: 900, level: 6, cat: "util" },
+  { id: "mood", price: 1000, level: 7, cat: "util" },
   { id: "radio", price: 400, level: 1, cat: "fun" }, { id: "bag", price: 350, level: 1, cat: "fun" }, { id: "dartboard", price: 300, level: 2, cat: "fun" },
   { id: "tv", price: 700, level: 3, cat: "fun" }, { id: "arcade", price: 900, level: 5, cat: "fun" },
+  { id: "jukebox", price: 700, level: 6, cat: "fun" }, { id: "impact", price: 800, level: 6, cat: "fun" }, { id: "hoop", price: 900, level: 6, cat: "fun" },
+  { id: "capsules", price: 900, level: 7, cat: "fun" }, { id: "dancer", price: 1300, level: 8, cat: "fun" },
   { id: "drones", price: 900, level: 3, cat: "life" }, { id: "aquarium", price: 1200, level: 4, cat: "life" }, { id: "roomba", price: 1100, level: 4, cat: "life" },
+  { id: "holo", price: 1400, level: 7, cat: "life" }, { id: "dog", price: 1800, level: 8, cat: "life" },
   { id: "mezzanine", price: 5000, level: 6, cat: "life" },
 ];
 interface FItem {
@@ -80,9 +87,11 @@ export interface HallHooks {
   /** Un dron ha recibido un tiro (el asistente protesta). */ droneShot(): void;
   /** Café: recarga las cargas del equipamiento. */ coffee(): void;
   /** Frase corta con voz (el robot aspirador). */ say(text: string): void;
+  /** Lo que necesitan los juegos y aparatos de ocio (hallocio.ts). */ ocio: Omit<OcioHooks, "jefe">;
   /** Sonido corto sintetizado. */ beep?(f: number, len: number): void;
 }
 
+const esOcio = (id: string): id is OcioId => (OCIO_IDS as readonly string[]).includes(id);
 const DRINK_PRICE = 15, DRINK_SEC = 60, COFFEE_PRICE = 10;
 const STATIONS = ["ambient", "neon", "pulse", "off"] as const;
 type Station = (typeof STATIONS)[number];
@@ -106,6 +115,7 @@ export class HallProps {
   private arcadeCv = document.createElement("canvas"); private arcadeTex: THREE.CanvasTexture | null = null;
   private roomba: { g: THREE.Group; brushes: THREE.Object3D[]; led: THREE.MeshBasicMaterial; dir: number; turn: number; hurt: number; dust: { m: THREE.Mesh; t: number }[] } | null = null;
   private dartCenter = new THREE.Vector3();
+  /** Sitio del armero sin comprar: anclajes en la pared y su marca en el suelo. */ private hueco = new THREE.Group();
   private rackSlots: { at: THREE.Vector3; uid: number | null; obj: THREE.Object3D | null }[] = [];
   private drones: { g: THREE.Group; eye: THREE.Mesh; target: THREE.Vector3; flee: number; vel: THREE.Vector3; phase: number }[] = [];
   private bag = { pivot: new THREE.Group(), ang: new THREE.Vector2(), vel: new THREE.Vector2() };
@@ -122,7 +132,7 @@ export class HallProps {
 
   constructor(private scene: THREE.Object3D, private colliders: THREE.Box3[], shootables: THREE.Object3D[], private hooks: HallHooks) {
     // Cada objeto se construye en su propio grupo (con sus colisiones, blancos y puntos de uso) y solo se añade al hall
-    // si está comprado en la tienda de mobiliario (`apply`); el armero es gratis.
+    // si está comprado en Intendencia (`apply`).
     let into: THREE.Object3D = scene, cMeshes: THREE.Object3D[] = [], cWorld: THREE.Box3[] = [], cShoot: THREE.Object3D[] = [], cProps: HallProp[] = this.props;
     const begin = (id: FurnId) => {
       const it: FItem = { group: new THREE.Group(), boxes: [], boxLocal: [], boxSrc: [], boxWorld: [], shoot: [], props: [], propLocal: [], on: false };
@@ -137,15 +147,16 @@ export class HallProps {
       if (collide) cMeshes.push(b);
       return b;
     };
-    const canvasPlane = (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
+    const canvasPlane = (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void, rotula = false) => {
       const cv = document.createElement("canvas"); cv.width = px; cv.height = Math.round((px * h) / w); draw(cv.getContext("2d")!, cv.width, cv.height);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      if (rotula) this.rotulos.push(() => { draw(cv.getContext("2d")!, cv.width, cv.height); tx.needsUpdate = true; }); // (con texto: se repinta al cambiar de idioma)
       return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }));
     };
-    const label = (text: string, color: string) => canvasPlane(2.2, 0.36, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = color; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, W / 2, H / 2 + 3); });
+    const label = (text: () => string, color: string) => canvasPlane(2.2, 0.36, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = color; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text(), W / 2, H / 2 + 3); }, true);
 
     begin("rack");
-    // ---------- Armero (pared izquierda, z ≈ 7,5): panel perforado con 6 huecos ----------
+    // ---------- Armero (pared izquierda, z ≈ 7,5): panel perforado con 6 huecos; se compra en Intendencia ----------
     {
       const g = new THREE.Group(); g.position.set(-23.95, 0, 6.8); g.rotation.y = Math.PI / 2; into.add(g); g.updateMatrixWorld(true);
       box(4.4, 2.6, 0.08, 0, 1.95, 0.04, dark, g);
@@ -157,7 +168,8 @@ export class HallProps {
         for (const s of [-0.38, 0.38]) box(0.04, 0.12, 0.14, lx + s, ly - 0.26, 0.16, steel, g); // ganchos
         const at = new THREE.Vector3(lx, ly, 0.22); g.localToWorld(at); this.rackSlots.push({ at, uid: null, obj: null });
       }
-      const sg = label(t("hb.rack"), "#e0a030"); sg.position.set(0, 3.6, 0.1); g.add(sg); compacta(g); // (estante a estante eran 21 llamadas de dibujo)
+      this.buildHueco(g, canvasPlane);
+      const sg = label(() => t("hb.rack"), "#e0a030"); sg.position.set(0, 3.6, 0.1); g.add(sg); compacta(g); // (estante a estante eran 21 llamadas de dibujo)
       cProps.push({ id: "rack", position: new THREE.Vector3(-22.6, 0, 6.8), radius: 3, label: "rack", object: g });
     }
 
@@ -279,7 +291,7 @@ export class HallProps {
     for (const [id, it] of this.items) {
       // (79b) Los muebles de suelo se modelaron en coordenadas del hall: se centran en su grupo para que la pose
       //  guardada sea el centro de su huella.
-      if (isFloorFurniture(id)) {
+      if (isFloorFurniture(id) && !it.group.userData.centrado) {
         it.group.updateMatrixWorld(true);
         const c = new THREE.Box3().setFromObject(it.group).getCenter(new THREE.Vector3()); c.y = 0;
         for (const ch of it.group.children) ch.position.sub(c);
@@ -302,6 +314,35 @@ export class HallProps {
     onLang(() => { this.rotulos.forEach((f) => f()); this.drawStory(); this.drawRecords(this.records); });
   }
 
+  /** Lo que se ve donde irá el armero: dos raíles atornillados con sus seis soportes, el cable de la luz recogido y la marca
+   *  de reserva pintada en el suelo. Ocupa el mismo sitio y desaparece al montarlo. */
+  private buildHueco(sitio: THREE.Object3D, plano: (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void, rotula?: boolean) => THREE.Mesh) {
+    const g = this.hueco, P: PropPart[] = []; g.position.copy(sitio.position); g.rotation.copy(sitio.rotation); g.name = "hueco_armero";
+    const B = (role: PropRole, w: number, h: number, d: number, x: number, y: number, z: number, c = 0.008): PropPart => ({ shape: "box", role, w, h, d, x, y, z, c });
+    const T = (x: number, y: number, z: number, r = 0.016): PropPart => ({ shape: "cyl", role: "steel", r, h: 0.018, x, y, z, rot: [Math.PI / 2, 0, 0], seg: 6 });
+    for (const y of [2.62, 1.47]) {
+      P.push(B("metal", 4.1, 0.09, 0.03, 0, y, 0.015), B("dark", 4.06, 0.026, 0.03, 0, y, 0.034, 0.004)); // (raíl con su ranura)
+      for (const x of [-1.42, 0, 1.42]) { P.push(B("metal", 0.17, 0.2, 0.035, x, y, 0.045, 0.014), B("dark", 0.06, 0.05, 0.05, x, y - 0.03, 0.075)); for (const s of [-1, 1]) P.push(T(x + s * 0.055, y + 0.065, 0.066), T(x + s * 0.055, y - 0.072, 0.066)); }
+      for (const s of [-1, 1]) P.push(B("dark", 0.05, 0.12, 0.05, s * 2.06, y, 0.025), T(s * 1.86, y, 0.05, 0.02));
+    }
+    // Caja de la luz del panel, con el cable recogido y la tapa ciega
+    P.push(B("metal", 0.22, 0.3, 0.07, 2.32, 2.05, 0.035, 0.014), B("dark", 0.15, 0.19, 0.02, 2.32, 2.07, 0.075), T(2.25, 1.94, 0.074, 0.012), T(2.39, 1.94, 0.074, 0.012),
+      { shape: "tube", role: "rubber", r: 0.011, seg: 22, x: 0, y: 0, z: 0, pts: [[2.32, 1.9, 0.05], [2.33, 1.74, 0.07], [2.24, 1.66, 0.07], [2.2, 1.76, 0.06], [2.3, 1.8, 0.075], [2.36, 1.7, 0.06], [2.27, 1.6, 0.05], [2.16, 1.62, 0.03]] });
+    for (const m of coverMeshes(P, 0xe0a030)) { m.castShadow = m.name !== "steel"; g.add(m); }
+    const marca = plano(4.4, 1.1, 1024, (c, W, H) => {
+      c.clearRect(0, 0, W, H); c.strokeStyle = c.fillStyle = "rgba(226,168,64,.85)"; c.lineWidth = 9; const e = 90;
+      for (const [x, y, sx, sy] of [[8, 8, 1, 1], [W - 8, 8, -1, 1], [8, H - 8, 1, -1], [W - 8, H - 8, -1, -1]] as const) { c.beginPath(); c.moveTo(x + sx * e, y); c.lineTo(x, y); c.lineTo(x, y + sy * e); c.stroke(); }
+      c.font = "600 62px 'Arial Narrow', Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; const txt = t("hb.hueco").split("").join("\u200a"); c.fillText(txt, W / 2, H / 2);
+      const w = c.measureText(txt).width / 2 + 26; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = W / 2 + s * (w + 12 + i * 24); c.beginPath(); c.moveTo(x, H / 2 + 20); c.lineTo(x + 11, H / 2 - 20); c.lineTo(x + 22, H / 2 - 20); c.lineTo(x + 11, H / 2 + 20); c.fill(); }
+      c.globalCompositeOperation = "destination-out"; for (let i = 0; i < 900; i++) { c.globalAlpha = Math.random() * 0.7; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 9, 1 + Math.random() * 3); } // (pintura pisada)
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    }, true);
+    const mp = marca.material as THREE.MeshBasicMaterial, luz = new THREE.MeshStandardMaterial({ map: mp.map, transparent: true, roughness: 0.8, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); mp.dispose(); marca.material = luz;
+    marca.rotation.x = -Math.PI / 2; marca.position.set(0, 0.014, 1.0); marca.receiveShadow = true; g.add(marca); this.scene.add(g);
+  }
+
+  /** Quita de una copia lo que no es parte del objeto: dianas invisibles, hologramas, haces y mallas con esqueleto. */
+  private soloVisible(g: THREE.Object3D) { const f: THREE.Object3D[] = []; g.traverse((o) => { if (o.userData.oculto || o.userData.sinIcono || (o as THREE.SkinnedMesh).isSkinnedMesh) f.push(o); }); for (const o of f) o.removeFromParent(); }
   /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
   iconGroup(id: FurnId): THREE.Object3D | null {
     const it = this.items.get(id); if (!it) return null;
@@ -312,7 +353,7 @@ export class HallProps {
       if (first) { const c = first.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); g.add(c); }
       return g;
     }
-    g.add(it.group.clone(true));
+    const c = it.group.clone(true); this.soloVisible(c); g.add(c); const st = this.ocio.estampa(id); if (st) { c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); g.add(st); }
     return g;
   }
 
@@ -435,19 +476,19 @@ export class HallProps {
       const slot = this.trophySlots[i]; if (!slot) continue;
       slot.medal.visible = tr.owned; slot.label.visible = tr.owned; slot.dim.visible = !tr.owned;
     }
-    this.drawRecords(sanitiseRecords(summary.records));
+    this.drawRecords(sanitiseRecords(summary.records)); this.jefe = [...trophyState(summary.bosses)].reverse().find((x) => x.owned)?.boss ?? null;
   }
 
 
   /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
-   *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
+   *  Los de pared, el armero (sin comprar, se ve su hueco) y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
 
   apply(owned: Set<string>, placed: PlacedFurniture[] = this.placed) {
     this.placed = placed;
     const byId = new Map(placed.map((p) => [p.id, p] as const));
     for (const [id, it] of this.items) {
       const pose = isFloorFurniture(id) ? byId.get(id) : undefined;
-      const on = id === "rack" || id === "shop" ? true : pose ? true : !isFloorFurniture(id) && owned.has(id);
+      const on = id === "shop" ? true : pose ? true : !isFloorFurniture(id) && owned.has(id);
       if (on !== it.on) {
         it.on = on;
         if (on) { this.scene.add(it.group); this.colliders.push(...it.boxes); this.shootables.push(...it.shoot); }
@@ -460,6 +501,7 @@ export class HallProps {
       }
       if (on && pose) this.setPose(it, pose);
     }
+    this.hueco.visible = !this.owned("rack"); this.ocio.aplica((id) => this.owned(id));
   }
   private placed: PlacedFurniture[] = [];
   /** Mueve el grupo, recalcula sus colisionadores y desplaza con él sus puntos de uso. */
@@ -473,7 +515,7 @@ export class HallProps {
   /** Clon semitransparente de un mueble para el fantasma de colocación (material compartido verde/rojo). */
   makeGhost(id: string): THREE.Object3D | null {
     const it = this.items.get(id as FurnId); if (!it) return null;
-    const g = it.group.clone(true);
+    const g = it.group.clone(true); this.soloVisible(g); const st = this.ocio.estampa(id); if (st) g.add(st);
     const mat = new THREE.MeshBasicMaterial({ color: 0x7aff9a, transparent: true, opacity: 0.45, depthWrite: false });
     g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = mat; });
     g.userData.ghostMat = mat;
@@ -483,19 +525,25 @@ export class HallProps {
   /** Puntos de uso de lo que está en el hall. */
   activeProps() { const out: HallProp[] = []; for (const it of this.items.values()) if (it.on) out.push(...it.props); return out; }
 
+  /** Juegos y aparatos de ocio. */ private ocio!: HallOcio;
+  /** Último jefe de etapa vencido (para el proyector). */ private jefe: string | null = null;
+  /** Modelos de ocio listos para dibujar sus siluetas (al abrir la tienda). */ cargaOcio() { return this.ocio.cargaTodo(); }
+  /** Has disparado: el perro robot se asusta si está cerca. */ disparo() { this.ocio.disparo(); }
+
   // ---------- Objetos nuevos de la tienda ----------
   private buildExtras(begin: (id: FurnId) => void, into: () => THREE.Object3D, addBox: (b: THREE.Box3) => void, addShoot: (o: THREE.Object3D) => void, addProp: (p: HallProp) => void,
-    k: { steel: THREE.Material; dark: THREE.Material; wood: THREE.Material; box: (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent?: THREE.Object3D) => THREE.Mesh; canvasPlane: (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => THREE.Mesh }) {
+    k: { steel: THREE.Material; dark: THREE.Material; wood: THREE.Material; box: (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent?: THREE.Object3D) => THREE.Mesh; canvasPlane: (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void, rotula?: boolean) => THREE.Mesh }) {
     const { steel, dark, wood, box, canvasPlane } = k;
-    // Terminal de la tienda de mobiliario (gratis; pared derecha, cerca de la entrada)
+    // Terminal de Intendencia (siempre está; pared derecha, cerca de la entrada)
     begin("shop");
     {
       const g = new THREE.Group(); g.position.set(23.35, 0, 4.2); g.rotation.y = -Math.PI / 2; into().add(g);
       box(1.1, 1.0, 0.6, 0, 0.5, 0, new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.6 }), g);
       box(1.0, 0.7, 0.08, 0, 1.4, -0.18, dark, g);
-      const sc = canvasPlane(0.9, 0.6, 256, (c, W, H) => { c.fillStyle = "#0e1a12"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.font = "bold 24px monospace"; c.textAlign = "center"; c.fillText(t("fs.screen1"), W / 2, 50); c.font = "18px monospace"; c.fillText(t("fs.screen2"), W / 2, 90); c.fillStyle = "#f2c040"; c.font = "54px sans-serif"; c.fillText("🛋", W / 2, 152); });
+      const sc = canvasPlane(0.9, 0.6, 256, (c, W, H) => { c.fillStyle = "#0e1a12"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.font = "bold 24px monospace"; c.textAlign = "center"; c.fillText(t("fs.screen1"), W / 2, 50); c.font = "18px monospace"; c.fillText(t("fs.screen2"), W / 2, 90); c.strokeStyle = "#f2c040"; c.lineWidth = 3; // (caja de suministro en isométrica, con su fleje)
+        for (const q of [[[-34, 118], [0, 102], [34, 118], [0, 134], [-34, 118], [-34, 148], [0, 164], [34, 148], [34, 118]], [[0, 134], [0, 164]], [[-17, 110], [17, 126], [17, 156]]]) { c.beginPath(); q.forEach(([x, y], i) => (i ? c.lineTo(W / 2 + x, y) : c.moveTo(W / 2 + x, y))); c.stroke(); } }, true);
       sc.position.set(0, 1.4, -0.135); g.add(sc);
-      const lab = canvasPlane(2.0, 0.34, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("fs.sign"), W / 2, H / 2 + 3); });
+      const lab = canvasPlane(2.0, 0.34, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("fs.sign"), W / 2, H / 2 + 3); }, true);
       lab.position.set(0, 2.2, -0.2); g.add(lab);
       addBox(SHOP_COLLIDER_BOX.clone());
       addProp({ id: "furniture", position: new THREE.Vector3(22.2, 0, 4.2), radius: 2, label: "furniture", object: g });
@@ -601,6 +649,11 @@ export class HallProps {
       }, () => { /* sin modelo: quedan las colisiones */ });
       for (const { box: b } of mezzanineBoxes()) addBox(b);
     }
+    // Ocio (24/12): cada uno en una raíz ya centrada en su huella; lo que se mueve suelto (balón, perro) vive en el hall
+    this.ocio = new HallOcio(this.scene, this.colliders, { ...this.hooks.ocio, jefe: () => this.jefe }, (id) => {
+      begin(id); const g = into(), raiz = new THREE.Group(); g.userData.centrado = true; g.add(raiz);
+      return { raiz, caja: (x0, y0, z0, x1, y1, z1) => addBox(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1))), diana: addShoot, uso: addProp };
+    });
   }
   private dart(pt?: THREE.Vector3) {
     if (!pt) return; const d = pt.distanceTo(this.dartCenter), r = 0.45;
@@ -610,6 +663,7 @@ export class HallProps {
 
   // ---------- Interacción ----------
   interact(id: HallPropId) {
+    if (esOcio(id)) { if (id === "jukebox" && this.station !== "ambient") { this.station = "off"; this.nextStation(true); } this.ocio.interact(id); return; } // (la gramola apaga la radio)
     if (id === "rack") this.hooks.openStorage();
     else if (id === "radio") this.nextStation();
     else if (id === "vending") {
@@ -622,7 +676,7 @@ export class HallProps {
       this.hooks.coffee(); this.hooks.toast(t("hb.coffee")); this.hooks.beep?.(420, 0.2);
     } else if (id === "arcade") this.hooks.toast(t(`hb.arcade.${Math.floor(Math.random() * 3)}`, { n: 1000 + Math.floor(Math.random() * 90) * 100 }));
   }
-  prompt(id: HallPropId) { return t(`hb.use.${id}`, { c: id === "coffee" ? COFFEE_PRICE : DRINK_PRICE, s: t(`hb.st.${this.station}`) }); }
+  prompt(id: HallPropId) { return esOcio(id) ? this.ocio.prompt(id) : t(`hb.use.${id}`, { c: id === "coffee" ? COFFEE_PRICE : DRINK_PRICE, s: t(`hb.st.${this.station}`) }); }
   /** Golpe al saco (puñetazo o tiro): se balancea. */
   hitBag(force: number) {
     const p = this.bag.pivot.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector2(p.x - this.lastPlayer.x, p.z - this.lastPlayer.z).normalize();
@@ -644,7 +698,7 @@ export class HallProps {
     if (this.owned("tv")) this.drawTv(dt);
     if (this.owned("arcade")) this.drawArcade();
     if (this.owned("roomba") && this.roomba) this.roombaTick(dt);
-    this.radioTick(dt);
+    this.radioTick(dt); this.ocio.update(dt, player, inHall);
   }
   /** ¿El jugador está junto al saco? (para que los puñetazos lo muevan). */
   nearBag(p: THREE.Vector3) { const q = this.bag.pivot.getWorldPosition(new THREE.Vector3()); return Math.hypot(p.x - q.x, p.z - q.z) < 1.4; }
@@ -703,7 +757,7 @@ export class HallProps {
 
   // ---------- Armero ----------
   private syncRack() {
-    const items = this.hooks.rackItems();
+    const items = this.owned("rack") ? this.hooks.rackItems() : []; // (sin armero no se monta ninguna)
     this.rackSlots.forEach((s, i) => {
       const it = items[i] ?? null, uid = it?.uid ?? null;
       if (uid === s.uid) return;

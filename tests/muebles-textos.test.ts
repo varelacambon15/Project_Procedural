@@ -17,12 +17,12 @@ const IDS = FURNITURE.map((f) => f.id);
 const fsKeys = (d: Record<string, string>) => Object.keys(d).filter((k) => k.startsWith("fs.")).sort();
 
 describe("muebles textos: catálogo ↔ claves", () => {
-  it("19 muebles: 5 de pared, 13 de suelo y la entreplanta fija (furnplace.ts:16-27)", () => {
-    expect(IDS).toEqual(["plants", "crates", "posters", "rug", "benches", "neon", "cooler", "board", "vending", "coffee", "radio", "bag", "dartboard", "tv", "arcade", "drones", "aquarium", "roomba", "mezzanine"]);
+  it("28 muebles: 5 de pared, 21 de suelo, y el armero y la entreplanta fijos (furnplace.ts:16-27)", () => {
+    expect(IDS).toEqual(["plants", "crates", "posters", "rug", "benches", "neon", "cooler", "board", "vending", "coffee", "rack", "mood", "radio", "bag", "dartboard", "tv", "arcade", "jukebox", "impact", "hoop", "capsules", "dancer", "drones", "aquarium", "roomba", "holo", "dog", "mezzanine"]);
     expect(WALL_FURNITURE).toHaveLength(5);
-    expect(Object.keys(FOOTPRINT)).toHaveLength(13);
+    expect(Object.keys(FOOTPRINT)).toHaveLength(21);
     const fixed = IDS.filter((id) => !(WALL_FURNITURE as readonly string[]).includes(id) && !(id in FOOTPRINT));
-    expect(fixed).toEqual(["mezzanine"]);
+    expect(fixed).toEqual(["rack", "mezzanine"]);
     for (const w of WALL_FURNITURE) expect(IDS).toContain(w);
     for (const f of Object.keys(FOOTPRINT)) expect(IDS).toContain(f);
   });
@@ -42,7 +42,7 @@ describe("muebles textos: catálogo ↔ claves", () => {
     }
   });
 
-  it("ninguna clave fs.n./fs.d. queda sin mueble; par fs.* completo (78=78, pet y modeHelp fuera)", () => {
+  it("ninguna clave fs.n./fs.d. queda sin mueble; par fs.* completo (96=96, pet y modeHelp fuera)", () => {
     for (const d of [MENUS_EN, MENUS_ES]) for (const k of Object.keys(d)) {
       const m = k.match(/^fs\.(?:n|d)\.(\w+)$/);
       if (m) expect(IDS, k).toContain(m[1]);
@@ -50,10 +50,10 @@ describe("muebles textos: catálogo ↔ claves", () => {
     expect(MENUS_EN["fs.n.pet"]).toBeUndefined();
     expect(MENUS_ES["fs.d.pet"]).toBeUndefined();
     expect(fsKeys(MENUS_EN)).toEqual(fsKeys(MENUS_ES));
-    expect(fsKeys(MENUS_EN)).toHaveLength(78);
+    expect(fsKeys(MENUS_EN)).toHaveLength(96);
   });
 
-  it("t() resuelve fs.n.*/fs.d.* de los 19 en ambos idiomas (sin clave cruda)", () => {
+  it("t() resuelve fs.n.*/fs.d.* de los 28 en ambos idiomas (sin clave cruda)", () => {
     const prev = getLang();
     for (const lang of ["en", "es"] as const) {
       setLang(lang);
