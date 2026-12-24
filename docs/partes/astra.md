@@ -38,8 +38,8 @@ Sin lanzador ni lanzallamas generables. No se han certificado el contacto de tod
 
 ## Inspecciones e invocaciones
 
-981603b añade las segundas inspecciones de precisión y ametralladora. Subfusil revisado sobre fc13495, con 1,66 mm por paso en la segunda inspección. Sobre 6242cc0, el temblor por sí solo supera 2 mm por paso en 19 de 21 gestos. En deadeye la variante corta cumple 1,62 mm pero desaparece la mano. Ver docs/astra/animaciones/serie2/super13.md para las mediciones. En revisión los gestos que superan el límite absoluto. Sin cambios en efectos.
+981603b añade las segundas inspecciones de precisión y ametralladora. Subfusil revisado sobre fc13495, con 1,66 mm por paso en la segunda inspección. Sobre 6242cc0, el temblor por sí solo supera 2 mm por paso en 19 de 21 gestos. En deadeye la variante corta cumple 1,62 mm pero desaparece la mano. Ver docs/astra/animaciones/serie2/super13.md para las mediciones. Revisadas las 21 invocaciones editables, dos intentos por cada una. Se conservan las originales. Sin cambios en efectos.
 
 
 
-Último lote · core, spirit, decoy, zerog y shards conservan los originales. En spirit y zerog el pico se concentra en la retirada. En shards el cruce original es más claro.
+Último lote · En spirit y zerog el pico se concentra en la retirada. En shards el cruce original es más claro. Storm baja a 16,97 mm fuera del efecto pero aún supera el límite.
