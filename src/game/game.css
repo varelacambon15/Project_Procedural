@@ -743,3 +743,12 @@ body:not(.touch):has(#pickcard:not([hidden])) #prompt { left: max(170px, calc(50
 body:not(.touch):not(.in-menu):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])) #toast { left: 16px; right: auto; transform: none; top: auto; bottom: 100px; max-width: min(380px, 60vw); box-sizing: border-box; font-size: 14px; }
 /* En ventana baja la tarjeta real (254 px) subía sobre la barra del jefe: baja y se encoge un punto solo con jefe a la vista */
 @media (max-height: 520px) { body:not(.touch):has(#bossbar .hpbar:not([style*="none"])) #pickcard { top: 45%; zoom: .7; } }
+/* Combo raro en ventana baja (jefe + estado + objetivo + tarjeta a la vez): la tarjeta se va a la izquierda y la ayuda de recogida vuelve al centro */
+@media (max-height: 520px) {
+  body:not(.touch):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])) #pickcard { left: 24px; }
+  body:not(.touch):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])):has(#pickcard:not([hidden])) #prompt { left: 50%; }
+  body:not(.touch):has(#pickcard:not([hidden])) #tip { visibility: hidden; }
+  body:not(.touch):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])):has(#pickcard:not([hidden])) #xphud { visibility: hidden; }
+}
+/* La tarjeta manda: el aviso de botín espera detrás de ella (mismo criterio que el consejo con el toast) */
+body:not(.touch):has(#pickcard:not([hidden])) #loot { visibility: hidden; }
