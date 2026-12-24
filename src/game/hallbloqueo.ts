@@ -132,13 +132,15 @@ export class HallBloqueo {
       if (!s.isMeshStandardMaterial || !(s.emissiveIntensity > 0.02) || s.emissive.getHex() === 0) return null;
       const c = s.clone(); c.emissive.set(0); c.emissiveIntensity = 0; c.color.lerp(new THREE.Color(0x14181c), 0.85); if (c.transparent) c.opacity = Math.min(c.opacity, 0.1); return c;
     };
+    // (en un mapa aparte y no en `userData`: SHAFT// clona estos puestos, y clonar pasa `userData` por JSON)
+    const mats = new Map<THREE.Mesh, { on: THREE.Material; off: THREE.Material }>();
     const pone = (k: number) => obj.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material)) return; const u = m.userData as { on?: THREE.Material; off?: THREE.Material };
+      const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material)) return;
       // (el modelo del puesto llega después que el hall: se mira cada vez, y solo cuesta la primera)
-      if (!u.off && k < 1) { const off = apagado(m.material); if (off) { u.on = m.material; u.off = off; } }
-      if (!u.on || !u.off) return;
+      if (!mats.has(m) && k < 1) { const off = apagado(m.material); if (off) mats.set(m, { on: m.material, off }); }
+      const u = mats.get(m); if (!u) return;
       const on = k >= 1 || (k > 0.35 && Math.sin(k * 61) > 0.15 - k); m.material = on ? u.on : u.off; // (arranque: un par de parpadeos y se queda)
-      if (k >= 1 && u.off !== this.reposo) u.off.dispose(); if (k >= 1) { u.on = u.off = undefined; }
+      if (k >= 1) { if (u.off !== this.reposo) u.off.dispose(); mats.delete(m); }
     });
     return { d, fase: "cerrado", k: 0, pos: obj.position.clone().setY(1.5), frente, pone, placa };
   }

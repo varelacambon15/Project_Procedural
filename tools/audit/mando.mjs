@@ -34,7 +34,7 @@ await p.goto(URLA, { waitUntil: "domcontentloaded" }); await p.waitForFunction((
 await p.evaluate(async () => {
   const g = window.__game, I = g.inv; g.debug.manual = true; g.debug.noDraw = true; g.renderer.compileAsync = async () => {};
   g.loading.complete = async () => { g.loading.close(); return true; }; g.start.view.update = () => {}; g.start.view.show = async () => {}; g.invScreen.thumbs.get = g.invScreen.thumbs.photo = async () => "data:,";
-  g.newGame(); g.start.close(); g.state = "play"; await new Promise((r) => setTimeout(r, 600)); g.loading.close(); document.getElementById("loading").hidden = true;
+  g.newGame(); g.progreso.todo = true; g.start.close(); g.state = "play"; await new Promise((r) => setTimeout(r, 600)); g.loading.close(); document.getElementById("loading").hidden = true;
   g.setSetting("dev", true); for (const a of ["lvl10", "cr", "gear", "armor"]) g.start.hooks.dev(a); g.setSetting("dev", false);
   const tipos = ["rifle", "smg", "pistol", "shotgun", "sniper", "lmg", "bullpup", "revolver"]; let uid = 90000;
   for (let i = 0; i < 20; i++) { const s = g.gen.generate(9001 + i * 53, tipos[i % 8]), it = { uid: uid++, spec: { ...s, got: 1 + i }, ammo: s.stats.cargador }; if (i < 2) I.equip[i] = it; else if (i < 13) I.pack[i - 2] = it; else I.storage[i - 13] = it; }
