@@ -260,6 +260,14 @@ export class Placer {
 /** ¿Cabe este objetivo en la sala? (suelo alcanzable en m²) */
 export function taskFits(kind: TaskKind, g: RoomGrid): boolean { return g.area * 0.25 > ({ escort: 90, defend: 60, reactor: 90, hack: 60, hunt: 40 } as const)[kind]; }
 
+/**
+ * Remapeo al empezar la sala (raid.ts): si `kind` no cabe en el suelo `g`, pasa al primer tipo de
+ * `TASK_KINDS` que sí cabe; identidad si ya cabe; `null` si ninguno cabe (la sala se queda limpiando).
+ */
+export function remapTaskKind(kind: TaskKind, g: RoomGrid): TaskKind | null {
+  return taskFits(kind, g) ? kind : (TASK_KINDS.find((x) => taskFits(x, g)) ?? null);
+}
+
 /** Monta el objetivo en una sala. `player` = por dónde se ha entrado; `guards` solo cuenta para la caza. */
 export function makeTask(kind: TaskKind, g: RoomGrid, opt: TaskOpts, player: Pt, rnd: () => number, guards = 0): RoomTask {
   const pl = new Placer(g, rnd, player), mid: Pt = { x: (g.rect.x0 + g.rect.x1) / 2, z: (g.rect.z0 + g.rect.z1) / 2 };

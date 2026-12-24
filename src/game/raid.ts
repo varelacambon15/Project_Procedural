@@ -50,7 +50,7 @@ import { pickObjectiveSpot } from "./objspot";
 import { RoomGrid } from "./roomgrid";
 import { RaidExtras, type ExtraPrompt } from "./raidextras";
 import { EXTRA_ODDS, planExtras } from "./secretplan";
-import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_KINDS, TASK_SIZE, isTask, makeTask, taskFits, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
+import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_SIZE, isTask, makeTask, remapTaskKind, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
 import { TaskView } from "./goalview";
 import { segmentBlocked } from "./projblock";
 import type { Objective } from "./campaign";
@@ -390,7 +390,7 @@ export class Raid {
   /** Empieza el objetivo de la sala. Devuelve false si no cabe (incursión): se queda en limpiarla. */
   private beginTask(st: RoomState, kind: TaskKind, player: THREE.Vector3, o: Objective | null): boolean {
     const O = RAID_ORIGIN, r = st.room, raid = !o, g = this.grid(st, player), rnd = rng((((this.map?.seed ?? 1) ^ 0x2f6b1d) + r.i * 7919) >>> 0);
-    if (raid && !taskFits(kind, g)) { const k = TASK_KINDS.find((x) => taskFits(x, g)); if (!k) return false; kind = k; }
+    if (raid) { const k = remapTaskKind(kind, g); if (!k) return false; kind = k; }
     if (kind === "hunt") {
       if (raid) { st.queue.shift(); st.prey = this.spawnIn(st, player, (["cybercaptain", "cyberelite", "commander"] as const)[this.opt.difficulty]); }
       st.guards = [];
