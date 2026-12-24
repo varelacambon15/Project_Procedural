@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque decoKit del bucle de salas (solo medición, tools/decokit-costes.ts): apagada por defecto;
+ *  encendida separa la deco propia (prep + bucle) de shell/emblem/signature del kit y de extras.sweep. */
+export const decoProbe = {
+  on: false,
+  decoPrepMs: 0, decoBuildMs: 0, shellMs: 0, emblemMs: 0, signatureMs: 0, sweepMs: 0, decoKitMs: 0,
+  rooms: 0, decoPieces: 0, shellCalls: 0, shellMeshes: 0, emblemCalls: 0, emblemMeshes: 0, signatureCalls: 0, signatureMeshes: 0, sweepCalls: 0, sweepMeshes: 0,
+  reset() { this.decoPrepMs = this.decoBuildMs = this.shellMs = this.emblemMs = this.signatureMs = this.sweepMs = this.decoKitMs = 0; this.rooms = this.decoPieces = this.shellCalls = this.shellMeshes = this.emblemCalls = this.emblemMeshes = this.signatureCalls = this.signatureMeshes = this.sweepCalls = this.sweepMeshes = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1228,9 +1236,13 @@ export class Raid {
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
+      const dk0 = decoProbe.on ? performance.now() : 0; let dkL = dk0;
+      const dkMark = (k: "decoPrepMs" | "decoBuildMs" | "shellMs" | "emblemMs" | "signatureMs") => { if (decoProbe.on) { const t = performance.now(); decoProbe[k] += t - dkL; dkL = t; } };
       if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
         const dmat: Record<DecoRole, THREE.Material> = { metal: coverMat, dark: rackMat, pipe: pipeMat, glass: glassMat, accent: roomAccent, screen: screenMat, glow: panel, green: greenMat, warm: warmMat };
+        dkMark("decoPrepMs");
+        if (decoProbe.on) decoProbe.decoPieces += room.deco.length;
         for (const s of room.deco) {
           let m: THREE.Mesh;
           if (s.shape === "plane") m = new THREE.Mesh(new THREE.PlaneGeometry(s.w ?? 1, s.d ?? 1), dmat[s.role]);
@@ -1243,15 +1255,24 @@ export class Raid {
           g.add(m); this.hooks.shootables.push(m);
         }
       }
+      dkMark("decoBuildMs");
       // Geometría propia del kit: cerchas de nave, torres lejanas, equipos de azotea...
-      const kid = g.children.length;
+      const kid = g.children.length; let kPrev = kid;
       kit.shell?.(skin, room, H, doors);
+      dkMark("shellMs");
+      if (decoProbe.on) { decoProbe.shellMeshes += g.children.length - kPrev; kPrev = g.children.length; if (kit.shell) decoProbe.shellCalls++; }
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
       // (SHAFT//: en la sala de llegada va la cabina; una pieza central la atravesaba y podía tapar la puerta)
       const cabinHere = this.propMode === "shaft" && room.kind === "start";
       if (!cabinHere) kit.emblem?.(skin, room, doors, H);
+      dkMark("emblemMs");
+      if (decoProbe.on) { decoProbe.emblemMeshes += g.children.length - kPrev; kPrev = g.children.length; if (!cabinHere && kit.emblem) decoProbe.emblemCalls++; }
       if (SIGNATURE_HAZARDS && !cabinHere) kit.signature?.(skin, room, doors, hazardAt);
+      dkMark("signatureMs");
+      if (decoProbe.on) { decoProbe.signatureMeshes += g.children.length - kPrev; kPrev = g.children.length; if (SIGNATURE_HAZARDS && !cabinHere && kit.signature) decoProbe.signatureCalls++; }
+      const sw0 = g.children.length;
       this.extras?.sweep(room, g, O, kid);
+      if (decoProbe.on) { const t = performance.now(); decoProbe.sweepMs += t - dkL; decoProbe.decoKitMs += t - dk0; decoProbe.rooms++; if (this.extras) { decoProbe.sweepCalls++; decoProbe.sweepMeshes += g.children.length - sw0; } }
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
       // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
