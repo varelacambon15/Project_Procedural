@@ -247,6 +247,14 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de stepFeet (solo medición, tools/stepfeet-costes.ts): apagada por defecto; encendida
+ *  separa prep/Footwork.step/dip/matrices/poseLegs en la rama activa (tras el filtro de entrada). */
+export const stepProbe = {
+  on: false,
+  prepMs: 0, stepMs: 0, dipMs: 0, matricesMs: 0, poseLegsMs: 0, totalMs: 0, calls: 0,
+  reset() { this.prepMs = this.stepMs = this.dipMs = this.matricesMs = this.poseLegsMs = this.totalMs = 0; this.calls = 0; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1498,14 +1506,21 @@ export class Dummy {
     const inner = m.rig.get("mov_muslo_der")?.parent, off = !this.alive || this.ragdolled || (this.fallT >= 0 && (knockPose(this.fallT)?.tilt ?? 0) > 0.12) || this.looseW > 0.02 || this.landW > 0.05 || this.liftT > 0 || !!this.stasisB || !inner;
     if (off) { this.footwork.reset(); this.feetW = 0; return; }
     const g = (this.legsGeo ??= legGeo(m.rig)); if (!g) return;
+    const tp0 = stepProbe.on ? performance.now() : 0; let tpL = tp0;
+    const tpMark = stepProbe.on ? (k: "prepMs" | "stepMs" | "dipMs" | "matricesMs" | "poseLegsMs") => { const t = performance.now(); stepProbe[k] += t - tpL; tpL = t; } : null;
+    const tpEnd = stepProbe.on ? () => { stepProbe.totalMs += performance.now() - tp0; stepProbe.calls++; } : null;
     // Cubierto y sin nada que disparar todavía (o recargando): se agacha; se asoma medio segundo antes del tiro
     const duck = this.squadHold && this.windT <= 0 && this.attackT <= 0 && ((this.chase?.cd ?? 0) > 0.5 || !this.seesPlayer) ? 1 : 0; this.coverK += (duck - this.coverK) * Math.min(1, dt * 6);
     const s = (this.kind.scale ?? 1), P = this.group.position, aim = this.kind.gun ? this.aimW : 0;
+    tpMark?.("prepMs");
     this.footwork.step(dt, P.x, P.z, this.group.rotation.y, s, g, 0.05 + 0.1 * aim, Math.max((this.kind.gun === "sniper" ? 0.2 : 0.035) * aim, this.coverK * 0.3));
+    tpMark?.("stepMs");
     this.feetW = Math.min(1, this.feetW + dt * 7); this.body.position.y -= this.footwork.dip * s * this.feetW;
-    this.body.updateWorldMatrix(true, false); inner.updateWorldMatrix(true, false); poseLegs(this.footwork, m.rig, inner, g, s, P.y, this.feetW);
+    tpMark?.("dipMs");
+    this.body.updateWorldMatrix(true, false); inner.updateWorldMatrix(true, false); tpMark?.("matricesMs"); poseLegs(this.footwork, m.rig, inner, g, s, P.y, this.feetW);
     // (el resto de la animación —brazos, vaivén— va con el paso real)
     if (Math.hypot(this.footwork.vx, this.footwork.vz) > 0.2) this.walkT = this.footwork.phase * Math.PI * 2 + Math.PI * 1.5;
+    tpMark?.("poseLegsMs"); tpEnd?.();
   }
   /** Postura del arma: quien dispara la lleva siempre a dos manos; quien pega de cerca, solo entre golpe y golpe. */
   private holdWeapon(moving: number) {
