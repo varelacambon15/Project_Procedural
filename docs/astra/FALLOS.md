@@ -45,6 +45,10 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 **Sospecha** en `src/game/gun.ts:2971-2973`. El objetivo se calcula con un desplazamiento fijo desde el guardamonte. Comparar contra la posición de cada gatillo.
 
 ### Se nota
+#### AST-023 · El pulgar se queda corto en C987-KF · A
+
+- Visor bccc229. C987-KF 17 en cadera, disparar con más de una bala. Alrededor de 0,217 s la separación estimada a la cresta es de 20,88–29,64 mm en 2 de 2 resoluciones. Se espera contacto hasta el clic. [Segunda fila](animaciones/serie2/martA1280.webp). La hoja no permite confirmar la distancia a ojo. HTTP 404 sin relación establecida.
+- Sospecha en vmhammer.ts, cockThumb. La cresta estimada usa un desplazamiento fijo respecto al pivote. Contrastar la geometría con la trayectoria antes de retocar el agarre.
 #### AST-022 · El dedo no llega al módulo lateral · A
 
 - Visor ad076e2, prototipos descartados. En cadera activar el módulo de Ripsaw 57 (6) o Kestrel (25). A 0,10 s en 4 de 4 casos por intento la yema estimada queda a más de 24 mm del centro de la cara trasera. Debería tocar el interruptor. [Primer intento](animaciones/serie2/devB1280.webp) y [segundo](animaciones/serie2/devC1280.webp), filas 2 y 3. HTTP 404 sin relación establecida.

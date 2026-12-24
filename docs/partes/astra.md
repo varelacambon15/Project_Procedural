@@ -28,3 +28,10 @@ Sin nuevos fallos del mundo en estas pruebas. Las fichas históricas identifican
 ## Pendiente
 
 Sin lanzador ni lanzallamas generables. No se han certificado el contacto de todas las falanges, la latencia sonora ni el rendimiento de GPU. Los vídeos privados reproducen tiempo simulado. Recomiendo verificar en partida las manos al interrumpir una animación con otra y revisar el encuadre del cargador trasero.
+
+## Segunda serie en astra/animaciones-2 · hasta la ficha 12
+
+- 9da1498 y 426e4e7 incorporan dos gestos de granada sin copia en mano y golpes por clase. ad076e2 reduce el máximo de muñeca durante el salto de 9,41 a 1,41 mm.
+- Se mantienen inventario, equipamiento, cambio de arma, interruptor y pulgar originales tras los ensayos. Comparativas en docs/astra/animaciones.md. Los registros de arma usan el visor con catálogo anterior a 0.30, sin GPU de jugador.
+- Para A, en 18c9d40 el cambio pierde un modelo durante uno o dos pasos. En ad076e2 la Ripsaw 6 queda a 46,55 mm del punto de activación en el segundo prototipo. En bccc229 los dos armazones de acción simple tienen pivote pero C987-KF 17 no llega bien a la cresta.
+- Recomiendo medir discontinuidades respecto a la trayectoria prevista además del desplazamiento absoluto. Para recorrer 437 mm a menos de 2 mm por paso harían falta 3,65 s. Se conserva el límite vigente.
