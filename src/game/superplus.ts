@@ -10,7 +10,7 @@ import type { AnimeFx } from "./animefx";
 import { SUPERS, type SuperId } from "./supers";
 import { forja, holoSoldado, quitaHolo } from "./energiamat";
 import { pieza3d, preparaSuper3d } from "./super3d";
-import { PALM, heldGun, holdGun, type HeldGun } from "./gunpose";
+import { HoloTirador } from "./holotirador";
 import { segmentBlocked } from "./projblock";
 
 /** Lo que `SuperFx` presta: escena, efectos, daño en área y cámara. */
@@ -59,7 +59,7 @@ export class SuperPlus {
   private disco: { g: THREE.Group; mat: THREE.ShaderMaterial; p: THREE.Vector3; v: THREE.Vector3; dest: Dummy | null; last: Dummy | null; n: number; lejos: number; vuelve: boolean } | null = null;
   private cebo: { d: Dummy; holo: THREE.Group } | null = null;
   private duelos: Duelo[] = []; private reparto = 0;
-  private ecos: { g: THREE.Group; arma: THREE.Group; held: HeldGun | null; p: THREE.Vector3; blanco: Dummy | null; kick: number }[] = [];
+  private ecos: HoloTirador[] = [];
   private puno: { m: THREE.Mesh; mat: THREE.ShaderMaterial; p: THREE.Vector3; d: THREE.Vector3; v: number; lejos: number; fin: number; roto: number; hit: Set<Dummy>; boom: boolean } | null = null;
   private sierpe: { cabeza: THREE.Mesh; cuerpo: THREE.InstancedMesh; mats: THREE.ShaderMaterial[]; p: THREE.Vector3; d: THREE.Vector3; via: THREE.Vector3[]; presa: Dummy | null; cd: number; pasa: number; hit: Map<Dummy, number>; caza: boolean } | null = null;
   private corte: { velo: THREE.Mesh; list: Dummy[]; planos: { n: THREE.Vector3; p: THREE.Vector3 }[]; next: number; hecho: boolean } | null = null;
@@ -103,9 +103,7 @@ export class SuperPlus {
       case "echoes": {
         const der = new THREE.Vector3(-eye.dir.z, 0, eye.dir.x).normalize();
         for (let i = 0; i < Math.min(ECO_SITIO.length, tl.count ?? 3); i++) {
-          const g = holoSoldado(this.col, 1.84), arma = new THREE.Group(), p = pie.clone().addScaledVector(der, ECO_SITIO[i][0] * 0.3); ((g.userData.rig as Map<string, THREE.Object3D> | undefined)?.get("mov_antebrazo_der") ?? g).add(arma); arma.position.copy(PALM.der); g.position.copy(p); this.k.scene.add(g);
-          const e = { g, arma, held: null as HeldGun | null, p, blanco: null as Dummy | null, kick: 0 }; this.ecos.push(e);
-          void H.arma?.().then((w) => { if (!w || !this.ecos.includes(e)) return; const mat = this.matHolo(g), caja = new THREE.Group(); if (w.muzzle && w.support) e.held = heldGun(w.group, w.grip, w.muzzle, w.support, false, w.mag); w.group.position.sub(w.grip); caja.add(w.group); w.group.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { m.userData.compartida = true; if (mat) m.material = mat; } }); arma.add(caja); }).catch(() => undefined);
+          const p = pie.clone().addScaledVector(der, ECO_SITIO[i][0] * 0.3); this.ecos.push(new HoloTirador(this.k.scene, this.col, p, 1.84, H.arma && (() => H.arma!())));
           F.anillo(p.clone().setY(p.y + 0.05), this.col, 2, 0.5); F.haz(p, p.clone().setY(p.y + 3.4), this.col, 0.4, 0.35);
         }
         F.onda(pie, this.col, 6, "energia"); this.k.punch(5, 0); H.flash?.(0.2, this.col); H.shake(0.15); return true;
@@ -221,23 +219,19 @@ export class SuperPlus {
   }
 
   // ---------- Escuadra eco ----------
-  private matHolo(g: THREE.Object3D): THREE.Material | null { let r: THREE.Material | null = null; g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !r) r = m.material as THREE.Material; }); return r; }
   /** Boca del arma de una copia (o la altura del hombro, mientras el arma llega). */
-  private bocaEco(e: { g: THREE.Group; arma: THREE.Group; held: HeldGun | null }) { return e.held ? e.arma.localToWorld(e.held.muzzle.clone()) : e.g.localToWorld(new THREE.Vector3(0, 1.4, 0.8)); }
   private ecosTick(t: number, dt: number, o: THREE.Vector3) {
     const eye = this.ojo(o), F = this.f, der = new THREE.Vector3(-eye.dir.z, 0, eye.dir.x).normalize(), fr = new THREE.Vector3(der.z, 0, -der.x), list = this.k.alive(), mira = enMira(eye.o, eye.dir, list, 60, 0.12), fin = this.k.dur("echoes") - t;
     this.ecos.forEach((e, i) => {
       const [a, b] = ECO_SITIO[i], ojos = o.clone().setY(o.y + 1.2), want = ojos.clone().addScaledVector(der, a).addScaledVector(fr, b), muro = segmentBlocked(ojos, want); if (muro) want.copy(muro).lerp(ojos, 0.3);
-      e.p.lerp(want, Math.min(1, dt * 7)); e.p.y = this.k.pie(want).y; e.g.position.copy(e.p); e.kick = Math.max(0, e.kick - dt * 7);
-      const pecho = e.p.clone().setY(e.p.y + 1.3); e.blanco = mira ?? (e.blanco?.alive && !segmentBlocked(pecho, e.blanco.center) ? e.blanco : list.filter((d) => d.center.distanceTo(pecho) < 38 && !segmentBlocked(pecho, d.center)).sort((x, y) => x.center.distanceTo(pecho) - y.center.distanceTo(pecho))[i] ?? null);
-      const at = e.blanco ? e.blanco.center : eye.o.clone().addScaledVector(eye.dir, 40), to = at.clone().sub(pecho); e.g.rotation.y = Math.atan2(to.x, to.z);
-      // (misma postura que los soldados: hombro, empuñadura y guardamanos; eje del modelo: +X al frente)
-      const rig = e.g.userData.rig as Map<string, THREE.Object3D> | undefined; if (rig && e.held) holdGun(rig, e.arma, e.held, new THREE.Vector3(Math.hypot(to.x, to.z), to.y, 0).normalize(), 1, e.kick, 0);
+      e.p.lerp(want, Math.min(1, dt * 7)); e.p.y = this.k.pie(want).y; 
+      const pecho = e.pecho; e.blanco = mira ?? (e.blanco?.alive && !segmentBlocked(pecho, e.blanco.center) ? e.blanco : e.aTiro(list, 38)[i] ?? null);
+      e.encara(e.blanco ? e.blanco.center : eye.o.clone().addScaledVector(eye.dir, 40), dt);
       if (Math.random() < dt * 1.2) F.descarga(pecho, this.col, 0.5, 1); if (fin < 0.5 && Math.random() < dt * 20) F.lineas(pecho, this.col, 0.7, 3);
     });
   }
   /** Has disparado: las copias disparan a la vez, cada una a lo suyo. */
-  disparo() { if (this.id !== "echoes") return; for (const e of this.ecos) { e.kick = 1; const a = this.bocaEco(e), b = e.blanco?.alive ? e.blanco.center.add(new THREE.Vector3(azar(-0.15, 0.15), azar(-0.25, 0.25), azar(-0.15, 0.15))) : a.clone().addScaledVector(this.ojo(a).dir, 30); this.f.haz(a, b, this.col, 0.035, 0.1, 0.9); this.f.impacto(a, this.col, 0.28, 0.06); } }
+  disparo() { if (this.id !== "echoes") return; for (const e of this.ecos) { e.kick = 1; const a = e.boca(), b = e.blanco?.alive ? e.blanco.center.add(new THREE.Vector3(azar(-0.15, 0.15), azar(-0.25, 0.25), azar(-0.15, 0.15))) : a.clone().addScaledVector(this.ojo(a).dir, 30); this.f.haz(a, b, this.col, 0.035, 0.1, 0.9); this.f.impacto(a, this.col, 0.28, 0.06); } }
   /** Has acertado con `dmg`: cada copia hace una parte de ese daño a su blanco. */
   acierto(dmg: number) { if (this.id !== "echoes" || !this.ecos.length) return; const tl = SUPERS.echoes; for (const e of this.ecos) if (e.blanco?.alive) { this.f.impacto(e.blanco.center, this.col, 0.4, 0.1); this.golpea(e.blanco, dmg * (tl.frac ?? 0.35) * this.k.power(), null); } }
 
@@ -354,7 +348,7 @@ export class SuperPlus {
       if (id === "ascend") { const p = this.k.pie(o); F.onda(p, this.col, 7, "energia"); F.explosion(o.clone().setY(o.y + 0.2), this.col, 2.2, { rayos: true, humo: false }); this.k.blast(p, 260 * P, 7, "electrico", 1.3); this.k.punch(6, 0); this.k.hooks.shake(0.35); }
     }
     for (const q of [...this.duelos]) this.suelta(q);
-    this.quitaDisco(); if (this.cebo) { quitaHolo(this.cebo.holo); this.cebo = null; } for (const e of this.ecos) quitaHolo(e.g); this.ecos = [];
+    this.quitaDisco(); if (this.cebo) { quitaHolo(this.cebo.holo); this.cebo = null; } for (const e of this.ecos) e.quita(); this.ecos = [];
     if (this.puno) { this.puno.m.removeFromParent(); this.puno.m.children[0]?.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); if (m.material !== this.puno!.mat) (m.material as THREE.Material).dispose(); } }); this.puno.mat.dispose(); this.puno = null; }
     if (this.sierpe) { this.sierpe.cabeza.removeFromParent(); this.sierpe.cuerpo.removeFromParent(); this.sierpe.cuerpo.dispose(); for (const m of this.sierpe.mats) m.dispose(); this.sierpe = null; }
     if (seco) this.bolas = []; if (this.corte) { this.corte.velo.removeFromParent(); this.corte.velo.geometry.dispose(); (this.corte.velo.material as THREE.Material).dispose(); this.corte = null; } this.id = null; this.fin = false;

@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import type { HandPose } from "./arms";
-import { cupula, holoSoldado, quitaHolo } from "./energiamat";
+import { cupula } from "./energiamat";
+import { HoloTirador } from "./holotirador";
 import { SUPERS, coreWaves, sampleHand, seekerSalvos, track, type HandKey, type SuperId } from "./supers";
 import { falloff } from "./grenades";
 import { segmentBlocked } from "./projblock";
@@ -71,7 +72,8 @@ const FIJAS = new Set<SuperId>(["orbital", "vortex", "zerog", "timestop", "disc"
 export class SuperFx {
   private vfx: Vfx[] = [];
   private missiles: Missile[] = [];
-  /** Torreta centinela y holograma señuelo (mientras dura su efecto). */ private sentry: THREE.Group | null = null; private holo: THREE.Group | null = null;
+  /** Torreta centinela y holograma señuelo (mientras dura su efecto). */ private sentry: THREE.Group | null = null; private holo: HoloTirador | null = null;
+  /** Tiros que lleva el señuelo (para las ráfagas). */ private decoyShots = 0;
   /** Bomba espiritual: la esfera que crece sobre el jugador durante la invocación y, al lanzarla, su vuelo. */
   private orb: { core: THREE.Mesh; halo: THREE.Mesh; shell: THREE.Mesh; v: THREE.Vector3 | null; to: THREE.Vector3 | null; t: number } | null = null;
   /** Rastro del Impulso (tramo que quema). */ private trail: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
@@ -128,7 +130,7 @@ export class SuperFx {
   /** Puntapié de cámara: positivo aleja (estallido), negativo acerca (carga/golpe); el alabeo da tirón lateral. */
   private punch(fov: number, roll = 0) { this.cinFov += fov; this.cinRoll += roll; }
   /** Dónde está el señuelo (los enemigos van a por él), o null. */
-  get decoyPos(): THREE.Vector3 | null { return this.active?.id === "decoy" && this.holo ? this.holo.position : this.active?.id === "swap" ? this.plus.ceboPos : null; }
+  get decoyPos(): THREE.Vector3 | null { return this.active?.id === "decoy" && this.holo ? this.holo.p : this.active?.id === "swap" ? this.plus.ceboPos : null; }
   /** Segundos que quedan de efecto activo (0 si no hay). */
   get activeLeft() { return this.active ? Math.max(0, this.dur(this.active.id) - this.active.t) : 0; }
   get activeTotal() { return this.active ? this.dur(this.active.id) : 1; }
@@ -155,7 +157,7 @@ export class SuperFx {
     if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true);
     this.cast_ = null; this.active = null; this.beamTick(-1);
     this.slow_ = null; this.cinFov = 0; this.cinRoll = 0;
-    if (this.sentry) this.scene.remove(this.sentry); if (this.holo) quitaHolo(this.holo);
+    if (this.sentry) this.scene.remove(this.sentry); this.holo?.quita();
     this.sentry = this.holo = null;
     for (const m of this.missiles) this.scene.remove(m.mesh);
     this.missiles = [];
@@ -227,7 +229,7 @@ export class SuperFx {
       if (a.id === "dome") this.domeTick(a, dt);
       if (a.id === "dash" && a.t >= a.next && this.trail) { a.next += tl.interval ?? 0.25; this.trailTick(); }
       if (a.id === "leech" && a.t >= a.next) { a.next += tl.interval ?? 0.25; this.drain(origin); }
-      if (a.id === "decoy" && this.holo && Math.random() < dt * 4) this.fx.descarga(this.holo.position.clone().setY(this.holo.position.y + 0.4 + Math.random() * 1.2), this.hue("decoy"), 0.45, 1); // (la señal salta: el holograma llama la atención)
+      if (a.id === "decoy") this.decoyTick(a, dt);
       if (a.t >= this.dur(a.id)) {
         if (esPlus(a.id)) this.plus.acaba(a.id, origin);
         if (a.id === "orbital") this.orbitalBlast(a.at);
@@ -236,9 +238,9 @@ export class SuperFx {
         if (a.id === "dash") this.trail = null;
         if (a.id === "sentry" && this.sentry) { this.fx.explosion(this.sentry.position.clone().setY(0.8), COLOR.sentry, 1.3, { rayos: true }); this.scene.remove(this.sentry); this.sentry = null; }
         if (a.id === "decoy" && this.holo) {
-          const p = this.holo.position.clone(), r = SUPERS.decoy.radius ?? 6;
+          const p = this.holo.p.clone(), r = SUPERS.decoy.radius ?? 6;
           this.fx.explosion(p.clone().setY(p.y + 0.9), COLOR.decoy, r * 0.6, { rayos: true }); this.fx.onda(p.clone().setY(p.y + 0.02), COLOR.decoy, r, "energia");
-          this.blast(p, (SUPERS.decoy.damage ?? 400) * this.power, r, "electrico", 1); quitaHolo(this.holo); this.holo = null; this.hooks.sound("boom"); this.hooks.shake(0.3);
+          this.blast(p, (SUPERS.decoy.damage ?? 400) * this.power, r, "electrico", 1); this.holo.quita(); this.holo = null; this.hooks.sound("boom"); this.hooks.shake(0.3);
           this.punch(5, 1); this.slowmo(0.22); this.hooks.flash?.(0.4, COLOR.decoy);
         }
         this.active = null;
@@ -397,10 +399,10 @@ export class SuperFx {
       }
       case "leech": F.onda(pie, hue, 7, "energia"); this.hooks.sound("zap"); break;
       case "decoy": {
-        const p = this.aimAt(tl.range ?? 12, o).setY(0); const g = new THREE.Group(); g.position.copy(p);
-        const cuerpo = holoSoldado(0x2ad8f0); g.add(cuerpo); g.rotation.y = Math.atan2(o.x - p.x, o.z - p.z) + Math.PI; // (de espaldas a ti: les planta cara)
+        const p = this.pie(this.aimAt(tl.range ?? 12, o)), H = this.hooks, h = new HoloTirador(this.scene, 0x2ad8f0, p, 1.8, H.arma && (() => H.arma!())), g = h.g;
+        g.rotation.y = Math.atan2(o.x - p.x, o.z - p.z) + Math.PI; this.active!.next = 0.55; // (de espaldas a ti: les planta cara; el primer tiro, cuando ya lo has visto aparecer)
         const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2ad8f0, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); ring.scale.setScalar(0.8); ring.position.y = 0.03; ring.userData.compartida = true; g.add(ring);
-        this.scene.add(g); this.holo = g; F.haz(this.pie(p), this.pie(p).setY(6), hue, 0.7, 0.4, 0.7); F.descarga(p.clone().setY(p.y + 1), hue, 0.9, 5);
+        this.holo = h; F.haz(p.clone(), p.clone().setY(p.y + 6), hue, 0.7, 0.4, 0.7); F.descarga(p.clone().setY(p.y + 1), hue, 0.9, 5);
         this.hooks.sound("zap"); break;
       }
       case "spirit": this.launchOrb(o); break;
@@ -612,6 +614,21 @@ export class SuperFx {
     const prev = g.userData.sentry as SentryState | undefined;
     g.userData.pitchAxis = glb ? "z" : "x";
     g.userData.sentry = { deploy: prev?.deploy ?? 0, groundY: g.position.y, barrels, barrelBase: barrels.map((b) => b.position.clone()), barrelNext: prev?.barrelNext ?? 0, antenna, legs, legsBase: legs?.position.y ?? 0 } satisfies SentryState;
+  }
+  /**
+   * El señuelo se defiende: se gira hacia el enemigo más cercano que tenga a tiro y le suelta ráfagas cortas. Pega menos que
+   * la torreta (lo suyo es atraer y estallar) y no se mueve: sigue siendo un blanco.
+   */
+  private decoyTick(a: NonNullable<SuperFx["active"]>, dt: number) {
+    const h = this.holo; if (!h) return; const tl = SUPERS.decoy, hue = this.hue("decoy"), F = this.fx, max = tl.shotRange ?? 30, n = tl.burst ?? 4;
+    if (Math.random() < dt * 4) F.descarga(h.p.clone().setY(h.p.y + 0.4 + Math.random() * 1.2), hue, 0.45, 1); // (la señal salta: el holograma llama la atención)
+    if (!h.blanco?.alive || h.blanco.center.distanceTo(h.pecho) > max || segmentBlocked(h.pecho, h.blanco.center)) h.blanco = h.aTiro(this.alive(), max)[0] ?? null;
+    const at = h.blanco ? h.blanco.center : h.pecho.add(new THREE.Vector3(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)).multiplyScalar(10));
+    const falta = h.encara(at, dt, dt * 7); if (!h.blanco || a.t < a.next || falta > 0.15) return;
+    const fin = ++this.decoyShots % n === 0; a.next = a.t + (fin ? tl.pause ?? 0.75 : tl.interval ?? 0.11); h.kick = 1;
+    const m = h.boca(), c = h.blanco.center.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.3)), v = c.clone().sub(m).normalize();
+    F.haz(m, c, hue, 0.05, 0.11); F.impacto(m, hue, 0.34, 0.07); F.lineas(m.clone().addScaledVector(v, 0.25), hue, 0.35, 3); F.impacto(c, hue, 0.4, 0.1); if (fin) F.descarga(c, hue, 0.5, 2);
+    this.hooks.onHit(h.blanco, h.blanco.center, (tl.shot ?? 34) * this.power, null); this.hooks.sound("shot");
   }
   private sentryTick(a: NonNullable<SuperFx["active"]>, dt: number) {
     const g = this.sentry; if (!g) return;

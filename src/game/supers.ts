@@ -4,9 +4,10 @@
 import data from "./supers.json";
 
 export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent" | "disc" | "swap" | "mutiny" | "echoes" | "titan" | "leviathan" | "rift" | "ascend";
-export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent", "disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend"];
+/** (El Leviatán está retirado desde el 24/12: una serpiente gigante no pega con el juego. Pendiente de sustituto.) */
+export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent", "disc", "swap", "mutiny", "echoes", "titan", "rift", "ascend"];
 /** Supremas (24/12): más fuertes, se cargan más despacio y solo salen en el sorteo cuando ya tienes unas cuantas normales. */
-export const SUPREMES: readonly SuperId[] = ["spirit", "titan", "leviathan", "rift", "ascend"];
+export const SUPREMES: readonly SuperId[] = ["spirit", "titan", "rift", "ascend"];
 export const isSupreme = (id: SuperId | null | undefined) => SUPREMES.includes(id as SuperId);
 /** Velocidad de carga de las supremas y cuántas normales hay que tener para que entren en el sorteo. */
 export const SUPREME = { charge: 0.6, needs: 5 } as const;
@@ -20,7 +21,7 @@ export type Ease = "in" | "out" | "back"
 export interface Timeline {
   duration: number; hit: number; cost: number;
   /** Segundos que dura el efecto tras invocar (sobrecarga, tormenta). */ active?: number;
-  damage?: number; radius?: number; rate?: number; interval?: number; range?: number;
+  /** Holograma señuelo: daño por bala, alcance, balas por ráfaga y pausa entre ráfagas (s). */ shot?: number; shotRange?: number; burst?: number; pause?: number; damage?: number; radius?: number; rate?: number; interval?: number; range?: number;
   /** Estasis: daño extra que reciben los congelados. Égida: fracción del daño que se recibe. Ojo letal: daño crítico. */
   vuln?: number; guard?: number; crit?: number;
   /** Enjambre: misiles. Vórtice: radio de atracción y daño de cada tic. */

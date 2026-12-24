@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SUPERS, SUPER_IDS, SuperMeter, sampleHand, track } from "../src/game/supers";
 
 describe("súperes: datos", () => {
-  it("hay treinta y cada línea de tiempo es coherente", () => {
-    expect(SUPER_IDS).toHaveLength(30);
+  it("hay veintinueve y cada línea de tiempo es coherente", () => {
+    expect(SUPER_IDS).toHaveLength(29);
     for (const id of SUPER_IDS) {
       const s = SUPERS[id];
       expect(s.hit).toBeGreaterThan(0); expect(s.hit).toBeLessThan(s.duration);
@@ -70,7 +70,7 @@ describe("súper: detonación de núcleo en oleadas y enjambre en salvas", () =>
 
 describe("súperes: fichas y Spirit Nova", () => {
   it("el sorteo da una súper bloqueada sin repetir y excluye a Spirit Nova", () => {
-    expect(ROLLABLE_IDS).toHaveLength(29); expect(ROLLABLE_IDS).not.toContain("spirit");
+    expect(ROLLABLE_IDS).toHaveLength(28); expect(ROLLABLE_IDS).not.toContain("spirit");
     expect(rollSuperToken([], 0)).toBe(ROLLABLE_IDS[0]);
     expect(rollSuperToken(["spirit"], 0)).toBe(ROLLABLE_IDS[0]);
     expect(rollSuperToken([ROLLABLE_IDS[0]], 0)).toBe(ROLLABLE_IDS[1]);
@@ -97,9 +97,9 @@ import { MAX_SUPER_TOKENS } from "../src/game/progress";
 import { SUPREME, SUPREMES, isSupreme } from "../src/game/supers";
 import { ECO_SITIO, PLUS_IDS, enMira, esPlus, gira, rebote } from "../src/game/superplus";
 describe("súperes supremas y las ocho últimas (24/12)", () => {
-  it("cinco supremas; las otras cuatro nuevas son normales", () => {
-    expect(SUPREMES).toEqual(["spirit", "titan", "leviathan", "rift", "ascend"]);
-    expect(PLUS_IDS.filter((id) => !isSupreme(id))).toEqual(["disc", "swap", "mutiny", "echoes"]); for (const id of PLUS_IDS) { expect(SUPER_IDS).toContain(id); expect(esPlus(id)).toBe(true); } expect(esPlus("decoy")).toBe(false);
+  it("cuatro supremas (el Leviatán, retirado) y la que falta por elegir; las otras cuatro nuevas son normales", () => {
+    expect(SUPREMES).toEqual(["spirit", "titan", "rift", "ascend"]);
+    expect(PLUS_IDS.filter((id) => !isSupreme(id) && id !== "leviathan")).toEqual(["disc", "swap", "mutiny", "echoes"]); for (const id of PLUS_IDS) { if (id !== "leviathan") expect(SUPER_IDS).toContain(id); expect(esPlus(id)).toBe(true); } expect(esPlus("decoy")).toBe(false);
   });
   it("las supremas no salen en el sorteo hasta tener unas cuantas normales", () => {
     const normales = ROLLABLE_IDS.filter((id) => !isSupreme(id));
