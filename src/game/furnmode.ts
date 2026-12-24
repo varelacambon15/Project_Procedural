@@ -26,6 +26,16 @@ export function storedFurniture(owned: Set<string>, placed: PlacedFurniture[]): 
   return FURNITURE.filter((f) => isFloorFurniture(f.id) && !used.has(f.id) && owned.has(f.id)).map((f) => f.id);
 }
 
+/** Botones de mando de la colocación que no pasan por `Frame`: ✚←/✚→ eligen pieza y ✚↑ alterna la rejilla (en este modo luz y mapa no se usan). */
+export type FurnPadAction = "prev" | "next" | "grid";
+export function furnPadActions(edges: readonly boolean[]): FurnPadAction[] {
+  const out: FurnPadAction[] = [];
+  if (edges[14]) out.push("prev");
+  if (edges[15]) out.push("next");
+  if (edges[12]) out.push("grid");
+  return out;
+}
+
 const GREEN = "#7aff9a", RED = "#ff6a6a", AMBER = "#f2a541";
 
 export class FurnMode {
@@ -154,6 +164,11 @@ export class FurnMode {
   tick(f: { fire: boolean; swap: boolean; interact: boolean; reload: boolean; inspect: boolean; pause: boolean; digit?: number }, edges: boolean[], pad: Gamepad | null) {
     if (!this.active) return;
     if (f.digit) this.select(f.digit - 1);
+    for (const a of furnPadActions(edges)) {
+      if (a === "prev") this.select(this.sel - 1);
+      else if (a === "next") this.select(this.sel + 1);
+      else { this.grid = !this.grid; this.hooks.beep?.(this.grid ? 760 : 420, 0.05); }
+    }
     if (f.swap) this.rotate(-1);
     if (f.interact) this.rotate(1);
     const lt = (pad?.buttons[6]?.value ?? 0) > 0.5, rt = (pad?.buttons[7]?.value ?? 0) > 0.5;
@@ -233,7 +248,7 @@ export class FurnMode {
     const slots = items.slice(0, 9).map((fid, i) => `<span data-fsel="${i}" class="fh-slot${i === this.sel ? " on" : ""}"><kbd>${i + 1}</kbd>${t(`fs.n.${fid}`)}</span>`).join("");
     const storeLabel = t("fs.key.store");
     const gridLabel = t(this.grid ? "fs.gridOn" : "fs.gridOff");
-    this.bar.innerHTML = `<div class="fh-keys">${key("1–9", t("fs.key.select"))}${key("Q/E", t("fs.key.rotate"))}${key(t("fs.key.click"), t("fs.key.place"))}${key("R", t("fs.key.pick"))}${key("F", t("fs.key.move"))}${key("G", storeLabel)}${key("T", gridLabel)}${key("Esc", t("fs.key.exit"))}</div>
+    this.bar.innerHTML = `<div class="fh-keys">${key("1–9 / ✚←→", t("fs.key.select"))}${key("Q/E", t("fs.key.rotate"))}${key(t("fs.key.click"), t("fs.key.place"))}${key("R", t("fs.key.pick"))}${key("F", t("fs.key.move"))}${key("G", storeLabel)}${key("T / ✚↑", gridLabel)}${key("Esc", t("fs.key.exit"))}</div>
       <div class="fh-slots">${slots || `<span class="fh-empty">${t("fs.storeEmpty")}</span>`}</div>`;
     const status = hitId ? t("fs.hudHit", { n: t(`fs.n.${hitId}`) }) : state;
     const statusColor = hitId || !this.pose ? AMBER : this.valid ? GREEN : RED;
