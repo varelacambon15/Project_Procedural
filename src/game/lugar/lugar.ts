@@ -2,14 +2,15 @@
 // consola que hay que aguantar y el ascensor. Lo monta raid.ts en lugar del mapa por semilla, con sus mismas listas de cajas,
 // blancos y enemigos. La geometría es de obra.ts y lo que pasa, de guion.ts.
 import * as THREE from "three";
-import type { Aparato, Efecto, Encuentro, Nivel, Puerta } from "../../data/niveles/tipos";
+import type { Aparato, Efecto, Encuentro, Nivel, Pantalla, Puerta } from "../../data/niveles/tipos";
 import type { CampaignRun } from "../campaignrun";
 import type { FloorPlan, PlanExit, PlanMarks, PlanPose, PlanRect } from "../floorplan";
 import type { RaidPlace } from "../ambdefs";
 import type { Dummy } from "../dummies";
-import { gateSound, uiSound } from "../audio";
+import { foeSounds, gateSound, uiSound } from "../audio";
 import { disposeObject3D } from "../dispose";
 import { enemyGround } from "../ground";
+import { settings } from "../settings";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Guion } from "./guion";
 import { monta, type Montaje, type PuertaMontada } from "./obra";
@@ -44,6 +45,8 @@ export class Lugar {
   /** Cada zona, con los vanos por los que se ve la de al lado (y la puerta que lo cierra; −1 = hueco o cristal). */ private readonly vanos = new Map<string, Vano[]>();
   private readonly dormidos: Dormido[] = []; private readonly vivos = new Map<string, Dummy[]>(); private readonly porNacer: { e: Encuentro; i: number; t: number }[] = [];
   private tLuz = -1; private aguanta = 0; private ola = 0; private truenos: { t: number; k: "slam" | "bolt" | "unlock"; d: number }[] = [];
+  private readonly fijos: { d: Dummy; x: number; z: number; ve: number }[] = []; private readonly mansas = new Set<Dummy>(); private readonly aliadas: { d: Dummy; foe: Dummy | null }[] = []; private tMira = 0; private traza: THREE.Mesh | null = null;
+  private readonly pantallas: { p: Pantalla; rt: THREE.WebGLRenderTarget; cam: THREE.PerspectiveCamera; hecha: boolean }[]; private rodando = false; private tRueda = 0; private iRueda = 0;
   private zona = ""; private escena: THREE.Scene | null = null; readonly vistas = new Set<string>(); private readonly yo = new THREE.Vector3(); private readonly bandas: PlanRect[][];
   constructor(readonly n: Nivel, private readonly h: Anfitrion) {
     const O = h.O; this.m = monta(n); this.guion = new Guion(n); this.raiz = this.m.raiz; this.raiz.position.copy(O); this.m.taller.c.uFoco.value.add(new THREE.Vector2(O.x, O.z)); h.grupo.add(this.raiz);
@@ -63,7 +66,7 @@ export class Lugar {
     // Aparatos a la vista
     this.aps = n.aparatos.map((a) => { const [nx, nz] = NORMAL[a.mira], partes = a.forma && a.forma !== "nada" ? P.aparato(a.forma) : []; if (!partes.length) return { a, g: null }; const g = this.m.suelta(partes, a.x, a.y, a.z, Math.atan2(nx, nz), true, a.registro ? 0xffb45a : undefined); this.zg(a.zona).add(g);
       let pal: THREE.Object3D | undefined; if (a.forma === "palanca") { pal = this.m.suelta(P.manivela(), a.x, a.y, a.z, Math.atan2(nx, nz), true); g.add(pal); pal.position.set(0, 0.02, 0.15); pal.rotation.set(0.95, 0, 0); } return { a, g, pal }; });
-    for (const c of n.cofres) this.cofres.push(h.cofre(new THREE.Vector3(c.x, c.y ?? 0, c.z).add(O), c.giro ?? 0)); for (const c of this.cofres) funde(c);
+    for (const c of n.cofres) this.cofres.push(h.cofre(new THREE.Vector3(c.x, c.y ?? 0, c.z).add(O), c.giro ?? 0)); for (const c of this.cofres) funde(c); this.pantallas = (n.pantallas ?? []).map((p) => this.monta(p));
     this.vecinas(); this.bandas = [0, 1].map((piso) => this.planoDe(piso));
     for (const e of n.encuentros) if (e.puesto) e.tropa.forEach((_, i) => this.nace(e, i, true));
     this.m.luz(-1, 0);
@@ -110,22 +113,64 @@ export class Lugar {
   private nace(e: Encuentro, i: number, puesto: boolean) {
     const q = e.tropa[i], d = this.h.nace(q.tipo, new THREE.Vector3(q.x, q.y ?? 0, q.z).add(this.h.O)); (this.vivos.get(e.id) ?? this.vivos.set(e.id, []).get(e.id)!).push(d);
     if (q.mira) { const [x, z] = NORMAL[q.mira]; d.group.rotation.y = Math.atan2(x, z); }
+    if (q.fijo && d.chase) { d.chase.speed = 0; d.chase.range = q.fijo; d.mayMove = () => false; this.fijos.push({ d, x: d.group.position.x, z: d.group.position.z, ve: q.fijo }); }
     if (!puesto || !d.chase) return; this.dormidos.push({ d, chase: d.chase, e: e.id, ve: 0 }); d.chase = null;
     if (q.ronda) d.setPath(d.group.position.clone(), new THREE.Vector3(q.ronda[0], q.y ?? 0, q.ronda[1]).add(this.h.O), 1.1);
+  }
+  /** Quien está apostado no se mueve; las torretas de nuestro lado buscan a quién disparar. */
+  private apostados(dt: number) {
+    for (const f of this.fijos) if (f.d.alive) { const p = f.d.group.position; if (Math.hypot(p.x - f.x, p.z - f.z) > 0.25) { p.x += (f.x - p.x) * Math.min(1, dt * 6); p.z += (f.z - p.z) * Math.min(1, dt * 6); } }
+    if (this.traza && (this.traza.userData.t -= dt) <= 0) this.traza.visible = false;
+    if ((this.tMira -= dt) > 0) return; this.tMira = 0.25; const o = this.h.O;
+    for (const a of this.aliadas) {
+      const c = a.d.center; let m = 18; a.foe = null;
+      for (const l of this.vivos.values()) for (const d of l) if (d.alive && d.chase && !this.mansas.has(d)) { const q = d.center, D = q.distanceTo(c); if (D < m && this.libre(c.x - o.x, c.y, c.z - o.z, q.x - o.x, q.y, q.z - o.z)) { m = D; a.foe = d; } }
+    }
+  }
+  /** Lo que tarda un tirador con visor térmico en volver a ver algo cuando se encienden los soles. */
+  private ciega() { for (const f of this.fijos) if (f.d.alive && f.d.chase) { (f.d as unknown as { stunT: number }).stunT = 5; f.d.chase.range = Math.min(f.d.chase.range, 15); f.d.chase.interval *= 1.7; f.ve = 15; } }
+  private torretas(id: string, modo: "apagadas" | "aliadas") {
+    for (let i = this.dormidos.length - 1; i >= 0; i--) { const s = this.dormidos[i]; if (s.e === id) { s.d.chase = s.chase; this.dormidos.splice(i, 1); } }
+    for (const d of this.vivos.get(id) ?? []) if (d.alive) {
+      this.mansas.add(d); const c = d.chase; if (modo === "apagadas" || !c) { d.chase = null; continue; }
+      const y = d.group.rotation.y, frente = d.group.position.clone().add(new THREE.Vector3(Math.sin(y) * 4, 0, Math.cos(y) * 4)), a = { d, foe: null as Dummy | null }; this.aliadas.push(a); d.ally = true; d.needsLos = false; d.mayFire = () => !!a.foe?.alive;
+      d.chase = { ...c, target: () => (a.foe?.alive ? a.foe.group.position : frente), range: 18, interval: 0.45, cd: 0.4, onAttack: () => {
+        const v = a.foe; if (!v?.alive) return; const de = d.center.setY(d.group.position.y + 1.3), en = v.center; this.linea(de, en); foeSounds()?.fire(d); v.damage(Math.max(18, v.maxHp * (v.kind.boss ? 0.01 : 0.11)), null, false, en);
+      } };
+    }
+  }
+  /** Trazo de un disparo de torreta. */
+  private linea(a: THREE.Vector3, b: THREE.Vector3) {
+    const t = (this.traza ??= (() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); m.userData.t = 0; this.h.grupo.add(m); return m; })());
+    t.position.copy(a).add(b).multiplyScalar(0.5); t.lookAt(b); t.scale.z = a.distanceTo(b); t.visible = true; t.userData.t = 0.06;
+  }
+
+  // ---------- Pantallas en directo ----------
+  private monta(p: Pantalla) {
+    const baja = settings.quality === "low", rt = new THREE.WebGLRenderTarget(baja ? 256 : 384, Math.round((baja ? 256 : 384) * p.alto / p.ancho)), O = this.h.O, cam = new THREE.PerspectiveCamera(p.camara.fov ?? 72, p.ancho / p.alto, 0.1, 60), [nx, nz] = NORMAL[p.mira];
+    cam.position.set(p.camara.x, p.camara.y, p.camara.z).add(O); cam.lookAt(new THREE.Vector3(...p.camara.hacia).add(O)); cam.updateMatrixWorld();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.ancho, p.alto), new THREE.MeshBasicMaterial({ map: rt.texture, color: new THREE.Color(1.5, 1.75, 1.7) })); m.position.set(p.x + nx * 0.07, p.y, p.z + nz * 0.07); m.rotation.y = Math.atan2(nx, nz); m.userData.noMerge = m.userData.noBlock = true; this.zg(p.zona).add(m);
+    const g = this.m.suelta([P.B("dark", p.ancho + 0.1, p.alto + 0.1, 0.06, 0, 0, 0.03, undefined, 0.015), P.B("red", 0.02, 0.02, 0.01, p.ancho / 2 - 0.02, -p.alto / 2 - 0.025, 0.062, undefined, 0)], p.x, p.y, p.z, Math.atan2(nx, nz)); this.zg(p.zona).add(g); return { p, rt, cam, hecha: false };
+  }
+  /** Una cámara cada vez y pocas veces por segundo, y solo si se está cerca de los monitores. */
+  private rueda(r: THREE.WebGLRenderer, cam: THREE.Camera) {
+    if (!this.pantallas.length || !(cam as THREE.PerspectiveCamera).isPerspectiveCamera) return; const l = this.pantallas.filter((q) => q.p.zona === this.zona && Math.hypot(q.p.x - this.yo.x, q.p.z - this.yo.z) < 13); if (!l.length) return;
+    const t = performance.now(), sin = l.find((q) => !q.hecha); if (!sin && t - this.tRueda < (settings.quality === "low" ? 420 : 170)) return; this.tRueda = t; const q = sin ?? l[this.iRueda++ % l.length]; q.hecha = true;
+    const antes = r.getRenderTarget(), som = r.shadowMap.autoUpdate; this.rodando = true; r.shadowMap.autoUpdate = false; try { r.setRenderTarget(q.rt); r.clear(); r.render(this.escena!, q.cam); } finally { r.setRenderTarget(antes); r.shadowMap.autoUpdate = som; this.rodando = false; }
   }
   private despierta(e: string) { for (let i = this.dormidos.length - 1; i >= 0; i--) { const s = this.dormidos[i]; if (s.e !== e) continue; s.d.dejaRonda(); s.d.chase = s.chase; s.chase.cd = Math.max(s.chase.cd, 0.7); this.dormidos.splice(i, 1); } }
   private vigila(dt: number) {
     const o = this.h.O, ojo = this.yo;
     for (const s of [...this.dormidos]) {
       const p = s.d.group.position, x = p.x - o.x, z = p.z - o.z, dx = ojo.x - x, dz = ojo.z - z, dist = Math.hypot(dx, dz, ojo.y - p.y); let ya = !s.d.alive || s.d.layers.some((l) => l.value < l.max);
-      if (!ya && dist < 22) {
+      if (!ya && dist < (this.fijos.find((f) => f.d === s.d)?.ve ?? 22)) {
         const y = s.d.group.rotation.y, frente = (dx * Math.sin(y) + dz * Math.cos(y)) / Math.max(0.01, Math.hypot(dx, dz)), ve = (frente > 0.3 || dist < 3) && this.libre(x, p.y + 1.5, z, ojo.x, ojo.y + 1.4, ojo.z);
         s.ve = ve ? s.ve + dt * (dist < 5 ? 3 : dist < 11 ? 1.4 : 0.8) : Math.max(0, s.ve - dt * 0.5); ya = s.ve > 0.8;
       }
       if (ya) this.despierta(s.e);
     }
     for (let i = this.porNacer.length - 1; i >= 0; i--) { const q = this.porNacer[i]; q.t -= dt; const e = q.e.tropa[q.i]; if (q.t > 0 || (q.t > -3 && q.e.id !== "ascensor" && Math.hypot(e.x - ojo.x, e.z - ojo.z) < 5)) continue; this.nace(q.e, q.i, false); this.porNacer.splice(i, 1); }
-    for (const [id, l] of this.vivos) if (!l.some((d) => d.alive) && !this.porNacer.some((q) => q.e.id === id)) this.guion.limpia(id);
+    for (const [id, l] of this.vivos) if (!l.some((d) => d.alive && !this.mansas.has(d)) && !this.porNacer.some((q) => q.e.id === id)) this.guion.limpia(id);
   }
   /** Línea libre entre dos puntos: muros (vóxeles) y puertas cerradas. */
   private libre(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
@@ -171,8 +216,9 @@ export class Lugar {
     const o = this.h.O, run = this.h.run;
     switch (e.hacer) {
       case "voz": this.panel.habla(this.n.voces[e.id]); break;
-      case "llave": this.h.toast(tx({ es: "Tarjeta de seguridad", en: "Security keycard" })); break;
-      case "corriente": this.tLuz = 0; this.h.golpe(new THREE.Vector3(this.n.foco[0], 1.5, this.n.foco[1]).add(o)); this.truenos = [0.45, 1, 1.6, 2.2, 2.7].map((t, i) => ({ t, k: i % 2 ? "bolt" as const : "slam" as const, d: 5 + i * 5 })); break;
+      case "llave": this.h.toast(tx(this.n.llaves?.[e.id] ?? { es: "Tarjeta de seguridad", en: "Security keycard" })); break;
+      case "torretas": this.torretas(e.id, e.modo); break;
+      case "corriente": this.tLuz = 0; this.ciega(); this.h.golpe(new THREE.Vector3(this.n.foco[0], 1.5, this.n.foco[1]).add(o)); this.truenos = [0.45, 1, 1.6, 2.2, 2.7].map((t, i) => ({ t, k: i % 2 ? "bolt" as const : "slam" as const, d: 5 + i * 5 })); break;
       case "encuentro": { const q = this.n.encuentros.find((x) => x.id === e.id)!; if (q) q.tropa.forEach((t, i) => this.porNacer.push({ e: q, i, t: t.tras ?? 0 })); break; }
       case "cumple": if (run.current?.type === e.tipo && run.complete(e.tipo as never)) this.h.objetivo(); break;
       case "vida": this.h.cura(e.n); break;
@@ -199,7 +245,8 @@ export class Lugar {
     if (this.panel.leyendo) { const a = this.aps.find((q) => q.a.id === this.panel.leyendo)!.a; if (Math.hypot(a.x - this.yo.x, a.z - this.yo.z) > 3) this.panel.cierra(); }
     for (const q of this.aps) if (q.pal) { const quiere = this.guion.usado(q.a) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     { const z = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z)?.s.zona; if (z) { this.zona = z; this.vistas.add(z); } }
-    if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (_r, _s, cam) => this.visibles(cam); } }
+    if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); }; } }
+    this.apostados(dt);
   }
 
   /** Quien cae pegado al costado de una caja queda solapado con ella y no podría dar un paso: se le aparta por el lado más corto. */
@@ -234,7 +281,7 @@ export class Lugar {
   }
   repinta() { this.m.repinta(); this.panel.pinta(); }
   quita() {
-    enemyGround.at = null; enemyGround.nav = null; this.panel.quita(); if (this.escena) this.escena.onBeforeRender = () => {};
+    enemyGround.at = null; enemyGround.nav = null; this.panel.quita(); for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); if (this.escena) this.escena.onBeforeRender = () => {};
     for (const l of [this.cajas, this.hojas.map((h) => h.box)]) for (const b of l) { const i = this.h.colliders.indexOf(b); if (i >= 0) this.h.colliders.splice(i, 1); }
     for (const m of this.moldes) { const i = this.h.shootables.indexOf(m); if (i >= 0) this.h.shootables.splice(i, 1); m.geometry.dispose(); }
     for (const t of [this.m.taller.c.lmA.value, this.m.taller.c.lmB.value]) t?.dispose(); disposeObject3D(this.raiz); this.raiz.removeFromParent();

@@ -8,6 +8,7 @@ export class Guion {
   readonly marcas = new Set<string>(); /** Puertas ya abiertas por algo (las de `cierre`). */ readonly abiertas = new Set<string>();
   corriente = false; paso: Paso | null = null; ganado = false;
   private readonly hechos = new Set<string>(); private readonly usados = new Set<string>(); private readonly cola: Efecto[] = [];
+  /** Torretas desarmadas o puestas de nuestro lado, por encuentro. */ readonly torretas = new Map<string, "apagadas" | "aliadas">();
   readonly empezados = new Set<string>(); readonly limpios = new Set<string>();
   constructor(readonly n: Nivel) { for (const e of n.encuentros) if (e.puesto) this.empezados.add(e.id); }
   /** ¿Se cumple una condición? `corriente`, una marca o llave, o `limpio:<encuentro>`. */
@@ -19,6 +20,7 @@ export class Guion {
       if (e.hacer === "llave" || e.hacer === "marca") this.marcas.add(e.id);
       else if (e.hacer === "abrir") this.abiertas.add(e.puerta); else if (e.hacer === "cerrar") this.abiertas.delete(e.puerta);
       else if (e.hacer === "corriente") this.corriente = true;
+      else if (e.hacer === "torretas") { this.torretas.set(e.id, e.modo); this.limpios.add(e.id); }
       else if (e.hacer === "ganar") { if (this.ganado) continue; this.ganado = true; }
       else if (e.hacer === "encuentro") { if (this.empezados.has(e.id)) continue; this.empezados.add(e.id); }
       else if (e.hacer === "paso") { const i = this.n.pasos.findIndex((p) => p.id === e.id); if (i < 0 || (this.paso && i <= this.n.pasos.indexOf(this.paso))) continue; this.paso = this.n.pasos[i]; } // (nunca hacia atrás: se puede ir por libre)
@@ -40,7 +42,7 @@ export class Guion {
   porque(p: Puerta, lado: boolean): Txt | null {
     if (this.puerta(p) !== "cerrada") return null;
     switch (p.cierre) {
-      case "llave": return T("Cerrada: hace falta la tarjeta de seguridad", "Locked: you need the security keycard");
+      case "llave": { const l = this.n.llaves?.[p.llave ?? ""]; return l ? T(`Cerrada. Falta: ${l.es}`, `Locked. Needs: ${l.en}`) : T("Cerrada: hace falta la tarjeta de seguridad", "Locked: you need the security keycard"); }
       case "corriente": return T("Sin corriente", "No power");
       case "otroLado": return lado ? T("Quitar el cerrojo", "Draw the bolt") : T("Atrancada por el otro lado", "Bolted from the other side");
       case "codigo": return T("Cerrada con código", "Locked with a code");

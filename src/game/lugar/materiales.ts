@@ -68,11 +68,12 @@ export class Taller {
    * a los vértices de `g`. Así una zona entera sale en una malla por textura. `clase` separa las que se deforman (puertas).
    */
   viste(g: THREE.BufferGeometry, role: string, variante = 0, bateria = false, accent = this.accent, clase = ""): THREE.MeshStandardMaterial {
+    const propio = PROPIOS[role]; if (propio) role = propio[0];
     if (role === "rack" || role === "rackTras") return this.hecho(`v:${role}:${bateria}${clase}`, () => { const l = lamina(role), m = new THREE.MeshStandardMaterial({ map: l.map, normalMap: l.normal, roughness: l.rough, metalness: l.metal, vertexColors: true, ...(l.emi ? { emissive: 0xffffff, emissiveMap: l.emi, emissiveIntensity: 1.5 } : {}) }); m.userData.dressed = true; return cuece(m, "vertice", this.c, 0.8, role === "rack" && !bateria); });
     if (role === "glass") return this.hecho(`v:glass${clase}`, () => { const m = newRoleMat("glass", 0, accent); m.color.setHex(0x8fa9ad); m.opacity = 0.13; return m; });
     const k = `${role}:${variante}:${accent}`, f = this.papeles.get(k) ?? this.papeles.set(k, newRoleMat(role as PropRole, variante, accent)).get(k)!, n = g.attributes.position.count, tipo = (f.userData.surf as { kind: string } | undefined)?.kind, luce = !tipo && f.emissive.getHex() !== 0;
     if (!tipo && !luce) return this.hecho(`v:${role}:${variante}${clase}`, () => { const m = newRoleMat(role as PropRole, variante, accent); m.vertexColors = true; return cuece(m, "vertice", this.c, 0.8, false); });
-    const metal = role === "metal" ? 0.25 : role === "steel" ? 0.5 : f.metalness, c = f.color.clone(), a = new Float32Array(n * 4); if (role === "concrete") c.multiply(new THREE.Color(0.62, 0.64, 0.68));
+    const metal = role === "metal" ? 0.25 : role === "steel" ? 0.5 : f.metalness, c = propio ? new THREE.Color(propio[1]) : f.color.clone(), a = new Float32Array(n * 4); if (role === "concrete") c.multiply(new THREE.Color(0.62, 0.64, 0.68));
     if (!g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); const col = g.attributes.color; for (let i = 0; i < n; i++) col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
     const v = luce ? [f.emissive.r * f.emissiveIntensity, f.emissive.g * f.emissiveIntensity, f.emissive.b * f.emissiveIntensity, bateria ? 0 : 1] : [f.roughness, metal, 0, 0]; for (let i = 0; i < n * 4; i++) a[i] = v[i & 3]; g.setAttribute("acab", new THREE.BufferAttribute(a, 4));
     if (luce) return this.hecho(`v:luce:${f.emissiveMap ? "pantalla" : "liso"}${clase}`, () => cuece(new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveMap: f.emissiveMap, roughness: f.roughness, metalness: f.metalness, vertexColors: true }), "vertice", this.c, 0.8, false, "emi"));
@@ -81,5 +82,7 @@ export class Taller {
   private readonly papeles = new Map<string, THREE.MeshStandardMaterial>();
   private hecho(k: string, hace: () => THREE.MeshStandardMaterial) { return this.hechos.get(k) ?? this.hechos.set(k, hace()).get(k)!; }
 }
-export const tileDe = (role: string, base: (r: PropRole) => number) => (role === "rack" || role === "rackTras" ? METROS.rack[0] : base(role as PropRole));
+/** Colores propios de los niveles sobre un acabado que ya existe: [acabado, color]. */
+const PROPIOS: Record<string, readonly [PropRole, number]> = { corteza: ["wood", 0x6b5e50], tierra: ["concrete", 0x4a3c30], hoja: ["concrete", 0x77663f] };
+export const tileDe = (role: string, base: (r: PropRole) => number) => PROPIOS[role] ? base(PROPIOS[role][0]) : (role === "rack" || role === "rackTras" ? METROS.rack[0] : base(role as PropRole));
 export { projectUV };
