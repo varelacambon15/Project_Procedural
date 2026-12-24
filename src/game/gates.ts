@@ -103,6 +103,11 @@ function shared(kind: "marco" | "hoja", w: number): THREE.Mesh[] {
   if (!l) { l = coverMeshes(kind === "marco" ? gateFrame(w) : gateLeaf(w), 0).map((m) => [m.geometry, m.material as THREE.Material]); parts.set(key, l); }
   return l.map(([g, m]) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.userData.noBlock = true; return o; });
 }
+/** Precarga las geometrías de hoja de los anchos dados por el mismo camino que prepare() (`shared`):
+ *  el primer cierre de cada ancho deja de pagar la creación. Idempotente: la caché manda. */
+export function preloadGateLeaves(widths: Iterable<number>) {
+  for (const w of new Set(widths)) shared("hoja", w);
+}
 /** Los dos carteles (una cara cada uno) en una malla. */
 const signGeo = (() => { let g: THREE.BufferGeometry | null = null; return () => (g ??= mergeGeometries([-1, 1].map((z) => { const p = new THREE.PlaneGeometry(1, 1); if (z < 0) p.rotateY(Math.PI); return p.translate(0, 0, z * 0.5); }))!); })();
 const boltMat = new THREE.MeshStandardMaterial({ color: 0xd8dde0, metalness: 0.8, roughness: 0.25 }); boltMat.userData.shared = true;
