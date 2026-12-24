@@ -3,14 +3,14 @@
 // (ground.ts → dummies.ts) y las pruebas de que todo se alcanza. Pura.
 import { type Caja, type Obra } from "./planta";
 
-const L = 0.5, SUBE = 0.45, ALTO = 1.55;
+const L = 0.5, SUBE = 0.45, ALTO = 1.85;
 export interface P3 { x: number; y: number; z: number }
 export class Red {
   readonly nx: number; readonly nz: number;
   /** Nodos: posición, y por casilla la lista de los suyos. */ readonly px: number[] = []; readonly py: number[] = []; readonly pz: number[] = [];
   readonly casilla: number[][]; readonly vecinos: number[][] = [];
   /** Puerta que tapa cada nodo (−1 = ninguna). */ readonly tapa: Int16Array;
-  constructor(obra: Obra, cajas: readonly Caja[], puertas: readonly Caja[] = [], readonly r = 0.34) {
+  constructor(obra: Obra, cajas: readonly Caja[], puertas: readonly Caja[] = [], readonly r = 0.37) {
     const nx = (this.nx = Math.ceil(obra.ancho / L)), nz = (this.nz = Math.ceil(obra.fondo / L)); this.casilla = Array.from({ length: nx * nz }, () => []);
     const cubos = new Map<number, Caja[]>(), C = 2;
     for (const c of cajas) for (let k = Math.floor((c.z0 - r) / C); k <= Math.floor((c.z1 + r) / C); k++) for (let i = Math.floor((c.x0 - r) / C); i <= Math.floor((c.x1 + r) / C); i++) { const q = k * 500 + i; (cubos.get(q) ?? cubos.set(q, []).get(q)!).push(c); }
@@ -21,7 +21,7 @@ export class Red {
       for (const h of [...hs].sort((a, b) => a - b)) {
         if (!huecos.some((q) => h >= q.y0 - 0.01 && h + ALTO < q.y1)) continue;
         if (cer.some((c) => c.y1 > h + 0.01 && c.y0 < h + 0.5 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1)) continue; // (dentro de un peldaño o de una caja)
-        if (cer.some((c) => c.y0 < h + ALTO && c.y1 > h + 0.55 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r)) continue;
+        if (cer.some((c) => c.y0 < h + ALTO && c.y1 > h + 0.45 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r)) continue;
         this.casilla[k * nx + i].push(this.px.length); this.px.push(x); this.py.push(h); this.pz.push(z);
       }
     }

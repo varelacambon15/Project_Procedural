@@ -71,13 +71,15 @@ export class Lugar {
     for (let z = 0; z < o.fondo; z++) for (let x = 0; x < o.ancho; x++) for (const [dx, dz] of [[1, 0], [0, 1]]) for (const a of o.huecos[z * o.ancho + x]) for (const b of o.huecos[(z + dz) * o.ancho + x + dx] ?? []) {
       if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) < 0.3 || a.s.zona === b.s.zona) continue;
       // (el vano pertenece a una de las dos zonas: la puerta está a medio metro de la raya)
-      const i = this.m.puertas.findIndex(({ caja: c }) => { const cx = x + (dx ? 1 : 0.5), cz = z + (dz ? 1 : 0.5); return cx > c.x0 - 0.75 && cx < c.x1 + 0.75 && cz > c.z0 - 0.75 && cz < c.z1 + 0.75 && Math.abs(c.y0 - Math.max(a.y0, b.y0)) < 0.6; }); une(a.s.zona, b.s.zona, i);
+      const i = this.m.puertas.findIndex(({ caja: c, def }) => { const m = def.tipo === "carga" ? 1.6 : 0.75, cx = x + (dx ? 1 : 0.5), cz = z + (dz ? 1 : 0.5); return cx > c.x0 - m && cx < c.x1 + m && cz > c.z0 - m && cz < c.z1 + m && Math.abs(c.y0 - Math.max(a.y0, b.y0)) < 0.6; }); une(a.s.zona, b.s.zona, i);
     }
   }
   /** Deja a la vista solo las zonas que se pueden ver desde donde se está: una puerta cerrada tapa lo que tiene detrás. */
   private visibles() {
     const h = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z), z0 = h?.s.zona; if (z0) { this.zona = z0; this.vistas.add(z0); } if (!this.zona) return;
     const v = new Set([this.zona]), q = [this.zona]; while (q.length) for (const s of this.pasos.get(q.pop()!) ?? []) if (!v.has(s.a) && (s.libre || s.puertas.some((i) => this.hojas[i].k > 0.01 || this.hojas[i].p.def.tipo === "cristal"))) { v.add(s.a); q.push(s.a); }
+    // (cada puerta, si se ve alguno de sus dos lados; el muelle de carga es todo él su vano)
+    for (const [a, l] of this.pasos) if (v.has(a)) for (const s of l) for (const i of s.puertas) { const d = this.n.puertas[i]; v.add(`puerta:${d.id}`); if (d.tipo === "carga") v.add(d.zona); }
     for (const [k, g] of this.m.zonas) g.visible = v.has(k);
   }
 
@@ -178,7 +180,7 @@ export class Lugar {
 
   /** Quien cae pegado al costado de una caja queda solapado con ella y no podría dar un paso: se le aparta por el lado más corto. */
   private desencaja(p: THREE.Vector3, dt: number) {
-    const x = p.x - this.h.O.x, z = p.z - this.h.O.z, r = 0.352; let mx = 0, mz = 0, m = 0.34;
+    const x = p.x - this.h.O.x, z = p.z - this.h.O.z, r = 0.349; let mx = 0, mz = 0, m = 0.34;
     for (let k = Math.floor((z - r) / 2); k <= Math.floor((z + r) / 2); k++) for (let i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) for (const c of this.cubos.get(k * 400 + i) ?? []) {
       if (c.y1 - p.y <= 0.42 || c.y0 >= p.y + 1.8) continue;
       for (const [d, ax, az] of [[x + r - c.x0, -1, 0], [c.x1 - x + r, 1, 0], [z + r - c.z0, 0, -1], [c.z1 - z + r, 0, 1]]) { const todo = Math.min(x + r - c.x0, c.x1 - x + r, z + r - c.z0, c.z1 - z + r); if (todo > 0 && d === todo && d < m) { m = d; mx = ax * d; mz = az * d; } }

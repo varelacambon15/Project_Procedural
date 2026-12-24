@@ -328,7 +328,7 @@ export const E1N1: Nivel = {
 
   encuentros: [
     // Dos distraídos: uno de ronda y otro de espaldas tras el mostrador. Se les puede sorprender
-    { id: "vestibulo", zona: "vestibulo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 21.6, z: 24, mira: "s", ronda: [28.6, 25.4] }, { tipo: "cyberpistol", x: 27.4, z: 20.6, mira: "e" }], al: [{ hacer: "cumple", tipo: "clear" }] },
+    { id: "vestibulo", zona: "vestibulo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 21.8, z: 25, mira: "s", ronda: [28.6, 25.4] }, { tipo: "cyberpistol", x: 27.4, z: 20.6, mira: "e" }], al: [{ hacer: "cumple", tipo: "clear" }] },
     // Desde la pasarela se les ve a todos antes de que ellos te vean
     { id: "maquinas", zona: "maquinas", puesto: true, tropa: [{ tipo: "cyberpistol", x: 41.6, z: 43.8, mira: "e", ronda: [49, 43.8] }, { tipo: "cyberpistol", x: 33.4, z: 40.8, mira: "o" }, { tipo: "cyberpistol", x: 52.6, z: 41.4, mira: "s" }] },
     // Al volver la luz entra la «limpieza» por el muelle: dos que corren y uno que dispara
