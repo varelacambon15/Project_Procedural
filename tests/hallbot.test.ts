@@ -16,3 +16,19 @@ describe("asistente del hall: frases según el contexto", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("asistente del hall: comentario de la última partida (★4)", () => {
+  const RUN_EVENTS = ["lastRunWon", "lastRunLost"] as const;
+  it("cada resultado tiene 3 variantes con cifras y nombre de modo en los dos idiomas", () => {
+    for (const e of RUN_EVENTS) expect(BOT_LINES[e], e).toBe(3);
+    const missing: string[] = [];
+    for (const e of RUN_EVENTS) for (let i = 0; i < BOT_LINES[e]; i++) for (const lang of ["en", "es"] as const) {
+      const key = `bot.${e}.${i}`;
+      if (!hasKey(lang, key)) { missing.push(`${lang}:${key}`); continue; }
+      const modes = ["raid", "campaign", "hunt", "hack", "survival", "defense", "shaft", "gallery"];
+      for (const m of modes) if (!hasKey(lang, `bot.mode.${m}`)) missing.push(`${lang}:bot.mode.${m}`);
+      if (!hasKey(lang, "bot.lastRunRecord")) missing.push(`${lang}:bot.lastRunRecord`);
+    }
+    expect(missing).toEqual([]);
+  });
+});

@@ -8,7 +8,8 @@ import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
-import { HallBot } from "./hallbot";
+import { HallBot, type LastRunSummary } from "./hallbot";
+import { buildHallSummary } from "./hallreact";
 import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
@@ -122,7 +123,7 @@ import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, ten
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
 import { hitClass } from "./deathstyle";
-import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
+import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, keyHint, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
 import { WorkshopScreen } from "./ui/workshop";
 import { ShopScreen, fillNadeThumbs } from "./ui/shop";
@@ -193,7 +194,9 @@ const pbrReady = (async () => {
 })();
 void pbrReady;
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
-const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false });
+let ultimaPartida: LastRunSummary | null = null; // hall-cableado: última partida con Run (la comenta el asistente al entrar)
+let modoSnap: { cr0: number; rec0: number; kills: number } | null = null; // modos-resumen: snapshot al empezar supervivencia/defensa/SHAFT/galería
+const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
 // Postproceso: resplandor (bloom) sobre lo que brilla de verdad (neón, fogonazos); fuerte de noche, suave de día
 // Cámara del arma (como en los shooters, «viewmodel FOV»): arma y brazos se dibujan encima con un campo de visión más
@@ -427,6 +430,8 @@ applyText(); onSettings(applyText);
 let toastTimer = 0;
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
 function toast(msg: string, secs = 2.2) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = secs; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, secs * 1000); }
+/** Pie de ayudas común (↑↓/✚ moverse, Enter/Ⓐ elegir, Esc/Ⓑ volver): el mismo en todas las pantallas. */
+const navFoot = () => keyHint("↑↓", "✚", t("ui.navigate")) + keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Esc", "Ⓑ", t("ui.back"));
 
 async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();
@@ -494,6 +499,7 @@ async function boot() {
       const rec = inv.records.gallery, prize = r.prize(rec);
       if (r.score > rec) inv.records.gallery = r.score;
       inv.credits += prize;
+      finishHallRun(r.score > rec, { mode: "gallery", won: r.score > rec, kills: 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: r.score > rec }); // modos-resumen: galería no lleva bajas; won = batió su récord anterior (kills 0 declarado, sin inventar)
       toast(t(prize ? "gl.record" : "gl.end", { p: r.score.toLocaleString(), h: r.hits, b: r.best, c: prize, r: Math.max(rec, r.score).toLocaleString() }));
       if (bonus.length) toast(t("gl.bonus", { p: bonus.reduce((a, b) => a + b.points, 0), n: bonus.map((b) => t(b.key)).join(" · ") }));
       autosave();
@@ -529,6 +535,7 @@ async function boot() {
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
     contracts = refreshContracts(contracts, new Date());
     if (dailyRun.active && e.type === "kill") dailyRun.kills++;
+    if (e.type === "kill" && modoSnap && (waves.active || dmode.active || shaft.active)) modoSnap.kills++; // modos-resumen: bajas reales de los modos sin Run
     for (const c of applyEvent(contracts, e)) toast(t("ct.done", { what: contractText(c), c: c.reward }));
   };
   const contractText = (c: Contract) => t(`ct.${c.kind}`, { n: c.goal, w: c.weapon ? t(`type.${c.weapon}`) : t("ct.any"), d: c.dist ?? 0 });
@@ -1012,7 +1019,7 @@ async function boot() {
       <div class="ct-scroll">${challengePanel()}
       <section class="panel ct-list"><h2>${t("ct.daily")}</h2>${contracts.list.filter((c) => c.period === "day").map(row).join("")}
       <h2>${t("ct.weekly")}</h2>${contracts.list.filter((c) => c.period === "week").map(row).join("")}
-      <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div></div>`;
+      <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
   // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
@@ -1053,7 +1060,7 @@ async function boot() {
       ? `<p class="note">${t("fs.storeNote", { n: store.length })}</p>${store.map(storeRow).join("")}`
       : `<p class="note">${t("fs.storeEmpty")}</p>`;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
-      <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section></div>`;
+      <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
     fillFurnIcons(el);
   }
@@ -1112,7 +1119,7 @@ async function boot() {
     }
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR · ${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <div class="ct-scroll"><div class="actions fg-tabs"><button type="button" class="btn sm${forgeTab === "weapon" ? "" : " ghost"}" data-fgtab="weapon">${t("fg.tabWeapon")}</button><button type="button" class="btn sm${forgeTab === "craft" ? "" : " ghost"}" data-fgtab="craft">${t("fg.tabCraft")}</button><span class="note">${t("fg.dataNote")}</span></div>
-      <div class="fg-cols">${body}</div></div></div>`;
+      <div class="fg-cols">${body}</div></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
     fillAccIcons(el);
   }
@@ -1224,6 +1231,7 @@ async function boot() {
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido; las fichas retroactivas no quitan nada
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
     inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
+    pushHallSummary(); // hall que reacciona: panel con jefes y récords recién cargados
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
@@ -2150,13 +2158,19 @@ async function boot() {
   $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
   /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
   let hubBack: HubArrival = "modes";
+  /** Hall que reacciona (hall-cableado): vuelca jefes/récords/última partida al panel del hall. */
+  function pushHallSummary() { hallProps.setHallSummary(buildHallSummary(STAGES.filter((_, i) => stageDone(camp, i + 1)).map((s) => s.id), inv.records, ultimaPartida)); }
+  /** Al acabar una partida con Run: captura su resumen para el asistente y el panel; sin Run, el evento genérico. */
+  function finishHallRun(won: boolean, res?: LastRunSummary) {
+    if (res) { ultimaPartida = res; modoSnap = null; pushHallSummary(); return; }
+    if (!run) { hallBot.event(won ? "raidWon" : "raidLost"); return; } ultimaPartida = { mode: run.mode, won, kills: run.kills, credits: Math.max(0, inv.credits - run.cr0), recordBroken: false }; pushHallSummary(); }
   function returnHub(won: boolean) {
     setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
     hubBack = hubArrival(run?.mode);
-    raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
+    raid.end(); raidReturnT = -1; sfx.reset(); finishHallRun(won); creditsHud();
     const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
@@ -2238,6 +2252,7 @@ async function boot() {
       // La arena se monta ahora, con la pantalla visible, en vez de aparecer en el primer fotograma jugable.
       if (daily) { dailyRun.active = true; dailyRun.kills = 0; waves.forceMod = daily.mod; dailyLoanStart(daily); }
       php.reset(); arena.set(generateArena(daily ? daily.arena : (Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start();
+      modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; // modos-resumen
       streak.reset(); impulse.reset(); waveObj.begin(0, gameTime);
       toast(daily ? t("ch.go", { m: t(`wm.${daily.mod}`), w: t(`type.${daily.weapon}`) }) : t("ui.wavesGo"));
       if (survOpt.roulette && !daily) rouletteStart();
@@ -2245,6 +2260,7 @@ async function boot() {
   }
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
+    finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
     waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun();
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
@@ -2360,7 +2376,7 @@ async function boot() {
     else if (result === "extracted") earn(60);
     if (run) run.result = result;
     hunt.end(); mobs.stop(); sfx.reset();
-    creditsHud(); hallBot.event(result === "won" ? "raidWon" : "raidLost");
+    creditsHud(); finishHallRun(result === "won");
     const pc = world.interactables.find((i) => i.id === "raid")!.position;
     player.pos.set(pc.x - 2.5, 0, pc.z); player.vel.set(0, 0, 0); player.yaw = Math.PI / 2; player.pitch = 0;
     php.reset(); autosave();
@@ -2499,6 +2515,7 @@ async function boot() {
       session.event("inicio", { modo: "shaft" });
       mobs.mod = null; php.noRegen = false; waves.stop(); sfx.reset();
       shaftEv.reset(); const at = shaft.start((Math.random() * 2 ** 31) | 0);
+      modoSnap = { cr0: inv.credits, rec0: inv.records.shaft, kills: 0 }; // modos-resumen
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); toast(t("sh.go"));
     });
@@ -2513,6 +2530,7 @@ async function boot() {
       const it = makeItem(rollWeapon(r.chest)); stow(it); lootChime(3);
       toast(t("sh.left", { c: r.credits, n: it.spec.name }));
     }
+    finishHallRun(!!r, { mode: "shaft", won: !!r, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: best > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: extraer vivo = ganada (salir con el botón pasa r=null, como ya codifica returnHub)
     returnHub(!!r);
   }
   const defense = new DefenseFx(scene, {
@@ -2545,6 +2563,7 @@ async function boot() {
       const seed = (Math.random() * 2 ** 31) | 0, theme = defOpt.theme, palette = theme === "ruin" ? 2 : theme === "hangar" ? 1 : 0;
       const at = raid.startNode(seed, "fight", [], 0, palette, true, false, false, "defense"), room = raid.map!.rooms[1];
       Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
+      modoSnap = { cr0: inv.credits, rec0: inv.records.defense, kills: 0 }; // modos-resumen
       defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })), theme, world.colliders, world.shootables);
       mobs.core = { pos: defense.core.pos, targets: (k) => !HUNTERS.has(k), hit: (dmg) => { if (defense.hitCore(dmg)) defenseEnd(); } };
       player.pos.copy(defense.core.pos).add(new THREE.Vector3(0, 0, 4)); player.vel.set(0, 0, 0); player.yaw = 0; player.pitch = 0; void at;
@@ -2610,6 +2629,7 @@ async function boot() {
     if (dmode.wave > inv.records.defense) { inv.records.defense = dmode.wave; checkSpiritUnlock(); } // récord: mejores oleadas superadas
     const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr, ""); // (modo explícito: la recompensa de Defensa nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
+    finishHallRun(defense.core.hp > 0 && php.value > 0, { mode: "defense", won: defense.core.hp > 0 && php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.defense > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: núcleo y jugador vivos al salir = ganada
     toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); coreMark.style.display = "none"; if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
   }
 
@@ -2746,7 +2766,7 @@ async function boot() {
           <div class="cp-levels">${levels}</div>`;
       })();
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list">${body}</section></div>`;
+      <section class="panel ct-list">${body}</section><footer class="foot">${navFoot()}</footer></div>`;
     // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
     // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
     nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
@@ -3066,6 +3086,7 @@ async function boot() {
   const back = () => {
     uiSound("back");
     if (dialog.isOpen) return dialog.cancel();
+    if (state === "raidmenu" && hack.active) return; // (la elección tras el guardián es obligatoria: Esc/Ⓑ no la cierran)
     if (state === "contracts") closeContracts();
     else if (state === "achievements") return closeAchievements();
     else if (state === "forge") closeForge();
@@ -3084,13 +3105,18 @@ async function boot() {
   const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : state === "shop" ? shop : null);
   addEventListener("keydown", (e) => {
     if (state === "play" || dialog.isOpen) return;
+    // Escribiendo en un campo de texto mandan el caret y las teclas del navegador (flechas, Retroceso, Q/E…); solo Esc vuelve
+    const tg = e.target as HTMLElement | null;
+    if ((tg instanceof HTMLInputElement && (tg.type === "text" || tg.type === "search")) || tg instanceof HTMLTextAreaElement) { if (e.code === "Escape") back(); return; }
     const dirs: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
     if (dirs[e.code]) { e.preventDefault(); nav.move(dirs[e.code]); return; }
     if (e.code === "Escape" || e.code === "Backspace") { e.preventDefault(); back(); return; }
-    if (state === "inventory" && (e.code === "Tab" || e.code === "KeyI")) { e.preventDefault(); invScreen.close(); return; }
+    if (state === "inventory" && (e.code === "Tab" || e.code === "KeyI")) { e.preventDefault(); invScreen.back(); return; }
     if (state === "workbench" && e.code === "KeyE") { bench.back(); return; }
     if (state === "shop" && (e.code === "KeyE")) { shop.back(); return; }
-    if (state === "shop" && shop.isOpen) { shop.skip(); }
+    if (state === "furniture" && (e.code === "KeyQ" || e.code === "KeyE")) { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); return; }
+    if (state === "forge" && (e.code === "KeyQ" || e.code === "KeyE")) { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); return; }
+    if (state === "shop" && shop.isOpen && shop.revealing) { shop.skip(); return; }
     if ((e.code === "Enter" || e.code === "Space") && !nav.current) { e.preventDefault(); nav.first(); return; }
     const scr = activeScreen(); if (scr && scr.key(e.code)) e.preventDefault();
   });
@@ -3342,7 +3368,7 @@ async function boot() {
     cursor.show(menu && state !== "furnmode"); gun.hidden = menu || remote.linked || deathFx.active || debug.noGun || sheet.length > 0;
 
     if (state === "play") {
-      if (f.pause) { input.unlock(); openStart(); }
+      if (f.pause) { if (bigMap) toggleMap(false); else { input.unlock(); openStart(); } } // (Esc/Start cierran primero la capa de arriba: el mapa)
       if (f.map) toggleMap();
       // Inventario: primero el gesto (la mano izquierda pulsa un botón del casco) y se abre al pulsar
       if (f.inventory && !gun.helmetBusy && !gun.superPose) { gun.helmetTap(); setTimeout(() => { if (state === "play") openScreen("inventory"); }, Gun.HELMET_PRESS * 1000); }
@@ -3430,9 +3456,9 @@ async function boot() {
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
-          if (near.id === "gallery") { if (gallery.active) gallery.stop(); else gallery.start(); }
+          if (near.id === "gallery") { modoSnap = { cr0: inv.credits, rec0: inv.records.gallery, kills: 0 }; if (gallery.active) gallery.stop(); else gallery.start(); }
           else if (near.id === "chest") openScreen("shop");
-          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
+          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
@@ -3492,8 +3518,9 @@ async function boot() {
         if (edges[1]) back();
         const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
         if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > Math.max(0.2, settings.padDeadR)) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
-        if (state === "inventory" && edges[8]) invScreen.close();
-        if ((state === "pause") && edges[9]) resume();
+        if ((state === "furniture" || state === "forge") && (edges[4] || edges[5])) { if (state === "furniture") { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); } else { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); } }
+        if (state === "inventory" && edges[8]) invScreen.back();
+        if ((state === "pause") && edges[9]) start.back();
       } else if (pad && dialog.isOpen) {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
         nav.setRoot($("dialog"));

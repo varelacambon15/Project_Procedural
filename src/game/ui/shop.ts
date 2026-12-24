@@ -349,6 +349,7 @@ export class ShopScreen {
   /** ¿Se está abriendo una cápsula? (el primer botón solo salta la animación: no compra ni equipa de paso) */
   get revealing() { return !!this.reveal && !this.reveal.done; }
   key(code: string): boolean {
+    if (this.revealing) { this.skip(); return true; } // (la primera pulsación solo salta la revelación: no compra de paso)
     const f = document.activeElement as HTMLElement | null;
     if ((code === "Enter" || code === "Space") && f?.matches("[data-slot]")) { f.click(); return true; }
     const pad = ({ KeyV: 9, KeyX: 2, KeyQ: 5, KeyZ: 4 } as Record<string, number>)[code]; return pad != null && this.pad(pad);
@@ -378,7 +379,7 @@ export class ShopScreen {
       else if (a === "ok") this.closeReveal();
       return;
     }
-    if (target.closest("[data-close]")) return this.close();
+    if (target.closest("[data-close]")) return this.back(); // (el botón Volver hace lo mismo que Esc/Ⓑ: paso a paso)
     if (this.bulk) return this.clickBulk(target);
     if (target.closest("[data-bulk]")) return this.openBulk();
     if (target.closest("[data-undosell]")) return this.undoSell();

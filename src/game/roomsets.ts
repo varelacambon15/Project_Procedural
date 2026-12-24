@@ -43,11 +43,12 @@ const ACCENT: Record<RoomSetStyle, number> = {
 class Build {
   covers: RaidBox[] = [];
   deco: DecoSpec[] = [];
-  constructor(public room: RaidRoom, public doors: DoorSide[], public rng: () => number, public accent: number, public h: number) {}
+  constructor(public room: RaidRoom, public doors: DoorSide[], public rng: () => number, public accent: number, public h: number, public doorWidths: Partial<Record<DoorSide, number>> = {}) {}
   private doorLane(x: number, z: number, w: number, d: number, pad = 0.4) {
     const { cx, cz, w: W, d: D } = this.room;
     return this.doors.some((sd) => {
-      const half = 2.5 + w / 2 + pad;
+      const along = sd === "n" || sd === "s" ? w : d;
+      const half = (this.doorWidths[sd] ?? 5) / 2 + along / 2 + pad; // (ancho real de la boca: con pasillos de 9–10 m, 2,5 m dejaba armarios en la entrada; y la huella a lo largo de la pared es w en n/s y d en e/w)
       const wall = sd === "n" ? cz + D / 2 - 2.8 : sd === "s" ? cz - D / 2 + 2.8 : sd === "e" ? cx + W / 2 - 2.8 : cx - W / 2 + 2.8;
       return sd === "n" || sd === "s"
         ? Math.abs(x - cx) < half && Math.abs(z - wall) < 2.8 + d / 2 + pad
@@ -413,9 +414,9 @@ function glitch(b: Build) {
 const BUILDERS: Record<RoomSetStyle, (b: Build) => void> = { trial, medbay, reactorcore, freight, greenhouse, mess, pipes, datahall, glitch };
 
 /** Monta una sala temática dentro de su rectángulo. No toca las franjas de puerta ni se sale de la planta. */
-export function buildRoomSet(style: RoomSetStyle, room: RaidRoom, doors: DoorSide[], rng: () => number, palette?: { accent?: number }): RoomSetBuild {
+export function buildRoomSet(style: RoomSetStyle, room: RaidRoom, doors: DoorSide[], rng: () => number, palette?: { accent?: number }, doorWidths: Partial<Record<DoorSide, number>> = {}): RoomSetBuild {
   const accent = palette?.accent ?? ACCENT[style];
-  const b = new Build(room, doors, rng, accent, room.h);
+  const b = new Build(room, doors, rng, accent, room.h, doorWidths);
   BUILDERS[style](b);
   // Red de seguridad en salas pequeñas (las franjas de puerta dejan poco hueco): una pieza central y cuatro
   // coberturas de 1,2 m, para que la sala siempre tenga silueta y juego.
@@ -434,6 +435,21 @@ export function buildRoomSet(style: RoomSetStyle, room: RaidRoom, doors: DoorSid
   if (!b.covers.some((c) => (c.kind === "crate" || c.kind === "barrier") && c.h >= 1.1 && c.h <= 1.3)) {
     for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5], [0.5, 0.5], [-0.5, -0.5]] as const)
       if (b.force({ x: room.cx + dx * room.w * 0.34, z: room.cz + dz * room.d * 0.34, w: 1.6, d: 1.4, h: 1.2, kind: "crate" })) break;
+  }
+  // (mínimo de piezas: con bocas de 9–10 m los cuadrantes al 30 % quedan dentro de la franja y la sala se quedaba
+  //  con 2–3 piezas; se rellenan las esquinas y las franjas laterales que quedan fuera de cada boca real)
+  if (b.covers.length < 4) {
+    const nsHalf = Math.max(doorWidths.n ?? 5, doorWidths.s ?? 5) / 2, ewHalf = Math.max(doorWidths.e ?? 5, doorWidths.w ?? 5) / 2;
+    const xc = room.w / 2 - 1.5, zc = room.d / 2 - 1.5, xs = nsHalf + 1.45, zs = ewHalf + 1.25;
+    const spots: [number, number][] = [
+      [-xc, -zc], [xc, -zc], [-xc, zc], [xc, zc],
+      [-xs, 0], [xs, 0], [0, -zs], [0, zs],
+      [-xs, -zc], [xs, -zc], [-xs, zc], [xs, zc], [-xc, -zs], [xc, -zs], [-xc, zs], [xc, zs],
+    ];
+    for (const [dx, dz] of spots) {
+      if (b.covers.length >= 4) break;
+      b.add({ x: room.cx + dx, z: room.cz + dz, w: 1.7, d: 1.3, h: 1.2, kind: "crate" }) || b.add({ x: room.cx + dx, z: room.cz + dz, w: 1.3, d: 1.1, h: 1.2, kind: "crate" });
+    }
   }
   return { covers: b.covers, deco: b.deco, h: b.h, accent };
 }

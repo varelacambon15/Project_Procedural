@@ -67,7 +67,7 @@ const SAME_IN_BOTH = [
   // Nombres propios y marcas del juego («Into the ProcNet» también se escribe así en español: load.dest.campaign)
   "hk.title", "hk.use", "sala.content.into", "sign.hack", "hk.sectorN", "load.dest.hack",
   // Marcas y rutas ficticias (SHAFT//)
-  "load.dest.shaft", "sh.hud", "sh.use", "sign.shaft",
+  "load.dest.shaft", "sh.hud", "sh.use", "sign.shaft", "hr.shaft",
   // Unidades, moneda, símbolos o plantillas que solo llevan huecos/números
   "cp.chp.count", "ev.price", "gr.chargesShort", "rc.name", "shop.gotGear", "sp.stats", "unit.cr", "unit.m", "unit.rpm",
   // Palabras que existen igual en español (RAE o uso asentado en el juego)

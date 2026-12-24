@@ -48,7 +48,10 @@ import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
 import { pickObjectiveSpot } from "./objspot";
+import { COLLECTIBLES, type Collectible } from "./hallcollect";
+import { collectibleSpot, type CollectibleSpot } from "./collectspawn";
 import { RoomGrid } from "./roomgrid";
+import { pickSpawnPoint } from "./spawnpoint";
 import { RaidExtras, type ExtraPrompt } from "./raidextras";
 import { EXTRA_ODDS, planExtras } from "./secretplan";
 import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_KINDS, TASK_SIZE, isTask, makeTask, taskFits, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
@@ -79,6 +82,7 @@ export interface RaidHooks {
   /** Campaña: la partida se ha perdido por un objetivo (dron destruido, mensajero escapado, mecha agotada…). */ onFail?(): void;
   /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
   /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
+  /** Coleccionable de incursión recogido al acercarse: `id` del catálogo de hallcollect.ts (una vez). */ onCollect?(id: string): void;
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
   /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
@@ -281,6 +285,8 @@ export class Raid {
     this.propMode = opt.props ?? "incursion";
     prep?.(this.map);
     if (opt.secrets) this.extras = new RaidExtras((this.map.extras = planExtras(this.map, opt.secrets === true ? EXTRA_ODDS : opt.secrets === "always" ? { ...EXTRA_ODDS, secret: 1 } : opt.secrets)));
+    // (coleccionable opt-in: el punto se calcula sobre el mapa ya preparado; buildMap lo monta en su sala)
+    this.pendingCollect = opt.collectibles ? collectibleSpot(this.map, seed) : null;
     this.build(this.map);
     post?.();
     const s = this.map.rooms[0], nx = this.map.rooms[1];
@@ -370,7 +376,7 @@ export class Raid {
     this.signs = null; this.scan = null; resetMaterializeState(this.scanState);
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null; enemyGround.climb = null;
-    this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
+    this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null; this.pendingCollect = null; this.collectible = null;
     this.ally = null; this.failedSent = false; this.convoy = null;
     if (this.coreMine) { this.hooks.mobs.core = null; this.coreMine = false; }
   }
@@ -534,6 +540,9 @@ export class Raid {
   private exit: { state: RoomState; beacon: THREE.Group } | null = null;
   private terminal: { state: RoomState; g: THREE.Group; box: THREE.Box3 } | null = null;
   private coreItem: THREE.Group | null = null;
+  /** Coleccionable de incursión (opt.collectibles): punto calculado al arrancar y su grupo ya montado. */
+  private pendingCollect: CollectibleSpot | null = null;
+  private collectible: { id: string; g: THREE.Group } | null = null;
   /** Aliado rescatado: dispara con el jugador mientras dure su compañía. */
   private ally: { g: THREE.Group; t: number; cd: number } | null = null;
   /** Convoy (tipo de nivel): dron aliado que debe sobrevivir hasta la salida. */
@@ -1279,6 +1288,8 @@ export class Raid {
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
+      // Coleccionable de incursión (opt-in, como mucho 1 por mapa): flota sin collider ni balas, como el registro.
+      if (this.pendingCollect?.roomI === room.i) { this.collectible = { id: this.pendingCollect.id, g: this.makeCollectible(this.pendingCollect) }; this.pendingCollect = null; }
       if (room.kind === "boss") { const m = new THREE.Mesh(new THREE.RingGeometry(6, 6.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.6 })); m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
       this.states.push(st);
     }
@@ -1519,6 +1530,31 @@ export class Raid {
     }
   }
 
+  /**
+   * Coleccionable de incursión: UNA malla procedural según la familia de la pieza del catálogo
+   * (hallcollect.ts), emisiva y flotando a 1,1 m (como el registro de campaña), SIN collider ni
+   * shootable: no bloquea el paso ni para balas. Nombre estable `collectible:<id>` para localizarlo.
+   * Gira despacio (ticker); se recoge al acercarse en update() y llama a hooks.onCollect una vez.
+   */
+  private makeCollectible(spot: CollectibleSpot) {
+    const def: Collectible = COLLECTIBLES.find((c) => c.id === spot.id) ?? COLLECTIBLES[0];
+    const geo = def.kind === "cilindro" ? new THREE.CylinderGeometry(0.2, 0.24, 0.55, 18)
+      : def.kind === "cono" ? new THREE.ConeGeometry(0.3, 0.65, 18)
+      : def.kind === "disco" ? new THREE.CylinderGeometry(0.36, 0.36, 0.09, 24)
+      : def.kind === "ico" ? new THREE.IcosahedronGeometry(0.34, 0)
+      : def.kind === "aro" ? new THREE.TorusGeometry(0.3, 0.1, 10, 24)
+      : new THREE.BoxGeometry(0.5, 0.38, 0.5);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.7, metalness: 0.2, roughness: 0.35 }));
+    m.userData.noMerge = true;
+    const g = new THREE.Group(); g.name = `collectible:${def.id}`; g.add(m);
+    const wx = RAID_ORIGIN.x + spot.x, wz = RAID_ORIGIN.z + spot.z;
+    g.position.set(wx, this.floorAt(wx, wz) + 1.1, wz);
+    g.userData.base = g.position.y;
+    this.group.add(g);
+    this.tickers.push((_t, dt) => { if (!g.parent) return; g.rotation.y += dt * 1.5; g.position.y = (g.userData.base as number) + Math.sin(this.animT * 2) * 0.08; });
+    return g;
+  }
+
   /** Cofre de una sala de botín: se abre al pasar cerca. */
   private chest(at: THREE.Vector3, accent: number) {
     const c = new THREE.Group(); c.position.copy(at); c.position.y = Math.max(at.y, this.floorAt(at.x, at.z));
@@ -1637,6 +1673,12 @@ export class Raid {
         const k = 1 - Math.pow(1 - c.userData.openT, 3);
         const lid = c.getObjectByName("lid"); if (lid) lid.rotation.x = -1.8 * k;
       }
+    }
+    // Coleccionable de incursión: al acercarse se recoge una vez (retira la prop y avisa por el hook).
+    if (this.collectible && this.collectible.g.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8) {
+      const col = this.collectible; this.collectible = null;
+      this.group.remove(col.g); disposeObject3D(col.g);
+      this.hooks.onCollect?.(col.id);
     }
     if (this.campaign) this.campaignWorld(dt, player);
     for (const s of this.states) if (s.ev) this.eventTick(s, dt, player, here);
@@ -1786,22 +1828,18 @@ export class Raid {
     void player;
   }
 
-  /** Aparece un enemigo dentro de la sala, lejos del jugador y fuera de las coberturas. */
+  /** Aparece un enemigo dentro de la sala, lejos del jugador y fuera de las coberturas (spawnpoint.ts: si el azar falla, repliegue por rejilla; nunca en el origen). */
   private spawnIn(st: RoomState, player: THREE.Vector3, kind: string): Dummy {
-    const r = st.room, rnd = rng((Math.random() * 1e9) | 0);
-    let best = new THREE.Vector3(), bestD = -1;
-    for (let i = 0; i < 12; i++) {
-      const p = new THREE.Vector3(RAID_ORIGIN.x + r.cx + (rnd() - 0.5) * (r.w - 4), 0, RAID_ORIGIN.z + r.cz + (rnd() - 0.5) * (r.d - 4));
-      if (r.covers.some((c) => Math.abs(p.x - RAID_ORIGIN.x - c.x) < c.w / 2 + 1 && Math.abs(p.z - RAID_ORIGIN.z - c.z) < c.d / 2 + 1)) continue;
-      const dd = p.distanceTo(player); if (dd > bestD) { bestD = dd; best = p; }
-    }
-    if (kind === "warden" || kind === "core") best.set(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz);
-    // Los de distancia se apuestan en lo alto (balcones, puentes y azoteas de 2 m o más) cuando la sala los tiene
-    else if (PERCHERS.includes(kind) && rnd() < 0.65) {
-      const tops = r.covers.filter((c) => isSurface(c) && c.kind !== "step" && topOf(c) >= 2);
-      if (tops.length) { const c = tops[Math.floor(rnd() * tops.length)]; best.set(RAID_ORIGIN.x + c.x + (rnd() - 0.5) * Math.max(0, c.w - 1.2), topOf(c), RAID_ORIGIN.z + c.z + (rnd() - 0.5) * Math.max(0, c.d - 1.2)); }
-    } else best.y = this.floorAt(best.x, best.z, 0.5);
-    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d); return d;
+    // union-2: punto puro de aparicion-justa (pickSpawnPoint) + recorte de destinos de escuadra (clamp).
+    const r = st.room;
+    const role = kind === "warden" || kind === "core" ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
+    const s = pickSpawnPoint(r, { x: player.x - RAID_ORIGIN.x, z: player.z - RAID_ORIGIN.z }, role, rng((Math.random() * 1e9) | 0));
+    const wx = RAID_ORIGIN.x + s.x, wz = RAID_ORIGIN.z + s.z;
+    const best = new THREE.Vector3(wx, s.y ?? this.floorAt(wx, wz, 0.5), wz);
+    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d);
+    // (destinos de escuadra recortados a la sala, como en populate(): waves.ts solo recorta si hay clamp)
+    if (d.chase) { const mx = r.w / 2 - 1, mz = r.d / 2 - 1; d.chase.clamp = (p) => { p.x = THREE.MathUtils.clamp(p.x, RAID_ORIGIN.x + r.cx - mx, RAID_ORIGIN.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, RAID_ORIGIN.z + r.cz - mz, RAID_ORIGIN.z + r.cz + mz); }; }
+    return d;
   }
 
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
