@@ -57,3 +57,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. [Parte](../partes/astra.md). Fi
 ## 11 · 25479d4
 
 [Pulgar y última bala](animaciones/11/nota.md). Seguimiento del pivote cuando está disponible.
+
+## Serie 2 · 01 · Puñetazos
+
+Sobre 5d426b7. [Antes 960×470](animaciones/serie2/ant2960.webp) y [1280×720](animaciones/serie2/ant21280.webp), [después 960×470](animaciones/serie2/des2960.webp) y [1280×720](animaciones/serie2/des21280.webp). Cuatro golpes alternos con más hombro y segundo par en arco. El daño al 28 % coincide con la extensión máxima. Máximo de ambas muñecas entre cuadros consecutivos en guardia a 60 Hz, 0,17 → 0,17 mm. Veo el remate izquierdo más vertical y la manga larga en extensión, sin codo visible. Las dos derechas se distinguen menos que las izquierdas. No comprobé impactos en partida ni rendimiento en GPU. Cambió solo la expectativa autorizada de la mano del tercer golpe.
