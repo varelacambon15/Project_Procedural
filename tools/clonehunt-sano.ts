@@ -101,7 +101,7 @@ const srcMain = readFileSync("src/game/main.ts", "utf8");
   const termHold = huntNum("termHold"), reveal = huntNum("reveal"), exHold = huntNum("exHold");
   mark("terminales", `termHold=${termHold} reveal=${reveal} exHold=${exHold} (cabecera: 1,5 s / 8 s / 3 s)`, termHold !== 1.5 || reveal !== 8 || exHold !== 3);
   for (const t of [0, 0.5, 1.5, 2]) for (const inside of [true, false]) for (const held of [true, false]) for (const dt of [0.1, 1]) {
-    const want = !inside ? 0 : held ? Math.min(termHold, t + dt) : Math.max(0, t - dt * TERM.leak);
+    const want = !inside ? 0 : held ? Math.min(termHold, t + dt) : Math.min(termHold, Math.max(0, t - dt * TERM.leak)); // (acotado a 0..hold, huntterm.ts:21)
     const got = holdProgress(t, inside, held, dt, termHold);
     mark("terminales", `hold t=${t} in=${inside} held=${held} dt=${dt} -> ${got}`, got !== want || got < 0 || got > termHold);
   }
