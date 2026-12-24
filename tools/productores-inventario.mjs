@@ -24,8 +24,10 @@ function dict(text) {
 const EN = new Map([...dict(seg(i18n, "const en", "const es")), ...dict(seg(menus, "MENUS_EN", "MENUS_ES"))]);
 const ES = new Map([...dict(seg(i18n, "const es", "Object.assign(en")), ...dict(seg(menus, "MENUS_ES"))]);
 const unionOf = (file, type) => {
-  const src = read(file), m = src.match(new RegExp("type " + type + " = ([^;]+);"));
-  return m ? [...new Set([...m[1].matchAll(/"([A-Za-z0-9_]+)"/g)].map((x) => x[1]))] : [];
+  const src = read(file), at = src.indexOf(`type ${type} =`);
+  if (at < 0) return [];
+  const segText = src.slice(at, src.indexOf(";", at));
+  return [...new Set([...segText.matchAll(/"([A-Za-z0-9_]+)"/g)].map((x) => x[1]))];
 };
 
 // --- Productores: clave -> cita; y conteo por productor ---
@@ -64,7 +66,7 @@ const objTypes = unionOf("src/game/campaign.ts", "ObjectiveType");
 domain("campaignrun hud default", "campaignrun.ts:243 (fuera del switch :228-242)", ["clear", "retrieve", "reactor"].map((t) => `cp.obj.${t}`));
 literals("raid announce", "src/game/raid.ts", /(?:announce|finish)\(\s*"([a-z][a-zA-Z0-9_.]*)"/g);
 domain("raid boss ternario", "raid.ts:1762 (core/boss literales junto a sb.)", ["core.goal", "rd.goal.boss"]);
-domain("raid cp.done tipo", "raid.ts:463 (cp.done.${obj.type} × ObjectiveType campaign.ts:15)", objTypes.map((t) => `cp.done.${t}`));
+domain("raid cp.done tipo", "raid.ts:463 vía RoomTask; tipos con tarea en campaña :1731,1756 (eliminate→hunt; escort/defend/reactor/hack)", ["eliminate", "escort", "defend", "reactor", "hack"].map((t) => `cp.done.${t}`));
 domain("raid ob ok/fail", "raid.ts:465 (TaskKind roomtask.ts:11 × ok/fail)", unionOf("src/game/roomtask.ts", "TaskKind").flatMap((k) => [`ob.${k}.ok`, `ob.${k}.fail`]));
 domain("raid cp.ev nivel", "raid.ts:627-629 (sin blackout/merchant/reinforcements, ya mapeados)", unionOf("src/game/campaign.ts", "LevelEventKind").filter((k) => !["blackout", "merchant", "reinforcements"].includes(k)).map((k) => `cp.ev.${k}`));
 domain("raid cp.goal tipo", "raid.ts:1759 (cp.goal.${o.type})", objTypes.map((t) => `cp.goal.${t}`));
