@@ -45,7 +45,7 @@ export class TouchControls implements TouchState {
       <button class="t-btn t-sm t-inv" data-b="inv">☰</button>
       <button class="t-btn t-sm t-pause" data-b="pause">II</button>
       <button class="t-btn t-sm t-map" data-b="map"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg></button>
-      <button class="t-btn t-sm t-kick" data-b="kick" aria-label="kick"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M8 3v9l-4 3v3h9l8 3c0-3-2-5-5-6l-2-1V3zM4 18v3h7"/></svg></button>
+      <button class="t-btn t-sm t-kick" data-b="kick" aria-label="kick"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M2 13l6-3h9v4h-5l-1 4H8l1-4-7 3zM20 6l2-2M20.5 11H23M19 15l3 2"/></svg></button>
       <button class="t-btn t-sm t-light" data-b="light" aria-label="light"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M3 9h7l4-3v12l-4-3H3zM17 12h4M17 7l3-2M17 17l3 2"/></svg></button>
       <button class="t-btn t-sm t-inspect" data-b="inspect" aria-label="🔍">🔍</button>`;
     document.body.appendChild(this.el);

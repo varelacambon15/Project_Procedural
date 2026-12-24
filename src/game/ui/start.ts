@@ -5,7 +5,8 @@ import { LANGS, getLang, setLang, t, type Lang } from "../../i18n";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../../weapons/textures";
 import { settings, setSetting, sideFov, COLOR_MODES, QUALITIES, HUD_SIZES, RANGES, TEXT_SIZES, type ColorMode, type HudSize, type Quality, type Settings, type TextSize } from "../settings";
 import { padText } from "../padicons";
-import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER, stick } from "../input";
+import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER } from "../input";
+import { ASSIST_LEVELS, radialStick, type AssistLevel } from "../aimassist";
 import { rarityPips, tone } from "../colorblind";
 import { ALT, AUTO, SLOTS, type CopyId, type SlotId, type SlotSummary } from "../save";
 import { $, esc, keyHint, softConfirm, type ModelView } from "./common";
@@ -43,7 +44,7 @@ type RangeKey = keyof typeof RANGES;
 const pct = (v: number) => `${Math.round(v * 100)}%`, times = (v: number) => `${v.toFixed(2)}×`;
 /** Paso y texto de cada deslizador (el mismo al pintarlo y mientras se arrastra). */
 const SLIDERS: Record<RangeKey, [step: number, text: (v: number) => string]> = {
-  sensitivity: [0.05, times], adsSens: [0.05, times], zoomSens1: [0.05, times], zoomSens2: [0.05, times], zoomSens6: [0.05, times], padSens: [0.05, times],
+  sensitivity: [0.05, times], adsSens: [0.05, times], zoomSens1: [0.05, times], zoomSens2: [0.05, times], zoomSens6: [0.05, times], padSens: [0.05, times], padAdsSens: [0.05, times],
   fov: [1, (v) => `${v}°<small>${t("set.fovSide", { d: sideFov(v, innerWidth / Math.max(1, innerHeight)) })}</small>`],
   volume: [0.05, pct], music: [0.05, pct], renderScale: [0.05, pct], screenShake: [0.05, pct], padDeadL: [0.02, pct], padDeadR: [0.02, pct],
 };
@@ -140,8 +141,10 @@ export class StartScreen {
     const rows = BIND_ORDER.map((a) => `<div class="row"><span>${t(`bind.${a}`)}</span><button type="button" class="chip kb" data-bind="${a}">${this.waiting === a ? t("set.pressKey") : keyName(binds[a])}</button></div>`).join("");
     return `<h2>${t("ui.controls")}</h2><div class="settings">${tog("sprintToggle")}${tog("aimToggle")}${tog("crouchToggle")}${flip("invertY")}
       <h3>${t("set.aimSens")}</h3>${range("adsSens")}${range("zoomSens1")}${range("zoomSens2")}${range("zoomSens6")}<p class="note">${t("set.zoomNote")}</p>
-      <h3>${t("set.pad")}</h3>${range("padSens")}${flip("padRumble")}${flip("padCursor")}${range("padDeadL")}${range("padDeadR")}
-      <div class="sticks">${(["L", "R"] as const).map((k) => `<div class="stick" data-stick="${k}"><i class="band h"></i><i class="band v"></i><i class="core"></i><i class="dot"></i></div>`).join("")}<p class="note" data-stickinfo></p></div></div>
+      <h3>${t("set.pad")}</h3>${range("padSens")}${range("padAdsSens")}
+      <div class="row"><span>${t("set.aimAssist")}</span><div class="seg">${ASSIST_LEVELS.map((v) => `<button type="button" class="chip ${s.aimAssist === v ? "on" : ""}" data-assist="${v}">${t(`set.assist.${v}`)}</button>`).join("")}</div></div><p class="note">${t("set.assistNote")}</p>
+      ${flip("padRumble")}${flip("padCursor")}${range("padDeadL")}${range("padDeadR")}
+      <div class="sticks">${(["L", "R"] as const).map((k) => `<div class="stick" data-stick="${k}"><i class="core"></i><i class="dot"></i></div>`).join("")}<p class="note" data-stickinfo></p></div></div>
       <h3>${t("set.binds")}</h3><div class="settings binds">${rows}<div class="row"><span></span><button type="button" class="chip" data-bindreset="1">${t("set.bindsReset")}</button></div></div>
       <h3>${t("set.padBinds")}</h3><div class="settings binds">${PAD_ORDER.map((a) => `<div class="row"><span>${t(`pbind.${a}`)}</span><button type="button" class="chip kb" data-pbind="${a}">${this.waiting === "pad:" + a ? t("set.pressButton") : padText(PAD_NAMES[{ ...DEFAULT_PAD, ...s.padBinds }[a]] ?? "?")}</button></div>`).join("")}<div class="row"><span></span><button type="button" class="chip" data-pbindreset="1">${t("set.bindsReset")}</button></div></div>
       <div class="ctrl"><div><h3>${t("ui.kbm")}</h3>${dl(kb)}</div><div><h3>${t("ui.pad")}</h3>${dl(pad)}</div></div>`;
@@ -156,10 +159,10 @@ export class StartScreen {
     const read: string[] = [];
     (["L", "R"] as const).forEach((k, i) => {
       const el = box.querySelector<HTMLElement>(`[data-stick="${k}"]`)!, dead = i ? settings.padDeadR : settings.padDeadL, x = this.axes?.[i * 2] ?? 0, y = this.axes?.[i * 2 + 1] ?? 0;
-      const live = !!(stick(x, 1, dead) || stick(y, 1, dead));
+      const live = radialStick(x, y, dead).n > 0;
       el.style.setProperty("--dead", `${dead * 100}%`); el.style.setProperty("--x", `${50 + x * 50}%`); el.style.setProperty("--y", `${50 + y * 50}%`);
       el.classList.toggle("live", live);
-      read.push(`${t(`set.stick${k}`)}: ${pct(Math.max(Math.abs(x), Math.abs(y)))} · ${t(live ? "set.stickOn" : "set.stickOff")}`);
+      read.push(`${t(`set.stick${k}`)}: ${pct(Math.min(1, Math.hypot(x, y)))} · ${t(live ? "set.stickOn" : "set.stickOff")}`);
     });
     const text = this.axes ? read.join("\n") : t("set.stickNone"), info = box.querySelector("[data-stickinfo]")!;
     if (info.textContent !== text) info.textContent = text;
@@ -227,6 +230,8 @@ export class StartScreen {
     if (cb) { setSetting("colorblind", cb); this.render(); this.el.querySelector<HTMLElement>(`[data-cbmode="${cb}"]`)?.focus(); return; }
     const tx = target.closest<HTMLElement>("[data-text]");
     if (tx) { const v = Number(tx.dataset.text) as TextSize; setSetting("textSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-text="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
+    const as = target.closest<HTMLElement>("[data-assist]")?.dataset.assist as AssistLevel | undefined;
+    if (as) { setSetting("aimAssist", as); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-assist="${as}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
     const hk = target.closest<HTMLElement>("[data-hudk]");
     if (hk) { const v = Number(hk.dataset.hudk) as HudSize; setSetting("hudSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-hudk="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
     const px = target.closest<HTMLElement>("[data-px]")?.dataset.px;

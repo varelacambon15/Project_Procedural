@@ -33,6 +33,8 @@ import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { BUFFER, roundsIn, seatedAt, sprintOutTime } from "./flujo";
+import { STRIKE, STRIKE_CD, strikeOf, strikePose, type Strike } from "./golpe";
 import { FlashLimiter, TRACER_EVERY, flashProfile, impactMaterial, tracerColor as pickTracerColor, tracerDue, type ImpactMaterial } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
@@ -106,7 +108,7 @@ const MINE_GEO = new THREE.OctahedronGeometry(0.13, 0).scale(1.3, 0.55, 1.3); //
 export interface ShotHooks {
   onHit(d: Dummy, zone: Zone, point: THREE.Vector3, dmg: number, element: Element, crit: boolean, melee?: boolean): number;
   onKill?(d: Dummy): void;
-  /** La baja la hizo un golpe cuerpo a cuerpo (puños o patada), no un disparo. */
+  /** La baja la hizo un golpe cuerpo a cuerpo (puños, patada o golpe con el arma), no un disparo. */
   onMelee?(d: Dummy): void;
   /** Cada disparo (para las estadísticas de la sala: precisión). `melee` = puños o patada, no cuenta como disparo. */
   onShot?(melee?: boolean): void;
@@ -810,6 +812,12 @@ export class Gun {
     this.fit = [o[0], o[1], o[2], yaw];
   }
   /** Patada: pierna en primera persona que entra desde abajo; golpe fuerte con empuje (vale con puños o con arma). */
+  /** Golpe con el arma (golpe.ts): segundos desde que empezó (0 = no), su recorrido y si ya ha dado. */
+  strikeT = 0; strikeDone = false; private strike: Strike = strikeOf("rifle"); private kickBuf = 0;
+  /** Salida de la carrera (s que faltan para poder disparar) y pulsaciones tempranas de disparar y recargar. */
+  private sprintOutT = 0; private fireBuf = 0; private reloadBuf = 0;
+  get striking() { return this.strikeT > 0; }
+  /** La mano está lanzando o activando equipamiento (corta la carrera hasta que vuelve). */ get gesturing() { return !!this.gesture.kind && this.gesture.progress < 0.7; }
   private kickT = 0; private kickCd = 0; private kickDone = false; private leg: THREE.Group | null = null;
   /** Pivote del tobillo del GLB (flexiona la bota); null con la pierna procedural de respaldo. */
   private bootAnkle: THREE.Object3D | null = null;
@@ -913,8 +921,9 @@ export class Gun {
     // 93: cambiar de arma cancela ya la recarga del lanzador (no debe completarse durante el gesto de guardar ni en la nueva)
     this.ubglOn = false; this.cancelUbglReload(); this.ubglRegenT = 0;
     if (this.model && item !== this.item && !rebuild) {
+      this.bankReload(); // (con el cargador ya dentro, cambiar de arma no pierde la recarga)
       this.pending = { item, rebuild };
-      if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1);
+      if (this.holsterT <= 0) this.holsterT = this.anim.p.holster * (this.fx?.equipFast() ? 0.5 : 1) * (this.fx?.equipMult() ?? 1) + (this.strikeT > 0 ? Math.max(0, this.strike.free - this.strikeT) : 0); // (en pleno golpe, se guarda al acabarlo)
       this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
       this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
       this.digiEnd(false); // (E14: el arma lanzada no vuelve a la mano para guardarse)
@@ -931,7 +940,7 @@ export class Gun {
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.digiEnd(true); // (E14: el arma que se monte a continuación debe verse)
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
-    this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
+    this.strikeT = 0; this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
     this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
@@ -1201,7 +1210,36 @@ export class Gun {
     this.breakEjected = false; this.breakEjectN = 0; this.breakAng = 0;
   }
 
+  /** Munición ya dentro del arma en la recarga en curso: el cargador entero, algún cartucho suelto o nada. */
+  get loaded(): "mag" | "some" | "" {
+    if (this.reloadT <= 0 || this.digi) return "";
+    const p = 1 - this.reloadT / this.reloadDur, ph = this.reloadPhases(), at = seatedAt(ph, this.keyState()?.track.mag);
+    return at !== null ? (p >= at ? "mag" : "") : roundsIn(ph, p) > 0 ? "some" : "";
+  }
+  private reloadPhases() { return this.anim.reloadOverride?.phases ?? this.anim.p.reload.phases; }
+  /** Fin de la recarga: munición y efectos. */
+  private completeReload() {
+    const it = this.item, s = this.spec; this.reloadT = 0; if (!it || !s) return;
+    it.ammo = this.reloadAmmo > 0 ? breakReloadAmmo(s.stats.cargador, it.ammo, this.reloadAmmo) : s.stats.cargador; this.reloadAmmo = 0; if (!this.reloadSnd && !this.digi) this.sfx("cycle");
+    for (const a of this.fx?.reloadEnd() ?? []) {
+      // Eco de recarga: bala extra por encima del cargador; el resto de acciones, por runFx
+      if (a.type === "ammo") it.ammo = Math.max(it.ammo, Math.min(this.magCap + a.n, it.ammo + a.n));
+      else this.runFx([a], 0);
+    }
+    this.digiEnd(true); // (E14: el arma nueva queda construida)
+  }
+  /** Se queda con lo que ya está dentro al cortar una recarga. Devuelve si había algo. */
+  private bankReload(): boolean {
+    const l = this.loaded; if (!l || !this.item) return false;
+    if (l === "mag") this.completeReload(); else this.item.ammo = Math.min(this.magCap, this.item.ammo + roundsIn(this.reloadPhases(), 1 - this.reloadT / this.reloadDur));
+    return true;
+  }
+  /** Corta la recarga con la munición ya dentro (correr): se salta solo el final del gesto. */
+  finishReload() { if (this.bankReload()) this.cancelReload(); }
+
   startReload() {
+    // (pulsada un instante antes de poder —sacando el arma, golpeando o lanzando—: se hace en cuanto se pueda)
+    if (this.equipT > 0 || this.pending || this.strikeT > 0) { this.reloadBuf = BUFFER; return; }
     // 93: con el lanzador activo, la recarga es la suya (mano de apoyo al lanzador, sin tocar el cargador del arma)
     if (this.ubglOn) { this.startUbglReload(); return; }
     const s = this.spec; if (!s || !this.item || this.reloadT > 0 || this.item.ammo >= this.magCap || this.equipT > 0) return;
@@ -1882,24 +1920,23 @@ export class Gun {
     if (this.holsterT > 0) { this.holsterT -= dt; if (this.holsterT <= 0 && this.pending) { const pnd = this.pending; this.pending = null; this.holsterT = 0; void this.doEquip(pnd.item, pnd.rebuild); } }
     this.grounded = c.grounded !== false;
     this.fx?.tick(dt, { aiming: this.aimT > 0.6, firing: c.fire, sprinting: c.sprinting, grounded: this.grounded, sliding: c.sliding }); this.crouched = !!c.crouched;
-    this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * 8);
+    const outT = sprintOutTime(s ? tipoManejo(s) : "pistol", s?.stats.manejo ?? 60);
+    this.sprintOutT = c.sprinting ? outT * Math.min(1, this.sprintT * 1.4) : Math.max(0, this.sprintOutT - dt);
+    this.sprintT += ((c.sprinting ? 1 : 0) - this.sprintT) * Math.min(1, dt * (c.sprinting ? 8 : 14));
+    this.strikeInput(dt, c);
     this.fistStride = Math.max(0, Math.min(1, this.fistStride + (c.sprinting ? 1 : -1) * dt / 0.25));
     this.walkT += ((c.sprinting ? 0 : Math.min(1, c.moving)) - this.walkT) * Math.min(1, dt * 8);
     this.crossKick = Math.max(0, this.crossKick - dt * (2.2 + (this.spec?.stats.manejo ?? 60) / 40));
     this.hitmarker = Math.max(0, this.hitmarker - dt); this.critmarker = Math.max(0, this.critmarker - dt); this.killmarker = Math.max(0, this.killmarker - dt);
-    if (this.reloadT > 0 && this.reloadSnd && !this.digi) {
+    if (this.reloadT > 0 && this.strikeT <= 0 && this.reloadSnd && !this.digi) {
       const frac = 1 - (this.reloadT - dt) / this.reloadDur, steps = this.reloadSnd.pasos;
       while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.reloadDone++; }
     }
-    if (this.reloadT > 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) {
-        it.ammo = this.reloadAmmo > 0 ? breakReloadAmmo(s.stats.cargador, it.ammo, this.reloadAmmo) : s.stats.cargador; this.reloadAmmo = 0; if (!this.reloadSnd && !this.digi) this.sfx("cycle");
-      for (const a of this.fx?.reloadEnd() ?? []) {
-        // Eco de recarga: bala extra por encima del cargador; el resto de acciones, por runFx
-        if (a.type === "ammo") it.ammo = Math.max(it.ammo, Math.min(this.magCap + a.n, it.ammo + a.n));
-        else this.runFx([a], 0);
-      }
-      this.digiEnd(true); // (E14: el arma nueva queda construida)
-    } }
+    if (this.reloadT > 0 && this.strikeT <= 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) this.completeReload(); }
+    if (c.fire && !this.triggerHeld) this.fireBuf = it ? Math.max(0.12, this.sprintOutT + 0.05) : BUFFER; else this.fireBuf = Math.max(0, this.fireBuf - dt);
+    if (this.reloadBuf > 0) { if (this.strikeT <= 0) this.reloadBuf -= dt; if (this.equipT <= 0 && !this.pending && this.strikeT <= 0) { this.reloadBuf = 0; this.startReload(); } }
+    // De uno en uno (escopeta de tubo, portilla): disparar corta la recarga con lo que ya haya entrado
+    if (this.reloadT > 0 && c.fire && !this.triggerHeld && this.strikeT <= 0 && !this.pending && this.loaded === "some") this.finishReload();
     // Basculante: si queda un cartucho vivo, disparar interrumpe la recarga (se cierra y se dispara ese cartucho)
     if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && this.breakAction
       && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !this.digi && !c.sprinting && this.pending === null && this.overheatT <= 0)
@@ -1915,11 +1952,11 @@ export class Gun {
     // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope); los fijos no se mueven y los jefes apenas
     for (const pl of this.pulls) { pl.t -= dt; { const fx = animeFx(this.scene), c = pl.at.clone().setY(pl.at.y + 0.9); fx.vortice(c, 0x8060ff, pl.radius, dt); fx.esfera(c, 0x5a30ff, 0.28, dt); } for (const d of this.hooks.dummies()) { if (!d.alive || d.kind.fixed) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, (d.kind.boss ? 1.8 : 6) * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
-    const busy = this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
-    const canAim = !!s && !c.sprinting && this.reloadT <= 0;
+    const busy = this.sprintOutT > 0 || (this.strikeT > 0 && this.strikeT < this.strike.free) || this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
+    const canAim = !!s && !c.sprinting && this.reloadT <= 0 && this.strikeT <= 0;
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
     const adsSpeed = adsRate(adsTime(s ? tipoManejo(s) : "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
-    this.aimT += ((c.aim && canAim ? 1 : 0) - this.aimT) * Math.min(1, dt * adsSpeed);
+    this.aimT += ((c.aim && canAim ? 1 : 0) - this.aimT) * Math.min(1, dt * (this.strikeT > 0 ? Math.max(20, adsSpeed) : adsSpeed));
     { const w = !!(c.aim && canAim); if (w !== this.aimWant) { this.aimWant = w; if (s) this.aimSound(w, claseDe(s)); } }
     // (02/12: alza de mirilla —diópter, anillo—: a 13–17 cm del ojo su disco tapaba el blanco; al apuntar del todo se
     //  oculta, como el desenfoque real, y el punto de mira manda)
@@ -1928,12 +1965,12 @@ export class Gun {
 
     // Disparo según el modo
     if (s && it && !busy) {
-      const pressed = c.fire && !this.triggerHeld;
+      const pressed = this.fireBuf > 0; // (pulsación de ahora o de hace un instante, cuando aún no se podía)
       // 93: con el lanzador activo, dispara él (un tiro por pulsación); si está vacío, recarga o vuelve al arma
       if (this.ubglActive()) {
         if (this.cooldown <= 0 && pressed) {
           const st = ubglState(s);
-          if (st && st.loaded > 0) this.fireUbgl();
+          this.fireBuf = 0; if (st && st.loaded > 0) this.fireUbgl();
           else if (st && st.reserve > 0) { this.sfx("empty"); this.startUbglReload(); }
         }
       } else {
@@ -1943,7 +1980,8 @@ export class Gun {
           this.burstTimer -= dt;
           if (this.burstTimer <= 0 && it.ammo > 0) { this.fire(c.moving); this.burstLeft--; this.burstTimer = 60 / burstRate; if (!this.burstLeft) this.cooldown = 0.28; }
           if (it.ammo <= 0) this.burstLeft = 0;
-        } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire : pressed)) {
+        } else if (this.cooldown <= 0 && this.cycleT <= 0 && (mode === "auto" ? c.fire || pressed : pressed)) {
+          this.fireBuf = 0;
           if (it.ammo > 0) {
             if (mode === "burst") { this.burstLeft = (this.fx?.burstSize() ?? (effectiveBurst(s) || 3)) - 1; this.burstTimer = 60 / burstRate; }
             this.fire(c.moving);
@@ -1952,7 +1990,7 @@ export class Gun {
       }
     }
     if (!it && !this.pending) this.fistsInput(dt, c);
-    this.kickInput(dt, c);
+    this.kickInput(dt);
     this.triggerHeld = c.fire;
     this.sprayT += dt; if (this.sprayT > 0.35) this.sprayIndex = 0;
     animeFx(this.scene).update(dt); // (motor común de efectos: armas, granadas, equipamiento, súper y enemigos)
@@ -1975,7 +2013,7 @@ export class Gun {
     // Progresos efectivos (con poseOverride) para las manos: así las capturas fijan la recarga/sacar sin tocar el reloj.
     // E14: recarga digistruct: el arma en mano no hace la recarga; la mano baja (como al guardar) y sube (como al sacar) con el arma nueva
     const dgi = this.digi ? this.stepDigi(dt) : null;
-    const reloadIn = this.reloadT > 0 && s && !dgi ? 1 - this.reloadT / this.reloadDur : null;
+    const reloadIn = this.reloadT > 0 && this.strikeT <= 0 && s && !dgi ? 1 - this.reloadT / this.reloadDur : null;
     this.reloadProg = this.poseOverride?.reload ?? reloadIn ?? 1;
     this.drawIn = this.poseOverride?.draw ?? (dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0);
     this.inspectIn = this.poseOverride?.inspect !== undefined ? this.poseOverride.inspect : this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null;
@@ -1990,8 +2028,8 @@ export class Gun {
       lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
       reload: reloadIn,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
-      holster: dgi ? dgi.st.away : this.pending ? 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster) : 0,
-      inspect: this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null,
+      holster: dgi ? dgi.st.away : this.pending ? Math.max(0, 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster)) : 0,
+      inspect: this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null, sprintOut: Math.LN10 / outT,
       cycle: this.cycleT > 0 ? 1 - this.cycleT / this.cycleDur : null, tactical: this.tacReload, cycleKind: this.spec?.fireMode === "bolt" ? "bolt" : this.spec?.fireMode === "pump" ? "pump" : undefined, cock: this.cockT > 0 ? 1 - this.cockT / 0.42 : null, empty: !!it && it.ammo <= 0,
       keyed: ks ? { reload: ks.action === "reload", inspect: ks.action === "inspect", draw: ks.action === "draw" } : undefined,
       ...this.poseOverride,
@@ -2040,6 +2078,7 @@ export class Gun {
     this.sway.rotation.set(...pose.swayRot); this.sway.position.set(...pose.swayPos);
     this.updateViewScale(dt);
     this.planAtypicalFit(pose);
+    this.poseStrike();
     this.updateDevice(dt);
     // Ajuste fino del encuadre sobre la pose real (la estimación de computeFit no ve la inclinación de la pose): durante
     // el primer segundo y medio en cadera y quieto, se mide en pantalla la empuñadura y la mira y se corrige el desfase
@@ -2327,8 +2366,8 @@ export class Gun {
       this.punchT += dt;
       if (this.punchT >= this.punchDur) { this.punchT = 0; this.fistCombo.openWindow(); } // ventana de 0,5 s
     } else this.fistCombo.update(dt);
-    const pressed = c.fire && !this.triggerHeld;
-    if (pressed && this.fistCd <= 0 && this.equipT <= 0) {
+    if (this.fireBuf > 0 && this.fistCd <= 0 && this.equipT <= 0) { // (el siguiente puñetazo, pulsado un instante antes, sale al acabar este)
+      this.fireBuf = 0;
       this.punchStep = this.fistCombo.press(c.sprinting);
       this.punchHeavy = this.punchStep === 3;
       this.punchSide = this.strikeIndex % 2 === 0 ? -1 : 1;
@@ -2364,10 +2403,36 @@ export class Gun {
     g.traverse((o) => { o.renderOrder = 9; });
     return g;
   }
-  private kickInput(dt: number, c: Control) {
-    this.kickCd -= dt;
-    if (c.kick && this.kickCd <= 0 && this.kickT <= 0 && this.equipT <= 0) {
-      this.kickT = 1e-4; this.kickDone = false; this.kickCd = 0.85; this.hooks.onShot?.(true);
+  /** Golpe con el arma en la mano: arranca (también con la pulsación de hace un instante), da en el contacto y vuelve. */
+  private strikeInput(dt: number, c: Control) {
+    this.kickBuf = c.kick ? BUFFER : Math.max(0, this.kickBuf - dt); this.kickCd -= dt;
+    if (this.strikeT > 0) {
+      this.strikeT += dt;
+      if (!this.strikeDone && this.strikeT >= this.strike.hit) { this.strikeDone = true; if (this.meleeHit(STRIKE.reach, STRIKE.dmg, STRIKE.push, false)) { this.hooks.shake?.(0.16); this.recoilYaw += 0.012; } }
+      if (this.strikeT >= this.strike.dur) this.strikeT = 0;
+      return;
+    }
+    if (this.kickBuf <= 0 || this.kickCd > 0 || !this.item || !this.model || this.equipT > 0 || this.pending || this.digi || this.superPose || this.gesturing || !this.spec) return;
+    // Recargando: con el cargador dentro, la recarga acaba ahí; si no, espera al golpe (y el cambio de cargador empieza otra vez, sin repetir sus efectos)
+    if (this.reloadT > 0) {
+      if (this.loaded === "mag") this.finishReload();
+      else if (seatedAt(this.reloadPhases(), this.keyState()?.track.mag) !== null) { this.reloadT = this.reloadDur; this.reloadDone = 0; this.breakEjected = true; }
+    }
+    this.strike = strikeOf(tipoManejo(this.spec)); this.strikeT = 1e-4; this.strikeDone = false; this.kickBuf = 0; this.kickCd = STRIKE_CD; this.burstLeft = 0; this.inspectT = 0; this.fireBuf = 0;
+    this.hooks.onShot?.(true); this.airWhoosh(0.9);
+  }
+  /** Coloca el arma en el golpe girando en la empuñadura (las manos la siguen: sus agarres salen de la posición del arma). */
+  private poseStrike() {
+    if (this.strikeT <= 0) return;
+    const o = strikePose(this.strike, this.strikeT), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o[3], o[4], o[5], "YXZ"));
+    const pivot = this.gripOffset.clone().applyQuaternion(this.holder.quaternion).add(this.holder.position).applyQuaternion(this.sway.quaternion).add(this.sway.position);
+    this.sway.position.sub(pivot).applyQuaternion(q).add(pivot).add(new THREE.Vector3(o[0], o[1], o[2]));
+    this.sway.quaternion.premultiply(q);
+  }
+  /** Patada: solo sin arma en la mano (con arma, `strikeInput`). */
+  private kickInput(dt: number) {
+    if (this.kickBuf > 0 && !this.item && !this.pending && this.kickCd <= 0 && this.kickT <= 0 && this.equipT <= 0) {
+      this.kickBuf = 0; this.kickT = 1e-4; this.kickDone = false; this.kickCd = 0.85; this.hooks.onShot?.(true);
       this.airWhoosh(0.9);
     }
     const DUR = 0.55;
@@ -2405,8 +2470,8 @@ export class Gun {
     // (la bota se acerca un poco al extender —lectura en primera persona— sin que la espinilla cruce la cámara)
     this.leg.scale.setScalar(1 + 0.16 * Math.max(0, drive));
   }
-  /** Golpe cuerpo a cuerpo genérico (patada): rayos en abanico delante de la cámara. */
-  private meleeHit(reach: number, dmg: number, push: number, kick: boolean) {
+  /** Golpe cuerpo a cuerpo genérico (con el arma o patada): rayos en abanico delante de la cámara. Devuelve si dio. */
+  private meleeHit(reach: number, dmg: number, push: number, kick: boolean): boolean {
     const eye = this.camera.getWorldPosition(new THREE.Vector3()), q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     this.meleeProp(eye, q, reach);
     const targets = this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes);
@@ -2426,8 +2491,9 @@ export class Gun {
       // (tarea 7: patada del pack; con arma, el culatazo de siempre)
       if (kick) this.playFx("patada", 0.7); else { const l = soundManifest?.efectos.melee_culatazo; if (l?.length) playSample(sample(l[0]), 0.7, 1); }
       if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
-      this.recoil += 0.03; return;
+      this.recoil += 0.03; return true;
     }
+    return false;
   }
   /** Golpes a objetos del escenario que reaccionan (saco de boxeo, asistente, drones): llevan `userData.onShot`. */
   private meleeProp(eye: THREE.Vector3, q: THREE.Quaternion, reach: number) {
@@ -2603,7 +2669,7 @@ export class Gun {
   /** Acción que anima ahora una pista de poses clave, con su progreso (0..1); null = la animación procedural de antes. */
   private keyState(): Gun["keyed"] {
     const s = this.spec; if (!s || !this.model) return null;
-    if (!this.digi && (this.reloadT > 0 || this.poseOverride?.reload != null)) {
+    if (!this.digi && ((this.reloadT > 0 && this.strikeT <= 0) || this.poseOverride?.reload != null)) {
       // (recargas especiales con su propio estilo —escopetas de cartuchos, basculantes, portilla— siguen como estaban)
       const st = this.anim.reloadOverride?.style;
       if (st === "shells") { this.shellTrack ??= shotgunShells(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
@@ -3593,7 +3659,7 @@ export class Gun {
     };
     this.clearApplied = { R: null, L: null };
     const steady = right.anchored && reach <= 0.02 && (!this.keyed || drawing) && !this.gesture.kind && !this.superPose && this.reloadT <= 0 && (this.drawIn <= 0 || drawing) && this.inspectIn === null
-      && sp < 0.02 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
+      && sp < 0.02 && this.strikeT <= 0 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
     if (right.anchored) right = cleared(right, keyR, this.arms.rightHand);
     if (bc && reach > 0 && this.spec) {
       const knob = chargePoint(this.spec.parts[0].from, h.charge, "right", m.parts.find(p => p.role === "receiver")?.object);

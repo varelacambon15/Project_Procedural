@@ -249,9 +249,7 @@ body.touch .actions .btn kbd { display: none !important; }
 /* Sticks en directo: el cuadro es el recorrido, lo oscuro es la zona muerta y el punto, dónde está el stick */
 .sticks { display: flex; align-items: center; gap: 14px; padding: 8px 4px; }
 .stick { position: relative; width: 84px; height: 84px; flex: none; overflow: hidden; border: 1px solid var(--t-line2); background: rgba(127, 230, 236, 0.1); }
-.stick .band, .stick .core { position: absolute; background: rgba(4, 8, 10, 0.55); }
-.stick .band.h { left: 0; right: 0; top: 50%; height: var(--dead); transform: translateY(-50%); }
-.stick .band.v { top: 0; bottom: 0; left: 50%; width: var(--dead); transform: translateX(-50%); }
+.stick .core { position: absolute; border-radius: 50%; background: rgba(4, 8, 10, 0.55); }
 .stick .core { left: 50%; top: 50%; width: var(--dead); height: var(--dead); transform: translate(-50%, -50%); outline: 1px dashed var(--t-dim); }
 .stick .dot { position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--t-ink); }
 .stick.live .dot { background: var(--sim); border-color: var(--sim); }

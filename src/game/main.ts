@@ -34,6 +34,8 @@ import { applyEvent, claimAll, refreshContracts, type Contract, type ContractSta
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
+import { AimGuide, applyAssist } from "./aimassist";
+import { SprintFlow, applyFlow } from "./flujo";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { compilaSegura } from "./compila";
 import { Remote, REMOTE } from "./remote";
@@ -375,6 +377,7 @@ let state: State = "title";
 let inGame = false; // hay una partida empezada (nueva o cargada)
 const input = new Input(renderer.domElement);
 const player = new Player(world.colliders);
+const flow = new SprintFlow(), aimGuide = new AimGuide(() => world.colliders);
 // (proyectiles: el mismo listado de cajas con el que choca el jugador; la arena y las incursiones lo amplían en caliente)
 setBlockers(world.colliders);
 const inv = new Inventory();
@@ -3490,14 +3493,11 @@ async function boot() {
       if (f.slot2 && inv.equip[1]) { inv.active = 1; inv.changed(); }
       if (f.swap && inv.equip[1 - inv.active]) { inv.active = 1 - inv.active; inv.changed(); }
       if (f.reload && !sfx.handsBusy) gun.startReload();
-      // Asistencia de apuntado con mando: la mira se frena sobre un muñeco
-      input.assist = 1;
-      if (input.device === "pad") {
-        const fwd = camera.getWorldDirection(new THREE.Vector3());
-        for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
-      }
+      // Encadenar acciones y ayuda al apuntado con mando o táctil (flujo.ts, aimassist.ts)
+      applyFlow(flow, dt, f, gun, sfx.handsBusy, afx.reloadMult(true) < 1, () => input.dropRun());
+      input.turbo = applyAssist(aimGuide, dt, f, { device: input.device, touch: input.touch.active, eye: camera.position, bodies: dummies, player, recoil: gun.recoil, recoilYaw: gun.recoilYaw, aimT: gun.aimT, busy: sfx.handsBusy, level: settings.aimAssist, padAds: settings.padAdsSens });
       armorFrame(dt);
-      player.update(dt, f, gun.aimT > 0.5, lookScale(settings, gun.zoom, gun.aimT));
+      player.update(dt, f, gun.aimT, lookScale(settings, gun.zoom, gun.aimT)); input.running = player.sprinting;
       moveSounds(dt);
       if (f.light) {
         const ubgl = ubglOf(gun.item?.spec);
@@ -3508,7 +3508,7 @@ async function boot() {
       gun.update(dt, { kick: f.kick && !sfx.handsBusy, fire: f.fire && !sfx.handsBusy, aim: f.aim && !sfx.handsBusy, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
-      camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
+      camera.fov = THREE.MathUtils.lerp(base + 7 * player.runK + 9 * player.slideK, aimFov, gun.aimT);
       sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
