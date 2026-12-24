@@ -245,9 +245,14 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     if (room.kind === "start" || room.kind === "loot") {
       // (punto 31, 2.ª pasada: la entrada y el botín también dejan de ser rectángulos: a veces octógono)
       if (Math.min(room.w, room.d) >= 16 && r() < 0.6) {
-        room.shape = "oct";
-        const nw = room.w * (0.2 + r() * 0.05), nd = room.d * (0.2 + r() * 0.05);
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) room.covers.push({ x: room.cx + sx * (room.w - nw) / 2, z: room.cz + sz * (room.d - nd) / 2, w: nw, d: nd, h: room.h, kind: "notch" });
+        // (la esquina recortada no puede morder la boca ancha de un pasillo de 9–10 m: se topa contra su mitad)
+        const sds = doorsOf(view, room);
+        const cap = (len: number, sides: DoorSide[]) => Math.min(...sides.filter((s) => sds.includes(s)).map((s) => len / 2 - doorWidth(view, room, s) / 2 - 0.35), Infinity);
+        const nw = Math.min(room.w * (0.2 + r() * 0.05), cap(room.w, ["n", "s"])), nd = Math.min(room.d * (0.2 + r() * 0.05), cap(room.d, ["e", "w"]));
+        if (nw >= 1.2 && nd >= 1.2) {
+          room.shape = "oct";
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) room.covers.push({ x: room.cx + sx * (room.w - nw) / 2, z: room.cz + sz * (room.d - nd) / 2, w: nw, d: nd, h: room.h, kind: "notch" });
+        }
       }
       continue;
     }
@@ -262,13 +267,17 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     const themed = !((opt.vertical || layout === "floors") && room.kind === "fight") ? stylePlan.get(room.i) : undefined;
     if (themed) {
       room.style = themed; room.shape = "box";
-      const built = buildRoomSet(themed, room, doors, rng((seed ^ Math.imul(room.i + 1, 0x9e3779b1)) >>> 0));
+      const built = buildRoomSet(themed, room, doors, rng((seed ^ Math.imul(room.i + 1, 0x9e3779b1)) >>> 0), undefined, Object.fromEntries(doors.map((sd) => [sd, doorWidth(view, room, sd)])));
       room.covers = built.covers; room.deco = built.deco; room.accent = built.accent; room.h = built.h;
       continue;
     }
     // Salas de recorrido (varias alturas): crecen lo que necesiten y llevan su propio montaje
     if (VERTICAL_STYLES.includes(room.style)) { verticalRoom(room, r, doors); continue; }
-    const doorFree = (x: number, z: number, m = 5) => !(Math.abs(x - room.cx) < DOOR_W && Math.abs(z - room.cz) > room.d / 2 - m || Math.abs(z - room.cz) < DOOR_W && Math.abs(x - room.cx) > room.w / 2 - m);
+    // (franja de la boca con su ancho real —hasta 10 m—, no la puerta mínima de 5 m)
+    const doorFree = (x: number, z: number, m = 5) => !doors.some((sd) => {
+      const half = doorWidth(view, room, sd) / 2 + 2, fromWall = sd === "n" ? room.cz + room.d / 2 - z : sd === "s" ? z - (room.cz - room.d / 2) : sd === "e" ? room.cx + room.w / 2 - x : x - (room.cx - room.w / 2);
+      return (sd === "n" || sd === "s" ? Math.abs(x - room.cx) < half : Math.abs(z - room.cz) < half) && fromWall < m + 2;
+    });
     // (boca ancha: los pasillos pueden medir más que la puerta mínima; nada macizo dentro de la franja de entrada)
     const laneFree = (x: number, z: number, bw: number, bd: number) => !doors.some((sd) => {
       const half = doorWidth(view, room, sd) / 2;
@@ -284,15 +293,17 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     if (minSide >= 17 && r() < (combat ? 0.64 : 0.4)) {
       const notched: RoomShape[] = ["L", "T", "cross", "U", "oct"]; room.shape = notched[Math.floor(r() * notched.length)];
       const oct = room.shape === "oct";
-      const nw = room.w * (oct ? 0.18 + r() * 0.06 : 0.26 + r() * 0.08), nd = room.d * (oct ? 0.18 + r() * 0.06 : 0.26 + r() * 0.08), H = room.h;
+      // (topes contra la mitad de la boca real, con los ejes cruzados: la esquina muerde la boca norte por su ancho en X)
+      const capN = (len: number, sides: DoorSide[]) => Math.min(...sides.filter((s) => doors.includes(s)).map((s) => len / 2 - doorWidth(view, room, s) / 2 - 0.35), Infinity);
+      const nw = Math.min(room.w * (oct ? 0.18 + r() * 0.06 : 0.26 + r() * 0.08), capN(room.w, ["n", "s"])), nd = Math.min(room.d * (oct ? 0.18 + r() * 0.06 : 0.26 + r() * 0.08), capN(room.d, ["e", "w"])), H = room.h;
       const corner = (sx: number, sz: number) => room.covers.push({ x: room.cx + sx * (room.w - nw) / 2, z: room.cz + sz * (room.d - nd) / 2, w: nw, d: nd, h: H, kind: "notch" });
       const pick = Math.floor(r() * 4), C: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-      if (room.shape === "L") corner(...C[pick]);
+      if (nw < 1.2 || nd < 1.2) room.shape = "box";
+      else if (room.shape === "L") corner(...C[pick]);
       else if (room.shape === "T") { corner(...C[pick]); corner(...C[(pick + 1) % 4]); }
       else if (room.shape === "cross" || oct) for (const c of C) corner(...c);
       else if (doors.includes((pick < 2 ? (pick % 2 ? "n" : "s") : (pick % 2 ? "e" : "w")) as never)) room.shape = "box";
       else { const side = pick % 2 ? [1, -1] : [-1, 1]; room.covers.push(pick < 2 ? { x: room.cx, z: room.cz + side[0] * (room.d / 2 - nd / 2), w: room.w * 0.34, d: nd, h: H, kind: "notch" } : { x: room.cx + side[0] * (room.w / 2 - nw / 2), z: room.cz, w: nw, d: room.d * 0.34, h: H, kind: "notch" }); }
-      // (las esquinas recortadas nunca tapan una puerta: las puertas van en el centro de cada lado; la U deja libre su lado)
       shaped = room.shape !== "box";
     }
     // Anillo con centro cerrado: si el estilo ya es `ring`, su núcleo macizo ya deja el camino que rodea la sala.
@@ -445,6 +456,23 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
         room.covers.push({ x, z, w, d, h, kind: pillar ? "pillar" : "crate" }); k++;
       }
     }
+    // (garantía de cobertura: en un cuarto, un estilo de planta cerrada —depot/racks/pillars— puede rechazar todas
+    //  sus piezas y dejar la sala vacía; una caja en un cuadrante libre, y si no, en el centro, que nunca pisa una boca)
+    if (combat && !room.covers.some((c) => c.kind !== "hazard" && c.kind !== "pad" && (c.y ?? 0) + c.h > 0.75 && (c.y ?? 0) < 1.9 && c.w * c.d >= 0.4)) {
+      let put = false;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        const x = room.cx + sx * room.w * 0.28, z = room.cz + sz * room.d * 0.28;
+        if (!laneFree(x, z, 1.8, 1.4) || room.covers.some((c) => Math.abs(c.x - x) < (c.w + 1.8) / 2 + 1 && Math.abs(c.z - z) < (c.d + 1.4) / 2 + 1)) continue;
+        room.covers.push({ x, z, w: 1.8, d: 1.4, h: 1.2, kind: "crate" }); put = true; break;
+      }
+      if (!put && !room.covers.some((c) => Math.abs(c.x - room.cx) < (c.w + 1.8) / 2 + 0.5 && Math.abs(c.z - room.cz) < (c.d + 1.4) / 2 + 0.5)) room.covers.push({ x: room.cx, z: room.cz, w: 1.8, d: 1.4, h: 1.2, kind: "crate" });
+    }
+    // (el núcleo de un anillo con la planta recortada en cruz cabe entre los brazos: si no, sellaba dos puertas)
+    { const notches = room.covers.filter((c) => c.kind === "notch");
+      if (notches.length >= 4) {
+        const armW = room.w - 2 * Math.max(...notches.map((c) => c.w)), armD = room.d - 2 * Math.max(...notches.map((c) => c.d));
+        for (const c of room.covers) if (c.kind === "wall" && Math.abs(c.x - room.cx) < 0.1 && Math.abs(c.z - room.cz) < 0.1) { c.w = Math.min(c.w, Math.max(1.2, armW - 3.2)); c.d = Math.min(c.d, Math.max(1.2, armD - 3.2)); }
+      } }
     // Limpieza de clipping (encargo «piezas que se atraviesan»): las sueltas nunca se quedan dentro de un muro de la
     // planta (notch) ni de otro muro macizo; los pilares de estilo tampoco. Se retiran antes de dibujar, no se mueven.
     const looseKinds = new Set(["crate", "pillar", "barrier", "rack"]);
@@ -635,7 +663,23 @@ export function verticalRoom(room: RaidRoom, r: () => number, doors: ("n" | "s" 
     if (free.length && r() < 0.7) { const sd = free[Math.floor(r() * free.length)], alongX = sd === "n" || sd === "s", sg = sd === "n" || sd === "e" ? 1 : -1, off = (alongX ? d : w) / 2 - 2; if (!clash(alongX ? cx : cx + sg * off, alongX ? cz + sg * off : cz, alongX ? w * 0.5 : 8, alongX ? 8 : d * 0.5, 0)) balcony(sd, "pad", 0.5); }
     // (13/12: con tres o cuatro puertas las bocas ocupan casi toda la planta y no cabe ningún edificio; la plaza lleva
     //  entonces un balcón con escalera, para que siempre haya una altura a la que subir)
-    if (!built && !C.some((c) => c.kind === "deck")) balcony((["n", "s", "e", "w"] as const)[Math.floor(r() * 4)], "stairs", 0.5);
+    if (!built && !C.some((c) => c.kind === "deck")) {
+      const freeSd = (["n", "s", "e", "w"] as const).filter((sd) => !doors.includes(sd));
+      if (freeSd.length) balcony(freeSd[Math.floor(r() * freeSd.length)], "stairs", 0.5);
+      // (con las cuatro bocas no hay pared libre para el balcón: la altura va en una esquina, con la escalera
+      //  bajando por la pared lateral, fuera del ancho de las dos puertas que la flanquean)
+      else {
+        const stepsN = Math.round((DECK_TOP - DECK_T) / STEP_H), sl = 0.9;
+        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+          const dx = cx + sx * (w / 2 - 4), dz = cz + sz * (d / 2 - 2), stepX = cx + sx * (w / 2 - 0.9);
+          const stepZ = (i: number) => cz + sz * (d / 2 - 4 - sl / 2 - i * sl);
+          if (clash(dx, dz, 8, 4, 0.3) || Array.from({ length: stepsN }, (_, i) => i).some((i) => clash(stepX, stepZ(i), 1.8, sl, 0.3))) continue;
+          C.push({ x: dx, z: dz, w: 8, d: 4, h: DECK_T, kind: "deck", y: DECK_TOP - DECK_T });
+          for (let i = 0; i < stepsN; i++) C.push({ x: stepX, z: stepZ(i), w: 1.8, d: sl, h: (stepsN - i) * STEP_H, kind: "step" });
+          break;
+        }
+      }
+    }
     floorCover(5 + Math.floor(r() * 3));
   } else {
     // Foso: el suelo del centro quema; un puente con isla en medio lo cruza y, de través, pasos para saltar
