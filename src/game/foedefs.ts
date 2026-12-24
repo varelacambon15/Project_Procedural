@@ -22,7 +22,7 @@ const raso: FoeVoice = { step: "ligera", call: "raso", hurt: "raso_ay", die: "ra
 const blindado: FoeVoice = { step: "pesada", call: "soldado", hurt: "soldado_ay", die: "soldado_muere", radio: true, pitch: 0.92 }, gigante: FoeVoice = { step: "giga", call: "bruto", hurt: "bruto_ay", die: "bruto_muere", big: true }, coloso: FoeVoice = { step: "giga", call: "coloso", hurt: "coloso_ay", die: "coloso_muere", big: true };
 /** Por tipo (clave de `KINDS`). Los generadores y las piezas del jefe final no se mueven ni hablan: no están. */
 export const FOE_VOICES: Record<string, FoeVoice> = {
-  small: raso, basic: soldado, medic: { ...soldado, pitch: 1.08 }, mirror: soldado,
+  small: raso, basic: soldado, clone: soldado, medic: { ...soldado, pitch: 1.08 }, mirror: soldado,
   cyberpistol: raso, cyberrifle: soldado, cybershotgun: blindado, cybergrenadier: blindado, cyberelite: { ...blindado, pitch: 0.97 }, cybercaptain: { ...blindado, pitch: 0.88 },
   cyberblade: { ...raso, pitch: 1.06 }, cybershock: { ...soldado, pitch: 0.97 }, cyberbreacher: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 1.04 }, cyberaxe: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 0.94 },
   gunner: { ...soldado, shot: { pack: "rifle", gain: 0.34 } }, sniper: { ...raso, pitch: 0.94, shot: { pack: "sniper", gain: 0.5 } },
