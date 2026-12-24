@@ -1,0 +1,51 @@
+# Animaciones en primera persona
+
+Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada cambio probado. [Parte](../partes/astra.md). Filas de 16 muestras por acción, sacar, táctica, vacía e inspección. Visor Gun, brazos V2, simulación a 60 Hz. Hojas de 1280×720 recortadas. El ZIP incluye también 960×470. El salto mide la empuñadura del último paso activo al primero en reposo, con respiración. No certifico cada falange ni la latencia sonora.
+
+## Diagnóstico · ecf4aab
+
+38 armas, 298 secuencias. Ignoro objetos expulsados suspendidos por la altura del suelo en el visor inicial. Orden de impacto observado.
+
+1. [Francotirador](animaciones/antes/sniper.webp). El 409 tapa la mano y el [Harrier](animaciones/antes/cerrojo.webp) enseña la palma abierta sobre la manilla. AST-015.
+2. [Pistola](animaciones/antes/pistol.webp). Guante sobre la corredera y cierre anticipado. [Campo](animaciones/antes/campo.webp). vmcap omite los primeros 1,2 s de inspección. El visor recoge los 3,8 s.
+3. [Bullpup](animaciones/antes/bullpup.webp) 10 y [ametralladora](animaciones/antes/lmg.webp) 1. El antebrazo oculta el encaje.
+4. [Revólver](animaciones/antes/revolver.webp). Tambor cerrado al inspeccionar.
+5. [Escopeta](animaciones/antes/shotgun.webp). No confirmo la mano sobre los cañones de forma sostenida.
+6. [Fusil](animaciones/antes/rifle.webp) y [subfusil](animaciones/antes/smg.webp). Mismo patrón.
+7. [Lanzaarpones](animaciones/antes/harpoon.webp). Fuera del sorteo. Saltos de 4,08–9,43 mm. Tres monotiros sin táctica. Lanzador y lanzallamas sin modelos generables.
+
+## 2 · Pistola · 5ec5a16
+
+[Después](animaciones/final/pistol.webp) y [campo](animaciones/final/campo.webp). Veo los dos costados. V7309-RCGP, táctica y vacía intactas (1,348 y 1,510 s). Sacar pasa de 8,30 a 10,66 rad/s de pico. Corredera de 28 mm, cierre al 81,2 % tras encaje al 71 %. Desfase programado de 154 a 0 ms. Salto máximo de 0,82 a 1,26 mm.
+
+## 3 · Revólver · 38f37da
+
+[Después](animaciones/03/revolver.webp). Se ven las recámaras del Gunsmoke 59. Cierre del 84 al 82,4 %. Salto de 0,71 a 0,54 mm. [Pulgar para A](animaciones/martillo/nota.md).
+
+## 4 · Largas · 1387622
+
+[Fusil](animaciones/04/rifle.webp) y [subfusil](animaciones/04/smg.webp). Subida del 60 al 64 y 48,5 %. El guante baja al cargador. Salto de 0,96 a 0,99 mm.
+
+## 5 · Escopetas · af2644d
+
+[Después](animaciones/05/shotgun.webp) · 1,26 → 1,32 mm. En la EX-20 la mano baja al abrir. Probé tubo y caja (Bulldog 1, semilla 5).
+
+## 6 · Francotirador · a8f86b3
+
+[Después](animaciones/06/sniper.webp) · 0,68 → 0,68 mm. Veo el cambio de cargador del Longshot. El guante oculta la manilla al tirar. AST-015 entre disparos sigue pendiente de A.
+
+## 7 · bf4f51d
+
+[Ametralladora](animaciones/07/lmg.webp) y [bullpup](animaciones/07/bullpup.webp). Salto de 0,41/0,50 a 0,93/0,67 mm. En la BL-762 O el cargador sigue parcialmente fuera de cuadro.
+
+## Retorno · 4b0b123
+
+[Manos y cerrojos](animaciones/retorno/nota.md). Longshot, muñeca de 64 a 0 mm a 66 ms del final. Pulgar conectado. Manillas y martillos integrados en las mallas siguen fijos.
+
+## 8 · 91d47df
+
+[Lanzaarpones](animaciones/08/harpoon.webp). Al sacar, 9,43 → 0,62 mm. Lanzador y lanzallamas tienen pistas propias sin validación visual.
+
+## 9 · 9309494
+
+[Pistola](animaciones/09/pistol.webp), [fusil](animaciones/09/rifle.webp) y [escopeta](animaciones/09/shotgun.webp). Dos pulsaciones por arma. Veo el giro inverso, la revisión del guardamanos y el giro del tubo. 48 secuencias, 3,8 s cada una. Máximo de 0,12 mm en ambas variantes.
