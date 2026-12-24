@@ -48,6 +48,7 @@ export interface Settings {
   /** Sensibilidad según los aumentos de la mira puesta, sobre `adsSens` (1 = la de siempre): sin aumentos, 2–4× y 5× o más. */
   zoomSens1: number; zoomSens2: number; zoomSens6: number;
   /** Zona muerta interior de cada stick del mando (0–0,5 del recorrido). */ padDeadL: number; padDeadR: number;
+  /** Con mando, cursor libre en los menús (a lo Destiny; el usuario, 24/12: «no lo cambies, me gusta arrastrar las armas»). Apagado, el stick salta de botón en botón. */ padCursor: boolean;
   colorblind: ColorMode; textSize: TextSize; hudSize: HudSize;
   padSens: number;       // sensibilidad del mando (multiplicador, sobre la general)
   /** Nombre del jugador (el asistente del hall te saluda con él). */ playerName: string;
@@ -64,7 +65,7 @@ function defaultQuality(): Quality {
     return bodyTouch || coarse ? "low" : "medium";
   } catch { return "medium"; }
 }
-const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, hudSize: 0.85, playerName: "", botVoice: true, binds: {}, padBinds: {} };
+const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, padCursor: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, hudSize: 0.85, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 /** Límites de cada número (los mismos que ofrece su deslizador). */
 export const RANGES = {
   sensitivity: [0.3, 2.5], fov: [60, 100], volume: [0, 1], music: [0, 1], renderScale: [0.5, 1], screenShake: [0, 1],

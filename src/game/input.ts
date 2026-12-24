@@ -104,6 +104,15 @@ export class Input {
 
   /** 4d (04/12): cruceta en los menús con repetición al mantenerla (primera repetición a 0,36 s y luego cada 0,085 s). */
   private dpadHeld = [0, 0, 0, 0];
+  /** El stick izquierdo mueve el foco de los menús como la cruceta (si no, mueve un puntero libre). */ stickNav = true;
+  private stickDir = -1; private stickT = 0;
+  /** Dirección del stick como botón de la cruceta (12 arriba, 13 abajo, 14 izquierda, 15 derecha) o −1; se suelta por debajo de lo que hizo falta para entrar. */
+  private stickAsDpad(p: Gamepad): number {
+    const x = p.axes[0] ?? 0, y = p.axes[1] ?? 0, m = Math.max(Math.abs(x), Math.abs(y));
+    if (m < (this.stickDir < 0 ? 0.55 : 0.35)) return -1;
+    if (this.stickDir >= 0 && Math.abs(Math.abs(x) - Math.abs(y)) < 0.18) return this.stickDir; // (en diagonal no baila entre dos direcciones)
+    return Math.abs(x) > Math.abs(y) ? (x < 0 ? 14 : 15) : y < 0 ? 12 : 13;
+  }
   padRepeat(dt: number, edges: boolean[]): boolean[] {
     const p = this.pad(), out = edges.slice();
     for (let k = 0; k < 4; k++) {
@@ -112,6 +121,10 @@ export class Input {
       const t0 = this.dpadHeld[k], t1 = t0 + dt; this.dpadHeld[k] = t1;
       if (t1 >= 0.36 && Math.floor((t1 - 0.36) / 0.085) !== Math.floor((t0 - 0.36) / 0.085)) out[i] = true;
     }
+    const d = p && this.stickNav ? this.stickAsDpad(p) : -1;
+    if (d < 0) this.stickDir = -1;
+    else if (d !== this.stickDir) { this.stickDir = d; this.stickT = 0; out[d] = true; }
+    else { const a = this.stickT, b = (this.stickT += dt), paso = b > 1.2 ? 0.065 : 0.12; if (b >= 0.32 && Math.floor((b - 0.32) / paso) !== Math.floor((a - 0.32) / paso)) out[d] = true; } // (primero de uno en uno; mantenido, coge velocidad)
     return out;
   }
   /** 4d: vibración del mando (fuerte = motor grave, débil = agudo; 0..1). Sin soporte o sin mando, no hace nada. */

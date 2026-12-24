@@ -4,6 +4,7 @@
 // créditos, sin perder objetos ni mostrar el aviso. El hack tiene además su propia regla de «datos» (DEATH_LOSS
 // en hackgen.ts): es una penalización de botín aún no cobrado, distinta de esta, y NO convierte al ProcNet en
 // zona de tensión (no se apilan ambas al morir dentro del hack).
+import { materia, resuena } from "./materia";
 import { t } from "../i18n";
 import { audio, cueOut } from "./audio";
 import type { Item } from "./inventory";
@@ -138,16 +139,7 @@ body:has(.tension-warning) #toast{top:auto!important;bottom:17vh!important}
 export function playTensionSound() {
   try {
     const a = audio(), now = a.currentTime;
-    [110, 55].forEach((hz, i) => {
-      const o = a.createOscillator(), g = a.createGain();
-      o.type = i ? "sine" : "triangle";
-      o.frequency.setValueAtTime(hz, now);
-      o.frequency.exponentialRampToValueAtTime(hz * 0.45, now + 1.05);
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(i ? 0.075 : 0.035, now + 0.09);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
-      o.connect(g); g.connect(cueOut()); o.start(now); o.stop(now + 1.2);
-    });
+    materia(a, cueOut(), "nucleo", 0.42, 0.85); resuena(a, cueOut(), 120, 48, now, 1.2, 0.1, 4);
   } catch { /* sin audio */ }
 }
 

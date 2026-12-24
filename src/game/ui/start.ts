@@ -4,6 +4,7 @@ import pkg from "../../../package.json";
 import { LANGS, getLang, setLang, t, type Lang } from "../../i18n";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../../weapons/textures";
 import { settings, setSetting, sideFov, COLOR_MODES, QUALITIES, HUD_SIZES, RANGES, TEXT_SIZES, type ColorMode, type HudSize, type Quality, type Settings, type TextSize } from "../settings";
+import { padText } from "../padicons";
 import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER, stick } from "../input";
 import { rarityPips, tone } from "../colorblind";
 import { ALT, AUTO, SLOTS, type CopyId, type SlotId, type SlotSummary } from "../save";
@@ -139,10 +140,10 @@ export class StartScreen {
     const rows = BIND_ORDER.map((a) => `<div class="row"><span>${t(`bind.${a}`)}</span><button type="button" class="chip kb" data-bind="${a}">${this.waiting === a ? t("set.pressKey") : keyName(binds[a])}</button></div>`).join("");
     return `<h2>${t("ui.controls")}</h2><div class="settings">${tog("sprintToggle")}${tog("aimToggle")}${tog("crouchToggle")}${flip("invertY")}
       <h3>${t("set.aimSens")}</h3>${range("adsSens")}${range("zoomSens1")}${range("zoomSens2")}${range("zoomSens6")}<p class="note">${t("set.zoomNote")}</p>
-      <h3>${t("set.pad")}</h3>${range("padSens")}${flip("padRumble")}${range("padDeadL")}${range("padDeadR")}
+      <h3>${t("set.pad")}</h3>${range("padSens")}${flip("padRumble")}${flip("padCursor")}${range("padDeadL")}${range("padDeadR")}
       <div class="sticks">${(["L", "R"] as const).map((k) => `<div class="stick" data-stick="${k}"><i class="band h"></i><i class="band v"></i><i class="core"></i><i class="dot"></i></div>`).join("")}<p class="note" data-stickinfo></p></div></div>
       <h3>${t("set.binds")}</h3><div class="settings binds">${rows}<div class="row"><span></span><button type="button" class="chip" data-bindreset="1">${t("set.bindsReset")}</button></div></div>
-      <h3>${t("set.padBinds")}</h3><div class="settings binds">${PAD_ORDER.map((a) => `<div class="row"><span>${t(`pbind.${a}`)}</span><button type="button" class="chip kb" data-pbind="${a}">${this.waiting === "pad:" + a ? t("set.pressButton") : PAD_NAMES[{ ...DEFAULT_PAD, ...s.padBinds }[a]] ?? "?"}</button></div>`).join("")}<div class="row"><span></span><button type="button" class="chip" data-pbindreset="1">${t("set.bindsReset")}</button></div></div>
+      <h3>${t("set.padBinds")}</h3><div class="settings binds">${PAD_ORDER.map((a) => `<div class="row"><span>${t(`pbind.${a}`)}</span><button type="button" class="chip kb" data-pbind="${a}">${this.waiting === "pad:" + a ? t("set.pressButton") : padText(PAD_NAMES[{ ...DEFAULT_PAD, ...s.padBinds }[a]] ?? "?")}</button></div>`).join("")}<div class="row"><span></span><button type="button" class="chip" data-pbindreset="1">${t("set.bindsReset")}</button></div></div>
       <div class="ctrl"><div><h3>${t("ui.kbm")}</h3>${dl(kb)}</div><div><h3>${t("ui.pad")}</h3>${dl(pad)}</div></div>`;
   }
 

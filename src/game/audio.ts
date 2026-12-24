@@ -1,5 +1,6 @@
 // Salida de audio compartida: un solo contexto, la mezcla por buses (mixbus.ts: efectos con la reverberación de la sala,
 // avisos secos y ambiente que se aparta) y un volumen general ligado a los ajustes.
+import { materia, resuena, type Materia } from "./materia";
 import { onSettings, settings } from "./settings";
 import { AmbientSound } from "./ambience";
 import { RenderQueue } from "./ambrender";
@@ -39,46 +40,26 @@ export function foeSounds(): FoeSounds | null { return ambient() ? foe : null; }
 export function fxSounds(): FxSounds | null { return ambient() ? fxs : null; }
 
 /**
- * Aviso de botín: un acorde breve cuyo número de notas y brillo sube con la rareza (0 = blanca … 4 = legendaria).
- * La legendaria añade un barrido largo para reconocerla sin mirar.
+ * Aviso de botín: la caja que cae y se abre, con más peso y más cola metálica cuanto mejor es (0 = blanca … 4 = legendaria,
+ * que añade un segundo golpe hondo para reconocerla sin mirar).
  */
 export function lootChime(level: number) {
-  try {
-    const a = audio(), t = a.currentTime, base = 392;
-    const steps = [0, 4, 7, 12, 16].slice(0, Math.max(1, level + 1));
-    steps.forEach((s, i) => {
-      const o = a.createOscillator(), g = a.createGain();
-      o.type = level >= 3 ? "triangle" : "square";
-      o.frequency.value = base * Math.pow(2, s / 12);
-      const at = t + i * 0.07, len = 0.18 + level * 0.05;
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-      o.connect(g); g.connect(cueOut()); o.start(at); o.stop(at + len + 0.02);
-    });
-    if (level >= 4) {
-      const o = a.createOscillator(), g = a.createGain(); o.type = "sine";
-      o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(1760, t + 0.9);
-      g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-      o.connect(g); g.connect(cueOut()); o.start(t); o.stop(t + 1.15);
-    }
-  } catch { /* sin audio */ }
+  try { materia(audio(), cueOut(), `botin${Math.max(0, Math.min(4, Math.round(level)))}` as Materia, 0.3 + level * 0.04); } catch { /* sin audio */ }
 }
+
+/** Golpe de material para avisos y mecanismos, seco e igual en cualquier sala. */
+export function cueMat(k: Materia, vol = 0.35, rate = 1) { try { materia(audio(), cueOut(), k, vol, rate); } catch { /* sin audio */ } }
 
 let uiLast = 0;
 /**
- * 4d (04/12): sonidos cortos de menú, sintetizados: mover el foco (tic agudo muy suave), confirmar (dos notas que
- * suben) y volver (una nota que baja). Como mucho uno cada 35 ms, para que la repetición de la cruceta no sature.
+ * Sonidos de menú (24/12, rehechos: el usuario no quería el «tic» de ordenador): una tecla sorda al mover, la tecla y el
+ * cerrojo que encaja al confirmar y el cerrojo que suelta al volver (recetas en materia.ts). Como mucho uno cada 35 ms, para que la repetición de la cruceta no sature.
  */
 export function uiSound(kind: "move" | "ok" | "back") {
   try {
     const a = audio(), t = a.currentTime;
     if (t - uiLast < 0.035) return; uiLast = t;
-    const notes: [number, number, number][] = kind === "move" ? [[1320, 0, 0.035]] : kind === "ok" ? [[880, 0, 0.05], [1320, 0.045, 0.07]] : [[660, 0, 0.05], [440, 0.04, 0.07]];
-    for (const [f, d, len] of notes) {
-      const o = a.createOscillator(), g = a.createGain(), at = t + d;
-      o.type = kind === "move" ? "sine" : "triangle"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(kind === "move" ? 0.025 : 0.04, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-      o.connect(g); g.connect(cueOut()); o.start(at); o.stop(at + len + 0.02);
-    }
+    materia(a, cueOut(), kind === "move" ? "uiMueve" : kind === "ok" ? "uiOk" : "uiAtras", kind === "move" ? 0.16 : 0.3);
   } catch { /* sin audio */ }
 }
 
@@ -91,8 +72,8 @@ const ARMOR_CUE: Record<string, "guard" | "gain" | "move" | "sense" | "big"> = {
 };
 const cueLast = new Map<string, number>();
 /**
- * Sonido corto al saltar un efecto de armadura, sintetizado (sin muestras nuevas) y por familias para reconocerlo:
- * protección (barrido grave), ganancia (dos notas que suben), movimiento (soplo), detección (ping con eco) y el gran
+ * Sonido corto al saltar un efecto de armadura, por familias para reconocerlo: protección (chapa que aguanta), ganancia
+ * (cerrojo y empujón de energía), movimiento (soplo), detección (golpe hondo con eco) y el gran
  * pulso del Corazón de Reactor. Como mucho uno cada 0,25 s por efecto.
  */
 export function armorCue(id: string) {
@@ -100,16 +81,10 @@ export function armorCue(id: string) {
   try {
     const a = audio(), t = a.currentTime;
     if ((cueLast.get(id) ?? -1) > t - 0.25) return; cueLast.set(id, t);
-    const tone = (type: OscillatorType, f0: number, f1: number, at: number, len: number, vol: number) => {
-      const o = a.createOscillator(), g = a.createGain(); o.type = type;
-      o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len);
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-      o.connect(g); g.connect(cueOut()); o.start(at); o.stop(at + len + 0.02);
-    };
-    if (kind === "guard") { tone("sawtooth", 180, 70, t, 0.35, 0.05); tone("sine", 520, 260, t, 0.25, 0.04); }
-    else if (kind === "gain") { tone("triangle", 660, 680, t, 0.09, 0.045); tone("triangle", 990, 1000, t + 0.07, 0.12, 0.045); }
-    else if (kind === "sense") { tone("sine", 1320, 1250, t, 0.18, 0.04); tone("sine", 1320, 1250, t + 0.16, 0.18, 0.015); }
-    else if (kind === "big") { [0, 4, 7].forEach((st) => tone("square", 110 * Math.pow(2, st / 12), 55 * Math.pow(2, st / 12), t, 0.7, 0.03)); }
+    if (kind === "guard") { materia(a, cueOut(), "guardia", 0.34); resuena(a, cueOut(), 210, 80, t, 0.4, 0.05); }
+    else if (kind === "gain") { materia(a, cueOut(), "gana", 0.3); resuena(a, cueOut(), 260, 620, t, 0.32, 0.03, 4); }
+    else if (kind === "sense") { materia(a, cueOut(), "detecta", 0.34); materia(a, cueOut(), "detecta", 0.12, 1, t + 0.17); }
+    else if (kind === "big") materia(a, cueOut(), "nucleo", 0.5);
     else {
       // Soplo: ruido filtrado que barre hacia arriba
       const len = 0.28, buf = a.createBuffer(1, Math.floor(a.sampleRate * len), a.sampleRate), d = buf.getChannelData(0);
@@ -135,7 +110,9 @@ function noiseBurst(a: AudioContext, at: number, len: number, type: BiquadFilter
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
   src.connect(f); f.connect(g); g.connect(out()); src.start(at);
 }
-function tone(a: AudioContext, type: OscillatorType, f0: number, f1: number, at: number, len: number, vol: number) {
+function tone(a: AudioContext, type: OscillatorType, f0: number, f1: number, at: number, len: number, vol: number, pura = false) {
+  // (24/12: cuadradas, sierras y todo lo que no sea un empujón grave sonaban a consola antigua: ahora es ruido que resuena en esas frecuencias)
+  if (!pura && (type !== "sine" || f0 > 260)) return resuena(a, out(), f0, f1, at, len, vol * 0.9, 5);
   const o = a.createOscillator(), g = a.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + len);
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
@@ -152,9 +129,7 @@ export function impactHit(zone: "head" | "body" | "limb", heavy: boolean) {
   try {
     const a = audio(), t = a.currentTime; if (t - hitLast < 0.04) return; hitLast = t;
     const k = heavy ? 1 : 0.7;
-    if (zone === "head") { tone(a, "square", 1150 * jp(0.1), 420 * jp(0.12), t, 0.06, 0.05 * k); noiseBurst(a, t, 0.05, "bandpass", 2600, 1400, 0.05 * k, 1.6); }
-    else if (zone === "limb") { tone(a, "triangle", 520 * jp(0.14), 180 * jp(0.12), t, 0.09, 0.045 * k); noiseBurst(a, t, 0.07, "lowpass", 900, 300, 0.04 * k); }
-    else { tone(a, "sine", 260 * jp(0.12), 120 * jp(0.1), t, 0.11, 0.06 * k); noiseBurst(a, t, 0.09, "lowpass", 700, 220, 0.05 * k); }
+    if (zone === "head") materia(a, out(), "casco", 0.2 * k); else materia(a, out(), "cuerpo", (zone === "limb" ? 0.17 : 0.24) * k, zone === "limb" ? 1.3 : 1);
   } catch { /* sin audio */ }
 }
 /** Estallido de cabeza (disparo fuerte): golpe sordo + crujido + chorro húmedo corto, tono variado. */
@@ -404,13 +379,13 @@ export const TIME_STOP: Record<"stop" | "tick" | "resume", SoundEvent[]> = {
     { wave: "noise", f0: 2600, f1: 140, at: 0.3, len: 0.32, vol: 0.36, filter: "lowpass" },
   ],
 };
-export function timeStopSound(kind: keyof typeof TIME_STOP) { playEvents(TIME_STOP[kind], 1); }
-function playEvents(list: readonly SoundEvent[], k: number) {
+export function timeStopSound(kind: keyof typeof TIME_STOP) { playEvents(TIME_STOP[kind], 1, true); }
+function playEvents(list: readonly SoundEvent[], k: number, pura = false) {
   try {
     const a = audio(), t0 = a.currentTime;
     for (const e of list) {
       if (e.wave === "noise") noiseBurst(a, t0 + e.at, e.len, e.filter ?? "lowpass", e.f0, e.f1, e.vol * k, e.q ?? 1);
-      else tone(a, e.wave, e.f0, e.f1, t0 + e.at, e.len, e.vol * k);
+      else tone(a, e.wave, e.f0, e.f1, t0 + e.at, e.len, e.vol * k, pura);
     }
   } catch { /* sin audio */ }
 }

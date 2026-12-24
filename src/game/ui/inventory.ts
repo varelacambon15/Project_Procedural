@@ -20,6 +20,7 @@ import { getLang, t } from "../../i18n";
 import { MISC, miscDef, setMisc, type MiscDef } from "../misc";
 import { WATCH, WH, WW, drawWatch, watchDef, type WatchSoft } from "../watch";
 import { focusKey, keepScroll } from "./keepview";
+import { padText } from "../padicons";
 import type { Inventory, Item } from "../inventory";
 import { $, compareCard, keyHint, nameOf, softConfirm, tileHTML, weaponCard, type Thumbnails } from "./common";
 import { ERAS, MARKS, SORTS, arrange, classOf, cycle, noFilter, type Sort } from "../weaponlist";
@@ -174,6 +175,13 @@ export class InventoryScreen {
   }
   /** Lleva el foco a los botones del arma elegida (sin cambiar de arma por el camino). */
   private toActions() { this.el.querySelector<HTMLElement>(".detail .actions button:not([disabled])")?.focus(); }
+  /** ¿Hay un arma cogida con el cursor? */ get holding() { return this.grab != null; }
+  /** Filtros de rareza, clase, época y orden: van con la mochila, que es lo que filtran. */ private filtros = "";
+  /** Stick derecho a un lado: apartado anterior o siguiente (todo, armas, granadas, equipamiento). */
+  stepCat(d: -1 | 1) {
+    if (this.storageMode || (this.tab !== "gear")) return; const K: Cat[] = ["all", "weapons", "grenades", "gear"]; this.cat = K[(K.indexOf(this.cat) + d + K.length) % K.length]; this.render();
+    this.el.querySelector<HTMLElement>(`[data-cat="${this.cat}"]`)?.focus({ preventScroll: true });
+  }
   /** Desplaza la ficha con el stick derecho. */
   scroll(px: number) { const d = this.el.querySelector(".detail"); if (d) d.scrollTop += px; }
   /** Tras quitar el arma elegida: la equipada, o la primera que se vea. */
@@ -221,7 +229,7 @@ export class InventoryScreen {
   private gadgetPanel(g: GadgetSpec) {
     const cur = this.inv.gadget;
     return gadgetCard(g, cur && cur !== g ? t("ui.vsEquipped") : t("ui.equippedNow"), cur && cur !== g ? cur : null) +
-      `<div class="actions">${this.inv.gadget === g ? "" : `<button type="button" class="btn" data-gdeq="${g.uid}" data-nav>${t("gr.equip")}</button>`}</div><p class="note">${t("gd.how")}</p>`;
+      `<div class="actions">${this.inv.gadget === g ? "" : `<button type="button" class="btn" data-gdeq="${g.uid}" data-nav><kbd class="pad">${padText("RT")}</kbd> ${t("gr.equip")}</button>`}</div><p class="note">${t("gd.how")}</p>`;
   }
   private spiritNow(): SpiritProgress {
     return this.hooks.spiritState?.() ?? { campaign: false, defense: this.inv.records.defense, survival: this.inv.records.survival };
@@ -279,11 +287,7 @@ export class InventoryScreen {
     if (this.tab === "armor" && !this.storageMode) return this.renderArmor();
     const i = this.inv, it = this.selected, ref = this.ref, grab = this.grab != null, vs = (x: Item) => (ref && ref !== x ? ref.spec : null);
     const chips = ["all", ...ORDER].map((r) => `<button type="button" class="chip ${this.filter.rarity === r ? "on" : ""} ${r !== "all" ? `r-${r}` : ""}" data-rar="${r}" style="${r !== "all" ? `--c:${RARITIES.find((x) => x.id === r)!.color}` : ""}">${r === "all" ? t("ui.all") : t(`rarity.${r}`)}</button>`).join("");
-    const packItems = this.visible(i.pack.filter((x): x is Item => !!x));
-    const free = i.pack.filter((x) => !x).length;
-    $("inv-body").innerHTML = `
-      <section class="panel list">
-        <div class="filters">
+    this.filtros = `<div class="filters">
           <div class="chips">${chips}</div>
           <div class="cycles" ${this.cat === "all" || this.cat === "weapons" || this.storageMode ? "" : "hidden"}>
             <button type="button" class="cyc" data-cyc="cls"><span>${t("ui.class")}</span><b>${this.filter.cls === "all" ? t("ui.all") : typeName(this.filter.cls)}</b></button>
@@ -291,7 +295,11 @@ export class InventoryScreen {
             <button type="button" class="cyc" data-cyc="mark"><span>★</span><b>${t(`mark.${this.filter.mark}`)}</b></button>
             <button type="button" class="cyc" data-cyc="sort"><span>${t("ui.sortBy")}</span><b>${t(`sort.${this.sort}`)}</b></button>
           </div>
-        </div>
+        </div>`;
+    const packItems = this.visible(i.pack.filter((x): x is Item => !!x));
+    const free = i.pack.filter((x) => !x).length;
+    $("inv-body").innerHTML = `
+      <section class="panel list">
         <h2>${t("ui.equipped")}</h2>
         <div class="tiles eq">${i.equip.map((x, k) => `<div class="slotwrap" data-eqslot="${k}">${x ? tileHTML(x, { sel: x.uid === this.sel, slot: k, inHand: k === i.active, dim: !this.visible([x]).length, pin: x.uid === this.pin, cmp: this.pin != null ? vs(x) : null }) : `<div class="tile empty" ${grab ? `data-nav tabindex="0" data-hole="${k}"` : ""}><span class="slotno">${k + 1}</span>${t("ui.empty")}</div>`}</div>`).join("")}
           <div class="slotwrap" data-nadeslot>${i.grenade ? this.nadeTileHTML(i.grenade, true) : `<div class="tile empty"><span class="slotno">G</span>${t("gr.slot")}</div>`}</div>
@@ -308,7 +316,7 @@ export class InventoryScreen {
       </section>`;
     $("inv-credits").textContent = `${i.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = `<span>${t("ui.bankCount", { n: i.bank.length })}</span>` +
-      keyHint("Enter", "Ⓐ Ⓐ", t("ui.selectEquip")) + keyHint("1 / 2", "LT / RT", t("ui.equipSlot")) + keyHint("Q / E", "LB / RB", t("ui.tabs")) + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) + keyHint("X", "Ⓧ", t("ui.scrapAction")) + keyHint("Esc", "Ⓑ", t("ui.back")); // (renombrar y soltar llevan su tecla en su botón)
+      `<span class="solopad">${keyHint("", "Ⓐ Ⓐ", t("sp.equip"))}</span><span class="nopad">${keyHint("Enter", "", t("ui.selectEquip"))}</span>` + keyHint("1 / 2", "LT / RT", t("ui.equipSlot")) + keyHint("Q / E", "LB / RB", t("ui.tabs")) + `<span class="solopad">${keyHint("", "RS", t("ui.padScroll"))}</span>` + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) + keyHint("X", "Ⓧ", t("ui.scrapAction")) + keyHint("Esc", "Ⓑ", t("ui.back")); // (renombrar y soltar llevan su tecla en su botón)
     this.el.querySelectorAll<HTMLElement>(".tile[data-uid]").forEach((x) => { x.draggable = true; x.classList.toggle("grab", this.grab != null && Number(x.dataset.uid) === this.grab); });
     this.el.classList.toggle("padgrab", this.grab != null);
     this.thumbs.fill(this.el, this.storageMode ? i.all : i.carried);
@@ -382,7 +390,7 @@ export class InventoryScreen {
   private armorCardHTML(a: ArmorSpec) {
     const worn = this.inv.worn[a.slot] === a.uid, other = this.inv.wornOf(a.slot);
     return `${armorCard(a, worn ? t("ui.equippedNow") : other ? t("ui.vsEquipped") : "", worn ? null : other)}
-      <div class="actions"><button type="button" class="btn" data-aact="eq">${worn ? t("ar.unequip") : t("ar.equip")}</button><button type="button" class="btn ghost" data-aact="drop">${t("ui.drop")}</button></div>
+      <div class="actions"><button type="button" class="btn" data-aact="eq"><kbd class="pad">${padText("RT")}</kbd> ${worn ? t("ar.unequip") : t("ar.equip")}</button><button type="button" class="btn ghost" data-aact="drop"><kbd class="pad">${padText("RS")}</kbd> ${t("ui.drop")}</button></div>
       <p class="note">${t("ar.sellAtShop")}</p>`;
   }
 
@@ -401,6 +409,7 @@ export class InventoryScreen {
     const boton = (k: Cat, extra: string) => `<button type="button" class="chip ${this.cat === k ? "on" : ""}" data-cat="${k}" aria-pressed="${this.cat === k}">${t(`ui.cat.${k}`)}${extra}</button>`;
     return `<h2>${t("ui.backpack")}</h2>
         <div class="chips packcats">${boton("all", "")}${K.map((k) => boton(k, ` <small>${G[k].n}</small>`)).join("")}</div>
+        ${this.filtros}
         <div class="packzone" data-packzone>${ver.map((k) => `${this.cat === "all" ? `<h3 class="packcat"><span>${t(`ui.cat.${k}`)}</span><small>${G[k].n}</small></h3>` : ""}
           <div class="tiles" data-packcat="${k}">${G[k].tiles.join("")}${k === "weapons" && grab ? `<div class="tile empty wide" data-nav tabindex="0" data-hole="pack">${t("ui.dropHere")}</div>` : G[k].tiles.length ? "" : hueco(G[k].vacio)}</div>`).join("")}</div>`;
   }
@@ -411,7 +420,7 @@ export class InventoryScreen {
   private nadeCard(g: GrenadeSpec) {
     const eq = this.inv.grenade === g;
     return `${grenadeCard(g, eq ? t("ui.equippedNow") : "", eq ? null : this.inv.grenade)}
-      <div class="actions"><button type="button" class="btn" data-nact="eq">${eq ? t("gr.unequip") : t("gr.equip")}</button><button type="button" class="btn ghost" data-nact="drop">${t("ui.drop")}</button></div>
+      <div class="actions"><button type="button" class="btn" data-nact="eq"><kbd class="pad">${padText("RT")}</kbd> ${eq ? t("gr.unequip") : t("gr.equip")}</button><button type="button" class="btn ghost" data-nact="drop"><kbd class="pad">${padText("RS")}</kbd> ${t("ui.drop")}</button></div>
       <p class="note">${t("gr.sellAtShop")}</p>`;
   }
   private selectNade(uid: number) { this.selNade = uid; this.sel = null; this.selArmor = null; this.selGadget = null; this.render(); }
@@ -432,7 +441,7 @@ export class InventoryScreen {
   private actions(it: Item) {
     const where = this.inv.find(it.uid)!, inPack = where.area === "pack";
     // (4e, 04/12) Botones con su tecla y su botón del mando; favorita (candado); accesorios montados y valor de desguace
-    const g = (kb: string, pad: string) => `<kbd class="kb">${kb}</kbd><kbd class="pad">${pad}</kbd>`;
+    const g = (kb: string, pad: string) => `<kbd class="kb">${kb}</kbd><kbd class="pad">${padText(pad)}</kbd>`;
     const fav = !!it.spec.fav, mounted = accessoriesOf(it.spec);
     const favBtn = `<button type="button" class="btn ghost ${fav ? "on" : ""}" data-act="fav" aria-pressed="${fav}">${g("F", "LS")}${t(fav ? "ui.unfav" : "ui.favBtn")}</button>`;
     const pinned = this.pin === it.uid, cmpBtn = `<button type="button" class="btn ghost ${pinned ? "on" : ""}" data-act="cmp" aria-pressed="${pinned}">${g("C", "Start")}${t(this.pin == null ? "cmp.do" : pinned ? "cmp.stop" : "cmp.other")}</button>`;
@@ -495,6 +504,7 @@ export class InventoryScreen {
     const ws = target.closest<HTMLElement>("[data-watchsoft]");
     if (ws) { this.inv.watch = watchDef(ws.dataset.watchsoft)?.id ?? null; this.render(); return this.el.querySelector<HTMLElement>(`[data-watchsoft="${this.inv.watch ?? ""}"]`)?.focus({ preventScroll: true }); }
     const at = target.closest<HTMLElement>(".tile[data-armor]");
+    if (at && this.selArmor === Number(at.dataset.armor) && document.body.classList.contains("pad")) { this.el.querySelector<HTMLElement>('.detail [data-aact="eq"]')?.click(); return; }
     if (at) { this.selWatch = false; this.selArmor = Number(at.dataset.armor); this.selNade = null; this.selGadget = null; this.sel = null; this.render(); return; }
     const aa = target.closest<HTMLElement>("[data-aact]");
     if (aa && this.armorSel) {
@@ -504,7 +514,7 @@ export class InventoryScreen {
       this.hooks.armorChanged?.(); this.render(); return;
     }
     const nt = target.closest<HTMLElement>(".tile[data-nade]");
-    if (nt) return this.selectNade(Number(nt.dataset.nade));
+    if (nt) { const u = Number(nt.dataset.nade); return this.selNade === u && document.body.classList.contains("pad") ? this.nadeAction("eq") : this.selectNade(u); } // (con mando, Ⓐ otra vez la equipa)
     const na = target.closest<HTMLElement>("[data-nact]");
     if (na) return this.nadeAction(na.dataset.nact!);
     const tile = target.closest<HTMLElement>(".tile[data-uid]");
@@ -524,7 +534,7 @@ export class InventoryScreen {
     }
     this.grab = null;
     if (tile && Number(tile.dataset.uid) === this.sel) {
-      if (document.body.classList.contains("pad")) { this.grab = this.sel; this.hooks.toast(t("ui.padGrab")); return this.render(); }
+      if (document.body.classList.contains("pad")) { this.grab = this.sel; this.hooks.toast(t("ui.padGrab")); this.render(); if (keys) this.el.querySelector<HTMLElement>(`[data-eqslot="${this.inv.active}"] [data-nav]`)?.focus(); return; } // (el foco salta a la ranura en uso: Ⓐ otra vez y equipada)
       if (keys) return this.toActions(); // (con el teclado, el foco ya la había elegido)
     }
     if (tile) return this.select(Number(tile.dataset.uid));
@@ -595,6 +605,9 @@ export class InventoryScreen {
   pad(b: number) {
     // LB / RB: pestaña anterior / siguiente (Equipo, Armadura, Habilidades, Progreso)
     if (b === 4 || b === 5) { this.cycleTab(b === 4 ? -1 : 1); return true; }
+    // Granada, equipamiento o armadura elegidos: LT/RT equipa y RS suelta; lo demás es de las armas (y no toca la que quedó elegida detrás)
+    if (this.armorSel || this.nadeSel || this.gadgetSel) { const q = b === 6 || b === 7 ? '[data-aact="eq"],[data-nact="eq"],[data-gdeq]' : b === 11 ? '[data-aact="drop"],[data-nact="drop"]' : ""; const e = q && this.el.querySelector<HTMLElement>(`.detail :is(${q})`); if (e) e.click(); return !!e; }
+    if (!this.storageMode && this.tab !== "gear") return false;
     const map: Record<number, string> = { 3: "rename", 11: "drop", 2: "scrap", 6: "eq0", 7: "eq1", 9: "cmp", 10: "fav" };
     if (map[b]) { this.action(map[b]); return true; }
     return false;

@@ -15,6 +15,7 @@ import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type Ses
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
 import { LoopGuard } from "./loopguard";
 import { muestrarioFx } from "./fxwarm";
+import { padStyleOf, padText, setPadStyle } from "./padicons";
 import { preparaColoso } from "./coloso";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
@@ -38,7 +39,8 @@ import { compilaSegura } from "./compila";
 import { Remote, REMOTE } from "./remote";
 import { RemoteHud } from "./remotehud";
 import { mechFile } from "./mechvoice";
-import { ambient, audio, cueOut, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { materia, resuena } from "./materia";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import { ambScene } from "./ambdefs";
@@ -409,7 +411,8 @@ function rangeDummyLos(dt: number, inRaid: boolean) {
   }
 }
 const cursor = new MenuCursor();
-const nav = new MenuNav(cursor);
+/** Nombre de un botón del mando en uso. */ const padName = (i: number): string | undefined => (PAD_NAMES[i] ? padText(PAD_NAMES[i]) : undefined);
+const nav = new MenuNav(cursor); let flickR = 0, padId = "", dragA: { x: number; y: number } | null = null;
 // 4d (04/12): confirmación audible al pulsar cualquier botón de los menús (con ratón, teclado o mando); los de cerrar y
 // volver suenan hacia abajo. En juego, con el puntero capturado, no suena nada.
 document.addEventListener("click", (e) => {
@@ -421,7 +424,7 @@ const saves = new SaveManager(platformStorage());
 onLang(() => dummies.forEach((d) => d.relabel()));
 const applySens = () => {
   input.sensitivity = 0.0022 * settings.sensitivity; input.padSensitivity = 3.2 * settings.sensitivity * settings.padSens;
-  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY; input.deadL = settings.padDeadL; input.deadR = settings.padDeadR;
+  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY; input.stickNav = !settings.padCursor; input.deadL = settings.padDeadL; input.deadR = settings.padDeadR;
   input.binds = { ...DEFAULT_BINDS, ...settings.binds }; input.padBinds = { ...DEFAULT_PAD, ...settings.padBinds };
 };
 applySens(); onSettings(applySens);
@@ -466,8 +469,8 @@ async function boot() {
     }
     return p.then((w) => (w ? { ...w, group: w.group.clone(true) } : null));
   };
-  /** Pitido corto sintetizado (máquina de la sala y alerta de flanco del módulo). */
-  const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(cueOut()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
+  /** Aviso corto de la máquina de la sala (por tono y duración: alarma, pieza, fallo o cerrojo). */
+  const beep = (f: number, len: number) => cueMat(len > 0.2 ? "alarma" : f > 1000 ? "pieza" : f < 300 ? "fallo" : "aviso", 0.3);
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)
   const hallProps = new HallProps(scene, world.colliders, world.shootables, {
     assemble: (spec) => asm.assemble(spec),
@@ -496,7 +499,7 @@ async function boot() {
   // Galería de tiro (contenido 03/12): ronda de 60 s con blancos abatibles en el campo; récord y premio al batirlo
   const gallery = new GalleryFx(scene, world.rangePt, world.shootables, world.colliders, {
     points: () => { /* (el marcador ya enseña los puntos de cada impacto) */ },
-    sound: (k) => { if (k === "hit") beep(880, 0.06); else if (k === "armor") beep(420, 0.05); else if (k === "hostage") beep(160, 0.3); else if (k === "miss") beep(220, 0.08); else if (k === "raise") beep(1320, 0.02); else if (k === "start") beep(660, 0.25); else beep(990, 0.4); },
+    sound: (k) => cueMat(k === "hit" ? "acierto" : k === "armor" ? "chapa" : k === "hostage" ? "fallo" : k === "miss" ? "fallo" : k === "raise" ? "pieza" : k === "start" ? "alarma" : "botin2", k === "raise" ? 0.12 : 0.34),
     finished: (r) => {
       const bonus = r.finalize();
       const rec = inv.records.gallery, prize = r.prize(rec);
@@ -726,7 +729,8 @@ async function boot() {
       const a = audio(), t0 = a.currentTime, s = SIG[id], g = a.createGain(), f = a.createBiquadFilter();
       f.type = "lowpass"; f.frequency.value = s.lp; f.connect(g); g.connect(out());
       g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(s.vol * 0.45, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t0 + s.len);
-      for (const k of [1, ...(s.chord ?? [])]) { const o = a.createOscillator(); o.type = s.wave; o.frequency.setValueAtTime(s.f0 * k, t0); o.frequency.exponentialRampToValueAtTime(s.f1 * k, t0 + s.len); o.connect(f); o.start(t0); o.stop(t0 + s.len + 0.05); }
+      if (id === "timestop") { const o = a.createOscillator(); o.type = s.wave; o.frequency.setValueAtTime(s.f0, t0); o.frequency.exponentialRampToValueAtTime(s.f1, t0 + s.len); o.connect(f); o.start(t0); o.stop(t0 + s.len + 0.05); }
+      else { for (const k of [1, ...(s.chord ?? [])]) resuena(a, f, s.f0 * k * 0.6, s.f1 * k * 0.6, t0, s.len, 0.55, 6); if (Math.min(s.f0, s.f1) < 200) materia(a, f, "nucleo", 0.5, 1.1); } // (energía que resuena, no una nota de sintetizador)
       if (s.noise) { const b = a.createBuffer(1, Math.ceil(a.sampleRate * s.len), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2) * s.noise; const n = a.createBufferSource(); n.buffer = b; n.connect(f); n.start(t0); }
     } catch { /* sin audio */ }
   }
@@ -755,7 +759,7 @@ async function boot() {
     el.classList.toggle("on", left > 0); el.classList.toggle("ready", left <= 0 && meter.ready);
     if (!el.classList.contains("sp-v2")) el.classList.add("sp-v1"); // dos variantes por clase; la del HTML (v1) es la de serie
     const n = spNodes(), glyph = SUPER_GLYPH[inv.superId] ?? "◆";
-    const num = left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %";
+    const num = left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? padText("LB+RB") : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %";
     const off = (SP_RING_C * (1 - frac)).toFixed(2);
     for (const g of n.glyphs) if (g.dataset.g !== glyph) { g.dataset.g = glyph; g.innerHTML = superIcon(inv.superId); }
     for (const e of n.nums) if (e.innerHTML !== num) e.innerHTML = num;
@@ -766,7 +770,7 @@ async function boot() {
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
   const syncGadget = () => { if (gpouch.g !== (inv.gadget as unknown)) { const fresh = gpouch.g == null; gpouch.equip(inv.gadget as never); if (fresh && inv.gadget) gpouch.charges = inv.gadget.charges; } };
-  const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (PAD_NAMES[input.padBinds[action]] ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
+  const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (padName(input.padBinds[action]) ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
   const EQ_GLYPH: Record<string, string> = {
     frag: '<path d="M9 2h6v2h-2v2l2 2H9l2-2V4H9z"/><circle cx="12" cy="14.5" r="7"/>',
     bolt: '<path d="M13 1 4 13h6l-2 10 9-12h-6z"/>',
@@ -853,7 +857,7 @@ async function boot() {
     loop: (k, at, vol, tone) => fxSounds()?.sigue(k === "rotor" ? "rotores" : k === "motor" ? "motorcito" : "servo", at, vol, tone),
     shake: (k) => { if (settings.screenShake) shake = Math.min(0.6, shake + k); }, low: () => settings.reduceFlash,
   });
-  RemoteHud.key = (a) => input.touch.active ? ({ fire: "●", jump: "⤒", crouch: "⤓", gadget: "⬡" } as Record<string, string>)[a] ?? a : input.device === "pad" ? PAD_NAMES[input.padBinds[a]] ?? a : a === "fire" ? "🖱" : a === "jump" ? t("rem.space") : String(input.binds[a] ?? "").replace(/^Key|^Digit/, "");
+  RemoteHud.key = (a) => input.touch.active ? ({ fire: "●", jump: "⤒", crouch: "⤓", gadget: "⬡" } as Record<string, string>)[a] ?? a : input.device === "pad" ? padName(input.padBinds[a]) ?? a : a === "fire" ? "🖱" : a === "jump" ? t("rem.space") : String(input.binds[a] ?? "").replace(/^Key|^Digit/, "");
   const gadgets = new GadgetFx(scene, {
     enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive || d.ragdolled)],
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
@@ -1723,7 +1727,7 @@ async function boot() {
   /** El daño desde fuera del frente ±70° (alerta de flanco) dispara pitido y flecha. */
   function flankCheck(from: THREE.Vector3) {
     camera.getWorldDirection(_modF);
-    if (flank.notify(relAngleDeg(player.pos.x, player.pos.z, _modF.x, _modF.z, from.x, from.z))) beep(1450, 0.09);
+    if (flank.notify(relAngleDeg(player.pos.x, player.pos.z, _modF.x, _modF.z, from.x, from.z))) cueMat("aviso", 0.4);
   }
 
   // ---------- Pantalla de carga (encargo 78) ----------
@@ -2401,7 +2405,7 @@ async function boot() {
     const ui = hunt.active ? hunt.huntUi() : null;
     if (!ui) { el.hidden = true; el.innerHTML = ""; return; }
     el.hidden = false; el.dataset.kind = ui.kind; el.dataset.state = ui.phase;
-    const key = input.device === "pad" ? (PAD_NAMES[input.padBinds.useReload] ?? "Ⓧ") : (input.binds.use.replace(/^Key/, "") || "E");
+    const key = input.device === "pad" ? (padName(input.padBinds.useReload) ?? "Ⓧ") : (input.binds.use.replace(/^Key/, "") || "E");
     const pct = Math.round(ui.frac * 100);
     if (ui.kind === "extract") {
       const label = ui.phase === "done" ? t("hu.exDone") : t("hu.extractingTitle");
@@ -2918,7 +2922,7 @@ async function boot() {
       label: (r) => r.role ? `${String(r.n).padStart(2, "0")}${r.role === "fight" || r.role === "boss" ? "" : `\n${t(`map.role.${r.role}`)}`}` : "" });
     const n = planCount(plan), kinds = LEGEND.filter((x) => plan.exits.some((e) => e.kind === x)), sig = `${n.seen}/${n.rooms}/${n.loot}|${kinds}|${getLang()}|${input.device}|${input.touch.active}`;
     if (sig === bigSig) return; bigSig = sig;
-    const key = input.touch.active ? "" : `<kbd>${input.device === "pad" ? PAD_NAMES[input.padBinds.map] ?? "?" : String(input.binds.map).replace(/^Key/, "")}</kbd> ${t("map.close")}`;
+    const key = input.touch.active ? "" : `<kbd>${input.device === "pad" ? padName(input.padBinds.map) ?? "?" : String(input.binds.map).replace(/^Key/, "")}</kbd> ${t("map.close")}`;
     bigEl.querySelector(".bm-side")!.innerHTML = `<h2>${t("map.title")}</h2>${n.rooms ? `<p class="bm-n"><b>${n.seen}<small>/${n.rooms}</small></b>${t("map.rooms")}</p><p class="bm-n"><b>${n.loot}</b>${t("map.lootLeft")}</p>` : ""}
       <ul>${kinds.map((x) => `<li><canvas width="44" height="44" data-k="${x}"></canvas>${t(`map.${x}`)}</li>`).join("")}</ul><p class="bm-key">${key}</p>`;
     bigEl.querySelectorAll<HTMLCanvasElement>("canvas[data-k]").forEach((c) => { const g = c.getContext("2d")!; g.translate(22, 22); mapIcon(g, c.dataset.k as PlanExitKind, 13); });
@@ -3144,7 +3148,7 @@ async function boot() {
   const tipKey = (id: TipId): string => {
     const act = { cover: "crouch", reload: "reload", super: "super", grenade: "grenade", gadget: "gadget", workshop: "use", inventory: "inventory", skills: "inventory" }[id];
     if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "◆", use: "E", inventory: "☰" }[act]!;
-    if (input.device === "pad") return act === "super" ? "LB+RB" : act === "inventory" ? "View" : PAD_NAMES[input.padBinds[act === "reload" || act === "use" ? "useReload" : act]] ?? "?";
+    if (input.device === "pad") return act === "super" ? padText("LB+RB") : act === "inventory" ? padText("View") : padName(input.padBinds[act === "reload" || act === "use" ? "useReload" : act]) ?? "?";
     return act === "inventory" ? "Tab" : String(input.binds[act] ?? "").replace(/^Key|^Digit/, "").replace("ControlLeft", "Ctrl").replace("ShiftLeft", "Shift");
   };
   function tipsTick(dt: number, near: string | null) {
@@ -3357,7 +3361,7 @@ async function boot() {
     if (settings.sessionLog && inGame && !session.active) { session.start(); try { session.event("equipo", systemInfo()); } catch { /* sin datos del equipo */ } } else if (session.active && (!settings.sessionLog || !inGame)) session.stop();
     if (session.noteOpen) return; // escribiendo una nota: el juego espera (el bucle sigue pidiendo el fotograma)
     session.tick(dt);
-    const edges = input.padEdges();
+    const edges = input.padEdges(); { const id = input.pad()?.id ?? padId; if (id !== padId) { padId = id; if (setPadStyle(padStyleOf(id))) document.querySelectorAll("kbd.pad").forEach((k) => { k.textContent = padText(k.textContent ?? ""); }); } }
     const navEdges = input.padRepeat(dt, edges); // (4d: cruceta con repetición en los menús)
     if (session.active && edges[8]) session.mark(); // botón Atrás del mando = marca
     const f = input.read(dt, edges);
@@ -3418,7 +3422,7 @@ async function boot() {
         }
         else if (pouch.use()) { gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
       }
-      const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
+      const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${padName(input.padBinds.useReload)}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
       const ground = pickups.target(camera.position, look);
       const gnade = ground ? null : dropTarget(nadeDrops, look), garmor = ground || gnade ? null : dropTarget(armorDrops, look), ggad = ground || gnade || garmor ? null : dropTarget(gadgetDrops, look);
@@ -3460,7 +3464,7 @@ async function boot() {
         if (!pickDone && target) { if (ground) pickUp(ground); else if (gnade) pickNade(gnade); else if (garmor) pickArmor(garmor); else if (ggad) pickGadget(ggad); }
         pickT = -1; f.reload = false;
       }
-      if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
+      if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${padName(input.padBinds.useReload)}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
       // Ⓧ del mando: mantener = usar lo que hay cerca (pulsar y soltar recarga)
       if (f.holdUse && !target && (near || stall || extra?.use)) f.interact = true;
       if (f.interact) {
@@ -3524,20 +3528,29 @@ async function boot() {
       document.body.classList.toggle("pad", input.device === "pad"); // (los iconos y Ⓐ cambian también si coges el mando con el menú ya abierto)
       start.sticks(pad ? pad.axes : null);
       if (pad && !dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
+        if (settings.padCursor) { if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys"); cursor.edgeScroll(dt, pad.axes[1] ?? 0, settings.padDeadL); }
         if (Math.max(Math.abs(pad.axes[2] ?? 0), Math.abs(pad.axes[3] ?? 0)) > Math.max(0.15, settings.padDeadR)) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
         if ((pad.buttons[7]?.value ?? 0) > 0.2) view.zoomBy(1 - dt * 1.2); if ((pad.buttons[6]?.value ?? 0) > 0.2) view.zoomBy(1 + dt * 1.2);
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
+        if (input.device === "pad" && !settings.padCursor) { document.body.classList.add("nav-keys"); nav.keep(); }
         nav.sync();
         if (edges[0]) { if (state === "shop" && shop.revealing) shop.skip(); else if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
+        // Arrastrar de verdad: Ⓐ mantenido sobre un arma la coge y al soltarlo encima de un hueco la deja (coger y soltar con dos pulsaciones sigue valiendo)
+        if (state === "inventory") {
+          const a = !!pad.buttons[0]?.pressed, c = cursor.pos;
+          if (edges[0]) dragA = invScreen.holding ? { ...c } : null;
+          if (!a && dragA) { if (invScreen.holding && Math.hypot(c.x - dragA.x, c.y - dragA.y) > 40) cursor.click(); dragA = null; }
+        } else dragA = null;
         if (edges[1]) back();
         const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
-        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > Math.max(0.2, settings.padDeadR)) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
+        { const ry = pad.axes[3] ?? 0, rx = pad.axes[2] ?? 0; // (stick derecho: desplaza la ficha o el panel; en el inventario, a un lado cambia de apartado)
+          if (Math.abs(ry) > Math.max(0.2, settings.padDeadR) && Math.abs(ry) > Math.abs(rx)) { const px = Math.sign(ry) * ry * ry * dt * 1500; if (settings.padCursor && !document.body.classList.contains("nav-keys") && cursor.scroll(px)) { /* (lo que hay bajo el cursor: la mochila, la ficha…) */ } else if (state !== "workbench" || !settings.padCursor) nav.scroll(px); }
+          if (Math.abs(rx) < 0.35) flickR = 0; else if (state === "inventory" && Math.abs(rx) > 0.7 && !flickR && Math.abs(rx) > Math.abs(ry)) { flickR = 1; invScreen.stepCat(rx > 0 ? 1 : -1); } }
         if ((state === "furniture" || state === "forge") && (edges[4] || edges[5])) { if (state === "furniture") { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); } else { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); } }
         if (state === "inventory" && edges[8]) invScreen.back();
         if ((state === "pause") && edges[9]) start.back();
       } else if (pad && dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
+        if (settings.padCursor) { if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys"); cursor.edgeScroll(dt, pad.axes[1] ?? 0, settings.padDeadL); }
         nav.setRoot($("dialog"));
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         if (edges[0]) { if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }

@@ -20,6 +20,7 @@ import { t } from "../../i18n";
 import type { Item } from "../inventory";
 import { compareWeapons, diffClass, diffText, shotDamage } from "../weaponlist";
 import { pickNext, type Dir } from "./navpick";
+import { padText } from "../padicons";
 export type { Dir } from "./navpick";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,7 +30,7 @@ export const nameOf = (s: WeaponSpec) => esc(displayName(s));
 export const eraName = (s: WeaponSpec) => t(`era.${s.era ?? "modern"}`);
 export const kbd = (k: string) => `<kbd>${k}</kbd>`;
 /** Atajo visible: tecla de teclado y botón de mando (según el dispositivo en uso). */
-export const keyHint = (kb: string, pad: string, label: string) => `<span class="hint" data-kb="${esc(kb)}" data-pad="${esc(pad)}"><kbd class="kb">${kb}</kbd><kbd class="pad">${pad}</kbd>${label}</span>`;
+export const keyHint = (kb: string, pad: string, label: string) => `<span class="hint" data-kb="${esc(kb)}" data-pad="${esc(pad)}"><kbd class="kb">${kb}</kbd><kbd class="pad">${padText(pad)}</kbd>${label}</span>`;
 
 const STATS: [StatKey, (v: number) => string][] = [
   ["cadencia", (v) => `${Math.round(v)}${t("unit.rpm")}`],
@@ -352,6 +353,23 @@ export class MenuCursor {
     if (Math.abs(ax) > dz || Math.abs(ay) > dz) { this.track(true); return true; }
     return false;
   }
+  /** Dónde está (para saber si se ha arrastrado algo). */ get pos() { return { x: this.x, y: this.y }; }
+  /** El panel con desplazamiento que hay bajo el cursor (el más interior que aún tenga contenido fuera). */
+  private panel(): HTMLElement | null {
+    for (let e = document.elementFromPoint(this.x, this.y) as HTMLElement | null; e; e = e.parentElement) if (e.scrollHeight - e.clientHeight > 8 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+    return null;
+  }
+  /** Desplaza lo que hay bajo el cursor; false si ahí no hay nada que desplazar. */
+  scroll(px: number): boolean { const p = this.panel(); if (!p) return false; p.scrollTop += px; this.track(true); return true; }
+  /** Al empujar el cursor contra el borde de arriba o de abajo de una lista, la lista avanza sola (más rápido cuanto más cerca). */
+  edgeScroll(dt: number, ay: number, dead = 0) {
+    const dentro = this.panel(); if (dentro) this.ultimo = dentro; if (Math.abs(ay) <= Math.max(0.2, dead)) return;
+    // (pegado al borde de la pantalla, por debajo del panel: sigue moviendo la última lista en la que ha estado)
+    const tope = this.y <= 1 || this.y >= innerHeight - 3, u = this.ultimo, b = tope && u?.isConnected ? u.getBoundingClientRect() : null, p = dentro ?? (b && this.x >= b.left && this.x <= b.right ? u : null); if (!p) return;
+    const r = p.getBoundingClientRect(), z = Math.min(70, r.height * 0.22), k = ay > 0 ? 1 - (r.bottom - this.y) / z : 1 - (this.y - r.top) / z;
+    if (k > 0) { p.scrollTop += Math.sign(ay) * Math.min(1, k) * Math.abs(ay) * 900 * dt; this.track(true); }
+  }
+  private ultimo: HTMLElement | null = null;
   click(right = false) {
     const under = document.elementFromPoint(this.x, this.y) as HTMLElement | null;
     if (!under) return;
@@ -368,7 +386,7 @@ export class MenuCursor {
 export class MenuNav {
   private root: HTMLElement | null = null;
   constructor(private cursor: MenuCursor) {}
-  setRoot(el: HTMLElement | null) { this.root = el; }
+  setRoot(el: HTMLElement | null) { if (el !== this.root) this.at = null; this.root = el; }
   private items(): HTMLElement[] {
     if (!this.root) return [];
     // Con una ventana encima ([data-navmodal]) solo cuenta lo suyo: el foco no se cuela por detrás
@@ -394,6 +412,18 @@ export class MenuNav {
     if (!cur || !items.includes(cur)) { this.first(); return; }
     const rest = items.filter((e) => e !== cur), best = rest[pickNext(cur.getBoundingClientRect(), rest.map((e) => e.getBoundingClientRect()), dir)];
     if (best) { this.focus(best); uiSound("move"); }
+  }
+  private at: DOMRect | null = null;
+  /** Con mando siempre hay algo elegido: si lo que tenía el foco ha desaparecido, pasa a lo que quede más cerca de su sitio. */
+  keep() {
+    const c = this.current; if (c && c.offsetParent !== null) { this.at = c.getBoundingClientRect(); return; }
+    const it = this.items(); if (!it.length) return; const a = this.at; if (!a) return this.first();
+    let best = it[0], d = Infinity; for (const e of it) { const r = e.getBoundingClientRect(), q = Math.hypot(r.left + r.width / 2 - a.left - a.width / 2, r.top + r.height / 2 - a.top - a.height / 2); if (q < d) { d = q; best = e; } } this.focus(best);
+  }
+  /** Stick derecho: desplaza el panel de lo enfocado (o el primero de la pantalla que tenga más contenido del que cabe). */
+  scroll(px: number) {
+    const cabe = (e: HTMLElement) => e.scrollHeight - e.clientHeight < 8 || !/auto|scroll/.test(getComputedStyle(e).overflowY); let e = this.current;
+    while (e && cabe(e)) e = e.parentElement; e ??= [...(this.root?.querySelectorAll<HTMLElement>("*") ?? [])].find((x) => x.offsetParent !== null && !cabe(x)) ?? null; e?.scrollBy(0, px);
   }
   private seen: HTMLElement | null = null;
   /** El cursor sigue al foco cuando lo mueve la propia pantalla (al vender, guardar, abrir una ventana…). */

@@ -414,6 +414,7 @@ const es: Dict = {
   "fx.orbit": "Órbita", "fx.orbit.d": "Al recargar, el arma lanzada se convierte en una esfera de energía que persigue al enemigo visible más cercano y explota. Aparece una nueva un 40 % más rápido.",
 };
 
+import { padPhrase } from "./game/padicons";
 import { MENUS_EN, MENUS_ES } from "./i18n-menus";
 Object.assign(en, MENUS_EN); Object.assign(es, MENUS_ES);
 const DICTS: Record<Lang, Dict> = { en, es };
@@ -438,7 +439,7 @@ export const onLang = (f: () => void) => { listeners.push(f); };
 export function t(key: string, params?: Record<string, string | number>): string {
   let s = DICTS[lang][key] ?? DICTS.en[key] ?? key;
   if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
-  return s;
+  return padPhrase(s);
 }
 
 /** Rellena los elementos con data-i18n (texto) o data-i18n-html (HTML). */

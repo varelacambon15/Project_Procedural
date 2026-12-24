@@ -1,5 +1,6 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
+import { materia } from "./materia";
 import { claseDe, tipoManejo } from "../weapons/clase";
 import { PUNCH as BREAK_PUNCH } from "./breakables";
 import { punchPhase, tuneFist } from "./fistTuner";
@@ -1054,14 +1055,12 @@ export class Gun {
   private hitSound(kind: "body" | "head" | "metal" | "kill") {
     try {
       this.audio ??= audio();
-      const a = this.audio, t = a.currentTime, g = a.createGain(); g.connect(out());
-      const noise = (len: number, decay: number) => { const b = a.createBuffer(1, Math.ceil(a.sampleRate * len), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, decay); const s = a.createBufferSource(); s.buffer = b; return s; };
-      const tone = (type: OscillatorType, f0: number, f1: number, len: number, vol: number) => { const o = a.createOscillator(), og = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); og.gain.setValueAtTime(vol, t); og.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(og); og.connect(g); o.start(t); o.stop(t + len + 0.02); };
-      g.gain.value = 1;
-      if (kind === "body") { const n = noise(0.07, 3), f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900; n.connect(f); const ng = a.createGain(); ng.gain.value = 0.22; f.connect(ng); ng.connect(g); n.start(t); tone("sine", 170, 70, 0.08, 0.16); }
-      else if (kind === "head") { const n = noise(0.05, 4), f = a.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 2500; n.connect(f); const ng = a.createGain(); ng.gain.value = 0.16; f.connect(ng); ng.connect(g); n.start(t); tone("triangle", 2300, 1500, 0.12, 0.09); tone("sine", 240, 90, 0.07, 0.12); }
-      else if (kind === "metal") { tone("sine", 980, 940, 0.18, 0.07); tone("sine", 1510, 1460, 0.14, 0.05); tone("square", 3100, 2600, 0.03, 0.02); const n = noise(0.03, 4); const ng = a.createGain(); ng.gain.value = 0.1; n.connect(ng); ng.connect(g); n.start(t); }
-      else { const n = noise(0.16, 2), f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1400; n.connect(f); const ng = a.createGain(); ng.gain.value = 0.2; f.connect(ng); ng.connect(g); n.start(t); tone("sine", 140, 45, 0.2, 0.2); tone("square", 700, 1600, 0.1, 0.035); }
+      const a = this.audio, E = soundManifest?.efectos, graba = (k: string, vol: number, rate: number) => { const l = E?.[k]; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), vol, rate * (0.94 + Math.random() * 0.12)); };
+      // (grabaciones de bala contra carne y metal; encima, un golpe corto y seco que confirma el acierto sin sonar a pitido)
+      if (kind === "body") { graba("bala_carne", 0.2, 0.95); materia(a, out(), "cuerpo", 0.26); }
+      else if (kind === "head") { graba("bala_carne", 0.2, 1.25); materia(a, out(), "casco", 0.34); }
+      else if (kind === "metal") { graba("bala_metal", 0.2, 0.9); materia(a, out(), "chapa", 0.22); }
+      else { graba("bala_carne", 0.24, 0.7); materia(a, out(), "baja", 0.42); }
     } catch { /* sin audio */ }
   }
   private sfx(kind: "shot" | "reload" | "hit" | "crit" | "kill" | "empty" | "cycle" | "boom" | "sig", type?: WeaponType, quiet = false) {
@@ -1080,11 +1079,7 @@ export class Gun {
         f.frequency.value = kind === "boom" ? 500 : quiet ? 900 : ({ pistol: 2600, revolver: 1700, smg: 3000, sniper: 1400, shotgun: 1300, lmg: 2100, launcher: 600, flamethrower: 500 } as Record<string, number>)[type ?? "rifle"] ?? 2400;
         src.connect(f); f.connect(g); g.gain.value = kind === "boom" ? 0.4 : quiet ? 0.1 : 0.3; src.start(t);
       } else {
-        const o = a.createOscillator();
-        const c = { reload: [420, 700, 0.07, 0.05], hit: [1400, 1200, 0.03, 0.04], crit: [1900, 2400, 0.06, 0.06], kill: [700, 1600, 0.12, 0.06], empty: [220, 180, 0.04, 0.05], cycle: [300, 520, 0.06, 0.05], sig: [180, 90, 0.18, 0.05] }[kind];
-        o.type = "square"; o.frequency.setValueAtTime(c[0], t); o.frequency.exponentialRampToValueAtTime(c[1], t + c[2]);
-        g.gain.setValueAtTime(c[3], t); g.gain.exponentialRampToValueAtTime(0.001, t + c[2]);
-        o.connect(g); o.start(t); o.stop(t + c[2] + 0.02);
+        materia(a, g, ({ reload: "carga", hit: "cuerpo", crit: "casco", kill: "baja", empty: "vacio", cycle: "cierre", sig: "nucleo" } as const)[kind], 0.3);
       }
     } catch { /* sin audio */ }
   }
