@@ -449,6 +449,7 @@ export class Raid {
     for (const e of k.drain()) {
       if (e.t === "say") { this.hooks.announce(e.key, e.p); if (e.key === "ob.reactor.warn") this.hooks.onTask?.("alarm", at()); }
       else if (e.t === "step") this.hooks.onTask?.("step", at());
+      else if (e.t === "alarm") this.hooks.onTask?.("alarm", at());
       else if (e.t === "squad") this.reinforce(st, e.n);
       else {
         st.view?.burst(); const from = new THREE.Vector3(e.x, 1.3, e.z), to = player.clone().setY(player.y + 1.1); this.hooks.onTask?.("burst", from);

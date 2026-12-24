@@ -23,7 +23,8 @@ export type TaskEvent =
   | { t: "say"; key: string; p?: Record<string, string | number> }
   /** Llegan `n` enemigos. */ | { t: "squad"; n: number }
   /** Descarga del reactor: daña a `r` metros de (x, z) a quien no esté tras una cobertura. */ | { t: "burst"; x: number; z: number; r: number; dmg: number }
-  /** Paso cumplido (sonido). */ | { t: "step" };
+  /** Paso cumplido (sonido). */ | { t: "step" }
+  /** Alarma de rastreo del pirateo: raid la pasa a onTask("alarm"). */ | { t: "alarm" };
 export interface TaskIn {
   x: number; y: number; z: number;
   /** Solo caza: ¿sigue vivo el objetivo? y guardaespaldas que lo cubren ahora mismo. */ target?: boolean; guards?: number;
@@ -178,6 +179,7 @@ export class ReactorTask extends RoomTask {
 export class HackTask extends RoomTask {
   readonly kind = "hack"; readonly hold: number; prog = 0; /** Enlace 0..1: la primera vez entra al momento; al volver hay que reconectar. */ link = 1; private wasOn = false; private hint = 0;
   /** Repetidor caído (índice) o −1. */ cut = -1; fix = 0; private readonly cutAt: number[]; private done = 0; inside = false;
+  /** Umbrales de rastreo ya avisados en esta tarea (una alarma por umbral). */ private traceSeen = new Set<number>();
   /** Rastreo del cortafuegos (0..1): sube mientras no se transmite. Al llenarse, se pierde el pirateo. */ trace = 0; private readonly traceS: number;
   static readonly R = 3.5; static readonly LINK = 0.9; static readonly FIX = 1.2;
   constructor(opt: TaskOpts, readonly at: TaskSpot, readonly relays: TaskSpot[], ideal: number) {
@@ -199,7 +201,11 @@ export class HackTask extends RoomTask {
       this.prog += dt; this.trace = Math.max(0, this.trace - dt / this.traceS);
       if (this.done < this.cutAt.length && this.prog >= this.cutAt[this.done]) { this.cut = this.done++; this.fix = 0; this.emit({ t: "squad", n: 2 + this.opt.difficulty }); this.say("ob.hack.cut"); }
       else if (this.prog >= this.hold) this.finish(true);
-    } else if (this.opt.raid && this.t > 6 && (this.trace += dt / this.traceS) >= 1) this.finish(false);
+    } else if (this.opt.raid && this.t > 6) {
+      this.trace += dt / this.traceS;
+      for (const a of traceAlerts(this.trace, this.traceSeen)) { this.traceSeen.add(a); this.emit({ t: "alarm" }); }
+      if (this.trace >= 1) this.finish(false);
+    }
   }
   /** Transmitiendo ahora mismo. */ get on() { return this.inside && this.link >= 1 && this.cut < 0; }
   guide(): Pt { return this.cut >= 0 ? this.relays[this.cut] : this.at; }
@@ -209,6 +215,18 @@ export class HackTask extends RoomTask {
     const k = this.cut >= 0 ? "ob.hack.relay" : this.on ? "ob.hack.go" : this.inside ? "ob.hack.link" : "ob.hack.far";
     return { key: this.opt.raid && this.trace > 0.25 ? `${k}T` : k, p: { s, tr }, frac };
   }
+}
+
+/**
+ * Umbrales de alarma del rastreo del pirateo (fracción 0..1): el primero es el declarado por el HUD
+ * (a partir de 0,25 la clave cambia a la variante con rastreo, HackTask.hud); siguen 0,5 y 0,75.
+ * `traceAlerts` devuelve los recién cruzados y aún no avisados: el que llama guarda los ya emitidos
+ * (seen) en su tarea, así bajar el rastreo transmitiendo y volver a subirlo no repite (una alarma por
+ * umbral). No es voz de radio: devuelve números, sin situación.
+ */
+export const TRACE_ALERTS: readonly number[] = [0.25, 0.5, 0.75];
+export function traceAlerts(trace: number, seen: ReadonlySet<number>): number[] {
+  return TRACE_ALERTS.filter((t) => trace >= t && !seen.has(t));
 }
 
 // ---------- Cazar: un objetivo marcado al que cubren sus guardaespaldas ----------
