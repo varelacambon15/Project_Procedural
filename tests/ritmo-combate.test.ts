@@ -10,6 +10,8 @@ import { Waves, type WaveEvents } from "../src/game/waves";
 import { KINDS } from "../src/game/dummies";
 import { escala, Puesto, Reparto, Turnos } from "../src/game/tiroteo";
 import { buildHumanoid } from "./glb1612";
+import { HAND_LEVELS, toCampaignLevel } from "../src/game/procnetlevels";
+import { campaignRaidMap, planLevel } from "../src/game/campaign";
 
 const DT = 1 / 30, box = (x: number, z: number, w: number, h: number, d: number) => new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h, z + d / 2));
 const old = blockers(); afterAll(() => { setBlockers([...old]); vi.restoreAllMocks(); });
@@ -69,5 +71,16 @@ describe("piezas de tiroteo.ts", () => {
     const sala = saca(0, ["cyberpistol", "cyberpistol", "cyberpistol", "cyberpistol"]); expect(sala.cyberblade, "cada sala pequeña tiene los suyos").toBeGreaterThanOrEqual(1); expect(sala.cyberpistol).toBeGreaterThanOrEqual(2);
     const z = saca(12, [...rasos, "cyberrifle"]); for (const k of ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe", "cyberrifle"]) expect(z[k], k).toBeGreaterThan(0); expect(z.cyberpistol).toBeGreaterThan(25);
     expect(saca(-1, rasos).cyberpistol, "sin partida no se toca").toBe(40);
+  });
+});
+describe("la tropa escrita en los niveles es la que sale", () => {
+  it("etapas 1-3: el mapa que se juega lleva los enemigos del nivel, y en el primero no hay capitanes ni sabuesos", () => {
+    for (const h of HAND_LEVELS) {
+      const L = toCampaignLevel(h); expect(L.enemies!.length, h.id).toBe(L.rooms);
+      const map = campaignRaidMap(11, L, planLevel(L, 11)); const jugada = map.rooms.filter((r) => r.kind === "fight").flatMap((r) => r.enemies), escrita = new Set([...h.rooms.flatMap((r) => r.enemies), ...h.objectives.map((o) => (o as { target?: string }).target ?? "")]);
+      if (h.id === "e1-l1") { expect(jugada.length).toBeGreaterThan(8); for (const k of jugada) expect(["cyberpistol", "drone"], k).toContain(k); }
+      // (los élites cambian de variante según la etapa, y los duelos y los jefes ponen su propia escolta)
+      if (h.kind !== "duel" && !h.rooms.some((r) => r.role === "jefe")) for (const k of jugada) expect(escrita.has(k) || /^cyber|commander|guardian|gunner/.test(k), `${h.id}: ${k}`).toBe(true);
+    }
   });
 });

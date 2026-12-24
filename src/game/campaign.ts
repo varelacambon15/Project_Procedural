@@ -60,6 +60,7 @@ export type LevelEventKind = "blackout" | "ambush" | "reinforcements" | "merchan
 export const LEVEL_EVENT_KINDS: readonly LevelEventKind[] = ["blackout", "ambush", "reinforcements", "merchant", "secret", "lowgrav", "stash"];
 export interface LevelEvent { kind: LevelEventKind; /** Sala de combate (1..rooms) en la que salta. */ room: number }
 export interface CampaignLevel {
+  /** Tropa escrita a mano por sala de combate, en orden (null: la que sortee el mapa). */ enemies?: readonly (readonly string[] | null)[];
   id: string; theme: string; rooms: number; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   objectives: Objective[];
   reward: { credits: number; rarity: RarityId; firstBonus: number };
@@ -398,6 +399,8 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
   const fightRooms = hasBoss ? path : path.slice(0, -1);
   fightRooms.forEach((room, k) => {
     const o = plan.rooms.find((r) => r.room === k + 1)?.objective ?? null;
+    // (niveles a mano: su tropa. Hasta el 24/12 se ignoraba y salía la del sorteo, con capitanes y sabuesos en el primer nivel)
+    const mano = level.enemies?.[k]; if (mano?.length) room.enemies = [...mano];
     room.kind = o?.type === "boss" ? "boss" : "fight";
     if (o) { room.goal = "purge"; room.limit = 0; room.sealed = true; }
     // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián

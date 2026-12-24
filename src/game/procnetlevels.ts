@@ -373,6 +373,7 @@ export function toCampaignLevel(h: HandLevel): CampaignLevel {
     id: h.id, theme: STAGES[h.e - 1].theme, rooms: rooms.length, difficulty: h.difficulty, mod: h.mod,
     objectives: h.objectives.map(({ room: _room, ...o }) => o as Objective),
     reward: rewardOf(h.e, h.n), kind: h.kind,
+    enemies: rooms.map((id) => { const r = h.rooms.find((x) => x.id === id)!; return r.role === "jefe" ? null : r.enemies; }),
     events: h.events.map((ev) => ({ kind: ev.kind, room: rooms.indexOf(ev.room) + 1 })),
     record: STAGES[h.e - 1].id, ...(h.rooms.some((r) => r.role === "secreta") ? { secret: true } : {}),
   };
