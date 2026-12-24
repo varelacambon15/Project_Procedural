@@ -183,14 +183,14 @@ export function coreBossStep(state: CoreBossState, dt: number, input: CoreBossIn
 
   // ---- Daño al núcleo: solo si está abierto
   if (!coreBossInvulnerable(s) && input.damageCore && input.damageCore > 0) s.hp = Math.max(0, s.hp - input.damageCore);
-  if (s.hp <= 0) { s.hp = 0; s.dead = true; s.attack = null; ev.push({ type: "dead" }); return { state: s, events: ev }; }
 
-  // ---- Fase según la vida que le queda
+  // ---- Fase según la vida que le queda (secuencial y antes de la muerte: a vida 0 la fase final también se alcanza)
   const f = s.hp / s.maxHp, want: CorePhase = f <= CORE.phase3At ? 3 : f <= CORE.openAt ? 2 : 1;
-  if (want > s.phase) {
-    s.phase = want; s.open = true; s.attack = null;
-    ev.push({ type: "phase", n: want as 2 | 3 });
-    if (want === 2) { s.waveT = CORE.waveCycle - 1.5; s.summonT = 0; }
+  while (s.phase < want) {
+    const n = (s.phase + 1) as 2 | 3;
+    s.phase = n; s.open = true; s.attack = null;
+    ev.push({ type: "phase", n });
+    if (n === 2) { s.waveT = CORE.waveCycle - 1.5; s.summonT = 0; }
     else {
       s.altT = CORE.phase3Cycle - 2; s.altLaser = true;
       s.modules = Array.from({ length: CORE.phase3Modules }, (_, i) => ({
@@ -200,6 +200,7 @@ export function coreBossStep(state: CoreBossState, dt: number, input: CoreBossIn
       ev.push({ type: "modulesSpawn", count: CORE.phase3Modules, hp: CORE.phase3ModuleHp });
     }
   }
+  if (s.hp <= 0) { s.hp = 0; s.dead = true; s.attack = null; ev.push({ type: "dead" }); return { state: s, events: ev }; }
 
   // ---- Los módulos vivos giran en órbita (25°/s) y disparan uno detrás de otro
   s.modules.forEach((m, i) => {

@@ -229,26 +229,29 @@ function fireAttack(s: StageBossState, ev: StageBossEvent[]) {
 function phaseCheck(s: StageBossState, ev: StageBossEvent[]) {
   const f = s.hp / s.maxHp;
   const want: BossPhase = f <= STAGE.phase3At ? 3 : f <= STAGE.phase2At ? 2 : 1;
-  if (want <= s.phase) return;
-  s.phase = want;
-  s.attack = null;
-  ev.push({ type: "phase", n: want as 2 | 3 });
-  if (s.kind === "carrion" || s.kind === "overcharge") {
+  // (secuencial: un golpe que cruza el 66 % y el 33 % entra en fase 2 y luego en fase 3, con su aviso en cada una)
+  while (s.phase < want) {
+    const n = (s.phase + 1) as 2 | 3;
+    s.phase = n;
+    s.attack = null;
+    ev.push({ type: "phase", n });
+    if (s.kind === "carrion" || s.kind === "overcharge") {
     // Vuelven a crecer los nódulos / se reinstalan condensadores (con menos vida cada vez)
-    const scale = want === 2 ? 0.7 : 0.5;
+    const scale = n === 2 ? 0.7 : 0.5;
     s.parts = partsFor(s.kind).map((p) => ({ ...p, hp: p.max = Math.round(p.max * scale), alive: true }));
     ev.push({ type: "partsRespawn", count: s.parts.length });
   } else if (s.kind === "polymorph") {
-    s.form = want === 2 ? 1 : 2;
+    s.form = n === 2 ? 1 : 2;
     ev.push({ type: "form", n: s.form });
     if (!s.clone?.alive) {
-      s.clone = { alive: true, hp: Math.round(STAGE.polymorph.cloneHp * (want === 2 ? 1.15 : 1.3)), max: 0, angle: 0 };
+      s.clone = { alive: true, hp: Math.round(STAGE.polymorph.cloneHp * (n === 2 ? 1.15 : 1.3)), max: 0, angle: 0 };
       s.clone.max = s.clone.hp;
       ev.push({ type: "clone", alive: true, hp: s.clone.hp });
     }
   } else if (s.kind === "butcher") {
     // Más rápido y sube a la pared más a menudo (el `wallEvery` se aplica en el temporizador)
     s.timers.c = 0;
+  }
   }
 }
 
@@ -297,13 +300,13 @@ export function stageBossStep(state: StageBossState, dt: number, input: StageBos
     const scale = s.kind === "butcher" && (s.mode === "climb" || s.mode === "wall" || state.mode === "wall") ? 0 : stageBossDamageScale(s);
     if (scale > 0) s.hp = Math.max(0, s.hp - input.damageBody * scale);
   }
+  phaseCheck(s, ev); // (antes de declarar la muerte: a vida 0 la fase final también se alcanza y se avisa)
+
   if (s.hp <= 0) {
     s.hp = 0; s.dead = true; s.attack = null;
     ev.push({ type: "dead" });
     return { state: s, events: ev };
   }
-
-  phaseCheck(s, ev);
 
   // ---- Ataque en curso
   if (s.attack) {
