@@ -11,14 +11,14 @@ Medición: `tools/defensa-avisos.ts 2000 1` (DefenseFx real + emisor puro por se
 
 ## Inventario
 
-- **Ya avisaba**: oleada (`df.wave`, `main.ts:2505`), oleada aguantada con chime (`df.cleared`, `:2510`), caída del núcleo (`df.end`, `:2546`) y HUD continuo con hp/escudo (`:2732`). Sin tocar.
-- **Mudo**: el daño al núcleo. `hitCore` bajaba `core.hp` sin ningún sonido ni texto por umbral; solo se veía el número del HUD bajar. Con el robot de A el núcleo cayó en la oleada 2 (abajo): bajar de 2500 a 0 sin un solo aviso sonoro por el camino.
+- **Ya avisaba**: oleada (`df.wave:2505`), aguantada con chime (`df.cleared:2510`), caída (`df.end:2546`) y HUD con hp/escudo (`:2732`). Sin tocar.
+- **Mudo**: el daño. `hitCore` bajaba la vida sin sonido ni texto por umbral; solo el número del HUD. De 2500 a 0 sin un aviso (ver s7 abajo).
 
 ## Arreglo
 
 - **Emisor puro** `coreAlerts(frac, seen)` en `defense.ts`: devuelve los umbrales `[0.66, 0.33]` recién cruzados y aún no avisados. El estado (qué ya sonó) lo guarda el relevo.
-- **Relevo** en `hitCore` (`defensefx.ts:210`): tras aplicar el daño (después de decoy y escudo, que siguen mandando primero), emite `sound("boom")` —cue ya existente en el banco de defensa (`main.ts:2454`)— una vez por umbral. `setup` reinicia el conjunto: otra partida puede volver a avisar.
-- **Guarda**: no es voz de escuadra (devuelve números, sin `situacion`), así que la guarda `MUTE` de radio no aplica; el cue es de efectos, el mismo canal que ya usan las torretas de defensa.
+- **Relevo** en `hitCore` (`defensefx.ts:210`): tras el daño (decoy y escudo siguen primero), `sound("boom")` —cue existente (`main.ts:2454`)— una vez por umbral. `setup` reinicia: otra partida vuelve a avisar.
+- **Guarda**: no es voz (devuelve números, sin `situacion`): la guarda `MUTE` no aplica; es cue de efectos, como el de las torretas de defensa.
 
 ## Heredados citados sin recontar
 
@@ -28,7 +28,7 @@ Medición: `tools/defensa-avisos.ts 2000 1` (DefenseFx real + emisor puro por se
 
 ## Peticiones renovadas
 
-Ninguna en `main.ts`: emisor, relevo y cue viven en `defense.ts`/`defensefx.ts` y el banco existente. Queda por oír en partida (abajo).
+Ninguna en `main.ts`: todo vive en `defense.ts`/`defensefx.ts` y el banco existente.
 
 ## No verificado
 
