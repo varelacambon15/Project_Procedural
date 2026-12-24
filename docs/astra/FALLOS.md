@@ -5,6 +5,11 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 ## Agente A
 
 ### Molesta mucho
+#### AST-019 · Granada separada de los dedos durante el lanzamiento · A
+
+- Visor sobre 957743c. Sentry 24 y EX-20 Mk II 13. Lanzar desde cadera y observar 0,65 s. En 4/4 casos se ve la esfera sin mano antes de la suelta. [Base](animaciones/serie2/granA1280.webp), columna 7. Debería seguir en la palma hasta que se abran los dedos. HTTP 404 sin relación establecida.
+- Sospecha en gun.ts:435, posición independiente del esqueleto. Además main.ts:3417 lanza al pulsar y gun.ts:433 oculta el objeto al 65 % del gesto. Desfase deducido del código, pendiente de verificar en partida.
+
 #### AST-017 · El giro del culatazo experimental invade la cámara · A
 
 - Prototipo local sobre 3d21627, descartado. Visor Gun, Sentry 24 y EX-20 Mk II 13. Desde cadera pulsa cuerpo a cuerpo y observa a 0,15–0,23 s. Dos resoluciones, 4/4 casos. El segundo giro deja el fusil fuera del campo de visión y apenas se ve la escopeta. Debería entrar la culata sin atravesar la cámara. [Primer intento](animaciones/serie2/golB1280.webp) y [segundo](animaciones/serie2/golC1280.webp), columnas 4–7. Sin excepción asociada.

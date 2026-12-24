@@ -81,3 +81,7 @@ Sobre 9b2e07d. [Antes 960](animaciones/serie2/mA960.webp) y [1280](animaciones/s
 ### 06 · Inventario descartado · 015eba0
 
 Probé a girar la palma y después a dirigir también el antebrazo. Máximo de muñeca a 60 Hz de 308,39 a 1,59 mm en el segundo prototipo. El reloj sigue oculto, sobre todo con pistola. Conservo el gesto del casco. AST-018. Visor aislado, sin probar el menú HTML. Diez muestras por fila en [base 960](animaciones/serie2/invA960.webp), [intento 960](animaciones/serie2/invC960.webp), [base 1280](animaciones/serie2/invA1280.webp) e [intento 1280](animaciones/serie2/invC1280.webp).
+
+### 07 · Granadas descartadas · 957743c
+
+Visor a 60 Hz. Máximo de muñeca de 558,46 mm en la base, 305,07 en el primer intento y 311,76 en el segundo, siempre con RNHX-34W 87. El lanzamiento alto evita perder la mano por arriba pero la granada flota al entrar. El bajo acerca la granada a la palma pero corta la mano por abajo al armar. AST-019. No llegué a integrar anilla ni salida física. TypeScript y 20 pruebas en verde tras retirar los prototipos. Hojas de diez muestras [base 960](animaciones/serie2/granA960.webp), [alta 960](animaciones/serie2/granB960.webp), [baja 960](animaciones/serie2/granC960.webp), [base 1280](animaciones/serie2/granA1280.webp), [alta 1280](animaciones/serie2/granB1280.webp) y [baja 1280](animaciones/serie2/granC1280.webp).
