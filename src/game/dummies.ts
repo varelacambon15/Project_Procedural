@@ -1543,7 +1543,7 @@ export class Dummy {
   /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo. */
   private meleeWind(range: number): number {
     if (this.kind.cqc) return CQC[this.kind.key as CqcId].wind;
-    if (!this.model?.humanoid || this.kind.gun || range > 2.6) return 0;
+    if ((!this.model?.humanoid && !humanoidFor(this.kind.key)) || this.kind.gun || range > 2.6) return 0; // (por datos: si su modelo aún no ha cargado, el primer golpe salía sin amago)
     return meleeWindOf(this.kind.key);
   }
   /** Pisada (footwork.ts): pies plantados en el mundo, con la cadera bajando lo que haga falta. */

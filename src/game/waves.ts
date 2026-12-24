@@ -6,9 +6,10 @@ import { animeFx } from "./animefx";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose } from "./dispose";
-import { blastDamage, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
+import { blastDamage, bossEnterWarn, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
-import { Squad, type SquadEnv } from "./squad";
+import { MUTE, Squad, type SquadEnv } from "./squad";
+import { killCallout } from "./squadai";
 import { pickSpawnOnLine } from "./spawnpoint";
 import type { WarnKind } from "./warnsfx";
 import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
@@ -219,6 +220,7 @@ export class Waves {
     //  ahora, el punto de la línea más lejano de 12 al azar y, si ninguno llega, el extremo más lejano)
     const p = this.player(), s = pickSpawnOnLine(-data.spawnWidth / 2, data.spawnWidth / 2, data.spawnZ, { x: p.x, z: p.z }, Math.random, 6);
     this.spawnAt(this.tropa(kind) as keyof typeof KINDS, new THREE.Vector3(s.x, 0, s.z));
+    const e = bossEnterWarn(!!KINDS[kind].boss); if (e) this.ev.onWarn?.(e.kind, new THREE.Vector3(s.x, 2, s.z), e.dur, e.heavy);
   }
   /** Crea un enemigo de oleada en un punto (también lo usan las incursiones). */
   spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3): Dummy {
@@ -530,8 +532,8 @@ export class Waves {
   /** El jugador ha caído: lo celebra por radio el humanoide vivo más cercano (aviso «kill»). */
   playerDown() {
     const L = this.radio ? this.listener?.() : null; if (!L) return;
-    const pl = this.player(); let best: Dummy | null = null;
-    for (const d of this.alive) if (d.alive && (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !["warden", "glitch", "caster"].includes(d.kind.key) && (!best || d.group.position.distanceTo(pl) < best.group.position.distanceTo(pl))) best = d;
+    const pl = this.player(), hum = this.alive.filter((d) => d.alive && (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss);
+    const c = killCallout(hum.map((d) => ({ id: d.num, pos: { x: d.group.position.x, z: d.group.position.z }, alive: true, kind: d.kind.key })), { x: pl.x, z: pl.z }, (k) => !MUTE.has(k)), best = c ? hum.find((d) => d.num === c.num) : null;
     if (best) this.radio!.say("kill", best.num, best.center, L.pos, L.quat, this.clock + 100); // (+100: fuera de la puerta de separación)
   }
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */

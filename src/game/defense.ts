@@ -87,3 +87,7 @@ export function coreWave(w: number, rnd: () => number): string[] {
   if (w % 5 === 0) out.push("warden");
   return out;
 }
+
+/** Umbrales de aviso del núcleo (fracción de vida): devuelve los recién cruzados que aún no han sonado (`seen`). */
+export const CORE_ALERTS: readonly number[] = [0.66, 0.33];
+export function coreAlerts(frac: number, seen: ReadonlySet<number>): number[] { return CORE_ALERTS.filter((t) => frac <= t && !seen.has(t)); }

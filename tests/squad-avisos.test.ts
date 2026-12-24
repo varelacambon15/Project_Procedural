@@ -57,15 +57,15 @@ describe("roleTelegraph (squadai.ts:222-233): wind 0,5 s, pose y cue por papel",
 });
 
 describe("productores y banco de radio", () => {
-  it("todo lo emitido por la escuadra existe en SITUATIONS; kill/taunt quedan sin emisor (petición)", () => {
+  it("todo lo emitido por la escuadra existe en SITUATIONS; kill/taunt ya tienen emisor", () => {
     const produced = new Set<string>([
       ...[...srcSquad.matchAll(/situacion: "(\w+)"/g)].map((m) => m[1]),
       ...[...srcSquadai.matchAll(/situacion: "(\w+)"/g)].map((m) => m[1]),
       ...TACTICS.filter((t) => t !== "cover").map((t) => roleTelegraph(t).cue),
     ]);
     for (const s of produced) expect(SITUATIONS.has(s), s).toBe(true);
-    expect(produced.has("kill")).toBe(false); // (solo en radio.ts:7 y en el banco: ningún emisor lo llama en src/game)
-    expect(produced.has("taunt")).toBe(false);
+    expect(produced.has("kill")).toBe(true); // (24/12: pedidos aquí; `killCallout` y la burla de squad.ts)
+    expect(produced.has("taunt")).toBe(true);
   });
   it("el banco cubre las 13 situaciones para las 4 voces (índice en solo lectura)", () => {
     const raw = JSON.parse(readFileSync("assets/sonidos/voces/indice.json", "utf8")) as { voz: string; situacion: string }[];
