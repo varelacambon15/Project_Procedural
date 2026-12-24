@@ -14,6 +14,8 @@ import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
 import { LoopGuard } from "./loopguard";
+import { muestrarioFx } from "./fxwarm";
+import { preparaColoso } from "./coloso";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
 import * as THREE from "three";
@@ -55,6 +57,7 @@ import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_G
 import { StreakTracker } from "./streaks";
 import { ImpulseTracker } from "./impulse";
 import { WaveObjective } from "./waveobjectives";
+import { defensa3d, preparaDefensa3d } from "./defensa3d";
 import { DefenseFx, type Pad } from "./defensefx";
 import { rng as seedRng, roomEnemies, type RaidMap, type RoomStyle } from "./raidgen";
 import { ShaftRun } from "./shaftrun";
@@ -424,7 +427,7 @@ const applySens = () => {
 applySens(); onSettings(applySens);
 watchColorMode();
 // Tamaño del texto: las hojas de estilo multiplican cada letra por `--tx` (tools/texto-escala.mjs)
-const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.style.setProperty("--txg", String(1 + (settings.textSize - 1) / 2)); if (settings.textSize > 1) r.dataset.tx = String(Math.round(settings.textSize * 100)); else delete r.dataset.tx; };
+const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.style.setProperty("--hud", String(settings.hudSize)); r.style.setProperty("--txg", String(1 + (settings.textSize - 1) / 2)); if (settings.textSize > 1) r.dataset.tx = String(Math.round(settings.textSize * 100)); else delete r.dataset.tx; };
 applyText(); onSettings(applyText);
 
 let toastTimer = 0;
@@ -1747,8 +1750,9 @@ async function boot() {
         }
         // (tarea 31) Contra el destino en el que de verdad se dibuja: antes se compilaba cada material dos veces, una para
         //  el lienzo y otra para un destino aparte, y solo se usaba una de las dos.
+        animeFx(scene).prepara(); await Promise.race([preparaColoso(), new Promise((r) => setTimeout(r, 4000))]); const muestras = muestrarioFx(); muestras.position.set(0, -80, 0); scene.add(muestras);
         try { await compileScene(); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
-        keepPrograms(renderer); scene.remove(warmFoes); for (const d of foes) { d.bar.remove(); d.dispose(); } // (los sombreadores se quedan; los enemigos de muestra, no)
+        keepPrograms(renderer); scene.remove(warmFoes, muestras); for (const d of foes) { d.bar.remove(); d.dispose(); } // (los sombreadores se quedan; los enemigos de muestra, no)
         try {
           // Un fotograma real diminuto: sube geometría y texturas a la GPU. No se ve: la pantalla de carga tapa el lienzo.
           const prev = renderer.getRenderTarget(), chain = !!post.warmTarget(), rt = chain ? new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true }) : null;
@@ -2579,11 +2583,8 @@ async function boot() {
       // Terminal junto al núcleo: E para adelantar la oleada
       if (waveTerm) scene.remove(waveTerm);
       waveTerm = new THREE.Group(); waveTerm.position.copy(defense.core.pos).add(new THREE.Vector3(3.2, 0, 1.5)); waveTerm.rotation.y = -0.6;
-      { const st = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5 }), gl = new THREE.MeshStandardMaterial({ color: 0xff4a3a, emissive: 0xff4a3a, emissiveIntensity: 1.4 });
-        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.45), st); ped.position.y = 0.5; waveTerm.add(ped);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.55), st); top.position.y = 1.04; top.rotation.x = -0.35; waveTerm.add(top);
-        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), gl); btn.position.set(0, 1.09, 0.02); btn.rotation.x = -0.35; waveTerm.add(btn);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.02), gl); strip.position.set(0, 0.95, 0.24); waveTerm.add(strip); }
+      { const w = waveTerm, consola = () => { const m = defensa3d("consola"); if (m) { w.clear(); w.add(m); } return !!m; };
+        if (!consola()) { const st = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5 }), ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.45), st); ped.position.y = 0.5; w.add(ped); void preparaDefensa3d().then(consola); } }
       scene.add(waveTerm);
       php.reset(); waves.stop(); toast(t("df.go", { s: BUILD_TIME }));
       streak.reset(); impulse.reset();
@@ -3111,7 +3112,7 @@ async function boot() {
   // Botón o gesto "atrás" de Android (APK): cierra el menú abierto; jugando, pausa. Sin esto, Android cerraba la app.
   // (Plugin App de Capacitor, instalado al compilar la APK; en escritorio y navegador no existe y no hace nada)
   const capApp = (window as unknown as { Capacitor?: { Plugins?: { App?: { addListener?: (ev: string, cb: () => void) => void } } } }).Capacitor?.Plugins?.App;
-  capApp?.addListener?.("backButton", () => { if (state === "play") { input.unlock(); openStart(); } else back(); });
+  capApp?.addListener?.("backButton", () => { if (performance.now() - input.padAt < 600) return; if (state === "play") { input.unlock(); openStart(); } else back(); });
   const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : state === "shop" ? shop : null);
   addEventListener("keydown", (e) => {
     if (state === "play" || dialog.isOpen) return;
@@ -3166,7 +3167,7 @@ async function boot() {
   // usado por las pruebas automáticas; `manual`: el bucle se detiene y solo avanza con `__game.step(dt)` (capturas
   // fotograma a fotograma con un paso fijo, tools/capture/)
   const debug = { fire: false, aim: false, manual: false, noDraw: false, noGun: false };
-  const guard = new LoopGuard(session);
+  const guard = new LoopGuard(session); guard.onPart = (n, e) => { console.error(`fallo en ${n}`, e); if (settings.sessionLog || settings.dev) toast(t("sys.part", { n }), 5); };
   // ---------- Medición de rendimiento (15/12, lote 0): equipo, tiempo real de fotograma y prueba A/B (F7) ----------
   // Datos del equipo (una vez al empezar la sesión): qué GPU usa de verdad el ejecutable (integrada o dedicada), resolución, etc.
   const systemInfo = (): Record<string, unknown> => {
@@ -3222,6 +3223,8 @@ async function boot() {
     const t0 = performance.now(), realMs = t0 - lastLoopT; lastLoopT = t0; // (tiempo REAL entre fotogramas: el `dt` del juego se limita a 50 ms)
     // Una excepción en un fotograma se registra y el bucle sigue (antes mataba el bucle: imagen congelada, sin aviso).
     const res = guard.run(() => frame());
+    // (si algo ha cortado el fotograma, al menos la vista sigue al jugador y se dibuja: nunca una imagen quieta con el juego en marcha)
+    if (!res.ok && state === "play" && !loading.active && !debug.manual) try { player.applyCamera(camera, 0); draw(1 / 60); } catch { /* el fallo ya está en el registro */ }
     // Fotograma de más de 1 s (bloqueo, compilación, GC o driver): queda en el registro con el estado y el modo.
     try { session.slowFrame(res.ms, { estado: state, ...sessionCtx() }); } catch { /* el registro no puede tumbar el bucle */ }
     try {
@@ -3555,7 +3558,7 @@ async function boot() {
     if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * settings.screenShake; camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
     { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
-    if (state === "play") remote.update(dt, rf, lookScale(settings, 1, 0));
+    if (state === "play") guard.part("aparato", () => remote.update(dt, rf, lookScale(settings, 1, 0)));
     { const v = remote.camera(camera, settings.fov); if (v !== null) { if (shake > 0) camera.rotation.z += (Math.random() - 0.5) * shake * settings.screenShake * 0.04; camera.fov = v; camera.updateProjectionMatrix(); } }
 
     // Máquina: tapa y luz al entregar
@@ -3575,25 +3578,25 @@ async function boot() {
       if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
       const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1); // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;
-      waves.update(wdt * ts); arena.update(dt, player.pos);
+      guard.part("oleadas", () => waves.update(wdt * ts)); guard.part("arena", () => arena.update(dt, player.pos));
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
-      if (hunt.active) { mobs.update(wdt * ts); hunt.update(dt, !!f.useHeld); renderHuntTerm(); } else renderHuntTerm();
-      if (raid.active) { mobs.update(wdt * ts); raid.update(dt, player.pos); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
+      if (hunt.active) { guard.part("enemigos", () => mobs.update(wdt * ts)); hunt.update(dt, !!f.useHeld); renderHuntTerm(); } else renderHuntTerm();
+      if (raid.active) { guard.part("enemigos", () => mobs.update(wdt * ts)); guard.part("nivel", () => { raid.update(dt, player.pos); }); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
       if (sfx.castingId === "spirit" && !sfx.castHit && (Math.abs(f.moveX) > 0.15 || Math.abs(f.moveZ) > 0.15 || f.jump)) { sfx.cancel(); toast(t("sp.spiritCancel")); }
       lastMove.x = f.moveX; lastMove.z = f.moveZ;
       rewindHist.push({ t: performance.now(), p: player.pos.clone(), hp: php.value }); while (rewindHist.length > 2 && performance.now() - rewindHist[0].t > 6000) rewindHist.shift();
-      if (!sfx.casting && !sfx.busy) meter.update(dt); sfx.update(dt, player.pos); superHud();
+      if (!sfx.casting && !sfx.busy) meter.update(dt); guard.part("súper", () => sfx.update(dt, player.pos)); superHud();
       // Círculo de pruebas del campo de tiro: súper siempre cargada y equipamiento sin gastar cargas mientras estás dentro
       { const inZone = !raid.active && Math.hypot(player.pos.x - world.testZone.x, player.pos.z - world.testZone.z) < 1.5;
         if (inZone) { meter.charge = 1; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
-      syncGadget(); gpouch.update(dt); gadgets.update(state === "play" ? dt : 0); gadgetHud();
+      syncGadget(); gpouch.update(dt); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
-      physicsTick(bodyDt(dt, ts)); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
-      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
+      guard.part("física", () => physicsTick(bodyDt(dt, ts))); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
+      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); guard.part("granadas", () => nades.update(dt)); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
         if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
         campHp = php.value;
@@ -3614,8 +3617,8 @@ async function boot() {
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
-    ambientTick(dt);
-    healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt);
+    guard.part("ambiente", () => ambientTick(dt));
+    guard.part("hud", () => { healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt); });
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();
@@ -3646,7 +3649,7 @@ async function boot() {
     if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
     for (const d of dummies) {
       d.aimed = d.id === aimSenseId;
-      d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight);
+      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight));
     }
     numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);

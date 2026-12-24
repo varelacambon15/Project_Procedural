@@ -41,4 +41,11 @@ describe("guardia del bucle", () => {
     g.run(() => { throw "texto"; });
     expect(logs[0]).toContain("texto");
   });
+
+  it("una parte que falla no corta el resto del fotograma y avisa solo la primera vez", () => {
+    const logs: string[] = [], avisos: string[] = []; const g = new LoopGuard({ error: (m) => logs.push(m) }, () => 0); g.onPart = (n) => avisos.push(n);
+    let dibujado = 0;
+    for (let i = 0; i < 50; i++) { const r = g.run(() => { g.part("enemigos", () => { throw new Error("sin padre"); }); dibujado++; }); expect(r.ok).toBe(true); }
+    expect(dibujado).toBe(50); expect(avisos).toEqual(["enemigos"]); expect(g.parts.get("enemigos")).toBe(50); expect(logs.length).toBe(LOOP_ERROR_LIMIT); expect(logs[0]).toContain("enemigos (fallo 1)");
+  });
 });

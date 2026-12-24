@@ -73,6 +73,7 @@ export class Input {
   touchSensitivity = 0.0052;
 
   constructor(private canvas: HTMLCanvasElement) {
+    this.touch.onTouch = () => { this.device = "kbm"; };
     addEventListener("keydown", (e) => {
       if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; if (e.code !== "Escape") f(e.code); else f(""); return; }
       if (e.repeat) return;
@@ -98,6 +99,7 @@ export class Input {
   lock() { this.wantLock = true; try { const p = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* el navegador puede negarse */ } }
   unlock() { this.wantLock = false; if (this.locked) document.exitPointerLock(); }
 
+  /** Última vez que se tocó el mando (ms): Android repite el botón Ⓑ como «Atrás» y no hay que hacerle caso. */ padAt = -1e9;
   pad(): Gamepad | null { for (const p of navigator.getGamepads?.() ?? []) if (p?.connected) return p; return null; }
 
   /** 4d (04/12): cruceta en los menús con repetición al mantenerla (primera repetición a 0,36 s y luego cada 0,085 s). */
@@ -125,7 +127,7 @@ export class Input {
     const edges = now.map((v, i) => v && !this.padPrev[i]);
     this.padPrev = now;
     if (this.padCapture) { const i = edges.findIndex(Boolean); if (i >= 0 && i !== 9) { const f = this.padCapture; this.padCapture = null; f(i); return []; } if (edges[9]) { const f = this.padCapture; this.padCapture = null; f(-1); return []; } }
-    if (now.some(Boolean) || p.axes.some((a, i) => Math.abs(a) > Math.max(0.3, i < 2 ? this.deadL : this.deadR))) this.device = "pad";
+    if (now.some(Boolean) || p.axes.some((a, i) => Math.abs(a) > Math.max(0.3, i < 2 ? this.deadL : this.deadR))) { this.device = "pad"; this.padAt = performance.now(); this.touch.suspend(); }
     return edges;
   }
 

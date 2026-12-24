@@ -243,13 +243,14 @@ export class SoftFall {
     const P = this.pts, keep: THREE.Vector3[] = _keep;
     if (alpha < 1) P.forEach((p, i) => { (keep[i] ??= V()).copy(p.p); p.p.lerpVectors(p.q, p.p, alpha); });
     const dq = Q().copy(this.torsoBasis()).multiply(_q2.copy(this.torso0).invert()), c = this.center(V()), W = this.qw; W.clear();
-    const set = (o: THREE.Object3D, world: THREE.Quaternion) => { const par = o.parent!, pq = W.get(par) ?? par.getWorldQuaternion(Q()); W.set(par, pq); W.set(o, world.clone()); o.quaternion.copy(pq).invert().multiply(world); };
-    for (const r of this.rigid) { const par = r.o.parent!; r.o.position.copy(par.worldToLocal(_b.copy(r.off).applyQuaternion(dq).add(c))); set(r.o, _q.copy(dq).multiply(r.q)); }
+    const set = (o: THREE.Object3D, world: THREE.Quaternion) => { const par = o.parent; if (!par) return; const pq = W.get(par) ?? par.getWorldQuaternion(Q()); W.set(par, pq); W.set(o, world.clone()); o.quaternion.copy(pq).invert().multiply(world); };
+    // (una pieza puede soltarse a media caída —placa arrancada, cabeza cortada— y quedarse sin padre: se salta; el 24/12 esto fallaba en cada fotograma y dejaba la imagen quieta)
+    for (const r of this.rigid) { const par = r.o.parent; if (!par) continue; r.o.position.copy(par.worldToLocal(_b.copy(r.off).applyQuaternion(dq).add(c))); set(r.o, _q.copy(dq).multiply(r.q)); }
     if (this.head) { _a.copy(this.head.dir).applyQuaternion(dq); _b.subVectors(P[HT].p, P[NB].p).normalize(); set(this.head.o, _q.setFromUnitVectors(_a, _b).multiply(dq).multiply(this.head.q)); }
     // (brazos y muslos: giro mínimo desde la pose anterior, así nunca dan un vuelco sobre su eje)
     for (const b of this.bones) { this.turn(b); set(b.o, b.q); }
     for (const s of this.shins) set(s.o, Q().copy(this.tri(s.k, s.k + 2, s.k + 4)).multiply(_q2.copy(s.b0).invert()).multiply(s.q));
-    if (this.gun) {
+    if (this.gun?.o.parent) {
       const g = this.gun, q = Q().copy(this.tri(GG, GM, GD)).multiply(_q2.copy(g.b0).invert()).multiply(g.q); g.o.parent!.updateWorldMatrix(true, false);
       g.o.matrixAutoUpdate = false; g.o.matrix.compose(P[GG].p, q, g.s).premultiply(_m.copy(g.o.parent!.matrixWorld).invert()); g.o.matrixWorldNeedsUpdate = true;
     }

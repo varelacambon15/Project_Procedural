@@ -60,7 +60,10 @@ export class TouchControls implements TouchState {
     if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) this.enable();
   }
 
-  enable() { if (this.active) return; this.active = true; this.el.hidden = false; document.body.classList.add("touch"); }
+  enable() { if (this.active) return; this.active = true; this.el.hidden = false; document.body.classList.add("touch"); this.onTouch?.(); }
+  /** Se juega con mando en el móvil: fuera botones táctiles y su maquetación. El primer toque en la pantalla los devuelve. */
+  suspend() { if (!this.active) return; this.release(); this.active = false; this.el.hidden = true; document.body.classList.remove("touch"); }
+  /** Al volver a tocar la pantalla. */ onTouch?: () => void;
 
   private down(e: PointerEvent) {
     e.preventDefault();

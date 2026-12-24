@@ -46,6 +46,8 @@ export class DiscoCorte {
   private vuela = false; private t = 0; private lejos = 0; private desvio = new THREE.Vector3(); private ini = new THREE.Vector3(); private muerde = 0; private cuenta = 0; private roce = 0; private corte = 0; private suelo = 0;
   private tocado = new Map<Dummy, number>(); private muertes = 0;
   /** Ya ha acabado (se quita solo). */ fin = false;
+  /** Sus tres mallas, para compilarlas en la carga. */
+  static muestra(): THREE.Object3D[] { const g: THREE.Object3D[] = [], falso = { scene: { add: (o: THREE.Object3D) => g.push(o) } } as unknown as Kit; new DiscoCorte(falso); return g; }
   constructor(private k: Kit) {
     const G = geo(), u = (capa: number) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uT: { value: 0 }, uCapa: { value: capa }, uK: { value: 0 }, uCerca: { value: 0 }, uC: { value: new THREE.Color(DISCO_COLOR) } }, ...MEZCLA });
     this.mats = [u(0), u(1)]; const hoja = new THREE.Mesh(G.plano, this.mats[0]), luz = new THREE.Mesh(G.plano, this.mats[1]), canto = new THREE.Mesh(G.canto, new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.7, 1.9), fog: false, transparent: true, opacity: 0 }));

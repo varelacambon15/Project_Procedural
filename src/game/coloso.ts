@@ -4,6 +4,7 @@
 // rotatorio (disparo), salva de cohetes (apuntar) y pisotón (golpe). Los brazos van en la cámara del arma, sin luces.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Dummy } from "./dummies";
 import type { Kit } from "./superplus";
 import { SUPERS } from "./supers";
@@ -24,22 +25,32 @@ interface Brazo { m: THREE.Mesh; u: { uMonta: { value: number }; uFuera: { value
 const MODELO: Record<Lado, { giro: [number, number, number]; largo: number; tubos?: { desde: number; y: number; x: number } }> = {
   canon: { giro: [0, 0, 0], largo: 1.32, tubos: { desde: 0.365, y: 0, x: 0.019 } }, puno: { giro: [0, 0, 0], largo: 1.15 },
 };
-const listos = new Map<Lado, { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }>(); let pedidos = false;
-/** Reparte los triángulos en placas (por tramos a lo largo del brazo y por cara) para que se monten una a una. */
+const listos = new Map<Lado, { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }>(); let pedidos: Promise<unknown> | null = null;
+/** Une los triángulos que comparten vértices: cada grupo es una pieza suelta del modelo. */
+function sueltas(p: THREE.BufferAttribute): Int32Array {
+  const n = p.count, u = new Int32Array(n), v = new Map<string, number>(), raiz = (x: number) => { while (u[x] !== x) x = u[x] = u[u[x]]; return x; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`, q = v.get(k); if (q === undefined) { v.set(k, i); u[i] = i; } else u[i] = q; }
+  for (let i = 0; i < n; i += 3) { const a = raiz(i); u[raiz(i + 1)] = a; u[raiz(i + 2)] = a; }
+  const o = new Int32Array(n / 3); for (let i = 0; i < n; i += 3) o[i / 3] = raiz(i); return o;
+}
+/**
+ * Reparte el brazo en placas para que se monten una a una: las piezas sueltas grandes del modelo vuelan enteras, cada
+ * tornillo o tubo pequeño va con la más cercana y lo que sea una sola malla enorme se corta por tramos y por caras.
+ */
 export function enPlacas(g: THREE.BufferGeometry, tramos = 7): THREE.BufferGeometry {
-  const q = g.index ? g.toNonIndexed() : g.clone(), p = q.attributes.position as THREE.BufferAttribute, n = p.count; q.computeBoundingBox(); const b = q.boundingBox!, L = b.max.z - b.min.z, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2;
-  const id = new Int16Array(n / 3), suma = new Map<number, { c: THREE.Vector3; n: number }>();
-  for (let i = 0; i < n; i += 3) {
-    let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { x += p.getX(i + k) / 3; y += p.getY(i + k) / 3; z += p.getZ(i + k) / 3; }
-    const a = Math.floor(((Math.atan2(y - cy, x - cx) / (Math.PI * 2) + 1.125) % 1) * 4), s = Math.min(tramos - 1, Math.floor(((b.max.z - z) / L) * tramos)), k = s * 4 + a; id[i / 3] = k; const m = suma.get(k) ?? { c: new THREE.Vector3(), n: 0 }; m.c.x += x; m.c.y += y; m.c.z += z; m.n++; suma.set(k, m);
-  }
-  const pieza = new Float32Array(n * 4); // centro de la placa y orden de llegada (0 = la primera, junto al codo)
-  for (let i = 0; i < n; i++) { const k = id[Math.floor(i / 3)], m = suma.get(k)!, s = Math.floor(k / 4), a = k % 4; pieza[i * 4] = m.c.x / m.n; pieza[i * 4 + 1] = m.c.y / m.n; pieza[i * 4 + 2] = m.c.z / m.n; pieza[i * 4 + 3] = (s + a * 0.22) / (tramos - 0.12); }
+  const q = g.index ? g.toNonIndexed() : g.clone(), p = q.attributes.position as THREE.BufferAttribute, n = p.count, nt = n / 3; q.computeBoundingBox(); const b = q.boundingBox!, L = b.max.z - b.min.z, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2;
+  const cen = new Float32Array(n), de = sueltas(p), cuantos = new Map<number, number>(); for (let i = 0; i < nt; i++) { for (let k = 0; k < 9; k++) cen[i * 3 + (k % 3)] += p.array[i * 9 + k] / 3; cuantos.set(de[i], (cuantos.get(de[i]) ?? 0) + 1); }
+  const id = new Int32Array(nt); for (let i = 0; i < nt; i++) { id[i] = de[i]; if (cuantos.get(de[i])! > nt * 0.45) { const a = Math.floor(((Math.atan2(cen[i * 3 + 1] - cy, cen[i * 3] - cx) / (Math.PI * 2) + 1.125) % 1) * 4), s = Math.min(tramos - 1, Math.floor(((b.max.z - cen[i * 3 + 2]) / L) * tramos)); id[i] = -1 - s * 4 - a; } }
+  const suma = new Map<number, { c: THREE.Vector3; n: number }>(), mete = () => { suma.clear(); for (let i = 0; i < nt; i++) { const m = suma.get(id[i]) ?? { c: new THREE.Vector3(), n: 0 }; m.c.x += cen[i * 3]; m.c.y += cen[i * 3 + 1]; m.c.z += cen[i * 3 + 2]; m.n++; suma.set(id[i], m); } for (const m of suma.values()) m.c.divideScalar(m.n); };
+  mete(); const gordas = [...suma].filter(([, m]) => m.n >= nt * 0.012), va = new Map<number, number>(); for (const [k, m] of suma) if (m.n < nt * 0.012 && gordas.length) va.set(k, gordas.reduce((a, x) => (x[1].c.distanceToSquared(m.c) < a[1].c.distanceToSquared(m.c) ? x : a))[0]);
+  for (let i = 0; i < nt; i++) id[i] = va.get(id[i]) ?? id[i]; mete();
+  const orden = [...suma].sort((x, y) => y[1].c.z - x[1].c.z).map(([k]) => k), turno = new Map(orden.map((k, i) => [k, orden.length > 1 ? i / (orden.length - 1) : 0])), pieza = new Float32Array(n * 4); // centro de la placa y orden de llegada (0 = la primera, junto al codo)
+  for (let i = 0; i < n; i++) { const k = id[Math.floor(i / 3)], m = suma.get(k)!; pieza[i * 4] = m.c.x; pieza[i * 4 + 1] = m.c.y; pieza[i * 4 + 2] = m.c.z; pieza[i * 4 + 3] = turno.get(k)!; }
   q.setAttribute("pieza", new THREE.BufferAttribute(pieza, 4)); return q;
 }
 /** Material del brazo: el suyo, más el vuelo de las placas, el giro de los tubos y el brillo de lo recién encajado. */
 function vestido(base: THREE.MeshStandardMaterial, u: Brazo["u"], tubos: { z: number; x: number; y: number } | null) {
-  const m = base.clone(); m.color.multiplyScalar(tubos ? 0.46 : 0.85); m.roughness *= 1.35; m.metalness *= 0.8; m.onBeforeCompile = (s) => {
+  const m = base.clone(); m.color.multiplyScalar(tubos ? 0.46 : 0.85); m.roughness *= tubos ? 1.7 : 1.35; m.metalness *= 0.8; m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uTubo: { value: tubos ? new THREE.Vector3(tubos.x, tubos.y, tubos.z) : new THREE.Vector3(0, 0, -99) }, uCol: { value: new THREE.Color(COLOSO_COLOR) } });
     const giro = `vec3 cGira(vec3 p, vec3 e, float a){ float c = cos(a), s = sin(a); return p * c + cross(e, p) * s + e * dot(e, p) * (1.0 - c); }`;
     s.vertexShader = `attribute vec4 pieza; uniform float uMonta; uniform float uFuera; uniform float uGiro; uniform vec3 uTubo; varying float vCal; varying float vVe;\n${giro}\nfloat cK; vec3 cEje; float cAng;\n` + s.vertexShader
@@ -48,19 +59,20 @@ function vestido(base: THREE.MeshStandardMaterial, u: Brazo["u"], tubos: { z: nu
         if (position.z < uTubo.z) objectNormal = cGira(objectNormal, vec3(0.0, 0.0, 1.0), uGiro); objectNormal = cGira(objectNormal, cEje, cAng);`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         if (position.z < uTubo.z) transformed = cGira(transformed - vec3(uTubo.xy, 0.0), vec3(0.0, 0.0, 1.0), uGiro) + vec3(uTubo.xy, 0.0);
-        { float r = 1.0 - cK; vec3 f = normalize(vec3(pieza.xy * 3.0, 0.35) + 1e-3); transformed = cGira(transformed - pieza.xyz, cEje, cAng) + pieza.xyz + f * (r * r * 2.4 + uFuera * 2.6) + vec3(0.0, uFuera * uFuera * -1.6, 0.0); }
+        { float r = 1.0 - cK; vec3 f = normalize(vec3(pieza.xy * 3.0, 0.35) + 1e-3); transformed = cGira((transformed - pieza.xyz) * (1.0 - r * 0.45), cEje, cAng) + pieza.xyz + f * (r * r * 2.4 + uFuera * 2.6) + vec3(0.0, uFuera * uFuera * -1.6, 0.0); }
         vCal = cK >= 1.0 ? 1.0 - clamp((uMonta * 1.46 - pieza.w - 0.28) / 0.16, 0.0, 1.0) : 0.35 * cK * cK; vVe = step(0.001, cK) * step(uFuera, 0.97);`);
     s.fragmentShader = `uniform vec3 uCol; varying float vCal; varying float vVe;\n` + s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n if (vVe < 0.5) discard; totalEmissiveRadiance += uCol * vCal * vCal * 0.62;`);
   };
   m.customProgramCacheKey = () => "coloso"; return m;
 }
 /** Pide los modelos de los brazos (una vez, en segundo plano). */
-export function preparaColoso() {
-  if (pedidos || typeof document === "undefined") return; pedidos = true;
-  for (const k of ["canon", "puno"] as Lado[]) void new GLTFLoader().loadAsync(`./supers3d/coloso_${k}.glb`).then((g) => {
-    g.scene.updateMatrixWorld(true); let o: THREE.Mesh | null = null; g.scene.traverse((x) => { if ((x as THREE.Mesh).isMesh && !o) o = x as THREE.Mesh; }); if (!o) return; const src = o as THREE.Mesh, geo = src.geometry.clone().applyMatrix4(src.matrixWorld);
+export function preparaColoso(): Promise<unknown> {
+  if (typeof document === "undefined") return Promise.resolve();
+  return pedidos ??= Promise.all((["canon", "puno"] as Lado[]).map((k) => new GLTFLoader().loadAsync(`./supers3d/coloso_${k}.glb`).then((g) => {
+    g.scene.updateMatrixWorld(true); const M: THREE.Mesh[] = []; g.scene.traverse((x) => { if ((x as THREE.Mesh).isMesh) M.push(x as THREE.Mesh); }); if (!M.length) return;
+    const G = M.map((m) => { const c = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld); for (const a of Object.keys(c.attributes)) if (!["position", "normal", "uv"].includes(a)) c.deleteAttribute(a); return c; }), geo = G.length > 1 ? mergeGeometries(G) : G[0], src = M[0];
     listos.set(k, { geo: enPlacas(encaja(geo, k)), mat: src.material as THREE.MeshStandardMaterial });
-  }).catch(() => { /* se queda la forma sencilla */ });
+  }).catch(() => { /* se queda la forma sencilla */ })));
 }
 /** Lo deja mirando a −Z, centrado en su eje y a su largo. */
 function encaja(g: THREE.BufferGeometry, k: Lado) {
@@ -71,6 +83,9 @@ function brazo(k: Lado): Brazo {
   const l = listos.get(k), geo = l?.geo ?? enPlacas(encaja(new THREE.BoxGeometry(0.4, 0.4, 1.5, 3, 3, 14), k)), base = l?.mat ?? new THREE.MeshStandardMaterial({ color: 0x34373a, metalness: 0.7, roughness: 0.45 }), u = { uMonta: { value: 0 }, uFuera: { value: 0 }, uGiro: { value: 0 } };
   const T = MODELO[k].tubos, L = MODELO[k].largo, m = new THREE.Mesh(geo, vestido(base, u, T ? { z: -L / 2 + L * T.desde, x: T.x, y: T.y } : null)); m.frustumCulled = false; m.raycast = () => undefined; return { m, u };
 }
+
+/** Los dos brazos tal como se ven, para compilar sus sombreadores en la pantalla de carga (vacío si aún no han llegado). */
+export const colosoMuestra = (): THREE.Object3D[] => { void preparaColoso(); return listos.size ? [brazo("canon").m] : []; };
 
 // ---------- casco ----------
 /** Marco del visor en dos mitades (arriba y abajo), en unidades de media pantalla. */

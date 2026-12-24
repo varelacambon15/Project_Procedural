@@ -185,6 +185,8 @@ export class AnimeFx {
     for (const m of [this.malla, this.rMalla, this.piedras, this.hielo, ...this.cupulas.map((c) => c.m)]) { m.userData.fx = true; m.raycast = () => undefined; }
     this.grupo.add(this.malla, this.rMalla, this.piedras);
   }
+  /** Cuelga las mallas del motor de la escena para que la pantalla de carga compile sus sombreadores (si no, el primer efecto del combate da un tirón). */
+  prepara() { if (this.grupo.parent !== this.scene) this.scene.add(this.grupo); }
   /** Altura del suelo para el difuminado (lo fija cada efecto). */ private piso = -1e4;
   private get nivel() { return ANIME_CAPS[settings.quality as keyof typeof ANIME_CAPS] ?? ANIME_CAPS.medium; }
   private get luz() { return settings.reduceFlash ? 0.55 : 1; }

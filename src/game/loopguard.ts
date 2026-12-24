@@ -33,4 +33,20 @@ export class LoopGuard {
       return { ok: false, ms: this.now() - t0 };
     }
   }
+
+  /** Fallos de cada parte del fotograma (nombre → veces) y aviso la primera vez que falla cada una. */
+  readonly parts = new Map<string, number>();
+  onPart?: (name: string, error: unknown) => void;
+  /**
+   * Ejecuta una PARTE del fotograma (enemigos, súper, HUD…). Si falla, se registra y el resto del fotograma sigue: sin esto,
+   * un error repetido en cualquier parte dejaba sin mover la cámara y sin dibujar (imagen quieta con el juego sonando).
+   */
+  part(name: string, step: () => void): boolean {
+    try { step(); return true; } catch (e) {
+      const n = (this.parts.get(name) ?? 0) + 1; this.parts.set(name, n); this.errors++;
+      if (n <= LOOP_ERROR_LIMIT || n % LOOP_ERROR_EVERY === 0) this.sink.error(`${name} (fallo ${n}): ${describe(e).slice(0, 240)}`);
+      if (n === 1) this.onPart?.(name, e);
+      return false;
+    }
+  }
 }
