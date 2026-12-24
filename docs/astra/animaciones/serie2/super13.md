@@ -58,3 +58,32 @@ Medición sobre 1d5f2a0. Visor Gun, V7309-RCGP 1, paso fijo de 1/60 s. Tomé la 
 |spirit|34|395.2|11.62|68|
 
 Ninguna de las 21 entradas conserva esos puntos y tiempos con el límite absoluto. Recomiendo distinguir el avance voluntario de un salto de pose, manteniendo el registro de ambos valores. Esta propuesta queda pendiente.
+
+
+## Control de temblor · 6242cc0
+
+En el visor, mantuve la primera posición y orientación en todas las claves. Conservé dedos y temblor de SuperFx.pose. Máximo de muñeca a 60 Hz fuera de ±85 ms del efecto. V7309-RCGP 1. En 19 de 21 casos se superan 2 mm incluso sin recorrido. No he editado superfx.ts ni los efectos.
+
+|Id|Máximo mm|Paso|
+|---|---:|---:|
+|spirit|12.54|539|
+|core|11.85|72|
+|torrent|9.61|33|
+|zerog|8.51|58|
+|overload|8.43|35|
+|leech|7.43|27|
+|railgun|7.05|67|
+|stasis|6.47|54|
+|shards|5.85|35|
+|dome|5.57|42|
+|inferno|5.21|35|
+|aegis|5.21|35|
+|decoy|5.21|35|
+|shockwave|5.15|42|
+|seekers|5.15|42|
+|storm|4.84|54|
+|vortex|4.57|50|
+|orbital|3.58|76|
+|dash|3.55|24|
+|sentry|1.41|35|
+|deadeye|1.26|42|
