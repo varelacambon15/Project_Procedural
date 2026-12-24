@@ -19,27 +19,9 @@ const srcModels = readFileSync("src/game/enemymodels.ts", "utf8");
 const srcMain = readFileSync("src/game/main.ts", "utf8");
 
 describe("ficha de clone (clonehunt.ts:371-372)", () => {
-  it("el literal cumple el tipo Kind: key, vida, nivel, arma del catálogo y cy<top", () => {
-    const lit = srcHunt.match(/K\.clone = \{([^}]+)\}/)?.[1] ?? "";
-    const field = (n: string) => lit.match(new RegExp(`${n}:\\s*("[^"]*"|[\\d.]+)`))?.[1];
-    const gunUnion = [...(srcDummies.match(/gun\?: ([^;]+);/)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
-    expect(field("key")).toBe('"clone"');
-    expect(Number(field("health"))).toBeGreaterThan(0);
-    expect(Number(field("level"))).toBeGreaterThan(0);
-    expect(gunUnion).toContain((field("gun") ?? "").replace(/"/g, ""));
-    expect(Number(field("cy"))).toBeGreaterThan(0);
-    expect(Number(field("top"))).toBeGreaterThan(Number(field("cy")));
-    const hs = srcHunt.match(/HUMANOID_FOR_KIND as Record<string, string>\)\.clone = "(\w+)"/)?.[1] ?? "";
-    const shapes = [...(srcModels.match(/export type HumanoidShape = ([^;]+);/)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
-    expect(shapes).toContain(hs);
-    expect(hs in HUMANOID_HEIGHT, hs).toBe(true);
-  });
-  it("aún no vive en el catálogo estático: petición abierta (si se mueve, invertir este test)", () => {
-    // Moverla a KINDS (dummies.ts:71) rompe el conjunto exacto sin voz de audio-enemigos.test.ts:60
-    // (clone no está en FOE_VOICES) y el calentamiento de main.ts:1689 crearía un warm-clone al arrancar.
-    expect("clone" in KINDS).toBe(false);
-    expect("clone" in HUMANOID_FOR_KIND).toBe(false);
-    expect(/as unknown as Record<string, unknown>/.test(srcHunt)).toBe(true); // (registro en runtime, clonehunt.ts:371)
+  it("vive en el catálogo estático (invertido al unir clone-ficha): ficha, silueta y sin registro en runtime", () => {
+    const k = KINDS.clone; expect(k.key).toBe("clone"); expect(k.health).toBeGreaterThan(0); expect(k.level).toBeGreaterThan(0); expect(k.gun).toBeTruthy(); expect(k.top).toBeGreaterThan(k.cy);
+    expect(HUMANOID_FOR_KIND.clone in HUMANOID_HEIGHT).toBe(true); expect(/K\.clone = \{/.test(srcHunt)).toBe(false);
   });
   it("el catálogo estático está sano y HUMANOID_FOR_KIND no apunta fuera de él", () => {
     for (const [k, v] of Object.entries(KINDS)) {

@@ -570,7 +570,7 @@ body.touch #xphud .bar { width: 70px; } body.touch #xphud small { display: none;
 body.touch:not(.in-menu) #savedot { top: calc(94px + env(safe-area-inset-top, 0px)); }
 body.touch #weaponhud { padding: 4px 8px 4px 20px; } body.touch #weaponhud #slots { display: none; }
 body.touch #wicon { width: 44px; } body.touch #ammo { font-size: 40px; }
-body.touch #cpobj, body.touch #modestatus { left: calc(180px + env(safe-area-inset-left, 0px)); transform: none; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 422px); justify-content: flex-start; text-align: left; }
+body.touch #cpobj, body.touch #modestatus { left: calc(226px + env(safe-area-inset-left, 0px)); transform: none; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 440px); justify-content: flex-start; text-align: left; }
 body.touch #modestatus::before, body.touch #modestatus::after { display: none; }
 body.touch #bossbar { left: calc(128px + env(safe-area-inset-left, 0px)); transform: none; width: min(560px, calc(100vw - 390px)); }
 body.touch #eqdock { right: auto; left: calc(112px + clamp(200px, 26vw, 320px) + env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -686,7 +686,7 @@ body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
   :root[data-tx] body.touch:not(.in-menu) #toast { top: 100px; left: 128px; transform: none; box-sizing: border-box; }
   :root[data-tx] body.touch #prompt { max-width: 200px; }
   :root[data-tx] body.touch #pickcard { top: 58%; zoom: .64; }
-  :root[data-tx] body.touch #cpobj { max-width: calc(100vw - 430px); } :root[data-tx] body.touch #cpobj .cpch { flex: 0 1 auto; min-width: 0; }
+  :root[data-tx] body.touch #cpobj { max-width: calc(100vw - 440px); } :root[data-tx] body.touch #cpobj .cpch { flex: 0 1 auto; min-width: 0; }
   :root[data-tx] #furntouch { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 760px) and (orientation: portrait) {
