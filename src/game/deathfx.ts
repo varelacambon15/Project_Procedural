@@ -36,7 +36,7 @@ class DeathHand {
   /** «Arriba» del mundo en el espacio de la mano: las partículas suben (y las esquirlas caen) aunque la mano esté inclinada. */
   private up = new THREE.Vector3(0, 1, 0);
 
-  constructor(camera: THREE.Camera, private side: 1 | -1) {
+  constructor(camera: THREE.Camera, readonly side: 1 | -1) {
     const glove = this.material(GLOVE, 0.7), plate = this.material(PLATE, 0.45), sleeve = this.material(SLEEVE, 0.85), patch = this.material(PATCH, 0.6);
     const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rz = 0) => {
       const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; parent.add(o); this.meshes.push(o); return o;
@@ -258,7 +258,24 @@ export class DeathFx {
     for (const h of this.hands) h.reset();
   }
 
-  start(done: () => void) {
+  private source = 0;
+  private blackout?: HTMLDivElement;
+
+  /** Gun ya ha situado el arma y ocultado sus brazos. Dejarla caer sin arrastrar las manos. */
+  release(weapon: THREE.Group) {
+    if (!this.active || this.mode !== "die" || this.t >= 0.6) return;
+    const fall = this.t / 0.6;
+    weapon.visible = true;
+    weapon.position.y -= 0.82 * fall * fall;
+    weapon.position.z -= 0.21 * fall;
+    weapon.rotation.z += (this.source || 1) * 0.87 * fall;
+  }
+
+  start(done: () => void, source = 0) {
+    this.source = source;
+    this.blackout = document.createElement("div");
+    this.blackout.style.cssText = "position:fixed;inset:0;background:black;opacity:0;pointer-events:none;z-index:61";
+    document.body.appendChild(this.blackout);
     this.mode = "die"; this.done = done; this.reset();
     for (const h of this.hands) h.uni.uCut.value = 1;
     document.body.classList.add("dying");
@@ -282,7 +299,7 @@ export class DeathFx {
   /** Avanza la animación; devuelve la inclinación de cámara (cabeceo hacia abajo y alabeo) que añadir este fotograma. */
   update(dt: number): { pitch: number; roll: number; drop: number } {
     if (!this.active) return { pitch: 0, roll: 0, drop: 0 };
-    this.t += dt;
+    this.t += dt * (this.mode === "die" ? DEATH_DURATION / 1.6 : 1);
     return this.mode === "die" ? this.updateDeath() : this.updateRemat();
   }
 
@@ -291,18 +308,23 @@ export class DeathFx {
     for (const [i, h] of this.hands.entries()) {
       const u = Math.max(0, t - i * 0.09); // la izquierda llega un pelo más tarde
       h.t = t;
-      const jolt = u > 0.55 && u < 0.72 ? Math.sin((u - 0.55) / 0.17 * Math.PI) : 0;
-      h.pose(Math.min(1, u / 0.6), smooth((u - 0.3) / 1.4), 1, jolt);
-      h.hand.position.y -= 0.09 * smooth((u - 1.9) / 1.4); // ceden al final
-      h.curlFingers(u, smooth((u - 1.0) / 1.6) + jolt * 0.7);
+      const open = smooth(u / 0.44);
+      h.pose(1, smooth(u / 1.35), 0.35, 0);
+      h.hand.position.x -= (1 - smooth(u / 1.6)) * h.side * 0.036;
+      h.hand.position.y -= 0.034 * smooth(u / 1.65);
+      h.curlFingers(u, (1 - open) * 2.8);
       h.settle();
       const cut = deathCut(u);
       h.uni.uCut.value = cut;
       h.step(h.bits, h.pixels, cut, false);
       h.step(h.chips, h.shards, cut, true);
     }
-    if (t >= DEATH_DURATION) this.finish();
-    return deathFall(t);
+    const fall = deathFall(t);
+    fall.roll *= this.source === 0 ? 0.58 : -this.source;
+    if (!this.source) fall.pitch -= 0.22 * smooth(t / 2.6);
+    if (this.blackout) this.blackout.style.opacity = String(smooth((t - 2.3) / 0.8));
+    if (t >= DEATH_DURATION - 1e-8) this.finish();
+    return fall;
   }
 
   private updateRemat() {
@@ -323,6 +345,7 @@ export class DeathFx {
   }
 
   private finish() {
+    this.blackout?.remove(); this.blackout = undefined;
     this.active = false;
     for (const h of this.hands) h.hide();
     document.body.classList.remove("dying");
