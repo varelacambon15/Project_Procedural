@@ -31,6 +31,7 @@ import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
+import { compilaSegura } from "./compila";
 import { mechFile } from "./mechvoice";
 import { ambient, audio, cueOut, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
@@ -844,7 +845,7 @@ async function boot() {
   const prewarm = (o: THREE.Object3D) => {
     o.updateMatrixWorld(true); tuneMaterials(o, anisoA, gfx.twoSidedAlpha); // (antes de compilar: si no, el ajuste periódico cambiaba la variante después)
     const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget());
-    try { return Promise.all([renderer.compileAsync(o, camera, scene), renderer.compileAsync(o, vmCam, scene)]); } finally { renderer.setRenderTarget(prev); }
+    try { return Promise.all([compilaSegura(renderer, o, camera, scene), compilaSegura(renderer, o, vmCam, scene)]); } finally { renderer.setRenderTarget(prev); }
   };
   gun.prewarm = prewarm; pickups.prewarm = prewarm; gun.spare = () => inv.equip.find((x) => x && x !== inv.current) ?? null;
   gun.primaryHand = () => inv.active === 0 && !!inv.equip[1]; // (efecto «Mano derecha»: hueco principal con otra arma equipada)
@@ -1684,7 +1685,7 @@ async function boot() {
   /** Combinaciones de luces y calidad para las que los enemigos ya están compilados. */
   const warmed = new Set<string>();
   /** Compila la escena montada para el destino en el que se dibuja (cadena de efectos o lienzo). */
-  const compileScene = () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget()); try { return renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(prev); } };
+  const compileScene = () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget()); try { return compilaSegura(renderer, scene, camera); } finally { renderer.setRenderTarget(prev); } };
   function loadingPhases(): LoadStep[] {
     return [
       { label: t("load.phase.assets"), run: async () => {
