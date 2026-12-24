@@ -247,6 +247,18 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de coste de creación de Dummy (solo medición, tools/dummycreate-costes.ts):
+ *  apagada por defecto; encendida subdivide el cuerpo del constructor por bloques reales. */
+export const dummyCreateProbe = {
+  on: false,
+  setupMs: 0, buildMs: 0, clipMs: 0, fuseMs: 0, asyncMs: 0, scanMs: 0, barMs: 0,
+  totalMs: 0, calls: 0,
+  reset() {
+    this.setupMs = this.buildMs = this.clipMs = this.fuseMs = this.asyncMs = this.scanMs = this.barMs = 0;
+    this.totalMs = this.calls = 0;
+  },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -874,6 +886,9 @@ export class Dummy {
   readonly variant: Variant | null;
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
+    const cp0 = dummyCreateProbe.on ? performance.now() : 0; let cpL = cp0;
+    const cpMark = dummyCreateProbe.on ? (k: "setupMs" | "buildMs" | "clipMs" | "fuseMs" | "asyncMs" | "scanMs" | "barMs") => { const t = performance.now(); dummyCreateProbe[k] += t - cpL; cpL = t; } : null;
+    const cpEnd = dummyCreateProbe.on ? () => { dummyCreateProbe.totalMs += performance.now() - cp0; dummyCreateProbe.calls++; } : null;
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
     this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key) : null;
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
@@ -882,7 +897,9 @@ export class Dummy {
     this.flyY = kind.fly ?? 0;
     this.body.scale.setScalar(kind.scale ?? 1);
     this.group.add(this.body);
+    cpMark?.("setupMs");
     if (kind.shape && kind.shape !== "humanoid") this.buildRobot(kind.shape); else this.build(kind);
+    cpMark?.("buildMs");
     if (this.flyY) this.group.position.y = this.flyNow = this.flyGoal = this.flyY;
     // Cada muñeco usa sus propias copias de material con un plano de recorte: así se materializa y se desintegra
     // de arriba abajo con una línea de escaneo, sin afectar a los demás.
@@ -901,23 +918,28 @@ export class Dummy {
       }
       m.material = cache.get(src)!;
     });
+    cpMark?.("clipMs");
     this.fuseSegments(); const solo = this.detailSolo(); if (this.model) this.decals();
     for (const m of cache.values()) if ((m as THREE.MeshStandardMaterial).emissive) this.mats.push(m as THREE.MeshStandardMaterial);
     if (solo) this.mats.push(solo);
     if (this.blink) this.blink = (cache.get(this.blink) as THREE.MeshStandardMaterial) ?? this.blink;
     this.glowSkip = new Set(this.mats.filter((m) => m.emissiveIntensity > 1)); this.baseEm = this.mats.map((m) => m.emissive.clone());
     if (!this.model) this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.zone === "head") this.heads.push({ m, z: m.position.z }); });
+    cpMark?.("fuseMs");
     // (modelo procedural de respaldo: cuando llegue el GLB, se cambia por él)
     if (this.model && !this.model.fromGlb && isModelShape(kind.shape)) void loadEnemyModel(kind.shape).then((m) => { if (m && !this.gone) this.useModel(m, true); });
     // (humanoides: el muñeco de primitivas hace de reserva hasta que llega el GLB de su tipo)
     if (!this.model) { const hs = humanoidFor(kind.key); if (hs) void loadHumanoidModel(hs).then((m) => { if (m && !this.gone && !this.ragdolled) this.useModel(m, true); }); }
+    cpMark?.("asyncMs");
     this.scan = new THREE.Mesh(new THREE.RingGeometry(0.36 * (kind.scale ?? 1), 0.42 * (kind.scale ?? 1), 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ee, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
     this.scan.rotation.x = -Math.PI / 2; this.group.add(this.scan);
     this.adopt();
+    cpMark?.("scanMs");
     this.bar = document.createElement("div");
     this.bar.className = "hpbar" + (kind.boss ? " boss" : "");
     this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
     (kind.boss ? document.getElementById("bossbar")! : overlay).appendChild(this.bar);
+    cpMark?.("barMs"); cpEnd?.();
   }
 
   // ---------- Memoria: lo que es solo de este enemigo y se libera con él ----------
