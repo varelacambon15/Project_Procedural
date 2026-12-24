@@ -1,6 +1,7 @@
 // Textos de los menús de la simulación (inicio/pausa, inventario, taller, máquina, partidas, ajustes, diálogos).
 // Español de España (tuteo) e inglés. Cortos a propósito: caben en botones y losetas a 1280×720.
 export const MENUS_EN: Record<string, string> = {
+  "set.objMarker": "Floating objective marker",
   "pr.nivel": "Level {n}", "pr.supera": "Clear {e}-{n}", "pr.nuevo": "NEW", "pr.panel": "New in the hall", "pr.cerrado": "{p} · Opens at level {m} (you are level {h})", "pr.verModo": "{p} · {c} ({h} of {m})", "pr.bloqueado": "Locked", "pr.sigue": "Next mode: {p} · {c} ({h}/{m})", "pr.abre": "Unlocks {p}",
   "pr.condNivel": "Reach player level {n}.", "pr.condSupera": "Clear level {e}-{n} of Into the ProcNet.",
   "pr.d.chest": "Buy and sell weapons and open capsules. Your first common capsule is free.", "pr.d.workbench": "Swap sights, muzzles and modules, and save your setups.", "pr.d.contracts": "Daily and weekly jobs paid in credits.", "pr.d.furniture": "Furnish the hall your way.", "pr.d.forge": "Upgrade a weapon's rarity and craft parts with data from the ProcNet.",
@@ -150,6 +151,7 @@ export const MENUS_EN: Record<string, string> = {
   "bot.lastRunLost.0": "Back from {mode}, {n}... {kills} kills, {cr} CR salvaged{rec}. We rebuild.", "bot.lastRunLost.1": "That run through {mode} ended badly, {n}: {kills} kills, {cr} CR. Shake it off.", "bot.lastRunLost.2": "You made it back from {mode} with {kills} kills and {cr} CR{rec}, {n}. Next one counts."};
 
 export const MENUS_ES: Record<string, string> = {
+  "set.objMarker": "Marcador flotante del objetivo",
   "pr.nivel": "Nivel {n}", "pr.supera": "Supera {e}-{n}", "pr.nuevo": "NUEVO", "pr.panel": "Nuevo en el hall", "pr.cerrado": "{p} · Se abre en el nivel {m} (tienes el {h})", "pr.verModo": "{p} · {c} ({h} de {m})", "pr.bloqueado": "Bloqueado", "pr.sigue": "Próximo modo: {p} · {c} ({h}/{m})", "pr.abre": "Abre {p}",
   "pr.condNivel": "Alcanza el nivel {n} de jugador.", "pr.condSupera": "Supera el nivel {e}-{n} de Into the ProcNet.",
   "pr.d.chest": "Compra y vende armas y abre cápsulas. La primera cápsula común es gratis.", "pr.d.workbench": "Cambia miras, bocas y módulos, y guarda tus configuraciones.", "pr.d.contracts": "Encargos diarios y semanales que se pagan en créditos.", "pr.d.furniture": "Amuebla el hall a tu gusto.", "pr.d.forge": "Sube la rareza de un arma y fabrica piezas con datos de la ProcNet.",
