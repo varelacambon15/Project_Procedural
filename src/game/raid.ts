@@ -98,6 +98,15 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque surf del bucle de salas (solo medición, tools/surf-costes.ts): apagada por defecto;
+ *  encendida separa surfPlan, suelo por variantes, engranaje/decal y techo, sin tocar el resultado. */
+export const surfProbe = {
+  on: false,
+  planMs: 0, floorMs: 0, gearMs: 0, ceilMs: 0, surfMs: 0,
+  rooms: 0, floorPatches: 0, ceilPatches: 0, parts: 0, hung: 0, decals: 0,
+  floorMeshes: 0, ceilRooms: 0, gearMeshes: 0,
+  reset() { this.planMs = this.floorMs = this.gearMs = this.ceilMs = this.surfMs = 0; this.rooms = this.floorPatches = this.ceilPatches = this.parts = this.hung = this.decals = this.floorMeshes = this.ceilRooms = this.gearMeshes = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1056,18 +1065,31 @@ export class Raid {
       } };
       const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
       // Suelo y techo en paños con juntas, instalaciones y desgaste propios del tema (surfgear.ts)
-      const nv = Math.max(1, kit.floorVariants), surf = surfPlan(kit.id, w, d, H, { variants: nv, variant: room.i % nv, sky: kit.openSky, low: settings.quality === "low", top: Math.max(0, ...room.covers.filter(isSurface).map(topOf)), solid: host.covers.filter((c) => (c.y ?? 0) < 0.2).map((c) => ({ x: c.x - cx, z: c.z - cz, w: c.w, d: c.d })) }, rng(room.i * 6151 + map.seed * 31 + 17));
+      const nv = Math.max(1, kit.floorVariants);
+      const sf0 = surfProbe.on ? performance.now() : 0;
+      const surf = surfPlan(kit.id, w, d, H, { variants: nv, variant: room.i % nv, sky: kit.openSky, low: settings.quality === "low", top: Math.max(0, ...room.covers.filter(isSurface).map(topOf)), solid: host.covers.filter((c) => (c.y ?? 0) < 0.2).map((c) => ({ x: c.x - cx, z: c.z - cz, w: c.w, d: c.d })) }, rng(room.i * 6151 + map.seed * 31 + 17));
+      if (surfProbe.on) { surfProbe.planMs += performance.now() - sf0; surfProbe.rooms++; surfProbe.floorPatches += surf.floor.length; surfProbe.ceilPatches += surf.ceil.length; surfProbe.parts += surf.parts.length; surfProbe.hung += surf.hung.length; surfProbe.decals += surf.decals.length; }
       const paved = (list: readonly Patch[], y: number, mat: THREE.Material, up: boolean) => {
         const m = new THREE.Mesh(patchGeometry(list, w, d, up, (mat as THREE.MeshStandardMaterial).userData?.surf?.tile), mat);
         (m.geometry as { type: string }).type = "PlaneGeometry"; // (el acabado de abajo distingue suelo y techo por el tipo)
         m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + cx, y, O.z + cz); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m);
       };
-      for (let v = 0; v < nv; v++) { const l = surf.floor.filter((p) => p.variant === v); if (l.length) paved(l, 0, floorFor(w, d, v), true); }
+      const sfF0 = surfProbe.on ? performance.now() : 0;
+      for (let v = 0; v < nv; v++) { const l = surf.floor.filter((p) => p.variant === v); if (l.length) { if (surfProbe.on) surfProbe.floorMeshes++; paved(l, 0, floorFor(w, d, v), true); } }
+      if (surfProbe.on) surfProbe.floorMs += performance.now() - sfF0;
+      const sfG0 = surfProbe.on ? performance.now() : 0;
       const hung = coverMeshes(surf.hung, pal.accent); for (const m of hung) m.material = liftMat(m.material as THREE.MeshStandardMaterial);
-      for (const m of [...coverMeshes(surf.parts, pal.accent), ...hung, decalMesh(surf.decals, H)]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
+      const partMeshes = coverMeshes(surf.parts, pal.accent);
+      const decMesh = decalMesh(surf.decals, H);
+      for (const m of [...partMeshes, ...hung, decMesh]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
+      if (surfProbe.on) { surfProbe.gearMs += performance.now() - sfG0; surfProbe.gearMeshes += partMeshes.length + hung.length + (decMesh ? 1 : 0); }
       if (!kit.openSky) {
+        const sfC0 = surfProbe.on ? performance.now() : 0;
+        if (surfProbe.on) surfProbe.ceilRooms++;
         paved(surf.ceil, H, ceilMat, false);
+        if (surfProbe.on) surfProbe.ceilMs += performance.now() - sfC0;
       }
+      if (surfProbe.on) surfProbe.surfMs += performance.now() - sf0;
       // Luminarias con carcasa y luz pintada (luminaires.ts), en las filas de los antiguos paneles; balizas en las salas que se sellan
       lightRoom(lum, signs, kit.id, O, { i: room.i, label: map.rooms.length > 2 ? roomName(map, room.i)[getLang() === "es" ? 0 : 1] : undefined, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
