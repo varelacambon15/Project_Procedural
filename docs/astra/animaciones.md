@@ -115,3 +115,7 @@ Probé selección por montaje y después por proximidad. Muñeca máxima a 60 Hz
 ### 12 · Martillos sobre bccc229
 
 La lista de martillos fijos de acción simple queda vacía. En el manifiesto 0.30 solo constan x-p3-rev-45lc y x-p5-magnum con esa acción. Se creó mov_martillo en los dos armazones del visor (catálogo anterior). Event Horizon 2 es el control de última bala. No debe rearmarse. En las otras filas se aprecia el cabeceo, pero la cresta es demasiado pequeña para confirmar contacto a ojo. Invertí el orden de articulaciones y luego amplié la flexión. A 217 ms y 960 px el segundo intento mejora CXGC-4317D 41 de 21,46 a 9,08 mm entre puntos estimados pero C987-KF 17 pasa de 29,64 a 29,86 mm. Máximo de muñeca tras los primeros 100 ms, incluido retorno del retroceso, de 11,78 a 11,76 mm. Conservo la versión previa. TypeScript y 20 pruebas en verde. [Base 960](animaciones/serie2/martA960.webp), [base 1280](animaciones/serie2/martA1280.webp), [intento 960](animaciones/serie2/martC960.webp), [intento 1280](animaciones/serie2/martC1280.webp).
+
+### 13 · Hoja previa sobre a884b3d
+
+[Orden y mediciones](animaciones/serie2/super13.md). Revisadas las 24 invocaciones activas en visor de manos. Primero dash, sentry y shockwave por pérdida de encuadre. Últimas zerog, shards y storm por claridad de silueta. No he evaluado los efectos de combate ni modificado el juego en esta hoja.
