@@ -26,5 +26,5 @@ describe("martillo de acción simple", () => {
     const x0 = new THREE.Box3().setFromObject(piv).min.x; piv.rotation.z = 0.6; expect(new THREE.Box3().setFromObject(piv).min.x).toBeLessThan(x0 - 0.004); // (va hacia atrás)
     expect(separarMartillo(c, id)).toBe(piv); // (no se separa dos veces)
   });
-  it("cae al disparar y acaba montado", () => { expect(martilloEn(0.05)).toBe(0); expect(martilloEn(0.4)).toBeGreaterThan(0.3); expect(martilloEn(0.7)).toBe(1); expect(martilloEn(null)).toBe(1); });
+  it("cae al disparar y acaba montado", () => { expect(martilloEn(0.05)).toBe(0); expect(martilloEn(0.45)).toBeGreaterThan(0.3); expect(martilloEn(0.7)).toBe(1); expect(martilloEn(null)).toBe(1); });
 });

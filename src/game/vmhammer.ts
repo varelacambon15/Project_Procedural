@@ -2,7 +2,7 @@ import { Object3D, Quaternion, Vector3 } from "three";
 import { easeBy } from "./vmpose";
 
 // Coordenadas relativas al ancla charge, medidas en el armazón de cada modelo.
-// El martillo pertenece a la malla del armazón y aún no tiene pivote independiente.
+// El martillo gira aparte, a la vez que el pulgar (hammer.ts).
 const spurs: Record<string, readonly [number, number, number]> = {
   "x-p3-rev-45lc": [-0.019, 0.006, -0.003],
   "x-p5-magnum": [-0.012, 0.004, -0.003],

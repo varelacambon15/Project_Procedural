@@ -382,7 +382,6 @@ function tubeInspection(roll: number, yaw: number, lift: number, turn: number): 
     left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
   };
 }
-TRACKS.harpoon = { inspect: tubeInspection(0.39, 0.28, 0.043, 0.21), draw: shoulderDraw(0.59, 0.011, 0.18) };
 TRACKS.launcher = { inspect: tubeInspection(0.21, 0.17, 0.029, 0.29), draw: shoulderDraw(0.71, 0.017, 0.12) };
 TRACKS.flamethrower = { inspect: tubeInspection(0.3, 0.23, 0.035, 0.255), draw: shoulderDraw(0.665, 0.014, 0.145) };
 

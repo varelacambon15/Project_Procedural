@@ -54,6 +54,7 @@ export function separarMartillo(cajon: THREE.Object3D, id: string): THREE.Group 
 /** Cuánto está echado atrás el martillo (0 en reposo, 1 montado) a lo largo del gesto de amartillar `c` 0..1. */
 export function martilloEn(c: number | null): number {
   if (c === null) return 1; // en reposo, listo para disparar: montado
-  if (c < 0.18) return 0; // recién disparado: caído
-  const t = Math.min(1, (c - 0.18) / 0.42); return t * t * (3 - 2 * t);
+  // (tiempos del pulgar en vmhammer.ts: lo engancha a 155 ms y hace clic a 220 ms, de 420)
+  if (c < 0.37) return 0; // recién disparado: caído
+  const t = Math.min(1, (c - 0.37) / 0.154); return t * t * (3 - 2 * t);
 }
