@@ -38,7 +38,7 @@ const manifestFiles = new Set<string>([
 
 /**
  * Sin uso en el juego y por qué (E17, 20/12), por clave del manifest. Fuera del manifest quedan además `voces/` (140 wav
- * de la rama de voces), `ia/` (95 wav del asistente del vestíbulo) y `efectos/granada_tiempo*.mp3` (suenan por ruta
+ * de la rama de voces), `ia/` (95 wav del asistente del vestíbulo) y `efectos/granada_tiempo*.ogg` (suenan por ruta
  * directa en grenadefx.ts). */
 const FUERA: [clave: string, motivo: string][] = [
   ["tipos.crossbow", "no hay arma tipo ballesta (WeaponType no la tiene); candidata para el arponero, pendiente de oído"],

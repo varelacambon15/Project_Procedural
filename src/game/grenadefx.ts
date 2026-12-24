@@ -53,11 +53,11 @@ const shockGeo = new THREE.SphereGeometry(1, 28, 18), domeGeo = new THREE.Sphere
  * final = TimeTravel (barrido de rebobinado, que el pack usaba al retroceder el tiempo).
  */
 const TIME_SFX = {
-  lanzar: "efectos/granada_tiempo_lanzar.mp3",
-  cuenta: "efectos/granada_tiempo_cuenta.mp3",
-  explosion: "efectos/granada_tiempo.mp3",
-  bucle: "efectos/granada_tiempo_bucle.mp3",
-  final: "efectos/granada_tiempo_final.mp3",
+  lanzar: "efectos/granada_tiempo_lanzar.ogg",
+  cuenta: "efectos/granada_tiempo_cuenta.ogg",
+  explosion: "efectos/granada_tiempo.ogg",
+  bucle: "efectos/granada_tiempo_bucle.ogg",
+  final: "efectos/granada_tiempo_final.ogg",
 };
 /** Negro del DUDV del pack, con un borde frío muy tenue para que se lea la silueta. */
 const timeRingGeo = new THREE.RingGeometry(0.95, 1, 64);
@@ -154,7 +154,7 @@ export class GrenadeFx {
   stasisZones(): { at: THREE.Vector3; r: number }[] { return this.fields.filter((f) => !f.released).map((f) => ({ at: f.at, r: f.r })); }
   constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) {
     void loadGrenadeModel();
-    void loadSamples(Object.values(TIME_SFX)); // (mp3 del aporte TimeGrenade, servidos desde assets/sonidos)
+    void loadSamples(Object.values(TIME_SFX)); // (del aporte TimeGrenade, recortados a lo que suena y en OGG)
   }
 
   /** Lanza desde `from` en la dirección de la mirada (algo hacia arriba), a unos 13 m/s. */
