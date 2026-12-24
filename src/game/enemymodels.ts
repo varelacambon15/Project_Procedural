@@ -25,7 +25,7 @@ export const HUMANOID_SHAPES: readonly HumanoidShape[] = ["androide_ligero", "so
 export const isHumanoidShape = (s: unknown): s is HumanoidShape => typeof s === "string" && (HUMANOID_SHAPES as readonly string[]).includes(s);
 /** Reparto tipo de enemigo → modelo humanoide (la silueta distingue al tipo; el color, de lejos). */
 export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
-  small: "androide_ligero", basic: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
+  small: "androide_ligero", basic: "soldado_base", clone: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
   elite: "soldado_comandante", commander: "soldado_comandante", boss: "humanoide_berserker", warden: "humanoide_berserker",
   carrion: "humanoide_incinerador", butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
   caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
@@ -240,6 +240,8 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
   basic: { torso: [1, 1, 1], equipo: [
     { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.16, 0.34, 0.30], ranura: "chaleco" },
     { hueso: "mov_torso", cara: "atras", u: 0.55, v: 0.8, tam: [0.07, 0.11, 0.09], ranura: "oscuro" }] },
+  // Cacería del clon: es el jugador (sus brazos/paleta), silueta neutra como pedía el hueco que dejaba el registro runtime.
+  clone: { torso: [1, 1, 1] },
   // E03 Grande: hombros de verdad (+24 % de ancho: 0,67 → 0,86 m) y placa de pecho, no solo más alto.
   large: { torso: [1.06, 1.02, 1.24], brazo: 1.1, muslo: [1.1, 1, 1.12], equipo: [
     { hueso: "mov_torso", cara: "frente", v: 0.62, tam: [0.09, 0.26, 0.36], ranura: "chaleco" },
