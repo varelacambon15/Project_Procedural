@@ -16,7 +16,8 @@ Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no com
 | D | hall-detalle (turno 3) | entregada con revisión visual pendiente (no aceptada visualmente) | `kimi/d-hall-detalle` | `868d2401` | coordinator repeat: 9/9 (`hallkit` 4 + `hallatrezo` 5), `tsc` 0; bandas 16→22, total 176→176, colisiones 55→55 | **después no visto**: sin captura posterior, fps ni móvil |
 | D | volumen-igualado (turno 4) | entregada (revisada por el coordinador) | `kimi/d-volumen-igualado` | `020c115f` | solo docs: informe 284 palabras + datos; mapa de buses y picos teóricos; LUFS nuevo no verificado (sin navegador libre ni ffmpeg) | escucha real, altavoces/móvil/Android, partida completa |
 | D | dificultad (E1) | entregada (revisada por el coordinador) | `kimi/d-dificultad` | `a178494e` | solo docs: informe 266 palabras + datos; fórmulas contrastadas en `progress.ts`/`main.ts`; CR/min reutilizada de la sim | jugador humano/partida real |
-| D | precio-con-sentido (★1, Encargo 2) | en curso (subagente D, Ember OpenCode) | `kimi/d-precio-con-sentido` | — | informe pendiente: qué se compra con 10 min de juego por nivel | partida real/ritmo humano |
+| D | precio-con-sentido (★1, Encargo 2) | entregada (revisada por el coordinador) | `kimi/d-precio-con-sentido` | `7e57bead` | solo docs: informe 265 palabras + datos; EV contrastados con `shop.json` (28/8/4,5 %); ingreso 10 min estimado declarado | jugador humano; valor de uso (solo venta) |
+| D | forja-comprensible (★2, Encago 2) | en curso (subagente D, Ember OpenCode) | `kimi/d-forja-comprensible` | — | informe pendiente: recorrido completo, clics y textos de la forja | capturas/partida si no hay navegador libre |
 | — | estado-al-dia (previa) | entregada | `kimi/estado-al-dia` | `66cfa560` | solo docs (74 líneas) | tsc/tests diferidos por línea base |
 | — | textos-idiomas (previa) | entregada | `kimi/textos-idiomas` | `8e941329` | 13/13 tests, tsc 0 | navegador en juego |
 
