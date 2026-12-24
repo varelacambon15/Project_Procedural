@@ -1,5 +1,6 @@
 // Cabina del ascensor: con el viaje en marcha nadie se queda fuera. Las puertas tardan 0,9 s en cerrarse y antes solo
 // frenaban el paso desde la mitad: quien salía corriendo aparecía en la planta siguiente dentro de un muro.
+import "./cortesdom";
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 vi.mock("three/examples/jsm/loaders/GLTFLoader.js", () => ({ GLTFLoader: class { loadAsync() { return new Promise(() => {}); } } }));

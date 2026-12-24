@@ -3,6 +3,7 @@
 // balcones y puentes). La marca se lee por color, por forma (número de muescas y rombos = nivel) y por altura del haz.
 import * as THREE from "three";
 import { groundY } from "./ground";
+import { settings } from "./settings";
 
 export const LOOT_LEVEL: Record<string, number> = { comun: 0, poco: 1, rara: 2, epica: 3, legendaria: 4 };
 /** Altura del haz (m) y opacidad por nivel: discretos; de cerca se apagan para no tapar la pieza. */
@@ -135,7 +136,7 @@ export class GroundItem {
     this.mark.group.position.copy(this.mesh.position); this.mark.update(dt, this.landed, eye);
   }
   /** Parpadeo antes de caducar (los últimos 10 s, cada vez más rápido). */
-  blink(left: number, t: number) { this.mesh.visible = this.mark.group.visible = left > 10 || Math.sin(t * (6 + (10 - left) * 1.6)) > -0.6; }
+  blink(left: number, t: number) { this.mesh.visible = this.mark.group.visible = left > 10 || Math.sin(t * (settings.reduceFlash ? 3 : 6 + (10 - left) * 1.6)) > -0.6; }
   /** Quita la marca (la pieza puede seguir viva volando a la mano). */
   unmark() { this.mark.dispose(); this.mesh.visible = true; }
   remove() { this.mark.dispose(); this.scene.remove(this.mesh); }
