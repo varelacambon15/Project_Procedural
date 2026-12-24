@@ -91,7 +91,7 @@ export interface RaidHooks {
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
   /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
-  /** Botiquín usado (niveles a mano). */ onHeal?(n: number): void;
+  /** Usa los niveles hechos a mano (src/data/niveles) donde los haya; sin esto, siempre el generador. */ lugares?: boolean; /** Botiquín usado (niveles a mano). */ onHeal?(n: number): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
   /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
   /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
@@ -562,7 +562,7 @@ export class Raid {
    * si no hay jefe, la de salida). Cada objetivo va en su sala; las demás son de solo combate.
    */
   startCampaign(run: CampaignRun, seed: number): { pos: THREE.Vector3; yaw: number } {
-    const mano = nivelDe(run.level.id); if (mano) return this.startLugar(run, seed, mano);
+    const mano = this.hooks.lugares ? nivelDe(run.level.id) : null; if (mano) return this.startLugar(run, seed, mano);
     const at = this.start(seed, campaignRaidOptions(seed, run.level),
       (map) => prepareCampaignMap(map, run.level, run.plan),
       () => this.setupCampaign(run));
@@ -581,7 +581,7 @@ export class Raid {
     this.map = { seed, rooms: [], corridors: [], palette: 0, theme }; setFoeTheme(theme);
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
     this.lugar = new Lugar(n, {
-      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => this.hooks.onHeal?.(k), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(), registro: (id) => { if (id) this.hooks.onRecord?.(id); },
+      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(), registro: (id) => { if (id) this.hooks.onRecord?.(id); },
       nace: (k, at) => this.hooks.mobs.spawnAt(this.hooks.mobs.tropa(k) as never, at), gana: () => { if (!this.won) { this.won = true; this.hooks.onWin(); } }, cofre: (at, giro) => { const c = this.chest(at, 0xffd040); c.rotation.y = giro; c.userData.campaign = true; return c; },
     });
     n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
