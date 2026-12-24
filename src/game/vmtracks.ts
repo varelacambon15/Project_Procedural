@@ -98,18 +98,36 @@ const pistolDraw: Key<Gun6>[] = [
   { t: 1, v: Z },
 ];
 
-// Revólver, sin cambios.
 const revolverInspect: Key<Gun6>[] = [
   { t: 0, v: Z },
-  { t: 0.06, v: [0.004, -0.006, 0, -0.04, 0, -0.04], e: "o" },
-  { t: 0.2, v: [0.005, 0.035, -0.01, 0.34, -0.12, 0.95], e: "io" },     // (se queda a la derecha: no cruza al centro)
-  { t: 0.42, v: [0.004, 0.038, -0.01, 0.38, -0.1, 1.02], e: "io" },
-  { t: 0.58, v: [-0.01, 0.03, -0.01, 0.2, -0.45, -0.35], e: "io" },
-  { t: 0.8, v: [-0.012, 0.032, -0.01, 0.22, -0.5, -0.4], e: "io" },
-  { t: 0.93, v: [0.002, -0.006, 0, -0.03, 0, 0.03], e: "io" },
+  { t: 0.045, v: [0.006, -0.006, 0, -0.04, 0, -0.025], e: "o" },
+  { t: 0.185, v: [0.02, 0.042, -0.04, 0.32, 0.14, 0.34], e: "o" },
+  { t: 0.25, v: [0.027, 0.044, -0.045, 0.29, 0.2, 0.49] },
+  { t: 0.46, v: [0.035, 0.061, -0.04, 0.11, 0.045, 0.28] },
+  { t: 0.62, v: [0.03, 0.056, -0.04, 0.15, -0.09, 0.18] },
+  { t: 0.76, v: [0.022, 0.04, -0.04, 0.26, 0.095, 0.36] },
+  { t: 0.794, v: [0.032, 0.046, -0.042, 0.3, 0.055, 0.23], e: "i" },
+  { t: 0.84, v: [0.023, 0.036, -0.032, 0.22, 0.07, 0.27], e: "o" },
+  { t: 0.95, v: [0, -0.004, 0, -0.015, 0, -0.01] },
   { t: 1, v: Z, e: "o" },
 ];
-const leftAway: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }, { t: 0.12, v: POUCH, e: "io" }, { t: 0.86, v: POUCH }, { t: 1, v: { at: "rest" }, e: "io" }];
+const inspectCylinder: Key<number>[] = [
+  { t: 0, v: 0 }, { t: 0.18, v: 0 }, { t: 0.247, v: 1, e: "o" },
+  { t: 0.756, v: 1 }, { t: 0.794, v: 0, e: "i" }, { t: 1, v: 0 },
+];
+const cylinderPalm: LeftKey = { at: "cyl", off: [-0.032, -0.034, 0.005], dir: [0.75, 0.36, -0.42], up: [-0.38, 0.2, 0.9], hand: "relax" };
+const inspectCylinderLeft: Key<LeftKey>[] = [
+  { t: 0, v: lowSupport },
+  { t: 0.125, v: { ...cylinderPalm, off: [-0.079, -0.072, 0.01] } },
+  { t: 0.18, v: cylinderPalm },
+  { t: 0.26, v: cylinderPalm },
+  { t: 0.42, v: { ...cylinderPalm, off: [-0.063, -0.093, 0.02] } },
+  { t: 0.62, v: { ...cylinderPalm, off: [-0.07, -0.088, 0.02] } },
+  { t: 0.756, v: cylinderPalm },
+  { t: 0.794, v: { ...cylinderPalm, hand: "palm" }, e: "i" },
+  { t: 0.855, v: { ...cylinderPalm, off: [-0.07, -0.087, 0.01] }, e: "o" },
+  { t: 0.985, v: lowSupport }, { t: 1, v: lowSupport },
+];
 // Sacar (0,3–0,6 s): sube desde abajo a la derecha, rolada y con la boca baja; llega con un rebote corto.
 const revolverDraw: Key<Gun6>[] = [
   { t: 0, v: [0.04, -0.24, 0.04, -0.32, -0.03, -0.16] }, // (04/12: menos giro; antes entraba torcida y «se corregía» al final)
@@ -128,11 +146,11 @@ const revolverGun: Key<Gun6>[] = [
   { t: 0.07, v: [0.004, -0.008, 0, -0.05, 0, -0.04], e: "o" },
   { t: 0.18, v: [-0.012, 0.02, -0.02, 0.3, 0.12, 0.7], e: "io" },        // rola a la izquierda: tambor a la vista
   { t: 0.3, v: [-0.015, 0.04, -0.03, 0.72, 0.05, 0.5], e: "io" },         // boca arriba (sin irse al centro ni acercarse)
-  { t: 0.33, v: [-0.015, 0.05, -0.03, 0.8, 0.05, 0.5], e: "s" },          // sacudida: caen las vainas
+  { t: 0.324, v: [-0.012, 0.055, -0.035, 0.81, 0.05, 0.5], e: "i" },          // sacudida: caen las vainas
   { t: 0.42, v: [-0.012, 0.03, -0.02, 0.35, 0.18, 0.72], e: "io" },         // se tumba (boca a la izquierda)
   { t: 0.7, v: [-0.014, 0.032, -0.02, 0.37, 0.2, 0.75], e: "io" },       // (pausa: carga)
   { t: 0.8, v: [-0.015, 0.02, -0.02, 0.22, 0.14, 0.65], e: "io" },        // se endereza
-  { t: 0.84, v: [-0.013, 0.028, -0.02, 0.27, 0.12, 0.56], e: "s" },       // cierre seco
+  { t: 0.824, v: [-0.003, 0.03, -0.024, 0.28, 0.12, 0.51], e: "i" },       // cierre seco
   { t: 0.95, v: [0.002, -0.006, 0, -0.03, 0, 0.03], e: "io" },
   { t: 1, v: Z, e: "o" },
 ];
@@ -146,11 +164,12 @@ const revolverLeft: Key<LeftKey>[] = [
   { t: 0.62, v: { at: "cyl", offW: [-0.035, 0, 0], off: [0, -0.01, 0.02], dir: [0.8, 0.2, -0.5], up: [-0.3, 0.9, 0.3], hand: "pinch" }, e: "o" },
   { t: 0.68, v: { at: "cyl", offW: [-0.01, 0, 0], off: [0, -0.01, 0.02], dir: [0.8, 0.2, -0.5], up: [-0.3, 0.9, 0.3], hand: "pinch" }, e: "io" },
   { t: 0.74, v: { at: "cyl", off: [-0.03, -0.04, 0.03], hand: "open" }, e: "o" },
-  { t: 0.81, v: { at: "cyl", off: [-0.04, 0, 0.01], dir: [0.9, 0.2, -0.3], up: [0, 0.3, 1], hand: "palm" }, e: "io" },
-  { t: 0.84, v: { at: "cyl", off: [-0.005, 0, 0.005], dir: [0.9, 0.2, -0.3], up: [0, 0.3, 1], hand: "palm" }, e: "s" },  // palmada al tambor
+  { t: 0.782, v: cylinderPalm },
+  { t: 0.824, v: { ...cylinderPalm, hand: "palm" }, e: "i" },
+  { t: 0.88, v: { ...cylinderPalm, off: [-0.07, -0.073, 0.01] }, e: "o" },
   { t: 1, v: { at: "rest" }, e: "io" },
 ];
-const revolverCyl: Key<number>[] = [{ t: 0, v: 0 }, { t: 0.18, v: 0 }, { t: 0.24, v: 1, e: "s" }, { t: 0.82, v: 1 }, { t: 0.84, v: 0, e: "s" }, { t: 1, v: 0 }];
+const revolverCyl: Key<number>[] = [{ t: 0, v: 0 }, { t: 0.17, v: 0 }, { t: 0.235, v: 1, e: "o" }, { t: 0.782, v: 1 }, { t: 0.824, v: 0, e: "i" }, { t: 1, v: 0 }];
 
 // ---------------------------------------------------------------- Largas con cargador (subfusil, fusil, bullpup,
 // ametralladora, francotirador). Una plantilla; la clase solo ajusta amplitudes.
@@ -250,7 +269,7 @@ export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   },
   revolver: {
     reload: { dur: 2.8, gun: revolverGun, left: revolverLeft, cyl: revolverCyl },
-    inspect: { dur: 2.6, gun: revolverInspect, left: leftAway },
+    inspect: { dur: 3.8, gun: revolverInspect, left: inspectCylinderLeft, cyl: inspectCylinder },
     draw: { dur: 0.5, gun: revolverDraw, left: leftDraw },
   },
   ...Object.fromEntries(Object.entries(LONG).map(([c, k]) => [c, { reload: longMag(k, false), reloadEmpty: longMag(k, true), inspect: longInspect(k), draw: longDraw }])),
