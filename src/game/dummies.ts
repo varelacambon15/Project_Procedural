@@ -247,6 +247,14 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de Dummy.update (solo medición, tools/dummytick-costes.ts): apagada por defecto;
+ *  encendida separa upkeep/combate/anim/misc/muerte-barra dentro de cada llamada. */
+export const tickProbe = {
+  on: false,
+  upkeepMs: 0, combatMs: 0, animMs: 0, miscMs: 0, deathMs: 0, totalMs: 0, calls: 0,
+  reset() { this.upkeepMs = this.combatMs = this.animMs = this.miscMs = this.deathMs = this.totalMs = 0; this.calls = 0; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1966,6 +1974,9 @@ export class Dummy {
   }
 
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
+    const tp0 = tickProbe.on ? performance.now() : 0; let tpL = tp0;
+    const tpMark = tickProbe.on ? (k: "upkeepMs" | "combatMs" | "animMs" | "miscMs" | "deathMs") => { const t = performance.now(); tickProbe[k] += t - tpL; tpL = t; } : null;
+    const tpEnd = tickProbe.on ? () => { tickProbe.totalMs += performance.now() - tp0; tickProbe.calls++; } : null;
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
     this.dodgeT = Math.max(0, this.dodgeT - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.cutTick(dt);
@@ -2001,6 +2012,7 @@ export class Dummy {
     if (this.fallT >= 0) { this.fallT += dt; if (!this.alive || !knockPose(this.fallT)) this.fallT = -1; }
     if (this.reloadIn > 0) { this.reloadIn -= dt; if (this.reloadIn <= 0) this.reloadT = this.reloadDur; } else this.reloadT = Math.max(0, this.reloadT - dt);
     const held = this.fallT >= 0 || this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
+    tpMark?.("upkeepMs");
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
@@ -2152,6 +2164,7 @@ export class Dummy {
     // 15/12 (ProcNet injugable): ya no se exige el retroceso a cero. Cada bala encajada añade knock y con una
     // ráfaga el unstick no llegaba nunca a correr: los enemigos persecución en mano atravesaban los muros.
     if (this.alive && !this.path) this.unstick();
+    tpMark?.("combatMs");
     // (los que patrullan por una línea no tienen persecución: su «va andando» sale de esta marca)
     if (!this.path) this.pathW = Math.max(0, this.pathW - dt * 4);
     if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * runnerClock(this.kind.shape, this.speedNow, Math.max(moving, this.pathW)); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
@@ -2164,6 +2177,7 @@ export class Dummy {
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
     if (!frozen) this.animStyle(dt, Math.max(moving, this.pathW));
     if (this.model && this.alive && !frozen) this.animModel(dt, Math.max(moving, this.pathW));
+    tpMark?.("animMs");
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);
@@ -2220,6 +2234,7 @@ export class Dummy {
     this.kick *= Math.exp(-14 * dt);
     this.limpT = Math.max(0, this.limpT - dt); const limp = hitCurve(this.limpT, this.limpDur), limpDip = 0.06 + 0.12 * this.limpK * (this.kind.scale ?? 1);
     this.snapV.addScaledVector(this.snap, -150 * dt); this.snapV.multiplyScalar(Math.max(0, 1 - 13 * dt)); this.snap.addScaledVector(this.snapV, dt).clampScalar(-0.75, 0.75);
+    tpMark?.("miscMs");
     // Muerte: cae hacia donde le dispararon (rodillas que ceden, golpe contra el suelo con un pequeño rebote)
     const topples = !this.kind.shape || String(this.kind.shape) === "mech", heavy = topples && (!!this.kind.boss || !!this.kind.shape); // los robots grandes de suelo tambien caen
     if (!this.alive && this.deathTilt === 0 && topples) { this.deathTilt = 0.01; if (Math.abs(this.deathDir.x) + Math.abs(this.deathDir.y) < 0.1) this.deathDir.y = -1; } // (muertes sin disparo: fuego, súper…)
@@ -2292,6 +2307,7 @@ export class Dummy {
       b.dataset.want = want ? "1" : "";
       b.style.opacity = this.alive ? "1" : "0.4";
       if (b.parentElement) layoutBossBars(b.parentElement); else b.style.display = want ? "" : "none";
+      tpMark?.("deathMs"); tpEnd?.();
       return;
     }
     const top = this.group.localToWorld(new THREE.Vector3(0, barHeight(this.kind), 0));
@@ -2313,6 +2329,7 @@ export class Dummy {
     b.style.display = visible ? "" : "none";
     if (visible) b.classList.toggle("far", dist > NAME_FAR);
     if (visible) b.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) scale(${barScale(dist)})`;
+    tpMark?.("deathMs"); tpEnd?.();
   }
 }
 
