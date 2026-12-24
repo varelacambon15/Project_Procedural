@@ -43,6 +43,19 @@ const ROLE_EVERY = 0.5, SPOT_GAP = 4, STILL_MOVE = 0.6;
 const PRIORITY: Record<string, number> = { man_down: 1, spot: 2 };
 const d2 = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Sonda de coste de Squad.tick (solo medición, tools/squad-costes.ts): apagada por defecto;
+ *  encendida subdivide el tick por tramos y mide aparte el reparto de roles (cada 0,5 s). */
+export const squadProbe = {
+  on: false,
+  prepMs: 0, rolesMs: 0, dynMs: 0, peekMs: 0, hurtMs: 0, threatMs: 0, holdSuppMs: 0, avisosMs: 0, grenMs: 0,
+  totalMs: 0, calls: 0, roleMs: 0, roleCalls: 0,
+  reset() {
+    this.prepMs = this.rolesMs = this.dynMs = this.peekMs = this.hurtMs = this.threatMs = 0;
+    this.holdSuppMs = this.avisosMs = this.grenMs = this.totalMs = 0;
+    this.calls = this.roleMs = this.roleCalls = 0;
+  },
+};
+
 export class Squad {
   private roleT = 0;
   private roles = new Map<number, { role: Role; side?: 1 | -1 }>();
@@ -67,6 +80,9 @@ export class Squad {
 
   /** Un paso. `covers` solo se pide al repartir roles (cada 0,5 s). */
   tick(dt: number, now: number, members: SquadMember[], player: P2, covers: () => CoverBox[], env: SquadEnv = {}): SquadOut {
+    const sq0 = squadProbe.on ? performance.now() : 0; let sqL = sq0;
+    const sqMark = squadProbe.on ? (k: "prepMs" | "rolesMs" | "dynMs" | "peekMs" | "hurtMs" | "threatMs" | "holdSuppMs" | "avisosMs" | "grenMs") => { const t = performance.now(); squadProbe[k] += t - sqL; sqL = t; } : null;
+    const sqEnd = squadProbe.on ? () => { squadProbe.totalMs += performance.now() - sq0; squadProbe.calls++; } : null;
     const out: SquadOut = { goals: this.goals, holding: new Set(), grenades: [], turrets: [], domes: [], mines: [], suppress: new Map(), running: new Set(), callouts: [] };
     const alive = members.filter((m) => m.alive);
     const tm: TacticMember[] = members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key, hurt: m.hurt }));
@@ -83,9 +99,11 @@ export class Squad {
     if (alive.some((m) => m.sees)) { this.lastSeen = { x: player.x, z: player.z }; this.lostT = 0; this.lostSaid = false; } else this.lostT += dt;
     for (const [k, v] of this.hurtT) this.hurtT.set(k, v - dt);
 
+    sqMark?.("prepMs");
     // Roles y destinos (cada 0,5 s)
     this.roleT -= dt;
     if (this.roleT <= 0) {
+      const sqR0 = squadProbe.on ? performance.now() : 0;
       this.roleT = ROLE_EVERY;
       this.roles = assignRoles(members.map((m) => ({ id: m.num, pos: m.pos, alive: m.alive, kind: m.key })), player);
       // (quien está asomándose sigue en su cobertura: ese paso de lado lo convertía en flanco y la abandonaba)
@@ -148,7 +166,9 @@ export class Squad {
       const sig = [...this.roles].filter(([, r]) => r.role === "flank").map(([k]) => k).sort().join(",");
       if (cmd && alive.length > 1 && sig !== this.orderSig) out.callouts.push({ situacion: sig ? "order_flank" : "order_advance", num: cmd.num });
       this.orderSig = sig;
+      if (squadProbe.on) { squadProbe.roleMs += performance.now() - sqR0; squadProbe.roleCalls++; }
     }
+    sqMark?.("rolesMs");
     // Fase 2/3: destinos que pueden cambiar en cualquier paso (no solo cada 0,5 s)
     for (const m of alive) {
       if (this.retreatT > 0) this.goals.set(m.num, retreatPoint(m.pos, player));
@@ -187,9 +207,13 @@ export class Squad {
         out.callouts.push({ situacion: "order_suppress", num: m.num });
       }
     }
+    sqMark?.("dynMs");
     this.peekTick(dt, alive, player, env);
+    sqMark?.("peekMs");
     this.hurtTick(alive, player, covers, out);
+    sqMark?.("hurtMs");
     this.threatTick(alive, tm, env, out);
+    sqMark?.("threatMs");
     for (const m of alive) { if (out.running.has(m.num)) continue; const g = this.goals.get(m.num); if (g && (this.roles.get(m.num)?.role === "suppress" || this.roles.get(m.num)?.role === "hold") && d2(m.pos, g) < 0.8) out.holding.add(m.num); }
 
     // Supresión: mientras nadie te ve, uno o dos fijan el último sitio donde estabas y los demás se mueven
@@ -199,6 +223,7 @@ export class Squad {
       if (!this.lostSaid && this.lostT > 1) { this.lostSaid = true; const t = alive.find((m) => !MUTE.has(m.key) && !out.suppress.has(m.num)); if (t) out.callouts.push({ situacion: "lost", num: t.num }); }
     }
 
+    sqMark?.("holdSuppMs");
     // Avisos
     const talkers = alive.filter((m) => !MUTE.has(m.key));
     for (const m of members) {
@@ -222,6 +247,7 @@ export class Squad {
     if (alive.length === 1 && this.peak >= 3 && !this.lastSaid && !MUTE.has(alive[0].key)) { out.callouts.push({ situacion: "last", num: alive[0].num }); this.lastSaid = true; }
     if (alive.length === 0) { this.peak = 0; this.lastSaid = false; }
 
+    sqMark?.("avisosMs");
     // Granadas: cyelite, cibercapitan y comandante que ven al jugador quieto
     const friendlyNear = alive.some((m) => d2(m.pos, player) < 4);
     for (const m of alive) {
@@ -245,7 +271,9 @@ export class Squad {
       if (next === undefined) { this.turretCd.set(m.num, now + TURRET_FIRST); continue; }
       if (now >= next) { out.turrets.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z } }); this.turretCd.set(m.num, now + TURRET_COOLDOWN); }
     }
+    sqMark?.("grenMs");
     out.callouts.sort((a, b) => (PRIORITY[a.situacion] ?? 3) - (PRIORITY[b.situacion] ?? 3));
+    sqEnd?.();
     return out;
   }
 
