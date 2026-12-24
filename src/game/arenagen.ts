@@ -45,7 +45,11 @@ function piece(r: () => number, b: ArenaBounds): ArenaCover {
 }
 const clash = (a: ArenaCover, list: ArenaCover[]) => list.some((c) => c !== a && Math.abs(c.x - a.x) < (c.w + a.w) / 2 + 2 && Math.abs(c.z - a.z) < (c.d + a.d) / 2 + 2);
 /** Libre: pasillo central desde la entrada (los primeros metros) y sin pisarse con otras. */
-const fits = (a: ArenaCover, list: ArenaCover[], b: ArenaBounds) => !clash(a, list) && !(Math.abs(a.x - (b.x0 + b.x1) / 2) < 3 && a.z < b.z0 + 14);
+const fits = (a: ArenaCover, list: ArenaCover[], b: ArenaBounds) => !clash(a, list)
+  && !(a.x + a.w / 2 > (b.x0 + b.x1) / 2 - 3 && a.x - a.w / 2 < (b.x0 + b.x1) / 2 + 3 && a.z - a.d / 2 < b.z0 + 14);
+/** Caja completa dentro de la sala (el centro dentro no basta: un muro ancho se sale por el borde). */
+const insideBounds = (c: ArenaCover, b: ArenaBounds) =>
+  c.x - c.w / 2 >= b.x0 && c.x + c.w / 2 <= b.x1 && c.z - c.d / 2 >= b.z0 && c.z + c.d / 2 <= b.z1;
 
 // ---------- Ambientaciones con identidad ----------
 /** Tres calles longitudinales repartidas en el ancho, con la calle central algo más ancha. */
@@ -55,6 +59,11 @@ export function arenaLanes(b: ArenaBounds): number[] {
 }
 
 /** ¿Cae `a` sobre la pieza central o su zona de respeto? */
+/** ¿Cae `a` sobre un atrezo sólido (mismo margen que `free()` al generar)? */
+function hitsDressing(a: ArenaCover, dressing: ArenaDressing[]): boolean {
+  return dressing.some((d) => d.solid && Math.abs(a.x - d.x) < (a.w + d.w) / 2 + 1.4 && Math.abs(a.z - d.z) < (a.d + d.d) / 2 + 1.4);
+}
+
 function hitsCenter(a: ArenaCover, center: ArenaCenter | null): boolean {
   if (!center) return false;
   return Math.abs(a.x - center.x) < (a.w + center.w) / 2 + 2.2 && Math.abs(a.z - center.z) < (a.d + center.d) / 2 + 2.2;
@@ -148,6 +157,7 @@ function patternSpots(kind: ArenaPattern, b: ArenaBounds, c: ArenaCenter, r: () 
  * coberturas a dos alturas, pieza central y atrezo de silueta sin invadir las calles.
  */
 export function generateArena(seed: number, b: ArenaBounds, count = 22, theme?: ArenaThemeId): ArenaLayout {
+  nextId = 1; // (ids deterministas: misma semilla → misma arena también en los ids)
   const r = rng(seed);
   if (!theme) {
     const covers: ArenaCover[] = [];
@@ -173,6 +183,7 @@ export function generateArena(seed: number, b: ArenaBounds, count = 22, theme?: 
 
 /** Cambio ligero tras el jefe: ~25 % fuera, otras tantas nuevas, ~30 % se desplazan un poco; otro color de acento. */
 export function mutateArena(prev: ArenaLayout, b: ArenaBounds, mode: ArenaMode = "survival"): ArenaLayout {
+  nextId = Math.max(0, ...prev.covers.map((c) => c.id), ...prev.dressing.map((d) => d.id)) + 1; // (ids nuevos sin pisar los que siguen vivos)
   const stage = prev.stage + 1, r = rng(prev.seed * 31 + stage * 7919);
   const themed = !!prev.center;
   const event = themed && mode === "survival" ? makeEvent(prev, stage, b, r) : null;
@@ -181,16 +192,15 @@ export function mutateArena(prev: ArenaLayout, b: ArenaBounds, mode: ArenaMode =
   if (event?.kind === "metro") covers = covers.filter((c) => !inZone(c, event)); // (la boca queda despejada)
   const removed = prev.covers.length - covers.length;
   // (una cobertura que se desplaza o llega nueva tampoco puede meterse en el atrezo sólido —fachadas y bobinas—)
-  const hitsDressing = (c: ArenaCover) => prev.dressing.some((d) => d.solid && Math.abs(c.x - d.x) < (c.w + d.w) / 2 + 0.2 && Math.abs(c.z - d.z) < (c.d + d.d) / 2 + 0.2);
   for (const c of covers) if (r() < 0.3) {
     const old = { x: c.x, z: c.z };
     c.x += (r() - 0.5) * 4; c.z += (r() - 0.5) * 4;
-    const ok = themed ? !clash(c, covers) && !hitsCenter(c, prev.center) && c.x > b.x0 + 2 && c.x < b.x1 - 2 : fits(c, covers, b);
-    if (!ok || hitsDressing(c) || c.x < b.x0 + 2 || c.x > b.x1 - 2) { c.x = old.x; c.z = old.z; }
+    const ok = (themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && !hitsDressing(c, prev.dressing);
+    if (!ok || !insideBounds(c, b) || (event?.kind === "metro" && inZone(c, event))) { c.x = old.x; c.z = old.z; }
   }
   for (let i = 0, tries = 0; i < removed && tries < 200; tries++) {
     const c = themed ? themedCover(prev.theme, prev.lanes[Math.floor(r() * 3)] ?? (b.x0 + b.x1) / 2, r() < 0.5 ? -1 : 1, b.z0 + 19 + r() * (b.z1 - b.z0 - 36), r() < 0.5, r) : piece(r, b);
-    if ((themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && !hitsDressing(c) && c.x > b.x0 + 2 && c.x < b.x1 - 2) { covers.push(c); i++; }
+    if ((themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && insideBounds(c, b) && !hitsDressing(c, prev.dressing) && !(event?.kind === "metro" && inZone(c, event))) { covers.push(c); i++; }
   }
   covers = covers.slice(0, prev.covers.length + 2);
   let accent = prev.accent; while (accent === prev.accent) accent = ACCENTS[Math.floor(r() * ACCENTS.length)];
