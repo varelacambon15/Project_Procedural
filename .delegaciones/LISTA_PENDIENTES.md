@@ -152,3 +152,9 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 34. Diseño y gráficos del hall y de las distintas salas.
 35. Auditar y pulir todos los apartados del juego: subida importante de calidad y solidez.
 36. Más contenido y diversión en los modos de juego que ya existen.
+
+## 10. Pedido del usuario (24/12/2026): súperes
+37. **Rehacer las animaciones de TODAS las súperes** (las 22 de `SUPER_IDS`: `overload`, `shockwave`, `storm`, `inferno`, `stasis`, `orbital`, `seekers`, `aegis`, `deadeye`, `vortex`, `sentry`, `zerog`, `timestop`, `leech`, `decoy`, `spirit`, `railgun`, `dash`, `dome`, `shards`, `core`, `torrent`). Cada una con su gesto propio de manos y dedos, cámara y arma; hoy salen todas de las claves de `src/game/supers.json` (`SuperFx.cast` → `Gun.superPose` / `Arms.override`). Hay que verlas con los brazos tácticos actuales. L.
+38. **Efectos espectaculares** en las súperes: carga, estallido, lo que dura y cierre, con sonido acorde. Sin luces reales nuevas, respetando «reducir destellos» y midiendo el rendimiento. (Entendido así por el contexto; el mensaje era «lo de los efectos espectaculares»: confirmar si se refería también a los de las armas u otra cosa.) L.
+- Los efectos están en `src/game/superfx.ts` y la torreta en `sentrymodel.ts`, que `CLAUDE.md` reserva al director: confirmar quién lo hace antes de tocarlos.
+- Orden propuesto: dos súperes de muestra (gesto y efecto juntos), las ve el usuario y después el resto por tandas.
