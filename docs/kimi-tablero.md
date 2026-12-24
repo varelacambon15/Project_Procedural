@@ -1,0 +1,29 @@
+# Tablero Kimi · Project Procedural (24/12)
+
+Coordinador: Kimi (director). 4 subagentes, un carril cada uno. Base de ramas nuevas: `origin/claude/reloj` (`49e9068d`).
+Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no comprobado.
+
+| Carril | Tarea | Estado | Rama | Commit | Pruebas | Sin comprobar |
+|---|---|---|---|---|---|---|
+| A | suite-rapida | en curso (director, clon PP-kimi) | `kimi/suite-rapida` | base `08354af1` | pass1 3/5: objetivos-sala 922,2s 41/41 · salas-secretas 749,4s 24/24 · miras_ads 444,8s 4/4 | resto pass1+pass2; replanteo tras ver perfiles |
+| A | recursos-peso | en curso (subagente A) | `kimi/recursos-peso` | — | script ligero (sin vitest/tsc por la línea base) | navegador/carga por escena |
+| A | codigo-muerto | en curso (subagente D al terminar) | `kimi/codigo-muerto` | — | escaneo AST ligero | usos dinámicos no detectables; tsc/tests diferidos |
+| B | niveles-sanos (turno 1) | lanzada | `kimi/b-niveles-sanos` | — | herramienta 2000/gen pendiente | — |
+| C | navegacion-coherente (turno 1) | lanzada | `kimi/c-navegacion-coherente` | — | pendiente | capturas si hay herramienta |
+| D | musica-transiciones (turno 1) | asignada al subagente D tras codigo-muerto | `kimi/d-musica-transiciones` (por crear) | — | — | — |
+| — | estado-al-dia (previa) | entregada | `kimi/estado-al-dia` | `66cfa560` | solo docs (74 líneas) | tsc/tests diferidos por línea base |
+| — | textos-idiomas (previa) | entregada | `kimi/textos-idiomas` | `8e941329` | 13/13 tests, tsc 0 | navegador en juego |
+
+## Carriles
+
+- **A · Solidez y rendimiento.** Orden: suite-rapida → robot-jugador → fugas → guardado-a-prueba → … (perfil de `PP-kimi/t3` por reusar; ver `decisiones-pendientes.md`).
+- **B · Niveles, modos y enemigos.** Orden: niveles-sanos → aparicion-justa → escuadra → jefes-pulido → … (worktree `PP-kimi-t6`).
+- **C · Interfaz, manejo y textos.** Orden: navegacion-coherente → hud-lectura → mando-completo → movil → … (worktree `PP-kimi-t5`).
+- **D · Economía, sonido ambiente, hall.** Orden: musica-transiciones → economia-100h → hall-detalle → volumen-igualado → … (subagente que hoy cierra `codigo-muerto` en `PP-kimi-t4`).
+
+## Reglas de coordinación
+
+- Una rama por tarea `kimi/<carril>-<tarea>`, salvo las previas `kimi/<tarea>` ya subidas.
+- Nunca más de una suite completa ni un navegador de pruebas a la vez. Medidas de rendimiento con los otros parados.
+- Cada 4 tareas terminadas: unión `kimi/union-<n>` + `tsc` + suite + aviso con tabla.
+- Decisiones del coordinador (prudentes y reversibles): `docs/decisiones-pendientes.md`.

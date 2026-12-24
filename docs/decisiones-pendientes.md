@@ -1,0 +1,8 @@
+# Decisiones pendientes del coordinador (Kimi)
+
+Anotadas el 24/12. Todas prudentes y reversibles; si el usuario decide otra cosa, se cambia y se anota aquí.
+
+1. **Worktrees reutilizados en vez de `../carril-*` nuevos.** Los subagentes A y D ya trabajan en `PP-kimi-t3/t4`; B y C reciben `PP-kimi-t6/t5` con ramas `kimi/b-*` y `kimi/c-*` creadas desde `origin/claude/reloj` (`49e9068d`). Motivo: cuatro checkouts nuevos (≈6.000 ficheros cada uno) falsearían más la medición de `suite-rapida`, que sigue corriendo en `PP-kimi`. Cada carril sigue teniendo su carpeta exclusiva y no pisa a otro. Reversible: se crean carpetas `carril-*` cuando la línea base cierre.
+2. **La pasada 2 de `suite-rapida` no tendrá la máquina en reposo.** Por orden expresa de trabajar los 4 carriles sin detenerse, habrá carga paralela ligera. En el informe se dirá tal cual; la comparación antes/después se hará con la misma carga en ambas pasadas siempre que se pueda, y si no, se repetirá el fichero afectado.
+3. **Playwright no está en `node_modules`** (verificado el 24/12: sin `playwright`, `@playwright/test` ni `playwright-core`). La tarea A `robot-jugador` no puede instalar dependencias nuevas sin permiso: el subagente A comprobará qué navegador hay en el sistema (Chrome/Edge del sistema, caché de Playwright) y, si no hay vía sin instalar, lo dejará en su informe y seguirá con la siguiente tarea de su carril.
+4. **Ramas previas conservan su nombre** (`kimi/recursos-peso`, `kimi/codigo-muerto`, `kimi/textos-idiomas`, `kimi/estado-al-dia`, `kimi/suite-rapida`): ya están subidas; renombrarlas rompería enlaces. Las nuevas nacen `kimi/<carril>-<tarea>` desde `claude/reloj`.
