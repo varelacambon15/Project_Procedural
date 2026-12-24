@@ -247,6 +247,18 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de coste del interior de Dummy.build (solo medición, tools/dummybuild-costes.ts):
+ *  apagada por defecto; encendida subdivide build por subbloques reales. */
+export const buildProbe = {
+  on: false,
+  glbMs: 0, legsMs: 0, torsoMs: 0, armsMs: 0, headMs: 0, armorMs: 0, dressMs: 0, gunMs: 0, shieldMs: 0,
+  totalMs: 0, calls: 0,
+  reset() {
+    this.glbMs = this.legsMs = this.torsoMs = this.armsMs = this.headMs = this.armorMs = this.dressMs = this.gunMs = this.shieldMs = 0;
+    this.totalMs = this.calls = 0;
+  },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -992,12 +1004,16 @@ export class Dummy {
   }
 
   private build(kind: Kind) {
+    const bp0 = buildProbe.on ? performance.now() : 0; let bpL = bp0;
+    const bpMark = buildProbe.on ? (k: "glbMs" | "legsMs" | "torsoMs" | "armsMs" | "headMs" | "armorMs" | "dressMs" | "gunMs" | "shieldMs") => { const t = performance.now(); buildProbe[k] += t - bpL; bpL = t; } : null;
+    const bpEnd = buildProbe.on ? () => { buildProbe.totalMs += performance.now() - bp0; buildProbe.calls++; } : null;
     // (encargo 72: los humanoides montan el GLB de su tipo; el muñeco de primitivas es la reserva hasta que cargue)
     const hs = humanoidFor(kind.key);
     if (hs) {
       const m = humanoidModelNow(hs);
-      if (m) { this.useModel(m, false); return; }
+      if (m) { this.useModel(m, false); bpMark?.("glbMs"); bpMark?.("legsMs"); bpMark?.("torsoMs"); bpMark?.("armsMs"); bpMark?.("headMs"); bpMark?.("armorMs"); bpMark?.("dressMs"); bpMark?.("gunMs"); bpMark?.("shieldMs"); bpEnd?.(); return; }
     }
+    bpMark?.("glbMs");
     const cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 4, 10);
     const L = this.look;
     if (!L) {
@@ -1022,8 +1038,10 @@ export class Dummy {
         const vein = veinMat(kind); if (vein) { add(new THREE.BoxGeometry(0.012, 0.42, 0.012), vein, -0.4, 0.088, null); add(new THREE.BoxGeometry(0.012, 0.36, 0.012), vein, -0.9, 0.1, null); }
       }
     }
+    bpMark?.("legsMs");
     this.part(new THREE.BoxGeometry(0.36, 0.2, 0.2), skinDark, 0, 1.38, 0, "body");
     this.part(cap(0.19, 0.38), skin, 0, 1.68, 0, "body").scale.set(1.15, 1, 0.75);
+    bpMark?.("torsoMs");
     // Brazos colgando del hombro (giran desde ahí al andar y al golpear, no desde el centro)
     // (brazo con codo: brazo, antebrazo algo doblado hacia delante y guante; antes era un solo «palo»)
     const arm = (x: number) => {
@@ -1037,12 +1055,14 @@ export class Dummy {
     };
     const armL = arm(-0.3), armR = arm(0.3);
     if (L) this.armsH = [armL, armR];
+    bpMark?.("armsMs");
     this.part(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), skinDark, 0, 1.98, 0, "body");
     this.part(new THREE.SphereGeometry(0.13, 16, 12), skin, 0, 2.13, 0, "head").scale.set(1, 1.12, 1.02);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.08, 24), new THREE.MeshBasicMaterial({ color: 0xe8a040 }));
     ring.position.set(0, 1.7, 0.145); this.body.add(ring);
     // Los muñecos más duros llevan chaleco (solo estética: no es una capa de armadura)
     if (kind.key !== "basic" || L?.vest !== undefined && L.extras.includes("vest")) this.part(new THREE.BoxGeometry(0.46, 0.48, 0.34), vest, 0, 1.68, 0, "body");
+    bpMark?.("headMs");
     if (L) {
       if (L.extras.includes("helmet")) { const h = this.part(new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), vest, 0, 2.17, 0, "head"); h.scale.set(1.05, 0.9, 1.1); }
       if (L.extras.includes("pack")) this.part(new THREE.BoxGeometry(0.34, 0.4, 0.16), skinDark, 0, 1.66, -0.26, "body");
@@ -1067,12 +1087,15 @@ export class Dummy {
       const vein = veinMat(kind);
       if (vein) { for (const x of [-0.31, 0.31]) this.part(new THREE.BoxGeometry(0.012, 0.4, 0.012), vein, x, 1.55, 0.07, null); this.part(new THREE.BoxGeometry(0.014, 0.3, 0.012), vein, 0.06, 1.66, 0.205, null); }
     }
+    bpMark?.("armorMs");
     if (L) { this.bulkUp(kind); this.dressKind(kind); }
+    bpMark?.("dressMs");
     // Soldados: arma en las manos, apuntando al frente (fusil corto o fusil largo con mira)
     if (kind.gun) {
       const g = this.gunProp(kind.gun === "sniper" || kind.gun === "crossbow"); if (kind.gun === "crossbow") g.add(this.crossbowProp()); g.position.set(0.12, 1.55, 0.26); this.body.add(g);
       for (const [x, rz] of [[-0.3, 0.18], [0.3, -0.18]] as const) { const arm = this.body.children.find((o) => o.position.x === x && o.position.y === 1.86); if (arm) { arm.rotation.set(-1.25, 0, rz * 0.4); arm.position.set(x * 0.75, 1.84, 0.04); } }
     }
+    bpMark?.("gunMs");
     // Guardián: placas de armadura y un escudo frontal grande (las balas rebotan; hay que rodearlo o darle en las piernas)
     if (kind.shield) {
       for (const [w, h, d, x, y, z] of [[0.52, 0.5, 0.36, 0, 1.68, 0], [0.24, 0.12, 0.3, -0.3, 1.88, 0], [0.24, 0.12, 0.3, 0.3, 1.88, 0]] as const) this.part(new THREE.BoxGeometry(w, h, d), robotMetal, x, y, z, "body");
@@ -1080,6 +1103,7 @@ export class Dummy {
       this.part(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }), -0.05, 1.75, 0.47, null);
       sh.rotation.x = -0.06;
     }
+    bpMark?.("shieldMs"); bpEnd?.();
   }
 
   /** Arma del soldado (cajas mirando a +Z del juego): en las manos del muñeco o en la mano del nodo del GLB. */
