@@ -2774,8 +2774,8 @@ async function boot() {
   const radarEl = $("radarhud");
   const rTape = radarEl.querySelector<HTMLElement>(".rtape")!, rBlips = radarEl.querySelector<HTMLElement>(".rblips")!;
   const rMap = radarEl.querySelector<HTMLCanvasElement>(".rmap")!, rMapCtx = rMap.getContext("2d")!;
-  const R_CARDS: [string, number][] = [["N", 0], ["NE", Math.PI / 4], ["E", Math.PI / 2], ["SE", 3 * Math.PI / 4], ["S", Math.PI], ["SW", 5 * Math.PI / 4], ["W", 3 * Math.PI / 2], ["NW", 7 * Math.PI / 4]];
-  const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
+  const R_CARDS: [string, number][] = [["radar.card.n", 0], ["radar.card.ne", Math.PI / 4], ["radar.card.e", Math.PI / 2], ["radar.card.se", 3 * Math.PI / 4], ["radar.card.s", Math.PI], ["radar.card.sw", 5 * Math.PI / 4], ["radar.card.w", 3 * Math.PI / 2], ["radar.card.nw", 7 * Math.PI / 4]];
+  const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = t(c); i.dataset.i18n = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
   let radarT = 1, radarWasMap = false;
   /** Lo que se marca en el mapa de la incursión: lo que sabe raid.ts y el botín del suelo, con el color de su rareza. */

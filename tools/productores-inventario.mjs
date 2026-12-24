@@ -6,7 +6,7 @@
 // Literales: say("…")/key:"…"/announce("…") en cada fichero productor. Plantillas: dominio = unión de tipos o
 // registro citado, restringido por las guardas de producibilidad del propio sitio (comentadas con línea).
 // Clasifica: falta par (incluye producible ausente de ambos), vacía, huecos descuadrados, sin uso (barrido
-// completo src/** + index.html), ES=EN. La brújula del radar (main.ts:2777) se declara al final: texto fijo.
+// completo src/** + index.html), ES=EN. La brújula del radar entra como productor `radar.card.*` de main.ts.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,6 +90,7 @@ domain("hallprops prompt uso", "hallprops.ts:479 (HallPropId :19 menos furniture
   const stations = [...hpSrc.match(/STATIONS = \[([^\]]+)\]/)[1].matchAll(/"(\w+)"/g)].map((x) => x[1]);
   domain("hallprops estación", "hallprops.ts:83,479 (STATIONS)", stations.map((s) => `hb.st.${s}`));
 }
+domain("main brújula radar", "main.ts:2777-2778 (radar.card.* con data-i18n; posiciones sin cambios en :2848)", ["n", "ne", "e", "se", "s", "sw", "w", "nw"].map((k) => `radar.card.${k}`));
 
 // --- Uso real global declarado (barrido completo, lección taller/hud-textos) ---
 const files = [];
@@ -123,5 +124,5 @@ console.log("|---|---|---|---|");
 for (const r of rows.filter((r) => r.probs.length)) console.log(`| ${r.k} | ${esc(r.cite)} | ${r.probs.join("; ")} | ${esc(r.en)} / ${esc(r.es)} |`);
 console.log(`\nBarrido completo: ${corpusFiles.length} ficheros .ts de src/** + index.html; patrones dinámicos con punto: ${dynPrefixes.length}.`);
 console.log("Consumidores por variable en main.ts (solo lectura, ya inventariados en hud-textos): t(tk.key):2741, t(h.key)/t(kindHud):2747, t(ch.key):2750, t(g.tag):2767, t(hallProps.prompt):3300, t(shaftEv.prompt):3303, t(extra.key):3306.");
-console.log("Brújula: main.ts:2777 R_CARDS = letras fijas N/NE/E/SE/S/SW/W/NW pintadas una vez en rTicks (:2778) y solo movidas en radarHud (:2848): texto fijo SIN clave i18n (declarado; ver informe).");
+console.log("Brújula: main.ts:2777-2778 usa radar.card.* con data-i18n (ES SO/O/NO frente a EN SW/W/NW); radarHud (:2848) solo mueve las marcas, sin tocar texto ni posiciones.");
 console.log("Fallback: ningún productor declara respaldo ante clave ausente; t() devuelve la propia clave si falta (i18n.ts:437-438), así que una clave producible ausente se vería cruda en pantalla.");
