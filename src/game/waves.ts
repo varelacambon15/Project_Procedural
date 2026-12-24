@@ -7,7 +7,8 @@ import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose } from "./dispose";
 import { blastDamage, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
-import { Squad, type SquadEnv } from "./squad";
+import { MUTE, Squad, type SquadEnv } from "./squad";
+import { killCallout } from "./squadai";
 import type { WarnKind } from "./warnsfx";
 import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
 import type { Radio } from "./radio";
@@ -517,11 +518,13 @@ export class Waves {
       pts[i] = { x: d.group.position.x, z: d.group.position.z };
     }
   }
-  /** El jugador ha caído: lo celebra por radio el humanoide vivo más cercano (aviso «kill»). */
+  /** El jugador ha caído: lo celebra por radio el humanoide vivo más cercano (aviso «kill», selección pura en squadai). */
   playerDown() {
     const L = this.radio ? this.listener?.() : null; if (!L) return;
-    const pl = this.player(); let best: Dummy | null = null;
-    for (const d of this.alive) if (d.alive && (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss && !["warden", "glitch", "caster"].includes(d.kind.key) && (!best || d.group.position.distanceTo(pl) < best.group.position.distanceTo(pl))) best = d;
+    const pl = this.player();
+    const hum = this.alive.filter((d) => d.alive && (!d.kind.shape || d.kind.shape === "humanoid") && !d.kind.boss);
+    const call = killCallout(hum.map((d) => ({ id: d.num, pos: { x: d.group.position.x, z: d.group.position.z }, alive: true, kind: d.kind.key })), { x: pl.x, z: pl.z }, (k) => !MUTE.has(k));
+    const best = call ? hum.find((d) => d.num === call.num) : null;
     if (best) this.radio!.say("kill", best.num, best.center, L.pos, L.quat, this.clock + 100); // (+100: fuera de la puerta de separación)
   }
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */
