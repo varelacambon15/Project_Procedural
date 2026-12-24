@@ -16,6 +16,7 @@ import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
 import { COLLECTIBLES, collectState } from "./hallcollect";
+import { BOSS_TROPHIES, emptyHallSummary, formatRecord, sanitiseRecords, trophyState, type HallRecords, type HallSummary } from "./hallreact";
 
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
 /** Entreplanta comprable: altura de la pisada y escalera (x0, x1, z0 suelo, z1 pisada). */
@@ -101,6 +102,8 @@ export class HallProps {
   private station: Station = "ambient"; private beatT = 0; private nextNote = 0; private step = 0; private radioGain: GainNode | null = null;
   private time = 0; private lastPlayer = new THREE.Vector3();
   private showcaseSlots: { item: THREE.Object3D; name: THREE.Object3D; empty: THREE.Object3D }[] = [];
+  private trophySlots: { medal: THREE.Mesh; label: THREE.Mesh; dim: THREE.Mesh }[] = [];
+  private boardCv = document.createElement("canvas"); private boardCtx: CanvasRenderingContext2D | null = null; private boardTex: THREE.CanvasTexture | null = null;
 
   constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], shootables: THREE.Object3D[], private hooks: HallHooks) {
     // Cada objeto se construye en su propio grupo (con sus colisiones, blancos y puntos de uso) y solo se añade al hall
@@ -280,6 +283,7 @@ export class HallProps {
     for (const it of this.items.values()) dressObject(it.group, 0.8);
     this.apply(new Set());
     this.buildShowcase();
+    this.buildHallBoard();
   }
 
   /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
@@ -329,6 +333,64 @@ export class HallProps {
   setCollectibles(ids: ReadonlySet<string>) {
     for (const [i, s] of collectState(ids).entries()) { const slot = this.showcaseSlots[i]; if (!slot) continue; slot.item.visible = s.owned; slot.name.visible = s.owned; slot.empty.visible = !s.owned; }
   }
+
+  /** Panel que reacciona (★4): trofeos de jefe y marcador de récords en la pared del fondo
+   *  (x 17,5, z 27,8; centro y 2,55, base a 1,1 m sobre las cajas de la esquina). Sin collider
+   *  nuevo: no toca puestos, paso ni el centro decorable. 10 medallas (2×5) + marcador dinámico. */
+  private buildHallBoard() {
+    const g = new THREE.Group(); g.position.set(-17.5, 2.55, 27.78); g.rotation.y = Math.PI; this.scene.add(g);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.9, 0.12), dark); back.castShadow = back.receiveShadow = true; g.add(back);
+    const plane = (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
+      const cv = document.createElement("canvas"); cv.width = px; cv.height = Math.max(16, Math.round(px * h / w));
+      draw(cv.getContext("2d")!, cv.width, cv.height);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }));
+    };
+    const head = plane(3.2, 0.36, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#d8a84a"; c.fillRect(0, 0, W, 4); c.fillStyle = "#e8eef2"; c.font = "bold 34px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("hr.title"), W / 2, H / 2 + 2); });
+    head.position.set(0, 1.26, 0.08); g.add(head);
+    const golds = [0xd8a84a, 0xc0c8d0, 0xb0703a, 0x9a7ab8, 0xd8a84a, 0xc0c8d0, 0x7ac8e8, 0xc0c8d0, 0xb87ad0, 0xd8a84a];
+    BOSS_TROPHIES.forEach((tr, i) => {
+      const col = i % 5, row = Math.floor(i / 5), x = (col - 2) * 1.08, y = 0.8 - row * 0.66;
+      const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), new THREE.MeshStandardMaterial({ color: golds[i % golds.length], metalness: 0.65, roughness: 0.35 }));
+      medal.rotation.x = Math.PI / 2; medal.position.set(x, y, 0.14); medal.castShadow = true; g.add(medal);
+      const label = plane(1.0, 0.18, 256, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#e8eef2"; c.font = "bold 25px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${tr.stage.toUpperCase()} ${tr.boss.toUpperCase()}`, W / 2, H / 2 + 1); });
+      label.position.set(x, y - 0.29, 0.08); g.add(label);
+      const dim = plane(0.34, 0.34, 128, (c, W, H) => { c.fillStyle = "#3a3f46"; c.fillRect(0, 0, W, H); c.fillStyle = "#7fe6ff"; c.font = "bold 64px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("?", W / 2, H / 2); });
+      dim.position.set(x, y, 0.08); g.add(dim);
+      this.trophySlots.push({ medal, label, dim });
+    });
+    this.boardCv.width = 1024; this.boardCv.height = 168;
+    this.boardCtx = this.boardCv.getContext("2d");
+    this.boardTex = new THREE.CanvasTexture(this.boardCv); this.boardTex.colorSpace = THREE.SRGBColorSpace;
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.85), new THREE.MeshBasicMaterial({ map: this.boardTex, toneMapped: false }));
+    board.position.set(0, -0.98, 0.08); g.add(board);
+    this.setHallSummary(emptyHallSummary());
+  }
+  private drawRecords(rec: HallRecords) {
+    const c = this.boardCtx; if (!c) return;
+    const W = this.boardCv.width, H = this.boardCv.height;
+    c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#7fe6ff"; c.fillRect(0, 0, W, 4);
+    c.font = "bold 30px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillStyle = "#e8eef2"; c.fillText(t("hr.records"), W / 2, 30);
+    const cols: [string, number][] = [[t("hr.survival"), rec.survival], [t("hr.defense"), rec.defense], [t("hr.shaft"), rec.shaft], [t("hr.gallery"), rec.gallery]];
+    cols.forEach(([name, v], i) => {
+      const x = W * (i + 0.5) / 4;
+      c.fillStyle = "#9fb2bf"; c.font = "bold 20px monospace"; c.fillText(name, x, 82);
+      c.fillStyle = "#ffd0ec"; c.font = "bold 52px monospace"; c.fillText(formatRecord(v), x, 128);
+    });
+    if (this.boardTex) this.boardTex.needsUpdate = true;
+  }
+  /** Enciende/apaga los trofeos y repinta el marcador de récords (por defecto, todo apagado). */
+  setHallSummary(summary: HallSummary) {
+    for (const [i, tr] of trophyState(summary.bosses).entries()) {
+      const slot = this.trophySlots[i]; if (!slot) continue;
+      slot.medal.visible = tr.owned; slot.label.visible = tr.owned; slot.dim.visible = !tr.owned;
+    }
+    this.drawRecords(sanitiseRecords(summary.records));
+  }
+
 
   /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
    *  Los de pared, el armero y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */

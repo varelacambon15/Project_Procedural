@@ -14,10 +14,15 @@
 // cambia de tono y velocidad según el ánimo.
 import * as THREE from "three";
 import { getLang, t } from "../i18n";
+import { lastRunEvent, lastRunModeKey, lastRunMood, lastRunSignature, sanitiseLastRun, type LastRunSummary } from "./hallreact";
+export type { LastRunSummary };
 
 export interface HallBotOpts {
   /** Dónde va la plataforma (en el suelo) y hacia dónde mira al empezar (ángulo Y). */ pos: THREE.Vector3; rotY: number;
   /** Nombre del jugador (ajustes) y volumen 0..1. */ name: () => string; volume: () => number; voice: () => boolean;
+  /** Última partida terminada (★4): si devuelve un resumen, el asistente lo comenta al entrar
+   *  al hall en vez del saludo (una sola vez por partida: se deduplica por huella). */
+  lastRun?: () => LastRunSummary | null;
 }
 /** Estados de ánimo (cada uno es una cara). */
 export type Mood = "happy" | "neutral" | "angry" | "furious" | "hurt" | "sad" | "surprised" | "sleepy" | "excited" | "smug" | "curious";
@@ -25,7 +30,7 @@ export type BotEvent = "raidWon" | "raidLost" | "levelUp" | "lowCredits" | "newS
 
 const W = 512, H = 300;
 /** Cuántas frases hay de cada tipo (claves bot.<tipo>.0 … N-1 en i18n). */
-export const BOT_LINES = { idle: 14, shot: 8, rage: 6, forgive: 4, near: 5, bored: 4, wake: 3, raidWon: 3, raidLost: 3, levelUp: 3, lowCredits: 3, newSuper: 3, newGadget: 3, furnitureFull: 3, drone: 5 } as const;
+export const BOT_LINES = { idle: 14, shot: 8, rage: 6, forgive: 4, near: 5, bored: 4, wake: 3, raidWon: 3, raidLost: 3, levelUp: 3, lowCredits: 3, newSuper: 3, newGadget: 3, furnitureFull: 3, drone: 5, lastRunWon: 3, lastRunLost: 3 } as const;
 
 /** Forma de la cara por ánimo: apertura de ojos, cejas (+ fruncidas, − de pena), sonrisa (−1..1), boca abierta, ojos felices (^ ^), color. */
 interface Face { eye: number; brow: number; browY: number; smile: number; open: number; happyEyes: number; color: [number, number, number]; cheeks: number }
@@ -60,7 +65,7 @@ export class HallBot {
   private tex: THREE.CanvasTexture;
   private time = 0; private drawT = 0; private blinkT = 2.5; private blink = 0; private doubleBlink = false;
   private talkT = 0; private sub = ""; private subT = 0;
-  private idleT = 25; private lastLine: Record<string, number> = {}; private greetCd = 0; private wasIn = false;
+  private idleT = 25; private lastLine: Record<string, number> = {}; private greetCd = 0; private wasIn = false; private lastRunSeen = "";
   private look = new THREE.Vector2(); private gaze = new THREE.Vector2(); private saccade = new THREE.Vector2(); private saccT = 1;
   /** Ánimo actual (con su duración), ánimo al que vuelve y cara interpolada. */
   private mood: Mood = "happy"; private moodT = 0; private base: Mood = "happy";
@@ -123,6 +128,24 @@ export class HallBot {
   /** ¿Tiene algo pendiente de comentar al entrar al hall? */
   get hasPending() { return this.pending !== null; }
 
+  /** Comenta la última partida con sus cifras (modo, bajas, créditos y récord), ★4. En el hall lo
+   *  dice al momento; fuera, queda pendiente para la entrada. La misma partida no se comenta dos
+   *  veces (huella), y la variante no se repite dos veces seguidas (lastLine en pick). */
+  commentLastRun(raw: LastRunSummary | null, force = false): boolean {
+    const r = sanitiseLastRun(raw); if (!r) return false;
+    const sig = lastRunSignature(r); if (sig === this.lastRunSeen) return false;
+    this.lastRunSeen = sig;
+    const kind = lastRunEvent(r), mood = lastRunMood(r);
+    const mk = lastRunModeKey(r.mode);
+    const { text, key } = this.pick(kind, {
+      mode: mk ? t(mk) : r.mode, kills: r.kills, cr: r.credits,
+      rec: r.recordBroken ? t("bot.lastRunRecord") : "",
+    });
+    if (this.wasIn || force) { this.say(text, mood, true, key); this.greetCd = 90; }
+    else this.pending = { text, mood, key };
+    return true;
+  }
+
   /** Cada fotograma: `inHall` = el jugador está en el hall; `player` y `camDir` (dirección de la cámara) para mirarle. */
   update(dt: number, inHall: boolean, player: THREE.Vector3, camDir?: THREE.Vector3) {
     this.time += dt; this.greetCd = Math.max(0, this.greetCd - dt); this.nearCd = Math.max(0, this.nearCd - dt);
@@ -131,7 +154,9 @@ export class HallBot {
     if (this.anger > 0) { const was = this.anger; this.anger = Math.max(0, this.anger - dt * 0.3); if (was > 0 && this.anger === 0) this.line("forgive", "smug"); }
     if (inHall && !this.wasIn) {
       this.ignored = 0;
-      if (this.pending) { this.say(this.pending.text, this.pending.mood, true, this.pending.key); this.pending = null; this.greetCd = 90; }
+      const lr = this.o.lastRun ? this.o.lastRun() : null;
+      if (lr && this.commentLastRun(lr, true)) { this.pending = null; this.greetCd = 90; }
+      else if (this.pending) { this.say(this.pending.text, this.pending.mood, true, this.pending.key); this.pending = null; this.greetCd = 90; }
       else if (this.greetCd <= 0) { this.greet(); this.greetCd = 90; }
       this.idleT = 35 + Math.random() * 25;
     }
@@ -190,10 +215,10 @@ export class HallBot {
     const n = this.o.name().trim(), k = Math.floor(Math.random() * 3);
     this.say(n ? t(`bot.hello.${k}`, { n }) : t(`bot.helloAnon.${k}`), "happy", true, n ? `bot.hello.${k}` : `bot.helloAnon.${k}`);
   }
-  private pick(kind: keyof typeof BOT_LINES) {
+  private pick(kind: keyof typeof BOT_LINES, params: Record<string, string | number> = {}) {
     const n = BOT_LINES[kind]; let k = Math.floor(Math.random() * n); if (n > 1 && k === this.lastLine[kind]) k = (k + 1) % n; this.lastLine[kind] = k;
     const key = `bot.${kind}.${k}`;
-    return { text: t(key, { n: this.o.name().trim() || t("bot.friend") }), key };
+    return { text: t(key, { n: this.o.name().trim() || t("bot.friend"), ...params }), key };
   }
   private line(kind: keyof typeof BOT_LINES, mood: Mood, interrupt = false) { const p = this.pick(kind); this.say(p.text, mood, interrupt, p.key); }
   private setMood(m: Mood, sec: number) { this.mood = m; this.moodT = sec; }
