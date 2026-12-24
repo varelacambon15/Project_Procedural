@@ -94,6 +94,25 @@ describe("MusicDirector: entradas sin corte", () => {
     });
   });
 
+  it("carga lenta sin error: la pista vieja no se retira a los 6 s; si la nueva falla, sí", () => {
+    withFakeAudio(() => {
+      const m = new MusicDirector("./music/");
+      const tgt = (id: string) => (m as unknown as { decks: Array<{ id: string; target: number }> }).decks.find((d) => d.id === id);
+      m.update(1 / 60, { scene: "raid", intensity: 0 });
+      const a = deck(m, "i1")!;
+      a.el.readyState = 4; a.el.paused = false; a.el.currentTime = 42;
+      m.update(1 / 60, { scene: "raid", intensity: 0 });
+      expect(a.started).toBe(true);
+      m.update(1 / 60, { scene: "raid", intensity: 1 });
+      const b = deck(m, "i2")!;
+      tick(m, 480, { scene: "raid", intensity: 1 }); // 8 s sin metadatos: antes la vieja se retiraba (hueco)
+      expect(tgt("i1")!.target).toBe(1);
+      (b.el as unknown as { error: unknown }).error = { code: 4 };
+      tick(m, 3, { scene: "raid", intensity: 1 });
+      expect(tgt("i1")!.target).toBe(0); // fallida de verdad: no se deja la música equivocada sonando
+    });
+  });
+
   it("al cambiar de capa espera a los metadatos y entra en el mismo punto, no desde el principio", () => {
     withFakeAudio(() => {
       const m = new MusicDirector("./music/");
