@@ -5,6 +5,8 @@
 export interface TouchState {
   moveX: number; moveZ: number; lookDX: number; lookDY: number;
   fire: boolean; aim: boolean; sprint: boolean; crouch: boolean;
+  /** El botón de usar sigue pulsado (recoger del suelo al soltar, equipar al mantener, como E en teclado). */
+  useHeld: boolean;
   /** Botones pulsados desde la última lectura: jump, reload, use, swap, inv, pause, inspect. */
   pressed: Set<string>;
 }
@@ -14,7 +16,7 @@ const STICK_R = 56; // radio del joystick (px)
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;
-  fire = false; aim = false; sprint = false; crouch = false;
+  fire = false; aim = false; sprint = false; crouch = false; useHeld = false;
   pressed = new Set<string>();
   private el: HTMLDivElement;
   private knob!: HTMLDivElement; private base!: HTMLDivElement;
@@ -64,6 +66,7 @@ export class TouchControls implements TouchState {
       if (b === "fire") { this.fire = true; this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
       else if (b === "aim") { this.aimToggle = !this.aimToggle; this.aim = this.aimToggle; }
       else if (b === "crouch") this.crouch = true;
+      else if (b === "use") { this.pressed.add(b); this.useHeld = true; }
       else this.pressed.add(b);
       return;
     }
@@ -98,11 +101,12 @@ export class TouchControls implements TouchState {
       btn.classList.remove("on");
       if (btn.dataset.b === "fire") this.fire = false;
       if (btn.dataset.b === "crouch") this.crouch = false;
+      if (btn.dataset.b === "use") this.useHeld = false;
     }
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
-    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = false; this.lookers.clear();
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = false; this.lookers.clear();
     this.lookDX = this.lookDY = 0; this.pressed.clear();
     this.el.querySelectorAll(".on").forEach((x) => x.classList.remove("on"));
   }
