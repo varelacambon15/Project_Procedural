@@ -4,6 +4,7 @@
 // dibujo en vez de cuatro, en la pasada normal y en la de sombras.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { coloca, suelta } from "./geomrapida";
 import { EDGE_M, RELIEF_M, TONE_M, enemyRelief, faceDetail, reliefTexture, toneTexture } from "./enemydetail";
 
 /**
@@ -66,12 +67,11 @@ const CLOTH = /^mat_traje$/;
 /** Geometría sin índices de una malla con su color, brillo, emisivo y (opcional) detalle de superficie por vértice. */
 function vertexPbrGeometry(m: THREE.Mesh, conUv: boolean, bakeEm: (m: THREE.MeshStandardMaterial) => boolean, detail: boolean, seq = 0, local = true): THREE.BufferGeometry {
   const src = m.material as THREE.MeshStandardMaterial;
-  const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-  const oc = g.attributes.color as THREE.BufferAttribute | undefined; // (sombra de los rincones que traen los modelos de Tripo: multiplica al color)
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && !(conUv && k === "uv")) g.deleteAttribute(k);
+  const g = suelta(m.geometry, conUv ? ["position", "normal", "uv", "color"] : ["position", "normal", "color"]);
+  const oc = g.attributes.color as THREE.BufferAttribute | undefined; g.deleteAttribute("color"); // (sombra de los rincones que traen los modelos de Tripo: multiplica al color)
   if (!g.attributes.normal) g.computeVertexNormals();
   const fd = detail ? faceDetail(g, m.geometry) : null;
-  if (local) { m.updateMatrix(); g.applyMatrix4(m.matrix); } // (al espacio del padre)
+  if (local) { m.updateMatrix(); coloca(g, m.matrix); } // (al espacio del padre)
   const n = g.attributes.position.count, col = new Float32Array(n * 3), R = detail ? 4 : 2, rm = new Float32Array(n * R), em = new Float32Array(n * 3);
   const c = src.color ?? new THREE.Color(1, 1, 1);
   // (emisivo ya multiplicado por su intensidad: es lo que suma el material estandar en totalEmissiveRadiance)
@@ -105,33 +105,58 @@ function igualaTipos(geos: THREE.BufferGeometry[]) {
   }
 }
 
+/** Geometría con atributos comunes a varios enemigos: al soltarla no se borran de la gráfica los que otros siguen usando. */
+export class GeometriaComun extends THREE.BufferGeometry {
+  comunes: string[] = [];
+  dispose() { const g = this.attributes, quedan = this.comunes.filter((k) => g[k]).map((k) => [k, g[k]] as const); for (const [k] of quedan) delete g[k]; super.dispose(); for (const [k, a] of quedan) g[k] = a; }
+}
+/** Forma ya fundida de un juego de piezas: todo menos el color, que es lo que cambia de un enemigo a otro. */
+interface Molde { g: THREE.BufferGeometry; ctr: THREE.Vector3; piezas: { n: number; oc: Float32Array | null }[] }
+const moldes = new Map<string, Molde>(), ids = new WeakMap<object, number>(); let sig = 0;
+export const idDe = (o: object) => { let i = ids.get(o); if (!i) ids.set(o, i = ++sig); return i; };
+/** Para comparar en las pruebas. */ export const moldesActivos = { on: true, get n() { return moldes.size; } };
+const claveDe = (meshes: THREE.Mesh[], bakeEm: (m: THREE.MeshStandardMaterial) => boolean, detail: boolean, centro?: THREE.Vector3) => meshes.map((m) => {
+  const s = m.material as THREE.MeshStandardMaterial, e = s.emissive && bakeEm(s) ? `${s.emissive.getHex()}*${s.emissiveIntensity}` : ""; m.updateMatrix();
+  return `${idDe(m.geometry)},${s.name},${s.roughness},${s.metalness},${e},${m.matrix.elements.map((x) => +x.toFixed(5))}`;
+}).join("|") + `|${detail}|${centro ? centro.toArray().map((x) => x.toFixed(5)) : ""}`;
+
 /**
  * Fusiona `meshes` (hermanas: mismo padre) en una malla hija de ese padre, con el color, la rugosidad y la metalicidad
  * de cada material horneados en sus vértices. Devuelve null si no se puede (atributos incompatibles).
+ * `centro`: origen de la malla (sin él, el centro de sus piezas). La forma se funde una vez por juego de piezas y se reutiliza:
+ * montar un enemigo repetido solo cuesta pintar sus colores.
  */
-export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material, bakeEm: (m: THREE.MeshStandardMaterial) => boolean = () => false, detail = false): THREE.Mesh | null {
+export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material, bakeEm: (m: THREE.MeshStandardMaterial) => boolean = () => false, detail = false, centro?: THREE.Vector3): THREE.Mesh | null {
   if (meshes.length < (detail ? 1 : 2)) return null;
   const parent = meshes[0].parent; if (!parent) return null;
-  // (16/12 pase 3: si todas las piezas traen UV se conserva — la textura procedural del acabado va como `map`
-  // del material fundido; si alguna no trae, se quitan todas para que `mergeGeometries` no descarte el grupo)
-  const conUv = meshes.every((m) => !!m.geometry.attributes.uv);
-  const geos: THREE.BufferGeometry[] = [];
-  for (const m of meshes) {
-    const g = vertexPbrGeometry(m, conUv, bakeEm, detail, geos.length);
-    geos.push(g);
+  const clave = moldesActivos.on ? claveDe(meshes, bakeEm, detail, centro) : ""; let q = moldes.get(clave);
+  if (!q) {
+    // (16/12 pase 3: si todas las piezas traen UV se conserva — la textura procedural del acabado va como `map`
+    // del material fundido; si alguna no trae, se quitan todas para que `mergeGeometries` no descarte el grupo)
+    const conUv = meshes.every((m) => !!m.geometry.attributes.uv), geos: THREE.BufferGeometry[] = [], piezas: Molde["piezas"] = [];
+    for (const m of meshes) {
+      const g = vertexPbrGeometry(m, conUv, bakeEm, detail, geos.length), n = g.attributes.position.count, oc = m.geometry.attributes.color as THREE.BufferAttribute | undefined, ix = m.geometry.index;
+      let k: Float32Array | null = null; if (oc) { k = new Float32Array(n); for (let i = 0; i < n; i++) k[i] = oc.getX(ix ? ix.getX(i) : i); }
+      geos.push(g); piezas.push({ n, oc: k });
+    }
+    igualaTipos(geos);
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) return null;
+    merged.computeBoundingBox();
+    // (el origen de la malla, en el centro de sus piezas: `getWorldPosition` sigue dando dónde está la pieza)
+    const ctr = centro?.clone() ?? merged.boundingBox!.getCenter(new THREE.Vector3());
+    merged.translate(-ctr.x, -ctr.y, -ctr.z); merged.computeBoundingBox(); merged.computeBoundingSphere(); q = { g: merged, ctr, piezas }; if (clave) moldes.set(clave, q);
   }
-  igualaTipos(geos);
-  const merged = mergeGeometries(geos, false);
-  for (const g of geos) g.dispose();
-  if (!merged) return null;
-  merged.computeBoundingBox();
-  // (el origen de la malla, en el centro de sus piezas: `getWorldPosition` sigue dando dónde está la pieza)
-  const ctr = merged.boundingBox!.getCenter(new THREE.Vector3());
-  merged.translate(-ctr.x, -ctr.y, -ctr.z); merged.computeBoundingSphere();
-  const out = new THREE.Mesh(merged, mat);
-  out.position.copy(ctr); out.name = `${parent.name}_f`;
+  const g = new GeometriaComun(), n = q.g.attributes.position.count, col = new Float32Array(n * 3); let v = 0;
+  for (const k of Object.keys(q.g.attributes)) if (k !== "color") { g.setAttribute(k, q.g.attributes[k]); g.comunes.push(k); }
+  meshes.forEach((m, i) => { const c = (m.material as THREE.MeshStandardMaterial).color ?? BLANCO, { n: z, oc } = q!.piezas[i]; for (let j = 0; j < z; j++, v += 3) { const o = oc ? oc[j] : 1; col[v] = c.r * o; col[v + 1] = c.g * o; col[v + 2] = c.b * o; } });
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.boundingBox = q.g.boundingBox!.clone(); g.boundingSphere = q.g.boundingSphere!.clone();
+  const out = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(g, mat);
+  out.position.copy(q.ctr); out.name = `${parent.name}_f`;
   out.castShadow = meshes.some((m) => m.castShadow); out.receiveShadow = meshes.some((m) => m.receiveShadow);
   parent.add(out);
   for (const m of meshes) parent.remove(m);
   return out;
 }
+const BLANCO = new THREE.Color(1, 1, 1);

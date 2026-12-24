@@ -1237,8 +1237,7 @@ export class Dummy {
     const g = new THREE.Group(); g.name = f.parent!.name; if (!this.model!.humanoid) L = L.filter((m) => !/luz|lente|energia/.test((m.material as THREE.Material).name)); if (!L.length) return; // (las luces van aparte)
     const ms = L.map((m) => { const c = new THREE.Mesh(m.geometry, mats.get((m.material as THREE.Material).name) ?? m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.userData.zone = zone; g.add(c); return c; });
     if (this.variant && this.model!.humanoid) this.dress(ms);
-    const n = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", true); if (!n) return;
-    n.geometry.translate(n.position.x - f.position.x, n.position.y - f.position.y, n.position.z - f.position.z); n.geometry.computeBoundingBox(); n.geometry.computeBoundingSphere();
+    const n = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", true, f.position); if (!n) return; // (con el mismo origen que la de cerca)
     const cerca = f.geometry; f.geometry = n.geometry; if (this.variant && this.model!.humanoid) this.dust(f); else if (!this.model!.humanoid && this.look) this.repaintRobot(f); f.geometry = cerca;
     this.niveles.push({ m: f, cerca, lejos: n.geometry }); this.own.add(cerca); this.own.add(n.geometry);
   }

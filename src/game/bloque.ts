@@ -4,7 +4,7 @@
 // ragdoll siguen trabajando con ellas, que solo dejan de dibujarse. En cuanto algo no cuadra (muere, le cortan, se acerca), vuelven.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { VertexPbrMaterial } from "./vcmerge";
+import { GeometriaComun, VertexPbrMaterial, idDe } from "./vcmerge";
 
 /** Esfera de radio negativo: la malla que la lleva nunca pasa la criba de la cámara (y los rayos, que usan la de su geometría, le siguen dando). */
 const NUNCA = new THREE.Sphere(new THREE.Vector3(), -1e9);
@@ -27,14 +27,26 @@ let ultima = 0;
 /** Montar un bloque cuesta 1–4 ms: como mucho uno cada 12 ms, para que al empezar un nivel no se junten veinte. */
 export const tocaBloque = () => { const t = performance.now(); if (t - ultima < 12) return false; ultima = t; return true; };
 
+/** Todo menos el color es igual en los enemigos del mismo tipo: se junta una vez (por los atributos que comparten) y se reutiliza. */
+const cuerpos = new Map<string, THREE.BufferGeometry>();
+function cuerpo(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const clave = geos.map((g) => idDe(g.attributes.position)).join(","); let base = cuerpos.get(clave);
+  if (!base) {
+    const cop = geos.map((g, i) => {
+      const c = new THREE.BufferGeometry(), n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (const k of Object.keys(g.attributes)) if (k !== "color") c.setAttribute(k, g.attributes[k]);
+      for (let v = 0; v < n; v++) { si[v * 4] = i; sw[v * 4] = 255; } c.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); c.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4, true)); return c;
+    });
+    const m = mergeGeometries(cop, false); if (!m) throw new Error("bloque: atributos distintos"); base = m; cuerpos.set(clave, m);
+  }
+  const g = new GeometriaComun(); for (const k of Object.keys(base.attributes)) { g.setAttribute(k, base.attributes[k]); g.comunes.push(k); }
+  const col = new Float32Array(base.attributes.position.count * 3); let at = 0; for (const x of geos) { col.set(x.attributes.color.array as Float32Array, at); at += x.attributes.color.array.length; }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g;
+}
+
 export class Bloque {
   readonly malla: THREE.SkinnedMesh; private mat: VertexPbrMaterial; activo = false;
   constructor(raiz: THREE.Object3D, private piezas: Pieza[], geos: THREE.BufferGeometry[], private de: VertexPbrMaterial, alto: number) {
-    const cop = geos.map((g, i) => {
-      const c = new THREE.BufferGeometry(), n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (const k of Object.keys(g.attributes)) c.setAttribute(k, g.attributes[k]);
-      for (let v = 0; v < n; v++) { si[v * 4] = i; sw[v * 4] = 255; } c.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); c.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4, true)); return c;
-    });
-    const g = mergeGeometries(cop, false); if (!g) throw new Error("bloque: atributos distintos");
+    const g = cuerpo(geos);
     this.mat = materialBloque(de); const m = this.malla = new THREE.SkinnedMesh(g, this.mat); m.name = "bloque"; m.visible = false; m.userData.noHit = true; m.raycast = () => {};
     m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, alto / 2, 0), alto * 0.75 + 0.8); m.customDepthMaterial = SOMBRA;
     m.bind(new Piezas(piezas, raiz), IDENT); raiz.add(m);

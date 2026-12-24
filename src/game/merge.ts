@@ -2,22 +2,22 @@
 // en una sola, de modo que cada material cuesta una llamada de dibujo en vez de una por pieza. Lo que se anima por
 // separado (piezas móviles, visibilidad propia) se deja fuera con `skip`.
 import * as THREE from "three";
+import { coloca, suelta } from "./geomrapida";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+const M = new THREE.Matrix4();
 /** Funde `list` (mallas que comparten material, sombra y orden) en una sola malla hija de `root`, en su espacio local. */
 function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   const inv = root.matrixWorld.clone().invert();
   // Mismos atributos en todas: posición y normal siempre; UV y color solo si todas los tienen
   const has = (k: string) => list.every((m) => !!m.geometry.attributes[k]);
   const keepUv = has("uv"), keepColor = list.some((m) => !!m.geometry.attributes.color);
+  const kc = keepColor ? Math.max(...list.map((m) => m.geometry.attributes.color?.itemSize ?? 0)) : 0, keys = ["position", "normal", ...(keepUv ? ["uv"] : []), ...(keepColor ? ["color"] : [])];
   const geos = list.map((m) => {
-    let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    for (const k of Object.keys(g.attributes)) if (!(k === "position" || k === "normal" || (k === "uv" && keepUv) || (k === "color" && keepColor))) g.deleteAttribute(k);
+    const g = suelta(m.geometry, keys);
     if (!g.attributes.normal) g.computeVertexNormals();
-    if (keepColor && !g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
-    g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
-    g = g.index ? g.toNonIndexed() : g;
-    return g;
+    if (keepColor && !g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * kc).fill(1), kc));
+    coloca(g, M.multiplyMatrices(inv, m.matrixWorld)); return g;
   });
   const merged = mergeGeometries(geos, false);
   if (!merged) return null;

@@ -172,9 +172,8 @@ export function buildSigns(map: RaidMap, ctx: SignCtx): Signage {
     const near = [...new Set(solids.filter((s) => s.b.intersectsBox(area)).map((s) => s.m))]; let lo = 99, hi = 0;
     for (const [u, v] of [[0, 0], [-0.48, -0.48], [0.48, -0.48], [-0.48, 0.48], [0.48, 0.48], [0, 0.48], [0, -0.48], [-0.48, 0], [0.48, 0], [0.24, 0], [-0.24, 0]]) {
       ray.set(new THREE.Vector3(wx + nx * REACH + (ax ? u * w : 0), y + v * h, wz + nz * REACH + (ax ? 0 : u * w)), out.set(-nx, 0, -nz).clone()); ray.far = REACH + 0.3;
-      const hit = ray.intersectObjects(near, false)[0]; if (!hit) return null; lo = Math.min(lo, hit.distance); hi = Math.max(hi, hit.distance);
+      const hit = ray.intersectObjects(near, false)[0]; if (!hit) return null; lo = Math.min(lo, hit.distance); hi = Math.max(hi, hit.distance); if (hi - lo > 0.12) return null; // (relieve, viga o hueco: no asienta bien)
     }
-    if (hi - lo > 0.12) return null; // (relieve, viga o hueco: no asienta bien)
     const k = REACH - lo + 0.012; return new THREE.Vector3(wx + nx * k, y, wz + nz * k);
   };
   const yawOf = (side: DoorSide) => { const [nx, nz] = NORMAL[side]; return Math.atan2(nx, nz); };
