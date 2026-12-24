@@ -12,7 +12,8 @@ Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no com
 | B | niveles-sanos (turno 1) | lanzada | `kimi/b-niveles-sanos` | — | herramienta 2000/gen pendiente | — |
 | C | navegacion-coherente (turno 1) | lanzada | `kimi/c-navegacion-coherente` | — | pendiente | capturas si hay herramienta |
 | D | musica-transiciones (turno 1) | entregada (revisada por el coordinador) | `kimi/d-musica-transiciones` | `2244887e` | coordinator repeat: 32/32 (`musica-entradas` 18 + `music` 8 + `tension` 6), `tsc` 0; carga lenta 10 s −40 → 0 dB | escucha real, Android, navegador en partida, red lenta real; final audible de `ambient-03.ogg` |
-| D | economia-100h (turno 2) | en curso (subagente D, Ember OpenCode) | `kimi/d-economia-100h` | — | simulación 100 h pendiente con `tools/sim-economia.ts` | partida real/ritmo humano |
+| D | economia-100h (turno 2) | entregada (revisada por el coordinador) | `kimi/d-economia-100h` | `acda81f6` | solo docs/datos: corrida n=200 horizonte 100 h (59,4 s) contrastada con JSON; informe 375 palabras; `src/` intacto | cola larga real no medida (parada temprana de `trayecto()`); jugador humano; hack |
+| D | hall-detalle (turno 3) | en curso (subagente D, Ember OpenCode) | `kimi/d-hall-detalle` | — | auditoría contra `docs/HALL_PROPUESTA_80A.md` + detalle mínimo con piezas existentes | captura en juego si no hay navegador libre |
 | — | estado-al-dia (previa) | entregada | `kimi/estado-al-dia` | `66cfa560` | solo docs (74 líneas) | tsc/tests diferidos por línea base |
 | — | textos-idiomas (previa) | entregada | `kimi/textos-idiomas` | `8e941329` | 13/13 tests, tsc 0 | navegador en juego |
 
