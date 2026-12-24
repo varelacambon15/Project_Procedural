@@ -25,7 +25,7 @@ import { corridorDecor, type DecorMat } from "./corridordecor";
 import { clipToLanes, doorLanes } from "./doorclip";
 import { planCorridors } from "./corridorplan";
 import { legGear, type GearMat } from "./corridorgear";
-import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, clearCabin, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, clearCabin, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, roomGoalSay, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
 import { ALBEDO_CAP, dressPainted, paintedTex } from "./paintedtex";
@@ -1762,7 +1762,7 @@ export class Raid {
       this.hooks.announce(kb ? `sb.${kb}.goal` : st.room.enemies.includes("core") ? "core.goal" : "rd.goal.boss");
     }
     else if (st.task) this.hooks.announce(`ob.goal.${st.task.kind}`);
-    else if (!st.pre) this.hooks.announce(`rd.goal.${st.room.goal}`, { s: st.room.limit });
+    else this.hooks.announce(roomGoalSay(st.room.goal), { s: st.room.limit });
     if (st.pre) return; // (ya poblada: ni barreras ni refuerzos)
     // Las compuertas se cierran (no se sale hasta acabar). La caja que corta el paso y la que para las balas, desde ya.
     const r = st.room, O = RAID_ORIGIN;
