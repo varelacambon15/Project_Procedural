@@ -69,7 +69,7 @@ export function punchPhase(step: 1 | 2 | 3, k: number): PunchPhase {
   if (k <= 0 || k >= 1) return { step, wind: 0, ext: 0, back: 0, jolt: 0 };
   const wind = k < kw ? Math.sin((k / kw) * Math.PI / 2) : Math.max(0, 1 - (k - kw) / ((kh - kw) * 0.8));
   if (k < kh) return { step, wind, ext: k < kw ? 0 : Math.pow((k - kw) / (kh - kw), 1.45), back: 0, jolt: 0 };
-  const h = (k - kh) / (ks - kh), jolt = h < 1 ? Math.sin(h * Math.PI * 2) * (1 - h) : 0;
+  const h = (k - 0.33) / (ks - 0.33), jolt = h > 0 && h < 1 ? Math.sin(h * Math.PI) * (1 - h) : 0;
   if (k < ks) return { step, wind: 0, ext: 1, back: 0, jolt };
   const u = (k - ks) / (1 - ks), e = smooth(1 - (1 - u) * (1 - u)); // (sale rápido del contacto y frena al llegar a la guardia)
   return { step, wind: 0, ext: 1 - e, back: Math.sin(e * Math.PI), jolt: 0 };
