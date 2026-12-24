@@ -111,7 +111,7 @@ export class StartScreen {
       ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
       ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}
-      ${s.dev ? `<p class="note">${t("set.devNote")}</p><div class="row dev-actions">${["lvl1", "lvl10", "cr", "modules", "armor", "gear", "acc"].map((a) => `<button type="button" class="chip" data-dev="${a}">${t(`set.dev.${a}`)}</button>`).join("")}</div>` : ""}
+      ${s.dev ? `<p class="note">${t("set.devNote")}</p><div class="row dev-actions">${["lvl1", "lvl10", "cr", "modules", "armor", "gear", "acc", "open"].map((a) => `<button type="button" class="chip" data-dev="${a}">${t(`set.dev.${a}`)}</button>`).join("")}</div>` : ""}
       <p class="note">${t("set.saved")}</p></div>`;
   }
   /** Muestra de los colores con significado: se ve al momento qué cambia cada modo (con la misma marca que en el juego). */

@@ -55,6 +55,7 @@ export interface SaveData {
   /** Súperes desbloqueados (fichas de súper, Spirit Nova secretas; se conservan los de módulos antiguos) y contador legado de incursiones (opcional). */ supersOwned?: string[]; raidsDone?: number;
   /** Tarea 5: progreso de retículas (bajas por familia de óptica y formas desbloqueadas; opcional). */ reticles?: unknown;
   /** Tarea 3: campaña Hack (niveles completados, desafíos, mejores tiempos; opcional: se valida con migrateCampaign). */ campaign?: unknown;
+  /** Mostradores, modos y tipos de arma abiertos (progreso.ts; opcional: sin él se deduce del nivel, el avance y lo usado). */ progreso?: import("./progreso").Progreso;
   /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number; gallery?: number };
   /** Objetos «Misc» que se tienen y los puestos en las tres ranuras (opcional). */ misc?: (string | null)[]; miscOwned?: string[];
   /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>; /** Software del reloj (null: apagado). */ watch?: import("./watch").WatchSoft | null;
@@ -259,6 +260,8 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
   }
   if (isObj(raw.shop) && Number.isFinite(Number(raw.shop.pity))) shop.pity = Math.max(0, Math.floor(Number(raw.shop.pity)));
   if (isObj(raw.shop) && Number.isFinite(Number(raw.shop.pityElite))) shop.pityElite = Math.max(0, Math.floor(Number(raw.shop.pityElite)));
+  // (la primera cápsula gratis se perdía al recargar antes de usarla; ahora se cobra al abrirse la tienda, ya con partidas de por medio)
+  if (isObj(raw.shop) && typeof raw.shop.freeUsed === "boolean") shop.freeUsed = raw.shop.freeUsed;
   const hasOld = (k: Quarantined["kind"]) => before.some((q) => q.kind === k);
   const data: SaveData = {
     version: SAVE_VERSION, savedAt: typeof raw.savedAt === "string" ? raw.savedAt : new Date(0).toISOString(), name: typeof raw.name === "string" ? raw.name.slice(0, 32) : "",
@@ -288,6 +291,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     ...(raw.watch != null ? { watch: fixWatch(raw.watch) } : {}),
     ...(Array.isArray(raw.miscOwned) ? (() => { const o = [...new Set(raw.miscOwned.filter((x): x is string => typeof x === "string"))]; return { miscOwned: o, misc: fixMisc(raw.misc, o) }; })() : {}),
     campaign: isObj(raw.campaign) ? raw.campaign : undefined,
+    ...(isObj(raw.progreso) ? { progreso: raw.progreso as unknown as SaveData["progreso"] } : {}), // (se valida con migraProgreso)
     records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)), shaft: Math.max(0, Math.floor(Number((raw.records as Raw).shaft) || 0)), gallery: Math.max(0, Math.floor(Number((raw.records as Raw).gallery) || 0)) } : undefined,
     game: typeof raw.game === "string" ? raw.game : undefined,
   };

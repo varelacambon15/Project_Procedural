@@ -27,34 +27,39 @@ function rng(seedStr: string) {
 }
 const pick = <T>(r: () => number, l: T[]) => l[Math.floor(r() * l.length)];
 
-function daily(r: () => number, i: number, key: string): Contract {
+/** Lo que se puede pedir según la progresión (progreso.ts): tipos de arma que ya salen y si Supervivencia está abierta. */
+export interface ContractLimits { tipos?: readonly string[]; oleadas?: boolean }
+const armas = (o: ContractLimits) => { const l = o.tipos ? WEAPON_TYPES.filter((w) => o.tipos!.includes(w)) : WEAPON_TYPES; return l.length ? l : WEAPON_TYPES; };
+const sinOleadas = <T extends { kind: ContractKind }>(l: T[], o: ContractLimits) => (o.oleadas === false ? l.filter((c) => c.kind !== "wave" && c.kind !== "waveClean") : l);
+
+function daily(r: () => number, i: number, key: string, o: ContractLimits): Contract {
   const base = { id: `d-${key}-${i}`, progress: 0, done: false, claimed: false, period: "day" as const, weapon: null as string | null };
   switch (i) {
-    case 0: { const w = pick(r, WEAPON_TYPES); return { ...base, kind: "kills", weapon: w, goal: w === "sniper" || w === "lmg" ? 15 : 25, reward: 120 }; }
+    case 0: { const w = pick(r, armas(o)); return { ...base, kind: "kills", weapon: w, goal: w === "sniper" || w === "lmg" ? 15 : 25, reward: 120 }; }
     case 1: return pick(r, [
       { ...base, kind: "headshots" as const, goal: 20, reward: 140 },
       { ...base, kind: "longKills" as const, goal: 10, dist: 35, reward: 150 },
       { ...base, kind: "fistKills" as const, goal: 5, reward: 110 },
     ]);
-    default: return pick(r, [
+    default: return pick(r, sinOleadas<Contract>([
       { ...base, kind: "wave" as const, goal: 5, reward: 180 },
       { ...base, kind: "waveClean" as const, goal: 2, reward: 200 },
       { ...base, kind: "kills" as const, goal: 60, reward: 160 },
-    ]);
+    ], o));
   }
 }
-function weekly(r: () => number, i: number, key: string): Contract {
+function weekly(r: () => number, i: number, key: string, o: ContractLimits): Contract {
   const base = { id: `w-${key}-${i}`, progress: 0, done: false, claimed: false, period: "week" as const, weapon: null as string | null };
-  if (i === 0) return pick(r, [{ ...base, kind: "wave" as const, goal: 15, reward: 900 }, { ...base, kind: "bossKills" as const, goal: 3, reward: 1000 }]);
-  const w = pick(r, WEAPON_TYPES);
+  if (i === 0) return pick(r, sinOleadas<Contract>([{ ...base, kind: "wave" as const, goal: 15, reward: 900 }, { ...base, kind: "bossKills" as const, goal: 3, reward: 1000 }], o));
+  const w = pick(r, armas(o));
   return pick(r, [{ ...base, kind: "headshots" as const, weapon: w, goal: 60, reward: 800 }, { ...base, kind: "longKills" as const, goal: 40, dist: 50, reward: 850 }, { ...base, kind: "kills" as const, weapon: w, goal: 150, reward: 750 }]);
 }
 
-/** Estado al día: conserva los contratos del día/semana en curso y genera los que tocan. */
-export function refreshContracts(s: ContractState | null | undefined, now: Date): ContractState {
+/** Estado al día: conserva los contratos del día/semana en curso y genera los que tocan (`o`: solo lo que ya se puede hacer). */
+export function refreshContracts(s: ContractState | null | undefined, now: Date, o: ContractLimits = {}): ContractState {
   const { day, week } = periodKeys(now);
-  const keepD = s && s.day === day ? s.list.filter((c) => c.period === "day") : Array.from({ length: 3 }, (_, i) => daily(rng(`day:${day}:${i}`), i, day));
-  const keepW = s && s.week === week ? s.list.filter((c) => c.period === "week") : Array.from({ length: 2 }, (_, i) => weekly(rng(`week:${week}:${i}`), i, week));
+  const keepD = s && s.day === day ? s.list.filter((c) => c.period === "day") : Array.from({ length: 3 }, (_, i) => daily(rng(`day:${day}:${i}`), i, day, o));
+  const keepW = s && s.week === week ? s.list.filter((c) => c.period === "week") : Array.from({ length: 2 }, (_, i) => weekly(rng(`week:${week}:${i}`), i, week, o));
   return { day, week, list: [...keepD, ...keepW] };
 }
 

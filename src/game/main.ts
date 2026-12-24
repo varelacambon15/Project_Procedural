@@ -48,8 +48,9 @@ import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { ligeraAsync } from "../weapons/ligera";
 import { WeaponAssembler } from "../weapons/assembler";
-import { PARTE_BULLPUP, claseDe } from "../weapons/clase";
-import type { BullpupClase } from "../weapons/types";
+import { claseDe } from "../weapons/clase";
+import { PISTOLAS_INICIALES, Progresion, abreNivel, desbloqueo, migraProgreso, nuevoProgreso, siguienteModo, type TipoArma } from "./progreso";
+import { HallBloqueo, NOMBRE as NOMBRE_PUESTO, condicion } from "./hallbloqueo";
 import { accName, className, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
@@ -378,6 +379,11 @@ const player = new Player(world.colliders);
 // (proyectiles: el mismo listado de cajas con el que choca el jugador; la arena y las incursiones lo amplían en caliente)
 setBlockers(world.colliders);
 const inv = new Inventory();
+/** Qué está abierto (mostradores, modos) y qué tipos de arma salen: progreso.ts. */
+const progreso: Progresion = new Progresion(() => ({ nivel: inv.progress.level, camp: campRef() }));
+/** Persianas y pantallas en reposo de lo que aún no está abierto. */ let hallBloqueo: HallBloqueo | null = null;
+let campRef: () => CampaignState = () => ({ levels: {}, records: [] }) as unknown as CampaignState;
+/** Los contratos solo piden lo que ya se puede hacer. */ const limites = () => ({ tipos: progreso.disponibles(), oleadas: progreso.abierto("survival") });
 let contracts: ContractState = refreshContracts(null, new Date());
 let challenges: ChallengeState = refreshChallenges(null, new Date());
   let shopState: ShopState = newShopState();
@@ -484,6 +490,7 @@ async function boot() {
     coffee: () => { if (inv.gadget) gpouch.charges = inv.gadget.charges; },
     beep,
   });
+  hallBloqueo = new HallBloqueo(scene, world, progreso);
   const HALL_PROP = new Set(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture"]);
   // Modo de colocación libre del mobiliario (fantasma + rejilla); el inventario guarda las poses en `inv.placed`.
   const furnMode = new FurnMode(scene, camera, {
@@ -539,7 +546,8 @@ async function boot() {
   /** Variantes de élite de la campaña (enemigos normales reconvertidos por elitevariants.ts). */
   const ELITE_KINDS = new Set(["cyberelite", "cybercaptain", "guardian", "hound", "repairer", "gunroller"]);
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
-    contracts = refreshContracts(contracts, new Date());
+    if (!progreso.abierto("contracts")) return; // (con el tablero cerrado no corren ni avisan)
+    contracts = refreshContracts(contracts, new Date(), limites());
     if (dailyRun.active && e.type === "kill") dailyRun.kills++;
     if (e.type === "kill" && modoSnap && (waves.active || dmode.active || shaft.active)) modoSnap.kills++; // modos-resumen: bajas reales de los modos sin Run
     for (const c of applyEvent(contracts, e)) toast(t("ct.done", { what: contractText(c), c: c.reward }));
@@ -928,7 +936,7 @@ async function boot() {
     deliverSpec: (spec) => deliverSpec(spec),
     armorChanged: () => applyPerks(),
     gameTime: () => playSeconds,
-    weaponLevel: (seed) => rollWeaponLevel(inv.progress.level, ((seed * 2654435761) >>> 0) / 2 ** 32), playerLevel: () => inv.progress.level,
+    weaponLevel: (seed) => rollWeaponLevel(inv.progress.level, ((seed * 2654435761) >>> 0) / 2 ** 32), playerLevel: () => inv.progress.level, tipoArma: (r, sin) => progreso.sortea(r, { sin }),
     equipNow: (spec) => { const it = inv.all.find((x) => x.spec === spec); const w = it && inv.find(it.uid); if (it && w) { if (w.area === "pack") inv.move(w, { area: "equip", index: inv.active }); else inv.active = w.index; inv.changed(); } },
   }, gen, thumbs);
   const start = new StartScreen(view, {
@@ -948,6 +956,7 @@ async function boot() {
       if (!inGame) { toast(t("set.dev.needGame")); return; }
       if (a === "lvl1" || a === "lvl10") { const p = inv.progress, n = a === "lvl1" ? 1 : 10; let need = 0; for (let l = p.level; l < Math.min(MAX_LEVEL, p.level + n); l++) need += xpToNext(l); gainXp(Math.max(0, need - p.xp)); toast(t("pg.levelUp", { l: inv.progress.level, p: n })); }
       else if (a === "cr") earn(10000);
+      else if (a === "open") { progreso.todo = !progreso.todo; toast(t(progreso.todo ? "set.dev.openOn" : "set.dev.openOff")); return; }
       else if (a === "modules") { inv.supersOwned = [...SUPER_IDS]; toast(t("set.dev.modulesDone")); }
       else if (a === "acc") {
         // Para probar: una pieza de cada accesorio que el generador puede ofrecer (ópticas, bocas, bajo el cañón y módulos)
@@ -1015,11 +1024,11 @@ async function boot() {
     return `<section class="panel ct-list"><h2>${t("ch.dailyTitle")}</h2>
       <p class="note">${t("ch.dailyDesc", { w: t(`type.${d.weapon}`), m: t(`wm.${d.mod}`) })}</p>
       <p class="note">${challenges.paid ? t("ch.triesDone", { b: challenges.best.toLocaleString(), n: challenges.tries }) : t("ch.firstPrize")}</p>
-      <div class="actions"><button type="button" class="btn" data-chdaily="1">${t("ch.play")}</button></div>
+      <div class="actions"><button type="button" class="btn" data-chdaily="1" ${progreso.abierto("survival") ? "" : "disabled"}>${t("ch.play")}</button>${progreso.abierto("survival") ? "" : `<span class="note">${(() => { const c = condicion(progreso, "survival"); return t("pr.verModo", { p: t(NOMBRE_PUESTO.survival), c: c.titulo, h: c.hay, m: c.meta }); })()}</span>`}</div>
       <h2>${t("ch.weekTitle")}</h2>${steps}<p class="note">${t("ch.weekPrize", { c: WEEK_PRIZE.credits })}</p><div class="actions">${weekBtn}</div></section>`;
   }
   function openContracts() {
-    contracts = refreshContracts(contracts, new Date());
+    contracts = refreshContracts(contracts, new Date(), limites());
     state = "contracts"; input.unlock();
     const el = $("contracts"); el.hidden = false;
     const row = (c: Contract) => `<div class="ct-row${c.done ? " done" : ""}${c.claimed ? " claimed" : ""}"><span class="ct-what">${contractText(c)}</span>
@@ -1193,9 +1202,12 @@ async function boot() {
     if (raid.active) raid.end();
     gameId = newRev(); quarantine = []; void saves.begin(null).catch(saveFailed); // (el autoguardado de la partida anterior se archiva antes de pisarlo)
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
-    // Se empieza sin nada: puños y 0 créditos. El primer dinero sale de golpear o disparar a los muñecos de práctica.
+    // (una partida nueva heredaba la campaña, los contratos y los retos de la que estuviera cargada)
+    camp = newCampaign(); contracts = refreshContracts(null, new Date()); challenges = refreshChallenges(null, new Date()); progreso.p = nuevoProgreso(); hallBloqueo?.sincroniza();
+    // Se empieza con una pistola (cada partida la suya) y los puños; el resto de armas, y los mostradores, llegan jugando.
     inv.gadgets = []; inv.gadgetActive = -1; hallProps.apply(new Set(inv.furniture), inv.placed); // (03/12: se empieza sin nada, tampoco equipamiento)
     inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true; achs = ach.newAch();
+    { const q = PISTOLAS_INICIALES[Math.floor(Math.random() * PISTOLAS_INICIALES.length)], spec = gen.generate(q.seed, "pistol", q.rarity); spec.level = 1; gen.refresh(spec); inv.add(makeItem(spec)); inv.active = 0; }
     applyPerks(); inv.changed(); php.reset();
     // El aviso de prácticas no debe quedar flotando sobre el inicio/pausa: espera a estar en juego.
     let tipTries = 0;
@@ -1216,7 +1228,7 @@ async function boot() {
     : dailyRun.active ? { equip: dailyRun.saved, active: dailyRun.savedActive, uids: new Set([dailyRun.uid]) } : null;
   function collect(name = ""): SaveData {
     const { weapons, active } = savedWeapons(inv, loan());
-    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
+    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState, progreso: progreso.p,
       settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records };
   }
   /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
@@ -1243,6 +1255,7 @@ async function boot() {
     inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
     pushHallSummary(); // hall que reacciona: panel con jefes y récords recién cargados
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
+    progreso.p = migraProgreso(d.progreso, d, { nivel: inv.progress.level, camp }); hallBloqueo?.sincroniza(); contracts = refreshContracts(d.contracts, new Date(), limites());
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
     achs = ach.parseAch(d.achievements); if (!d.achievements) ach.seedFromWeapons(achs, inv.all.map((it) => it.spec));
@@ -1466,13 +1479,10 @@ async function boot() {
   }
   let machineT = -1;
   const recentDrops: WeaponSpec[] = [];
-  function rollWeapon(rarity: RarityId) {
-    // (el bullpup no es categoría propia: es la disposición de una parte de los subfusiles, fusiles, escopetas y de precisión)
-    const types = gen.types.filter((t) => t !== "bullpup");
-    let type: (typeof gen.types)[number] = types[Math.floor(Math.random() * types.length)];
-    const parte = gen.types.includes("bullpup") ? PARTE_BULLPUP[type] ?? 0 : 0, clase = parte && Math.random() < parte ? (type as BullpupClase) : undefined;
-    if (clase) type = "bullpup";
-    const spec = gen.generateDistinct(Math.floor(Math.random() * 1e9), type, recentDrops, rarity, clase);
+  /** Arma al azar de cualquier fuente: el tipo lo decide la progresión (progreso.ts); `fijo`, un estreno de la campaña. */
+  function rollWeapon(rarity: RarityId, fijo?: TipoArma | null) {
+    const { type, clase } = progreso.sortea(Math.random, fijo ? { fijo } : {});
+    const spec = gen.generateDistinct(Math.floor(Math.random() * 1e9), type as "pistol", recentDrops, rarity, clase);
     spec.level = rollWeaponLevel(inv.progress.level, Math.random()); gen.refresh(spec); // (al nivel del jugador)
     recentDrops.push(spec); if (recentDrops.length > 6) recentDrops.shift();
     return spec;
@@ -2000,7 +2010,7 @@ async function boot() {
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
   let raidOpt: { rooms: number; difficulty: 0 | 1 | 2 } = { rooms: 6, difficulty: 0 }, raidReturnT = -1;
   /** Campaña Hack (tarea 3): niveles completados, desafíos superados y mejores tiempos (se guarda con la partida). */
-  let camp: CampaignState = newCampaign();
+  let camp: CampaignState = newCampaign(); campRef = () => camp;
   /** Texto de un desafío con su umbral (los textos viven en i18n: es/en). */
   const challengeText = (c: Challenge) => t(`cp.ch.${c.type}`, { n: c.goal });
   /** Última arma equipada en una partida de campaña (para detectar cambios de arma). */
@@ -2331,8 +2341,11 @@ async function boot() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
     let loot = "";
-    const it = deliverCampaignLoot(R, inv, (rarity) => makeItem(rollWeapon(rarity)));
+    // Primera vez que se supera un nivel: si queda un tipo de arma disponible que no ha tenido nunca, se estrena aquí
+    progreso.anota(inv.all.map((x) => x.spec)); const estreno = R.firstClear && !R.guaranteed ? progreso.estreno() : null;
+    const it = deliverCampaignLoot(R, inv, (rarity) => makeItem(rollWeapon(rarity, estreno)));
     if (it) { loot = it.spec.name; if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; } if (it.spec.rarity.id === "legendaria") session.event("botin-legendario"); }
+    progreso.anota(inv.all.map((x) => x.spec));
     if (R.rarity && cr.level.kind === "vault") { const extra = makeItem(rollWeapon(R.rarity)); stow(extra); setTimeout(() => toast(t("cp.vaultLoot", { n: extra.spec.name })), 900); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
@@ -2770,6 +2783,7 @@ async function boot() {
             <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: kindName(st.boss) }) : t("cp.lvN", { n })}</b>
             ${n === LEVELS_PER_STAGE ? "" : `<span class="cpkind">${t(`cp.kind.${kind}`)}</span>`}
             ${kind !== "normal" ? `<span class="cpkindw">${t(`cp.kindw.${kind}`)}</span>` : ""}
+            ${progreso.todo ? "" : (() => { const ab = abreNivel(progreso.p, id); return ab ? `<span class="cpabre">${t("pr.abre", { p: t(NOMBRE_PUESTO[ab.id]) })}</span>` : ""; })()}
             <span class="cpchcount">${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}</span>
             ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
           </button>`;
@@ -2779,11 +2793,17 @@ async function boot() {
           <h2>${t("cp.menu.levels", { name: t(`cp.st.e${sel}`) })}</h2>
           <div class="cp-levels">${levels}</div>`;
       })();
+    // Modo cerrado: se explica igual, con su condición, lo que falta y el botón apagado (progreso.ts)
+    const cerrado = !progreso.abierto(mode), falta = (id: string) => { const c = condicion(progreso, id); return { ...c, p: t(NOMBRE_PUESTO[id]) }; }, barra = (h: number, m: number) => `<span class="pr-bar">${Array.from({ length: m }, (_, i) => `<i class="${i < h ? "on" : ""}"></i>`).join("")}</span>`;
+    const sig = mode === "hack" && !progreso.todo ? siguienteModo(progreso.p) : null, sf = sig ? falta(sig.id) : null, cf = cerrado ? falta(mode) : null, req = cerrado ? progreso.requisito(mode) : null;
+    const aviso = cf && req ? `<div class="pr-lock"><b>${t("pr.bloqueado")}</b><span>${t(req.clase === "nivel" ? "pr.condNivel" : "pr.condSupera", { e: req.e, n: req.clase === "nivel" ? req.meta : req.n })}</span>${barra(cf.hay, cf.meta)}<em>${cf.hay}/${cf.meta}</em></div>`
+      : sf ? `<div class="pr-lock next"><span>${t("pr.sigue", { p: sf.p, c: sf.titulo, h: sf.hay, m: sf.meta })}</span>${barra(sf.hay, sf.meta)}</div>` : "";
+    el.classList.toggle("cerrado", cerrado);
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list">${body}</section><footer class="foot">${navFoot()}</footer></div>`;
+      <section class="panel ct-list">${aviso}${cerrado ? `<p class="note">${t(`pr.d.${mode}`)}</p>` : ""}${cerrado ? body.replace(/(class="btn") (data-(?:go|hunt|surv|def|shaft))/g, "$1 disabled $2") : body}</section><footer class="foot">${navFoot()}</footer></div>`;
     // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
     // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
-    nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
+    nav.setRoot(el); setTimeout(() => ((cerrado ? el.querySelector<HTMLElement>("[data-close]") : null) ?? el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
   }
   function closeRaidMenu() { $("raidmenu").hidden = true; cpStage = 0; resume(); }
   $("raidmenu").addEventListener("click", (e) => {
@@ -2795,6 +2815,7 @@ async function boot() {
     const ru = tg.closest<HTMLElement>("[data-rou]"); if (ru) { survOpt.roulette = ru.dataset.rou === "1"; return openRaidMenu(); }
     const st = tg.closest<HTMLElement>("[data-stheme]"); if (st) { survOpt.theme = ARENA_THEME_IDS[Number(st.dataset.stheme)] ?? survOpt.theme; return openRaidMenu(); }
     const dt = tg.closest<HTMLElement>("[data-dtheme]"); if (dt) { defOpt.theme = ARENA_THEME_IDS[Number(dt.dataset.dtheme)] ?? defOpt.theme; return openRaidMenu(); }
+    if (!progreso.abierto(modeMenu)) return;
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
@@ -3427,12 +3448,14 @@ async function boot() {
       const ground = pickups.target(camera.position, look);
       const gnade = ground ? null : dropTarget(nadeDrops, look), garmor = ground || gnade ? null : dropTarget(armorDrops, look), ggad = ground || gnade || garmor ? null : dropTarget(gadgetDrops, look);
       const near = ground || gnade || garmor || ggad ? null : nearInteractable();
-      tipsTick(dt, near?.id ?? null);
+      const cerrado = !!near && !progreso.abierto(near.id); if (near && !cerrado && f.interact && progreso.visita(near.id) && near.id === "contracts") contracts = refreshContracts(null, new Date(), limites()); // (primera visita: encargos a la medida de lo que ya hay)
+      tipsTick(dt, cerrado ? null : near?.id ?? null);
       $("prompt").hidden = !ground && !near && !gnade && !garmor && !ggad;
       if (ground) $("prompt").innerHTML = `${key}${t("ui.pickup")}`;
       else if (gnade) $("prompt").innerHTML = `${key}${t("ui.pickupNade")}`;
       else if (garmor) $("prompt").innerHTML = `${key}${t("ar.pickup")}`;
       else if (ggad) $("prompt").innerHTML = `${key}${t("gd.pickup")}`;
+      else if (near && cerrado) { const c = condicion(progreso, near.id), modo = desbloqueo(near.id)!.clase === "modo"; $("prompt").innerHTML = `${modo ? key : ""}${t(modo ? "pr.verModo" : "pr.cerrado", { p: t(NOMBRE_PUESTO[near.id]), c: c.titulo, h: c.hay, m: c.meta })}`; }
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
       else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
@@ -3471,6 +3494,7 @@ async function boot() {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
         else if (stall) buyAtStall(stall);
         else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
+        else if (near && cerrado && desbloqueo(near.id)!.clase === "mostrador") cueMat("fallo", 0.35);
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
@@ -3640,6 +3664,7 @@ async function boot() {
         // Entras al hall con menos de 50 CR: el asistente se ríe un poco de tu bolsillo (si no hay otra cosa pendiente)
         if (inHall && !wasInHall && inv.credits < LOW_CREDITS_BOT && !hallBot.hasPending) hallBot.event("lowCredits");
         wasInHall = inHall;
+        hallBloqueo?.update(dt, state === "play", raid.active || waves.active || hunt.active, p, camera.getWorldDirection(new THREE.Vector3()));
         hallBot.update(dt, inHall, p, camera.getWorldDirection(new THREE.Vector3())); hallProps.update(dt, p, inHall);
         gallery.update(dt, state === "play"); if (gallery.active && (raid.active || p.z < 28.5)) gallery.stop(); }
       { const fo = forgeObj ??= world.interactables.find((x) => x.id === "forge")?.object ?? null;   // forja: anillo holográfico y plato
@@ -3721,7 +3746,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
