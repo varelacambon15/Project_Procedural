@@ -50,6 +50,7 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 - Visor 29706fe, V7309-RCGP 1, Sentry 24, RNHX-34W 87. Invocar dash y observar a 0,17 s. En 6 de 6 casos solo asoma la mano derecha. Debería verse la extensión. [Base](animaciones/serie2/dash_A960.webp), columna 3. HTTP 404 sin relación establecida. Sospecha en supers.json, clave derecha a 0,18 s.
 - 981603b, sentry, mismas armas y resoluciones. Al colocar a 0,7 s se recortan las manos. Sospecha en las claves bajas de supers.json. [Hoja](animaciones/serie2/sentry_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
 - a1bbfa5, shockwave, mismas armas y resoluciones. A 0,88 s tras la bajada solo se ven los nudillos. Sospecha en las posiciones de impacto de supers.json. [Hoja](animaciones/serie2/shockwave_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
+- 1d5f2a0, torrent, mismas armas y resoluciones. Durante el canal a 1,7 s se solapan las dos manos. Sospecha en la posición izquierda de supers.json. [Hoja](animaciones/serie2/torrent_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
 
 
 #### AST-023 · El pulgar se queda corto en C987-KF · A
