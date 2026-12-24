@@ -42,7 +42,7 @@ describe("muebles textos: catálogo ↔ claves", () => {
     }
   });
 
-  it("ninguna clave fs.n./fs.d. queda sin mueble; par fs.* completo (79=79, pet fuera)", () => {
+  it("ninguna clave fs.n./fs.d. queda sin mueble; par fs.* completo (78=78 en la unión: pet y modeHelp fuera)", () => {
     for (const d of [MENUS_EN, MENUS_ES]) for (const k of Object.keys(d)) {
       const m = k.match(/^fs\.(?:n|d)\.(\w+)$/);
       if (m) expect(IDS, k).toContain(m[1]);
@@ -50,7 +50,7 @@ describe("muebles textos: catálogo ↔ claves", () => {
     expect(MENUS_EN["fs.n.pet"]).toBeUndefined();
     expect(MENUS_ES["fs.d.pet"]).toBeUndefined();
     expect(fsKeys(MENUS_EN)).toEqual(fsKeys(MENUS_ES));
-    expect(fsKeys(MENUS_EN)).toHaveLength(79);
+    expect(fsKeys(MENUS_EN)).toHaveLength(78); // en la unión: 79 de la rama - 1 (fs.modeHelp, retirada por c-menus-textos)
   });
 
   it("t() resuelve fs.n.*/fs.d.* de los 19 en ambos idiomas (sin clave cruda)", () => {
@@ -77,7 +77,7 @@ describe("muebles textos: consumidores y barrido", () => {
     expect(main).toContain('(x === "pet" ? "roomba" : x)'); // main.ts:1178: pet nunca llega a la tienda
   });
 
-  it("barrido src/**+tests: fs.n.pet/fs.d.pet y fs.modeHelp sin hits fuera de i18n-menus (modeHelp declarada)", () => {
+  it("barrido src/**+tests: fs.n.pet/fs.d.pet y fs.modeHelp sin hits fuera de i18n-menus (modeHelp retirada en la unión)", () => {
     const hits: string[] = [];
     const walk = (d: string) => {
       for (const e of readdirSync(join(ROOT, d), { withFileTypes: true })) {
@@ -88,7 +88,7 @@ describe("muebles textos: consumidores y barrido", () => {
     };
     walk("src"); walk("tests");
     expect(hits).toEqual([]);
-    expect(hasKey("en", "fs.modeHelp")).toBe(true); // declarada sin uso: furnmode pinta la ayuda con fs.key.* (furnmode.ts:236)
-    expect(hasKey("es", "fs.modeHelp")).toBe(true);
+    expect(hasKey("en", "fs.modeHelp")).toBe(false); // en la unión la retiró c-menus-textos (0 hits): furnmode pinta la ayuda con fs.key.* (furnmode.ts:236)
+    expect(hasKey("es", "fs.modeHelp")).toBe(false);
   });
 });
