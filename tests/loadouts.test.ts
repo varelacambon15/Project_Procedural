@@ -13,13 +13,19 @@ import { esc } from "../src/game/ui/common";
 import type { Manifest } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
-const pool = () => Array.from({ length: 900 }, (_, s) => gen.generate(s * 17 + 3));
+// suite-rapida: las 900 specs se generan UNA vez por fichero (generate es determinista por semilla; verificado
+// generate(1234) dos veces = mismo JSON). Antes cada host()/tunedHost() regeneraba las 900 (~20 s por test).
+const poolCache: ReturnType<typeof gen.generate>[] = [];
+const pool = () => {
+  while (poolCache.length < 900) poolCache.push(gen.generate(poolCache.length * 17 + 3));
+  return poolCache;
+};
 
 /** Arma con mira y boca montadas (dos zonas para comprobar el ida y vuelta completo). */
 function host() {
   const w = pool().find((x) => mountedAcc(x, "optic") && mountedAcc(x, "muzzle"));
   if (!w) throw new Error("no hay arma con mira y boca");
-  return w;
+  return structuredClone(w); // clon: ningún test puede mutar la plantilla compartida
 }
 /** Arma con mira cuyo ajuste admite ±0,5 (para que la configuración lleve un `tune` de verdad). */
 function tunedHost() {
