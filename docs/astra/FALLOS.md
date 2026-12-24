@@ -47,7 +47,9 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 ### Se nota
 #### AST-024 · En dash el puño apenas entra en cuadro · A
 
-- Visor 29706fe, V7309-RCGP 1, Sentry 24, RNHX-34W 87. Invocar dash y observar a 0,17 s. En 6 de 6 casos solo asoma la mano derecha. Debería verse la extensión. [Base](animaciones/serie2/dash_A960.webp), columna 3. HTTP 404 sin relación establecida. Sospecha en supers.json, clave derecha a 0,18 s.
+- Visor 29706fe, V7309-RCGP 1, Sentry 24, RNHX-34W 87. Invocar dash y observar a 0,17 s. En 6 de 6 casos solo asoma la mano derecha. Debería verse la extensión. [Base](animaciones/serie2/dash_A960.webp), columna 3. HTTP 404 sin relación establecida. Sospecha en supers.json, clave derecha a 0,18 s.- 981603b, sentry, mismas armas y resoluciones. Al colocar a 0,7 s se recortan las manos. Sospecha en las claves bajas de supers.json. [Hoja](animaciones/serie2/sentry_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
+
+
 #### AST-023 · El pulgar se queda corto en C987-KF · A
 
 - Visor bccc229. C987-KF 17 en cadera, disparar con más de una bala. Alrededor de 0,217 s la separación estimada a la cresta es de 20,88–29,64 mm en 2 de 2 resoluciones. Se espera contacto hasta el clic. [Segunda fila](animaciones/serie2/martA1280.webp). La hoja no permite confirmar la distancia a ojo. HTTP 404 sin relación establecida.
