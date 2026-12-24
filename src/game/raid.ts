@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del llenado de las cachés bajo demanda (solo medición, tools/matcold-costes.ts): apagada por
+ *  defecto; encendida cronometra y cuenta SOLO el interior de los fallos de accentFor/bodyMat/glow. */
+export const matcoldProbe = {
+  on: false,
+  glowMs: 0, bodyMs: 0, accentMs: 0,
+  glowN: 0, bodyN: 0, accentN: 0,
+  reset() { this.glowMs = this.bodyMs = this.accentMs = 0; this.glowN = this.bodyN = this.accentN = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -973,7 +981,7 @@ export class Raid {
     const ledA = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x3aff8a, emissiveIntensity: 1.2 }), ledB = new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: pal.accent, emissiveIntensity: 1.2 });
     // Acento propio de cada sala temática (roomsets.ts): materiales emisivos, sin luces nuevas.
     const setAccent = new Map<number, THREE.MeshStandardMaterial>();
-    const accentFor = (c: number) => { let m = setAccent.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 }); setAccent.set(c, m); } return m; };
+    const accentFor = (c: number) => { let m = setAccent.get(c); if (!m) { const p0 = matcoldProbe.on ? performance.now() : 0; m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 }); if (matcoldProbe.on) { matcoldProbe.accentN++; matcoldProbe.accentMs += performance.now() - p0; } setAccent.set(c, m); } return m; };
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.26, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
     const greenMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, emissive: 0x1a4a20, emissiveIntensity: 0.5, roughness: 0.8 });
     const warmMat = new THREE.MeshStandardMaterial({ color: 0xb07a48, emissive: 0x5a2a10, emissiveIntensity: 0.5, roughness: 0.7 });
@@ -1001,10 +1009,12 @@ export class Raid {
     const bodyMat = (color: number) => {
       let m = bodyCache.get(color);
       if (!m) {
+        const p0 = matcoldProbe.on ? performance.now() : 0;
         const c = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); const woody = hsl.h > 0.04 && hsl.h < 0.14 && hsl.s > 0.2 && kit.id === "archive", stony = hsl.s < 0.12 && hsl.l > 0.3;
         c.setHSL(hsl.h, hsl.s * 0.9, Math.min(0.7, hsl.l * 1.25 + 0.05));
         m = surfaceMat(new THREE.MeshStandardMaterial({ color: c, emissive: color, emissiveIntensity: 0.12, metalness: woody || stony ? 0 : 0.3, roughness: woody || stony ? 0.85 : 0.6 }), woody ? "wood" : stony ? "concrete" : "steel", woody ? 1 : 1.4);
         m.userData.body = true; bodyCache.set(color, m);
+        if (matcoldProbe.on) { matcoldProbe.bodyN++; matcoldProbe.bodyMs += performance.now() - p0; }
       }
       return m;
     };
@@ -1032,7 +1042,7 @@ export class Raid {
         intensity ??= 1;
         const key = ((color & 0xffffff) * 16) + Math.round(intensity * 4);
         let m = glowCache.get(key);
-        if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); glowCache.set(key, m); }
+        if (!m) { const p0 = matcoldProbe.on ? performance.now() : 0; m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); if (matcoldProbe.on) { matcoldProbe.glowN++; matcoldProbe.glowMs += performance.now() - p0; } glowCache.set(key, m); }
         return m;
       },
     };
