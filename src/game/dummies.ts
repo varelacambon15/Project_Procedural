@@ -183,7 +183,7 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
   cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },
   cybercaptain: { suit: 0x3d384a, dark: 0x18161e, vest: 0x57506a, accent: 0x7a4a86, visor: 0xe040ff },
-  cyberblade: { suit: 0x464a50, dark: 0x16181b, vest: 0x5e636a, accent: 0x9aa4ae, visor: 0xeaf4ff },
+  cyberblade: { suit: 0x464a50, dark: 0x16181b, vest: 0x5e636a, accent: 0x9aa4ae, visor: 0x86b8dc },
   cybershock: { suit: 0x2c3844, dark: 0x12171d, vest: 0x43525f, accent: 0x3f6f96, visor: 0x5ab4ff },
   cyberbreacher: { suit: 0x4c463a, dark: 0x1a1814, vest: 0x6c6452, accent: 0xa07a34, visor: 0xffb04a },
   cyberaxe: { suit: 0x3a2e2c, dark: 0x151112, vest: 0x54403a, accent: 0x8e3a26, visor: 0xff3a1a },

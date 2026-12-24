@@ -3,21 +3,21 @@
 // dentro de la huella del catálogo (la colocación y la colisión no cambian). Tope: 3.000 triángulos por objeto.
 import type { PropKind, PropPart, PropRole } from "./catalog";
 
-type V3 = [number, number, number];
-const B = (role: PropRole, w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3, c?: number, k?: number): PropPart => ({ shape: "box", role, w, h, d, x, y, z, rot, c, k });
-const C = (role: PropRole, r: number, h: number, x: number, y: number, z: number, rot?: V3, k?: number, seg?: number): PropPart => ({ shape: "cyl", role, r, h, x, y, z, rot, k, seg });
-const T = (role: PropRole, r: number, r2: number, x: number, y: number, z: number, rot?: V3): PropPart => ({ shape: "torus", role, r, r2, x, y, z, rot });
-const W = (role: PropRole, r: number, ...pts: V3[]): PropPart => ({ shape: "tube", role, r, x: 0, y: 0, z: 0, pts });
-const K = (role: PropRole, w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3): PropPart => ({ shape: "chunk", role, w, h, d, x, y, z, rot });
+export type V3 = [number, number, number];
+export const B = (role: PropRole, w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3, c?: number, k?: number): PropPart => ({ shape: "box", role, w, h, d, x, y, z, rot, c, k });
+export const C = (role: PropRole, r: number, h: number, x: number, y: number, z: number, rot?: V3, k?: number, seg?: number): PropPart => ({ shape: "cyl", role, r, h, x, y, z, rot, k, seg });
+export const T = (role: PropRole, r: number, r2: number, x: number, y: number, z: number, rot?: V3): PropPart => ({ shape: "torus", role, r, r2, x, y, z, rot });
+export const W = (role: PropRole, r: number, ...pts: V3[]): PropPart => ({ shape: "tube", role, r, x: 0, y: 0, z: 0, pts });
+export const K = (role: PropRole, w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3): PropPart => ({ shape: "chunk", role, w, h, d, x, y, z, rot });
 const L = (role: PropRole, w: number, len: number, drop: number, x: number, y: number, z: number, rot: V3): PropPart => ({ shape: "leaf", role, w, h: len, k: drop, x, y, z, rot });
-const X90: V3 = [Math.PI / 2, 0, 0], Z90: V3 = [0, 0, Math.PI / 2];
-const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+export const X90: V3 = [Math.PI / 2, 0, 0], Z90: V3 = [0, 0, Math.PI / 2];
+export const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 /** Tornillos de cabeza hexagonal mirando a +Z. */
-const bolts = (z: number, r: number, ...at: [number, number][]) => at.map(([x, y]) => C("steel", r, 0.014, x, y, z, X90, 1, 6));
+export const bolts = (z: number, r: number, ...at: [number, number][]) => at.map(([x, y]) => C("steel", r, 0.014, x, y, z, X90, 1, 6));
 /** Rejilla: `n` lamas inclinadas mirando a +Z. */
-const louvre = (role: PropRole, n: number, w: number, x: number, y0: number, dy: number, z: number) => range(n).map((i) => B(role, w, 0.022, 0.016, x, y0 + i * dy, z, [0.5, 0, 0], 0));
+export const louvre = (role: PropRole, n: number, w: number, x: number, y0: number, dy: number, z: number) => range(n).map((i) => B(role, w, 0.022, 0.016, x, y0 + i * dy, z, [0.5, 0, 0], 0));
 /** Gira y desplaza un subconjunto en torno a Y. */
-const put = (parts: PropPart[], dx: number, dy: number, dz: number, ry = 0): PropPart[] => parts.map((p) => {
+export const put = (parts: PropPart[], dx: number, dy: number, dz: number, ry = 0): PropPart[] => parts.map((p) => {
   const c = Math.cos(ry), s = Math.sin(ry), f = (x: number, y: number, z: number): V3 => [x * c + z * s + dx, y + dy, -x * s + z * c + dz];
   if (p.pts) return { ...p, pts: p.pts.map((a) => f(...a)) };
   const [x, y, z] = f(p.x, p.y, p.z);
@@ -82,13 +82,13 @@ const europallet = (broken: boolean): PropPart[] => [
   ...[-0.46, 0, 0.46].flatMap((z) => [B("wood", 1.22, 0.022, 0.11, 0, 0.011, z), B("wood", 1.22, 0.022, 0.11, 0, 0.122, z), ...[-0.54, 0, 0.54].map((x) => B("wood", 0.13, 0.09, 0.11, x, 0.066, z))]),
   ...range(7).filter((i) => !broken || i !== 4).map((i) => B("wood", 0.115, 0.022, 1.04, -0.55 + i * 0.183, 0.144, 0, broken && i === 2 ? [0, 0.08, 0] : undefined)), ...(broken ? [B("wood", 0.115, 0.022, 0.5, 0.2, 0.16, 0.28, [0.1, 0.7, 0.12])] : []),
 ];
-const woodCrate = (w: number, h: number, d: number): PropPart[] => [
+export const woodCrate = (w: number, h: number, d: number): PropPart[] => [
   B("wood", w - 0.04, h - 0.02, d - 0.04, 0, h / 2, 0, undefined, 0), ...[-1, 1].flatMap((s) => [
     ...[0.045, h - 0.045].map((y) => B("wood", w, 0.08, 0.024, 0, y, s * (d / 2 - 0.012))), ...[-1, 1].map((t) => B("wood", 0.07, h - 0.17, 0.024, t * (w / 2 - 0.035), h / 2, s * (d / 2 - 0.012))), B("wood", 0.06, Math.hypot(w - 0.14, h - 0.17) - 0.05, 0.02, 0, h / 2, s * (d / 2 - 0.013), [0, 0, s * Math.atan2(w - 0.14, h - 0.17)]),
     ...[0.045, h - 0.045].map((y) => B("wood", 0.024, 0.08, d - 0.05, s * (w / 2 - 0.012), y, 0)), ...[-1, 1].flatMap((t) => [0.03, h - 0.03].map((y) => B("steel", 0.05, 0.05, 0.01, t * (w / 2 - 0.028), y, s * (d / 2 + 0.002), undefined, 0))) ]),
   B("paper", w * 0.32, h * 0.22, 0.004, -w * 0.18, h * 0.66, d / 2 - 0.018, undefined, 0),
 ];
-const carton = (w: number, h: number, d: number): PropPart[] => [B("warm", w, h, d, 0, h / 2, 0, undefined, 0.008), B("paper", 0.05, 0.003, d + 0.004, 0, h + 0.001, 0, undefined, 0), B("paper", 0.05, h * 0.3, 0.003, 0, h * 0.86, d / 2 + 0.001, undefined, 0), B("paper", w * 0.3, h * 0.25, 0.003, w * 0.24, h * 0.35, d / 2 + 0.001, undefined, 0)];
+export const carton = (w: number, h: number, d: number): PropPart[] => [B("warm", w, h, d, 0, h / 2, 0, undefined, 0.008), B("paper", 0.05, 0.003, d + 0.004, 0, h + 0.001, 0, undefined, 0), B("paper", 0.05, h * 0.3, 0.003, 0, h * 0.86, d / 2 + 0.001, undefined, 0), B("paper", w * 0.3, h * 0.25, 0.003, w * 0.24, h * 0.35, d / 2 + 0.001, undefined, 0)];
 // ---------- Caja de munición ----------
 const ammoBody: PropPart[] = [
   B("olive", 0.8, 0.27, 0.46, 0, 0.175, 0), ...[-0.3, 0.3].map((x) => B("olive", 0.06, 0.05, 0.48, x, 0.025, 0)), ...[-0.27, 0.27].flatMap((x) => [B("olive", 0.055, 0.27, 0.018, x, 0.175, 0.236), B("olive", 0.055, 0.27, 0.018, x, 0.175, -0.236)]), ...[-1, 1].flatMap((s) => [B("olive", 0.03, 0.05, 0.34, s * 0.41, 0.24, 0), W("cloth", 0.013, [s * 0.42, 0.23, -0.11], [s * 0.44, 0.15, -0.06], [s * 0.44, 0.15, 0.06], [s * 0.42, 0.23, 0.11])]),

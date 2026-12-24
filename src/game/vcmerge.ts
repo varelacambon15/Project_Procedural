@@ -77,6 +77,8 @@ function vertexPbrGeometry(m: THREE.Mesh, conUv: boolean, bakeEm: (m: THREE.Mesh
   // (emisivo ya multiplicado por su intensidad: es lo que suma el material estandar en totalEmissiveRadiance)
   const e = src.emissive && bakeEm(src) ? src.emissive.clone().multiplyScalar(src.emissiveIntensity ?? 1) : new THREE.Color(0, 0, 0);
   for (let i = 0; i < n; i++) { const o = oc ? oc.getX(i) : 1; col[i * 3] = c.r * o; col[i * 3 + 1] = c.g * o; col[i * 3 + 2] = c.b * o; rm[i * R] = src.roughness ?? 1; rm[i * R + 1] = src.metalness ?? 0; em[i * 3] = e.r; em[i * 3 + 1] = e.g; em[i * 3 + 2] = e.b; }
+  // (visor encendido: brilla más por el centro y arriba y se apaga hacia los bordes; de un solo tono salía como una pegatina blanca)
+  if (e.r + e.g + e.b > 0) { g.computeBoundingBox(); const b = g.boundingBox!, P = g.attributes.position, my = (b.max.y - b.min.y) || 1, mz = (b.max.z - b.min.z) / 2 || 1, cz = (b.max.z + b.min.z) / 2; for (let i = 0; i < n; i++) { const y = (P.getY(i) - b.min.y) / my, z = Math.min(1, Math.abs(P.getZ(i) - cz) / mz), k = (0.16 + 0.72 * y * y) * (1 - 0.6 * z * z); em[i * 3] *= k; em[i * 3 + 1] *= k; em[i * 3 + 2] *= k; } }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("rm", new THREE.BufferAttribute(rm, R)); g.setAttribute("em", new THREE.BufferAttribute(em, 3));
   if (fd) {
     const cloth = CLOTH.test(src.name) ? 1 : 0, Nn = g.attributes.normal;

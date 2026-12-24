@@ -44,7 +44,7 @@ export interface WaveEvents {
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
-import { escala, Reparto, Turnos } from "./tiroteo";
+import { escala, Golpes, Reparto, Turnos } from "./tiroteo";
 import { TELL_GEO, tellMaterial } from "./tellfx";
 import { GROUND_GEO, groundDisc, groundTick, type GroundMark } from "./groundfx";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
@@ -161,7 +161,7 @@ export class Waves {
   core: { pos: THREE.Vector3; targets(kind: string): boolean; hit(dmg: number): void } | null = null;
 
   /** Escuadra (02/12): humanoides coordinados, granadas y avisos por radio. La radio y el oyente los pone main.ts. */
-  private squad = new Squad(); private clock = 0; private turnos = new Turnos();
+  private squad = new Squad(); private clock = 0; private turnos = new Turnos(); private golpes = new Golpes();
   radio: Radio | null = null;
   listener: (() => { pos: THREE.Vector3; quat: THREE.Quaternion }) | null = null;
   /** Coste medio del tic de escuadra (ms), para medir. */ squadMs = 0;
@@ -259,7 +259,7 @@ export class Waves {
       d.reaccion = E.reaccion; d.mayFire = () => d.kind.key === "cybergrenadier" || this.turnos.pide(d.num, this.clock, E.turnos);
       d.mayMove = () => { let n = 0, mueve = 0; for (const o of this.alive) if (o.alive && o.tirador) { n++; if (!o.plantado) mueve++; } return n < 2 || mueve < Math.max(1, Math.floor(n / 3)); };
     }
-    if (isCqc(kind as string)) { const id = kind as CqcId, P = CQC[id]; d.chase.range = P.reach; d.chase.interval = P.wind + P.recover + 0.15; d.chase.cd = 0.2; d.onSwing = (que) => this.ev.onCqc?.(id, que, d, !toCore && !this.decoy?.()); }
+    if (isCqc(kind as string)) { const id = kind as CqcId, P = CQC[id]; d.chase.range = P.reach; d.chase.interval = P.wind + P.recover + 0.15; d.chase.cd = 0.2; d.mayFire = () => this.golpes.pide(d.num, this.clock, E.golpes, E.entreGolpes, P.wind + 0.35); d.onSwing = (que) => this.ev.onCqc?.(id, que, d, !toCore && !this.decoy?.()); }
     d.onBeep = (near) => this.ev.onWarn?.("beep", d.center, near, true);
     this.scene.add(d.group); this.dummies.push(d); this.alive.push(d);
     return d;
@@ -528,7 +528,7 @@ export class Waves {
   }
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */
   private tidy() { for (const d of [...this.alive]) if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); } }
-  private remove(d: Dummy) { this.turnos.quita(d.num);
+  private remove(d: Dummy) { this.turnos.quita(d.num); this.golpes.quita(d.num);
     // (las piezas propias del enemigo —el anillo del comandante— se liberan; su modelo es compartido y no se toca)
     for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c, SHARED_GEO);
     this.scene.remove(d.group); d.bar.remove(); d.dispose();

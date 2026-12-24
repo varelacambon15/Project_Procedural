@@ -8,7 +8,7 @@ import { blockers, setBlockers } from "../src/game/projblock";
 import { HUMANOID_FOR_KIND, humanoidBasePose, type EnemyModel } from "../src/game/enemymodels";
 import { Waves, type WaveEvents } from "../src/game/waves";
 import { KINDS } from "../src/game/dummies";
-import { escala, Puesto, Reparto, Turnos } from "../src/game/tiroteo";
+import { escala, Puesto, Reparto, Turnos, Golpes } from "../src/game/tiroteo";
 import { buildHumanoid } from "./glb1612";
 import { HAND_LEVELS, toCampaignLevel } from "../src/game/procnetlevels";
 import { campaignRaidMap, planLevel } from "../src/game/campaign";
@@ -82,5 +82,11 @@ describe("la tropa escrita en los niveles es la que sale", () => {
       // (los élites cambian de variante según la etapa, y los duelos y los jefes ponen su propia escolta)
       if (h.kind !== "duel" && !h.rooms.some((r) => r.role === "jefe")) for (const k of jugada) expect(escrita.has(k) || /^cyber|commander|guardian|gunner/.test(k), `${h.id}: ${k}`).toBe(true);
     }
+  });
+  it("cuerpo a cuerpo: al principio solo golpea uno a la vez, y se turnan todos", () => {
+    const G = new Golpes(), E = escala(0), da = [0, 0, 0, 0]; let a = 0, max = 0; const fin: number[] = [];
+    for (let t = 0; t < 30; t += 1 / 60) { for (let n = 0; n < 4; n++) if (G.pide(n, t, E.golpes, E.entreGolpes, 0.8)) { da[n]++; a++; fin.push(t + 0.8); } max = Math.max(max, fin.filter((x) => x > t).length); }
+    expect(E.golpes).toBe(1); expect(escala(12).golpes).toBe(3); expect(max).toBe(1); expect(a).toBeGreaterThan(25);
+    expect(Math.max(...da) - Math.min(...da)).toBeLessThanOrEqual(1);
   });
 });

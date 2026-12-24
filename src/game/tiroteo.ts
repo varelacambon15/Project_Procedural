@@ -6,11 +6,11 @@
 //   · Escalada: en los primeros niveles, pistolas, peor puntería, menos cadencia y menos turnos.
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x)), lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
-export interface Escala { /** 0 = primer nivel, 1 = dificultad completa. */ k: number; /** Parte de los rasos que sale con subfusil. */ subfusil: number; /** Dispersión y espera entre andanadas, sobre las de su ficha. */ dispersion: number; espera: number; /** Cuántos disparan a la vez. */ turnos: number; /** Segundos que tarda en reaccionar al verte. */ reaccion: number }
+export interface Escala { /** 0 = primer nivel, 1 = dificultad completa. */ k: number; /** Parte de los rasos que sale con subfusil. */ subfusil: number; /** Dispersión y espera entre andanadas, sobre las de su ficha. */ dispersion: number; espera: number; /** Cuántos disparan a la vez. */ turnos: number; /** Cuántos pegan a la vez cuerpo a cuerpo, y segundos entre un golpe y el siguiente. */ golpes: number; entreGolpes: number; /** Segundos que tarda en reaccionar al verte. */ reaccion: number }
 /** Escalada por número de oleada o nivel (`Waves.index`); por debajo de 0 (sin partida) manda la ficha tal cual. */
 export function escala(index: number): Escala {
   const k = index < 0 ? 1 : clamp01(index / 12);
-  return { k, subfusil: 0.5 * clamp01((k - 0.12) / 0.6), dispersion: lerp(1.9, 1, clamp01(k / 0.75)), espera: lerp(1.45, 1, clamp01(k / 0.75)), turnos: 2 + Math.round(1.4 * k), reaccion: lerp(0.5, 0, clamp01(k / 0.8)) };
+  return { k, subfusil: 0.5 * clamp01((k - 0.12) / 0.6), dispersion: lerp(1.9, 1, clamp01(k / 0.75)), espera: lerp(1.45, 1, clamp01(k / 0.75)), turnos: 2 + Math.round(1.4 * k), golpes: k < 0.3 ? 1 : k < 0.75 ? 2 : 3, entreGolpes: lerp(0.55, 0.15, k), reaccion: lerp(0.5, 0, clamp01(k / 0.8)) };
 }
 
 /** Segundos de turno y de descanso (mínimo + azar). */
@@ -31,6 +31,18 @@ export class Turnos {
   quita(num: number) { for (const m of [this.de, this.no, this.fin, this.cola]) m.delete(num); }
   get activos() { return this.de.size; }
   reset() { for (const m of [this.de, this.no, this.fin, this.cola]) m.clear(); }
+}
+
+/** Turnos de los que pegan de cerca: te rodean, pero no golpean todos a la vez (como en F.E.A.R.). `dura` = de levantar el arma a recuperarse. */
+export class Golpes {
+  private de = new Map<number, number>(); private ult = -9; private fin = new Map<number, number>(); private cola = new Map<number, number>();
+  pide(num: number, t: number, max: number, entre: number, dura: number): boolean {
+    for (const [n, h] of this.de) if (t >= h) { this.de.delete(n); this.fin.set(n, t); }
+    this.cola.set(num, t); if (this.de.size >= max || t - this.ult < entre) return false;
+    const mia = this.fin.get(num) ?? -1; for (const [n, q] of this.cola) if (t - q > 0.3) this.cola.delete(n); else if (n !== num && (this.fin.get(n) ?? -1) < mia) return false; // (primero, quien más lleva esperando)
+    this.cola.delete(num); this.ult = t; this.de.set(num, t + dura); return true;
+  }
+  quita(num: number) { for (const m of [this.de, this.fin, this.cola]) m.delete(num); }
 }
 
 /** Segundos plantado y segundos de cada tramo (mínimo + azar). */

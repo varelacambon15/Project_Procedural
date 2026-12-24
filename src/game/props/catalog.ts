@@ -5,6 +5,7 @@
 // Cada pieza tiene dos variantes (color/estado). El colocador (place.ts) y el pintor (mesh.ts) van aparte.
 
 import { DETAIL } from "./detail";
+import { DETAIL2 } from "./detail2";
 
 export type PropRole = "metal" | "dark" | "pipe" | "glass" | "accent" | "screen" | "glow" | "green" | "warm" | "tint" | "paper" | "rust"
   | "wood" | "steel" | "rubber" | "concrete" | "cloth" | "red" | "yellow" | "blue" | "olive" | "white" | "wilt";
@@ -241,7 +242,7 @@ export const PROP_DEFS: Record<PropKind, PropDef> = {
 };
 
 // (los que se veían más sencillos se rehacen en detail.ts; la huella y la altura son las mismas)
-for (const [id, d] of Object.entries(DETAIL)) Object.assign(PROP_DEFS[id as PropKind], d);
+for (const [id, d] of Object.entries({ ...DETAIL, ...DETAIL2 })) Object.assign(PROP_DEFS[id as PropKind], d);
 
 /** Orden estable del catálogo (para la hoja de contacto y las pruebas). */
 export const PROP_KINDS = Object.keys(PROP_DEFS) as PropKind[];
