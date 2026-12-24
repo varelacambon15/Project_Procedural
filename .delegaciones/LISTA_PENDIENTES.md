@@ -154,13 +154,13 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 36. Más contenido y diversión en los modos de juego que ya existen.
 
 ## 10. Pedido del usuario (24/12/2026): súperes
-37. **Rehacer las animaciones de TODAS las súperes** (las 22 de `SUPER_IDS`: `overload`, `shockwave`, `storm`, `inferno`, `stasis`, `orbital`, `seekers`, `aegis`, `deadeye`, `vortex`, `sentry`, `zerog`, `timestop`, `leech`, `decoy`, `spirit`, `railgun`, `dash`, `dome`, `shards`, `core`, `torrent`). Cada una con su gesto propio de manos y dedos, cámara y arma; hoy salen todas de las claves de `src/game/supers.json` (`SuperFx.cast` → `Gun.superPose` / `Arms.override`). Hay que verlas con los brazos tácticos actuales. L.
-38. **Efectos espectaculares en TODO el juego** (aclarado por el usuario el 24/12): explosiones, rayos, bolas de plasma, efectos de las súperes y de las armas, «parecidos a Dragon Ball Sparking Zero o Jump Force, espectaculares y bonitos de ver», pero «sin ser 100 % anime, que encaje con la estética del juego». Lenguaje visual: la energía y los tiempos del anime (núcleo blanco, onda de choque, anillo, líneas de velocidad, rayos con ramas, estelas, escombros) con materia realista (fuego y humo con volumen, sin contornos ni tonos planos) y brasas en píxeles del simulador; tiempos marcados (carga → golpe → disipación). Diseños propios, sin copiar. Sin luces reales nuevas, respetando «reducir destellos» y midiendo el rendimiento. L.
+37. ✅ (hecho 24/12) **Rehacer las animaciones de TODAS las súperes** (las 22 de `SUPER_IDS`: `overload`, `shockwave`, `storm`, `inferno`, `stasis`, `orbital`, `seekers`, `aegis`, `deadeye`, `vortex`, `sentry`, `zerog`, `timestop`, `leech`, `decoy`, `spirit`, `railgun`, `dash`, `dome`, `shards`, `core`, `torrent`). Cada una con su gesto propio de manos y dedos, cámara y arma; hoy salen todas de las claves de `src/game/supers.json` (`SuperFx.cast` → `Gun.superPose` / `Arms.override`). Hay que verlas con los brazos tácticos actuales. L.
+38. ✅ (hecho 24/12) **Efectos espectaculares en TODO el juego** (aclarado por el usuario el 24/12): explosiones, rayos, bolas de plasma, efectos de las súperes y de las armas, «parecidos a Dragon Ball Sparking Zero o Jump Force, espectaculares y bonitos de ver», pero «sin ser 100 % anime, que encaje con la estética del juego». Lenguaje visual: la energía y los tiempos del anime (núcleo blanco, onda de choque, anillo, líneas de velocidad, rayos con ramas, estelas, escombros) con materia realista (fuego y humo con volumen, sin contornos ni tonos planos) y brasas en píxeles del simulador; tiempos marcados (carga → golpe → disipación). Diseños propios, sin copiar. Sin luces reales nuevas, respetando «reducir destellos» y midiendo el rendimiento. L.
 - Los efectos están en `src/game/superfx.ts` y la torreta en `sentrymodel.ts`, que `CLAUDE.md` reserva al director: confirmar quién lo hace antes de tocarlos.
 - Orden propuesto: dos súperes de muestra (gesto y efecto juntos), las ve el usuario y después el resto por tandas.
 
-38b. **Sonido de todos esos efectos** («que vayan acompañados de sonidos muy punchy y también espectaculares»): `fxsynth.ts` (recetas) y `fxsound.ts` (reparto). Hecho el 24/12; falta que el usuario lo oiga.
-38c. **Las animaciones de invocación de las súperes** (gesto de manos): repetido por el usuario el 24/12. Va detrás de los efectos.
+38b. ✅ (hecho 24/12) **Sonido de todos esos efectos** («que vayan acompañados de sonidos muy punchy y también espectaculares»): `fxsynth.ts` (recetas) y `fxsound.ts` (reparto). Hecho el 24/12; falta que el usuario lo oiga.
+38c. ✅ (hecho 24/12) **Las animaciones de invocación de las súperes** (gesto de manos): repetido por el usuario el 24/12. Va detrás de los efectos.
 
 ## 11. Pedido del usuario (24/12/2026): repaso de TODO el juego
 39. **Repasar uno a uno los apartados que aún no se han mirado y apuntar qué se puede mejorar** («aún hay muchísimas cosas»). Por cada uno: jugarlo, mirar capturas a 1280×720 y 960×470, lista de fallos y mejoras ordenada por impacto, y arreglar lo claro. L.
@@ -172,6 +172,14 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
    - Solidez: rendimiento por nivel de calidad, tiempos de carga, guardado, versión de PC y de Android.
 
 ## 12. Pedido del usuario (24/12/2026): puños
-40. **Repasar las animaciones de los puños**: al pegar (los golpes del combo, impacto y vuelta a la guardia) y al correr con las manos vacías. M.
-41. **Parada del tiempo, al estilo de «The World»** (JoJo): el gesto de manos se queda como estaba (le gusta); lo que se pule es el efecto (esfera de colores invertidos que se abre y se recoge, mundo en gris) y, sobre todo, el sonido. Sin copiar audio de la serie: sintetizado aquí. M.
-42. **Repasar otras animaciones**: deslizarse, la muerte y abrir el menú de inventario. M.
+40. ✅ (hecho 24/12) **Repasar las animaciones de los puños**: al pegar (los golpes del combo, impacto y vuelta a la guardia) y al correr con las manos vacías. M.
+41. ✅ (hecho 24/12) **Parada del tiempo, al estilo de «The World»** (JoJo): el gesto de manos se queda como estaba (le gusta); lo que se pule es el efecto (esfera de colores invertidos que se abre y se recoge, mundo en gris) y, sobre todo, el sonido. Sin copiar audio de la serie: sintetizado aquí. M.
+42. ✅ (hecho 24/12) **Repasar otras animaciones**: deslizarse, la muerte y abrir el menú de inventario. M.
+
+## 13. Pedido del usuario (24/12/2026, tarde): enemigos, dificultad, mapa e inventario
+43. ✅ **Inventario por categorías** (armas, granadas, equipamiento): sale todo separado y se puede filtrar.
+44. ✅ **El mapa solo enseña enemigos marcados** (habilidad, súper, granada, equipamiento o arma) o captados por el sensor de latidos.
+45. ✅ **Tiradores al estilo de Half-Life 2 y F.E.A.R.**: se plantan, disparan por turnos, van de cobertura en cobertura (`tiroteo.ts`). De paso, arreglado el empujón que hacía patinar a todos.
+46. ✅ **Dificultad que escala**: pistolas y cuerpo a cuerpo al principio; subfusiles, puntería y cadencia después. Los niveles a mano usan por fin su propia tropa.
+47. ✅ **Cuatro soldados cuerpo a cuerpo**: machete, porra que aturde, mazo blindado y hacha láser (`cqc.ts`).
+48. **Rediseño de los robots** (dron, araña, rodante, torreta, sabueso, reparador, centinela, rodante artillero, bombardero, mech y arañita). En curso en `claude/robots-24-12`.

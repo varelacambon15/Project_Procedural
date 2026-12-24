@@ -418,7 +418,7 @@ export function grenadeCard(g: GrenadeSpec, title = "", cmp: GrenadeSpec | null 
 export function grenadeTile(g: GrenadeSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GRENADE_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-nadethumb="${g.kind}:${g.rarity}" alt="">
-    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gr.title1")}</span><span class="nm">${t(`gr.${g.kind}`)}</span>
+    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gr.title1")}</span><span class="nm${largo(t(`gr.${g.kind}`))}">${t(`gr.${g.kind}`)}</span>
     <span class="dm">${g.damage} <span class="ty">${t("gr.chargesShort", { c: g.charges })}</span></span></button>`;
 }
 
@@ -467,6 +467,8 @@ export function gadgetCard(g: GadgetSpec, title = "", cmp: GadgetSpec | null = n
 export function gadgetTile(g: GadgetSpec, o: { sel?: boolean; slot?: string; attrs?: string } = {}) {
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GADGET_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-gadgetthumb="${g.kind}:${g.rarity}" alt="">
-    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gd.title1")}</span><span class="nm">${t(`gd.${g.kind}`)}</span>
+    <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gd.title1")}</span><span class="nm${largo(t(`gd.${g.kind}`))}">${t(`gd.${g.kind}`)}</span>
     <span class="dm">${g.charges} <span class="ty">${t("gr.k.charges")}</span></span></button>`;
 }
+/** Nombre con una palabra larga («Fragmentación»): letra algo menor en las tarjetas estrechas, para no partirla por la mitad. */
+function largo(n: string): string { return n.split(/\s+/).some((w) => w.length > 10) ? " largo" : ""; }

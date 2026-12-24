@@ -136,6 +136,7 @@ body.touch .actions .btn kbd { display: none !important; }
 .tile.small { min-height: 0; grid-template-columns: 74px 1fr; grid-template-rows: auto auto auto; column-gap: 8px; padding: 6px; }
 .tile.small .thumb { grid-row: 1 / span 3; height: 44px; }
 .tile.small .nm { font-size: 20px; line-height: 1; overflow-wrap: anywhere; }
+@media (max-width: 1180px) { .tile .nm.largo, .tile.small .nm.largo { font-size: 12.5px; line-height: 1.35; letter-spacing: -0.03em; } }
 .tile.small .slotno { left: 6px; top: 2px; }
 .tile.small .fresh { right: auto; left: 6px; top: auto; bottom: 6px; }
 .tile.small .rlabel { display: none; }
