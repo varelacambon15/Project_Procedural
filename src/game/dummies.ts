@@ -247,6 +247,16 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de la llamada poseLegs (solo medición, tools/poselegs-costes.ts): apagada por defecto;
+ *  encendida cronometra la llamada y clasifica repetición por igualdad exacta de entradas. */
+export const poseProbe = {
+  on: false,
+  totalMs: 0, calls: 0,
+  sameMs: 0, sameCalls: 0, sameScalCalls: 0,
+  lastKey: "", lastScal: "",
+  reset() { this.totalMs = this.sameMs = 0; this.calls = this.sameCalls = this.sameScalCalls = 0; this.lastKey = this.lastScal = ""; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1503,7 +1513,21 @@ export class Dummy {
     const s = (this.kind.scale ?? 1), P = this.group.position, aim = this.kind.gun ? this.aimW : 0;
     this.footwork.step(dt, P.x, P.z, this.group.rotation.y, s, g, 0.05 + 0.1 * aim, Math.max((this.kind.gun === "sniper" ? 0.2 : 0.035) * aim, this.coverK * 0.3));
     this.feetW = Math.min(1, this.feetW + dt * 7); this.body.position.y -= this.footwork.dip * s * this.feetW;
-    this.body.updateWorldMatrix(true, false); inner.updateWorldMatrix(true, false); poseLegs(this.footwork, m.rig, inner, g, s, P.y, this.feetW);
+    this.body.updateWorldMatrix(true, false); inner.updateWorldMatrix(true, false);
+    { // (sonda poselegs: cronometra solo la llamada; clasifica por igualdad exacta antes de medirla)
+      let pgSame = false;
+      if (poseProbe.on) {
+        const fw = this.footwork, f0 = fw.feet[0], f1 = fw.feet[1];
+        const scal = `${s}|${P.y}|${this.feetW}`;
+        const key = `${scal}|${f0.x},${f0.z},${f0.yaw},${f0.y},${f0.pitch}|${f1.x},${f1.z},${f1.yaw},${f1.y},${f1.pitch}|${inner.matrixWorld.elements.join(",")}`;
+        pgSame = key === poseProbe.lastKey;
+        if (scal === poseProbe.lastScal) poseProbe.sameScalCalls++;
+        poseProbe.lastKey = key; poseProbe.lastScal = scal;
+      }
+      const pg0 = poseProbe.on ? performance.now() : 0;
+      poseLegs(this.footwork, m.rig, inner, g, s, P.y, this.feetW);
+      if (poseProbe.on) { const el = performance.now() - pg0; poseProbe.totalMs += el; poseProbe.calls++; if (pgSame) { poseProbe.sameMs += el; poseProbe.sameCalls++; } }
+    }
     // (el resto de la animación —brazos, vaivén— va con el paso real)
     if (Math.hypot(this.footwork.vx, this.footwork.vz) > 0.2) this.walkT = this.footwork.phase * Math.PI * 2 + Math.PI * 1.5;
   }
