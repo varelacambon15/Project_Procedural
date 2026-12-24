@@ -1966,6 +1966,7 @@ async function boot() {
       if (zoneLoss) for (const s of zoneLoss.lost) inv.set({ area: "pack", index: s.index }, null);
       deathLoss = { credits: lostCr, items: zoneLoss ? zoneLoss.lost.map((s) => displayName(s.item.spec)) : [] };
       // Animación de muerte (la mano se desintegra) y, al acabar, lo que toque según dónde estés
+      const lateral = from ? from.clone().sub(player.pos).normalize().dot(new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) : 0;
       session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => { rematPending = true;
         if (shaft.active) { const best = shaft.s?.best ?? 0, d = shaft.die(); toast(t("sh.died", { n: best, c: d?.lostCredits ?? 0 })); shaftEnd(null, best); return; }
         if (hunt.active) { huntEnd("lost"); return; }
@@ -1975,7 +1976,7 @@ async function boot() {
         if (raid.active) { toast(t("rd.lost")); returnHub(false); return; }
         if (waves.active) { const daily = dailyRun.active; leaveSurvival(); if (deathLoss?.credits && !daily) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; } // (en el reto manda su resultado)
         waves.stop(); php.reset(); toast(deathLoss?.credits ? t("tension.deathNotice", { c: deathLoss.credits }) : t("ui.simReset"));
-      });
+      }, Math.abs(lateral) < 0.35 ? 0 : Math.sign(lateral));
     }
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
@@ -3545,7 +3546,7 @@ async function boot() {
     { const carry = gun.takeRecoilCarry(); if (carry) player.pitch = Math.min(1.45, Math.max(-1.45, player.pitch + carry)); } // (ADS: parte del retroceso queda en la mirada)
     player.applyCamera(camera, gun.recoil);
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
-    { const d = deathFx.update(state === "play" ? dt : 0); camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; }
+    { const d = deathFx.update(state === "play" ? dt : 0); if (state === "play" && gun.item) deathFx.release(gun.viewmodel); camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; }
     camera.rotation.y += gun.recoilYaw; camera.rotation.z -= gun.helmetNudge * 0.012 * settings.screenShake; camera.rotation.y -= gun.helmetNudge * 0.006 * settings.screenShake; // (el dedo empuja el casco)
     { const sp = sfx.pose(); if (sp) { camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); camera.rotation.x += THREE.MathUtils.degToRad(sp.pitch * settings.screenShake); } }
     camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll * settings.screenShake); // (alabeo del puntapié de cámara de los súperes)

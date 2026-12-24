@@ -73,3 +73,7 @@ Sobre 0e901b4. Antes [960](animaciones/serie2/runA960.webp) y [1280](animaciones
 ## Serie 2 · 04 · Deslizamiento
 
 Sobre 3927724. [Antes 960](animaciones/serie2/deslA960.webp) y [1280](animaciones/serie2/deslA1280.webp), [después 960](animaciones/serie2/deslC960.webp) y [1280](animaciones/serie2/deslC1280.webp). Diez muestras por arma, V7309-RCGP 1, Sentry 24, EX-20 13 y RNHX-34W 87. Inclinación progresiva, apertura parcial del apoyo y menos giro de cámara. Máximo de muñeca relativo a cámara de 11,42 a 1,68 mm por paso a 60 Hz. La postura se ve más estable, pero el guante queda muy oculto en la ametralladora. No certifico cada dedo ni el confort de cámara en una partida.
+
+## Serie 2 · 05 · Muerte
+
+Sobre 9b2e07d. [Antes 960](animaciones/serie2/mA960.webp) y [1280](animaciones/serie2/mA1280.webp), [después 960](animaciones/serie2/mB960.webp) y [1280](animaciones/serie2/mB1280.webp). V7309-RCGP 1, Sentry 24 y EX-20 13. El arma cae mientras las manos se abren y disuelven. Se nota el relevo de esqueletos, sobre todo en la izquierda. Desplazamiento máximo de los pivotes de las manos de muerte de 63,03 a 1,55 mm a 60 Hz. No incluye el cambio de esqueleto. Las tres caídas dieron giros finales de +0,93, +0,54 y −0,93 radianes en 96 pasos. El visor no muestra el fundido HTML ni permite valorar la caída en partida.
