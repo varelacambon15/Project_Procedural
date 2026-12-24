@@ -3061,7 +3061,7 @@ async function boot() {
   /** Tecla, botón o icono táctil de cada aviso. */
   const tipKey = (id: TipId): string => {
     const act = { cover: "crouch", reload: "reload", super: "super", grenade: "grenade", gadget: "gadget", workshop: "use", inventory: "inventory", skills: "inventory" }[id];
-    if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "", use: "E", inventory: "☰" }[act]!;
+    if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "◆", use: "E", inventory: "☰" }[act]!;
     if (input.device === "pad") return act === "super" ? "LB+RB" : act === "inventory" ? "View" : PAD_NAMES[input.padBinds[act === "reload" || act === "use" ? "useReload" : act]] ?? "?";
     return act === "inventory" ? "Tab" : String(input.binds[act] ?? "").replace(/^Key|^Digit/, "").replace("ControlLeft", "Ctrl").replace("ShiftLeft", "Shift");
   };
@@ -3073,7 +3073,7 @@ async function boot() {
       fighting: enemies > 0 && now - lastFightT < 3, enemies, hub,
       hp: php.value / php.max, hurt: now - lastHurtT < 1.5, crouched: player.crouchK > 0.5,
       ammo: !it || gun.heatGauge?.orbs ? null : it.ammo / Math.max(1, gun.magCap), reloading: gun.reloading,
-      nades: inv.grenade ? pouch.charges : 0, gadgets: inv.gadget && !input.touch.active ? gpouch.charges : 0, // (en el móvil no hay botón de equipamiento)
+      nades: inv.grenade ? pouch.charges : 0, gadgets: inv.gadget ? gpouch.charges : 0,
       superReady: meter.ready && inv.hasSuper(inv.superId), armed: inv.equip.some(Boolean), benchNear: near === "workbench", spare: inv.pack.some(Boolean), points: pointsFree(inv.progress),
     }, settings.tips);
     const id = state === "play" ? tips.now : null, el = $("tip"), sig = id ? `${id}|${tipKey(id)}|${getLang()}` : "";
