@@ -47,7 +47,7 @@ for (const w of anchos) {
     const t0 = performance.now();
     let out = "";
     try {
-      out = execFileSync("npx.cmd", ["vite-node", "tools/gatecold-child.ts", String(w)], { cwd: process.cwd(), encoding: "utf8", timeout: 120000 });
+      out = execFileSync("npx", ["vite-node", "tools/gatecold-child.ts", String(w)], { cwd: process.cwd(), encoding: "utf8", timeout: 120000, shell: true });
     } catch (e) {
       console.log(`HIJO FALLIDO ancho=${w} ronda=${ronda + 1} (${CMD(w)}): ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
       continue;
