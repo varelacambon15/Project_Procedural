@@ -2,11 +2,11 @@
 // stepFeet:1496), sin abrir footwork.ts:78 (caja negra: solo se cronometra la llamada).
 // ANTES: cronometraje externo directo de poseLegs con las entradas congeladas tras 60 ticks
 // reales de update (calentamiento excluido de las medianas). DESPUES (si existe poseProbe en
-// dummies.ts): la misma medicion con la sonda apagada + lotes de update reales (3000 ticks,
+// dummies.ts): la misma medicion con la sonda apagada + lotes de update reales (600 ticks,
 // dt 1/60) cronometrando cada llamada y clasificando repeticion por igualdad exacta de:
 //  - escalares que pasa dummies: s, floor (group.y) y w (feetW);
-//  - completo: escalares + fase/dip/vx/vz y los dos pies de Footwork + inner.matrixWorld.
-// Buckets: mover (objetivo a 30 m, persecucion real, strafe anulado) y parado (objetivo en
+//  - completo: escalares + pies de Footwork (x,z,yaw,y,pitch: lo que lee poseLegs) + inner.matrixWorld.
+// Buckets: mover (objetivo a 30 m con alcance 5: se aproxima a 2 m/s todo el lote de 600\n// ticks sin llegar) y parado (objetivo en
 // el propio grupo, velocidad ~0). Muestra de A x2. Uso: npx vite-node tools/poselegs-costes.ts
 import * as THREE from "three";
 import { rig } from "../tests/salabot";
@@ -83,7 +83,7 @@ function dummyDe(key: string, modo: Modo) {
   (d as unknown as { useModel(m: EnemyModel, l: boolean): void }).useModel({ root: m.root, rig: m.rig, humanoid: true, fromGlb: false } as EnemyModel, false);
   const foe = modo === "mover" ? new THREE.Vector3(0, 0, 30) : new THREE.Vector3(0, 0, 0);
   d.needsLos = false; d.seesPlayer = true;
-  d.chase = { target: () => foe, speed: 2, range: 50, interval: 99, damage: 1, cd: 99, onAttack: () => {} };
+  d.chase = { target: () => foe, speed: 2, range: modo === "mover" ? 5 : 50, interval: 99, damage: 1, cd: 99, onAttack: () => {} };
   const x = d as unknown as { strafeDir: number; strafeT: number };
   x.strafeDir = 0; x.strafeT = 1e9;
   for (let i = 0; i < 60; i++) d.update(DT, cam, 800, 600);
@@ -120,13 +120,13 @@ const SUB = ["cyberrifle", "guardian", "caster", "medic"];
 const salida: Record<string, unknown> = { sonda: !!probe, dt: DT, poblacion, mover: {}, parado: {} };
 for (const key of tipos) {
   const d = dummyDe(key, "mover");
-  const fila = { congeladaUs: medirCongelada(d), sonda: medirSonda(d, 3000) };
+  const fila = { congeladaUs: medirCongelada(d), sonda: medirSonda(d, 600) };
   (salida.mover as Record<string, unknown>)[key] = fila;
   console.log(`${key}/mover cong=${fila.congeladaUs}us${fila.sonda ? ` sonda=${JSON.stringify(fila.sonda)}` : ""}`);
 }
 for (const key of SUB) {
   const d = dummyDe(key, "parado");
-  const fila = { congeladaUs: medirCongelada(d), sonda: medirSonda(d, 3000) };
+  const fila = { congeladaUs: medirCongelada(d), sonda: medirSonda(d, 600) };
   (salida.parado as Record<string, unknown>)[key] = fila;
   console.log(`${key}/parado cong=${fila.congeladaUs}us${fila.sonda ? ` sonda=${JSON.stringify(fila.sonda)}` : ""}`);
 }
