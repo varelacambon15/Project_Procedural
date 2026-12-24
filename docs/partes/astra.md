@@ -38,4 +38,4 @@ Sin lanzador ni lanzallamas generables. No se han certificado el contacto de tod
 
 ## Inspecciones e invocaciones
 
-981603b añade las segundas inspecciones de precisión y ametralladora. Subfusil pendiente por tests/vmvariants.test.ts:17. Sobre 6242cc0, el temblor por sí solo supera 2 mm por paso en 19 de 21 gestos. En deadeye la variante corta cumple 1,62 mm pero desaparece la mano. Ver docs/astra/animaciones/serie2/super13.md para las mediciones. Quince gestos pendientes del criterio de movimiento. Sin cambios en efectos.
+981603b añade las segundas inspecciones de precisión y ametralladora. Subfusil revisado sobre fc13495, con 1,66 mm por paso en la segunda inspección. Sobre 6242cc0, el temblor por sí solo supera 2 mm por paso en 19 de 21 gestos. En deadeye la variante corta cumple 1,62 mm pero desaparece la mano. Ver docs/astra/animaciones/serie2/super13.md para las mediciones. En revisión los gestos que superan el límite absoluto. Sin cambios en efectos.

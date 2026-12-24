@@ -474,6 +474,18 @@ export function breakAction(phases: [string, number][]): Track {
 
 // Segunda inspección. Se elige una vez al iniciarla y no modifica la munición.
 const alternateChecks: Partial<Record<string, Track>> = {
+  // Subfusil: acercar el cajón, ladearlo hacia el cargador y recuperar el agarre inicial.
+  smg: {
+    dur: 3.8,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.29, v: [-0.015, 0.026, 0.013, 0.016, 0.043, 0.061] },
+      { t: 0.58, v: [-0.021, 0.031, 0.009, 0.041, 0.009, -0.164] },
+      { t: 0.625, v: [-0.019, 0.028, 0.008, 0.034, 0.008, -0.151] },
+      { t: 1, v: Z },
+    ],
+    left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
+  },
   // Precisión: mostrar el lateral del cajón y alinear después la parte superior.
   sniper: {
     dur: 3.8,
