@@ -3446,7 +3446,7 @@ async function boot() {
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
     if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); const s = shake * settings.screenShake; camera.rotation.x += (Math.random() - 0.5) * s * 0.04; camera.rotation.z += (Math.random() - 0.5) * s * 0.03; }
     shakeSeen = shake;
-    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (0.5 + 0.5 * settings.screenShake); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
+    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * settings.screenShake; camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
     { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
     // Máquina: tapa y luz al entregar
