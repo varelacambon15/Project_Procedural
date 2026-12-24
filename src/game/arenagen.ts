@@ -59,6 +59,11 @@ export function arenaLanes(b: ArenaBounds): number[] {
 }
 
 /** ¿Cae `a` sobre la pieza central o su zona de respeto? */
+/** ¿Cae `a` sobre un atrezo sólido (mismo margen que `free()` al generar)? */
+function hitsDressing(a: ArenaCover, dressing: ArenaDressing[]): boolean {
+  return dressing.some((d) => d.solid && Math.abs(a.x - d.x) < (a.w + d.w) / 2 + 1.4 && Math.abs(a.z - d.z) < (a.d + d.d) / 2 + 1.4);
+}
+
 function hitsCenter(a: ArenaCover, center: ArenaCenter | null): boolean {
   if (!center) return false;
   return Math.abs(a.x - center.x) < (a.w + center.w) / 2 + 2.2 && Math.abs(a.z - center.z) < (a.d + center.d) / 2 + 2.2;
@@ -189,12 +194,12 @@ export function mutateArena(prev: ArenaLayout, b: ArenaBounds, mode: ArenaMode =
   for (const c of covers) if (r() < 0.3) {
     const old = { x: c.x, z: c.z };
     c.x += (r() - 0.5) * 4; c.z += (r() - 0.5) * 4;
-    const ok = themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b);
+    const ok = (themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && !hitsDressing(c, prev.dressing);
     if (!ok || !insideBounds(c, b) || (event?.kind === "metro" && inZone(c, event))) { c.x = old.x; c.z = old.z; }
   }
   for (let i = 0, tries = 0; i < removed && tries < 200; tries++) {
     const c = themed ? themedCover(prev.theme, prev.lanes[Math.floor(r() * 3)] ?? (b.x0 + b.x1) / 2, r() < 0.5 ? -1 : 1, b.z0 + 19 + r() * (b.z1 - b.z0 - 36), r() < 0.5, r) : piece(r, b);
-    if ((themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && insideBounds(c, b) && !(event?.kind === "metro" && inZone(c, event))) { covers.push(c); i++; }
+    if ((themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && insideBounds(c, b) && !hitsDressing(c, prev.dressing) && !(event?.kind === "metro" && inZone(c, event))) { covers.push(c); i++; }
   }
   covers = covers.slice(0, prev.covers.length + 2);
   let accent = prev.accent; while (accent === prev.accent) accent = ACCENTS[Math.floor(r() * ACCENTS.length)];
