@@ -472,6 +472,8 @@ export class Waves {
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, 0.05, mn.at.z); this.scene.add(mesh); this.ev.onWarn?.("beep", new THREE.Vector3(mn.at.x, 0.3, mn.at.z), 0.5, false);
       this.mines.push({ at: new THREE.Vector3(mn.at.x, 0, mn.at.z), r: 2.6, dmg: d.chase!.damage * 1.4, arm: 0.6, t: 18, mesh });
     }
+    // Telégrafo de rol: la pose/wind viaja al muñeco aunque no haya radio puesta; el aviso de voz sigue su puerta de siempre.
+    for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d && c.pose != null && c.wind != null) d.telegraph(c.pose, c.wind); }
     const L = this.radio && out.callouts.length ? this.listener?.() : null;
     if (L) for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d) this.radio!.say(c.situacion, d.num, d.center, L.pos, L.quat, this.clock); }
     if (Math.random() < 0.02) this.squad.prune(new Set(hum.map((d) => d.num)));
