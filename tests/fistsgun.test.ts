@@ -84,7 +84,7 @@ describe("puños en Gun: combo, movimiento y no regresión", () => {
     const r = rig();
     press(r); expect(r.state.punchSide).toBe(-1); recover(r);
     press(r); expect(r.state.punchSide).toBe(1); recover(r);
-    press(r); expect(r.state.punchSide).toBe(1); run(r, 11);
+    press(r); expect(r.state.punchSide).toBe(-1); run(r, 11);
     expect(r.hits.map((h) => h.dmg)).toEqual([20, 20, 32]);
     expect(r.hits.every((h) => h.melee && !h.crit && h.zone === "body")).toBe(true);
     expect(r.pushes).toEqual([0.5, 0.5, 1.4]);

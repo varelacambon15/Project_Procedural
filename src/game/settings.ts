@@ -1,5 +1,6 @@
 import { FPS_MAX, type FpsMax } from "./ritmo";
 // Ajustes del jugador (se guardan). Sin dibujo: el resto del juego los lee y se suscribe a cambios.
+import { ASSIST_LEVELS, type AssistLevel } from "./aimassist";
 /**
  * Calidad gráfica: Bajo (sin postprocesado ni sombras, 3/4 de resolución), Medio (tono, bloom a media resolución,
  * viñeta y sombras simples), Alto (todo el postprocesado y sombras suaves) o Ultra (superresolución, MSAA y sombras
@@ -54,6 +55,8 @@ export interface Settings {
   /** Con mando, cursor libre en los menús (a lo Destiny; el usuario, 24/12: «no lo cambies, me gusta arrastrar las armas»). Apagado, el stick salta de botón en botón. */ padCursor: boolean;
   colorblind: ColorMode; textSize: TextSize; hudSize: HudSize;
   padSens: number;       // sensibilidad del mando (multiplicador, sobre la general)
+  /** Sensibilidad del mando al apuntar (sobre `padSens`; la de cada mira se sigue aplicando). */ padAdsSens: number;
+  /** Ayuda al apuntado con mando o táctil: freno, seguimiento y tirón al empezar a apuntar (aimassist.ts). */ aimAssist: AssistLevel;
   /** Nombre del jugador (el asistente del hall te saluda con él). */ playerName: string;
   /** Voz del asistente del hall (síntesis de voz del navegador). */ botVoice: boolean;
   binds: Record<string, string>; // teclas del teclado por acción (código de tecla)
@@ -69,13 +72,13 @@ function defaultQuality(): Quality {
     return bodyTouch || coarse ? "low" : "medium";
   } catch { return "medium"; }
 }
-const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, padCursor: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), fpsMax: defaultQuality() === "low" ? 60 : 0, autoRes: true, showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, hudSize: 0.85, playerName: "", botVoice: true, binds: {}, padBinds: {} };
+const DEFAULTS: Settings = { sensitivity: 1, fov: 75, damageNumbers: true, screenShake: 1, hitArrows: true, tips: true, padRumble: true, padCursor: true, impactFx: true, volume: 0.8, music: 0.5, night: false, bloom: true, renderScale: 1, quality: defaultQuality(), fpsMax: defaultQuality() === "low" ? 60 : 0, autoRes: true, showFps: false, minimap: true, reduceFlash: true, goreReduced: false, mapV: 2, dev: false, sessionLog: false, sprintToggle: false, aimToggle: false, crouchToggle: false, invertY: false, adsSens: 1, zoomSens1: 1, zoomSens2: 1, zoomSens6: 1, padSens: 1, padAdsSens: 1, aimAssist: "normal", padDeadL: 0.16, padDeadR: 0.16, colorblind: "off", textSize: 1, hudSize: 0.85, playerName: "", botVoice: true, binds: {}, padBinds: {} };
 /** Límites de cada número (los mismos que ofrece su deslizador). */
 export const RANGES = {
   sensitivity: [0.3, 2.5], fov: [60, 100], volume: [0, 1], music: [0, 1], renderScale: [0.5, 1], screenShake: [0, 1],
-  adsSens: [0.3, 2], zoomSens1: [0.3, 2], zoomSens2: [0.3, 2], zoomSens6: [0.3, 2], padSens: [0.3, 2], padDeadL: [0, 0.5], padDeadR: [0, 0.5],
+  adsSens: [0.3, 2], zoomSens1: [0.3, 2], zoomSens2: [0.3, 2], zoomSens6: [0.3, 2], padSens: [0.3, 2], padAdsSens: [0.3, 2], padDeadL: [0, 0.5], padDeadR: [0, 0.5],
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number]>>;
-const CHOICES: Partial<Record<keyof Settings, readonly unknown[]>> = { quality: QUALITIES, colorblind: COLOR_MODES, textSize: TEXT_SIZES, hudSize: HUD_SIZES, fpsMax: FPS_MAX };
+const CHOICES: Partial<Record<keyof Settings, readonly unknown[]>> = { quality: QUALITIES, colorblind: COLOR_MODES, textSize: TEXT_SIZES, hudSize: HUD_SIZES, fpsMax: FPS_MAX, aimAssist: ASSIST_LEVELS };
 
 /**
  * Ajustes completos a partir de un guardado cualquiera: pone lo que falte, pasa lo antiguo a su forma nueva y cambia
@@ -145,7 +148,7 @@ export function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
   for (const f of listeners) f(settings);
 }
 /** Lo que depende de la persona y de su mando o pantalla, no de la partida: cargar una partida guardada no lo cambia. */
-const PERSONAL = ["sensitivity", "adsSens", "zoomSens1", "zoomSens2", "zoomSens6", "padSens", "padDeadL", "padDeadR", "fov", "screenShake", "reduceFlash", "colorblind", "textSize", "hudSize"] as const satisfies (keyof Settings)[];
+const PERSONAL = ["sensitivity", "adsSens", "zoomSens1", "zoomSens2", "zoomSens6", "padSens", "padAdsSens", "aimAssist", "padDeadL", "padDeadR", "fov", "screenShake", "reduceFlash", "colorblind", "textSize", "hudSize"] as const satisfies (keyof Settings)[];
 /** Sustituye los ajustes (al cargar una partida). En un equipo sin ajustes propios valen todos los de la partida. */
 export function replaceSettings(s: Partial<Settings>) {
   let own = false; try { own = !!localStorage.getItem(KEY); } catch { /* */ }

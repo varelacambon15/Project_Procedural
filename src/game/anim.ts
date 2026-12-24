@@ -137,6 +137,7 @@ export interface AnimInput {
   /** Ojo pegado al alza, como antes del 13/12 (bullpups). */ nearEye?: boolean;
   /** 0 cadera … 1 apuntando. */ ads: number;
   moving: number; sprinting: boolean; grounded: boolean; vy: number;
+  /** Rapidez (1/s) con la que el arma vuelve de la carrera (por defecto, la misma con la que entra). */ sprintOut?: number;
   lookX: number; lookY: number;
   /** Alto del arma (m), para alejar las muy voluminosas. */ bulk?: number;
   /** Largo del modelo y altura de la línea de mira (para la posición de apuntado). */ length: number; sightY: number;
@@ -245,7 +246,7 @@ export class ViewAnimator {
       ? [i.hip.rot[0] * (1 - e), i.hip.rot[1] * (1 - e), i.hip.rot[2] * (1 - e) - p.adsRoll * tri(ads, 0, 1)]
       : [rest[0] * (1 - e) + ha[0], (rest[1] + (i.fit?.[3] ?? 0)) * (1 - e) + ha[1], rest[2] * (1 - e) + ha[2] - p.adsRoll * tri(ads, 0, 1)];
     // Sprint: la mezcla entra y sale con curva (sin tirón al empezar ni al parar); el gesto inclina y baja el arma
-    this.sprint = lerp(this.sprint, i.sprinting && i.reload === null ? 1 : 0, Math.min(1, dt * p.sprint.speed));
+    this.sprint = lerp(this.sprint, i.sprinting && i.reload === null ? 1 : 0, Math.min(1, dt * (i.sprinting ? p.sprint.speed : Math.max(p.sprint.speed, i.sprintOut ?? 0))));
     { const sp = ease(this.sprint); for (let a = 0; a < 3; a++) { pos[a] += p.sprint.pos[a] * sp; rot[a] += p.sprint.rot[a] * sp; } }
     // Ciclo de zancada al esprintar (referencia: paso con impulso en cada pisada, escala por el alpha del esprint).
     // Solo con `sprinting`: el balanceo al andar y la respiración quedan intactos.

@@ -1,4 +1,5 @@
 // Capa de entrada abstracta: el juego pregunta por acciones, no por teclas. Teclado/ratón, mando y táctil a la vez.
+import { LookStick, radialStick } from "./aimassist";
 import { TouchControls } from "./touch";
 
 /** Ⓧ del mando: lo que hay que mantener para usar o recoger (pulsar y soltar antes, recarga). */
@@ -16,7 +17,9 @@ export interface Frame {
   slot1: boolean; slot2: boolean; inspect: boolean;
   /** Lanzar granada (G / RB / botón táctil). */ grenade: boolean;
   /** Invocar el súper (V / LB / botón táctil). */ super: boolean;
-  /** Patada (Z / R3). */ kick?: boolean;
+  /** Golpe con el arma (Z / R3). */ kick?: boolean;
+  /** Correr se acaba de pulsar (teclado, L3 o táctil). */ sprintTap?: boolean;
+  /** Parte de `lookX`/`lookY` que viene del stick o del dedo (la que frena la ayuda) y cuánto se empuja (0..1). */ stickX?: number; stickY?: number; stickN?: number;
   /** Encender/apagar linterna y láser del arma (T / cruceta arriba). */ light?: boolean;
   /** Abrir o cerrar el mapa grande (M / cruceta derecha / botón táctil). */ map?: boolean;
   device: "kbm" | "pad";
@@ -65,8 +68,12 @@ export class Input {
   private useT = -1; private useDone = false; useHold = 0;
   capturePad(f: (btn: number) => void) { this.padCapture = f; }
   padSensitivity = 3.2;
-  /** Factor de asistencia de apuntado (lo pone el juego cuando la mira pasa por un objetivo). */
-  assist = 1;
+  /** Stick de mirar: zona muerta redonda, curva y aceleración a fondo; `turbo` 0..1 la permite (nada al apuntar ni con un enemigo bajo la mira). */
+  private readonly look = new LookStick(); turbo = 1;
+  /** Si el jugador está corriendo de verdad (lo pone el juego): L3 con la carrera cortada vuelve a correr, no la apaga. */ running = true;
+  /** L3: un toque deja la carrera puesta hasta soltar el stick; mantenido, corre mientras se mantiene. */
+  private runLatch = false; private runHeld = 0; private runIdle = 0;
+  dropRun() { this.runLatch = false; this.on.sprint = false; }
   /** Controles táctiles (se activan al primer toque). */
   readonly touch = new TouchControls();
   /** Radianes por píxel arrastrado en la pantalla táctil (se multiplica por la sensibilidad del ajuste). */
@@ -159,13 +166,18 @@ export class Input {
     const p = this.pad();
     if (p) {
       const b = (i: number) => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
-      f.moveX += stick(p.axes[0] ?? 0, 1, this.deadL); f.moveZ -= stick(p.axes[1] ?? 0, 1, this.deadL);
-      f.lookX += stick(p.axes[2] ?? 0, 2.2, this.deadR) * this.padSensitivity * this.assist * dt;
-      f.lookY += stick(p.axes[3] ?? 0, 2.2, this.deadR) * this.padSensitivity * 0.75 * this.assist * dt;
+      const mv = radialStick(p.axes[0] ?? 0, p.axes[1] ?? 0, this.deadL), lk = this.look.read(p.axes[2] ?? 0, p.axes[3] ?? 0, this.deadR, dt, this.turbo);
+      f.moveX += mv.x; f.moveZ -= mv.y;
+      f.stickX = lk.x * this.padSensitivity * dt; f.stickY = lk.y * this.padSensitivity * 0.75 * dt; f.stickN = lk.n; f.lookX += f.stickX; f.lookY += f.stickY;
       // Mando (configurable; por defecto como Call of Duty): RT disparar, LT apuntar, Ⓐ saltar, Ⓧ usar/recargar,
       // Ⓑ agacharse, Ⓨ cambiar arma, RB granada, LB súper, L3 correr, ✚↓ inspeccionar, View inventario, Start pausa
       const P = this.padBinds, e = (a: string) => !!edges[P[a]];
-      f.fire ||= b(P.fire); f.aim ||= b(P.aim); f.sprint ||= b(P.sprint); f.crouch ||= b(P.crouch);
+      f.fire ||= b(P.fire); f.aim ||= b(P.aim); f.crouch ||= b(P.crouch);
+      const run = b(P.sprint);
+      if (e("sprint")) { f.sprintTap = true; this.runLatch = !(this.runLatch && this.running); this.runHeld = this.runIdle = 0; }
+      if (run) this.runHeld += dt; else { if (this.runHeld > 0.35) this.runLatch = false; this.runHeld = 0; }
+      this.runIdle = f.moveZ < 0.3 ? this.runIdle + dt : 0; if (f.crouch || this.runIdle > 0.2) this.runLatch = false;
+      f.sprint ||= run || (this.runLatch && !this.toggles.sprint);
       f.kick ||= e("kick"); f.jump ||= e("jump"); f.swap ||= e("swap"); f.inspect ||= e("inspect"); f.light ||= e("light"); f.map ||= e("map");
       // LB equipamiento, RB granada y LB+RB a la vez súper (como en Overwatch): al pulsar uno se espera un instante por
       // si llega el otro; si llegan los dos, súper; si no, la acción del botón pulsado
@@ -190,7 +202,8 @@ export class Input {
     const t = this.touch;
     if (t.active) {
       const tk = this.touchSensitivity * (this.sensitivity / 0.0022);
-      f.moveX += t.moveX; f.moveZ += t.moveZ; f.lookX += t.lookDX * tk; f.lookY += t.lookDY * tk; t.lookDX = t.lookDY = 0;
+      f.moveX += t.moveX; f.moveZ += t.moveZ; const tx = t.lookDX * tk, ty = t.lookDY * tk; f.lookX += tx; f.lookY += ty; t.lookDX = t.lookDY = 0;
+      if (this.device !== "pad") { f.stickX = tx; f.stickY = ty; f.stickN = Math.min(1, Math.hypot(tx, ty) / Math.max(1e-4, 2.5 * dt)); }
       f.fire ||= t.fire; f.aim ||= t.aim; f.sprint ||= t.sprint; f.crouch ||= t.crouch; f.useHeld ||= t.useHeld;
       const tp = (b: string) => t.pressed.has(b);
       f.jump ||= tp("jump"); f.reload ||= tp("reload"); f.interact ||= tp("use"); f.swap ||= tp("swap");
@@ -200,13 +213,13 @@ export class Input {
     const len = Math.hypot(f.moveX, f.moveZ); if (len > 1) { f.moveX /= len; f.moveZ /= len; }
     // Alternar: cada pulsación (flanco) cambia el estado; correr se apaga al dejar de avanzar
     for (const a of ["sprint", "aim", "crouch"] as const) {
-      const now = f[a], edge = now && !this.held[a]; this.held[a] = now;
+      const now = f[a], edge = now && !this.held[a]; this.held[a] = now; if (a === "sprint") f.sprintTap ||= edge;
       if (!this.toggles[a] || (a === "aim" && t.active)) continue; // (el táctil ya alterna el apuntado)
-      if (edge) this.on[a] = !this.on[a];
+      if (edge) this.on[a] = a === "sprint" && this.on.sprint && !this.running ? true : !this.on[a]; // (carrera cortada por apuntar o recargar: pulsar vuelve a correr)
       if (a === "sprint" && f.moveZ < 0.3) this.on.sprint = false;
       f[a] = this.on[a];
     }
-    if (this.invertY) f.lookY = -f.lookY;
+    if (this.invertY) { f.lookY = -f.lookY; if (f.stickY) f.stickY = -f.stickY; }
     return f;
   }
 }
