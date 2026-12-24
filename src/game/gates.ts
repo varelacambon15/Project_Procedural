@@ -108,6 +108,15 @@ const signGeo = (() => { let g: THREE.BufferGeometry | null = null; return () =>
 const boltMat = new THREE.MeshStandardMaterial({ color: 0xd8dde0, metalness: 0.8, roughness: 0.25 }); boltMat.userData.shared = true;
 const live = <T extends THREE.Mesh>(m: T): T => { m.userData.noMerge = m.userData.noBlock = true; return m; };
 
+/** Sonda de prepare() en runtime (solo medición, tools/gateprep-costes.ts): apagada por defecto;
+ *  encendida separa la primera creación de hojas de las repeticiones idempotentes (guarda de :128). */
+export const gateProbe = {
+  on: false,
+  realMs: 0, repeatMs: 0,
+  realCalls: 0, repeatCalls: 0, leafMeshes: 0,
+  reset() { this.realMs = this.repeatMs = 0; this.realCalls = this.repeatCalls = this.leafMeshes = 0; },
+};
+
 /** Compuerta montada: origen en el centro del vano, a ras de suelo; el vano va a lo largo de X. */
 export class Gate {
   readonly group = new THREE.Group();
@@ -125,7 +134,8 @@ export class Gate {
   }
   /** Crea las hojas (solo hacen falta en las puertas que llegan a cerrarse). raid.ts lo pide al montar las salas que se bloquean. */
   prepare() {
-    if (this.leaves.length) return;
+    const gp0 = gateProbe.on ? performance.now() : 0;
+    if (this.leaves.length) { if (gateProbe.on) { gateProbe.repeatCalls++; gateProbe.repeatMs += performance.now() - gp0; } return; }
     const H = GATE_H - 0.34, w = this.width, boltGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8).rotateZ(Math.PI / 2);
     for (const side of [0, 1]) {
       const g = new THREE.Group(); g.rotation.y = side ? Math.PI : 0; g.userData.noMerge = true;
@@ -137,6 +147,7 @@ export class Gate {
       if (!side) for (const y of [H * 0.36, H * 0.68]) for (const z of [-1, 1]) { const r = live(new THREE.Mesh(boltGeo, boltMat)); r.position.set(0.4, y, z * 0.15); g.add(r); this.bolts.push(r); }
     }
     this.shown = ""; this.pose();
+    if (gateProbe.on) { gateProbe.realCalls++; gateProbe.realMs += performance.now() - gp0; this.leaves.forEach((g) => g.traverse((o) => { if ((o as THREE.Mesh).isMesh) gateProbe.leafMeshes++; })); }
   }
   get state(): GateState { return gateState(this.motion); }
   /** Desplaza las hojas según `motion`; abiertas del todo no se dibujan (están dentro del muro). */
