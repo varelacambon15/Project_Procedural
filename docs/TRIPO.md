@@ -106,3 +106,20 @@ Después de aprobar: `npx vitest run tests/importar-modelo.test.ts tests/armas_p
 - En las pistolas el cargador va dentro de la empuñadura: si no viene suelto, se fabrica uno.
 - Triángulos si no se dice otra cosa: largas 12.000, cortas 9.000, soldados 4.000, robots 3.500, objetos 3.000, jefes 6.000. Con el modelo HD compensa subir con `--triangulos`: **largas 18.000–20.000 (tope 24.000), pistolas y revólveres 10.000–12.000**.
 - La hoja de revisión y la lectura de texturas necesitan Playwright con Chromium (en los chats en la nube ya está).
+
+## Soldados y demás humanoides (24/12)
+
+De un modelo de Tripo sin textura salen las 11 piezas rígidas que anima el juego, con 8.000 triángulos de cerca y 1.800 de lejos.
+
+1. **Pedirlo** (texto → modelo, HD, sin textura, 200.000 caras). Lo que hace que sirva: de pie, recto y simétrico; brazos rectos hacia abajo y separados del cuerpo; piernas separadas; botas planas; «crisp clearly separated plates»; ciencia ficción cercana y realista. Sin arma, mochila, capa ni **faldones**: las piernas atraviesan todo lo que cuelga por debajo de la cadera. Mirar la vista previa antes de seguir.
+2. **Separar en piezas** (*segment*, detailed) y **poner esqueleto** (*rig*, biped, huesos de Mixamo), los dos sobre el mismo modelo entero. Exportar ambos en GLB.
+3. Guardarlos en `raw/tripo/soldados/<id>.piezas.glb` y `<id>.esqueleto.glb`, con `<id>` uno de los `HumanoidShape` de `enemymodels.ts`.
+4. **Receta** `raw/tripo/soldados/<id>.json`, con los números de pieza de Tripo:
+   - `alto` en metros, `triangulos`, `lejos`.
+   - `ranuras`: `mat_visor`, `mat_acento`, `mat_traje` (tela), `mat_oscuro` (correas, guantes, botas). Lo que no se nombra es `mat_chaleco` (placas). El juego tiñe cada ranura según tipo, tema y rango.
+   - `blandas`: tela que cruza codo, rodilla o cadera; se corta recta por la articulación. El resto va entero a un segmento.
+   - `a`: segmento de cada pieza rígida si el esqueleto se equivoca (hombreras, bolsas, rodilleras, fundas).
+   - `franjas`: una pieza con dos materiales a distinta altura (rendija del visor, bota unida a la espinillera).
+5. `node tools/importar-soldado.mjs <id>` lo deja en `raw/tripo/salida/` para mirarlo (`--piezas` dice a qué segmento ha ido cada una); con `--aprobar` va a `assets/enemigos/` y `assets/enemigos/lejos/`.
+6. Añadir `<id>` a `DETALLADOS` en `enemymodels.ts`: deja de ponerle bultos de equipo por código y activa la versión de lejos (14 m; 9 en móvil).
+7. Pruebas: `pose1612`, `silueta1612`, `arma1612`, `enemigos-*`, `ragdoll*`, `gore`.

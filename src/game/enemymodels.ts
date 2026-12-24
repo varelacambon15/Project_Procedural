@@ -172,7 +172,7 @@ function handCenter(node: THREE.Object3D): THREE.Vector3 {
 const ARM_ELBOW_FWD = 0.18;
 export function humanoidBasePose(root: THREE.Object3D, rig: Map<string, THREE.Object3D>) {
   root.updateMatrixWorld(true);
-  const ARM_TARGET = DETALLADOS.has(root.name.replace("modelo_", "")) ? 0.14 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto)
+  const ARM_TARGET = DETALLADOS.has(root.name.replace("modelo_", "")) ? 0.13 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto)
   const inv = (rig.get("mov_torso") ?? root).getWorldQuaternion(new THREE.Quaternion()).invert();
   for (const s of ["der", "izq"] as const) {
     const br = rig.get("mov_brazo_" + s), fa = rig.get("mov_antebrazo_" + s);
@@ -310,7 +310,7 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
     { hueso: "mov_torso", cara: "atras", v: 0.6, tam: [0.14, 0.30, 0.26], ranura: "oscuro" },
     { hueso: "mov_torso", cara: "atras", u: -0.5, v: 0.9, tam: [0.03, 0.40, 0.03], ranura: "oscuro" }] },
   // E35 Fallo de código: casco grande, placas desparejadas y una antena torcida.
-  glitch: { torso: [0.96, 1, 1.08], cabeza: 1.12, equipo: [
+  glitch: { torso: [0.94, 1, 1.13], cabeza: 1.12, equipo: [
     { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.9, tam: [0.18, 0.14, 0.10], ranura: "acento" },
     { hueso: "mov_cabeza", cara: "alto", u: 0.45, v: 0.6, tam: [0.03, 0.24, 0.03], ranura: "acento" }] },
   // E06 Soldados cibernéticos: fusilero (ancho y con carga a la espalda), pistolero (ligero, solo funda y antena) y
@@ -451,7 +451,7 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
 }
 
 /** Humanoides de Tripo (24/12): ~8.000 triángulos con el equipo modelado y versión ligera en `enemigos/lejos/`. */
-export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["soldado_base"]);
+export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_invocador"]);
 
 /**
  * PASO 2 (16/12): proporción y bulto propios por tipo. Se llama al montar el modelo (`Dummy.useModel`), DESPUÉS

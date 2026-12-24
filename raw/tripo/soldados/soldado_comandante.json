@@ -1,0 +1,57 @@
+{
+ "id": "soldado_comandante",
+ "alto": 1.817,
+ "triangulos": 8000,
+ "lejos": 1800,
+ "ranuras": {
+  "mat_visor": [41],
+  "mat_acento": [33, 36, 45],
+  "mat_traje": [3, 4, 8, 19, 21, 35, 34, 24, 26, 40, 39, 47, 49, 46],
+  "mat_oscuro": [22, 9, 11, 13, 5, 12, 25, 20, 30, 38, 37, 50, 52, 42, 44, 18, 29, 51, 48]
+ },
+ "blandas": [3, 4, 8, 34, 35, 24, 26],
+ "a": {
+  "0": "mov_torso",
+  "22": "mov_torso",
+  "9": "mov_torso",
+  "48": "mov_torso",
+  "51": "mov_torso",
+  "40": "mov_torso",
+  "39": "mov_torso",
+  "47": "mov_torso",
+  "49": "mov_torso",
+  "14": "mov_brazo_der",
+  "21": "mov_brazo_der",
+  "15": "mov_brazo_izq",
+  "19": "mov_brazo_izq",
+  "31": "pelvis",
+  "45": "pelvis",
+  "37": "pelvis",
+  "12": "pelvis",
+  "25": "pelvis",
+  "20": "pelvis",
+  "30": "pelvis",
+  "38": "pelvis",
+  "50": "pelvis",
+  "52": "pelvis",
+  "44": "pelvis",
+  "42": "pelvis",
+  "23": "mov_muslo_der",
+  "28": "mov_muslo_der",
+  "18": "mov_muslo_der",
+  "16": "mov_muslo_izq",
+  "32": "mov_muslo_izq",
+  "29": "mov_muslo_izq",
+  "17": "mov_espinilla_der",
+  "27": "mov_espinilla_izq",
+  "43": "mov_espinilla_izq",
+  "46": "mov_espinilla_izq"
+ },
+ "franjas": [
+  {
+   "pieza": 1,
+   "y": [-0.1, 0.13],
+   "ranura": "mat_oscuro"
+  }
+ ]
+}
