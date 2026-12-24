@@ -1,0 +1,46 @@
+{
+ "id": "granada-tiempo",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.13,
+ "triangulos": 9000,
+ "tono_resto": "pavon",
+ "estado": "revision",
+ "tonos": {
+  "negro": [
+   "2",
+   "0"
+  ],
+  "tipo": [
+   "1",
+   "4"
+  ],
+  "luz": [
+   "6",
+   "19"
+  ],
+  "laton": [
+   "5",
+   "7",
+   "9",
+   "14"
+  ],
+  "cobre": [
+   "8",
+   "10",
+   "16"
+  ],
+  "metal": [
+   "11",
+   "17",
+   "18"
+  ],
+  "placa_clara": [
+   "3",
+   "13"
+  ],
+  "testigo": [
+   "12"
+  ]
+ }
+}

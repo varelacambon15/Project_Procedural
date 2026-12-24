@@ -59,6 +59,7 @@ Hay que mirar siempre la hoja. Arriba, original y resultado; abajo, las piezas s
 | El cargador coge de más o de menos | `--corte cargador=x0,x1,y` leyendo la regla (de x0 a x1, todo lo que quede por debajo de y) |
 | La empuñadura, igual | `--corte empunadura=x0,x1,y` |
 | La culata o el guardamanos empiezan mal | `--corte culata=x` · `--corte guardamanos=x` |
+| La corredera de una pistola no se intercambia (viene dentro del cajón) | `--corte corredera=x0,y` (todo lo que quede por encima de `y` y por delante de `x0`) |
 | No lleva alguna de esas piezas | `--corte cargador=no` |
 | Una malla suelta en la pieza equivocada | `--pieza tripo_part_3=guardamanos` (`fuera` la quita; `cortar` la reparte por zonas) |
 | Se ha perdido relieve | `--alisar 0.4` |
@@ -80,6 +81,8 @@ Si la malla viene muy abierta, con piezas fundidas entre sí o con la forma mal,
 | Abrir la boca del cañón | `--boca R,r` (radio de fuera y del ánima, en metros) |
 | Mover una malla mal colocada | `--mover tripo_part_6=-0.02` |
 | Quitar una mira fija o una torre que sobresale | `--recorte tripo_part_1=0.122` (la deja a ras de esa altura) |
+| Hélices que giran (drones) | `--helice mov_rotor_l=x,y,z,radio` (metros desde el origen; mejor con `--origen centro`) |
+| Color de granada: pintura y núcleo del color del tipo, testigo del de la rareza | `--tono tipo=…` · `--tono luz=…` · `--tono testigo=…` |
 | Dar material a cada malla (objetos y equipamiento) | `--tono placa=0,4 --tono visor=7 --tono_resto negro` |
 | Bullpup: qué es de verdad | `--clase smg` (o `rifle`, `shotgun`, `sniper`) |
 

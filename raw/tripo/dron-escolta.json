@@ -1,0 +1,65 @@
+{
+ "id": "dron-escolta",
+ "tipo": "objeto",
+ "alisar": 1.6,
+ "largo": 1,
+ "origen": "centro",
+ "triangulos": 2850,
+ "tono_resto": "placa_clara",
+ "sustituye": "equipo3d/drone",
+ "moviles": {
+  "mov_torreta": [
+   "tripo_part_5"
+  ]
+ },
+ "tonos": {
+  "negro": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "pavon": [
+   "7",
+   "6"
+  ],
+  "visor": [
+   "5"
+  ],
+  "cortar": [
+   "8"
+  ]
+ },
+ "estado": "aprobada",
+ "giro": [
+  0,
+  0,
+  21
+ ],
+ "helices": {
+  "mov_rotor_l": [
+   0.37,
+   0.05,
+   -0.348,
+   0.125
+  ],
+  "mov_rotor_r": [
+   0.37,
+   0.05,
+   0.348,
+   0.125
+  ],
+  "mov_rotor_l2": [
+   -0.36,
+   0.05,
+   0.36,
+   0.125
+  ],
+  "mov_rotor_r2": [
+   -0.36,
+   0.05,
+   -0.36,
+   0.125
+  ]
+ }
+}

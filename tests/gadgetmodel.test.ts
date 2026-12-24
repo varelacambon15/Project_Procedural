@@ -24,7 +24,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 // Los 4 equipos nuevos de `fcd5216`: presupuesto, pivotes `mov_*` y rango de mallas/materiales.
 const NUEVOS = {
-  drone: { triMax: 1200, movs: ["mov_rotor_l", "mov_rotor_r", "mov_torreta"], mallas: [4, 6], mats: [2, 3] },
+  drone: { triMax: 3000, movs: ["mov_rotor_l", "mov_rotor_r", "mov_torreta"], mallas: [4, 6], mats: [2, 4] },
   healgen: { triMax: 3000, movs: ["mov_nucleo"], mallas: [1, 80], mats: [1, 8] },
   dampener: { triMax: 3000, movs: ["mov_anillo"], mallas: [1, 80], mats: [1, 8] },
   suppress: { triMax: 3000, movs: ["mov_torreta", "mov_canones"], mallas: [1, 80], mats: [1, 8] },
@@ -139,7 +139,7 @@ describe("modelos GLB del equipamiento", () => {
       const spec = NUEVOS[kind], j = glbJson(kind);
       const names = (j.nodes ?? []).map((n) => n.name ?? "");
       for (const n of spec.movs) expect(names, `${kind}:${n}`).toContain(n);
-      // El presupuesto de la auditoría del dron: 4–6 mallas, 2–3 materiales y ≤1.200 tris.
+      // Presupuesto del equipamiento (24/12: el dron pasa a cuadricóptero de Tripo, de 1.200 a 3.000 tris y de 3 a 4 materiales).
       expect(names.length, kind).toBeGreaterThanOrEqual(spec.mallas[0]);
       expect(names.length, kind).toBeLessThanOrEqual(spec.mallas[1]);
       expect((j.materials ?? []).length, kind).toBeGreaterThanOrEqual(spec.mats[0]);

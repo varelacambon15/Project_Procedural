@@ -363,9 +363,8 @@ export class GadgetFx {
           }
           // Pivotes propios del GLB: rotores del dron (contragiro) y tambor de cañones del suppress.
           if (L.kind === "drone") {
-            const rl = L.root.getObjectByName("mov_rotor_l"), rr = L.root.getObjectByName("mov_rotor_r");
-            if (rl) rl.rotation.y += dt * 32;
-            if (rr) rr.rotation.y -= dt * 32;
+            for (const n of ["mov_rotor_l", "mov_rotor_l2"]) { const r = L.root.getObjectByName(n); if (r) r.rotation.y += dt * 32; }
+            for (const n of ["mov_rotor_r", "mov_rotor_r2"]) { const r = L.root.getObjectByName(n); if (r) r.rotation.y -= dt * 32; }
           } else if (L.kind === "suppress") {
             const can = L.root.getObjectByName("mov_canones");
             if (can) can.rotation.x += dt * 6;

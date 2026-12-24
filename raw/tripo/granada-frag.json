@@ -1,0 +1,29 @@
+{
+ "id": "granada-frag",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.12,
+ "triangulos": 9000,
+ "tono_resto": "tipo",
+ "estado": "revision",
+ "tonos": {
+  "pavon": [
+   "6",
+   "9",
+   "1"
+  ],
+  "negro": [
+   "7"
+  ],
+  "metal": [
+   "22",
+   "11",
+   "14",
+   "15",
+   "23"
+  ],
+  "testigo": [
+   "24"
+  ]
+ }
+}

@@ -7,7 +7,7 @@ import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proxim
 import { segmentBlocked } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
 import { audio, loadSamples, out, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
-import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
+import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 
 interface Flying { mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
 interface Blast { mesh: THREE.Mesh; t: number; dur: number; r: number }
@@ -152,15 +152,14 @@ export class GrenadeFx {
   private rays: { line: THREE.Line; t: number }[] = [];
   /** Cúpulas de estasis activas (aún sin soltar): para congelar ragdolls y restos dentro. */
   stasisZones(): { at: THREE.Vector3; r: number }[] { return this.fields.filter((f) => !f.released).map((f) => ({ at: f.at, r: f.r })); }
-  private model: THREE.Group | null = null;
   constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) {
-    void loadGrenadeModel().then((m) => (this.model = m)); void loadTimeGrenadeModel(); // (la de tiempo lleva GLB propio)
+    void loadGrenadeModel();
     void loadSamples(Object.values(TIME_SFX)); // (mp3 del aporte TimeGrenade, servidos desde assets/sonidos)
   }
 
   /** Lanza desde `from` en la dirección de la mirada (algo hacia arriba), a unos 13 m/s. */
   throw(g: GrenadeSpec, from: THREE.Vector3, dir: THREE.Vector3) {
-    const m = grenadeObject(this.model, g.kind, g.rarity, 0.13);
+    const m = grenadeObject(null, g.kind, g.rarity, 0.13);
     m.position.copy(from); this.scene.add(m);
     const v = dir.clone().normalize().multiplyScalar(13).add(new THREE.Vector3(0, 3.5, 0));
     const f: Flying = { mesh: m, v, t: g.fuse, g, stuck: null, stuckOff: new THREE.Vector3() };

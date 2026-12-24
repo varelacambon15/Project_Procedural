@@ -107,9 +107,9 @@ function alturaCorta(S, z) { const { nx, bot, top } = S, v = Array.from(bot.slic
 
 /** Pieza que toca en el punto (x, y) según los cortes. */
 export function piezaEn(c, tipo, x, y) {
-  const en = (r) => r && x > r.x0 && x < r.x1; if (c.mira && en(c.mira) && y > c.mira.y) return "scope";
+  const en = (r) => r && x > r.x0 && x < r.x1; if (c.corredera && x > c.corredera.x0 && y > c.corredera.y) return "front"; if (c.mira && en(c.mira) && y > c.mira.y) return "scope";
   if (c.cargador && en(c.cargador) && y < c.cargador.y && !(c.empunadura && c.empunadura.x1 <= c.cargador.s0 + 1e-9 && x < c.cargador.x0)) return "magazine"; if (c.empunadura && en(c.empunadura) && y < c.empunadura.y) return "grip";
   if (c.culata !== null && c.culata !== undefined && x < c.culata) return "stock"; if (c.guardamanos !== null && x > c.guardamanos) return "front"; return "receiver";
 }
 /** Planos por los que hay que partir la malla: [eje, valor]. */
-export const planos = (c) => { const L = []; if (c.culata != null) L.push([0, c.culata]); if (c.guardamanos != null) L.push([0, c.guardamanos]); for (const r of [c.empunadura, c.cargador, c.mira]) if (r) L.push([1, r.y], [0, r.x0], [0, r.x1]); return L; };
+export const planos = (c) => { const L = []; if (c.corredera) L.push([1, c.corredera.y], [0, c.corredera.x0]); if (c.culata != null) L.push([0, c.culata]); if (c.guardamanos != null) L.push([0, c.guardamanos]); for (const r of [c.empunadura, c.cargador, c.mira]) if (r) L.push([1, r.y], [0, r.x0], [0, r.x1]); return L; };

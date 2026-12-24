@@ -1,6 +1,6 @@
-// Modelo 3D de las granadas (assets/grenade/grenade.glb, aportado por el usuario): se carga una vez y se clona para
-// el lanzamiento, el suelo y las fotos de la tienda y el inventario. Cada tipo tiene su color y proporciones; la
-// rareza añade brillo (de nada en común a un resplandor claro en legendaria).
+// Modelos 3D de las granadas (24/12: siete diseños de Tripo, uno por familia, pasados por `tools/importar-modelo.mjs`):
+// el color del tipo va en su pintura o su núcleo y el de la rareza en el testigo. Dos versiones: 9.000 triángulos para la
+// mano y la foto (una sola en pantalla) y `_suelo`, 3.000, para el vuelo y el botín. Sin GLB, una bola del color del tipo.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
@@ -9,78 +9,59 @@ import { gadgetThumb } from "./gadgetthumb";
 import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
 import { renderIcon, flatIcon } from "./iconstudio";
 
-let base: Promise<THREE.Group | null> | null = null;
-/** Carga el modelo (centrado, con 1 de alto y el eje hacia arriba). null si falla: se usa una esfera. */
-export function loadGrenadeModel(url = "./grenade/grenade.glb"): Promise<THREE.Group | null> {
-  base ??= new GLTFLoader().loadAsync(url).then((g) => {
-    const s = g.scene; s.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(s), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-    // Centrado en el origen y escalado a 1 de lado mayor (cada copia se escala luego a su tamaño)
-    const k = 1 / Math.max(size.x, size.y, size.z), inner = new THREE.Group(), wrap = new THREE.Group();
-    s.position.sub(c); inner.add(s); inner.scale.setScalar(k); wrap.add(inner); return wrap;
-  }).catch(() => null);
-  return base;
+/** Centrado en el origen y escalado a 1 de lado mayor (cada copia se escala luego a su tamaño). */
+const cargar = (url: string) => new GLTFLoader().loadAsync(url).then((g) => {
+  const s = g.scene; s.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(s), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 1 / Math.max(size.x, size.y, size.z), inner = new THREE.Group(), wrap = new THREE.Group();
+  s.position.sub(c); inner.add(s); inner.scale.setScalar(k); wrap.add(inner); return wrap;
+}).catch(() => null);
+
+/** Diseño de cada tipo (los de una misma familia lo comparten y se distinguen por el color). */
+const DISENO: Partial<Record<GrenadeKind, string>> = {
+  frag: "frag", dirfrag: "frag", incendiary: "incendiaria", smoke: "incendiaria", cryo: "incendiaria", ink: "incendiaria", siren: "racimo",
+  shock: "electrica", shockchain: "electrica", cluster: "racimo", singularity: "singularidad", sticky: "pegajosa", time: "tiempo",
+};
+type Uso = "mano" | "suelo";
+const listos = new Map<string, THREE.Group>(), cargas = new Map<string, Promise<THREE.Group | null>>();
+function disenoDe(kind: GrenadeKind, uso: Uso): Promise<THREE.Group | null> {
+  const d = DISENO[kind]; if (!d) return Promise.resolve(null);
+  const k = `${d}:${uso}`; let p = cargas.get(k);
+  if (!p) cargas.set(k, p = cargar(`./grenade/${d}${uso === "suelo" ? "_suelo" : ""}.glb`).then((m) => { if (m) listos.set(k, m); return m; }));
+  return p;
 }
 
-/** La de tiempo lleva GLB propio (esfera facetada con anillo y lente, hecho a medida: ≤ 600 tri). */
-let timeReady: THREE.Group | null = null, timeBase: Promise<THREE.Group | null> | null = null;
-export function loadTimeGrenadeModel(url = "./grenade/timegrenade.glb"): Promise<THREE.Group | null> {
-  timeBase ??= new GLTFLoader().loadAsync(url).then((g) => {
-    const s = g.scene; s.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(s), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-    const k = 1 / Math.max(size.x, size.y, size.z), inner = new THREE.Group(), wrap = new THREE.Group();
-    s.position.sub(c); inner.add(s); inner.scale.setScalar(k); wrap.add(inner); timeReady = wrap; return wrap;
-  }).catch(() => null);
-  return timeBase;
+/** Modelo de un tipo, para la mano o para el suelo. Sin tipo: deja cargadas las versiones de vuelo de todos. */
+export function loadGrenadeModel(kind?: GrenadeKind, uso: Uso = "suelo"): Promise<THREE.Group | null> {
+  if (kind) return disenoDe(kind, uso);
+  return Promise.all((Object.keys(DISENO) as GrenadeKind[]).map((k) => disenoDe(k, "suelo"))).then(() => null);
 }
 
-/** Proporciones por tipo (ancho, alto): piña clásica, incendiaria alargada, racimo achatada… */
-const SHAPE: Record<GrenadeKind, [number, number]> = { frag: [1, 1], incendiary: [0.82, 1.3], shock: [0.95, 1.05], cluster: [1.25, 0.85], singularity: [1.1, 1.1], sticky: [1.05, 0.92], time: [0.98, 0.98], orb: [1, 1], knife: [1, 1], mine: [1, 1], chain: [1, 1], harpoon: [1, 1], dirfrag: [1.05, 0.95], smoke: [1.15, 0.9], shockchain: [0.95, 1.1], siren: [0.9, 1.15], cryo: [1, 1.05], ink: [1.1, 0.95] };
+/** Pintura («tipo») y núcleo («luz») con el color del tipo; el testigo, encendido con el de la rareza. El resto conserva su material. */
+function pintar(o: THREE.Object3D, col: THREE.Color, rar: THREE.Color, glow: number) {
+  const hechos = new Map<THREE.Material, THREE.Material>();
+  o.traverse((n) => {
+    const m = n as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true;
+    const src = m.material as THREE.MeshStandardMaterial; let c = hechos.get(src) as THREE.MeshStandardMaterial | undefined;
+    if (!c) {
+      hechos.set(src, c = src.clone());
+      if (src.name === "tipo") { c.color = col.clone().multiplyScalar(0.62).lerp(new THREE.Color(0x24272a), 0.22); c.emissive = rar.clone(); c.emissiveIntensity = glow * 0.12; }
+      else if (src.name === "luz") { c.color = col.clone().multiplyScalar(0.35); c.emissive = col.clone(); c.emissiveIntensity = 0.85 + glow; }
+      else if (src.name === "testigo") { c.color = rar.clone().multiplyScalar(0.3); c.emissive = rar.clone(); c.emissiveIntensity = 0.9; }
+    }
+    m.material = c;
+  });
+}
 
 /** Copia del modelo con el color del tipo y el brillo de la rareza, de `height` metros de alto. */
 export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rarity: GrenadeRarity, height = 0.12): THREE.Object3D {
   // Las reclasificadas desde equipamiento vuelan con su propio GLB (el del equipamiento), no con la piña genérica.
   if (isGadgetGrenade(kind)) return gadgetGrenadeObject(kind, height);
-  // La de tiempo también tiene GLB propio; si aún no llegó, la esfera de respaldo
-  if (kind === "time") model = timeReady;
+  model ??= listos.get(`${DISENO[kind]}:suelo`) ?? null;
   const col = new THREE.Color(GRENADE_KINDS[kind].color), rar = new THREE.Color(GRENADE_RARITY[rarity].color);
   const glow = { comun: 0, poco: 0.12, rara: 0.22, epica: 0.35, legendaria: 0.55 }[rarity];
   if (!model) return new THREE.Mesh(new THREE.SphereGeometry(height / 2, 12, 8), new THREE.MeshStandardMaterial({ color: col, emissive: rar, emissiveIntensity: glow }));
-  const o = model.clone(true);
-  o.traverse((m) => {
-    const mesh = m as THREE.Mesh; if (!mesh.isMesh) return;
-    const src = mesh.material as THREE.MeshStandardMaterial, mat = src.clone();
-    // El cuerpo toma el color del tipo (sobre su textura); el anillo, el de la rareza
-    const ring = /ring/i.test(mesh.name) || /ring/i.test(mesh.parent?.name ?? "");
-    if (kind === "time") {
-      // Granada de tiempo: metal oscuro para cuerpo/tapa/anilla/palanca, lente cian pequeño
-      const name = mesh.name.toLowerCase();
-      if (name === "lente") {
-        mat.color = new THREE.Color(0x001820); mat.metalness = 0.1; mat.roughness = 0.1;
-        mat.emissive = new THREE.Color(0x9ff2ff); mat.emissiveIntensity = 2.0;
-      } else if (name === "ring") {
-        // Anilla metálica (acero), no color de rareza
-        mat.color = new THREE.Color(0x7a8a9a); mat.metalness = 0.95; mat.roughness = 0.15;
-        mat.emissive = new THREE.Color(0x000000); mat.emissiveIntensity = 0;
-      } else {
-        // Cuerpo, botón, palanca: metal oscuro pizarra
-        mat.color = new THREE.Color(0x2a323c); mat.metalness = 0.85; mat.roughness = 0.25;
-        // Rareza: brillo sutil en el cuerpo (emissive) y anilla más clara en rarezas altas
-        const r = glow * 0.4;
-        mat.emissive = new THREE.Color(0x3a4a5a); mat.emissiveIntensity = r;
-        if (name === "ring" && rarity !== "comun") {
-          mat.color = new THREE.Color(0x8a9ab0).lerp(rar, 0.3);
-          mat.emissive = rar.clone(); mat.emissiveIntensity = 0.15 + r;
-        }
-      }
-    } else {
-      mat.color = ring ? rar.clone() : col.clone().lerp(new THREE.Color(0xffffff), 0.25);
-      mat.emissive = ring ? rar.clone() : col.clone(); mat.emissiveIntensity = ring ? 0.25 + glow : glow * 0.6;
-    }
-    mesh.material = mat; mesh.castShadow = true;
-  });
-  const [w, h] = SHAPE[kind]; o.scale.set(height * w, height * h, height * w);
-  return o;
+  const o = model.clone(true); pintar(o, col, rar, glow); o.scale.setScalar(height); return o;
 }
 
 /** Proyectil de una granada reclasificada: su GLB de equipamiento, a `height` metros (se coloca al llegar). */
@@ -141,7 +122,7 @@ function orbGrenadeObject(height: number): THREE.Object3D {
 
 /**
  * Icono de cada granada: silueta reconocible a 64 px, con volumen (biseles, aros, tornillos) y un único acento emisivo.
- * Solo se usa en las fotos de la interfaz; el modelo del juego sigue siendo `grenadeObject`.
+ * Respaldo de las fotos: solo se usa si el GLB del tipo no carga (las fotos salen del modelo de la mano).
  */
 export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Group {
   const p = palette(GRENADE_KINDS[kind].color);
@@ -400,6 +381,10 @@ export function grenadeThumb(kind: GrenadeKind, rarity: GrenadeRarity, flat = fa
   // es la granada nueva (encargo 15-12), coherente con el modelo que vuela.
   if (isGadgetGrenade(kind) && kind !== "orb") return gadgetThumb(kind, "rara", flat);
   const key = `${kind}:${rarity}:${flat}`;
-  if (!thumbs.has(key)) thumbs.set(key, Promise.resolve().then(() => (flat ? flatIcon(grenadeIcon(kind, rarity), GRENADE_RARITY[rarity].color) : renderIcon(grenadeIcon(kind, rarity)))).catch(() => ""));
+  if (!thumbs.has(key)) thumbs.set(key, disenoDe(kind, "mano").then((m) => {
+    const g = m ? new THREE.Group() : grenadeIcon(kind, rarity);
+    if (m) { const o = grenadeObject(m, kind, rarity, 1); o.rotation.y = -0.5; g.add(o); if (!flat) rarityBase(g, GRENADE_RARITY[rarity].color); }
+    return flat ? flatIcon(g, GRENADE_RARITY[rarity].color) : renderIcon(g);
+  }).catch(() => ""));
   return thumbs.get(key)!;
 }

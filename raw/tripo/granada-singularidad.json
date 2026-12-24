@@ -1,0 +1,31 @@
+{
+ "id": "granada-singularidad",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.12,
+ "triangulos": 9000,
+ "tono_resto": "pavon",
+ "estado": "revision",
+ "tonos": {
+  "luz": [
+   "6"
+  ],
+  "placa": [
+   "1",
+   "2"
+  ],
+  "placa_clara": [
+   "3",
+   "4",
+   "5",
+   "7"
+  ],
+  "negro": [
+   "8",
+   "9"
+  ],
+  "testigo": [
+   "16"
+  ]
+ }
+}

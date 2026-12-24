@@ -461,7 +461,7 @@ de incursión (decoración, alturas, tipos de sala) y enemigos propios de incurs
 - Se consiguen: en la tienda, ocupando a veces un hueco del escaparate (≈ 1 de cada 6 huecos, `nadeAt`), y como
   botín de enemigos de oleada (20 % de los drops que tocan, en lugar del arma; se recogen al pasar por encima).
   No salen en cápsulas ni como premio de oleada (decisión del usuario). Se equipan y venden en el inventario (hasta 8).
-- Modelo `assets/grenade/grenade.glb` (del usuario) en `src/game/grenademodel.ts`: color del cuerpo por tipo, anillo y
+- (24/12: sustituido por siete diseños de Tripo, uno por familia, en `assets/grenade/<diseño>.glb` y `<diseño>_suelo.glb`; receta en `raw/tripo/granada-*.json`.) Antes, modelo `assets/grenade/grenade.glb` (del usuario) en `src/game/grenademodel.ts`: color del cuerpo por tipo, anillo y
   brillo por rareza, proporciones por tipo; fotos para tienda e inventario (`grenadeThumb`, `fillNadeThumbs`).
 - Inventario: las granadas son fichas como las armas (`nadeTileHTML`): ranura G junto a las armas (arrastrar para
   equipar), el resto en la mochila, ficha de detalle (`nadeCard`) y soltar al suelo; se venden en la tienda (un tercio

@@ -20,7 +20,7 @@ import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
-import { grenadeObject, loadGrenadeModel, loadTimeGrenadeModel } from "./grenademodel";
+import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
@@ -733,7 +733,7 @@ async function boot() {
       const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges;
       // La mano muestra la granada equipada (no una genérica): se prepara al equiparla, antes de lanzar
       const e = inv.grenade;
-      if (e) void (e.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => gun.setNadeLook(`${e.kind}/${e.rarity}`, () => grenadeObject(m, e.kind, e.rarity, 0.1)));
+      if (e) void loadGrenadeModel(e.kind, "mano").then((m) => gun.setNadeLook(`${e.kind}/${e.rarity}`, () => grenadeObject(m, e.kind, e.rarity, 0.1)));
     }
   };
   const nadeHud = () => {
@@ -2778,7 +2778,7 @@ async function boot() {
   }
   function dropNade(g: GrenadeSpec, at: THREE.Vector3, byPlayer = false) {
     const grp = new THREE.Group(), col = new THREE.Color(GRENADE_RARITY[g.rarity].color);
-    const body = new THREE.Group(); grp.add(body); void (g.kind === "time" ? loadTimeGrenadeModel() : loadGrenadeModel()).then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
+    const body = new THREE.Group(); grp.add(body); void loadGrenadeModel(g.kind).then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
     grp.position.copy(at).setY(0.2); scene.add(grp); nadeDrops.push({ g, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
     rarityChime(LEVEL[g.rarity] ?? 0);

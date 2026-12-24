@@ -1,0 +1,40 @@
+{
+ "id": "granada-incendiaria",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.16,
+ "triangulos": 9000,
+ "tono_resto": "negro",
+ "estado": "revision",
+ "tonos": {
+  "tipo": [
+   "2",
+   "8",
+   "11"
+  ],
+  "pavon": [
+   "0",
+   "1"
+  ],
+  "placa": [
+   "4",
+   "5",
+   "10",
+   "16",
+   "18"
+  ],
+  "placa_clara": [
+   "6",
+   "15",
+   "20"
+  ],
+  "luz": [
+   "17",
+   "13",
+   "9",
+   "7",
+   "19",
+   "26"
+  ]
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "id": "granada-racimo",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.09,
+ "triangulos": 9000,
+ "tono_resto": "tipo",
+ "estado": "revision",
+ "tonos": {
+  "negro": [
+   "0"
+  ],
+  "pavon": [
+   "1",
+   "2"
+  ],
+  "placa": [
+   "3"
+  ],
+  "metal": [
+   "4",
+   "16"
+  ],
+  "testigo": [
+   "28",
+   "31"
+  ]
+ }
+}
