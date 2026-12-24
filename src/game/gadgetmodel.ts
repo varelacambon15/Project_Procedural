@@ -12,6 +12,7 @@ export const GADGET_MODEL_SIZE: Record<GadgetKind, number> = {
   jump: 2.2, beacon: 0.9, knife: 0.7, chain: 0.6, harpoon: 0.7, decoy: 1.7, glitch: 0.7, ammo: 0.95,
   inject: 0.75, thrust: 0.7, teleport: 1.4, chrono: 1.0,
   drone: 1.0, healgen: 1.2, dampener: 1.1, hook2: 0.7, barrier: 1.9, suppress: 1.15,
+  rturret: 0.95, recon: 0.62, rccar: 0.62,
 };
 
 /** Tipos que reutilizan el GLB de otro por semejanza (el gancho doble es el gancho; el muro es el escudo). */

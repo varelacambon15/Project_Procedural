@@ -127,10 +127,16 @@ const FX: Record<string, Make> = {
   vortice: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 420, 1.1, sr), h = biq(pink(o.length, r), "bp", 760, 2.4, sr); for (let i = 0; i < o.length; i++) { const t = i / sr; o[i] = o[i] * 1.9 * (0.65 + 0.35 * Math.sin(TAU * 3 * t)) + h[i] * 2.4 * (0.5 + 0.5 * Math.sin(TAU * 3 * t + 1.4)); } add(o, energia(2.12, sr, r, 43, 43, 420, 420, 2), 0, 0.8); return bucle(sat(o, 1.2), sr); },
   /** Roce de deslizarse: tela y suela contra el suelo, con granos de arenilla. */
   roce: (r, sr) => { const o = biq(pink(Math.ceil(1.32 * sr), r), "bp", 620, 0.6, sr); add(o, biq(white(o.length, r), "bp", 2600, 0.7, sr), 0, 0.22); add(o, biq(brown(o.length, r), "lp", 190, 0.8, sr), 0, 0.7); for (let i = 0; i < 60; i++) puff(o, sr, r, r() * 1.28, 0.004 + r() * 0.012, "bp", 1500 + r() * 3800, 1.6, 0.3 * r()); return bucle(o, sr); },
+  /** Dron de reconocimiento: cuatro rotores pequeños casi afinados y aire cortado. */
+  rotores: (r, sr) => { const o = buf(1.52, sr); for (const [f, g] of [[176, 0.5], [178.3, 0.45], [181.1, 0.4], [352, 0.24], [528, 0.12]] as const) { let p = r(); for (let i = 0; i < o.length; i++) { p += f / sr; o[i] += Math.tanh(1.8 * Math.sin(TAU * p)) * g * (0.8 + 0.2 * Math.sin(TAU * 13.2 * i / sr + f)); } } biq(o, "lp", 2600, 0.7, sr); add(o, biq(pink(o.length, r), "bp", 1500, 0.6, sr), 0, 0.9); return bucle(o, sr); },
+  /** Coche teledirigido: motor eléctrico que chilla con sus engranajes y rodadura. */
+  motorcito: (r, sr) => { const o = buf(1.32, sr); let p = 0, q = 0; for (let i = 0; i < o.length; i++) { p += 224 / sr; q += 672 / sr; o[i] = Math.tanh(2.2 * (2 * (p % 1) - 1)) * 0.5 + Math.sin(TAU * q + 1.4 * Math.sin(TAU * p * 0.5)) * 0.3; } biq(o, "bp", 1250, 0.5, sr); add(o, biq(pink(o.length, r), "bp", 420, 0.7, sr), 0, 1.1); for (let i = 0; i < 40; i++) puff(o, sr, r, r() * 1.28, 0.004 + r() * 0.008, "bp", 900 + r() * 2200, 1.4, 0.22 * r()); return bucle(o, sr); },
+  /** Giro de la torreta: servo corto. */
+  servo: (r, sr) => { const o = buf(1.12, sr); for (const [f, g] of [[312, 0.5], [627, 0.25], [1250, 0.12]] as const) { let p = 0; for (let i = 0; i < o.length; i++) { p += f / sr; o[i] += Math.sin(TAU * p + 0.5 * Math.sin(TAU * 31 * i / sr)) * g; } } add(o, biq(white(o.length, r), "bp", 2900, 1, sr), 0, 0.25); return bucle(o, sr); },
   fuego: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 520, 0.7, sr); for (let i = 0; i < o.length; i++) o[i] *= 1.6; add(o, biq(pink(o.length, r), "bp", 1100, 0.5, sr), 0, 0.8); for (let i = 0; i < 46; i++) puff(o, sr, r, r() * 2, 0.004 + r() * 0.02, "bp", 1200 + r() * 3600, 1, 0.5 * r() * r(), undefined, 0.0003); return bucle(o, sr); },
 };
-export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "tiempoPara" | "tiempoSigue" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego" | "roce";
-export const FX_BUCLES = ["carga", "zumbido", "chorro", "vortice", "fuego", "roce"] as const;
+export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "tiempoPara" | "tiempoSigue" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego" | "roce" | "rotores" | "motorcito" | "servo";
+export const FX_BUCLES = ["carga", "zumbido", "chorro", "vortice", "fuego", "roce", "rotores", "motorcito", "servo"] as const;
 export type FxBucle = (typeof FX_BUCLES)[number];
 export const FX_IDS = Object.keys(FX) as FxSoundId[];
 /** Variantes: las que se repiten mucho, tres; así no suena dos veces igual seguidas. */

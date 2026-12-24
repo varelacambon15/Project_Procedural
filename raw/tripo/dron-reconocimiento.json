@@ -1,0 +1,94 @@
+{
+ "id": "dron-reconocimiento",
+ "tipo": "objeto",
+ "alisar": 0.8,
+ "largo": 0.62,
+ "origen": "centro",
+ "triangulos": 6500,
+ "tono_resto": "placa",
+ "sustituye": "equipo3d/recon",
+ "estado": "aprobada",
+ "tonos": {
+  "negro": [
+   "10",
+   "20",
+   "21",
+   "24"
+  ],
+  "pavon": [
+   "1",
+   "5",
+   "15",
+   "16",
+   "11",
+   "12",
+   "13",
+   "19"
+  ],
+  "luz_cian": [
+   "27"
+  ],
+  "cortar": [
+   "8",
+   "9",
+   "17",
+   "18"
+  ],
+  "gris": [
+   "2",
+   "3",
+   "4",
+   "7",
+   "6"
+  ]
+ },
+ "moviles": {},
+ "helices": {
+  "mov_rotor_l": [
+   0.2765,
+   0.052,
+   -0.2476,
+   0.13
+  ],
+  "mov_rotor_r": [
+   0.2765,
+   0.052,
+   0.2476,
+   0.13
+  ],
+  "mov_rotor_l2": [
+   -0.2765,
+   0.052,
+   0.2476,
+   0.13
+  ],
+  "mov_rotor_r2": [
+   -0.2765,
+   0.052,
+   -0.2476,
+   0.13
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "piloto",
+   "tono": "luz_cian",
+   "forma": "cilindro",
+   "pos": [
+    0.182,
+    0,
+    0
+   ],
+   "tam": [
+    0.022,
+    0.022,
+    0.006
+   ],
+   "giro": [
+    0,
+    0,
+    90
+   ]
+  }
+ ]
+}

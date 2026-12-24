@@ -1,3 +1,4 @@
+import { isRemote } from "./gadgets";
 import { GADGET_RARITY } from "./gadgets";
 // Foto 2D del equipamiento (inventario, ranura de Gear): cada tipo se compone con volumen real (biseles, aros,
 // tornillos) y se dibuja una vez con el estudio común de las miniaturas. Solo interfaz: el modelo del juego es el GLB.
@@ -343,10 +344,10 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
 }
 
 const cache = new Map<string, Promise<string>>();
-/** El dron (cuadricóptero de Tripo) sale en la foto con su propio modelo; el resto, con la figura de volumen de arriba. */
+/** Los modelos de Tripo (dron y los que se manejan a distancia) salen en la foto tal cual; el resto, con la figura de volumen de arriba. */
 async function foto(kind: GadgetKind, rarity: GadgetRarity, flat: boolean): Promise<THREE.Group> {
-  const m = kind === "drone" ? await loadGadgetModel(kind) : null; if (!m) return gadgetIcon(kind, rarity);
-  const g = new THREE.Group(), o = new THREE.Group(); o.add(m); o.scale.setScalar(1.2 / GADGET_MODEL_SIZE[kind]); o.rotation.set(0.35, -0.6, 0, "XYZ"); g.add(o);
+  const m = kind === "drone" || isRemote(kind) ? await loadGadgetModel(kind) : null; if (!m) return gadgetIcon(kind, rarity);
+  const g = new THREE.Group(), o = new THREE.Group(); o.add(m); o.scale.setScalar(1.2 / GADGET_MODEL_SIZE[kind]); if (kind === "rturret" || kind === "rccar") m.position.y -= GADGET_MODEL_SIZE[kind] * (kind === "rturret" ? 0.43 : 0.2); o.rotation.set(0.35, -0.6, 0, "XYZ"); g.add(o);
   if (!flat) rarityBase(g, GADGET_RARITY[rarity].color); return g;
 }
 /** Foto del tipo (PNG con fondo de estudio), dibujada una sola vez. La rareza solo tiñe el aro del icono. */

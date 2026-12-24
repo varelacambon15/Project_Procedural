@@ -135,6 +135,7 @@ export class GadgetFx {
     }
     return k;
   }
+  /** Marca a un enemigo `sec` s (dron de reconocimiento). */ mark(d: Dummy, sec: number) { this.marked.set(d, Math.max(this.marked.get(d) ?? 0, this.time + sec)); }
   /** Daño extra a un enemigo marcado. */ markMult(d: Dummy) { return (this.marked.get(d) ?? 0) > this.time ? 1.25 : 1; }
 
   private ahead(dist: number, onGround = true) {

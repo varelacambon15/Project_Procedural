@@ -14,7 +14,7 @@ const STICK_R = 56; // radio del joystick (px)
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;
-  fire = false; aim = false; sprint = false; crouch = false;
+  fire = false; aim = false; sprint = false; crouch = false; /** Botón de equipamiento mantenido (gancho). */ gadget = false;
   pressed = new Set<string>();
   private el: HTMLDivElement;
   private knob!: HTMLDivElement; private base!: HTMLDivElement;
@@ -34,6 +34,7 @@ export class TouchControls implements TouchState {
       <button class="t-btn t-reload" data-b="reload">R</button>
       <button class="t-btn t-crouch" data-b="crouch">⤓</button>
       <button class="t-btn t-sm t-nade" data-b="nade">✹</button>
+      <button class="t-btn t-sm t-gadget" data-b="gadget"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
       <button class="t-btn t-sm t-super" data-b="super">✦</button>
       <button class="t-btn t-use" data-b="use">E</button>
       <button class="t-btn t-swap" data-b="swap">⇄</button>
@@ -64,7 +65,7 @@ export class TouchControls implements TouchState {
       if (b === "fire") { this.fire = true; this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
       else if (b === "aim") { this.aimToggle = !this.aimToggle; this.aim = this.aimToggle; }
       else if (b === "crouch") this.crouch = true;
-      else this.pressed.add(b);
+      else { this.pressed.add(b); if (b === "gadget") this.gadget = true; }
       return;
     }
     const zone = t.closest<HTMLElement>("[data-zone]")?.dataset.zone;
@@ -98,11 +99,12 @@ export class TouchControls implements TouchState {
       btn.classList.remove("on");
       if (btn.dataset.b === "fire") this.fire = false;
       if (btn.dataset.b === "crouch") this.crouch = false;
+      if (btn.dataset.b === "gadget") this.gadget = false;
     }
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
-    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = false; this.lookers.clear();
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.gadget = this.crouch = this.aim = this.aimToggle = false; this.lookers.clear();
     this.lookDX = this.lookDY = 0; this.pressed.clear();
     this.el.querySelectorAll(".on").forEach((x) => x.classList.remove("on"));
   }

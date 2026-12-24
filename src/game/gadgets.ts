@@ -2,7 +2,7 @@
 // pero en su propia sección. Datos y generación puros (sin DOM ni three); el efecto en juego está en gadgetfx.ts.
 import { GADGET_GRENADE_KINDS, type GadgetGrenadeKind, type GrenadeSpec } from "./grenades";
 
-export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress";
+export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress" | "rturret" | "recon" | "rccar";
 export type GadgetRarity = "comun" | "poco" | "rara" | "epica" | "legendaria";
 export interface GadgetSpec {
   uid: number; kind: GadgetKind; rarity: GadgetRarity; seed: number;
@@ -13,6 +13,9 @@ export interface GadgetSpec {
 }
 
 interface KindDef { power: number; duration: number; radius: number; charges: number; recharge: number; color: number }
+export type RemoteKind = "rturret" | "recon" | "rccar";
+/** ¿Se maneja a distancia? (remote.ts) */
+export const isRemote = (k: string): k is RemoteKind => k === "rturret" || k === "recon" || k === "rccar";
 export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   turret: { power: 26, duration: 12, radius: 18, charges: 1, recharge: 22, color: 0xffd060 },   // mini torreta: dispara sola un rato
   shield: { power: 600, duration: 10, radius: 2.2, charges: 1, recharge: 18, color: 0x4a90e8 }, // escudo desplegable: muro que para disparos y enemigos
@@ -40,6 +43,10 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   dampener: { power: 0.5, duration: 6, radius: 2.5, charges: 1, recharge: 20, color: 0x88b8ff }, // amortiguador: reduce el daño recibido un rato
   hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
   barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
+  // Los que se manejan a distancia (24/12, remote.ts): la potencia del dron son los segundos que dura cada marca.
+  rturret: { power: 30, duration: 22, radius: 40, charges: 1, recharge: 30, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
+  recon: { power: 8, duration: 26, radius: 45, charges: 1, recharge: 26, color: 0x7fe0ff },      // dron de reconocimiento: vuela y marca lo que ve
+  rccar: { power: 720, duration: 16, radius: 5, charges: 1, recharge: 24, color: 0xff6a3a },     // coche explosivo: lo conduces y lo haces estallar
   suppress: { power: 10, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
@@ -69,7 +76,7 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
   return {
     uid: uid++, kind: k, rarity: ra, seed,
     // (suppress conserva el daño de apoyo fijo en todas las rarezas: la rareza le mejora duración, radio, cargas y recarga)
-    power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" ? d.power : Math.round(d.power * q.mult * v()),
+    power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" || k === "recon" ? d.power : Math.round(d.power * q.mult * v()),
     duration: +(d.duration * q.dur * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
     charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };

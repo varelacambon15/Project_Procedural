@@ -107,7 +107,7 @@ describe("reclasificación de equipamiento a granadas", () => {
   it("el catálogo queda reclasificado: los 5 son granadas, no salen como equipamiento y se pueden lanzar", () => {
     expect(GADGET_GRENADE_KINDS).toEqual(["orb", "knife", "mine", "chain", "harpoon"]);
     expect(GRENADE_KIND_LIST).toHaveLength(18);
-    expect(GADGET_KIND_LIST).toHaveLength(21);
+    expect(GADGET_KIND_LIST).toHaveLength(24);
     for (const k of GADGET_GRENADE_KINDS) {
       expect(isGadgetGrenade(k)).toBe(true);
       expect(GRENADE_KIND_LIST).toContain(k);
@@ -144,7 +144,7 @@ describe("reclasificación de equipamiento a granadas", () => {
 
   it("el botín elige entre 18 granadas y el equipamiento generable son 21 tipos", () => {
     expect(GRENADE_KIND_LIST).toHaveLength(18);
-    expect(GADGET_KIND_LIST).toHaveLength(21);
+    expect(GADGET_KIND_LIST).toHaveLength(24);
     for (const k of GADGET_GRENADE_KINDS) {
       expect(GRENADE_KIND_LIST).toContain(k);
       expect(GADGET_KIND_LIST).not.toContain(k);

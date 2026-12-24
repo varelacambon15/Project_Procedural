@@ -1,0 +1,101 @@
+{
+ "id": "coche-explosivo",
+ "tipo": "objeto",
+ "alisar": 0.8,
+ "largo": 0.62,
+ "origen": "suelo",
+ "triangulos": 8000,
+ "tono_resto": "arena",
+ "sustituye": "equipo3d/rccar",
+ "tonos": {
+  "goma": [
+   "1",
+   "2",
+   "4",
+   "5"
+  ],
+  "naranja": [
+   "3"
+  ],
+  "negro": [
+   "10",
+   "13",
+   "16"
+  ],
+  "pavon": [
+   "6",
+   "7",
+   "8",
+   "17"
+  ],
+  "gris": [
+   "11",
+   "12",
+   "14",
+   "15",
+   "19",
+   "20",
+   "21",
+   "22",
+   "23",
+   "24"
+  ],
+  "metal": [
+   "9",
+   "18",
+   "25"
+  ]
+ },
+ "moviles": {
+  "mov_rueda_dr": [
+   "1"
+  ],
+  "mov_rueda_dl": [
+   "2"
+  ],
+  "mov_rueda_tl": [
+   "4",
+   "12",
+   "20",
+   "21",
+   "22",
+   "23"
+  ],
+  "mov_rueda_tr": [
+   "5",
+   "11",
+   "14",
+   "15",
+   "19",
+   "24"
+  ]
+ },
+ "estado": "aprobada",
+ "giro": [
+  0,
+  0,
+  0
+ ],
+ "pivotes": {
+  "mov_rueda_dl": [
+   0.214,
+   0.095,
+   -0.18
+  ],
+  "mov_rueda_dr": [
+   0.214,
+   0.095,
+   0.18
+  ],
+  "mov_rueda_tl": [
+   -0.213,
+   0.095,
+   -0.177
+  ],
+  "mov_rueda_tr": [
+   -0.214,
+   0.095,
+   0.177
+  ]
+ }
+}

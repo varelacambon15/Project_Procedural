@@ -1,0 +1,90 @@
+{
+ "id": "torreta-remota",
+ "tipo": "objeto",
+ "alisar": 0.8,
+ "largo": 0.95,
+ "origen": "suelo",
+ "triangulos": 8000,
+ "tono_resto": "arena",
+ "sustituye": "equipo3d/rturret",
+ "tonos": {
+  "pavon": [
+   "1",
+   "2",
+   "12"
+  ],
+  "negro": [
+   "7",
+   "13",
+   "14",
+   "15",
+   "10",
+   "11"
+  ],
+  "gris": [
+   "3",
+   "5",
+   "6",
+   "8",
+   "9"
+  ],
+  "placa": [
+   "4",
+   "16",
+   "17",
+   "18"
+  ]
+ },
+ "moviles": {
+  "mov_torreta": [
+   "0",
+   "1",
+   "4",
+   "7",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18"
+  ]
+ },
+ "estado": "aprobada",
+ "pivotes": {
+  "mov_torreta": [
+   0,
+   0.52,
+   0
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "mov_torreta",
+   "tono": "luz_ambar",
+   "forma": "cilindro",
+   "pos": [
+    0.283,
+    0.772,
+    0.091
+   ],
+   "tam": [
+    0.016,
+    0.016,
+    0.012
+   ],
+   "giro": [
+    0,
+    0,
+    90
+   ]
+  }
+ ],
+ "giro": [
+  0,
+  -90,
+  0
+ ]
+}

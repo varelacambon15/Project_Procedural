@@ -16,7 +16,7 @@ import { LoopGuard } from "./loopguard";
 import { GpuWatch } from "./gpuwatch";
 import { countResources } from "./dispose";
 import * as THREE from "three";
-import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec } from "./gadgets";
+import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
@@ -32,6 +32,8 @@ import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGra
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { compilaSegura } from "./compila";
+import { Remote, REMOTE } from "./remote";
+import { RemoteHud } from "./remotehud";
 import { mechFile } from "./mechvoice";
 import { ambient, audio, cueOut, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
@@ -753,10 +755,12 @@ async function boot() {
     ammo: '<path d="M5 8h3v2h8V8h3v13h-3v-9H8v9H5z"/>',
     cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
     ring: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/>',
+    car: '<path d="M4 9h9l2-3h2v3l4 3v4h-2.2a2.8 2.8 0 0 0-5.6 0H9.8a2.8 2.8 0 0 0-5.6 0H3v-5z"/><circle cx="7" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
+    drone: '<path d="M9 10h6v4H9zM10.5 15h3v2.5h-3z"/><path d="M9.5 10.5L6 7M14.5 10.5L18 7M9.5 13.5L6 17M14.5 13.5L18 17" stroke="currentColor" stroke-width="1.6"/><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/></g>',
     arrow: '<path d="M12 2l8 10h-5v10H9V12H4z"/>',
   };
   const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "mine" ? "mine" : "frag";
-  const gadgetGlyph = (k: string): string => k === "turret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
+  const gadgetGlyph = (k: string): string => k === "rccar" ? "car" : k === "recon" ? "drone" : k === "turret" || k === "rturret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
   const eqIcon = (g: string): string => `<span class="eqicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">${EQ_GLYPH[g] ?? EQ_GLYPH.diamond}</g></svg></span>`;
   let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
   const gadgetHud = () => {
@@ -808,6 +812,21 @@ async function boot() {
     }
   }
   const pickups = new Pickups(scene, asm, world.colliders);
+  /** Equipamiento que se maneja a distancia: torreta, dron y coche (remote.ts). */
+  const remote = new Remote(scene, {
+    enemies: () => [...mobs.list, ...waves.list, ...dummies].filter((d, i, l) => d.alive && l.indexOf(d) === i), colliders: world.colliders, shootables: world.shootables,
+    hit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
+    explode: (at, dmg, r) => { gun.explode(at, dmg, "explosive", undefined, 0xff8420, false, r); if (settings.screenShake) shake = Math.min(0.8, shake + 0.4); },
+    chip: (at) => raid.breakables?.hitAt(at, PUNCH.smg), tracer: (a, b) => gun.beamFx(a, b, 0xffd9a0, 0.05), mark: (d, sec) => gadgets.mark(d, sec), name: (d) => d.kind.key,
+    sound: (k, at) => {
+      const M = soundManifest, C = camera.getWorldPosition(new THREE.Vector3()), Q = camera.getWorldQuaternion(new THREE.Quaternion()), any = (l?: string[]) => (l?.length ? sample(l[Math.floor(Math.random() * l.length)]) : null);
+      if (k === "shot") playSampleAt(any(M?.tipos.smg.disparo), 0.34, at, C, Q, { rate: 0.86 + Math.random() * 0.06 });
+      else if (k === "vent") fxSounds()?.suena("hielo", at, 0.8, 0.5); else if (k === "pulse") fxSounds()?.suena("pulso", at, 2, 0.9); else if (k === "mark") uiSound("ok"); else if (k === "bump") playKey("aterrizaje", 0.3, 1.2); else fxSounds()?.suena("chispa", player.pos, k === "lost" ? 1.6 : 0.6, k === "lost" ? 1 : 0.6);
+    },
+    loop: (k, at, vol, tone) => fxSounds()?.sigue(k === "rotor" ? "rotores" : k === "motor" ? "motorcito" : "servo", at, vol, tone),
+    shake: (k) => { if (settings.screenShake) shake = Math.min(0.6, shake + k); }, low: () => settings.reduceFlash,
+  });
+  RemoteHud.key = (a) => input.touch.active ? ({ fire: "●", jump: "⤒", crouch: "⤓", gadget: "⬡" } as Record<string, string>)[a] ?? a : input.device === "pad" ? PAD_NAMES[input.padBinds[a]] ?? a : a === "fire" ? "🖱" : a === "jump" ? t("rc.space") : String(input.binds[a] ?? "").replace(/^Key|^Digit/, "");
   const gadgets = new GadgetFx(scene, {
     enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive || d.ragdolled)],
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
@@ -1893,7 +1912,7 @@ async function boot() {
     if (sfx.shieldsPlayer(player.pos)) return;
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
-    dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
+    dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos) * (remote.active ? REMOTE.guard : 1); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
     { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
       const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random()); dmg = ar.dmg;
       if (ar.tempShield) pshield.lastStand(ar.tempShield, ARMOR_FX.lastStandTime); // 16-12: los 40 se suman al escudo
@@ -1902,6 +1921,7 @@ async function boot() {
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
     if (dmg > 0) { lastFightT = performance.now() / 1000; if (kind !== "melee") lastHurtT = lastFightT; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
+    if (remote.active) remote.bodyHurt(dmg / php.max); // (maneja un aparato: si le dan de verdad, vuelve al cuerpo)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
@@ -3083,7 +3103,7 @@ async function boot() {
       fighting: enemies > 0 && now - lastFightT < 3, enemies, hub,
       hp: php.value / php.max, hurt: now - lastHurtT < 1.5, crouched: player.crouchK > 0.5,
       ammo: !it || gun.heatGauge?.orbs ? null : it.ammo / Math.max(1, gun.magCap), reloading: gun.reloading,
-      nades: inv.grenade ? pouch.charges : 0, gadgets: inv.gadget && !input.touch.active ? gpouch.charges : 0, // (en el móvil no hay botón de equipamiento)
+      nades: inv.grenade ? pouch.charges : 0, gadgets: inv.gadget ? gpouch.charges : 0,
       superReady: meter.ready && inv.hasSuper(inv.superId), armed: inv.equip.some(Boolean), benchNear: near === "workbench", spare: inv.pack.some(Boolean), points: pointsFree(inv.progress),
     }, settings.tips);
     const id = state === "play" ? tips.now : null, el = $("tip"), sig = id ? `${id}|${tipKey(id)}|${getLang()}` : "";
@@ -3276,6 +3296,7 @@ async function boot() {
     }
     phys?.update(dt, [...dummies, ...waves.list, ...mobs.list]);
   }
+  let wasLoading = false;
   function frame(manualDt?: number) {
     if (debug.manual && manualDt === undefined) { clock.getDelta(); return; }
     const dt = manualDt ?? Math.min(clock.getDelta(), 0.05);
@@ -3288,16 +3309,22 @@ async function boot() {
     const f = input.read(dt, edges);
     // Cargando: la pantalla tapa el mundo y no se acepta ninguna acción (ni siquiera pausa).
     if (loading.active) {
+      if (!wasLoading) { gadgets.clear(); remote.clear(); } // (lo desplegado se queda en la zona que se deja)
       for (const k of Object.keys(f) as (keyof typeof f)[]) if (typeof f[k] === "boolean") (f as unknown as Record<string, boolean>)[k] = false;
       f.moveX = f.moveZ = f.lookX = f.lookY = 0;
     }
+    wasLoading = loading.active;
     // Muriendo: sin control (la animación de muerte manda)
     if (deathFx.active) { f.moveX = f.moveZ = f.lookX = f.lookY = 0; f.fire = f.aim = f.jump = f.reload = f.interact = f.swap = f.sprint = f.crouch = false; f.grenade = f.gadget = f.gadgetHeld = f.super = f.kick = f.inspect = f.holdUse = f.useHeld = false; f.inventory = false; }
+    // Con un aparato en las manos, los mandos son suyos: el cuerpo se queda agachado (se puede pausar)
+    const rf = remote.active && state === "play" && !deathFx.active ? { ...f } : null;
+    if (rf) { player.applyCamera(camera, 0); f.moveX = f.moveZ = f.lookX = f.lookY = 0; f.fire = f.aim = f.jump = f.reload = f.interact = f.swap = f.sprint = f.grenade = f.gadget = f.gadgetHeld = f.super = f.kick = f.inspect = f.holdUse = f.useHeld = f.light = f.slot1 = f.slot2 = f.inventory = f.map = false; f.crouch = true; }
+    else if (deathFx.active && (remote.active || remote.idle)) remote.clear();
     if (debug.fire) f.fire = true;
     if (debug.aim) f.aim = true;
     const pad = input.pad();
     const menu = state !== "play";
-    cursor.show(menu && state !== "furnmode"); gun.hidden = menu || deathFx.active || debug.noGun || sheet.length > 0;
+    cursor.show(menu && state !== "furnmode"); gun.hidden = menu || remote.linked || deathFx.active || debug.noGun || sheet.length > 0;
 
     if (state === "play") {
       if (f.pause) { input.unlock(); openStart(); }
@@ -3313,8 +3340,10 @@ async function boot() {
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
+        else if (inv.gadget.kind === "rturret" && remote.idle) { remote.retake(player.pos); gun.gadgetGesture("activate"); } // (la torreta suelta se vuelve a coger, sin gastar carga)
         else if (inv.gadget.kind === "hook") { if (!canAttach(grapple)) { /* (recarga de 1,2 s o cuerda activa) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
+        else if (isRemote(inv.gadget.kind)) { if (remote.start(inv.gadget, player.pos, player.yaw)) { gpouch.use(); gun.gadgetGesture(inv.gadget.kind === "recon" ? "throw" : "activate"); raid.campaign?.useGadget(); } }
         else if (gadgets.use(inv.gadget)) {
           gpouch.use();
           if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
@@ -3471,6 +3500,9 @@ async function boot() {
     if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (0.5 + 0.5 * settings.screenShake); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
     { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
+    if (state === "play") remote.update(dt, rf, lookScale(settings, 1, 0));
+    { const v = remote.camera(camera, settings.fov); if (v !== null) { if (shake > 0) camera.rotation.z += (Math.random() - 0.5) * shake * settings.screenShake * 0.04; camera.fov = v; camera.updateProjectionMatrix(); } }
+
     // Máquina: tapa y luz al entregar
     if (machineT >= 0) {
       machineT += dt;
@@ -3618,7 +3650,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
