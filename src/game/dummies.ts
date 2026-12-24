@@ -247,6 +247,17 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de SoftFall (solo medición, tools/softfall-costes.ts): apagada por defecto; encendida
+ *  cronometra make/update desde el punto de llamada y clasifica update por fase (act/asleep). */
+export const softProbe = {
+  on: false,
+  makeMs: 0, makeCalls: 0,
+  fallMs: 0, fallCalls: 0,
+  settleMs: 0, settleCalls: 0,
+  sleepMs: 0, sleepCalls: 0,
+  reset() { this.makeMs = this.fallMs = this.settleMs = this.sleepMs = 0; this.makeCalls = this.fallCalls = this.settleCalls = this.sleepCalls = 0; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -2226,10 +2237,23 @@ export class Dummy {
     // Sin Rapier (o si este cuerpo no va a pasar por él): caída ligera contra el suelo y las paredes
     if (!this.alive && !this.soft && !this.ragdolled && this.model?.humanoid && this.deadT < 0.5 && (!SoftFall.rapier || this.noRapier || this.noRagdoll || this.deadT > 0.12)) {
       const h = this.deathHit ?? this.idleHit;
+      const sfT0 = softProbe.on ? performance.now() : 0;
       this.soft = SoftFall.make(this.model.rig, { hit: h, launch: this.launch, scale: this.kind.scale ?? 1, boxes: blockers(), ground: groundY, gun: this.gunWrist?.children.length ? this.gunWrist : null, rigid: this.stiffDeath });
+      if (softProbe.on) { softProbe.makeMs += performance.now() - sfT0; softProbe.makeCalls++; }
     }
     const limpBody = !this.ragdolled && !this.soft; // (el cuerpo aún lo mueve esta función)
-    if (this.soft && !this.ragdolled) this.soft.update(dt);
+    if (this.soft && !this.ragdolled) {
+      if (softProbe.on) {
+        const sf = this.soft as unknown as { asleep: boolean; act: number };
+        const k = sf.asleep ? "sleep" : sf.act > 1.3 ? "settle" : "fall";
+        const sfT1 = performance.now();
+        this.soft.update(dt);
+        const sfEl = performance.now() - sfT1;
+        if (k === "sleep") { softProbe.sleepMs += sfEl; softProbe.sleepCalls++; }
+        else if (k === "settle") { softProbe.settleMs += sfEl; softProbe.settleCalls++; }
+        else { softProbe.fallMs += sfEl; softProbe.fallCalls++; }
+      } else this.soft.update(dt);
+    }
     else if (!this.alive && this.deathTilt > 0 && !this.ragdolled) {
       const k = Math.min(1, this.deadT / (heavy ? 0.85 : 0.62)), fall = k < 0.85 ? Math.pow(k / 0.85, 1.8) : 1 - Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.06;
       this.deathTilt = 0.01 + fall * (topples ? (heavy ? 1.48 : 1.42) : 0.5);
