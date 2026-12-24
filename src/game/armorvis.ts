@@ -3,6 +3,7 @@
 // - el pulso del radar: un anillo que se abre a ras de suelo;
 // - el holograma de la Corona del Arquitecto, que hace de señuelo unos segundos;
 // - los puntos débiles (la cabeza) que brillan con el Ojo del Pozo: solo si se ven (con profundidad), no a través de paredes.
+import { holoSoldado, quitaHolo } from "./energiamat";
 import * as THREE from "three";
 import { animeFx } from "./animefx";
 import type { Dummy } from "./dummies";
@@ -53,13 +54,9 @@ export class ArmorVis {
   /** Holograma del jugador (Corona del Arquitecto) en `at`, `sec` segundos. */
   decoy(at: THREE.Vector3, yaw: number, sec: number) {
     this.clearHolo();
-    const mat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.38, depthWrite: false });
-    const root = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.95, 4, 10), mat); body.position.y = 0.85;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), mat); head.position.y = 1.62;
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.8, depthWrite: false }));
+    const root = holoSoldado(0x66e0ff), halo = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.8, depthWrite: false })); halo.name = "halo";
     halo.rotation.x = Math.PI / 2; halo.position.y = 1.9;
-    root.add(body, head, halo); root.position.copy(at); root.rotation.y = yaw; this.scene.add(root); animeFx(this.scene).haz(at.clone(), at.clone().setY(at.y + 2.4), 0x4ad8ff, 0.3, 0.4); animeFx(this.scene).pulso(at.clone().setY(at.y + 0.9), 0x4ad8ff, 1.6);
+    root.add(halo); root.position.copy(at); root.rotation.y = yaw; this.scene.add(root); animeFx(this.scene).haz(at.clone(), at.clone().setY(at.y + 2.4), 0x4ad8ff, 0.3, 0.4); animeFx(this.scene).pulso(at.clone().setY(at.y + 0.9), 0x4ad8ff, 1.6);
     this.holo = { root, t: sec };
   }
   /** Ojo del Pozo: brillo en la cabeza de los enemigos vivos a menos de `range` m de la cámara `from` (`on` = false lo quita todo). */
@@ -101,14 +98,13 @@ export class ArmorVis {
     if (this.holo) {
       const h = this.holo; h.t -= dt;
       h.root.visible = settings.reduceFlash || Math.random() > 0.07; // (parpadeo de fallo digital)
-      h.root.children[2].rotation.z += dt * 2;
+      h.root.getObjectByName("halo")!.rotation.z += dt * 2;
       if (h.t <= 0) this.clearHolo();
     }
   }
   private clearHolo() {
     if (!this.holo) return;
-    this.holo.root.removeFromParent();
-    this.holo.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    quitaHolo(this.holo.root);
     this.holo = null;
   }
   /** Al salir de la partida o cambiar de escena. */

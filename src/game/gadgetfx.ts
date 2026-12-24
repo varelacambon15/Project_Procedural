@@ -2,6 +2,7 @@
 // mina, pozo de gravedad, campo de estasis, plataforma de salto, baliza, cuchillo, cargas en cadena, arpón, señuelo,
 // granada de fallo, caja de munición, inyector, propulsor y teleportador.
 // Sin luces nuevas: todo emisivo o aditivo.
+import { cupula } from "./energiamat";
 import { settings } from "./settings";
 import * as THREE from "three";
 import { GRAPPLE } from "./grapple";
@@ -286,7 +287,7 @@ private get anime() { return animeFx(this.scene); }
         if (device) root.add(device);
         // El módulo es el modelo; la cúpula/pozo de área sigue mostrando el radio de juego (sin cambiarlo).
         if (g.kind !== "beacon") {
-          const sph = new THREE.Mesh(new THREE.SphereGeometry(g.radius, 28, 18, 0, Math.PI * 2, 0, g.kind === "gravity" ? Math.PI : Math.PI / 2), add(c, g.kind === "dome" ? 0.18 : 0.12)); sph.material.side = THREE.DoubleSide; root.add(sph);
+          root.add(cupula(c, g.radius, g.kind === "gravity", g.kind === "dome" ? 0.6 : 0.45));
           const ring = new THREE.Mesh(new THREE.RingGeometry(g.radius - 0.08, g.radius, 48), add(c, 0.7)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; root.add(ring);
         } else if (!device) { const sph = new THREE.Mesh(new THREE.SphereGeometry(0.4, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2), add(c, 0.12)); sph.material.side = THREE.DoubleSide; root.add(sph); }
         if (g.kind === "beacon") { for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.marked.set(d, this.time + g.duration); this.burst(at.clone().setY(1), g.radius * 0.5, c); }
