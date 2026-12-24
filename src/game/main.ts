@@ -3212,11 +3212,11 @@ async function boot() {
     if (!phys && !physLoading && settings.physics !== false) {
       physLoading = true;
       // (carga perezosa: Rapier y la capa solo se descargan al activar la física)
-      void import("./physworld").then(({ PhysicsLayer }) => {
+      void import("./physworld").then(({ PhysicsLayer, conEmpuje }) => {
         phys = new PhysicsLayer(scene, world.shootables, camera, settings.dev); // (los objetos sueltos de prueba, solo en desarrollo)
         // Explosiones: se engancha a las de las armas y las granadas sin tocar su código (envolviendo el método)
         const gx = gun.explode.bind(gun);
-        gun.explode = (at, dmg, el, except, color, fxOnly) => { phys?.explode(at, 5, 6); return gx(at, dmg, el, except, color, fxOnly); };
+        gun.explode = conEmpuje(gx, (at, r) => phys?.explode(at, r, 6));
         const nx = (nades as unknown as { explode: (g: { radius: number }, at: THREE.Vector3, scale: number) => void });
         const ng = nx.explode.bind(nades);
         nx.explode = (g, at, scale) => { phys?.explode(at, g.radius * 1.3, 7 * scale); return ng(g, at, scale); };

@@ -28,6 +28,16 @@ interface Prop { mesh: THREE.Mesh; body: Body }
 /** Caja estáticas registrada de la escena (para que los ragdolls no atraviesen suelo, plataformas ni coberturas). */
 interface StaticRec extends Solid { body: Body }
 
+/** Radio de daño de siempre de `Gun.explode` y lo que empuja la física con él. */
+const RADIO_BASE = 2.2, EMPUJE_BASE = 5;
+/**
+ * Envuelve la explosión de las armas para que además empuje los cuerpos sueltos. Pasa todos los argumentos tal cual:
+ * antes se perdía el último, el radio, y con la física activada toda explosión de arma hacía daño a 2,2 m.
+ */
+export function conEmpuje<A extends unknown[]>(explode: (at: THREE.Vector3, ...a: A) => void, empuja: (at: THREE.Vector3, radio: number) => void): (at: THREE.Vector3, ...a: A) => void {
+  return (at, ...a) => { const r = typeof a[5] === "number" ? a[5] : RADIO_BASE; empuja(at, Math.max(EMPUJE_BASE, r * 1.3)); explode(at, ...a); };
+}
+
 export class PhysicsLayer {
   ph: Physics | null = null;
   private rags = new Map<Dummy, Ragdoll>();
