@@ -1,0 +1,210 @@
+{
+ "entorno": "Chrome headless SwiftShader, calidad baja (pp.settings low, physics false), vite dev 5199 precalentado una vez, semilla 7 mulberry32, hitos por sondeo CDP cada 200-500 ms",
+ "viteSpawnListaMs": {
+  "real": 2050,
+  "sinCompilar1": 5445,
+  "sinCompilar2": 5694
+ },
+ "real": {
+  "runs": [
+   {
+    "run": 1,
+    "condicion": "real",
+    "semilla": 7,
+    "fin": "completa",
+    "tramosMs": {
+     "proceso->html": 3156,
+     "html->titulo": 55218,
+     "titulo->hall": 21717,
+     "hall->incursion": 54947
+    },
+    "totalMs": 135038
+   },
+   {
+    "run": 2,
+    "condicion": "real",
+    "semilla": 7,
+    "fin": "completa",
+    "tramosMs": {
+     "proceso->html": 764,
+     "html->titulo": 33045,
+     "titulo->hall": 66570,
+     "hall->incursion": 58535
+    },
+    "totalMs": 158915
+   },
+   {
+    "run": 3,
+    "condicion": "real",
+    "semilla": 7,
+    "fin": "excepcion",
+    "tramosMs": {},
+    "totalMs": null,
+    "error": "sin target de página en CDP 9223"
+   }
+  ],
+  "proceso->html": {
+   "n": 2,
+   "medianaMs": 1960,
+   "rangoMs": [
+    764,
+    3156
+   ],
+   "valoresMs": [
+    764,
+    3156
+   ]
+  },
+  "html->titulo": {
+   "n": 2,
+   "medianaMs": 44132,
+   "rangoMs": [
+    33045,
+    55218
+   ],
+   "valoresMs": [
+    33045,
+    55218
+   ]
+  },
+  "titulo->hall": {
+   "n": 2,
+   "medianaMs": 44144,
+   "rangoMs": [
+    21717,
+    66570
+   ],
+   "valoresMs": [
+    21717,
+    66570
+   ]
+  },
+  "hall->incursion": {
+   "n": 2,
+   "medianaMs": 56741,
+   "rangoMs": [
+    54947,
+    58535
+   ],
+   "valoresMs": [
+    54947,
+    58535
+   ]
+  },
+  "total": {
+   "n": 2,
+   "medianaMs": 158915,
+   "rangoMs": [
+    135038,
+    158915
+   ],
+   "valoresMs": [
+    135038,
+    158915
+   ]
+  }
+ },
+ "sinCompilar": {
+  "runs": [
+   {
+    "run": 1,
+    "condicion": "sin-compilar",
+    "semilla": 7,
+    "fin": "completa",
+    "tramosMs": {
+     "proceso->html": 4746,
+     "html->titulo": 52192,
+     "titulo->hall": 69253,
+     "hall->incursion": 43356
+    },
+    "totalMs": 169547
+   },
+   {
+    "run": 2,
+    "condicion": "sin-compilar",
+    "semilla": 7,
+    "fin": "excepcion",
+    "tramosMs": {},
+    "totalMs": null,
+    "error": "sin target de página en CDP 9223"
+   },
+   {
+    "run": 1,
+    "condicion": "sin-compilar",
+    "semilla": 7,
+    "fin": "completa",
+    "tramosMs": {
+     "proceso->html": 3741,
+     "html->titulo": 52213,
+     "titulo->hall": 56761,
+     "hall->incursion": 42963
+    },
+    "totalMs": 155678
+   }
+  ],
+  "proceso->html": {
+   "n": 2,
+   "medianaMs": 4244,
+   "rangoMs": [
+    3741,
+    4746
+   ],
+   "valoresMs": [
+    3741,
+    4746
+   ]
+  },
+  "html->titulo": {
+   "n": 2,
+   "medianaMs": 52203,
+   "rangoMs": [
+    52192,
+    52213
+   ],
+   "valoresMs": [
+    52192,
+    52213
+   ]
+  },
+  "titulo->hall": {
+   "n": 2,
+   "medianaMs": 63007,
+   "rangoMs": [
+    56761,
+    69253
+   ],
+   "valoresMs": [
+    56761,
+    69253
+   ]
+  },
+  "hall->incursion": {
+   "n": 2,
+   "medianaMs": 43160,
+   "rangoMs": [
+    42963,
+    43356
+   ],
+   "valoresMs": [
+    42963,
+    43356
+   ]
+  },
+  "total": {
+   "n": 2,
+   "medianaMs": 169547,
+   "rangoMs": [
+    155678,
+    169547
+   ],
+   "valoresMs": [
+    155678,
+    169547
+   ]
+  }
+ },
+ "fallos": [
+  "real run3: excepcion sin target de pagina en CDP 9223 en 40 s (arranque de Chrome no expuesto; no repetido en bucle)",
+  "sin-compilar run2 (primera tanda): mismo fallo CDP; corregido esperando a que 9223 quede libre entre arranques en tools/boot-tiempos.mjs"
+ ]
+}
