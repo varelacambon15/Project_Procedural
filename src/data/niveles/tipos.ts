@@ -1,0 +1,74 @@
+// Formato de los niveles hechos a mano de «Into the ProcNet» (datos, sin three). Un nivel es un LUGAR: se dibuja en planos de
+// letras (1 carácter = 1 m) y cada letra es un sector con su suelo, su techo y su zona. Todo lo demás (escaleras, puertas, luces,
+// muebles, registros, enemigos y lo que pasa) son listas con coordenadas en metros sobre ese plano: x hacia el este, z hacia el
+// sur (la columna y la fila del plano) e y hacia arriba. Lo monta `src/game/lugar/`.
+import type { PropKind } from "../../game/props/catalog";
+
+export interface Txt { es: string; en: string }
+/** Lado hacia el que mira algo: n = −z, s = +z, e = +x, o = −x. */
+export type Lado = "n" | "s" | "e" | "o";
+export type V2 = readonly [number, number];
+export type V3 = readonly [number, number, number];
+
+/** Aspecto de una zona (muros, suelo y techo). Los conocen texturas.ts y vestido.ts. */
+export type Muro = "panel" | "hormigon" | "azulejo" | "tecnico" | "nucleo" | "chapa";
+export type Piso = "terrazo" | "tecnico" | "epoxi" | "vinilo" | "chapa";
+export type Cielo = "placas" | "losa" | "vigas" | "nave";
+
+/** Un sector del plano: todo lo que lleva la misma letra. */
+export interface Sector { zona: string; suelo: number; techo: number; muro?: Muro; piso?: Piso; cielo?: Cielo }
+export interface Zona { nombre: Txt; muro: Muro; piso: Piso; cielo: Cielo; /** Luz de relleno [emergencia, con corriente]. */ ambiente: readonly [V3, V3]; /** Pilares cada tantos metros (0 = sin). */ pilar?: number }
+
+export interface Escalera { /** Centro del primer peldaño, a ras del suelo de abajo. */ x: number; z: number; y0: number; y1: number; ancho: number; /** Hacia dónde sube. */ sube: Lado; zona: string; maciza?: boolean }
+/** Pasarela de rejilla: rectángulo a la altura `y`, con barandilla en los lados que se digan. */
+export interface Pasarela { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; baranda?: string; patas?: boolean }
+export interface Baranda { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; cristal?: boolean }
+export interface Ventana { /** Plano del cristal: x fija (eje "x") o z fija ("z"). */ eje: "x" | "z"; en: number; a: number; b: number; y0: number; y1: number; zona: string }
+
+export type Cierre = "llave" | "corriente" | "otroLado" | "codigo" | "guion";
+export interface Puerta {
+  id: string; x: number; z: number; y: number; ancho: number; alto: number; /** Eje a lo largo del que corre la hoja. */ eje: "x" | "z"; zona: string;
+  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel"; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
+}
+export interface Lampara {
+  tipo: "louver" | "tubes" | "cage" | "bell" | "slab" | "bar" | "pendant" | "laylight" | "flood" | "bulkhead" | "sconce" | "beacon";
+  x: number; y: number; z: number; zona: string; giro?: number; largo?: number; cuelga?: number; color: number; /** Fuerza de la luz (1 = una regleta de 3 m). */ k: number;
+  /** Cuándo luce: con corriente (lo normal), en emergencia, o siempre. */ de?: "corriente" | "emergencia" | "siempre"; estado?: "flick" | "dead"; /** Solo ilumina (sin luminaria a la vista). */ oculta?: boolean; alcance?: number;
+}
+export interface Mueble { id: PropKind | PiezaId; x: number; z: number; y?: number; giro?: number; variante?: 0 | 1; zona: string; /** Luce también sin corriente. */ bateria?: boolean; /** Sin colisión. */ blando?: boolean; accent?: number }
+/** Piezas propias de estos niveles (piezas.ts). */
+export type PiezaId = "rack" | "capsula" | "mostrador" | "torno" | "columna" | "cuadro" | "caldera" | "bancos" | "cama" | "botiquin" | "ventilador" | "cofreMural" | "cajas" | "mesaMando" | "archivador" | "maleta" | "bandeja" | "conducto" | "tubos" | "arco" | "vallado" | "sangre" | "cascotes" | "manta";
+export interface Tramo { id: "bandeja" | "conducto" | "tubos"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
+export interface Letrero { texto: Txt; sub?: Txt; x: number; y: number; z: number; mira: Lado; ancho: number; alto: number; zona: string; estilo: "placa" | "letras" | "aviso" | "suelo" | "nota"; color?: string; /** Lo que pone en grande es un número o una sigla. */ fuerte?: boolean }
+
+export type Efecto =
+  | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" } | { hacer: "voz"; id: string }
+  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "clear" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
+  | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "coleccion" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
+/** Cosa que se usa con la tecla de acción. */
+export interface Aparato {
+  id: string; x: number; y: number; z: number; mira: Lado; zona: string; /** Texto del aviso en pantalla. */ usar: Txt; /** Lo que se ve cuando aún no se puede. */ falta?: Txt;
+  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; /** Registro que enseña. */ registro?: string; al?: Efecto[]; /** Se puede volver a usar (registros). */ repite?: boolean; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "tableta" | "botiquin" | "panel" | "nada"; radio?: number;
+}
+export interface Registro { titulo: Txt; de: Txt; cuando: string; texto: Txt }
+/** Línea de la IA del complejo. */
+export interface Voz { texto: Txt; /** Segundos en pantalla. */ dura?: number }
+export interface Enemigo { tipo: string; x: number; z: number; y?: number; mira?: Lado; /** Ronda hasta este punto mientras no sabe que estás. */ ronda?: V2; /** Segundos de retraso desde que empieza el encuentro. */ tras?: number }
+export interface Encuentro { id: string; zona: string; /** Ya están ahí al empezar el nivel, sin saber que has llegado. */ puesto?: boolean; tropa: Enemigo[]; al?: Efecto[] }
+/** Suceso al pisar un rectángulo por primera vez (si se cumplen las condiciones). */
+export interface Disparador { id: string; x0: number; z0: number; x1: number; z1: number; y0?: number; y1?: number; necesita?: string[]; al: Efecto[] }
+/** Lo que hay que hacer ahora (panel y marcador). */
+export interface Paso { id: string; texto: Txt; /** Punto que señala el marcador. */ en: V3; salida?: boolean }
+
+export interface Nivel {
+  id: string; nombre: Txt; ancho: number; fondo: number;
+  /** Plantas dibujadas (la primera, la baja). Espacio y punto = macizo o vacío en esa planta. */ plantas: string[][];
+  leyenda: Record<string, Sector>; zonas: Record<string, Zona>;
+  inicio: { x: number; z: number; mira: Lado }; niebla: { color: number; cerca: number; lejos: number };
+  escaleras: Escalera[]; pasarelas: Pasarela[]; barandas: Baranda[]; ventanas: Ventana[]; puertas: Puerta[]; lamparas: Lampara[]; muebles: Mueble[]; tramos: Tramo[]; letreros: Letrero[];
+  /** Suciedad pintada en el suelo: mancha, grieta, charco seco o quemado. */ manchas: { tipo: "stain" | "crack" | "puddle" | "scorch"; x: number; z: number; y?: number; w: number; d: number; giro?: number; zona: string }[];
+  aparatos: Aparato[]; registros: Record<string, Registro>; voces: Record<string, Voz>; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
+  /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
+  cofres: { id: string; x: number; z: number; y?: number; giro?: number; zona: string }[]; /** Dónde nace la onda al volver la corriente. */ foco: V2;
+  /** Segundos del desafío «termina en menos de…», si toca: el del generador está pensado para salas en fila. */ contrarreloj?: number;
+}

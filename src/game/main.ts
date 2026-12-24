@@ -2059,6 +2059,7 @@ async function boot() {
     onEvent: (ev, at) => { if (ev === "step") uiSound("ok"); else gateSound(ev === "land" ? "slam" : "unlock", at.distanceTo(player.pos)); if (ev === "land" && settings.screenShake) shake = Math.min(0.4, shake + 0.25); },
     onDark: (k) => { if (k > 0) { litExposure ??= renderer.toneMappingExposure; renderer.toneMappingExposure = litExposure * (1 - 0.6 * k); } else if (litExposure !== null) { renderer.toneMappingExposure = litExposure; litExposure = null; } },
     onDare: (at) => dropLoot("big", at, true),
+    lugares: true, onHeal: (n) => { php.value = Math.min(php.max, php.value + n); },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     lowSky: () => settings.quality === "low",
     onLook: (theme) => {
@@ -2909,6 +2910,7 @@ async function boot() {
   /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
   function floorPlanNow(): FloorPlan | null {
     const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
+    if (raid.lugar) return raid.lugar.plano({ x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, mapMarks());
     if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks());
     if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
     if (waves.active) return arenaPlan(world.wavesRoom, pose);

@@ -90,6 +90,8 @@ export function segmentEntersBox(a: THREE.Vector3, b: THREE.Vector3, box: THREE.
   return t0;
 }
 
+/** Caja que para a un cuerpo pero no a la vista ni a las balas (una barandilla de tubo). */
+export type Hueca = THREE.Box3 & { hueca?: boolean };
 /**
  * Punto en el que el segmento `a`→`b` entra en la primera caja del nivel (o de `boxes`, si se pasa), o `null` si el
  * segmento va libre. Si `a` ya está dentro de una caja, devuelve `a`. Tocar una caja es bloquear (no hace falta penetrar).
@@ -97,6 +99,7 @@ export function segmentEntersBox(a: THREE.Vector3, b: THREE.Vector3, box: THREE.
 export function segmentBlocked(a: THREE.Vector3, b: THREE.Vector3, boxes: THREE.Box3[] = level): THREE.Vector3 | null {
   let best = Infinity;
   for (const box of boxes) {
+    if ((box as Hueca).hueca) continue;
     const t = segmentEntersBox(a, b, box);
     if (t !== null && t < best) best = t;
   }

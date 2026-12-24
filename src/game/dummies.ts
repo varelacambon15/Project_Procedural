@@ -3,7 +3,7 @@
 // para añadir escudo o armadura más adelante.
 import { tone } from "./colorblind";
 import * as THREE from "three";
-import { climbStep, groundY } from "./ground";
+import { climbStep, enemyGround, groundY } from "./ground";
 import { Bloque, tocaBloque } from "./bloque";
 import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
@@ -970,6 +970,7 @@ export class Dummy {
   get stepClock() { return this.walkT; }
   get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   relabel() { this.bar.querySelector(".nm")!.textContent = kindName(this.kind.key); }
+  /** Deja la ronda (ya sabe que hay alguien). */ dejaRonda() { this.path = null; }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
    *  vida de todos los enemigos cercanos a la vista (Ojo del Pozo). Los fija main.ts cada fotograma. */
@@ -2021,7 +2022,7 @@ export class Dummy {
     const p = this.group.position, sc = this.kind.scale ?? 1;
     this.navT -= dt;
     if (this.navPt && Math.hypot(this.navPt.x - p.x, this.navPt.z - p.z) < 0.25) this.navT = 0;
-    if (this.navT <= 0) { this.navT = 0.4 + Math.random() * 0.2; this.navPt = detour(p, { x: p.x + to.x, z: p.z + to.z }, blockers(), 0.32 * sc, p.y, 1.5 * sc); }
+    if (this.navT <= 0) { this.navT = 0.4 + Math.random() * 0.2; this.navPt = enemyGround.nav ? enemyGround.nav(p, { x: p.x + to.x, z: p.z + to.z }) : detour(p, { x: p.x + to.x, z: p.z + to.z }, blockers(), 0.32 * sc, p.y, 1.5 * sc); }
     return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
   }
   private quieto = new THREE.Vector3(NaN); private quietoN = 0; private quietoT = 0;
@@ -2144,6 +2145,7 @@ export class Dummy {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
         if (rem > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(rem, sp * dt)); moving = 1; }
       }
+      else if (melee && enemyGround.nav && Math.abs(dy) > 1.2) { goal = this.steer(to, dt); this.group.position.addScaledVector(goal, sp * dt); moving = 1; } // (niveles a mano: está en otra planta; se sube por donde se pueda)
       else if ((this.kind.key === "small" || (this.kind.key === "cyberblade" && d > 6)) && d > c.range) { // (E12: el pequeño pasa a ser el cibersoldado raso)
         // Fase 3: el pequeño rodea al jugador por detrás, abierto a un costado (no va de frente en línea recta).
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
@@ -2172,7 +2174,7 @@ export class Dummy {
           }
           if (!seen) {
             // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
-            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt));
+            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt));
             moving = 1;
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
@@ -2186,7 +2188,7 @@ export class Dummy {
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
           // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
-          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
+          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)

@@ -1,0 +1,58 @@
+// Lo que pasa en un nivel a mano, sin three ni pantalla: llaves, marcas, puertas, pasos, encuentros y disparadores. Quien lo
+// pinta (lugar.ts) le cuenta qué se pisa y qué se usa, y va sacando los sucesos de la cola. Las pruebas lo recorren igual.
+import type { Aparato, Efecto, Nivel, Paso, Puerta, Txt } from "../../data/niveles/tipos";
+
+const T = (es: string, en: string): Txt => ({ es, en });
+export type EstadoPuerta = "libre" | "abierta" | "cerrada";
+export class Guion {
+  readonly marcas = new Set<string>(); /** Puertas ya abiertas por algo (las de `cierre`). */ readonly abiertas = new Set<string>();
+  corriente = false; paso: Paso | null = null; ganado = false;
+  private readonly hechos = new Set<string>(); private readonly usados = new Set<string>(); private readonly cola: Efecto[] = [];
+  readonly empezados = new Set<string>(); readonly limpios = new Set<string>();
+  constructor(readonly n: Nivel) { for (const e of n.encuentros) if (e.puesto) this.empezados.add(e.id); }
+  /** ¿Se cumple una condición? `corriente`, una marca o llave, o `limpio:<encuentro>`. */
+  tiene(c: string): boolean { return c === "corriente" ? this.corriente : c.startsWith("limpio:") ? this.limpios.has(c.slice(7)) : this.marcas.has(c); }
+  cumple(l?: readonly string[]): boolean { return !l || l.every((c) => this.tiene(c)); }
+  /** Aplica lo que cambia el estado y deja el suceso en la cola para quien lo pinta. */
+  haz(al: readonly Efecto[] | undefined) {
+    for (const e of al ?? []) {
+      if (e.hacer === "llave" || e.hacer === "marca") this.marcas.add(e.id);
+      else if (e.hacer === "abrir") this.abiertas.add(e.puerta); else if (e.hacer === "cerrar") this.abiertas.delete(e.puerta);
+      else if (e.hacer === "corriente") this.corriente = true;
+      else if (e.hacer === "ganar") { if (this.ganado) continue; this.ganado = true; }
+      else if (e.hacer === "encuentro") { if (this.empezados.has(e.id)) continue; this.empezados.add(e.id); }
+      else if (e.hacer === "paso") { const i = this.n.pasos.findIndex((p) => p.id === e.id); if (i < 0 || (this.paso && i <= this.n.pasos.indexOf(this.paso))) continue; this.paso = this.n.pasos[i]; } // (nunca hacia atrás: se puede ir por libre)
+      this.cola.push(e);
+    }
+  }
+  sucesos(): Efecto[] { return this.cola.splice(0); }
+  /** El jugador está en (x, y, z), en coordenadas del nivel. */
+  pisa(x: number, y: number, z: number) {
+    for (const d of this.n.disparadores) if (!this.hechos.has(d.id) && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > (d.y0 ?? -1) && y < (d.y1 ?? 99) && this.cumple(d.necesita)) { this.hechos.add(d.id); this.haz(d.al); }
+  }
+  puertaDe(id: string): Puerta { const p = this.n.puertas.find((q) => q.id === id); if (!p) throw new Error(`puerta «${id}»`); return p; }
+  /** Libre: se abre al acercarse. Abierta: se queda abierta. Cerrada: no pasa nadie. */
+  puerta(p: Puerta): EstadoPuerta {
+    if (this.abiertas.has(p.id)) return p.cierre === "corriente" || p.cierre === "llave" ? "libre" : "abierta";
+    return !p.cierre || (p.cierre === "llave" && this.marcas.has(p.llave!)) ? "libre" : "cerrada";
+  }
+  /** Por qué no se abre. */
+  porque(p: Puerta, lado: boolean): Txt | null {
+    if (this.puerta(p) !== "cerrada") return null;
+    switch (p.cierre) {
+      case "llave": return T("Cerrada: hace falta la tarjeta de seguridad", "Locked: you need the security keycard");
+      case "corriente": return T("Sin corriente", "No power");
+      case "otroLado": return lado ? T("Quitar el cerrojo", "Draw the bolt") : T("Atrancada por el otro lado", "Bolted from the other side");
+      case "codigo": return T("Cerrada con código", "Locked with a code");
+      default: return p.tipo === "panel" ? null : p.tipo === "ascensor" ? (this.corriente ? T("El ascensor no está en esta planta", "The lift is not on this floor") : T("Ascensor sin corriente", "Lift has no power")) : T("Bloqueada", "Sealed");
+    }
+  }
+  /** Quita el cerrojo de una puerta de atajo. */
+  descorre(p: Puerta) { if (p.cierre === "otroLado" && !this.abiertas.has(p.id)) this.haz([{ hacer: "abrir", puerta: p.id }]); }
+  usado(a: Aparato) { return this.usados.has(a.id); }
+  sirve(a: Aparato) { return !this.usados.has(a.id) || !!a.repite; }
+  /** Usa un aparato. Devuelve si ha hecho algo. */
+  usa(a: Aparato): boolean { if (!this.sirve(a) || !this.cumple(a.necesita)) return false; const nuevo = !this.usados.has(a.id); this.usados.add(a.id); if (nuevo) this.haz(a.al); return true; }
+  /** Encuentro sin nadie en pie. */
+  limpia(id: string) { if (this.limpios.has(id)) return; this.limpios.add(id); this.haz(this.n.encuentros.find((e) => e.id === id)?.al); }
+}
