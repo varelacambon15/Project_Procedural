@@ -45,6 +45,10 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 **Sospecha** en `src/game/gun.ts:2971-2973`. El objetivo se calcula con un desplazamiento fijo desde el guardamonte. Comparar contra la posición de cada gatillo.
 
 ### Se nota
+#### AST-022 · El dedo no llega al módulo lateral · A
+
+- Visor ad076e2, prototipos descartados. En cadera activar el módulo de Ripsaw 57 (6) o Kestrel (25). A 0,10 s en 4 de 4 casos por intento la yema estimada queda a más de 24 mm del centro de la cara trasera. Debería tocar el interruptor. [Primer intento](animaciones/serie2/devB1280.webp) y [segundo](animaciones/serie2/devC1280.webp), filas 2 y 3. HTTP 404 sin relación establecida.
+- Sospecha en buildDeviceFx de gun.ts. Falta un anclaje del interruptor y la caja del modelo incluye la montura. No se puede verificar el contacto con estas miniaturas.
 #### AST-018 · Reloj oculto al consultar el inventario · A
 
 - Visor sobre 015eba0. V7309-RCGP 1, Sentry 24, EX-20 Mk II 13 y RNHX-34W 87. En reposo abrir inventario y observar a los 0,28 s. El reloj no se distingue en 8/8 combinaciones por intento. Debería quedar de cara al jugador. [Primer intento](animaciones/serie2/invB1280.webp) y [segundo](animaciones/serie2/invC1280.webp), columna 5. El visor registró HTTP 404 sin relación establecida.
