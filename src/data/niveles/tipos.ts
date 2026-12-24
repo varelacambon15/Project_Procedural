@@ -1,6 +1,6 @@
 // Formato de los niveles hechos a mano de «Into the ProcNet» (datos, sin three). Un nivel es un LUGAR: se dibuja en planos de
 // letras (1 carácter = 1 m) y cada letra es un sector con su suelo, su techo y su zona. Todo lo demás (escaleras, puertas, luces,
-// muebles, registros, enemigos y lo que pasa) son listas con coordenadas en metros sobre ese plano: x hacia el este, z hacia el
+// muebles, enemigos y lo que pasa) son listas con coordenadas en metros sobre ese plano: x hacia el este, z hacia el
 // sur (la columna y la fila del plano) e y hacia arriba. Lo monta `src/game/lugar/`.
 import type { PropKind } from "../../game/props/catalog";
 
@@ -41,20 +41,19 @@ export type PiezaId = "rack" | "capsula" | "mostrador" | "torno" | "columna" | "
   | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora";
 export interface Tramo { id: "bandeja" | "conducto" | "tubos"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
 export interface Letrero { texto: Txt; sub?: Txt; x: number; y: number; z: number; mira: Lado; ancho: number; alto: number; zona: string; estilo: "placa" | "letras" | "aviso" | "suelo" | "nota"; color?: string; /** Lo que pone en grande es un número o una sigla. */ fuerte?: boolean }
+/** Raya de guía pintada en el suelo, como las de un hospital: del color del sitio al que lleva. */
+export interface Raya { puntos: V2[]; y?: number; color: number; ancho?: number; zona: string }
 
 export type Efecto =
-  | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" } | { hacer: "voz"; id: string }
+  | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" }
   | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "clear" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
-  | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "coleccion" }
+  | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" }
   /** Torretas de un encuentro: dejan de disparar, o pasan a dispararles a ellos. */ | { hacer: "torretas"; id: string; modo: "apagadas" | "aliadas" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
 /** Cosa que se usa con la tecla de acción. */
 export interface Aparato {
   id: string; x: number; y: number; z: number; mira: Lado; zona: string; /** Texto del aviso en pantalla. */ usar: Txt; /** Lo que se ve cuando aún no se puede. */ falta?: Txt;
-  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; /** Registro que enseña. */ registro?: string; al?: Efecto[]; /** Se puede volver a usar (registros). */ repite?: boolean; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "tableta" | "botiquin" | "panel" | "nada"; radio?: number;
+  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; al?: Efecto[]; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "botiquin" | "panel" | "nada"; radio?: number;
 }
-export interface Registro { titulo: Txt; de: Txt; cuando: string; texto: Txt }
-/** Línea de la IA del complejo. */
-export interface Voz { texto: Txt; /** Segundos en pantalla. */ dura?: number }
 export interface Enemigo { tipo: string; x: number; z: number; y?: number; mira?: Lado; /** Ronda hasta este punto mientras no sabe que estás. */ ronda?: V2; /** Segundos de retraso desde que empieza el encuentro. */ tras?: number; /** No se mueve de su sitio (tirador apostado) y ve de lejos: metros. */ fijo?: number }
 export interface Encuentro { id: string; zona: string; /** Ya están ahí al empezar el nivel, sin saber que has llegado. */ puesto?: boolean; tropa: Enemigo[]; al?: Efecto[] }
 /** Pantalla con lo que ve una cámara del nivel, en directo. */
@@ -65,13 +64,13 @@ export interface Disparador { id: string; x0: number; z0: number; x1: number; z1
 export interface Paso { id: string; texto: Txt; /** Punto que señala el marcador. */ en: V3; salida?: boolean }
 
 export interface Nivel {
-  id: string; nombre: Txt; ancho: number; fondo: number;
+  id: string; ancho: number; fondo: number;
   /** Plantas dibujadas (la primera, la baja). Espacio y punto = macizo o vacío en esa planta. */ plantas: string[][];
   leyenda: Record<string, Sector>; zonas: Record<string, Zona>;
   inicio: { x: number; z: number; mira: Lado }; niebla: { color: number; cerca: number; lejos: number };
-  escaleras: Escalera[]; pasarelas: Pasarela[]; barandas: Baranda[]; ventanas: Ventana[]; puertas: Puerta[]; lamparas: Lampara[]; muebles: Mueble[]; tramos: Tramo[]; letreros: Letrero[];
+  escaleras: Escalera[]; pasarelas: Pasarela[]; barandas: Baranda[]; ventanas: Ventana[]; puertas: Puerta[]; lamparas: Lampara[]; muebles: Mueble[]; tramos: Tramo[]; letreros: Letrero[]; rayas?: Raya[];
   /** Suciedad pintada en el suelo: mancha, grieta, charco seco o quemado. */ manchas: { tipo: "stain" | "crack" | "puddle" | "scorch"; x: number; z: number; y?: number; w: number; d: number; giro?: number; zona: string }[];
-  aparatos: Aparato[]; registros: Record<string, Registro>; voces: Record<string, Voz>; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
+  aparatos: Aparato[]; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
   /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
   cofres: { id: string; x: number; z: number; y?: number; giro?: number; zona: string }[]; /** Dónde nace la onda al volver la corriente. */ foco: V2;
   /** Monitores en directo. */ pantallas?: Pantalla[]; /** Cómo se llama cada llave (sale al cogerla y en la puerta que abre). */ llaves?: Record<string, Txt>;

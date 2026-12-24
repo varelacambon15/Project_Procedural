@@ -31,7 +31,7 @@ export interface HandChest { room: string; rarity: RarityId; /** Cofre cerrado: 
 export type HandObjective = Objective & { room: string };
 export interface HandLevel {
   id: string; e: number; n: number;
-  name: { es: string; en: string };
+  /** Funcional, sacado de la posición («Nivel 1-1»): los nombres definitivos los pondrá el usuario. */ name: { es: string; en: string };
   /** Intención de diseño (qué enseña o qué pide al jugador). */ idea: string;
   kind: LevelKind; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   rooms: HandRoom[]; doors: HandDoor[]; chests: HandChest[];
@@ -46,8 +46,8 @@ const times = (k: string, n: number) => Array.from({ length: n }, () => k);
 const mix = (...parts: [string, number][]) => parts.flatMap(([k, n]) => times(k, n));
 
 // ======================= ETAPA 1 — datacore (jefe: warden) =======================
-const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
-  { n: 1, name: { es: "Arranque en frío", en: "Cold Boot" }, idea: "Tutorial lineal: limpiar, recoger el cofre lateral y mantener un terminal.",
+const E1: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
+  { n: 1, idea: "Tutorial lineal: limpiar, recoger el cofre lateral y mantener un terminal.",
     mod: null,
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "combate", "racks", "box", mix(["cyberpistol", 4], ["cyberpistol", 2])),
       R("cf", "cofre", "depot", "box", [], { loot: [{ kind: "municion" }, { kind: "botiquin" }] }),
@@ -57,7 +57,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "cf", rarity: "poco" }],
     objectives: [{ type: "clear", room: "c1" }, { type: "hack", hold: 12, room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 2, name: { es: "Ruido blanco", en: "White Noise" }, idea: "Sigilo: primera llave en una sala lateral vigilada por torretas; el objetivo prioritario está tras la puerta azul.",
+  { n: 2, idea: "Sigilo: primera llave en una sala lateral vigilada por torretas; el objetivo prioritario está tras la puerta azul.",
     mod: null,
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "combate", "halls", "L", mix(["turret", 2], ["drone", 2])),
       R("c2", "combate", "racks", "box", mix(["turret", 2], ["cyberpistol", 3]), { key: "azul" }),
@@ -66,7 +66,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c2", rarity: "poco" }],
     objectives: [{ type: "eliminate", target: "sniper", room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 3, name: { es: "Anillo de datos", en: "Data Ring" }, idea: "Mapa en anillo: se puede ir por los dos lados; los generadores abren la salida.",
+  { n: 3, idea: "Mapa en anillo: se puede ir por los dos lados; los generadores abren la salida.",
     mod: null,
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "objetivo", "ring", "ring", mix(["cyberpistol", 4], ["drone", 2])),
       R("c2", "combate", "racks", "U", mix(["cyberpistol", 4], ["glitch", 1])), R("c3", "objetivo", "depot", "box", mix(["cyberpistol", 3], ["turret", 1], ["drone", 2])),
@@ -75,7 +75,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c4", rarity: "poco" }],
     objectives: [{ type: "collect", count: 5, room: "c1" }, { type: "destroy", count: 2, hp: 300, room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "ambush", room: "c2" }] },
-  { n: 4, name: { es: "Desbordamiento", en: "Overflow" }, idea: "Horda: sala central con tres brazos; aguantar en el centro y luego vaciar el brazo cerrado.",
+  { n: 4, idea: "Horda: sala central con tres brazos; aguantar en el centro y luego vaciar el brazo cerrado.",
     mod: "swarm",
     rooms: [R("in", "llegada", "depot", "box"), R("hub", "objetivo", "arena", "cross", mix(["cyberpistol", 6], ["swarmling", 4], ["cyberpistol", 2])),
       R("b1", "combate", "racks", "box", mix(["cyberpistol", 4], ["drone", 2]), { key: "verde" }),
@@ -85,7 +85,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "b3", rarity: "rara" }],
     objectives: [{ type: "survive", waves: 3, room: "hub" }, { type: "clear", room: "b2" }, { type: "extract", room: "out" }],
     events: [{ kind: "reinforcements", room: "hub" }] },
-  { n: 5, name: { es: "Cadena de custodia", en: "Chain of Custody" }, idea: "Dos llaves encadenadas: la verde abre la sala de la roja; luego restablecer la energía en orden.",
+  { n: 5, idea: "Dos llaves encadenadas: la verde abre la sala de la roja; luego restablecer la energía en orden.",
     mod: null,
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "combate", "racks", "L", mix(["cyberpistol", 4], ["drone", 2]), { key: "verde" }),
       R("c2", "combate", "halls", "T", mix(["cybergrenadier", 2], ["cyberpistol", 4]), { key: "roja" }),
@@ -95,7 +95,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "sec", rarity: "poco" }],
     objectives: [{ type: "power", count: 3, order: [2, 1, 3], room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 6, name: { es: "Bóveda fría", en: "Cold Vault" }, idea: "Cámara acorazada: el terminal abre la bóveda con dos cofres; una antena que defender a la vuelta.",
+  { n: 6, idea: "Cámara acorazada: el terminal abre la bóveda con dos cofres; una antena que defender a la vuelta.",
     mod: "tough",
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "objetivo", "racks", "box", mix(["cyberpistol", 4], ["turret", 2])),
       R("v", "cofre", "depot", "oct", mix(["cybershotgun", 1]), { loot: [{ kind: "arma", rarity: "rara" }, { kind: "creditos", amount: 120 }] }),
@@ -105,7 +105,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "v", rarity: "rara" }, { room: "v", rarity: "poco" }],
     objectives: [{ type: "hack", hold: 15, room: "c1" }, { type: "defend", hold: 30, hp: 320, room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 7, name: { es: "Paquete perdido", en: "Lost Packet" }, idea: "Persecución por un pasillo largo y disparo de precisión a núcleos al final.",
+  { n: 7, idea: "Persecución por un pasillo largo y disparo de precisión a núcleos al final.",
     mod: "fast",
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "objetivo", "halls", "pasarela", mix(["drone", 3], ["cyberpistol", 3])),
       R("c2", "combate", "racks", "nave", mix(["cyberpistol", 4], ["glitch", 2])), R("c3", "objetivo", "atrium", "balcony", mix(["sniper", 2], ["cyberpistol", 3])),
@@ -114,7 +114,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c2", rarity: "poco" }],
     objectives: [{ type: "chase", hold: 40, room: "c1" }, { type: "precision", count: 3, hold: 6, room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "blackout", room: "c2" }] },
-  { n: 8, name: { es: "Mano a mano", en: "Head to Head" }, idea: "Duelo: un élite en su sala; antes, liberar a un rehén con un rodeo por la sala de la llave.",
+  { n: 8, idea: "Duelo: un élite en su sala; antes, liberar a un rehén con un rodeo por la sala de la llave.",
     mod: null,
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "combate", "racks", "L", mix(["cyberpistol", 4], ["medic", 1]), { key: "ambar" }),
       R("c2", "objetivo", "halls", "U", mix(["cybergrenadier", 2], ["cyberpistol", 3])), R("c3", "objetivo", "arena", "oct", mix(["cyberelite", 1])),
@@ -123,7 +123,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c1", rarity: "rara", key: "ambar" }],
     objectives: [{ type: "rescue", hold: 20, room: "c2" }, { type: "eliminate", target: "cyberelite", room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 9, name: { es: "Mecha corta", en: "Short Fuse" }, idea: "Sabotaje en tres salas en abanico y escolta de vuelta; sala secreta con atajo.",
+  { n: 9, idea: "Sabotaje en tres salas en abanico y escolta de vuelta; sala secreta con atajo.",
     mod: "lethal",
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "objetivo", "depot", "T", mix(["cyberpistol", 4], ["turret", 2])),
       R("c2", "combate", "racks", "box", mix(["cyberrifle", 2], ["glitch", 2])), R("c3", "combate", "halls", "L", mix(["cyberpistol", 5], ["caster", 1])),
@@ -133,7 +133,7 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "sec", rarity: "rara" }],
     objectives: [{ type: "sabotage", count: 3, hold: 30, room: "c1" }, { type: "escort", count: 60, hp: 400, room: "c4" }, { type: "extract", room: "out" }],
     events: [{ kind: "merchant", room: "c3" }] },
-  { n: 10, name: { es: "El celador", en: "The Warden" }, idea: "Jefe: terminal de acceso y el celador en su sala circular.",
+  { n: 10, idea: "Jefe: terminal de acceso y el jefe en su sala circular.",
     mod: null,
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "combate", "racks", "L", mix(["cyberpistol", 4], ["drone", 2])),
       R("c2", "objetivo", "atrium", "box", mix(["cybergrenadier", 2], ["cyberpistol", 4])), R("boss", "jefe", "arena", "ring", ["warden"])],
@@ -144,8 +144,8 @@ const E1: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
 ];
 
 // ======================= ETAPA 2 — foundry (jefe: mech) =======================
-const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
-  { n: 1, name: { es: "Colada", en: "Pour" }, idea: "Mapa en Y: dos caminos al horno (generadores por la izquierda o pasillo largo) que se juntan antes de salir.",
+const E2: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
+  { n: 1, idea: "Mapa en Y: dos caminos al horno (generadores por la izquierda o pasillo largo) que se juntan antes de salir.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "pillars", "box", mix(["cyberpistol", 2], ["roller", 3], ["cyberpistol", 3])),
       R("c2", "objetivo", "crates", "L", mix(["cyberpistol", 2], ["spider", 3], ["cyberpistol", 3], ["cybercaptain", 1])), R("c3", "combate", "depot", "nave", mix(["cyberpistol", 2], ["cybergrenadier", 2], ["roller", 2])),
@@ -154,7 +154,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c3", rarity: "poco" }],
     objectives: [{ type: "destroy", count: 2, hp: 400, room: "c2" }, { type: "clear", room: "c4" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 2, name: { es: "Núcleo caliente", en: "Hot Core" }, idea: "Recuperar un núcleo del fondo y volver con él; la llave del almacén está en el camino de ida.",
+  { n: 2, idea: "Recuperar un núcleo del fondo y volver con él; la llave del almacén está en el camino de ida.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "crates", "box", mix(["cyberpistol", 2], ["cyberpistol", 4], ["hound", 2]), { key: "naranja" }),
       R("st", "cofre", "depot", "box", [], { loot: [{ kind: "municion" }, { kind: "arma", rarity: "poco" }] }),
@@ -164,7 +164,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "st", rarity: "rara" }],
     objectives: [{ type: "retrieve", room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "ambush", room: "c2" }] },
-  { n: 3, name: { es: "Pasarelas", en: "Catwalks" }, idea: "Plataformas: fragmentos repartidos por pasarelas sobre el foso; luego dos zonas en lo alto.",
+  { n: 3, idea: "Plataformas: fragmentos repartidos por pasarelas sobre el foso; luego dos zonas en lo alto.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "pit", "pasarela", mix(["cyberpistol", 2], ["drone", 3], ["bomber", 2])),
       R("c2", "combate", "plaza", "balcony", mix(["cyberpistol", 2], ["cyberpistol", 3], ["roller", 3])), R("c3", "objetivo", "plaza", "foso", mix(["cyberpistol", 2], ["sniper", 2], ["cyberpistol", 3])),
@@ -173,7 +173,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c2", rarity: "poco" }],
     objectives: [{ type: "collect", count: 6, room: "c1" }, { type: "zone", count: 2, hold: 12, room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "lowgrav", room: "c1" }] },
-  { n: 4, name: { es: "Turno de noche", en: "Night Shift" }, idea: "Apagón: piratear el control y abatir al capataz (comandante) que dirige el turno.",
+  { n: 4, idea: "Apagón: piratear el control y abatir al capataz (comandante) que dirige el turno.",
     mod: "tough",
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "depot", "L", mix(["cyberpistol", 2], ["cyberpistol", 4], ["repairer", 1], ["turret", 1])),
       R("c2", "combate", "pillars", "box", mix(["cyberpistol", 2], ["roller", 2], ["hound", 3])), R("c3", "objetivo", "crates", "U", mix(["cyberpistol", 2], ["commander", 1], ["cybergrenadier", 3])),
@@ -182,7 +182,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c2", rarity: "rara" }],
     objectives: [{ type: "hack", hold: 20, room: "c1" }, { type: "eliminate", target: "commander", room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "blackout", room: "c2" }] },
-  { n: 5, name: { es: "Cuenta atrás", en: "Countdown" }, idea: "Contrarreloj: cinco salas en fila sin vuelta atrás; dos limpiezas, sabotaje y salir.",
+  { n: 5, idea: "Contrarreloj: cinco salas en fila sin vuelta atrás; dos limpiezas, sabotaje y salir.",
     mod: "fast",
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "crates", "box", mix(["cyberpistol", 2], ["cyberpistol", 5], ["roller", 2])),
       R("c2", "combate", "pillars", "nave", mix(["cyberpistol", 2], ["cyberpistol", 4], ["hound", 2])), R("c3", "objetivo", "depot", "T", mix(["cyberpistol", 2], ["cybershotgun", 3], ["spider", 2])),
@@ -192,7 +192,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c4", rarity: "poco" }],
     objectives: [{ type: "clear", room: "c1" }, { type: "clear", room: "c3" }, { type: "sabotage", count: 2, hold: 25, room: "c5" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 6, name: { es: "Horno alto", en: "Blast Furnace" }, idea: "Bucle con atajo: la llave del fondo, junto al horno que hay que apagar, abre un atajo de vuelta a la entrada.",
+  { n: 6, idea: "Bucle con atajo: la llave del fondo, junto al horno que hay que apagar, abre un atajo de vuelta a la entrada.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "arena", "oct", mix(["cyberpistol", 2], ["cyberpistol", 4], ["roller", 3])),
       R("c2", "combate", "pillars", "L", mix(["cyberpistol", 2], ["cybergrenadier", 2], ["medic", 1], ["cyberpistol", 3])), R("c3", "objetivo", "pit", "foso", mix(["cyberpistol", 2], ["cybershotgun", 1], ["spider", 3]), { key: "gris" }),
@@ -201,7 +201,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c3", rarity: "rara" }],
     objectives: [{ type: "survive", waves: 3, room: "c1" }, { type: "reactor", room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "reinforcements", room: "c1" }] },
-  { n: 7, name: { es: "Torre de colada", en: "Casting Tower" }, idea: "Torre: se sube sala a sala; energía en orden en el piso medio y rescate en lo alto.",
+  { n: 7, idea: "Torre: se sube sala a sala; energía en orden en el piso medio y rescate en lo alto.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("p1", "combate", "atrium", "balcony", mix(["cyberpistol", 2], ["roller", 3], ["drone", 2])),
       R("p2", "objetivo", "pit", "pasarela", mix(["cyberpistol", 2], ["cybergrenadier", 2], ["bomber", 2]), { key: "blanca" }), R("p3", "objetivo", "plaza", "balcony", mix(["cyberpistol", 2], ["sniper", 2], ["cybershotgun", 1])),
@@ -210,7 +210,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "cf", rarity: "rara" }],
     objectives: [{ type: "power", count: 4, order: [3, 1, 4, 2], room: "p2" }, { type: "rescue", hold: 25, room: "p3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 8, name: { es: "Fundidores", en: "Smelters" }, idea: "Radial con dos llaves: cada brazo da la llave del siguiente; escolta por el patio central.",
+  { n: 8, idea: "Radial con dos llaves: cada brazo da la llave del siguiente; escolta por el patio central.",
     mod: "swarm",
     rooms: [R("in", "llegada", "crates", "box"), R("hub", "objetivo", "plaza", "cross", mix(["cyberpistol", 2], ["cyberpistol", 4], ["roller", 2], ["swarmling", 3])),
       R("a1", "combate", "crates", "box", mix(["cyberpistol", 2], ["hound", 3], ["cyberpistol", 3]), { key: "cobre" }),
@@ -220,7 +220,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "a3", rarity: "rara" }],
     objectives: [{ type: "escort", count: 80, hp: 450, room: "hub" }, { type: "extract", room: "out" }],
     events: [{ kind: "stash", room: "a1" }] },
-  { n: 9, name: { es: "Convoy de escoria", en: "Slag Convoy" }, idea: "Convoy: escoltar la carga por la nave larga; dos rutas paralelas (emboscada o tiradores) hasta perseguir al saboteador.",
+  { n: 9, idea: "Convoy: escoltar la carga por la nave larga; dos rutas paralelas (emboscada o tiradores) hasta perseguir al saboteador.",
     mod: "lethal",
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "depot", "nave", mix(["cyberpistol", 2], ["roller", 3], ["cybergrenadier", 2])),
       R("c2", "combate", "crates", "L", mix(["cyberpistol", 2], ["bomber", 2], ["hound", 2])), R("c2b", "combate", "depot", "U", mix(["cyberpistol", 2], ["roller", 2], ["cybergrenadier", 2])),
@@ -230,7 +230,7 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c2", rarity: "rara" }],
     objectives: [{ type: "escort", count: 120, hp: 500, room: "c1" }, { type: "chase", hold: 45, room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "ambush", room: "c2" }] },
-  { n: 10, name: { es: "La forja andante", en: "Walking Forge" }, idea: "Jefe: volar dos generadores que lo alimentan y enfrentarse al mech en el foso.",
+  { n: 10, idea: "Jefe: volar dos generadores que lo alimentan y enfrentarse al mech en el foso.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "pillars", "box", mix(["cyberpistol", 2], ["roller", 3], ["cybergrenadier", 2])),
       R("c2", "objetivo", "depot", "T", mix(["cyberpistol", 2], ["cybershotgun", 1], ["repairer", 2], ["cyberpistol", 3])), R("boss", "jefe", "pit", "foso", ["mech"])],
@@ -241,8 +241,8 @@ const E2: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
 ];
 
 // ======================= ETAPA 3 — biolab (jefe: carrion) =======================
-const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
-  { n: 1, name: { es: "Muestra cero", en: "Sample Zero" }, idea: "Entrada al laboratorio: limpiar el pasillo de muestras y mantener el terminal de análisis.",
+const E3: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
+  { n: 1, idea: "Entrada al laboratorio: limpiar el pasillo de muestras y mantener el terminal de análisis.",
     mod: null,
     rooms: [R("in", "llegada", "pillars", "box"), R("c1", "combate", "crates", "L", mix(["cyberpistol", 4], ["drone", 3], ["cyberpistol", 5])),
       R("cf", "cofre", "depot", "box", [], { loot: [{ kind: "municion" }, { kind: "botiquin" }] }),
@@ -252,7 +252,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "cf", rarity: "poco" }],
     objectives: [{ type: "clear", room: "c1" }, { type: "hack", hold: 12, room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 2, name: { es: "Cultivo cruzado", en: "Cross Contamination" }, idea: "Cultivos infectados: la llave azul abre la sala del tirador; después vaciar el cultivo antes de salir.",
+  { n: 2, idea: "Cultivos infectados: la llave azul abre la sala del tirador; después vaciar el cultivo antes de salir.",
     mod: null,
     rooms: [R("in", "llegada", "pillars", "box"), R("c1", "combate", "crates", "L", mix(["cyberpistol", 5], ["cyberpistol", 4], ["drone", 2])),
       R("c2", "combate", "depot", "T", mix(["cyberpistol", 4], ["cybergrenadier", 1], ["spider", 2]), { key: "azul" }),
@@ -262,7 +262,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "sec", rarity: "poco" }],
     objectives: [{ type: "eliminate", target: "sniper", room: "c3" }, { type: "clear", room: "c2" }, { type: "extract", room: "out" }],
     events: [{ kind: "secret", room: "c3" }] },
-  { n: 3, name: { es: "Invernadero", en: "Greenhouse" }, idea: "Invernadero en cruz: recoger muestras en el ala oeste y sostener dos zonas de cultivo al fondo.",
+  { n: 3, idea: "Invernadero en cruz: recoger muestras en el ala oeste y sostener dos zonas de cultivo al fondo.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "pillars", "cross", mix(["cyberpistol", 4], ["drone", 3], ["swarmling", 4])),
       R("c2", "combate", "ring", "L", mix(["cyberpistol", 5], ["cyberpistol", 4], ["hound", 2])),
@@ -272,7 +272,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c4", rarity: "poco" }],
     objectives: [{ type: "collect", count: 5, room: "c1" }, { type: "zone", count: 2, hold: 10, room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "ambush", room: "c2" }] },
-  { n: 4, name: { es: "Fuga de esporas", en: "Spore Leak" }, idea: "Fuga tóxica (sin regeneración): defender la antena de la purga en el hub y luego vaciar el ala sellada.",
+  { n: 4, idea: "Fuga tóxica (sin regeneración): defender la antena de la purga en el hub y luego vaciar el ala sellada.",
     mod: "noregen",
     rooms: [R("in", "llegada", "pillars", "box"), R("hub", "objetivo", "ring", "ring", mix(["swarmling", 8], ["cyberpistol", 6], ["cyberpistol", 4])),
       R("b1", "combate", "crates", "L", mix(["cyberpistol", 5], ["drone", 3], ["hound", 2])),
@@ -282,7 +282,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "b3", rarity: "rara" }],
     objectives: [{ type: "defend", hold: 40, hp: 420, room: "hub" }, { type: "clear", room: "b2" }, { type: "extract", room: "out" }],
     events: [{ kind: "reinforcements", room: "hub" }] },
-  { n: 5, name: { es: "Autoclave", en: "Autoclave" }, idea: "Esterilización: apagar el reactor del autoclave y vaciar la sala de control; el mercader está de paso.",
+  { n: 5, idea: "Esterilización: apagar el reactor del autoclave y vaciar la sala de control; el mercader está de paso.",
     mod: null,
     rooms: [R("in", "llegada", "depot", "box"), R("c1", "combate", "crates", "T", mix(["cyberpistol", 5], ["drone", 3], ["roller", 2])),
       R("c2", "combate", "pillars", "box", mix(["cyberpistol", 4], ["cybergrenadier", 2], ["spider", 2])),
@@ -292,7 +292,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "c2", rarity: "poco" }],
     objectives: [{ type: "reactor", room: "c3" }, { type: "clear", room: "c4" }, { type: "extract", room: "out" }],
     events: [{ kind: "merchant", room: "c2" }] },
-  { n: 6, name: { es: "Cadena de frío", en: "Cold Chain" }, idea: "Cadena de frío (rápido): recuperar el cultivo del fondo tras la llave gris; la cámara fría tiene botín.",
+  { n: 6, idea: "Cadena de frío (rápido): recuperar el cultivo del fondo tras la llave gris; la cámara fría tiene botín.",
     mod: "fast",
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "pillars", "L", mix(["cyberpistol", 6], ["hound", 3], ["drone", 3])),
       R("st", "cofre", "depot", "box", [], { loot: [{ kind: "arma", rarity: "rara" }, { kind: "municion" }] }),
@@ -302,7 +302,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "st", rarity: "rara" }],
     objectives: [{ type: "retrieve", room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
-  { n: 7, name: { es: "Torre de crecimiento", en: "Growth Tower" }, idea: "Torre de cultivo (resistente): la llave blanca abre el armario del piso bajo; energía en orden y rescate arriba.",
+  { n: 7, idea: "Torre de cultivo (resistente): la llave blanca abre el armario del piso bajo; energía en orden y rescate arriba.",
     mod: "tough",
     rooms: [R("in", "llegada", "crates", "box"), R("p1", "combate", "pillars", "balcony", mix(["cyberpistol", 6], ["drone", 3], ["spider", 3]), { key: "blanca" }),
       R("p2", "objetivo", "ring", "pasarela", mix(["cyberpistol", 5], ["cybergrenadier", 2], ["bomber", 2])),
@@ -312,7 +312,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "cf", rarity: "rara" }],
     objectives: [{ type: "power", count: 4, order: [3, 1, 4, 2], room: "p2" }, { type: "rescue", hold: 25, room: "p3" }, { type: "extract", room: "out" }],
     events: [{ kind: "stash", room: "p1" }] },
-  { n: 8, name: { es: "Cuarentena", en: "Quarantine" }, idea: "Zona de cuarentena (enjambre): escoltar la muestra por el hub; la llave cobre abre el ala de limpieza.",
+  { n: 8, idea: "Zona de cuarentena (enjambre): escoltar la muestra por el hub; la llave cobre abre el ala de limpieza.",
     mod: "swarm",
     rooms: [R("in", "llegada", "crates", "box"), R("hub", "objetivo", "ring", "cross", mix(["swarmling", 8], ["cyberpistol", 6], ["cyberpistol", 4])),
       R("a1", "combate", "crates", "box", mix(["cyberpistol", 6], ["drone", 3], ["cybergrenadier", 2]), { key: "cobre" }),
@@ -322,7 +322,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "a1", rarity: "rara" }],
     objectives: [{ type: "escort", count: 80, hp: 450, room: "hub" }, { type: "clear", room: "a2" }, { type: "extract", room: "out" }],
     events: [{ kind: "ambush", room: "hub" }] },
-  { n: 9, name: { es: "Pabellón de pruebas", en: "Trial Wing" }, idea: "Pabellón de pruebas (letal): perseguir al sujeto de prueba y tres disparos de precisión; la llave violeta abre la sala secreta.",
+  { n: 9, idea: "Pabellón de pruebas (letal): perseguir al sujeto de prueba y tres disparos de precisión; la llave violeta abre la sala secreta.",
     mod: "lethal",
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "objetivo", "pillars", "nave", mix(["cybergrenadier", 2], ["cyberpistol", 6], ["drone", 3])),
       R("c2", "combate", "crates", "L", mix(["cyberpistol", 5], ["hound", 4], ["caster", 1]), { key: "violeta" }),
@@ -332,7 +332,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
     chests: [{ room: "sec", rarity: "rara" }],
     objectives: [{ type: "chase", hold: 40, room: "c1" }, { type: "precision", count: 3, hold: 6, room: "c3" }, { type: "extract", room: "out" }],
     events: [{ kind: "blackout", room: "c2" }] },
-  { n: 10, name: { es: "La masa", en: "The Mass" }, idea: "Jefe: volar tres nódulos de la masa y enfrentarse al carrion en su cámara.",
+  { n: 10, idea: "Jefe: volar tres nódulos de la masa y enfrentarse al carrion en su cámara.",
     mod: null,
     rooms: [R("in", "llegada", "crates", "box"), R("c1", "combate", "pillars", "L", mix(["cyberpistol", 5], ["spider", 3], ["bomber", 2])),
       R("c2", "objetivo", "crates", "T", mix(["cybershotgun", 2], ["repairer", 2], ["cybergrenadier", 2], ["cyberelite", 1])), R("boss", "jefe", "pit", "ring", ["carrion"])],
@@ -343,7 +343,7 @@ const E3: Omit<HandLevel, "id" | "e" | "kind" | "difficulty">[] = [
 ];
 
 const build = (e: number, list: typeof E1): HandLevel[] => list.map((l) => ({
-  ...l, id: levelId(e, l.n), e, kind: levelKindAt(e, l.n), difficulty: STAGES[e - 1].difficulty,
+  ...l, id: levelId(e, l.n), e, name: { es: `Nivel ${e}-${l.n}`, en: `Level ${e}-${l.n}` }, kind: levelKindAt(e, l.n), difficulty: STAGES[e - 1].difficulty,
 }));
 
 /** Los 30 niveles a mano (etapas 1–3), en orden. */

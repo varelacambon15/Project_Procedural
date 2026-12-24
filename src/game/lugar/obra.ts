@@ -3,7 +3,7 @@
 // que se choca. No sabe nada de enemigos ni de lo que pasa: eso es lugar.ts.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Lado, Lampara, Letrero, Nivel, Puerta, Sector } from "../../data/niveles/tipos";
+import type { Lado, Lampara, Letrero, Nivel, Puerta, Raya, Sector } from "../../data/niveles/tipos";
 import type { PropPart, PropRole } from "../props/catalog";
 import { roleTile } from "../props/mesh";
 import { partsByRole } from "../props/shapes";
@@ -195,7 +195,7 @@ export function monta(n: Nivel): Montaje {
 
   fase("lamparas");
   // ---------- Rótulos y suciedad ----------
-  const rot = rotulos(n.letreros); for (const [z, l] of rot.porZona) { const g = mergeGeometries(l)!; ilumina([g]); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); anade(z, g, taller.lisa(rot.tex), 2); }
+  const rot = rotulos(n.letreros, n.rayas); for (const [z, l] of rot.porZona) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.lisa(rot.tex), 2); }
   for (const z of Object.keys(n.zonas)) { const l = n.manchas.filter((q) => q.zona === z), pisos = new Set(l.map((q) => q.y ?? 0)); for (const y of pisos) { const m = decalMesh(l.filter((q) => (q.y ?? 0) === y).map((q) => ({ kind: q.tipo, x: q.x, z: q.z, w: q.w, d: q.d, rot: q.giro ?? 0, up: false })), 3); if (m) { m.position.y = y; m.updateMatrix(); zonaG(z).add(m); } } }
   for (const { geos, zona, mat } of lotes.values()) { const g = mergeGeometries(geos)!; for (const q of geos) q.dispose(); anade(zona, g, mat, mat.transparent ? 4 : 0); }
   for (const g of cache.values()) for (const q of g.values()) q.dispose();
@@ -211,10 +211,11 @@ function luminaria(b: LumBatch, l: Lampara, low: boolean, tanda: number) {
 }
 
 // ---------- Rótulos: una lámina para todos ----------
-function rotulos(lista: readonly Letrero[]) {
+function rotulos(lista: readonly Letrero[], rayas: readonly Raya[] = []) {
   const S = 2048, c = document.createElement("canvas"); c.width = S; c.height = S / 2; const g = c.getContext("2d")!, tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const lam = new Lamina(S), sitio = lista.map((l) => { const k = l.estilo === "nota" ? 420 : l.alto > 0.7 ? 120 : 230, w = Math.max(16, Math.min(S - 8, Math.round(l.ancho * k))), h = Math.max(12, Math.round(l.alto * k)); return { l, w, h, x: 0, y: 0 }; });
   for (const q of [...sitio].sort((a, b) => b.h - a.h)) { [q.x, q.y] = lam.pon(q.w + 4, q.h + 4); q.x += 2; q.y += 2; } if (lam.alto > S / 2) console.warn(`rótulos: no caben (${lam.alto})`);
+  const [rx, ry] = lam.pon(520, 28); // (la tira gastada de las rayas del suelo)
   const F = "'Arial Narrow','Liberation Sans Narrow',Arial,sans-serif", texto = (s: string, x: number, y: number, t: number, max: number, peso = 700) => { do { g.font = `${peso} ${t}px ${F}`; } while (g.measureText(s).width > max && --t > 7); g.fillText(s, x, y); };
   const repinta = () => {
     const es = getLang() !== "en"; g.clearRect(0, 0, c.width, c.height); g.textBaseline = "middle";
@@ -223,13 +224,18 @@ function rotulos(lista: readonly Letrero[]) {
       if (l.estilo === "placa") { g.fillStyle = l.color ?? "#1e252a"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = Math.max(1, h * 0.02); g.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h * 0.9 + 0.01); g.fillStyle = "#eef1ee"; g.textAlign = "left"; texto(s, h * 0.2, sub ? h * 0.4 : h * 0.52, h * (sub ? 0.42 : 0.5), w - h * 0.4); if (sub) { g.fillStyle = "rgba(238,241,238,.7)"; texto(sub, h * 0.2, h * 0.74, h * 0.2, w - h * 0.4, 400); } }
       else if (l.estilo === "letras" || l.estilo === "suelo") { g.fillStyle = l.color ?? "#e9ebe6"; g.textAlign = "center"; texto(s, w / 2, sub ? h * 0.4 : h * 0.53, h * (sub ? 0.62 : 0.86), w * 0.98); if (sub) texto(sub, w / 2, h * 0.85, h * 0.2, w * 0.96, 500); g.globalCompositeOperation = "destination-out"; for (let i = 0; i < (l.estilo === "suelo" ? 420 : 50); i++) { g.globalAlpha = 0.3 + r() * 0.6; const q = 1 + r() * r() * (l.estilo === "suelo" ? 9 : 3); g.fillRect(r() * w, r() * h, q * (1 + r() * 2), q); } }
       else if (l.estilo === "aviso") { g.fillStyle = "#e0ad1f"; g.fillRect(0, 0, w, h); g.fillStyle = "#15171a"; const b = h * 0.2; for (let i = -1; i < w / b + 1; i++) { g.beginPath(); g.moveTo(i * b, 0); g.lineTo(i * b + b * 0.5, 0); g.lineTo(i * b, b); g.lineTo(i * b - b * 0.5, b); g.fill(); } g.textAlign = "center"; texto(s, w / 2, sub ? h * 0.48 : h * 0.6, h * (sub ? 0.32 : 0.42), w * 0.92); if (sub) texto(sub, w / 2, h * 0.8, h * 0.17, w * 0.92, 500); }
-      else { g.fillStyle = l.color ?? "#ddd6bd"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(60,50,30,.12)"; g.fillRect(0, 0, w, 2); g.fillStyle = "#2a3550"; g.textAlign = "left"; const t = Math.max(9, h * 0.13), pal = s.split(" "); g.font = `italic 600 ${t}px 'Comic Sans MS','Segoe Print',cursive`; let fila = "", yy = h * 0.16; for (const q of pal) { if (g.measureText(`${fila} ${q}`).width > w * 0.86) { g.fillText(fila, w * 0.07, yy); yy += t * 1.25; fila = q; } else fila = fila ? `${fila} ${q}` : q; } g.fillText(fila, w * 0.07, yy); }
+      else { g.fillStyle = l.color ?? "#ddd6bd"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(60,50,30,.12)"; g.fillRect(0, 0, w, 2); g.fillStyle = "#2a3550"; g.textAlign = "left"; const t = Math.max(9, h * (s.length < 24 ? 0.21 : 0.13)), pal = s.split(" "); g.font = `italic 600 ${t}px 'Comic Sans MS','Segoe Print',cursive`; let fila = "", yy = s.length < 24 ? h * 0.36 : h * 0.16; for (const q of pal) { if (g.measureText(`${fila} ${q}`).width > w * 0.86) { g.fillText(fila, w * 0.07, yy); yy += t * 1.25; fila = q; } else fila = fila ? `${fila} ${q}` : q; } g.fillText(fila, w * 0.07, yy); }
       if (l.estilo === "placa" || l.estilo === "aviso") for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.16})`; g.fillRect(r() * w, r() * h, 1 + r() * w * 0.1, 1 + r() * 2); } g.restore();
     }
+    if (rayas.length) { g.save(); g.beginPath(); g.rect(rx + 4, ry + 4, 512, 20); g.clip(); g.fillStyle = "#fff"; g.fillRect(rx + 4, ry + 4, 512, 20); g.globalCompositeOperation = "destination-out"; let n = 77; const r = () => ((n = (n * 16807 + 11) % 2147483647) / 2147483647); for (let i = 0; i < 260; i++) { g.globalAlpha = 0.25 + r() * 0.7; const q = 1 + r() * r() * 9; g.fillRect(rx + 4 + r() * 512, ry + 4 + r() * 20, q * (1 + r() * 3), q * 0.7); } g.restore(); }
     tex.needsUpdate = true;
   };
   repinta();
-  const porZona = new Map<string, THREE.BufferGeometry[]>();
-  for (const { l, w, h, x, y } of sitio) { const q = new THREE.PlaneGeometry(l.ancho, l.alto).toNonIndexed(), uv = q.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / S, 1 - (y + (1 - uv.getY(i)) * h) / (S / 2)); if (l.estilo === "suelo") q.rotateX(-Math.PI / 2); q.rotateY(GIRO[l.mira]); const [nx, nz] = NORMAL[l.mira as Lado]; q.translate(l.x + (l.estilo === "suelo" ? 0 : nx * 0.012), l.y + (l.estilo === "suelo" ? 0.012 : 0), l.z + (l.estilo === "suelo" ? 0 : nz * 0.012)); (porZona.get(l.zona) ?? porZona.set(l.zona, []).get(l.zona)!).push(q); }
+  const porZona = new Map<string, THREE.BufferGeometry[]>(), pinta = (q: THREE.BufferGeometry, hex: number, zona: string) => { const c = new THREE.Color(hex), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute("color", new THREE.BufferAttribute(a, 3)); (porZona.get(zona) ?? porZona.set(zona, []).get(zona)!).push(q); };
+  for (const y of rayas) y.puntos.slice(1).forEach(([x1, z1], i) => {
+    const [x0, z0] = y.puntos[i], L = Math.hypot(x1 - x0, z1 - z0), A = y.ancho ?? 0.09, k = Math.max(1, Math.round(L / 3)), giro = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let j = 0; j < k; j++) { const t = (j + 0.5) / k, q = new THREE.PlaneGeometry(L / k + (j === k - 1 ? A : 0), A).toNonIndexed(), uv = q.attributes.uv as THREE.BufferAttribute; if (j === k - 1) q.translate(A / 2, 0, 0); for (let m = 0; m < uv.count; m++) uv.setXY(m, (rx + 5 + (j % 2 ? uv.getX(m) : 1 - uv.getX(m)) * 510) / S, 1 - (ry + 5 + (1 - uv.getY(m)) * 18) / (S / 2)); q.rotateX(-Math.PI / 2).rotateY(giro).translate(x0 + (x1 - x0) * t, (y.y ?? 0) + 0.011, z0 + (z1 - z0) * t); pinta(q, y.color, y.zona); }
+  });
+  for (const { l, w, h, x, y } of sitio) { const q = new THREE.PlaneGeometry(l.ancho, l.alto).toNonIndexed(), uv = q.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / S, 1 - (y + (1 - uv.getY(i)) * h) / (S / 2)); if (l.estilo === "suelo") q.rotateX(-Math.PI / 2); q.rotateY(GIRO[l.mira]); const [nx, nz] = NORMAL[l.mira as Lado]; q.translate(l.x + (l.estilo === "suelo" ? 0 : nx * 0.012), l.y + (l.estilo === "suelo" ? 0.012 : 0), l.z + (l.estilo === "suelo" ? 0 : nz * 0.012)); pinta(q, 0xffffff, l.zona); }
   return { tex, porZona, repinta };
 }

@@ -280,11 +280,10 @@ export function aparato(forma: string): PropPart[] {
   switch (forma) {
     case "pared": return [B("dark", 0.62, 0.46, 0.08, 0, 0, 0.04, undefined, 0.02), B("screen", 0.52, 0.32, 0.01, 0, 0.03, 0.084, undefined, 0), B("metal", 0.66, 0.05, 0.14, 0, -0.24, 0.07), ...range(5).map((i) => B(i === 2 ? "accent" : "steel", 0.05, 0.02, 0.05, -0.2 + i * 0.1, -0.205, 0.1, undefined, 0)), tubo("rubber", 0.018, [0.2, 0.2, 0.04], [0.24, 0.6, 0.03], [0.2, 1.1, 0.02])];
     case "palanca": return [B("yellow", 0.5, 0.8, 0.1, 0, 0, 0.05, undefined, 0.02), B("dark", 0.38, 0.66, 0.03, 0, 0, 0.11), B("steel", 0.06, 0.5, 0.02, 0, 0, 0.13, undefined, 0)];
-    case "tableta": return [B("dark", 0.2, 0.02, 0.29, 0, 0.012, 0, undefined, 0.006), B("screen", 0.17, 0.004, 0.24, 0, 0.024, 0, undefined, 0)];
     case "tarjeta": return [B("white", 0.086, 0.005, 0.054, 0, 0.004, 0, undefined, 0), B("red", 0.086, 0.006, 0.014, 0, 0.0045, -0.018, undefined, 0), B("dark", 0.02, 0.007, 0.024, -0.025, 0.0045, 0.008, undefined, 0), tubo("blue", 0.006, [0.043, 0.006, 0], [0.12, 0.006, 0.06], [0.2, 0.006, 0.0], [0.14, 0.006, -0.08], [0.05, 0.006, -0.01])];
     case "botiquin": return botiquin();
     case "libreria": return put(libreria().map((p) => ({ ...p })), 0, 0, 0.16);
-    case "panel": return [B("metal", 0.98, 2.2, 0.06, 0, 1.12, 0.03, undefined, 0.012), ...bolts(0.066, 0.02, [-0.42, 0.12], [0.42, 0.12], [-0.42, 2.1], [0.42, 2.1]), ...louvre("dark", 8, 0.7, 0, 0.3, 0.07, 0.07), B("steel", 0.05, 0.2, 0.05, 0.36, 1.15, 0.08), B("yellow", 0.2, 0.2, 0.006, -0.1, 1.6, 0.066, [0, 0, 0.785], 0)];
+    case "panel": return [B("dark", 1.98, 2.27, 0.05, 0, 1.135, 0, undefined, 0), ...[-0.49, 0.49].flatMap((x) => [B("metal", 0.96, 2.18, 0.06, x, 1.13, 0.04, undefined, 0.012), ...bolts(0.076, 0.02, [x - 0.42, 0.12], [x + 0.42, 0.12], [x - 0.42, 2.12], [x + 0.42, 2.12]), ...louvre("dark", 8, 0.7, x, 0.3, 0.08, 0.07), B("yellow", 0.2, 0.2, 0.006, x, 1.66, 0.076, [0, 0, 0.785], 0)]), B("steel", 0.05, 0.22, 0.05, 0.1, 1.15, 0.09)];
     default: return [];
   }
 }

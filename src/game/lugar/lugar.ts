@@ -14,7 +14,7 @@ import { settings } from "../settings";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Guion } from "./guion";
 import { monta, type Montaje, type PuertaMontada } from "./obra";
-import { PanelLugar, tx } from "./panel";
+import { tx } from "./texto";
 import { huecoEn, NORMAL, type Caja } from "./planta";
 import { Red } from "./red";
 import * as P from "./piezas";
@@ -23,7 +23,7 @@ import type { Hueca } from "../projblock";
 /** Lo que el lugar necesita de la incursión que lo aloja. */
 export interface Anfitrion {
   O: THREE.Vector3; grupo: THREE.Group; colliders: THREE.Box3[]; shootables: THREE.Object3D[]; run: CampaignRun; tema: string;
-  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; registro(id: string): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group;
+  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group;
 }
 interface Hoja { p: PuertaMontada; box: THREE.Box3; molde: THREE.Mesh; k: number; solida: boolean; espera: number; sono: boolean }
 interface Dormido { d: Dummy; chase: NonNullable<Dummy["chase"]>; e: string; ve: number }
@@ -39,7 +39,7 @@ function funde(o: THREE.Object3D) {
 const EN = (a: readonly number[]) => ({ x: a[0], y: a[1], z: a[2] });
 
 export class Lugar {
-  readonly m: Montaje; readonly guion: Guion; readonly red: Red; readonly panel = new PanelLugar(); readonly raiz: THREE.Group;
+  readonly m: Montaje; readonly guion: Guion; readonly red: Red; readonly raiz: THREE.Group;
   private readonly cajas: THREE.Box3[] = []; private readonly moldes: THREE.Mesh[] = []; private readonly hojas: Hoja[]; private readonly cubos = new Map<number, Caja[]>();
   private readonly aps: { a: Aparato; g: THREE.Group | null; pal?: THREE.Object3D }[]; readonly cofres: THREE.Group[] = [];
   /** Cada zona, con los vanos por los que se ve la de al lado (y la puerta que lo cierra; −1 = hueco o cristal). */ private readonly vanos = new Map<string, Vano[]>();
@@ -64,7 +64,7 @@ export class Lugar {
       if (this.red.derecho(p, q, this.pasa)) return null; const s = this.red.siguiente(p, q, this.pasa); return s ? { x: s.x + O.x, z: s.z + O.z } : { x: a.x, z: a.z };
     };
     // Aparatos a la vista
-    this.aps = n.aparatos.map((a) => { const [nx, nz] = NORMAL[a.mira], partes = a.forma && a.forma !== "nada" ? P.aparato(a.forma) : []; if (!partes.length) return { a, g: null }; const g = this.m.suelta(partes, a.x, a.y, a.z, Math.atan2(nx, nz), true, a.registro ? 0xffb45a : undefined); this.zg(a.zona).add(g);
+    this.aps = n.aparatos.map((a) => { const [nx, nz] = NORMAL[a.mira], partes = a.forma && a.forma !== "nada" ? P.aparato(a.forma) : []; if (!partes.length) return { a, g: null }; const g = this.m.suelta(partes, a.x, a.y, a.z, Math.atan2(nx, nz), true); this.zg(a.zona).add(g);
       let pal: THREE.Object3D | undefined; if (a.forma === "palanca") { pal = this.m.suelta(P.manivela(), a.x, a.y, a.z, Math.atan2(nx, nz), true); g.add(pal); pal.position.set(0, 0.02, 0.15); pal.rotation.set(0.95, 0, 0); } return { a, g, pal }; });
     for (const c of n.cofres) this.cofres.push(h.cofre(new THREE.Vector3(c.x, c.y ?? 0, c.z).add(O), c.giro ?? 0)); for (const c of this.cofres) funde(c); this.pantallas = (n.pantallas ?? []).map((p) => this.monta(p));
     this.vecinas(); this.bandas = [0, 1].map((piso) => this.planoDe(piso));
@@ -94,17 +94,17 @@ export class Lugar {
     const v = new Set<string>(), M = M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), va = (z: string, r: readonly number[], de: ReadonlySet<Vano>) => {
       v.add(z); if (de.size > 8) return;
       for (const s of this.vanos.get(z) ?? []) {
-        if (de.has(s)) continue; const q = this.recorta(M, s.caja, r); if (!q) continue;
-        if (s.puerta >= 0) { const j = this.hojas[s.puerta], d = j.p.def; v.add(`puerta:${d.id}`); if (d.tipo === "carga") v.add(d.zona); if (j.k <= 0.01 && d.tipo !== "cristal") continue; }
+        if (de.has(s)) continue; if (s.puerta >= 0 && this.recorta(M, s.caja, r, 1.5)) v.add(`puerta:${this.hojas[s.puerta].p.def.id}`); /* (con ella van el marco y el muro de los lados) */ const q = this.recorta(M, s.caja, r); if (!q) continue;
+        if (s.puerta >= 0) { const j = this.hojas[s.puerta], d = j.p.def; if (d.tipo === "carga") v.add(d.zona); if (j.k <= 0.01 && d.tipo !== "cristal") continue; }
         if (s.a !== z0 && ![...de].some((k) => k.a === s.a)) va(s.a, q, new Set(de).add(s));
       }
     };
     va(z0, [-1, -1, 1, 1], new Set()); for (const [k, g] of this.m.zonas) g.visible = v.has(k); this.cofres.forEach((c, i) => { c.visible = v.has(this.n.cofres[i].zona); });
   }
   /** Rectángulo de pantalla que ocupa una caja, recortado a `r`; nulo si no se ve. */
-  private recorta(M: THREE.Matrix4, c: THREE.Box3, r: readonly number[]): number[] | null {
+  private recorta(M: THREE.Matrix4, c: THREE.Box3, r: readonly number[], m = 0.35): number[] | null {
     const O = this.h.O, P4 = PUNTAS; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const pon = (x: number, y: number, w: number) => { x /= w; y /= w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
-    for (let i = 0; i < 8; i++) P4[i].set((i & 1 ? c.max.x + 0.35 : c.min.x - 0.35) + O.x, (i & 2 ? c.max.y + 0.35 : c.min.y - 0.35) + O.y, (i & 4 ? c.max.z + 0.35 : c.min.z - 0.35) + O.z, 1).applyMatrix4(M);
+    for (let i = 0; i < 8; i++) P4[i].set((i & 1 ? c.max.x + m : c.min.x - m) + O.x, (i & 2 ? c.max.y + m : c.min.y - m) + O.y, (i & 4 ? c.max.z + m : c.min.z - m) + O.z, 1).applyMatrix4(M);
     const W = 0.05; for (let i = 0; i < 8; i++) { const a = P4[i]; if (a.w > W) pon(a.x, a.y, a.w); for (const e of [1, 2, 4]) if (!(i & e)) { const b = P4[i | e]; if (a.w > W !== b.w > W) { const k = (W - a.w) / (b.w - a.w); pon(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, W); } } }
     const q = [Math.max(r[0], x0), Math.max(r[1], y0), Math.min(r[2], x1), Math.min(r[3], y1)]; return q[0] < q[2] && q[1] < q[3] ? q : null;
   }
@@ -190,9 +190,9 @@ export class Lugar {
       if (d.tipo === "ascensor" && this.guion.ganado) quiere = false;
       if (quiere) h.espera = 1.1; else if (e !== "cerrada" && (h.espera -= dt) > 0) quiere = true;
       if (!quiere && h.k > 0 && h.k < 1 && cerca(0.95)) quiere = true;
-      const k0 = h.k; h.k = Math.max(0, Math.min(1, h.k + (quiere ? dt : -dt) / (d.tipo === "carga" ? 2.2 : d.tipo === "ascensor" ? 1.1 : d.tipo === "panel" ? 0.8 : 0.36)));
+      const k0 = h.k; h.k = Math.max(0, Math.min(1, h.k + (quiere ? dt : -dt) / (d.tipo === "carga" ? 2.2 : d.tipo === "ascensor" ? 1.1 : d.tipo === "panel" ? 1.1 : 0.36)));
       const dist = Math.hypot(this.yo.x - d.x, this.yo.z - d.z, this.yo.y - d.y); if (k0 === 0 && h.k > 0) gateSound(d.tipo === "carga" ? "slam" : "unlock", dist * (d.cierre ? 1 : 2.2)); else if (k0 > 0 && h.k === 0) gateSound("bolt", dist * 2);
-      if (h.k !== k0) { const s = h.k * h.k * (3 - 2 * h.k); for (const m of h.p.mallas) m.morphTargetInfluences![0] = s; if (h.p.panel) h.p.panel.position.set(d.x + (d.desde === "o" ? -0.12 * Math.min(1, s * 4) : 0), d.y, d.z + s * 1.02); }
+      if (h.k !== k0) { const s = h.k * h.k * (3 - 2 * h.k); for (const m of h.p.mallas) m.morphTargetInfluences![0] = s; if (h.p.panel) { /* bisagra en el lado norte: se abre hacia dentro y queda pegado a la pared */ const g = s * 1.52, w = d.ancho / 2 - 0.02, q = h.p.panel; (q.userData.giro as number | undefined) ?? (q.userData.giro = q.rotation.y); q.rotation.y = (q.userData.giro as number) + g; q.position.set(d.x + Math.sin(g) * w, d.y, d.z - w + Math.cos(g) * w); } }
       const solida = h.k < 0.6; if (solida !== h.solida) { h.solida = solida; const l = solida ? (h.box.containsPoint(this.yo.clone().add(o).setY(this.yo.y + 0.5)) ? null : 1) : 0; if (l === null) { h.solida = false; } else if (l) { this.h.colliders.push(h.box); this.h.shootables.push(h.molde); } else { const i = this.h.colliders.indexOf(h.box); if (i >= 0) this.h.colliders.splice(i, 1); const j = this.h.shootables.indexOf(h.molde); if (j >= 0) this.h.shootables.splice(j, 1); } }
       const pil = (this.raiz.userData as { piloto: { cerrada: THREE.Material; libre: THREE.Material } }).piloto; for (const p of h.p.piloto) p.material = e === "cerrada" ? pil.cerrada : pil.libre;
     }
@@ -203,19 +203,17 @@ export class Lugar {
   delante(p: THREE.Vector3, fx: number, fz: number): { texto: string; usa: boolean; hacer?: () => void } | null {
     const x = p.x - this.h.O.x, z = p.z - this.h.O.z; let mejor: Aparato | null = null, md = Infinity;
     for (const { a } of this.aps) { if (!this.guion.sirve(a) || Math.abs(a.y - p.y - 1) > 1.4) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz), [nx, nz] = NORMAL[a.mira]; if (d > (a.radio ?? 1.6) || (d > 0.35 && (dx * fx + dz * fz) / d < 0.55) || -(dx * nx + dz * nz) < -0.35 || d >= md) continue; md = d; mejor = a; }
-    if (mejor) { const a = mejor; if (this.panel.leyendo === a.id) return null; return this.guion.cumple(a.necesita) ? { texto: tx(a.usar), usa: true, hacer: () => this.usa(a) } : a.falta ? { texto: tx(a.falta), usa: false } : null; }
+    if (mejor) { const a = mejor; return this.guion.cumple(a.necesita) ? { texto: tx(a.usar), usa: true, hacer: () => this.usa(a) } : a.falta ? { texto: tx(a.falta), usa: false } : null; }
     for (const { p: q } of this.hojas) { const d = q.def; if (Math.abs(d.y - p.y) > 1 || Math.hypot(d.x - x, d.z - z) > 1.2 + d.ancho * 0.4 || (d.x - x) * fx + (d.z - z) * fz < 0) continue; const lado = !!d.desde && (x - d.x) * NORMAL[d.desde][0] + (z - d.z) * NORMAL[d.desde][1] > 0, s = this.guion.porque(d, lado); if (s) return lado && d.cierre === "otroLado" ? { texto: tx(s), usa: true, hacer: () => this.guion.descorre(d) } : { texto: tx(s), usa: false }; }
     return null;
   }
   private usa(a: Aparato) {
     if (!this.guion.usa(a)) return; const v = this.aps.find((q) => q.a === a)!; uiSound("ok");
-    if (a.registro) this.panel.lee(a.id, this.n.registros[a.registro]);
     if (a.forma === "tarjeta" && v.g) v.g.visible = false;
   }
   private suceso(e: Efecto) {
     const o = this.h.O, run = this.h.run;
     switch (e.hacer) {
-      case "voz": this.panel.habla(this.n.voces[e.id]); break;
       case "llave": this.h.toast(tx(this.n.llaves?.[e.id] ?? { es: "Tarjeta de seguridad", en: "Security keycard" })); break;
       case "torretas": this.torretas(e.id, e.modo); break;
       case "corriente": this.tLuz = 0; this.ciega(); this.h.golpe(new THREE.Vector3(this.n.foco[0], 1.5, this.n.foco[1]).add(o)); this.truenos = [0.45, 1, 1.6, 2.2, 2.7].map((t, i) => ({ t, k: i % 2 ? "bolt" as const : "slam" as const, d: 5 + i * 5 })); break;
@@ -223,7 +221,6 @@ export class Lugar {
       case "cumple": if (run.current?.type === e.tipo && run.complete(e.tipo as never)) this.h.objetivo(); break;
       case "vida": this.h.cura(e.n); break;
       case "sonido": gateSound(e.id === "cerrojo" ? "bolt" : e.id === "alarma" ? "unlock" : "slam", 5); break;
-      case "coleccion": this.h.registro(run.level.record ?? ""); break;
       case "abrir": { const d = this.guion.puertaDe(e.puerta); if (d.cierre === "otroLado") this.h.toast(tx({ es: "Atajo abierto", en: "Shortcut open" })); break; }
       case "ganar": while (run.current && run.current.type !== "extract") if (!run.complete(run.current.type)) break; run.complete("extract"); this.h.gana(); break;
     }
@@ -233,7 +230,7 @@ export class Lugar {
     const dentro = Math.hypot(this.yo.x - k.x, this.yo.z - k.z) < k.radio && Math.abs(this.yo.y - k.y) < 1.5, hold = run.current?.type === "hack" ? run.current.hold ?? 12 : 12; let fin = false;
     if (run.current?.type === "hack") { fin = run.hackTick(dt, dentro); this.aguanta = fin ? hold : run.hackT; } else { this.aguanta = dentro ? this.aguanta + dt : Math.max(0, this.aguanta - dt * 0.25); fin = this.aguanta >= hold; }
     while (this.ola < k.olas.length && this.aguanta >= k.olas[this.ola][0]) this.guion.haz([{ hacer: "encuentro", id: k.olas[this.ola++][1] }]);
-    if (fin) { this.h.objetivo(); this.guion.haz([{ hacer: "marca", id: "copiado" }, { hacer: "paso", id: "ascensor" }, { hacer: "voz", id: "copiado" }]); }
+    if (fin) { this.h.objetivo(); this.guion.haz([{ hacer: "marca", id: "copiado" }, { hacer: "paso", id: "ascensor" }]); }
   }
 
   update(dt: number, player: THREE.Vector3) {
@@ -241,8 +238,6 @@ export class Lugar {
     for (const e of this.guion.sucesos()) this.suceso(e);
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz, dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
-    if (this.panel.tick(dt)) uiSound("move");
-    if (this.panel.leyendo) { const a = this.aps.find((q) => q.a.id === this.panel.leyendo)!.a; if (Math.hypot(a.x - this.yo.x, a.z - this.yo.z) > 3) this.panel.cierra(); }
     for (const q of this.aps) if (q.pal) { const quiere = this.guion.usado(q.a) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     { const z = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z)?.s.zona; if (z) { this.zona = z; this.vistas.add(z); } }
     if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); }; } }
@@ -279,9 +274,9 @@ export class Lugar {
     const h = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1, this.yo.z), r = this.bandas[this.yo.y > 2.4 ? 1 : 0].find((q) => (q as unknown as { zona: string }).zona === this.zona) ?? this.bandas[0][0];
     return { theme: this.h.tema, type: "sala", w: r.w, d: r.d, h: h ? h.y1 - h.y0 : 3, open: false, center: { x: r.x + this.h.O.x, y: 0, z: r.z + this.h.O.z }, styles: [], props: [], started: this.despiertos > 0, cleared: this.despiertos === 0 };
   }
-  repinta() { this.m.repinta(); this.panel.pinta(); }
+  repinta() { this.m.repinta(); }
   quita() {
-    enemyGround.at = null; enemyGround.nav = null; this.panel.quita(); for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); if (this.escena) this.escena.onBeforeRender = () => {};
+    enemyGround.at = null; enemyGround.nav = null; for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); if (this.escena) this.escena.onBeforeRender = () => {};
     for (const l of [this.cajas, this.hojas.map((h) => h.box)]) for (const b of l) { const i = this.h.colliders.indexOf(b); if (i >= 0) this.h.colliders.splice(i, 1); }
     for (const m of this.moldes) { const i = this.h.shootables.indexOf(m); if (i >= 0) this.h.shootables.splice(i, 1); m.geometry.dispose(); }
     for (const t of [this.m.taller.c.lmA.value, this.m.taller.c.lmB.value]) t?.dispose(); disposeObject3D(this.raiz); this.raiz.removeFromParent();
