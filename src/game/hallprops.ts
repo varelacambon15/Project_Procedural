@@ -15,6 +15,7 @@ import { dressObject } from "./surfmaps";
 import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
+import { COLLECTIBLES, collectState } from "./hallcollect";
 
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
 /** Entreplanta comprable: altura de la pisada y escalera (x0, x1, z0 suelo, z1 pisada). */
@@ -99,6 +100,7 @@ export class HallProps {
   private radioCv = document.createElement("canvas"); private radioTex: THREE.CanvasTexture; private speaker!: THREE.Mesh;
   private station: Station = "ambient"; private beatT = 0; private nextNote = 0; private step = 0; private radioGain: GainNode | null = null;
   private time = 0; private lastPlayer = new THREE.Vector3();
+  private showcaseSlots: { item: THREE.Object3D; name: THREE.Object3D; empty: THREE.Object3D }[] = [];
 
   constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], shootables: THREE.Object3D[], private hooks: HallHooks) {
     // Cada objeto se construye en su propio grupo (con sus colisiones, blancos y puntos de uso) y solo se añade al hall
@@ -277,6 +279,7 @@ export class HallProps {
     // Atrezo: rugosidad variable y normales suaves también en los objetos del hall (antes eran colores planos).
     for (const it of this.items.values()) dressObject(it.group, 0.8);
     this.apply(new Set());
+    this.buildShowcase();
   }
 
   /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
@@ -291,6 +294,40 @@ export class HallProps {
     }
     g.add(it.group.clone(true));
     return g;
+  }
+
+  /** Vitrina de coleccionables (★3): panel en la pared del fondo (x≈17,5, z=27,8), sobre 1,3 m y sin collider
+   *  nuevo (no bloquea paso ni puestos). 12 huecos (4×3): poseído muestra la pieza y su nombre; si no, «?». */
+  private buildShowcase() {
+    const g = new THREE.Group(); g.position.set(17.5, 2.6, 27.8); g.rotation.y = Math.PI; this.scene.add(g);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.6, roughness: 0.4 });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.6, 0.12), dark); back.castShadow = back.receiveShadow = true; g.add(back);
+    const plane = (w: number, h: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
+      const cv = document.createElement("canvas"); cv.width = 256; cv.height = Math.max(32, Math.round(256 * h / w));
+      draw(cv.getContext("2d")!, cv.width, cv.height);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }));
+    };
+    const head = plane(2.6, 0.36, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7fe6ff"; c.fillRect(0, 0, W, 4); c.fillStyle = "#e8eef2"; c.font = "bold 30px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("hc.title"), W / 2, H / 2 + 2); });
+    head.position.set(0, 1.05, 0.08); g.add(head);
+    const geo = (kind: string) => kind === "cono" ? new THREE.ConeGeometry(0.14, 0.34, 12) : kind === "disco" ? new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20) : kind === "aro" ? new THREE.TorusGeometry(0.15, 0.035, 8, 20) : kind === "ico" ? new THREE.IcosahedronGeometry(0.17, 0) : kind === "caja" ? new THREE.BoxGeometry(0.3, 0.3, 0.18) : new THREE.CylinderGeometry(0.09, 0.09, 0.34, 14);
+    COLLECTIBLES.forEach((c, i) => {
+      const col = i % 4, row = Math.floor(i / 4), x = (col - 1.5) * 1.32, y = 0.62 - row * 0.72;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.3), steel); shelf.position.set(x, y - 0.28, 0.14); shelf.castShadow = shelf.receiveShadow = true; g.add(shelf);
+      const item = new THREE.Mesh(geo(c.kind), new THREE.MeshStandardMaterial({ color: c.color, metalness: 0.3, roughness: 0.5 }));
+      item.position.set(x, y, 0.16); item.castShadow = true; if (c.kind === "aro") item.rotation.x = Math.PI / 2; g.add(item);
+      const name = plane(1.15, 0.2, (cc, W, H) => { cc.fillStyle = "#11161b"; cc.fillRect(0, 0, W, H); cc.fillStyle = "#e8eef2"; cc.font = "bold 26px monospace"; cc.textAlign = "center"; cc.textBaseline = "middle"; cc.fillText(t(`hc.${c.id}.name`), W / 2, H / 2 + 1); });
+      name.position.set(x, y - 0.44, 0.08); g.add(name);
+      const empty = plane(0.5, 0.5, (cc, W, H) => { cc.fillStyle = "#3a3f46"; cc.fillRect(0, 0, W, H); cc.fillStyle = "#7fe6ff"; cc.font = "bold 90px monospace"; cc.textAlign = "center"; cc.textBaseline = "middle"; cc.fillText("?", W / 2, H / 2); });
+      empty.position.set(x, y, 0.08); g.add(empty);
+      this.showcaseSlots.push({ item, name, empty });
+    });
+    this.setCollectibles(new Set());
+  }
+  /** Muestra en la vitrina qué está poseído (el carril A pasará los ids del guardado aquí). */
+  setCollectibles(ids: ReadonlySet<string>) {
+    for (const [i, s] of collectState(ids).entries()) { const slot = this.showcaseSlots[i]; if (!slot) continue; slot.item.visible = s.owned; slot.name.visible = s.owned; slot.empty.visible = !s.owned; }
   }
 
   /** Pone en el hall lo comprado y coloca los muebles de suelo donde diga `placed` (con sus colisiones, blancos y usos).
