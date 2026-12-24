@@ -8,6 +8,7 @@ import { disposeLoose } from "./dispose";
 import { blastDamage, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad, type SquadEnv } from "./squad";
+import { pickSpawnOnLine } from "./spawnpoint";
 import type { WarnKind } from "./warnsfx";
 import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from "./gunmen";
 import type { Radio } from "./radio";
@@ -202,7 +203,12 @@ export class Waves {
     this.ev.onWaveStart?.(this.index, this.mod);
   }
 
-  private spawn(kind: keyof typeof KINDS) { this.spawnAt(kind, new THREE.Vector3((Math.random() - 0.5) * data.spawnWidth, 0, data.spawnZ)); }
+  private spawn(kind: keyof typeof KINDS) {
+    // (antes: x al azar sin mirar al jugador —podía nacer pegado a él si estaba sobre la línea z=spawnZ—;
+    //  ahora, el punto de la línea más lejano de 12 al azar y, si ninguno llega, el extremo más lejano)
+    const p = this.player(), s = pickSpawnOnLine(-data.spawnWidth / 2, data.spawnWidth / 2, data.spawnZ, { x: p.x, z: p.z }, Math.random, 6);
+    this.spawnAt(kind, new THREE.Vector3(s.x, 0, s.z));
+  }
   /** Crea un enemigo de oleada en un punto (también lo usan las incursiones). */
   spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3): Dummy {
     const k = KINDS[kind];
