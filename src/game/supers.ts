@@ -10,7 +10,8 @@ export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno"
 export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙" };
 
 /** Clave de mano. `index` = cierre del índice (si falta, el de los demás dedos; sirve para señalar). */
-export interface HandKey { t: number; pos: [number, number, number]; rot: [number, number, number]; curl: number; thumb: number; index?: number }
+export interface HandKey { t: number; pos: [number, number, number]; rot: [number, number, number]; curl: number; thumb: number; index?: number; /** Cómo llega a esta clave: `in` acelera (golpe), `out` frena (tirón), `back` se pasa y vuelve; sin él, suave. */ ease?: Ease }
+export type Ease = "in" | "out" | "back"
 export interface Timeline {
   duration: number; hit: number; cost: number;
   /** Segundos que dura el efecto tras invocar (sobrecarga, tormenta). */ active?: number;
@@ -23,11 +24,13 @@ export interface Timeline {
   waves?: number; waveDelay?: number; salvos?: number;
   /** Sanguijuela: fracción del daño drenado que cura. Gravedad cero: altura. Dilatación: velocidad del resto. */ heal?: number; lift?: number; slow?: number;
   /** Gravedad cero: daño de la caída como fracción de la vida máxima (jefes aparte) y altura a la que flotas tú. */ frac?: number; bossFrac?: number; float?: number;
-  right: HandKey[]; left: HandKey[]; fov: [number, number][]; roll: [number, number][]; lower: [number, number][];
+  right: HandKey[]; left: HandKey[]; fov: [number, number][]; roll: [number, number][]; lower: [number, number][]; /** Cabeceo de la cámara (grados). */ pitch: [number, number][]; /** Temblor de las manos (mm). */ tremble: [number, number][];
+  /** Dónde se junta la energía mientras carga (sin él, no hay bola) y su tamaño. */ ball?: "right" | "left" | "both"; ballSize?: number;
 }
 export const SUPERS = data as unknown as Record<SuperId, Timeline>;
 
 const ease = (x: number) => x * x * (3 - 2 * x);
+const EASES: Record<Ease, (x: number) => number> = { in: (x) => x * x * x, out: (x) => 1 - (1 - x) ** 3, back: (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2 };
 
 /** Valor de una pista de pares [t, v] en el instante t (suavizado entre claves; fuera de rango, el extremo). */
 export function track(k: [number, number][], t: number): number {
@@ -37,14 +40,14 @@ export function track(k: [number, number][], t: number): number {
 }
 
 /** Pose de una mano en el instante t: interpola posición, giro (grados) y cierre entre las dos claves vecinas. */
-export function sampleHand(keys: HandKey[], t: number): Omit<HandKey, "t"> {
+export function sampleHand(keys: HandKey[], t: number): Omit<HandKey, "t" | "ease"> {
   const pick = (a: HandKey, b: HandKey, u: number) => {
     const m = (x: number, y: number) => x + (y - x) * u;
     return { pos: a.pos.map((v, i) => m(v, b.pos[i])) as HandKey["pos"], rot: a.rot.map((v, i) => m(v, b.rot[i])) as HandKey["rot"], curl: m(a.curl, b.curl), thumb: m(a.thumb, b.thumb), index: m(a.index ?? a.curl, b.index ?? b.curl) };
   };
   if (t <= keys[0].t) return pick(keys[0], keys[0], 0);
   const last = keys[keys.length - 1]; if (t >= last.t) return pick(last, last, 0); // (exacto al final: sin error de redondeo)
-  for (let i = 1; i < keys.length; i++) if (t <= keys[i].t) return pick(keys[i - 1], keys[i], ease((t - keys[i - 1].t) / (keys[i].t - keys[i - 1].t)));
+  for (let i = 1; i < keys.length; i++) if (t <= keys[i].t) return pick(keys[i - 1], keys[i], (keys[i].ease ? EASES[keys[i].ease!] : ease)((t - keys[i - 1].t) / (keys[i].t - keys[i - 1].t)));
   const l = keys[keys.length - 1]; return pick(l, l, 0);
 }
 

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import type { HandPose } from "./arms";
-import { SUPERS, coreWaves, sampleHand, seekerSalvos, track, type SuperId } from "./supers";
+import { SUPERS, coreWaves, sampleHand, seekerSalvos, track, type HandKey, type SuperId } from "./supers";
 import { falloff } from "./grenades";
 import { segmentBlocked } from "./projblock";
 import { buildSentryFallback, loadSentryModel, preloadSentryModel, sentryModelNow } from "./sentrymodel";
@@ -18,7 +18,7 @@ export interface SuperHooks {
   shake(n: number): void;
   sound(kind: "cast" | "boom" | "zap" | "shot"): void;
   /** Punto desde el que salen los cables de la Sanguijuela (la mano). */
-  hand?(): THREE.Vector3;
+  hand?(at?: THREE.Vector3): THREE.Vector3;
   /** Punto del suelo al que mira el jugador (hasta `max` m). */
   aim?(max: number): THREE.Vector3;
   /** Cura al jugador: por completo sin cantidad (Égida) o esa cantidad (Sanguijuela). */
@@ -149,13 +149,22 @@ export class SuperFx {
   }
 
   /** Manos, cámara y arma de este fotograma, o null si no se está invocando. */
-  pose(): { right: HandPose; left: HandPose; lower: number; fov: number; roll: number } | null {
+  pose(): { right: HandPose; left: HandPose; lower: number; fov: number; roll: number; pitch: number } | null {
     const c = this.cast_; if (!c) return null; const tl = SUPERS[c.id];
-    const hp = (k: ReturnType<typeof sampleHand>): HandPose => {
+    // Temblor del esfuerzo (tres senos que no cuadran entre sí, en mm) y dedos en cascada: el meñique llega un pelín tarde
+    const tr = track(tl.tremble, c.t) / 1000, end = Math.min(1, (tl.duration - c.t) / 0.12);
+    const hp = (keys: HandKey[], f: number): HandPose => {
+      const k = sampleHand(keys, c.t), puño = (x: number) => x * (1 + 0.45 * x ** 4), late = (s: number) => puño(sampleHand(keys, c.t - s * end).curl), w = (a: number, b: number) => tr * (Math.sin(c.t * a + f) + 0.6 * Math.sin(c.t * b + f * 2.3)); k.pos[0] += w(71, 113); k.pos[1] += w(83, 127); k.pos[2] += w(67, 101) * 0.6; k.rot[0] += w(77, 119) * 260; k.rot[2] += w(61, 97) * 300;
       const e = new THREE.Euler(THREE.MathUtils.degToRad(k.rot[0]), THREE.MathUtils.degToRad(k.rot[1]), THREE.MathUtils.degToRad(k.rot[2]), "YXZ");
-      return { pos: new THREE.Vector3(...k.pos), orient: new THREE.Quaternion().setFromEuler(e), curl: { fingers: [k.index ?? k.curl, k.curl, k.curl * 1.03, k.curl * 1.08], thumb: k.thumb } };
+      return { pos: new THREE.Vector3(...k.pos), orient: new THREE.Quaternion().setFromEuler(e), curl: { fingers: [puño(k.index ?? k.curl), late(0.012), late(0.024) * 1.03, late(0.036) * 1.08], thumb: k.thumb } };
     };
-    return { right: hp(sampleHand(tl.right, c.t)), left: hp(sampleHand(tl.left, c.t)), lower: track(tl.lower, c.t), fov: track(tl.fov, c.t), roll: track(tl.roll, c.t) };
+    return { right: hp(tl.right, 0), left: hp(tl.left, 1.7), lower: track(tl.lower, c.t), fov: track(tl.fov, c.t), roll: track(tl.roll, c.t), pitch: track(tl.pitch, c.t) };
+  }
+  /** Punto del mundo donde se junta la energía: delante de la palma de la mano que toca o entre las dos (null si esa súper no lleva bola). */
+  private focus(id: SuperId): THREE.Vector3 | null {
+    const p = this.pose(), b = SUPERS[id].ball; if (!p || !b || !this.hooks.hand) return null;
+    const palm = (h: HandPose) => new THREE.Vector3(0, -0.075, -0.02).applyQuaternion(h.orient).add(h.pos);
+    return this.hooks.hand(b === "both" ? palm(p.right).add(palm(p.left)).multiplyScalar(0.5) : palm(p[b]));
   }
 
   /** Duración del fotograma en curso (para los efectos que se emiten cada vez). */ private dt = 1 / 60;
@@ -170,9 +179,9 @@ export class SuperFx {
       // Carga: motes de energía que suben por el cuerpo y anillos en los pies mientras se acumula (core y Spirit
       // tienen su carga propia; el torrente no espera: sale a los 0,45 s)
       if (!c.hit && c.t > 0.1 && c.id !== "core" && c.id !== "spirit" && c.id !== "torrent") {
-        const k = Math.min(1, c.t / tl.hit), col = this.hue(c.id), hand = this.hooks.hand?.();
+        const k = Math.min(1, c.t / tl.hit), col = this.hue(c.id), hand = this.focus(c.id);
         this.fx.carga(this.pie(origin), col, k, dt, 1.25);
-        if (hand) { this.fx.esfera(hand, col, 0.012 + 0.05 * k, dt, 1 + k); this.fx.converge(hand, col, 0.42, k * 0.7, dt); } // (la energía se junta en la mano)
+        if (hand) { this.fx.esfera(hand, col, (0.012 + 0.05 * k) * (tl.ballSize ?? 1), dt, 1 + k); this.fx.converge(hand, col, 0.42, k * 0.7, dt); } // (la energía se junta en la mano)
         this.cinFov = Math.min(this.cinFov, -3.5 * k); // (zoom de acumulación suave)
       }
       if (c.id === "spirit" && !c.hit) this.chargeOrb(c.t, tl, origin);
@@ -181,7 +190,7 @@ export class SuperFx {
       // Detonación de núcleo: la energía del entorno converge en ti mientras el traje se sobrecarga
       if (c.id === "core" && !c.hit && c.t > 0.3) {
         const k = Math.min(1, (c.t - 0.3) / (tl.hit - 0.3)), p = this.pie(origin), chest = origin.clone().setY(p.y + 1.1);
-        this.fx.carga(p, this.hue("core"), k, dt, 1.4); this.fx.converge(chest, this.hue("core"), 6 - 2 * k, k, dt);
+        this.fx.carga(p, this.hue("core"), k, dt, 1.4); this.fx.converge(chest, this.hue("core"), 6 - 2 * k, k, dt); const h = this.focus("core"); if (h) this.fx.esfera(h, this.hue("core"), 0.02 + 0.075 * k, dt, 1 + k);
         if (Math.random() < dt * (3 + 9 * k)) { const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 3; this.fx.rayo(new THREE.Vector3(p.x + Math.cos(a) * r, p.y + 0.05, p.z + Math.sin(a) * r), new THREE.Vector3(p.x + Math.cos(a) * 0.9, p.y + 0.8, p.z + Math.sin(a) * 0.9), this.hue("core"), { ancho: 0.03 + 0.03 * k, vida: 0.16, ramas: 2, golpe: false }); }
         this.cinFov = Math.min(this.cinFov, -6 * k); // (la carga acerca la cámara: zoom de acumulación)
         this.hooks.shake(0.04 + 0.1 * k);
@@ -359,8 +368,8 @@ export class SuperFx {
         this.hooks.shake(0.25); this.hooks.sound("zap"); break;
       }
       case "timestop": { // esfera que se expande desde ti y se recoge: el mundo se detiene
-        for (let i = 0; i < 4; i++) F.luego(i * 0.09, () => F.pulso(pecho, i % 2 ? 0x6040ff : 0xffc860, 12 + i * 12, 0.9)); this.hooks.shake(0.3);
-        this.punch(5, -1.5); this.hooks.flash?.(0.5, col); break;
+        // (la esfera de colores invertidos y el mundo en gris los pone post.ts; aquí, solo el empujón y un pulso en el suelo)
+        F.anillo(pie.clone().setY(pie.y + 0.05), 0xffc860, 26, 0.8, 0.8); this.hooks.shake(0.35); this.punch(16, -3); this.hooks.flash?.(0.12, col); break;
       }
       case "leech": F.onda(pie, hue, 7, "energia"); this.hooks.sound("zap"); break;
       case "decoy": {

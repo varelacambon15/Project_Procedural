@@ -73,32 +73,62 @@ const FinishShader = {
     uGrain: { value: 0.01 },
     uAber: { value: 0 },
     uGrade: { value: 1 },
+    uStop: { value: -1 }, uResume: { value: -1 }, uAsp: { value: 1.78 }, uStopK: { value: 1 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uAber, uGrade;
+    uniform float uTime, uVignette, uGrain, uAber, uGrade, uStop, uResume, uAsp, uStopK;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    vec3 tono(vec3 c, float a) { // gira el matiz sin tocar la luz
+      const vec3 k = vec3(0.57735); float s = sin(a), o = cos(a); return c * o + cross(k, c) * s + k * dot(k, c) * (1.0 - o);
+    }
     void main() {
       vec2 d = vUv - 0.5;
       float r2 = dot(d, d);
       vec3 col;
-      if (uAber > 0.0) {
+      // Parada del tiempo: una esfera de colores invertidos nace en ti, lo cubre todo y se recoge dejando el mundo en gris;
+      // al seguir, el color vuelve desde el centro
+      float neg = 0.0, gris = 0.0, borde = 0.0; vec2 uv = vUv;
+      if (uStop >= 0.0 || uResume >= 0.0) {
+        vec2 q = vec2(d.x * uAsp, d.y); float r = length(q), R; vec2 n = q / max(r, 1e-4);
+        if (uStop >= 0.0) {
+          float a = clamp(uStop / 0.5, 0.0, 1.0), c = smoothstep(0.62, 1.2, uStop); R = 1.3 * (1.0 - pow(1.0 - a, 2.6)) * (1.0 - c);
+          neg = uStop < 1.2 ? 1.0 - smoothstep(R - 0.02, R, r) : 0.0; gris = uStop > 0.56 ? 1.0 - neg : 0.0; borde = uStop < 1.2 ? 1.0 : 0.0;
+        } else {
+          float a = clamp(uResume / 0.55, 0.0, 1.0); R = 1.3 * a * a * (3.0 - 2.0 * a); gris = smoothstep(R - 0.03, R + 0.01, r); borde = 1.0 - a;
+        }
+        borde *= exp(-pow((r - R) / 0.045, 2.0));
+        // Lente en el borde y ondas por dentro
+        uv -= n / vec2(uAsp, 1.0) * uStopK * (borde * 0.07 + neg * 0.012 * sin(r * 34.0 - uStop * 26.0));
+      }
+      if (neg > 0.0) { // estela hacia el centro, con los canales separados
+        vec2 e = (uv - 0.5) * 0.035 * uStopK; col = vec3(0.0);
+        for (int i = 0; i < 5; i++) { float k = float(i); col += vec3(texture2D(tDiffuse, uv - e * k).r, texture2D(tDiffuse, uv - e * k * 1.35).g, texture2D(tDiffuse, uv - e * k * 1.7).b); }
+        col *= 0.2;
+      } else if (uAber > 0.0) {
         // Radial: los canales se separan solo hacia los bordes, más donde el error de lente pesa
         vec2 o = d * uAber * r2 * 2.0;
-        col.r = texture2D(tDiffuse, vUv + o).r;
-        col.g = texture2D(tDiffuse, vUv).g;
-        col.b = texture2D(tDiffuse, vUv - o).b;
-      } else col = texture2D(tDiffuse, vUv).rgb;
+        col.r = texture2D(tDiffuse, uv + o).r;
+        col.g = texture2D(tDiffuse, uv).g;
+        col.b = texture2D(tDiffuse, uv - o).b;
+      } else col = texture2D(tDiffuse, uv).rgb;
       // Etalonaje: curva de contraste en S, sombras frias y luces calidas
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.30); // (E24: 0,55 aplastaba a negro la mitad de las salas oscuras)
       g += vec3(-0.020, 0.002, 0.028) * (1.0 - smoothstep(0.0, 0.6, l)) + vec3(0.030, 0.010, -0.024) * smoothstep(0.45, 1.0, l);
       g = mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.08);
       col = mix(col, clamp(g, 0.0, 1.0), uGrade);
+      if (neg > 0.0) { // negativo teñido de violeta, magenta y oro, con el matiz girando
+        float m = 1.0 - dot(col, vec3(0.2126, 0.7152, 0.0722)); m = smoothstep(0.08, 0.95, m);
+        vec3 v = mix(mix(vec3(0.07, 0.01, 0.30), vec3(0.86, 0.10, 0.62), smoothstep(0.0, 0.6, m)), vec3(1.0, 0.88, 0.30), smoothstep(0.5, 1.0, m));
+        v = clamp(tono(v, (uStop - 0.4) * 2.4) + (tono(1.0 - col, 2.6) - m) * 0.55, 0.0, 1.0); col = mix(col, v * mix(0.72, 1.0, uStopK), neg * 0.96);
+      }
+      if (gris > 0.0) { float m = dot(col, vec3(0.2126, 0.7152, 0.0722)); m = mix(m, m * m * (3.0 - 2.0 * m), 0.55); col = mix(col, m * vec3(0.86, 0.94, 1.03) + 0.012, gris * 0.9); }
+      col += vec3(1.0, 0.86, 0.5) * borde * uStopK * 0.75;
       col *= 1.0 - uVignette * smoothstep(0.25, 1.05, r2 * 2.0);
       if (uGrain > 0.0) col += (hash(vUv * 917.0 + fract(uTime * 7.31) * 113.0) - 0.5) * uGrain;
       gl_FragColor = vec4(col, 1.0);
@@ -223,6 +253,13 @@ export class Post {
     this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h);
     if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / Math.max(1, w * pr), 1 / Math.max(1, h * pr));
+  }
+  /** Parada del tiempo: segundos desde que se paró y desde que siguió (−1 si no toca). Devuelve false si este nivel de
+   *  calidad no lleva cadena (entonces lo hace el CSS). Es un solo barrido, sin parpadeo; con «Reducir destellos», más oscuro y con la lente a medias. */
+  timeStop(stop: number, resume: number): boolean {
+    const u = this.finish?.uniforms; if (!u || !this.finish || !this.plan.chain) return false;
+    if (resume > 0.6) resume = -1; u.uStop.value = stop; u.uResume.value = resume; u.uAsp.value = this.w / Math.max(1, this.h); u.uStopK.value = settings.reduceFlash ? 0.5 : 1;
+    this.finish.enabled = stop >= 0 || resume >= 0 || this.plan.vignette || this.plan.grain || this.plan.aberration; return true;
   }
   /** Un fotograma: pasa el tiempo al grano, baja la aberración y dibuja (cadena o render directo). */
   render(dt: number) {

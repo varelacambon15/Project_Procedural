@@ -638,7 +638,8 @@ async function boot() {
     levitate: (sec, h) => player.levitate(sec, h),
     flash: (strength, color) => superFlash(strength, color ?? 0xffffff),
     sig: (id) => superSig(id),
-    hand: (): THREE.Vector3 => camera.localToWorld(new THREE.Vector3(0.04, -0.14, -0.55)),
+    // Punto del mundo que se ve donde la mano (las manos van con otra cámara, de distinto campo de visión)
+    hand: (at = new THREE.Vector3(0.04, -0.14, -0.55)): THREE.Vector3 => { const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)); return camera.localToWorld(new THREE.Vector3(at.x * k, at.y * k, at.z)); },
     dash(dist) {
       // Dirección: la que se pulsa (o hacia delante si no se pulsa ninguna)
       const mx = lastMove.x, mz = lastMove.z, dir = Math.hypot(mx, mz) > 0.2 ? new THREE.Vector3(mx, 0, -mz).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw).normalize() : new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -682,9 +683,9 @@ async function boot() {
   };
   let wasInZone = false;
   let wasInHall = false; // (para avisar al asistente al entrar al hall con pocos créditos)
-  let wasStopped = false, tsInvT = 0, tsTick = 0;
+  let wasStopped = false, tsInvT = 0, tsTick = 0, tsRes = -1;
   /** Parada del tiempo (E09): reloj que se frena y se para, tictac mientras dura y reanudación con estruendo (`audio.ts`). */
-  function timeSnd(k: "stop" | "tick" | "resume") { timeStopSound(k); }
+  function timeSnd(k: "stop" | "tick" | "resume") { if (k === "tick" || !fxSounds()?.suena(k === "stop" ? "tiempoPara" : "tiempoSigue", player.pos)) timeStopSound(k); }
   function superSig(id: SuperId) {
     try {
       const a = audio(), t0 = a.currentTime, s = SIG[id], g = a.createGain(), f = a.createBiquadFilter();
@@ -708,7 +709,8 @@ async function boot() {
     const el = $("superhud"); el.hidden = state !== "play" || !inv.hasSuper(inv.superId);
     const stopped = state === "play" && sfx.activeId === "timestop";
     if (stopped && !wasStopped) { tsInvT = 0.45; timeSnd("stop"); tsTick = Math.ceil(sfx.activeLeft); }
-    if (!stopped && wasStopped && state === "play") timeSnd("resume");
+    if (!stopped && wasStopped && state === "play") { timeSnd("resume"); tsRes = 0; }
+    document.body.classList.toggle("tsfx", post.timeStop(stopped ? sfx.activeTotal - sfx.activeLeft : -1, stopped ? -1 : tsRes));
     if (stopped && sfx.activeLeft < tsTick - 1 && tsTick > 1) { tsTick--; timeSnd("tick"); }
     wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0 && !settings.reduceFlash);
     document.body.classList.toggle("chrono", state === "play" && chronoT > 0);
@@ -3423,7 +3425,7 @@ async function boot() {
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
-    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); }
+    { const sp = sfx.pose(); if (sp) { camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); camera.rotation.x += THREE.MathUtils.degToRad(sp.pitch * settings.screenShake); } }
     camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll * settings.screenShake); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
     if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); const s = shake * settings.screenShake; camera.rotation.x += (Math.random() - 0.5) * s * 0.04; camera.rotation.z += (Math.random() - 0.5) * s * 0.03; }
@@ -3445,7 +3447,7 @@ async function boot() {
     if (state === "play") {
       // Las oleadas viven en su sala: salir por la puerta las detiene
       if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
-      if (tsInvT > 0) tsInvT -= dt; if (chronoT > 0) chronoT -= dt;
+      if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
       const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1); // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;
       waves.update(wdt * ts); arena.update(dt);

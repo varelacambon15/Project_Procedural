@@ -396,8 +396,8 @@ body.deadeye::after, body.aegis::after { content: ""; position: fixed; inset: 0;
 body.deadeye::after { box-shadow: inset 0 0 180px rgba(255, 40, 60, .45); }
 body.aegis::after { box-shadow: inset 0 0 160px rgba(80, 255, 190, .35); }
 #xphud .bar, #xphud small { opacity: 0; transition: opacity .4s; } #xphud.showbar .bar, #xphud.showbar small { opacity: 1; }
-body.timestop #game canvas { filter: grayscale(.85) sepia(.25) contrast(1.15); transition: filter .25s; }
-body.tsinv #game canvas { filter: invert(1) hue-rotate(180deg) saturate(2.2) contrast(1.2); }
+body.timestop:not(.tsfx) #game canvas { filter: grayscale(.85) sepia(.25) contrast(1.15); transition: filter .25s; }
+body.tsinv:not(.tsfx) #game canvas { filter: invert(1) hue-rotate(180deg) saturate(2.2) contrast(1.2); }
 body.timestop::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 240px rgba(255, 220, 120, .35); }
 body.chrono #game canvas { filter: saturate(.55) contrast(1.05); }
 body.chrono::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 200px rgba(110, 170, 255, .4); }

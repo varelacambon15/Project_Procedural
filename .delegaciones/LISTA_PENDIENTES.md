@@ -173,3 +173,5 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 
 ## 12. Pedido del usuario (24/12/2026): puños
 40. **Repasar las animaciones de los puños**: al pegar (los golpes del combo, impacto y vuelta a la guardia) y al correr con las manos vacías. M.
+41. **Parada del tiempo, al estilo de «The World»** (JoJo): el gesto de manos se queda como estaba (le gusta); lo que se pule es el efecto (esfera de colores invertidos que se abre y se recoge, mundo en gris) y, sobre todo, el sonido. Sin copiar audio de la serie: sintetizado aquí. M.
+42. **Repasar otras animaciones**: deslizarse, la muerte y abrir el menú de inventario. M.

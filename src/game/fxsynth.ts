@@ -27,6 +27,14 @@ function energia(sec: number, sr: number, r: Rng, f0: number, f1: number, lp0: n
   for (let i = 0; i < o.length; i++) { const t = i / sr, f = f0 * Math.pow(f1 / f0, i / o.length) * (1 + fm * 0.12 * Math.sin(TAU * m * t)); p = (p + f / sr) % 1; q = (q + (f * a * 1.5) / sr) % 1; o[i] = saw(p) * 0.6 + saw(q) * 0.4; }
   return biq(o, "lp", lp0, 1.6, sr, lp1);
 }
+/** Peine que se desplaza: el sonido más su propio eco (de `d0` a `d1` segundos) realimentado. Es el «avión a reacción» de los efectos de cinta. */
+function peine(x: Float32Array, sr: number, d0: number, d1: number, fb: number) {
+  const N = Math.ceil(Math.max(d0, d1) * sr) + 4, l = new Float32Array(N), o = new Float32Array(x.length); let w = 0;
+  for (let i = 0; i < x.length; i++) { const d = d0 * Math.pow(d1 / d0, i / x.length) * sr, p = (w - d + N * 2) % N, a = Math.floor(p), f = p - a, e = l[a] * (1 - f) + l[(a + 1) % N] * f; o[i] = x[i] + e; l[w] = x[i] * 0.6 + e * fb; w = (w + 1) % N; }
+  return o;
+}
+/** Tic de reloj grande: engranaje metálico con caja de madera. `k` baja el tono. */
+function tic(o: Float32Array, sr: number, r: Rng, at: number, k: number, g: number) { puff(o, sr, r, at, 0.006, "hp", 3000 * k, 0.8, g * 0.9, undefined, 0.0002); modal(o, sr, at, [[2350 * k, 0.5, 0.018], [3920 * k, 0.32, 0.012], [870 * k, 0.6, 0.03], [310 * k, 0.5, 0.05]], r, g); }
 /** Cierra un bucle sin salto: la cola se cruza con el principio. */
 function bucle(x: Float32Array, sr: number, cruce = 0.12) { const c = Math.floor(cruce * sr), n = x.length - c, o = x.slice(0, n); for (let i = 0; i < c; i++) { const k = i / c; o[i] = x[i] * Math.sqrt(k) + x[n + i] * Math.sqrt(1 - k); } return o; }
 
@@ -96,6 +104,22 @@ const FX: Record<string, Make> = {
   chispa: (r, sr) => { const o = buf(0.3, sr); chasquido(o, sr, r, 0, 1.3, 5600); bombo(o, sr, 0, 520, 110, 0.01, 0.035, 0.8); add(o, env(energia(0.2, sr, r, 190, 120, 7200, 1800, 2.6), sr, 0.001, 0.035), 0, 0.7); chispas(o, sr, r, 0.004, 0.22, 120, 0.6, 5600); return sat(o, 1.4); },
   /** Implosión: todo se aspira hacia dentro (acaba en seco, justo antes del estallido). */
   succion: (r, sr) => { const o = buf(0.7, sr), x = biq(pink(o.length, r), "bp", 300, 0.9, sr, 4200), e = energia(0.7, sr, r, 70, 520, 500, 6000); for (let i = 0; i < o.length; i++) { const k = i / o.length; o[i] = (x[i] * 1.6 + e[i] * 0.5) * k * k * k * Math.min(1, (1 - k) / 0.02); } return sat(o, 1.6); },
+  /** El tiempo se para: golpe hondo y un «zuuum» que cae en picado pasando por un peine (el mismo sonido sumado a su eco de
+   *  milisegundos, cada vez más largo), con el temblor frenándose como una cinta que se detiene, y el tictac que se espacia y se hunde. */
+  tiempoPara: (r, sr) => {
+    const o = buf(3.1, sr); chasquido(o, sr, r, 0, 1.2, 2600); bombo(o, sr, 0, 190, 27, 0.09, 0.5, 1.5, 2.2); bombo(o, sr, 0.42, 88, 25, 0.12, 0.55, 0.9, 1.6);
+    const z = energia(1.9, sr, r, 760, 34, 9000, 240, 0.9), a = energia(1.9, sr, r, 1140, 51, 7000, 200, 0.4), n = biq(white(z.length, r), "bp", 7200, 0.6, sr, 260); let ph = 0;
+    for (let i = 0; i < z.length; i++) { const t = i / sr, u = t / 1.9; ph += (15 * Math.pow(1 - u, 1.6) + 1.2) / sr; z[i] = (z[i] * 0.75 + a[i] * 0.45 + n[i] * 1.1) * (0.62 + 0.38 * Math.sin(TAU * ph)) * Math.min(1, t / 0.03) * Math.pow(1 - u, 1.15); }
+    add(o, peine(z, sr, 0.0004, 0.0125, 0.72), 0, 1.15); modal(o, sr, 0.003, metal(r, 196, 0.9), r, 0.32); sat(o, 1.5);
+    for (const [t, k] of [[0.34, 1], [0.47, 0.96], [0.64, 0.9], [0.88, 0.83], [1.22, 0.75], [1.7, 0.66], [2.36, 0.56]]) tic(o, sr, r, t, k, 0.62 * Math.sqrt(k));
+    add(o, env(biq(brown(Math.ceil(2.4 * sr), r), "lp", 130, 0.8, sr, 45), sr, 0.3, 0.9), 0.3 * sr, 0.7); return o;
+  },
+  /** El tiempo sigue: lo mismo al revés (el tictac se acelera, el peine se cierra subiendo) y el mundo entra de golpe. */
+  tiempoSigue: (r, sr) => {
+    const o = buf(1.9, sr), L = 0.72; for (const t of [0, 0.2, 0.35, 0.46, 0.54, 0.6, 0.65]) tic(o, sr, r, t, 0.6 + 0.6 * t, 0.5);
+    const z = energia(L, sr, r, 44, 820, 260, 9000, 0.9), n = biq(white(z.length, r), "bp", 320, 0.6, sr, 7000); for (let i = 0; i < z.length; i++) z[i] = (z[i] * 0.8 + n[i] * 1.1) * Math.pow(i / z.length, 2.2);
+    add(o, peine(z, sr, 0.0125, 0.0004, 0.72), 0, 1.2); chasquido(o, sr, r, L, 1.7, 3800); bombo(o, sr, L, 230, 36, 0.06, 0.32, 1.6); add(o, env(biq(pink(Math.ceil(1.1 * sr), r), "lp", 5200, 0.7, sr, 200), sr, 0.002, 0.24), L * sr, 1.3); return sat(o, 1.5);
+  },
   // ---- bucles (duran lo que dure el efecto; el tono sube con la carga)
   carga: (r, sr) => { const o = energia(1.72, sr, r, 74, 74, 1500, 1500, 1.8); add(o, energia(1.72, sr, r, 111, 111, 2600, 2600, 0.7), 0, 0.5); add(o, biq(pink(o.length, r), "bp", 900, 0.7, sr), 0, 0.9); chispas(o, sr, r, 0, 1.7, 9, 0.5); chispas(o, sr, r, 0.6, 1.1, 14, 0.4); return bucle(sat(o, 1.1), sr); },
   zumbido: (r, sr) => { const o = energia(1.32, sr, r, 148, 148, 1900, 1900, 3); for (let i = 0; i < o.length; i++) o[i] *= 0.7 + 0.3 * Math.sin(TAU * 11.67 * i / sr); chispas(o, sr, r, 0, 1.3, 12, 0.45); chispas(o, sr, r, 0.65, 0.65, 12, 0.3); return bucle(o, sr); },
@@ -103,16 +127,16 @@ const FX: Record<string, Make> = {
   vortice: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 420, 1.1, sr), h = biq(pink(o.length, r), "bp", 760, 2.4, sr); for (let i = 0; i < o.length; i++) { const t = i / sr; o[i] = o[i] * 1.9 * (0.65 + 0.35 * Math.sin(TAU * 3 * t)) + h[i] * 2.4 * (0.5 + 0.5 * Math.sin(TAU * 3 * t + 1.4)); } add(o, energia(2.12, sr, r, 43, 43, 420, 420, 2), 0, 0.8); return bucle(sat(o, 1.2), sr); },
   fuego: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 520, 0.7, sr); for (let i = 0; i < o.length; i++) o[i] *= 1.6; add(o, biq(pink(o.length, r), "bp", 1100, 0.5, sr), 0, 0.8); for (let i = 0; i < 46; i++) puff(o, sr, r, r() * 2, 0.004 + r() * 0.02, "bp", 1200 + r() * 3600, 1, 0.5 * r() * r(), undefined, 0.0003); return bucle(o, sr); },
 };
-export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego";
+export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "tiempoPara" | "tiempoSigue" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego";
 export const FX_BUCLES = ["carga", "zumbido", "chorro", "vortice", "fuego"] as const;
 export type FxBucle = (typeof FX_BUCLES)[number];
 export const FX_IDS = Object.keys(FX) as FxSoundId[];
 /** Variantes: las que se repiten mucho, tres; así no suena dos veces igual seguidas. */
-export const variantes = (id: FxSoundId) => ((FX_BUCLES as readonly string[]).includes(id) ? 1 : id === "succion" ? 1 : ["boom", "plasma", "rayo", "chispa"].includes(id) ? 3 : 2);
+export const variantes = (id: FxSoundId) => ((FX_BUCLES as readonly string[]).includes(id) ? 1 : id === "succion" || id.startsWith("tiempo") ? 1 : ["boom", "plasma", "rayo", "chispa"].includes(id) ? 3 : 2);
 export function renderFx(id: FxSoundId, v = 0, sr = FX_SR): Float32Array {
   const loop = (FX_BUCLES as readonly string[]).includes(id), x = FX[id](mulberry32(hashString(`fx:${id}:${v}`)), sr);
   // Pegada: los primeros 50 ms van por delante de todo lo demás; la saturación del final los redondea
-  if (!loop && id !== "succion") { const p = peak(x); for (let i = 0; i < x.length; i++) x[i] = Math.tanh((x[i] / p) * (0.95 + 1.15 * Math.exp(-i / (sr * 0.045)))); }
+  if (!loop && id !== "succion" && !id.startsWith("tiempo")) { const p = peak(x); for (let i = 0; i < x.length; i++) x[i] = Math.tanh((x[i] / p) * (0.95 + 1.15 * Math.exp(-i / (sr * 0.045)))); }
   let m = 0; for (const s of x) m += s; m /= x.length; const k = (loop ? 0.6 : 0.95) / Math.max(1e-6, peak(x)); // (sin componente continua y con el pico fijo: el volumen lo decide fxsound.ts)
   for (let i = 0; i < x.length; i++) x[i] = (x[i] - m) * k * (loop ? 1 : Math.min(1, (x.length - i) / (sr * 0.03)));
   return x;

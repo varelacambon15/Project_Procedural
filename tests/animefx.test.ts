@@ -31,12 +31,16 @@ describe("motor de efectos", () => {
 describe("recetas del sonido", () => {
   const rms = (x: Float32Array, a: number, b: number) => { const i0 = Math.floor(a * FX_SR), i1 = Math.min(x.length, Math.floor(b * FX_SR)); let s = 0; for (let i = i0; i < i1; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, i1 - i0)); };
   it("los golpes pegan: el pico llega antes de 60 ms y el arranque manda sobre la cola", () => {
-    for (const id of FX_IDS.filter((x) => x !== "succion" && !(FX_BUCLES as readonly string[]).includes(x))) {
+    for (const id of FX_IDS.filter((x) => x !== "succion" && !x.startsWith("tiempo") && !(FX_BUCLES as readonly string[]).includes(x))) {
       const x = renderFx(id); let m = 0, i0 = 0; x.forEach((v, i) => { expect(Number.isFinite(v)).toBe(true); if (Math.abs(v) > m) { m = Math.abs(v); i0 = i; } });
       expect(i0 / FX_SR, id).toBeLessThan(0.06); expect(m, id).toBeLessThanOrEqual(1); expect(m, id).toBeGreaterThan(0.85); expect(rms(x, 0, 0.06) / rms(x, 0.3, 0.9), id).toBeGreaterThan(2); expect(Math.abs(x[x.length - 1]), id).toBeLessThan(0.01);
     }
   }, 20000);
   it("los bucles cierran sin salto y a nivel parejo", () => { for (const id of FX_BUCLES) { const x = renderFx(id); let d = 0; for (let i = 1; i < 4000; i++) d = Math.max(d, Math.abs(x[i] - x[i - 1])); expect(Math.abs(x[0] - x[x.length - 1]), id).toBeLessThanOrEqual(d * 1.2); const a = rms(x, 0, 0.4), b = rms(x, 0.5, 0.9); expect(a / b, id).toBeGreaterThan(0.55); expect(a / b, id).toBeLessThan(1.8); } }, 20000);
+  it("el tiempo se para con un golpe y se va apagando; y al seguir, sube hasta el golpe", () => {
+    const a = renderFx("tiempoPara"), b = renderFx("tiempoSigue"); for (const x of [a, b]) for (const v of x) if (!Number.isFinite(v) || Math.abs(v) > 1) throw new Error("fuera de rango");
+    expect(rms(a, 0, 0.5)).toBeGreaterThan(rms(a, 1, 1.5) * 1.4); expect(rms(a, 1, 1.5)).toBeGreaterThan(rms(a, 2.5, 3)); expect(rms(b, 0.5, 0.7)).toBeGreaterThan(rms(b, 0.1, 0.3) * 1.5); expect(rms(b, 0.72, 0.9)).toBeGreaterThan(rms(b, 0.2, 0.5) * 2);
+  });
   it("la misma variante sale siempre igual y otra variante es otra", () => { expect(renderFx("chispa", 1)).toEqual(renderFx("chispa", 1)); expect(renderFx("chispa", 1)).not.toEqual(renderFx("chispa", 2)); });
 });
 
