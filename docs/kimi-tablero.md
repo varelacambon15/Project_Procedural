@@ -13,7 +13,8 @@ Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no com
 | C | navegacion-coherente (turno 1) | lanzada | `kimi/c-navegacion-coherente` | — | pendiente | capturas si hay herramienta |
 | D | musica-transiciones (turno 1) | entregada (revisada por el coordinador) | `kimi/d-musica-transiciones` | `2244887e` | coordinator repeat: 32/32 (`musica-entradas` 18 + `music` 8 + `tension` 6), `tsc` 0; carga lenta 10 s −40 → 0 dB | escucha real, Android, navegador en partida, red lenta real; final audible de `ambient-03.ogg` |
 | D | economia-100h (turno 2) | entregada (revisada por el coordinador) | `kimi/d-economia-100h` | `acda81f6` | solo docs/datos: corrida n=200 horizonte 100 h (59,4 s) contrastada con JSON; informe 375 palabras; `src/` intacto | cola larga real no medida (parada temprana de `trayecto()`); jugador humano; hack |
-| D | hall-detalle (turno 3) | en curso (subagente D, Ember OpenCode) | `kimi/d-hall-detalle` | — | auditoría contra `docs/HALL_PROPUESTA_80A.md` + detalle mínimo con piezas existentes | captura en juego si no hay navegador libre |
+| D | hall-detalle (turno 3) | entregada con revisión visual pendiente (no aceptada visualmente) | `kimi/d-hall-detalle` | `868d2401` | coordinator repeat: 9/9 (`hallkit` 4 + `hallatrezo` 5), `tsc` 0; bandas 16→22, total 176→176, colisiones 55→55 | **después no visto**: sin captura posterior, fps ni móvil |
+| D | volumen-igualado (turno 4) | en curso (subagente D, Ember OpenCode) | `kimi/d-volumen-igualado` | — | informe de mezcla pendiente con medidores de `tools/audio/` | escucha real/altavoces/Android |
 | — | estado-al-dia (previa) | entregada | `kimi/estado-al-dia` | `66cfa560` | solo docs (74 líneas) | tsc/tests diferidos por línea base |
 | — | textos-idiomas (previa) | entregada | `kimi/textos-idiomas` | `8e941329` | 13/13 tests, tsc 0 | navegador en juego |
 
