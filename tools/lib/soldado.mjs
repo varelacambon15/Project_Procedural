@@ -24,7 +24,8 @@ function bola([x, y, z], [rx, ry, rz], n) { const g = new THREE.IcosahedronGeome
 
 /**
  * `receta` = { alto, triangulos, lejos, ranuras: { mat_visor: [n…], … }, blandas: [n…], a: { "12": "mov_muslo_der" }, fuera: [n…],
- * franjas: [{ pieza, y: [desde, hasta], ranura }] (una pieza con dos materiales: la rendija del visor) } con números de
+ * sinBolas: true en los androides (su articulación ya está modelada),
+ * franjas: [{ pieza, y: [desde, hasta], x?: [desde, hasta], ranura }] (una pieza con dos materiales: la rendija del visor) } con números de
  * pieza de Tripo. Lo que no se nombra va a `mat_chaleco`. Las piezas rígidas van enteras a un segmento; las `blandas`
  * (tela) se cortan por la articulación. Devuelve { cerca, lejos (GLB), informe }.
  */
@@ -53,13 +54,13 @@ export function importarSoldado(rig, sep, receta) {
   const cad = [["izq", 3, 4], ["der", 7, 8], ["izq", 5, 6], ["der", 9, 10]]; m.R = Int32Array.from({ length: NT }, (_, t) => t);
   const franjas = (receta.franjas ?? []).map((f) => ({ ...f, y: f.y.map((v) => v), r: RAN.indexOf(f.ranura) }));
   for (const y of [piv.mov_antebrazo_izq[1], piv.mov_espinilla_izq[1], ...franjas.flatMap((f) => f.y)]) m = M.partir(m, 1, y);
-  { const C = centros(m); m.R = Int32Array.from(m.R, (t, q) => { let s = Math.floor(base[t] / K); if (blandas.has(id[t])) for (const [, a, b] of cad) if (s === a || s === b) s = C[q * 3 + 1] > piv[SEG[b]][1] ? a : b; const y = C[q * 3 + 1], f = franjas.find((x) => x.pieza === id[t] && y > x.y[0] && y < x.y[1]); return fuera.has(id[t]) ? -1 : s * K + (f ? f.r : base[t] % K); }); }
+  { const C = centros(m); m.R = Int32Array.from(m.R, (t, q) => { let s = Math.floor(base[t] / K); if (blandas.has(id[t])) for (const [, a, b] of cad) if (s === a || s === b) s = C[q * 3 + 1] > piv[SEG[b]][1] ? a : b; const y = C[q * 3 + 1], f = franjas.find((x) => x.pieza === id[t] && y > x.y[0] && y < x.y[1] && (!x.x || (C[q * 3] > x.x[0] && C[q * 3] < x.x[1]))); return fuera.has(id[t]) ? -1 : s * K + (f ? f.r : base[t] % K); }); }
   m = M.compactar(M.quedarse(m, (t) => m.R[t] >= 0)); { const q = M.soldar(m, 1e-5), S = Int32Array.from(q.R); limpiarManchas(q, S, areas(q), 0.0006); q.R = S; m = q; }
   m = M.compactar(M.sinMotas(m, 0.006).m); M.enderezar(m); const fina = { P: m.P.slice(), T: m.T.slice(), R: m.R.slice() };
   // Bolas de articulación, de la tela del segmento de arriba
   const caja = (s, y, d) => { const L = []; for (let i = 0; i < fina.T.length; i++) if (Math.floor(fina.R[Math.floor(i / 3)] / K) === s) { const q = fina.T[i] * 3; if (Math.abs(fina.P[q + 1] - y) < d) L.push(fina.P[q], fina.P[q + 1], fina.P[q + 2]); } return L.length > 9 ? M.cajaDe(L) : null; };
-  const bolas = []; for (const [, a, b] of cad) { const p = piv[SEG[b]], q = caja(b, p[1] - 0.012, 0.014); if (!q) continue; const rx = (q.hi[0] - q.lo[0]) / 2, rz = (q.hi[2] - q.lo[2]) / 2; bolas.push([a, [(q.lo[0] + q.hi[0]) / 2, p[1], (q.lo[2] + q.hi[2]) / 2], [rx * 0.78, Math.min(rx, rz) * 0.78, rz * 0.78]]); }
-  for (const l of ["izq", "der"]) { const s = l === "der" ? 1 : -1, br = piv[`mov_brazo_${l}`], mu = piv[`mov_muslo_${l}`]; bolas.push([1, [br[0], br[1] - 0.01, br[2] - s * 0.012], [0.062, 0.062, 0.058]], [0, [mu[0], mu[1] - 0.02, mu[2]], [0.085, 0.08, 0.075]]); } { const c = piv.mov_cabeza; bolas.push([1, [c[0], c[1] + 0.02, c[2]], [0.058, 0.07, 0.056]]); const q = piv.mov_torso; bolas.push([0, [q[0], q[1], q[2]], [0.105, 0.09, 0.14]]); }
+  const bolas = []; if (!receta.sinBolas) for (const [, a, b] of cad) { const p = piv[SEG[b]], q = caja(b, p[1] - 0.012, 0.014); if (!q) continue; const rx = (q.hi[0] - q.lo[0]) / 2, rz = (q.hi[2] - q.lo[2]) / 2; bolas.push([a, [(q.lo[0] + q.hi[0]) / 2, p[1], (q.lo[2] + q.hi[2]) / 2], [rx * 0.78, Math.min(rx, rz) * 0.78, rz * 0.78]]); }
+  if (!receta.sinBolas) for (const l of ["izq", "der"]) { const s = l === "der" ? 1 : -1, br = piv[`mov_brazo_${l}`], mu = piv[`mov_muslo_${l}`]; bolas.push([1, [br[0], br[1] - 0.01, br[2] - s * 0.012], [0.062, 0.062, 0.058]], [0, [mu[0], mu[1] - 0.02, mu[2]], [0.085, 0.08, 0.075]]); } if (!receta.sinBolas) { const c = piv.mov_cabeza; bolas.push([1, [c[0], c[1] + 0.02, c[2]], [0.058, 0.07, 0.056]]); const q = piv.mov_torso; bolas.push([0, [q[0], q[1], q[2]], [0.105, 0.09, 0.14]]); }
   const suelo = -M.cajaDe(m.P, m.T).lo[1], hacer = (meta, det) => {
     const nb = 20 * (det + 1) ** 2 * bolas.length; let q = m; M.tapar(q = { P: q.P.slice(), T: q.T.slice(), R: q.R.slice() }, { max: 0.02 });
     // (la cabeza y el pecho son lo que se mira: pesan más al repartir los triángulos; manos y botas, algo)

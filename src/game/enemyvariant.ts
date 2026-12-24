@@ -27,7 +27,7 @@ export const THEME_DRESS: Record<FoeTheme, ThemeDress> = {
 export type Rank = 1 | 2 | 3 | 4;
 export const FOE_RANK: Record<string, Rank> = { small: 1, basic: 1, cyberpistol: 1, glitch: 1, cyberrifle: 2, cybershotgun: 2, sniper: 2, caster: 2, medic: 2, elite: 3, sturdy: 3, large: 3, guardian: 3, cyberelite: 3, commander: 4, cybercaptain: 4 };
 /** Pintura de casco y hombreras por rango (la tropa lo lleva de la tela). */
-export const RANK_PAINT: Record<Rank, number | null> = { 1: null, 2: 0x87919a, 3: 0xb98a2c, 4: 0xe2dccb };
+export const RANK_PAINT: Record<Rank, number | null> = { 1: null, 2: 0x87919a, 3: 0x7c6234, 4: 0xb9b3a2 };
 /** Símbolo del papel, en la espalda. */
 export type Role = "asalto" | "corta" | "tirador" | "energia" | "medico" | "escudo" | "pesado" | "mando" | "fallo";
 export const FOE_ROLE: Record<string, Role> = { small: "asalto", basic: "asalto", cyberpistol: "asalto", cyberrifle: "asalto", cybershotgun: "corta", sniper: "tirador", caster: "energia", medic: "medico", elite: "pesado", cyberelite: "pesado", sturdy: "pesado", large: "pesado", guardian: "escudo", commander: "mando", cybercaptain: "mando", glitch: "fallo" };

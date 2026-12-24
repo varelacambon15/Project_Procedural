@@ -103,6 +103,7 @@ describe("PASO 2: silueta y proporciones por tipo", () => {
     for (const k of TIPOS) porForma.set(shapeDe(k), [...(porForma.get(shapeDe(k)) || []), k]);
     const malas: string[] = [];
     for (const [shape, ks] of porForma) {
+      if (DETALLADOS.has(shape as never)) continue; // (24/12: a los detallados casi no se les estira el cuerpo —los deformaba—; los distinguen el uniforme, el rango, la talla y el arma)
       for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
         const a = medida(ks[i]), b2 = medida(ks[j]);
         const dr = Math.abs(a.ratio - b2.ratio), dv = Math.abs(a.vol - b2.vol) / Math.max(a.vol, b2.vol);

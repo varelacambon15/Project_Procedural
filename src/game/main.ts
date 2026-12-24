@@ -593,7 +593,7 @@ async function boot() {
       const t0 = sim.firstHit.get(d); if (t0 != null) { sim.ttk = performance.now() / 1000 - t0; sim.firstHit.delete(d); }
       // Botín y créditos: solo los enemigos de las oleadas (los blancos de práctica reaparecen y no sueltan nada)
       if (!d.respawn) {
-        const sc = d.kind.scale ?? 1, src: LootSource = d.kind.boss || sc >= 1.3 ? "big" : sc < 0.85 ? "small" : "normal";
+        const sc = d.kind.scale ?? 1, src: LootSource = d.kind.boss || sc >= 1.3 || d.kind.key === "large" ? "big" : sc < 0.85 ? "small" : "normal";
         earn(Math.round((d.kind.boss ? SHOP.income.boss : SHOP.income[src as "small" | "normal" | "big"]) * curPerks.fortune));
         gainXp(killXp(d.kind.key, d.kind.level));
         dropLoot(src, d.group.position);
@@ -605,7 +605,7 @@ async function boot() {
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     shake(n) { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
-    extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
+    extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 || d.kind.key === "large" ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
   });
   gun.env = weaponEnv;
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas

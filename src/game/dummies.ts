@@ -70,9 +70,9 @@ export function impactKnock(dmg: number, big: boolean, mass: number, fixed = fal
 }
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
-  small: { key: "small", health: 150, level: 8, scale: 0.72, cy: 1.05, top: 1.85, melee: "pistol" },
+  small: { key: "small", health: 150, level: 8, scale: 0.8, cy: 1.05, top: 1.85, melee: "pistol" },
   basic: { key: "basic", health: 300, level: 10, cy: 1.08, top: 1.91, melee: "smg" },
-  large: { key: "large", health: 1600, level: 14, scale: 1.4, cy: 1.1, top: 1.95, melee: "shotgun" },
+  large: { key: "large", health: 1600, level: 14, scale: 1.25, cy: 1.1, top: 1.95, melee: "shotgun" },
   sturdy: { key: "sturdy", health: 750, level: 12, scale: 1.04, cy: 1.1, top: 1.95, melee: "shotgun" },
   elite: { key: "elite", health: 1400, level: 15, scale: 1.08, cy: 1.09, top: 1.93, melee: "rifle" },
   boss: { key: "boss", health: 7000, level: 20, scale: 1.7, boss: true, cy: 1.32, top: 2.33, melee: "shotgun" },
@@ -328,7 +328,7 @@ export class Dummy {
   private glowSkip = new Set<THREE.MeshStandardMaterial>(); private baseEm: THREE.Color[] = [];
   private home = new THREE.Vector3(); private heads: { m: THREE.Mesh; z: number }[] = [];
   /** ¿Lleva blindaje? (los impactos suenan y saltan chispas metálicas) */
-  get armored() { return /^(sturdy|elite|large|boss|warden)$/.test(this.kind.key) || !!this.kind.shape || !!this.look?.extras.includes("vest"); }
+  get armored() { return /^(sturdy|elite|large|boss|warden)$/.test(this.kind.key) || !!this.kind.shape || this.android || !!this.look?.extras.includes("vest"); }
   get helmeted() { return /^(boss|warden)$/.test(this.kind.key) || !!this.look?.extras.includes("helmet"); }
   /** Sonido de un golpe cuerpo a cuerpo en este enemigo: tañido en blindaje, escudo y casco; golpe en carne en el resto. */
   impactSound(zone: Zone): "head" | "body" | "metal" { return zone === "shield" ? "metal" : zone === "head" ? (this.helmeted ? "metal" : "head") : zone === "body" && this.armored ? "metal" : "body"; }
@@ -435,7 +435,9 @@ export class Dummy {
   /** Vida máxima total (todas las capas). */
   get maxHp() { return this.layers.reduce((a, l) => a + l.max, 0); }
   /** Robot (chatarra y chispas en vez de cubitos de colores). */
-  get mech() { return !!this.kind.shape && this.kind.shape !== "humanoid"; }
+  get mech() { return this.kind.shape ? this.kind.shape !== "humanoid" : this.android; }
+  /** Androide: cuerpo de soldado por dentro (pose, armas, zonas), pero es una máquina. */
+  private get android() { return humanoidFor(this.kind.key) === "androide_ligero"; }
   /** ¿Carbonizado? (muerte por fuego; para pruebas). */
   get burned() { return this.charred; }
   /** Sin ragdoll (se deshizo entero o el corte se llevó el torso): cae con la animación de siempre. */

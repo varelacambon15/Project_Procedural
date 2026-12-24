@@ -20,12 +20,12 @@ export const isModelShape = (s: unknown): s is ModelShape => typeof s === "strin
 
 // ---------- Soldados y humanoides de Blender (encargo 72, `raw/pack18_soldados_seg`) ----------
 /** Humanoides segmentados por codo y rodilla: 11 raíces independientes sobre su pivote (`pelvis`, `mov_*`). */
-export type HumanoidShape = "soldado_base" | "soldado_comandante" | "soldado_francotirador" | "soldado_pesado" | "humanoide_asesino" | "humanoide_berserker" | "humanoide_granadero" | "humanoide_incinerador" | "humanoide_invocador";
-export const HUMANOID_SHAPES: readonly HumanoidShape[] = ["soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_granadero", "humanoide_incinerador", "humanoide_invocador"];
+export type HumanoidShape = "androide_ligero" | "soldado_base" | "soldado_comandante" | "soldado_francotirador" | "soldado_pesado" | "humanoide_asesino" | "humanoide_berserker" | "humanoide_granadero" | "humanoide_incinerador" | "humanoide_invocador";
+export const HUMANOID_SHAPES: readonly HumanoidShape[] = ["androide_ligero", "soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_granadero", "humanoide_incinerador", "humanoide_invocador"];
 export const isHumanoidShape = (s: unknown): s is HumanoidShape => typeof s === "string" && (HUMANOID_SHAPES as readonly string[]).includes(s);
 /** Reparto tipo de enemigo → modelo humanoide (la silueta distingue al tipo; el color, de lejos). */
 export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
-  small: "humanoide_asesino", basic: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
+  small: "androide_ligero", basic: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
   elite: "soldado_comandante", commander: "soldado_comandante", boss: "humanoide_berserker", warden: "humanoide_berserker",
   carrion: "humanoide_incinerador", butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
   caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
@@ -34,7 +34,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   cybergrenadier: "humanoide_granadero", cyberelite: "soldado_comandante", cybercaptain: "humanoide_incinerador",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
-export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.841, humanoide_asesino: 1.749, humanoide_berserker: 2.198, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
+export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero: 1.8, soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.88, humanoide_asesino: 1.749, humanoide_berserker: 1.92, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
 /** Modelo humanoide que le toca a un tipo de enemigo (null si no es humanoide). */
 export const humanoidFor = (kindKey: string): HumanoidShape | null => HUMANOID_FOR_KIND[kindKey] ?? null;
 
@@ -310,7 +310,7 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
     { hueso: "mov_torso", cara: "atras", v: 0.6, tam: [0.14, 0.30, 0.26], ranura: "oscuro" },
     { hueso: "mov_torso", cara: "atras", u: -0.5, v: 0.9, tam: [0.03, 0.40, 0.03], ranura: "oscuro" }] },
   // E35 Fallo de código: casco grande, placas desparejadas y una antena torcida.
-  glitch: { torso: [0.94, 1, 1.13], cabeza: 1.12, equipo: [
+  glitch: { torso: [0.96, 1, 1.08], cabeza: 1.12, equipo: [
     { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.9, tam: [0.18, 0.14, 0.10], ranura: "acento" },
     { hueso: "mov_cabeza", cara: "alto", u: 0.45, v: 0.6, tam: [0.03, 0.24, 0.03], ranura: "acento" }] },
   // E06 Soldados cibernéticos: fusilero (ancho y con carga a la espalda), pistolero (ligero, solo funda y antena) y
@@ -451,7 +451,7 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
 }
 
 /** Humanoides de Tripo (24/12): ~8.000 triángulos con el equipo modelado y versión ligera en `enemigos/lejos/`. */
-export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_invocador"]);
+export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["androide_ligero", "soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_invocador"]);
 
 /**
  * PASO 2 (16/12): proporción y bulto propios por tipo. Se llama al montar el modelo (`Dummy.useModel`), DESPUÉS
@@ -466,10 +466,12 @@ export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["soldado_
 export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.Object3D>, kindKey: string, mochila: Mochila = "caja") {
   const S = HUMANOID_SILUETA[kindKey];
   if (!S) return;
+  // (los detallados ya traen su silueta: el estirón por tipo, pensado para los modelos viejos, los deformaba; queda un tercio)
+  const detallado = DETALLADOS.has(root.name.replace("modelo_", "")), K = detallado ? 0.35 : 1;
   const pone = (n: string, s: [number, number, number] | number) => {
     const o = rig.get(n) ?? root.getObjectByName(n);
     if (!o) return;
-    const v = typeof s === "number" ? [s, s, s] : s;
+    const v = (typeof s === "number" ? [s, s, s] : s).map((x) => 1 + (x - 1) * K);
     o.scale.set(v[0], v[1], v[2]);
   };
   if (S.torso) pone("mov_torso", S.torso);
@@ -478,7 +480,7 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
   if (S.muslo) for (const s of ["der", "izq"]) pone(`mov_muslo_${s}`, S.muslo);
   const ranuras = ranurasDelModelo(root);
   // (los soldados de Tripo ya traen bolsas, correas y placas modeladas: los bultos por código encima estorban)
-  if (DETALLADOS.has(root.name.replace("modelo_", ""))) { root.updateMatrixWorld(true); return; }
+  if (detallado) { root.updateMatrixWorld(true); return; }
   for (const prenda of equipoDe(kindKey, rig, root, mochila)) {
     const hueso = rig.get(prenda.hueso) ?? root.getObjectByName(prenda.hueso);
     if (!hueso) continue;
