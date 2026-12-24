@@ -2486,10 +2486,8 @@ export class Gun {
       const heave = 0.5 + 0.5 * Math.cos(this.fistRun * 2); // dos pisadas por zancada: el cuerpo baja en cada apoyo
       // (la guardia se mantiene visible: al esprintar sube ~2 cm en vez de hundirse fuera de pantalla)
       base.z -= 0.022 * wk * run; base.y += (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * 0.004 * wk; // (al andar, como estaba)
-      // Arco corto con ambos codos flexionados, en oposición a la zancada.
-      base.z -= 0.0045 * run * sp;
-      base.y += (0.001 + 0.0045 * run - 0.0005 * heave) * sp;
-      base.x -= side * 0.001 * run * sp;
+      // Carrera: el brazo pivota en el hombro con el codo doblado; el puño sube y se cierra hacia el centro al ir adelante, y baja y se abre al ir atrás
+      base.z -= (0.03 + 0.07 * run) * sp; base.y += (0.004 + 0.044 * run - 0.012 * heave) * sp; base.x += side * (0.008 - 0.022 * run) * sp;
       // Deslizándose: la izquierda se abre y baja hacia el suelo para el equilibrio; la derecha se queda en guardia, más recogida
       if (this.slideA > 0.001) base.add((side < 0 ? new THREE.Vector3(-0.055, -0.062, 0.02) : new THREE.Vector3(-0.045, 0.026, 0.012)).multiplyScalar(this.slideA));
       const hitting = this.punchT > 0 && side === this.punchSide;
@@ -2505,7 +2503,7 @@ export class Gun {
       const rest = this.restFore[side > 0 ? 1 : 0], stride = Math.min(1, sp + wk);
       if (!hitting && rest && stride > 0) { pose.foreDir = rest.clone(); pose.foreMix = Math.min(1, stride * 3); }
       if (sp > 0.001) { // (corriendo, brazo y mano cabecean juntos con la zancada: la muñeca no se dobla)
-        const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler((0.056 * run - 0.005) * sp * (1 - (hitting ? ext : 0)), side * 0.023 * run * sp * (1 - (hitting ? ext : 0)), 0));
+        const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler((0.2 * run - 0.05) * sp * (1 - (hitting ? ext : 0)), side * 0.1 * run * sp * (1 - (hitting ? ext : 0)), 0));
         pose.orient.premultiply(swing);
         pose.foreDir?.applyQuaternion(swing);
       }
