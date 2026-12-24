@@ -13,6 +13,7 @@ import { pieza3d, preparaSuper3d } from "./super3d";
 import { HoloTirador } from "./holotirador";
 import { segmentBlocked } from "./projblock";
 import { DISCO_COLOR, DiscoCorte } from "./discocorte";
+import { COLOSO_COLOR, Coloso, preparaColoso } from "./coloso";
 
 /** Lo que `SuperFx` presta: escena, efectos, daño en área y cámara. */
 export interface Kit {
@@ -21,11 +22,11 @@ export interface Kit {
   blast(o: THREE.Vector3, dmg: number, r: number, element: Element, push: number): void;
   punch(fov: number, roll?: number): void; slowmo(sec: number, k?: number): void;
 }
-export const PLUS_IDS = ["disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend"] as const;
+export const PLUS_IDS = ["disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend", "mech"] as const;
 export type PlusId = (typeof PLUS_IDS)[number];
 export const esPlus = (id: SuperId | null | undefined): id is PlusId => (PLUS_IDS as readonly string[]).includes(id ?? "");
 /** Color de la energía de cada una. */
-export const PLUS_COLOR: Record<PlusId, number> = { disc: DISCO_COLOR, swap: 0xc060ff, mutiny: 0xff3060, echoes: 0x5ad0ff, titan: 0xffa030, leviathan: 0x30d8ff, rift: 0xd8e4ff, ascend: 0xffd850 };
+export const PLUS_COLOR: Record<PlusId, number> = { disc: DISCO_COLOR, swap: 0xc060ff, mutiny: 0xff3060, echoes: 0x5ad0ff, titan: 0xffa030, leviathan: 0x30d8ff, rift: 0xd8e4ff, ascend: 0xffd850, mech: COLOSO_COLOR };
 
 const Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0);
 const azar = (a: number, b: number) => a + Math.random() * (b - a);
@@ -60,7 +61,10 @@ export class SuperPlus {
   private corte: { velo: THREE.Mesh; list: Dummy[]; planos: { n: THREE.Vector3; p: THREE.Vector3 }[]; next: number; hecho: boolean } | null = null;
   private bolas: { p: THREE.Vector3; v: THREE.Vector3; t: number }[] = []; private tiroT = 0; private mano = 1; private patada = [0, 0]; private alza = 0;
   /** Gatillo apretado (Ascensión): lo pone main.ts cada fotograma. */ gatillo = false;
-  constructor(private k: Kit) { preparaSuper3d(); }
+  constructor(private k: Kit) { preparaSuper3d(); preparaColoso(); }
+  /** Lo que se pulsa dentro del Coloso: lo pone main.ts cada fotograma. */ mando = { fire: false, aim: false, kick: false, vel: 0, suelo: true };
+  private coloso: Coloso | null = null;
+  /** ¿Dentro de la armadura (o cerrándose)? Manda ella sobre las manos y los botones. */ get blindado() { return !!this.coloso && !this.coloso.fin && this.id === "mech" && !this.fin; }
 
   private get f() { return this.k.fx(); }
   private ojo(o: THREE.Vector3) { const v = this.k.hooks.view?.(); return v ?? { o: o.clone().setY(o.y + 1.6), dir: new THREE.Vector3(0, 0, -1) }; }
@@ -102,6 +106,7 @@ export class SuperPlus {
         }
         F.onda(pie, this.col, 6, "energia"); this.k.punch(5, 0); H.flash?.(0.2, this.col); H.shake(0.15); return true;
       }
+      case "mech": { if (!this.coloso) return false; this.coloso.arranca(o); H.flash?.(0.25, this.col); return true; }
       case "titan": {
         const d = eye.dir.clone().setY(0); if (d.lengthSq() < 1e-4) d.set(0, 0, -1); d.normalize(); this.puno0.copy(o);
         // (las paredes lo paran; las coberturas, que quedan por debajo de los 2,6 m, se las lleva por delante)
@@ -138,14 +143,17 @@ export class SuperPlus {
   /** Un fotograma del efecto (`t` segundos desde que se desató). */
   tick(id: PlusId, t: number, dt: number, o: THREE.Vector3) {
     if (id === "disc") this.discoTick(dt); else if (id === "swap") this.ceboTick(t, dt); else if (id === "mutiny") this.motinTick(t, dt); else if (id === "echoes") this.ecosTick(t, dt, o);
-    else if (id === "titan") this.punoTick(t, dt, o); else if (id === "leviathan") this.sierpeTick(t, dt, o); else if (id === "rift") this.corteTick(t, o); else this.ascensoTick(dt, o);
+    else if (id === "titan") this.punoTick(t, dt, o); else if (id === "leviathan") this.sierpeTick(t, dt, o); else if (id === "rift") this.corteTick(t, o); else if (id === "mech") { this.coloso ? this.coloso.manda(dt, o, this.mando, 1 - t / this.k.dur("mech")) : (this.fin = true); } else this.ascensoTick(dt, o);
   }
 
   // ---------- Disco cortante (discocorte.ts) ----------
   /** Invocación en curso (antes de desatarse): el disco va creciendo sobre la mano. */
-  carga(id: PlusId, k: number, dt: number, o: THREE.Vector3) { if (id !== "disc") return; const e = this.ojo(o); (this.disco ??= new DiscoCorte(this.k)).forma(k, dt, e.o, e.dir); }
+  carga(id: PlusId, k: number, dt: number, o: THREE.Vector3, t = 0) {
+    if (id === "mech") { const c = this.k.hooks.camara?.(); if (c) { if (this.coloso?.fin) this.coloso = null; (this.coloso ??= new Coloso(this.k, c)).monta(t, dt); } return; }
+    if (id !== "disc") return; const e = this.ojo(o); (this.disco ??= new DiscoCorte(this.k)).forma(k, dt, e.o, e.dir); }
   private discoTick(dt: number) { if (!this.disco || this.disco.fin) { this.fin = true; return; } this.disco.vuelo(dt); }
-  /** Quita el disco a medio formar (te cortan la invocación). */ quitaDisco() { this.disco?.quita(); this.disco = null; }
+  /** Quita lo que estaba a medio formar (te cortan la invocación). */ quitaDisco() { this.disco?.quita(); this.disco = null; }
+  corta() { this.quitaDisco(); this.coloso?.quita(); this.coloso = null; }
 
   // ---------- Permuta ----------
   /** Dónde está el cebo (los enemigos van a por él), o null. */
@@ -304,6 +312,7 @@ export class SuperPlus {
   }
   /** Manos durante la Ascensión: palmas al frente que se turnan al disparar; sin disparar, puños a los lados. */
   manos(): { right: HandPose; left: HandPose; lower: number; fov: number; roll: number; pitch: number } | null {
+    if (this.id === "mech" && !this.fin && this.coloso) { const f = (s: number): HandPose => ({ pos: new THREE.Vector3(0.3 * s, -1.6, 0.1), orient: new THREE.Quaternion(), curl: { fingers: [0.6, 0.6, 0.6, 0.6], thumb: 0.5 } }); return { right: f(1), left: f(-1), lower: 1, fov: 0, roll: 0, pitch: 0 }; }
     if (!this.ascendido) return null; const t = performance.now() / 1000, k = this.alza * this.alza * (3 - 2 * this.alza);
     const h = (s: number, kick: number): HandPose => {
       const p = new THREE.Vector3(s * 0.24, -0.42 - (s < 0 ? 0.08 : 0), -0.3).lerp(new THREE.Vector3(s * (0.19 - 0.03 * kick), -0.185 + 0.012 * Math.sin(t * 2.2 + s) + 0.03 * kick, -0.44 - 0.12 * Math.sin(Math.PI * Math.min(1, kick)) + 0.03 * (1 - kick)), k), g = THREE.MathUtils.degToRad;
@@ -314,6 +323,7 @@ export class SuperPlus {
 
   /** Acaba el efecto (por tiempo, porque ya está o porque se corta). `seco` = sin remate: cambio de zona o muerte. */
   acaba(id: PlusId, o: THREE.Vector3, seco = false) {
+    if (this.coloso) { if (seco) { this.coloso.quita(); this.coloso = null; } else this.coloso.suelta(o); }
     const F = this.f, P = this.k.power();
     if (!seco) {
       if (id === "swap" && this.cebo) { const d = this.cebo.d, c = d.center; F.explosion(c, this.col, 2.4, { rayos: true }); if (d.alive) this.golpea(d, (SUPERS.swap.damage ?? 420) * P); this.k.hooks.sound("boom"); this.k.hooks.shake(0.2); }
@@ -328,5 +338,5 @@ export class SuperPlus {
     if (seco) this.bolas = []; if (this.corte) { this.corte.velo.removeFromParent(); this.corte.velo.geometry.dispose(); (this.corte.velo.material as THREE.Material).dispose(); this.corte = null; } this.id = null; this.fin = false;
   }
   /** Lo que sigue vivo aunque el efecto haya acabado (bolas en vuelo). */
-  cola(dt: number) { if (this.id !== "ascend" && this.bolas.length) { this.col = PLUS_COLOR.ascend; this.bolasTick(dt); } }
+  cola(dt: number) { if (this.coloso && this.id !== "mech") { this.coloso.cierra(dt); if (this.coloso.fin) this.coloso = null; } if (this.id !== "ascend" && this.bolas.length) { this.col = PLUS_COLOR.ascend; this.bolasTick(dt); } }
 }

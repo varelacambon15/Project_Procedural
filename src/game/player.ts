@@ -17,7 +17,8 @@ export class Player {
   launchT = 0;
   readonly radius = 0.35;
   /** Altura de los ojos: baja al agacharse o deslizarse. */
-  get eye() { return 1.65 - 0.55 * this.crouchK - 0.17 * this.slideK; }
+  /** Lo que se crece dentro del Coloso (m). */ extra = 0;
+  get eye() { return 1.65 + this.extra - 0.55 * this.crouchK - 0.17 * this.slideK; }
   /** 0 de pie … 1 agachado (suavizado). */
   crouchK = 0;
   /** Deslizamiento: tiempo restante, dirección y velocidad inicial; slideK (0..1) para la cámara. */

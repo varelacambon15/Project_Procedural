@@ -3,12 +3,12 @@
 // invocación en primera persona. Los números de cada animación están en supers.json (ajustables sin tocar código).
 import data from "./supers.json";
 
-export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent" | "disc" | "swap" | "mutiny" | "echoes" | "titan" | "leviathan" | "rift" | "ascend";
+export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent" | "disc" | "mech" | "swap" | "mutiny" | "echoes" | "titan" | "leviathan" | "rift" | "ascend";
 /** Las que hay en el juego. (Las ocho de superplus.ts están retiradas desde el 24/12: el usuario prefiere poner sus propias ideas; el código se queda hasta ver cuáles se aprovechan.) */
-export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent", "disc"];
+export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent", "disc", "mech"];
 /** Glifo de cada súper (antes solo vivía en la pantalla de inventario; el HUD lo reutiliza para no
  *  dibujar iconos nuevos). */
-export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙", disc: "⌾", swap: "⇄", mutiny: "⚑", echoes: "⁝", titan: "✊", leviathan: "§", rift: "⚔", ascend: "▲" };
+export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙", disc: "⌾", mech: "⛨", swap: "⇄", mutiny: "⚑", echoes: "⁝", titan: "✊", leviathan: "§", rift: "⚔", ascend: "▲" };
 
 /** Clave de mano. `index` = cierre del índice (si falta, el de los demás dedos; sirve para señalar). */
 export interface HandKey { t: number; pos: [number, number, number]; rot: [number, number, number]; curl: number; thumb: number; index?: number; /** Cómo llega a esta clave: `in` acelera (golpe), `out` frena (tirón), `back` se pasa y vuelve; sin él, suave. */ ease?: Ease }
@@ -25,6 +25,7 @@ export interface Timeline {
   waves?: number; waveDelay?: number; salvos?: number;
   /** Sanguijuela: fracción del daño drenado que cura. Gravedad cero: altura. Dilatación: velocidad del resto. */ heal?: number; lift?: number; slow?: number;
   /** Gravedad cero: daño de la caída como fracción de la vida máxima (jefes aparte) y altura a la que flotas tú. */ frac?: number; bossFrac?: number; float?: number;
+  /** Coloso: daño de cada cohete, del pisotón y de las placas al salir despedidas. */ rocket?: number; stomp?: number; exit?: number;
   right: HandKey[]; left: HandKey[]; fov: [number, number][]; roll: [number, number][]; lower: [number, number][]; /** Cabeceo de la cámara (grados). */ pitch: [number, number][]; /** Temblor de las manos (mm). */ tremble: [number, number][];
   /** Dónde se junta la energía mientras carga (sin él, no hay bola) y su tamaño. */ ball?: "right" | "left" | "both"; ballSize?: number;
 }

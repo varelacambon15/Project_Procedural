@@ -661,6 +661,7 @@ async function boot() {
     arma: () => Dummy.weaponProvider?.("cyberrifle", "eco") ?? Promise.resolve(null),
     slice: (d, at, normal, push) => { sliceKill(d, at, normal, push); },
     rompe: (at, r) => { blastAt(at, r, 1); },
+    camara: () => camera, crece: (h) => { player.extra = h; }, pica: (at) => chipAt(at, 3),
     sierra: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); },
     dash(dist) {
       // Dirección: la que se pulsa (o hacia delante si no se pulsa ninguna)
@@ -702,6 +703,7 @@ async function boot() {
     core: { f0: 70, f1: 30, wave: "sawtooth", len: 1.1, noise: 0.6, lp: 1200, vol: 0.34 },
     torrent: { f0: 1800, f1: 2400, wave: "triangle", len: 0.6, noise: 0.3, lp: 7000, vol: 0.1 },
     shards: { f0: 2600, f1: 3600, wave: "triangle", len: 0.45, noise: 0.15, lp: 8000, vol: 0.08, chord: [1.26, 1.5] },
+    mech: { f0: 55, f1: 110, wave: "sawtooth", len: 1.2, noise: 0.35, lp: 1100, vol: 0.3, chord: [1.5, 2.01] },
     disc: { f0: 260, f1: 62, wave: "sawtooth", len: 1.0, noise: 0.5, lp: 4200, vol: 0.24, chord: [1.5, 2.02] },
     swap: { f0: 160, f1: 1900, wave: "sine", len: 0.35, noise: 0.35, lp: 6000, vol: 0.2, chord: [0.5] },
     mutiny: { f0: 420, f1: 180, wave: "square", len: 0.8, noise: 0.15, lp: 1900, vol: 0.1, chord: [1.06, 1.41] },
@@ -3385,6 +3387,7 @@ async function boot() {
       if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noSuper"));
       else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) { sfx.cast(inv.superId); tips.learn("super"); } else toast(t("sp.notReady")); }
       grappleUpdate(dt, f);
+      if (sfx.plus.blindado) f.gadget = f.grenade = false;
       if (f.gadget && inv.gadget) tips.learn("gadget");
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
@@ -3474,6 +3477,7 @@ async function boot() {
           else { bench.inspect = false; openScreen("workbench"); }
         }
       }
+      if (sfx.plus.blindado) { f.crouch = f.light = f.inspect = f.reload = f.slot1 = f.slot2 = f.swap = false; } // (dentro del Coloso solo se anda, se salta y se pelea)
       if (f.slot1 && inv.equip[0]) { inv.active = 0; inv.changed(); }
       if (f.slot2 && inv.equip[1]) { inv.active = 1; inv.changed(); }
       if (f.swap && inv.equip[1 - inv.active]) { inv.active = 1 - inv.active; inv.changed(); }
@@ -3497,7 +3501,7 @@ async function boot() {
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
-      sfx.plus.gatillo = !!f.fire;
+      sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
       if (sp) camera.fov += sp.fov * settings.screenShake;

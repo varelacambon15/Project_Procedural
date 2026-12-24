@@ -775,3 +775,15 @@ body:not(.touch):not(.in-menu):has(#bossbar .hpbar:not([style*="none"])):has(#mo
 }
 /* La tarjeta manda: el aviso de botín espera detrás de ella (mismo criterio que el consejo con el toast) */
 body:not(.touch):has(#pickcard:not([hidden])) #loot { visibility: hidden; }
+
+/* Coloso (24/12): pantalla de dentro del mech. Sustituye a la mira y a la munición mientras dura. */
+body.coloso #crosshair, body.coloso #reddot, body.coloso #weaponhud { visibility: hidden; }
+#colosohud { position: fixed; inset: 0; pointer-events: none; z-index: 4; font-family: var(--mono); color: #ffb45a; text-shadow: 0 0 6px rgba(255, 150, 40, .55); animation: colosoon .5s steps(5) both; }
+@keyframes colosoon { 0% { opacity: 0; } 30% { opacity: .7; } 45% { opacity: .15; } 70% { opacity: 1; } 85% { opacity: .5; } 100% { opacity: 1; } }
+#colosohud svg { position: absolute; left: 50%; top: 50%; width: min(46vh, 340px); height: min(46vh, 340px); transform: translate(-50%, -50%); overflow: visible; }
+#colosohud svg path { fill: none; stroke: currentColor; stroke-width: 1.2; } #colosohud svg circle { fill: currentColor; } #colosohud .horiz { opacity: .45; }
+#colosohud .aro { transform-origin: 0 0; transition: transform .18s; } #colosohud.fuego .aro { transform: scale(1.18); } #colosohud.poco { color: #ff6a4a; }
+#colosohud .izq, #colosohud .der { position: absolute; top: 50%; display: flex; flex-direction: column; gap: 5px; width: 118px; font-size: 11px; letter-spacing: .08em; } #colosohud .izq { right: calc(50% + min(36vh, 250px)); align-items: flex-end; } #colosohud .der { left: calc(50% + min(36vh, 250px)); }
+#colosohud b { font-size: 14px; font-weight: 600; } #colosohud small { font-size: 11px; font-weight: 600; padding: 0 3px; background: rgba(12, 9, 5, .5); }
+#colosohud .blind, #colosohud .pis { display: block; width: 104px; height: 4px; background: rgba(255, 170, 80, .22); } #colosohud s { display: block; height: 100%; background: currentColor; text-decoration: none; } #colosohud .izq s { margin-left: auto; }
+#colosohud .coh { display: flex; gap: 4px; } #colosohud .coh i { width: 13px; height: 6px; background: rgba(255, 170, 80, .2); } #colosohud .coh i.ok { background: currentColor; }

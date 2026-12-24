@@ -12,7 +12,7 @@ const cir = (r: number, cx = 24, cy = 24) => `M${f(cx - r)} ${cy}a${r} ${r} 0 1 
 const spiral = (a0: number, r0: number, r1: number, giro: number) => { const p: string[] = []; for (let i = 0; i <= 14; i++) { const k = i / 14; p.push(pt(r0 + (r1 - r0) * k, a0 + giro * k)); } return `M${p.join("L")}`; };
 
 /** Color de acento. */
-export const SUPER_COLOR: Record<SuperId, string> = { overload: "#ffb347", shockwave: "#9fe8ff", storm: "#7ab8ff", inferno: "#ff7a2a", stasis: "#8fe4ff", orbital: "#ff5a3a", seekers: "#ff9a3a", aegis: "#6fd0ff", deadeye: "#ff4a3a", vortex: "#b47aff", sentry: "#ffb347", zerog: "#b0a0ff", timestop: "#ffd76a", leech: "#ff4a6a", decoy: "#5fe8d0", spirit: "#ffe08a", railgun: "#5ab4ff", dash: "#7affd4", dome: "#6fd0ff", shards: "#c8a0ff", core: "#ff8a3a", torrent: "#ffcf5a", disc: "#ffbe2e", swap: "#c57aff", mutiny: "#ff4a6e", echoes: "#5ad0ff", titan: "#ffa030", leviathan: "#30d8ff", rift: "#d8e4ff", ascend: "#ffd850" };
+export const SUPER_COLOR: Record<SuperId, string> = { overload: "#ffb347", shockwave: "#9fe8ff", storm: "#7ab8ff", inferno: "#ff7a2a", stasis: "#8fe4ff", orbital: "#ff5a3a", seekers: "#ff9a3a", aegis: "#6fd0ff", deadeye: "#ff4a3a", vortex: "#b47aff", sentry: "#ffb347", zerog: "#b0a0ff", timestop: "#ffd76a", leech: "#ff4a6a", decoy: "#5fe8d0", spirit: "#ffe08a", railgun: "#5ab4ff", dash: "#7affd4", dome: "#6fd0ff", shards: "#c8a0ff", core: "#ff8a3a", torrent: "#ffcf5a", disc: "#ffbe2e", mech: "#ffa63a", swap: "#c57aff", mutiny: "#ff4a6e", echoes: "#5ad0ff", titan: "#ffa030", leviathan: "#30d8ff", rift: "#d8e4ff", ascend: "#ffd850" };
 /** Por icono: [trazo], [acento de trazo], [relleno suave del acento], [relleno pleno del acento]. */
 type Dib = { t?: string; a?: string; s?: string; l?: string };
 const D: Record<SuperId, Dib> = {
@@ -44,6 +44,8 @@ const D: Record<SuperId, Dib> = {
   core: { t: "M14 4h20l4 6v6l-4-3H14l-4 3v-6ZM14 44h20l4-6v-6l-4 3H14l-4-3v6Z", s: cir(9), a: arc(12, -0.5, 0.5) + arc(12, Math.PI - 0.5, Math.PI + 0.5) + "M4 24h4M40 24h4", l: pol(10, 7.5, 4.2) },
   torrent: { t: "M4 10h12l4 4-4 4H4ZM4 20h18l4 4-4 4H4ZM4 30h12l4 4-4 4H4Z", s: "M4 20h18l4 4-4 4H4Z", a: "M26 14h8M26 34h8M32 24h12", l: "M37 11l5 3-5 3ZM37 31l5 3-5 3ZM8 22.500h11v3H8Z" },
   // rueda dentada en vuelo, con su estela
+  // casco de frente con hombreras
+  mech: { t: "M15 20l3-11h12l3 11-4 9H19ZM4 22l9-5 2 8-3 9H5ZM44 22l-9-5-2 8 3 9h7ZM17 32h14l3 12H14Z", s: "M15 20l3-11h12l3 11-4 9H19Z", a: "M19 19l10 0M24 9v5M8 34v8M40 34v8", l: "M19 17h10l-1.500 4h-7Z" },
   disc: { t: pol(12, 17, 13.5, 0, 29, 24) + cir(9, 29, 24), s: cir(13, 29, 24), a: "M3 14h9M1 24h9M3 34h9" + [0, 1, 2].map((i) => `M${pt(4, (i / 3) * T, 29, 24)}L${pt(9, (i / 3) * T, 29, 24)}`).join(""), l: cir(3.6, 29, 24) },
   // dos cuerpos que se cambian el sitio
   swap: { t: "M8 14a4 4 0 1 1 8 0a4 4 0 0 1-8 0ZM5 38v-9c0-4 3-7 7-7s7 3 7 7v9ZM32 14a4 4 0 1 1 8 0a4 4 0 0 1-8 0ZM29 38v-9c0-4 3-7 7-7s7 3 7 7v9Z", s: "M29 38v-9c0-4 3-7 7-7s7 3 7 7v9ZM32 14a4 4 0 1 1 8 0a4 4 0 0 1-8 0Z", a: "M14 6c6-4 14-4 20 0M34 43c-6 3-14 3-20 0", l: "M37.500 8.500l-6-.500 3.500-5ZM10.500 40.500l6 .500-3.500 5Z" },

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SUPERS, SUPER_IDS, SuperMeter, sampleHand, track } from "../src/game/supers";
 
 describe("súperes: datos", () => {
-  it("hay veintitrés y cada línea de tiempo es coherente", () => {
-    expect(SUPER_IDS).toHaveLength(23);
+  it("hay veinticuatro y cada línea de tiempo es coherente", () => {
+    expect(SUPER_IDS).toHaveLength(24);
     for (const id of SUPER_IDS) {
       const s = SUPERS[id];
       expect(s.hit).toBeGreaterThan(0); expect(s.hit).toBeLessThan(s.duration);
@@ -70,7 +70,7 @@ describe("súper: detonación de núcleo en oleadas y enjambre en salvas", () =>
 
 describe("súperes: fichas y Spirit Nova", () => {
   it("el sorteo da una súper bloqueada sin repetir y excluye a Spirit Nova", () => {
-    expect(ROLLABLE_IDS).toHaveLength(22); expect(ROLLABLE_IDS).not.toContain("spirit");
+    expect(ROLLABLE_IDS).toHaveLength(23); expect(ROLLABLE_IDS).not.toContain("spirit");
     expect(rollSuperToken([], 0)).toBe(ROLLABLE_IDS[0]);
     expect(rollSuperToken(["spirit"], 0)).toBe(ROLLABLE_IDS[0]);
     expect(rollSuperToken([ROLLABLE_IDS[0]], 0)).toBe(ROLLABLE_IDS[1]);
@@ -97,7 +97,7 @@ import { MAX_SUPER_TOKENS } from "../src/game/progress";
 import { ECO_SITIO, PLUS_IDS, enMira, esPlus, gira } from "../src/game/superplus";
 describe("las súperes retiradas (24/12)", () => {
   it("las retiradas no están en la lista ni en el sorteo, y una partida que las tuviera no se rompe", () => {
-    for (const id of PLUS_IDS) { if (id !== "disc") { expect(SUPER_IDS).not.toContain(id); expect(ROLLABLE_IDS).not.toContain(id); } expect(esPlus(id)).toBe(true); } expect(esPlus("decoy")).toBe(false);
+    for (const id of PLUS_IDS) { if (id !== "disc" && id !== "mech") { expect(SUPER_IDS).not.toContain(id); expect(ROLLABLE_IDS).not.toContain(id); } expect(esPlus(id)).toBe(true); } expect(esPlus("decoy")).toBe(false);
   });
   it("hay fichas para todas: las de subir de nivel más las de la campaña", () => {
     expect(MAX_SUPER_TOKENS + OPEN_STAGES * TOKEN_LEVELS.length).toBeGreaterThanOrEqual(ROLLABLE_IDS.length);

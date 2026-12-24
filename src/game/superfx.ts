@@ -41,6 +41,8 @@ export interface SuperHooks {
   /** Devuelve carga al medidor (0–1): el disco que vuelve, o una súper que no encontró a quién. `nada` = no hizo efecto. */ refund?(n: number, nada?: SuperId): void;
   /** Arma en holograma para las copias (clon ligero del arma de un soldado). */ arma?(): Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3 } | null>;
   /** Parte en dos a un enemigo abatido. */ slice?(d: Dummy, at: THREE.Vector3, normal: THREE.Vector3, push: THREE.Vector3): void;
+  /** Cámara de la vista (el Coloso cuelga de ella) y cuánto se crece dentro. */ camara?(): THREE.PerspectiveCamera; crece?(h: number): void;
+  /** Balazo del cañón del Coloso en lo rompible. */ pica?(at: THREE.Vector3): void;
   /** Rompe las coberturas cercanas. */ rompe?(at: THREE.Vector3, r: number): void;
 }
 type VfxKind = "ring" | "flash" | "bolt" | "mark" | "beam" | "spin";
@@ -66,7 +68,7 @@ const COLOR: Record<SuperId, number> = {
   spirit: 0x8fe6ff, railgun: 0x7ab8ff, dash: 0x5affd8, dome: 0x7ad8ff, shards: 0xb8f4ff, ...PLUS_COLOR,
 };
 /** Súperes con efecto que dura (el medidor no carga y no se puede volver a invocar mientras). */
-const LASTING = new Set<SuperId>(["overload", "storm", "stasis", "orbital", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "dash", "dome", "disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend"]);
+const LASTING = new Set<SuperId>(["overload", "storm", "stasis", "orbital", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "dash", "dome", "disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend", "mech"]);
 /** Las que no se alargan con el árbol de habilidades (su duración es la del propio golpe). */
 const FIJAS = new Set<SuperId>(["orbital", "vortex", "zerog", "timestop", "disc", "titan", "rift"]);
 
@@ -101,7 +103,7 @@ export class SuperFx {
   }
   /** Las ocho últimas (superplus.ts). */ readonly plus: SuperPlus;
   /** ¿Las manos están ocupadas con energía? (invocando, o en Ascensión: el arma se guarda). */
-  get handsBusy() { return this.cast_ != null || this.plus.ascendido; }
+  get handsBusy() { return this.cast_ != null || this.plus.ascendido || this.plus.blindado; }
   /** Un golpe de un enemigo que iba al señuelo o al cebo. */
   cobraCebo(dmg: number) { if (this.active?.id === "swap") this.plus.cobra(dmg); }
 
@@ -146,16 +148,16 @@ export class SuperFx {
     return { dmg: 1, rate: 1, freeAmmo: false, crit: false, critMult: 1 };
   }
   /** Fracción del daño que recibe el jugador (Égida). */
-  get guard() { if (this.cast_?.id === "core" && !this.cast_.hit) return SUPERS.core.guard ?? 1; const id = this.active?.id; return id === "aegis" || id === "ascend" ? SUPERS[id].guard ?? 1 : 1; }
+  get guard() { if (this.cast_?.id === "core" && !this.cast_.hit) return SUPERS.core.guard ?? 1; const id = this.active?.id; return id === "aegis" || id === "ascend" || id === "mech" ? SUPERS[id].guard ?? 1 : 1; }
 
   cast(id: SuperId) {
     if (this.cast_ || this.busy) return false; this.cast_ = { id, t: 0, hit: false }; if (id === "echoes") void this.hooks.arma?.(); // (se monta mientras dura el gesto)
     this.hooks.sound("cast"); return true; }
   /** Corta la invocación (muerte, cambio de pantalla). */
-  cancel() { this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); if (!this.active) this.plus.quitaDisco(); this.cast_ = null; }
+  cancel() { this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); if (!this.active) this.plus.corta(); this.cast_ = null; }
   /** Quita todo lo que haya activo (torreta, señuelo, misiles…): al volver de una incursión o cargar partida. */
   reset() {
-    if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true); else this.plus.quitaDisco();
+    if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true); else this.plus.corta();
     this.cast_ = null; this.active = null; this.beamTick(-1);
     this.slow_ = null; this.cinFov = 0; this.cinRoll = 0;
     if (this.sentry) this.scene.remove(this.sentry); this.holo?.quita();
@@ -214,7 +216,7 @@ export class SuperFx {
         this.cinFov = Math.min(this.cinFov, -6 * k); // (la carga acerca la cámara: zoom de acumulación)
         this.hooks.shake(0.04 + 0.1 * k);
       }
-      if (!c.hit && esPlus(c.id) && c.t > 0.22) this.plus.carga(c.id, Math.min(1, (c.t - 0.22) / (tl.hit - 0.34)), dt, origin);
+      if (!c.hit && esPlus(c.id) && c.t > 0.22) this.plus.carga(c.id, Math.min(1, (c.t - 0.22) / (tl.hit - 0.34)), dt, origin, c.t);
       if (!c.hit && c.t >= tl.hit) { c.hit = true; this.trigger(c.id, origin); }
       if (c.id === "torrent") this.beamTick(c.hit && c.t < tl.hit + (tl.active ?? 3) ? c.t - tl.hit : -1);
       if (c.t >= tl.duration) { this.cast_ = null; this.beamTick(-1); }
