@@ -247,6 +247,14 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de animHumanoid (solo medición, tools/anim-costes.ts): apagada por defecto; encendida
+ *  separa zancada/rama-por-tipo/aplicación (con holdWeapon aparte) dentro de cada llamada. */
+export const animProbe = {
+  on: false,
+  strideMs: 0, branchMs: 0, applyMs: 0, holdMs: 0, totalMs: 0, calls: 0,
+  reset() { this.strideMs = this.branchMs = this.applyMs = this.holdMs = this.totalMs = 0; this.calls = 0; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1526,6 +1534,8 @@ export class Dummy {
   }
   private animHumanoid(moving: number, a: number, glow: (k: number) => void) {
     const rig = this.model!.rig;
+    const ap0 = animProbe.on ? performance.now() : 0; let apL = ap0;
+    const apMark = (k: "strideMs" | "branchMs" | "applyMs") => { if (animProbe.on) { const t = performance.now(); animProbe[k] += t - apL; apL = t; } };
     // (04/12: el antebrazo y la espinilla cuelgan ya del brazo y del muslo —enemymodels `wrap`—; sus ángulos de aquí
     //  siguen siendo respecto al cuerpo, así que se les resta el giro del padre: misma pose, pero con el codo unido)
     const PARENT: Record<string, string> = { mov_antebrazo_izq: "mov_brazo_izq", mov_antebrazo_der: "mov_brazo_der", mov_espinilla_izq: "mov_muslo_izq", mov_espinilla_der: "mov_muslo_der" };
@@ -1544,6 +1554,7 @@ export class Dummy {
     rot("mov_espinilla_izq", 0, 0, -flex(w));
     rot("mov_espinilla_der", 0, 0, -flex(w + Math.PI));
     this.pose.dip = Math.abs(Math.cos(w)) * 0.02 * moving; // (el cabeceo: lo justo para que los pies no se hundan)
+    apMark("strideMs");
     let bL = -Math.sin(w) * 0.35 * moving, bR = -Math.sin(w + Math.PI) * 0.35 * moving, fL = 0.25 + 0.15 * moving, fR = 0.25 + 0.15 * moving;
     let up = this.attackT > 0 ? (k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4) : 0;
     // Amago (0→1 mientras se prepara el golpe): echa el brazo atrás o lo sube; el golpe sale después de un tirón
@@ -1608,9 +1619,10 @@ export class Dummy {
       if (this.limpSide < 0) { rot("mov_muslo_izq", 0, 0, -0.24 * limpK); rot("mov_espinilla_izq", 0, 0, -0.6 * limpK); }
       else { rot("mov_muslo_der", 0, 0, -0.24 * limpK); rot("mov_espinilla_der", 0, 0, -0.6 * limpK); }
     }
+    apMark("branchMs");
     rot("mov_brazo_izq", 0, 0, bL); rot("mov_brazo_der", 0, 0, bR);
     rot("mov_antebrazo_izq", 0, 0, fL); rot("mov_antebrazo_der", 0, 0, fR);
-    this.holdWeapon(moving);
+    { const hp0 = animProbe.on ? performance.now() : 0; this.holdWeapon(moving); if (animProbe.on) animProbe.holdMs += performance.now() - hp0; }
     // Cabeza: mira al jugador mientras le persigue; el cabezazo de los impactos la echa hacia atrás
     const rel = this.chase ? Math.atan2(Math.sin(this.aimYaw - this.group.rotation.y), Math.cos(this.aimYaw - this.group.rotation.y)) : 0;
     rot("mov_cabeza", this.headKick * 0.8 - this.snap.y, Math.max(-0.8, Math.min(0.8, rel * 0.8)), this.snap.x);
@@ -1632,6 +1644,7 @@ export class Dummy {
       this.pose.lean += (-0.32 + s(0.8, 1.5, 0.12) + 0.5 * d) * u + 0.22 * f; this.pose.roll += s(0.6, 0.3, 0.14) * u; this.pose.dip += 0.17 * f;
     }
     glow(Math.max(a * 1.5, wk * 1.6)); // (el visor aviva al atacar, como las luces de los robots; también avisa del amago)
+    if (animProbe.on) { animProbe.applyMs += performance.now() - apL; animProbe.totalMs += performance.now() - ap0; animProbe.calls++; }
   }
   private buildRobot(shape: Shape) {
     if (isModelShape(shape)) { this.useModel(enemyModelNow(shape), false); return; }
