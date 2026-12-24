@@ -38,6 +38,16 @@ const NOBLOCK = new THREE.MeshBasicMaterial({ visible: false }); NOBLOCK.userDat
 const still = <T extends THREE.Object3D>(o: T): T => { o.traverse((m) => { m.userData.noMerge = true; }); return o; };
 const COLORS = [0xff5a4a, 0xffc83a, 0x4ad8ff, 0x8aff7a];
 
+/** Sonda de la fase de extras de buildMap (solo medición, tools/extras-costes.ts): apagada por defecto;
+ *  encendida separa buildSecret/buildShortcut/buildDare dentro de build(), sin tocar el resultado. */
+export const extrasProbe = {
+  on: false,
+  secretMs: 0, shortcutMs: 0, dareMs: 0, extrasMs: 0,
+  secretCalls: 0, shortcutCalls: 0, dareCalls: 0,
+  secretChildren: 0, shortcutChildren: 0, dareChildren: 0,
+  reset() { this.secretMs = this.shortcutMs = this.dareMs = this.extrasMs = 0; this.secretCalls = this.shortcutCalls = this.dareCalls = this.secretChildren = this.shortcutChildren = this.dareChildren = 0; },
+};
+
 export class RaidExtras {
   /** Cofre de la secreta (raid.ts lo abre como a los demás, pero solo con la puerta abierta). */ chest?: THREE.Group;
   /** Grupos con movimiento: no se funden con lo estático. */ readonly keep: THREE.Object3D[] = [];
@@ -83,7 +93,21 @@ export class RaidExtras {
   }
 
   // ---------- Construcción ----------
-  build(h: ExtrasHost) { this.h = h; if (this.plan.secret) this.buildSecret(); if (this.plan.shortcut) this.buildShortcut(); if (this.plan.dare) this.buildDare(); }
+  build(h: ExtrasHost) {
+    this.h = h;
+    const ex0 = extrasProbe.on ? performance.now() : 0; let exL = ex0;
+    const exMark = (k: "secretMs" | "shortcutMs" | "dareMs") => { if (extrasProbe.on) { const t = performance.now(); extrasProbe[k] += t - exL; exL = t; } };
+    let kids = h.group.children.length;
+    if (this.plan.secret) this.buildSecret();
+    if (extrasProbe.on) { extrasProbe.secretChildren += h.group.children.length - kids; kids = h.group.children.length; if (this.plan.secret) extrasProbe.secretCalls++; }
+    exMark("secretMs");
+    if (this.plan.shortcut) this.buildShortcut();
+    if (extrasProbe.on) { extrasProbe.shortcutChildren += h.group.children.length - kids; kids = h.group.children.length; if (this.plan.shortcut) extrasProbe.shortcutCalls++; }
+    exMark("shortcutMs");
+    if (this.plan.dare) this.buildDare();
+    exMark("dareMs");
+    if (extrasProbe.on) { extrasProbe.dareChildren += h.group.children.length - kids; if (this.plan.dare) extrasProbe.dareCalls++; extrasProbe.extrasMs += performance.now() - ex0; }
+  }
   private box(r: Rect, y0: number, y1: number) { const O = this.h.world.O, b = new THREE.Box3(new THREE.Vector3(O.x + r.x0, y0, O.z + r.z0), new THREE.Vector3(O.x + r.x1, y1, O.z + r.z1)); this.h.boxes.push(b); this.h.colliders.push(b); return b; }
   private hitMesh(w: number, hh: number, d: number, parent: THREE.Object3D, x: number, y: number, z: number, shot?: () => void) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), NOBLOCK); m.position.set(x, y, z); m.userData.noMerge = true; if (shot) m.userData.onShot = shot; parent.add(m); this.h.shootables.push(m); return m; }
   private drop(b: THREE.Box3 | null, m: THREE.Object3D | null) { const { colliders, shootables } = this.h; if (b) { const i = colliders.indexOf(b); if (i >= 0) colliders.splice(i, 1); } if (m) { const i = shootables.indexOf(m); if (i >= 0) shootables.splice(i, 1); } }
