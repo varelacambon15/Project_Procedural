@@ -33,6 +33,7 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 
 - Se nota. Visor aislado en `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Clase fuera del sorteo. Forzar harpoon con semillas 1, 10, 11 y 12, equipar y activar equipT = equipDur. A 60 Hz medir handles.grip en coordenadas mundiales al pasar equipT a cero.
 - [Sacar, primera fila de cada arma](animaciones/antes/harpoon.webp), 8/8 en ambos tamaños. Barb O Mk II (1) a 0,55 s, 9,43 mm. Mínimo del lote 4,08 mm, objetivo inferior a 3 mm. Sin excepción asociada.
+- Corregido sobre 91d47df. [Repetición](animaciones/08/harpoon.webp) máximo al sacar de 0,62 mm en los ocho casos.
 - Sospecha en `src/game/anim.ts` líneas 360–364. Esta clase no tiene pista draw y usa la transición procedural. Pendiente de la tarea 8.
 
 #### AST-014 · En el primer equipamiento la mano tarda en alcanzar el guardamonte · A

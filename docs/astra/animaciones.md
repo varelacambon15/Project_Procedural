@@ -41,3 +41,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada camb
 ## Retorno · 4b0b123
 
 [Manos y cerrojos](animaciones/retorno/nota.md). Longshot, muñeca de 64 a 0 mm a 66 ms del final. Pulgar conectado. Manillas y martillos integrados en las mallas siguen fijos.
+
+## 8 · 91d47df
+
+[Lanzaarpones](animaciones/08/harpoon.webp). Al sacar, 9,43 → 0,62 mm. Lanzador y lanzallamas tienen pistas propias sin validación visual.

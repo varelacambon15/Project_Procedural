@@ -188,17 +188,6 @@ function longInspect(k: { roll: number }): Track {
     left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
   };
 }
-const longDraw: Track = {
-  dur: 0.6,
-  gun: [
-    { t: 0, v: [0.05, -0.28, 0.05, -0.34, -0.05, -0.2] }, // (04/12: subida simple; con 40° de giro la mano izquierda cruzaba por encima)
-    { t: 0.6, v: [-0.002, 0.01, 0, 0.05, 0.01, 0.06], e: "o" },
-    { t: 0.82, v: [0, -0.004, 0, -0.015, 0, -0.01], e: "io" },
-    { t: 1, v: Z, e: "io" },
-  ],
-  left: [{ t: 0, v: POUCH }, { t: 0.16, v: POUCH }, { t: 0.46, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
-};
-
 // Cada arma conserva el reloj de sus sonidos. Los golpes coinciden con la salida
 // (55 % de out), el encaje (85 % de in) y la liberación (45 % de rack).
 interface Handling {
@@ -374,7 +363,28 @@ export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   },
 };
 TRACKS.revolver.reloadEmpty = TRACKS.revolver.reload;
-for (const c of ["shotgun", "launcher", "flamethrower"]) TRACKS[c] = { inspect: longInspect({ roll: 0.32 }), draw: longDraw };
+TRACKS.shotgun = { inspect: longInspect({ roll: 0.32 }) };
+
+// Sin brocal común. Mantener el apoyo bajo el tubo mientras se mira el lateral.
+function tubeInspection(roll: number, yaw: number, lift: number, turn: number): Track {
+  return {
+    dur: 3.8,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.064, v: [0.004, -0.009, 0, -0.03, 0, -0.02] },
+      { t: turn, v: [-0.038, lift, -0.048, 0.09, yaw, roll] },
+      { t: 0.43, v: [-0.036, lift + 0.004, -0.05, 0.115, yaw + 0.03, roll + 0.043] },
+      { t: 0.65, v: [-0.015, 0.026, -0.038, 0.045, -yaw * 0.4, -roll * 0.63] },
+      { t: 0.79, v: [-0.014, 0.024, -0.04, 0.046, -yaw * 0.44, -roll * 0.69] },
+      { t: 0.945, v: [0.002, -0.004, 0, -0.012, 0, 0.009] },
+      { t: 1, v: Z, e: "o" },
+    ],
+    left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
+  };
+}
+TRACKS.harpoon = { inspect: tubeInspection(0.39, 0.28, 0.043, 0.21), draw: shoulderDraw(0.59, 0.011, 0.18) };
+TRACKS.launcher = { inspect: tubeInspection(0.21, 0.17, 0.029, 0.29), draw: shoulderDraw(0.71, 0.017, 0.12) };
+TRACKS.flamethrower = { inspect: tubeInspection(0.3, 0.23, 0.035, 0.255), draw: shoulderDraw(0.665, 0.014, 0.145) };
 
 /** Pista de una clase y acción (o null: se usa la animación procedural de antes). */
 export function trackFor(type: string, action: VmAction): Track | null {
