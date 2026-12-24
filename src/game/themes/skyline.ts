@@ -4,6 +4,7 @@ import { settings } from "../settings";
 import { TOWER_LOOKS, towerGeometry, towerMaterial, type Tower } from "../towers";
 import { SKIES } from "../sky";
 import * as THREE from "three";
+import { t as tr } from "../../i18n";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
 import { paintedTex as tex } from "../paintedtex";
@@ -247,7 +248,7 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
         const p = world.player();
         if (Math.abs(p.x - (world.O.x + room.cx)) > room.w / 2 || Math.abs(p.z - (world.O.z + room.cz)) > room.d / 2) return;
         last = t;
-        world.toast("¡Rachas de viento!");
+        world.toast(tr("rd.gusts"));
         const a = (room.i * 2.399) % (Math.PI * 2);
         world.launch(0, Math.cos(a) * 6, Math.sin(a) * 6);
       });

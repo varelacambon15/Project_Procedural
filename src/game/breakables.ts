@@ -78,7 +78,7 @@ interface Chunk { p: THREE.Vector3; v: THREE.Vector3; e: THREE.Euler; w: THREE.V
 interface Src { mesh: THREE.Mesh; m: THREE.Matrix4; box: THREE.Box3; body: boolean }
 /** Fragmento: su semilla, sus vecinos (con el plano que los separa), el trozo de superficie que le toca y sus caras de rotura. */
 export interface Cell { at: THREE.Vector3; hp: number; live: boolean; /** Sujeto por el suelo o el techo. */ anchor: boolean; /** No se rompe nunca (el resto de la columna, hasta el techo). */ fixed: boolean; near: { to: number; cut: Cut; side: boolean }[]; frag: Map<THREE.Material, number[]>; caps: Map<number, number[]>; x: number; y: number; z: number }
-export interface Breakable { kind: BreakKind; c: RaidBox; at: THREE.Vector3; meshes: THREE.Object3D[]; boxes: THREE.Box3[]; bounds: THREE.Box3; cells: Cell[] | null; n: [number, number, number]; src: Src[]; /** Vértices ya repartidos entre los fragmentos (−1 = todos). */ ready: number; g: THREE.Group | null; color: THREE.Color; broken: boolean }
+export interface Breakable { kind: BreakKind; c: RaidBox; at: THREE.Vector3; meshes: THREE.Object3D[]; boxes: THREE.Box3[]; bounds: THREE.Box3; cells: Cell[] | null; n: [number, number, number]; src: Src[]; /** Por dentro es madera. */ wood?: boolean; /** Vértices ya repartidos entre los fragmentos (−1 = todos). */ ready: number; g: THREE.Group | null; color: THREE.Color; broken: boolean }
 export interface BreakHooks { scene: THREE.Object3D; colliders: THREE.Box3[]; shootables: THREE.Object3D[]; /** Saltan `n` fragmentos alrededor de `at`, dentro de `bounds`: polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void }
 
 export class Breakables {
@@ -86,19 +86,26 @@ export class Breakables {
   private chunks: Chunk[] = []; private next = 0; private inst: THREE.InstancedMesh | null = null; private moving = 0;
   private core = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x8d8880, roughness: 0.96, flatShading: true }), "concrete", 1.1);
   private guts = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x7d7a74, roughness: 0.92, metalness: 0.05, flatShading: true }), "concrete", 0.8);
+  private plank = surfaceMat(new THREE.MeshStandardMaterial({ color: 0xb48a58, roughness: 0.9, flatShading: true }), "wood", 0.6);
   private rod = new THREE.MeshStandardMaterial({ color: 0x5a3a28, roughness: 0.8, metalness: 0.4 });
   constructor(private h: BreakHooks) {}
 
   /** Da de alta una pieza recién construida: sus mallas (aún sin fundir) y sus cajas. */
-  add(kind: BreakKind, c: RaidBox, origin: THREE.Vector3, roots: THREE.Object3D[], boxes: THREE.Box3[]) {
+  add(kind: BreakKind, c: RaidBox, origin: THREE.Vector3, roots: THREE.Object3D[], boxes: THREE.Box3[]): Breakable | null {
     const meshes: THREE.Object3D[] = []; for (const o of roots) o.traverse((q) => { meshes.push(q); }); // (al fundir la sala se sueltan de su padre: se apuntan todas)
-    if (!boxes.length || !meshes.length) return;
+    if (!boxes.length || !meshes.length) return null;
     const at = new THREE.Vector3(origin.x + c.x, (c.y ?? 0) + c.h / 2, origin.z + c.z), bounds = boxes[0].clone(); for (const b of boxes) bounds.union(b);
     const color = new THREE.Color(0x77736c); let best = 0;
     for (const q of meshes) { const m = q as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial | undefined; if (!m.isMesh || !mt?.isMeshStandardMaterial || mt.emissive.getHex() || mt.transparent) continue; m.geometry.computeBoundingBox(); const s = m.geometry.boundingBox!.getSize(new THREE.Vector3()), v = s.x * s.y * s.z; if (v > best) { best = v; color.copy(mt.color).multiplyScalar(mt.map ? 0.55 : 1); } }
     const it: Breakable = { kind, c, at, meshes, boxes: [...boxes], bounds, cells: null, n: [1, 1, 1], src: [], ready: 0, g: null, color, broken: false };
     this.grid(it); for (const q of meshes) q.userData.onShot = (p: THREE.Vector3, k?: number) => this.hit(it, p, k ?? PUNCH.melee);
-    this.list.push(it);
+    this.list.push(it); return it;
+  }
+  /** Da de baja una pieza sin tocar las mallas que la construyeron (la arena mueve y hunde sus coberturas). */
+  drop(it: Breakable) {
+    const k = this.list.indexOf(it); if (k >= 0) this.list.splice(k, 1); for (const q of it.meshes) delete q.userData.onShot;
+    if (it.g) { for (const o of it.g.children) { const i = this.h.shootables.indexOf(o); if (i >= 0) this.h.shootables.splice(i, 1); (o as THREE.Mesh).geometry.dispose(); } it.g.removeFromParent(); }
+    for (const b of it.boxes) { const i = this.h.colliders.indexOf(b); if (i >= 0) this.h.colliders.splice(i, 1); }
   }
   /** Reparte las semillas en una rejilla con desorden fijo por posición. Es barato: la superficie se reparte al primer trozo. */
   private grid(it: Breakable) {
@@ -216,7 +223,7 @@ export class Breakables {
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.noMerge = true; g.add(m);
     }
     const n = raw.reduce((a, l) => a + l.length, 0);
-    if (n) { const P = new Float32Array(n); let i = 0; for (const l of raw) { P.set(l, i); i += l.length; } const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((n / 3) * 2), 2)); this.put(it, geo, it.kind === "crate" ? this.guts : this.core); }
+    if (n) { const P = new Float32Array(n); let i = 0; for (const l of raw) { P.set(l, i); i += l.length; } const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((n / 3) * 2), 2)); this.put(it, geo, it.wood ? this.plank : it.kind === "crate" ? this.guts : this.core); }
     for (const o of g.children) { o.userData.onShot = (p: THREE.Vector3, k?: number) => this.hit(it, p, k ?? PUNCH.melee); this.h.shootables.push(o); }
     if (rods.length) { const geo = mergeGeometries(rods)!; for (const r of rods) r.dispose(); const m = new THREE.Mesh(geo, this.rod); m.userData.noBlock = m.userData.noMerge = true; g.add(m); }
   }
@@ -247,7 +254,7 @@ export class Breakables {
   private put(it: Breakable, geo: THREE.BufferGeometry, mat: THREE.Material) {
     geo.computeVertexNormals(); const u = geo.attributes.uv as THREE.BufferAttribute, P = geo.attributes.position, N = geo.attributes.normal; // (UV en metros, por la cara dominante)
     for (let i = 0; i < u.count; i++) { const ax = Math.abs(N.getX(i)), ay = Math.abs(N.getY(i)), az = Math.abs(N.getZ(i)); u.setXY(i, ax > ay && ax > az ? P.getZ(i) : P.getX(i), ay > ax && ay > az ? P.getZ(i) : P.getY(i)); }
-    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.noMerge = true; m.userData.surface = "hormigon"; it.g!.add(m);
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.noMerge = true; m.userData.surface = it.wood ? "madera" : "hormigon"; it.g!.add(m);
   }
 
   // ---------- Trozos ----------

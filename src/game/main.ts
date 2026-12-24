@@ -74,7 +74,7 @@ import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
 import { blockers, setBlockers } from "./projblock";
-import { PUNCH } from "./breakables";
+import { PUNCH, type BreakHooks, type Breakables } from "./breakables";
 import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { ArmorFx, PlayerShield } from "./armorfx";
@@ -660,7 +660,7 @@ async function boot() {
     refund(n, nada) { meter.charge = Math.min(1, meter.charge + n); if (nada) toast(t("sp.noTarget")); },
     arma: () => Dummy.weaponProvider?.("cyberrifle", "eco") ?? Promise.resolve(null),
     slice: (d, at, normal, push) => { sliceKill(d, at, normal, push); },
-    rompe: (at, r) => { raid.breakables?.blast(at, r, 1); },
+    rompe: (at, r) => { blastAt(at, r, 1); },
     dash(dist) {
       // Dirección: la que se pulsa (o hacia delante si no se pulsa ninguna)
       const mx = lastMove.x, mz = lastMove.z, dir = Math.hypot(mx, mz) > 0.2 ? new THREE.Vector3(mx, 0, -mz).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw).normalize() : new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -838,7 +838,7 @@ async function boot() {
     enemies: () => [...mobs.list, ...waves.list, ...dummies].filter((d, i, l) => d.alive && l.indexOf(d) === i), colliders: world.colliders, shootables: world.shootables,
     hit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
     explode: (at, dmg, r) => { gun.explode(at, dmg, "explosive", undefined, 0xff8420, false, r); if (settings.screenShake) shake = Math.min(0.8, shake + 0.4); },
-    chip: (at) => raid.breakables?.hitAt(at, PUNCH.smg), tracer: (a, b) => gun.beamFx(a, b, 0xffd9a0, 0.05), mark: (d, sec) => gadgets.mark(d, sec), name: (d) => d.kind.key,
+    chip: (at) => chipAt(at, PUNCH.smg), tracer: (a, b) => gun.beamFx(a, b, 0xffd9a0, 0.05), mark: (d, sec) => gadgets.mark(d, sec), name: (d) => d.kind.key,
     sound: (k, at) => {
       const M = soundManifest, C = camera.getWorldPosition(new THREE.Vector3()), Q = camera.getWorldQuaternion(new THREE.Quaternion()), any = (l?: string[]) => (l?.length ? sample(l[Math.floor(Math.random() * l.length)]) : null);
       if (k === "shot") playSampleAt(any(M?.tipos.smg.disparo), 0.34, at, C, Q, { rate: 0.86 + Math.random() * 0.06 });
@@ -1861,7 +1861,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { raid.breakables?.hitAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1977,7 +1977,7 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { raid.breakables?.hitAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });  waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
 
@@ -1998,6 +1998,19 @@ async function boot() {
   let campHp = 0;
   const RAID_DIFF = [{ rarity: "rara", cr: 1, xp: 0.3 }, { rarity: "epica", cr: 1.6, xp: 0.45 }, { rarity: "legendaria", cr: 2.4, xp: 0.6 }] as const;
   /** Exposición de antes del apagón (null: hay luz). */ let litExposure: number | null = null;
+  /** Cobertura que se rompe: polvo, cascotes, ruido y un temblor si pilla cerca. */
+  const breakFx: NonNullable<BreakHooks["onBreak"]> = (at, n, kind, box) => {
+    gun.clearMarks(box); const F = animeFx(scene), end = n >= 5, size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z), dust = kind === "crate" ? 0x8a8880 : 0xb4aea4, near = Math.max(0, 1 - player.pos.distanceTo(at) / 18);
+    F.escombro(at, end ? 2.2 : 0.9, end ? 14 : 4, 0);
+    if (end) { const h = Math.min(3, box.max.y - box.min.y); for (let i = 0; i < 5; i++) F.humo(new THREE.Vector3(at.x + (Math.random() - 0.5) * size, 0.25 + (i / 5) * h, at.z + (Math.random() - 0.5) * size), 0.9 + size * 0.22, 1, dust, 1.7, 0.4); F.onda(new THREE.Vector3(at.x, 0.05, at.z), dust, 1.2 + size * 0.6, "polvo"); if (settings.screenShake) shake = Math.min(0.6, shake + 0.28 * near); }
+    else F.humo(at, 0.4, 2, dust, 0.8, 0.4);
+    const l = (soundManifest?.efectos.escombros ?? []).filter((f) => f.includes("_rock_")); if (l.length) playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), end ? 0.95 : 0.45, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: (end ? 0.8 : 1.15) + Math.random() * 0.12 });
+    if (end) fxSounds()?.suena("onda", at, 1, 0.5);
+  };
+  /** Golpe o explosión en el escenario rompible: el de la incursión y el de la Arena de oleadas. */
+  let arenaBreaks: Breakables | null = null;
+  const chipAt = (at: THREE.Vector3, k: number) => { if (!raid.breakables?.hitAt(at, k)) arenaBreaks?.hitAt(at, k); };
+  const blastAt = (at: THREE.Vector3, r: number, k: number) => { raid.breakables?.blast(at, r, k); arenaBreaks?.blast(at, r, k); };
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     low: () => settings.quality === "low",
@@ -2007,15 +2020,8 @@ async function boot() {
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
-    // Cobertura que se rompe: polvo, cascotes, ruido y un temblor si pilla cerca
-    onBreak: (at, n, kind, box) => {
-      gun.clearMarks(box); const F = animeFx(scene), end = n >= 5, size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z), dust = kind === "crate" ? 0x8a8880 : 0xb4aea4, near = Math.max(0, 1 - player.pos.distanceTo(at) / 18);
-      F.escombro(at, end ? 2.2 : 0.9, end ? 14 : 4, 0);
-      if (end) { const h = Math.min(3, box.max.y - box.min.y); for (let i = 0; i < 5; i++) F.humo(new THREE.Vector3(at.x + (Math.random() - 0.5) * size, 0.25 + (i / 5) * h, at.z + (Math.random() - 0.5) * size), 0.9 + size * 0.22, 1, dust, 1.7, 0.4); F.onda(new THREE.Vector3(at.x, 0.05, at.z), dust, 1.2 + size * 0.6, "polvo"); if (settings.screenShake) shake = Math.min(0.6, shake + 0.28 * near); }
-      else F.humo(at, 0.4, 2, dust, 0.8, 0.4);
-      const l = (soundManifest?.efectos.escombros ?? []).filter((f) => f.includes("_rock_")); if (l.length) playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), end ? 0.95 : 0.45, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: (end ? 0.8 : 1.15) + Math.random() * 0.12 });
-      if (end) fxSounds()?.suena("onda", at, 1, 0.5);
-    },
+    onBreak: breakFx,
+
     onFail: () => { if (raid.campaign) { toast(t("cp.objectiveFailed")); campaignEnd(); } },
     onLevelEvent: (kind) => {
       if (kind === "lowgrav") {
@@ -2793,6 +2799,7 @@ async function boot() {
   });
   // Arena de oleadas: al azar al empezar; cambia un poco tras cada jefe
   const arena = new WaveArena(scene, world.colliders, world.shootables, { x0: world.wavesRoom.x0, x1: world.wavesRoom.x1, z0: world.wavesRoom.z0 + 0.5, z1: world.wavesRoom.z1 });
+  arenaBreaks = arena.breakables; arena.onBreak = breakFx;
   arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), false);
   const hooksWaveEnd = (_i: number, last: Dummy | null) => { session.event("fin-oleada", { n: _i + 1 }); dropLoot("waveEnd", last?.group.position ?? new THREE.Vector3(0, 0, 8)); };
   let hpPrev = -1, hpGainT = -9e9; // barrido de curación: un disparo por ganancia, con reposo
@@ -3230,8 +3237,8 @@ async function boot() {
   const ambEar = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
   /** Explosión cerca: la sala cruje. Se envuelve el método de armas y granadas (como hace la física) sin tocar su código. */
   const boomAt = (at: THREE.Vector3) => ambient()?.react("explosion", at);
-  { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); if (el === "explosive" || dmg > 30) raid.breakables?.blast(at, Math.max(2, (o[3] as number | undefined) ?? 2.2), 0.6); return gx(at, dmg, el, ...o); };
-    const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); raid.breakables?.blast(at, g.radius, scale); nx(g, at, scale); }; }
+  { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); if (el === "explosive" || dmg > 30) blastAt(at, Math.max(2, (o[3] as number | undefined) ?? 2.2), 0.6); return gx(at, dmg, el, ...o); };
+    const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); blastAt(at, g.radius, scale); nx(g, at, scale); }; }
   document.addEventListener("visibilitychange", () => { if (document.hidden) { ambient()?.stop(); foeSounds()?.stop(); fxSounds()?.stop(); } }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
   function ambientTick(dt: number) {
     const amb = ambient(); if (!amb) return;
@@ -3563,7 +3570,7 @@ async function boot() {
       if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
       const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1); // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;
-      waves.update(wdt * ts); arena.update(dt);
+      waves.update(wdt * ts); arena.update(dt, player.pos);
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }

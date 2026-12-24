@@ -26,7 +26,7 @@ describe("variantes de los enemigos", () => {
     expect(RANK_PAINT[1]).toBeNull();
   });
   it("incinerador, granaderos y kamikaze no llevan variante; los jefes tampoco; el resto de humanoides sí", () => {
-    for (const k of Object.keys(HUMANOID_SILUETA)) { const boss = /^(boss|warden|carrion|butcher|polymorph|mirror)$/.test(k); expect(!!makeVariant(k), k).toBe(!AS_IS.test(k) && !boss); }
+    for (const k of Object.keys(HUMANOID_SILUETA)) { const boss = /^(boss|warden|carrion|butcher|polymorph|mirror)$/.test(k); expect(!!makeVariant(k), k).toBe(!AS_IS.test(k) && !boss && k !== "clone"); } // (el clon lleva el aspecto del jugador, no el uniforme del sitio)
     expect(makeVariant("roller")).toBeNull(); for (const k of kinds) expect(FOE_ROLE[k], k).toBeTruthy();
   });
   it("el sitio lo pone la incursión y se quita al salir", () => { setFoeTheme("reactor"); expect(makeVariant("cyberrifle")!.theme).toBe("reactor"); setFoeTheme(null); expect(foeTheme()).toBeNull(); expect(makeVariant("cyberrifle")!.theme).toBe("base"); });

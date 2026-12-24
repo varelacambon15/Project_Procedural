@@ -80,7 +80,7 @@ export function propGroup(instances: PropInstance[], accent = 0x66d8ff, castShad
 
 /** Herrajes de una cobertura (covergear.ts) como mallas por material, con el origen en el centro de su base. */
 export function coverMeshes(parts: PropPart[], accent: number): THREE.Mesh[] {
-  return [...partsByRole(parts, tileOf)].map(([role, geo]) => { const m = new THREE.Mesh(geo, mat(role, 0, accent)); m.receiveShadow = true; m.userData.noBlock = true; return m; });
+  return [...partsByRole(parts, tileOf)].map(([role, geo]) => { const m = new THREE.Mesh(geo, mat(role, 0, accent)); m.name = role; m.receiveShadow = true; m.userData.noBlock = true; return m; });
 }
 
 /** Material de un papel sin tinte de tema (metal, goma, madera…) y sus metros por repetición: lo usan las luminarias. */

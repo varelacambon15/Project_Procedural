@@ -126,6 +126,20 @@ describe("memoria: arena de supervivencia", () => {
   });
 });
 
+describe("arena: coberturas que se rompen y arenas que cambian", () => {
+  const B: ArenaBounds = { x0: -30, x1: 30, z0: 29, z1: 102 };
+  it("al cambiar de arena cada cobertura tiene la caja de lo que es, y lo roto se repone entero", () => {
+    const scene = new THREE.Scene(), col: THREE.Box3[] = [], shoot: THREE.Object3D[] = [], arena = new WaveArena(scene, col, shoot, B);
+    for (const [i, th] of [...ARENA_THEME_IDS, ...ARENA_THEME_IDS].entries()) {
+      const l = generateArena(200 + i, B, 22, th); arena.set(l, false);
+      for (const p of arena["pieces"].values()) { const s = p.box.getSize(new THREE.Vector3()); expect([p.c.kind, s.x.toFixed(2), s.y.toFixed(2), s.z.toFixed(2)]).toEqual([p.c.kind, p.c.w.toFixed(2), p.c.h.toFixed(2), p.c.d.toFixed(2)]); expect(p.g.position.x).toBeCloseTo(p.c.x); expect(col).toContain(p.box); }
+      const it = arena.breakables.list[0]; arena.breakables.blast(it.at, 3.5); expect(it.g).not.toBeNull(); // (se le hace un boquete)
+      expect(new Set(col).size).toBe(col.length); for (const o of shoot) { let r = o; while (r.parent) r = r.parent; expect(r).toBe(scene); }
+    }
+    const last = generateArena(300, B, 22, ARENA_THEME_IDS[0]); arena.set(last, false); expect(arena.breakables.list.filter((i) => i.g).length).toBe(0);
+  });
+});
+
 describe("memoria: cacería del clon", () => {
   it("10 cacerías no acumulan distritos, vapor instanciado ni la marca del clon", () => {
     // (lienzo de mentira algo más completo que el de cortesdom: degradados y medida de texto)

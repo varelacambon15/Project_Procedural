@@ -10,6 +10,8 @@ import { LumBatch } from "./lummesh";
 import * as THREE from "three";
 import { gateFrame, signMat } from "./gates";
 import { coverMeshes } from "./props/mesh";
+import type { PropPart } from "./props/catalog";
+import { place, roomColumn } from "./arenaparts";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, getLang, onLang } from "../i18n";
 import { buildNightCity } from "./nightcity";
@@ -882,17 +884,13 @@ export function buildRange(scene: THREE.Scene): World {
   for (const sx of [-1, 1]) { box(0.06, 0.08, R1 - R0, sx * (RW / 2 - 0.02), 0.45, (R0 + R1) / 2, neonPink, false, false); box(0.06, 0.06, R1 - R0, sx * (RW / 2 - 0.02), RH - 1.4, (R0 + R1) / 2, neonCyan, false, false); }
   box(RW, 0.08, 0.06, 0, 0.45, R1 - 0.02, neonPink, false, false); box(RW, 0.06, 0.06, 0, RH - 1.4, R1 - 0.02, neonCyan, false, false);
   box(RW, 0.08, 0.06, 0, 0.45, R0 + 0.02, neonPink, false, false);
-  // Columnas de luz: núcleo naranja brillante en una funda translúcida, con remates hexagonales rojos
-  const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 });
-  const shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2, metalness: 0.3 });
-  const capRed = new THREE.MeshStandardMaterial({ color: 0x401018, emissive: 0xff2a3a, emissiveIntensity: 1.1 });
+  // Pilares de la sala: acero sobre base de hormigón, con un tubo de luz cálida enrejado por cara (antes, barras amarillas con dados rojos)
+  const roomCols: PropPart[] = [];
   for (const z of [R0 + 12, R0 + 36, R0 + 60]) for (const sx of [-1, 1]) {
-    const x = sx * (RW / 2 - 1.2);
-    const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, RH - 2.2, 12), core); c1.position.set(x, RH / 2, z); scene.add(c1);
-    const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, RH - 2.2, 6), shell); c2.position.set(x, RH / 2, z); scene.add(c2);
-    for (const y of [0.55, RH - 0.55]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.1, 6), capRed); cap.position.set(x, y, z); scene.add(cap); }
+    const x = sx * (RW / 2 - 1.2); roomCols.push(...place(roomColumn(RH), x, 0, z));
     colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.7, 0, z - 0.7), new THREE.Vector3(x + 0.7, RH, z + 0.7)));
   }
+  for (const m of coverMeshes(roomCols, 0xffa04c)) { m.castShadow = false; scene.add(m); }
   // Paneles holográficos de datos en las paredes (como las pantallas de números de la simulación)
   for (const [i, z] of [R0 + 24, R0 + 48].entries()) for (const sx of [-1, 1]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), new THREE.MeshBasicMaterial({ map: holoData(i % 2 ? "#ff6aa8" : "#5fe0ff", 7 + i * 3 + sx), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
