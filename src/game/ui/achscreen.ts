@@ -1,6 +1,7 @@
 // Pantalla del registro de logros: medallero por categorías con contador, barra hasta el siguiente grado y cobro.
 import { getLang, t } from "../../i18n";
 import { ACHS, CATS, GRADES, MASTERY, MEDALS, PRIZE, FAR, medals, pending, value, type Ach, type AchState, type Snapshot } from "../achievements";
+import { keyHint } from "./common";
 
 const n = (v: number) => v.toLocaleString(getLang() === "es" ? "es-ES" : "en-GB");
 /** Medalla: cinta, disco con canto y estrella; apagada hasta el primer grado. */
@@ -19,5 +20,5 @@ export function achievementsHTML(s: AchState, snap: Snapshot, credits: number): 
   return `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("ach.title")}</h1><span class="credits">${n(credits)} CR</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
     <div class="ach-body"><div class="ach-top panel"><div class="ach-sum"><b>${got}</b><span>${t("ach.of", { n: MEDALS })}</span><span class="ct-bar"><i style="width:${Math.round((got / MEDALS) * 100)}%"></i></span></div>
       <button type="button" class="btn" data-achclaim="1" ${due.n ? "" : "disabled"}>${due.n ? t("ach.claim", { n: due.n, c: n(due.credits) }) : t("ach.none")}</button></div>
-    <div class="ct-scroll">${CATS.map((c) => `<section class="panel ach-cat" tabindex="0"><h2>${t(`ach.c.${c}`)}</h2><div class="ach-grid">${ACHS.filter((a) => a.cat === c).map((a) => card(s, a, snap)).join("")}</div></section>`).join("")}</div></div></div>`;
+    <div class="ct-scroll">${CATS.map((c) => `<section class="panel ach-cat" tabindex="0"><h2>${t(`ach.c.${c}`)}</h2><div class="ach-grid">${ACHS.filter((a) => a.cat === c).map((a) => card(s, a, snap)).join("")}</div></section>`).join("")}</div></div><footer class="foot">${keyHint("↑↓", "✚", t("ui.navigate")) + keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Esc", "Ⓑ", t("ui.back"))}</footer></div>`;
 }

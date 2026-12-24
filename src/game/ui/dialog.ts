@@ -2,6 +2,7 @@
 import { t } from "../../i18n";
 import { NAME_MAX, cleanName } from "../../weapons/naming";
 import { $, esc } from "./common";
+import { pickNext, type Dir } from "./navpick";
 
 const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM-'.", "ÁÉÍÓÚÜ"];
 
@@ -14,8 +15,27 @@ export class TextDialog {
     this.el.addEventListener("click", (e) => this.click(e));
     this.el.addEventListener("input", () => this.validate());
     this.el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); this.ok(); }
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.cancel(); }
+      if (e.key === "Enter") { e.preventDefault(); this.ok(); return; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.cancel(); return; }
+      // Con el foco en el texto mandan el caret y Tab nativos; fuera, flechas/Tab mueven el foco como en el resto de menús
+      // (el atajo global de menús no llega con el diálogo abierto) y Espacio activa la tecla en pantalla enfocada.
+      const act = document.activeElement as HTMLElement | null;
+      if (!act || act === this.input) return;
+      const buttons = [...this.el.querySelectorAll<HTMLElement>("button:not([disabled])")].filter((x) => x.offsetParent !== null);
+      const dirs: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+      const dir = dirs[e.key];
+      if (dir) {
+        e.preventDefault();
+        const rest = buttons.filter((x) => x !== act);
+        const nx = rest[pickNext(act.getBoundingClientRect(), rest.map((x) => x.getBoundingClientRect()), dir)];
+        (nx ?? buttons[0])?.focus(); document.body.classList.add("nav-keys"); return;
+      }
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const all = [this.input, ...buttons], i = Math.max(0, all.indexOf(act));
+        all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus(); document.body.classList.add("nav-keys"); return;
+      }
+      if (e.key === " " && act.classList.contains("key")) { e.preventDefault(); act.click(); }
     });
   }
   get isOpen() { return !this.el.hidden; }
