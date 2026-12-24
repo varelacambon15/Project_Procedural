@@ -232,7 +232,7 @@ export class Squad {
         if (best) out.callouts.push({ situacion: "man_down", num: best.num });
         // La muerte de un élite hace repliegue: los suyos reaccionan (LISTA 28).
         const alert = eliteDownAlert(members.map((x) => ({ id: x.num, pos: x.pos, alive: x.alive, kind: x.key })), m.key, m.pos);
-        if (alert) { out.callouts.push(alert); this.retreatT = RETREAT_SECONDS; }
+        if (alert) { const sp = members.find((x) => x.num === alert.num); if (sp && !MUTE.has(sp.key)) out.callouts.push(alert); this.retreatT = RETREAT_SECONDS; }
       }
       this.wasAlive.set(m.num, m.alive);
       if (!m.alive) continue;
