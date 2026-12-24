@@ -65,7 +65,7 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   // Robots nuevos (tarea 2): sabuesos en jaurías de 2–3, un reparador que cura a los suyos y el centinela con escudo
   w.hound = 2 + Math.floor(n / 2);
   if (n >= 2) w.repairer = 1 + Math.floor(n / 5);
-  if (n >= 3) w.sentinel = Math.floor((n - 1) / 3);
+  if (n >= 4) w.sentinel = Math.floor((n - 1) / 3);
   w.gunroller = 1 + Math.floor(n / 3);
   if (n >= 2) w.swarmling = 6 + n; // (enjambre: muchas y frágiles)
   if (n >= 3) w.bomber = 1 + Math.floor(n / 5);
