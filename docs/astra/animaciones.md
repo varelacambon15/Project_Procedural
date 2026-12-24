@@ -123,3 +123,7 @@ La lista de martillos fijos de acción simple queda vacía. En el manifiesto 0.3
 ### 13 · Dash sobre 29706fe
 
 Subí los dos puños y después reduje la entrada de la izquierda. Se ve mejor el derecho, pero al volver sigue vacío el centro. Fuera de una ventana de ±85 ms del golpe, máximo de muñeca a 60 Hz de 68,95 a 124,18 y 35,46 mm. En el recorrido completo de 93,79 a 73,31 mm. Descartados ambos gestos. AST-024. [Base 960](animaciones/serie2/dash_A960.webp), [base 1280](animaciones/serie2/dash_A1280.webp), [segundo 960](animaciones/serie2/dash_C960.webp) y [segundo 1280](animaciones/serie2/dash_C1280.webp). Diez muestras por arma en visor sin efectos ni cámara de combate. TypeScript y 13 pruebas en verde.
+
+### 14 · Segunda inspección parcial sobre cb5dd84
+
+El francotirador gira para enseñar el cajón y la ametralladora se levanta e inclina hacia la tapa. Se conserva el apoyo. Activé la inspección dos veces por arma. Máximos de muñeca a 60 Hz en la segunda, de 245,96 a 1,48 mm en precisión y de 292,55 a 1,31 mm en ametralladoras. Diez muestras por fila en [base 960](animaciones/serie2/in14A960.webp), [base 1280](animaciones/serie2/in14A1280.webp), [nueva 960](animaciones/serie2/in14C960.webp) y [nueva 1280](animaciones/serie2/in14C1280.webp). Longshot 409, Raven 7 12, RNHX-34W 87 y Longhorn 762-C 1. No veo codo ni desenganche en las muestras. El gesto es discreto y el guardamanos oculta los dedos de la RNHX. Visor con catálogo anterior a 0.30. TypeScript y 26 pruebas en verde. Subfusil pendiente de autorización para cambiar tests/vmvariants.test.ts:17.
