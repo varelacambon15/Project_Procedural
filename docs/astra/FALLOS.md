@@ -64,6 +64,7 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 |[spirit](animaciones/serie2/spirit_A1280.webp)|1011a90|11.000|24,29 → 24,865 → 19,736|
 |[decoy](animaciones/serie2/decoy_A1280.webp)|0b1f1dd|0.217|28,17 → 26,419 → 23,005|
 |[zerog](animaciones/serie2/zerog_A1280.webp)|9fe8c70|1.633|38,362 → 36,695 → 28,893|
+|[shards](animaciones/serie2/shards_A1280.webp)|419383f|0.183|34,61 → 35,426 → 28,253|
 
 #### AST-024 · Las manos se pierden por debajo del encuadre al invocar · A
 
