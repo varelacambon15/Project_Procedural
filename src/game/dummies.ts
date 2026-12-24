@@ -23,6 +23,7 @@ import type { HumanoidParts, Ragdoll } from "./ragdoll";
 import { FLINCH, deathStyle, type DeathHit, type FlinchStyle, type HitClass, type HitPart } from "./deathstyle";
 import { SoftFall } from "./softfall";
 import { gore, sideOf } from "./gore";
+import { isShared, share, shareGeometry } from "./dispose";
 import { DEATH_BIT_BUDGET, deathBitCount, deathChunkCount } from "./dismember";
 import { settings } from "./settings";
 import { layoutBossBars } from "./bossbar";
@@ -201,17 +202,19 @@ export function randomLook(rnd: () => number = Math.random): DummyLook {
   return { suit: pick(SUITS), dark: pick([0x2c3036, 0x3a3f45, 0x24282c]), vest: pick([0x5c5e4a, 0x3d4a3a, 0x4a4f58, 0x6a5a40]), bulk: 0.92 + rnd() * 0.2, extras: [...extras] };
 }
 /** Marca de impacto (cuadradito oscuro, pixelado) y su versión metálica (más clara). */
-const MARK_GEO = new THREE.PlaneGeometry(0.035, 0.035);
+const MARK_GEO = share(new THREE.PlaneGeometry(0.035, 0.035));
 /** Vida de una marca de impacto en el cuerpo y tramo final en que se encoge hasta irse (s). */
 const MARK_LIFE = 12, MARK_FADE = 2;
 const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
 /** Fragmentos del estallido de cabeza (15/12): geometría unitaria compartida (el mesh se escala) y materiales
  *  cacheados por color. `gore.dropChunk` no libera nada, así que crearlos por pieza fugaba GPU en cada muerte. */
-const FRAG_GEO = new THREE.BoxGeometry(1, 1, 1);
+const FRAG_GEO = share(new THREE.BoxGeometry(1, 1, 1));
+/** Peana del maniquí (disco y poste) con su altura. */
+const PEANA_GEO = [[share(new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16)), 0.04], [share(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8)), 0.3]] as const;
 const fragMats = new Map<number, THREE.MeshBasicMaterial>();
 const _gm = new THREE.Matrix4(), _gv = new THREE.Vector3(), _gt = new THREE.Vector3();
-const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMats.set(color, m = new THREE.MeshBasicMaterial({ color })); return m; };
+const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMats.set(color, m = share(new THREE.MeshBasicMaterial({ color }))); return m; };
 
 /** Rareza con la que se arma a los enemigos (16/12, PASO 3): común, sin accesorios → sin linternas ni focos nuevos. */
 export const ENEMY_WEAPON_RARITY = "comun";
@@ -744,8 +747,9 @@ export class Dummy {
       m.material = ([] as THREE.Material[]).concat(orig).map((x) => { const c = x.clone(); c.clippingPlanes = [this.clip, planeW]; return c; }) as unknown as THREE.Material;
       if ((m.material as unknown as THREE.Material[]).length === 1) m.material = (m.material as unknown as THREE.Material[])[0];
       const cap = capFor(m, [this.clip, planeW]); m.add(cap);
+      const cortes = [m.material, cap.material].flat(); for (const x of cortes) this.own.add(x);
       gore.follow(m, planeW);
-      this.cutUndo.push(() => { m.material = orig; cap.removeFromParent(); });
+      this.cutUndo.push(() => { m.material = orig; cap.removeFromParent(); for (const x of cortes) { x.dispose(); this.own.delete(x); } });
     }
     // ¿Se ha llevado el torso? (lo que queda son piernas sueltas: sin ragdoll, cae con la animación)
     if (rag) {
@@ -905,10 +909,32 @@ export class Dummy {
     if (!this.model) { const hs = humanoidFor(kind.key); if (hs) void loadHumanoidModel(hs).then((m) => { if (m && !this.gone && !this.ragdolled) this.useModel(m, true); }); }
     this.scan = new THREE.Mesh(new THREE.RingGeometry(0.36 * (kind.scale ?? 1), 0.42 * (kind.scale ?? 1), 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ee, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
     this.scan.rotation.x = -Math.PI / 2; this.group.add(this.scan);
+    this.adopt();
     this.bar = document.createElement("div");
     this.bar.className = "hpbar" + (kind.boss ? " boss" : "");
     this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
     (kind.boss ? document.getElementById("bossbar")! : overlay).appendChild(this.bar);
+  }
+
+  // ---------- Memoria: lo que es solo de este enemigo y se libera con él ----------
+  /** Geometrías fundidas o hechas a medida y copias de material (con su plano de recorte) de este enemigo. */
+  private own = new Set<THREE.BufferGeometry | THREE.Material>();
+  /** Apunta lo propio que cuelga del cuerpo. Lo de caché (GLB, prendas, armas generadas) no es suyo y no se toca. */
+  private adopt() {
+    for (const root of [this.body, ...(this.physRagdoll?.pivots() ?? [])]) root.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      if (!m.userData.shared && !isShared(m.geometry)) this.own.add(m.geometry);
+      for (const x of ([] as THREE.Material[]).concat(m.material)) if (x.clippingPlanes?.includes(this.clip)) this.own.add(x);
+    });
+  }
+  /** Libera lo propio (al retirarlo, o al cambiar el muñeco de reserva por su GLB). */
+  private freeOwn() { for (const r of this.own) r.dispose(); this.own.clear(); }
+  /** Se retira del juego: sin esto cada enemigo dejaba en la gráfica sus ~15 mallas fundidas para siempre. */
+  dispose() {
+    this.gone = true; // (la física retira su ragdoll y un GLB o un arma que lleguen tarde no se montan)
+    for (const p of this.physRagdoll?.pivots() ?? []) p.visible = false; // (un fotograma más dibujado lo volvería a subir)
+    this.adopt(); // (por si le cambiaron algo después de montarlo: el traje de color de las oleadas es una copia de su malla)
+    this.freeOwn(); this.scan.geometry.dispose(); (this.scan.material as THREE.Material).dispose();
   }
 
   /** Segundos que quedan de "combate" (el jefe solo enseña su barra mientras se le está atacando). */
@@ -972,7 +998,7 @@ export class Dummy {
     const L = this.look;
     if (!L) {
       // (la peana va fuera del cuerpo: no se inclina con los impactos ni se desintegra)
-      for (const [geo, y] of [[new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16), 0.04], [new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), 0.3]] as const) { const m = new THREE.Mesh(geo, standMat); m.name = "peana"; m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
+      for (const [geo, y] of PEANA_GEO) { const m = new THREE.Mesh(geo, standMat); m.name = "peana"; m.position.y = y * (kind.scale ?? 1); m.scale.setScalar(kind.scale ?? 1); m.castShadow = m.receiveShadow = true; this.group.add(m); }
       this.part(cap(0.085, 0.62), skin, -0.11, 0.98, 0, "limb");
       this.part(cap(0.085, 0.62), skin, 0.11, 0.98, 0, "limb");
     } else {
@@ -1109,7 +1135,7 @@ export class Dummy {
     //  geometría y material con la del cache del tipo, destruirlas dejaría sin arma a los demás enemigos)
     for (const old of wrist.children.slice()) old.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
     wrist.clear();
-    group.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.noHit = true; o.userData.shared = true; } });
+    group.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.noHit = true; o.userData.shared = true; } }); shareGeometry(group);
     const held = anchorWeaponByGrip(group, grip);
     // (E12: la ballesta del cibergranadero monta sobre el arma generada, girada al frente del soldado +X)
     if (this.kind.gun === "crossbow") {
@@ -1119,6 +1145,7 @@ export class Dummy {
     }
     wrist.add(held);
     if (info?.muzzle && info.support) { this.held = heldGun(group, grip, info.muzzle, info.support, !!info.short, info.mag); this.heldNode = wrist; if (this.kind.gun === "crossbow") this.held.muzzle.set(0.56, 0.08, 0); }
+    this.adopt();
   }
 
   /**
@@ -1278,6 +1305,7 @@ export class Dummy {
       this.hitboxes.length = 0; this.armsH = []; this.legs = []; this.knees = []; this.heads = [];
       this.body.clear();
     }
+    this.freeOwn();
     this.model = m; this.lights = null; this.body.add(m.root);
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
@@ -1320,7 +1348,7 @@ export class Dummy {
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
-    if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } this.decals(); }
+    if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } this.decals(); this.adopt(); }
   }
   /** Generador de la campaña: base, columna con aletas de radiador, núcleo que late (cabeza) y antena. */
   private buildPylon() {

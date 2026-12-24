@@ -20,6 +20,7 @@ import { DISTRICT, HOLO_ADS, NEON, SIGN_TEXTS, type District, generateDistrict, 
 import { mergeStatic } from "./merge";
 import { segmentBlocked } from "./projblock";
 import { rng } from "./raidgen";
+import { disposeLoose, disposeObject3D } from "./dispose";
 import { layoutFaceProps } from "./props/place";
 import { propGroup } from "./props/mesh";
 
@@ -145,14 +146,10 @@ export class CloneHunt {
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     for (const o of this.shoot) { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); }
     this.boxes = []; this.shoot = [];
-    const dispose = (root: THREE.Object3D) => root.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.geometry) return; m.geometry.dispose();
-      for (const mt of Array.isArray(m.material) ? m.material : [m.material]) { const s = mt as THREE.MeshStandardMaterial; s.map?.dispose(); s.emissiveMap?.dispose(); s.dispose(); }
-    });
-    this.scene.remove(this.group, this.fx); dispose(this.group); dispose(this.fx);
+    disposeObject3D(this.group); disposeObject3D(this.fx);
     if (this.clone) this.clone.group.visible = false; // (el gestor de enemigos lo retira al pararse)
-    if (this.mark) { this.scene.remove(this.mark); this.mark = null; }
-    if (this.cl.rope) { this.scene.remove(this.cl.rope); this.cl.rope = null; }
+    if (this.mark) { disposeLoose(this.mark); this.mark = null; }
+    if (this.cl.rope) { disposeLoose(this.cl.rope); this.cl.rope = null; }
     this.clone = null; this.brain = null; this.d = null;
     this.signs = []; this.holos = []; this.rain = null; this.rainOn = false; this.steam = []; this.steamMesh = null; this.terms = []; this.exit = null;
     this.ui = null; this.uiHold = 0;

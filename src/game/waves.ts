@@ -175,7 +175,7 @@ export class Waves {
   stop() {
     this.active = false; this.queue = [];
     for (const d of this.alive) this.remove(d);
-    this.alive = [];
+    this.alive = []; this.unpainted.clear(); this.lastDead = null;
     for (const o of this.orbs) disposeLoose(o.mesh, SHARED_GEO);
     this.orbs = [];
     this.volleys = []; // (si no, el jefe ya retirado seguía lanzando ráfagas)
@@ -529,7 +529,7 @@ export class Waves {
   private remove(d: Dummy) {
     // (las piezas propias del enemigo —el anillo del comandante— se liberan; su modelo es compartido y no se toca)
     for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c, SHARED_GEO);
-    this.scene.remove(d.group); d.bar.remove();
+    this.scene.remove(d.group); d.bar.remove(); d.dispose();
     const i = this.dummies.indexOf(d); if (i >= 0) this.dummies.splice(i, 1);
   }
 

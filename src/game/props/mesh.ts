@@ -2,6 +2,7 @@
 // de metal, madera, goma u hormigón, cantos gastados y suciedad cerca del suelo. Sin luces nuevas: el acento es
 // emisivo, como en el resto de la incursión. El resultado es decoración: no lleva colisión ni para balas.
 import * as THREE from "three";
+import { share } from "../dispose";
 import { PROP_DEFS, PROP_KINDS, PROP_VARIANTS, type PropKind, type PropPart, type PropRole } from "./catalog";
 import type { PropInstance } from "./place";
 import { paintedTex } from "../paintedtex";
@@ -10,7 +11,7 @@ import { partsByRole, propShape } from "./shapes";
 import { settings } from "../settings";
 
 propShape.low = settings.quality === "low";
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const boxGeo = share(new THREE.BoxGeometry(1, 1, 1));
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
 /** Acabado de cada papel: color, metal, rugosidad, textura (surfmaps.ts / PBR) y metros por repetición. */
@@ -47,7 +48,7 @@ function mat(role: PropRole, variant: number, accent: number): THREE.MeshStandar
     default: m = new THREE.MeshStandardMaterial({ color: role === "wilt" ? 0x8a7442 : 0x4a7d3c, roughness: 0.8, vertexColors: true, side: THREE.DoubleSide }); break; // hojas
   }
   m.userData.shared = true; // (los ajustes de brillo por tema de raid.ts no lo tocan)
-  mats.set(key, m);
+  mats.set(key, share(m));
   return m;
 }
 

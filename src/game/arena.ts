@@ -11,6 +11,7 @@ import type { ArenaBounds, ArenaCenter, ArenaCover, ArenaDressing, ArenaEvent, A
 import { layoutArenaProps, type PropAmbience } from "./props/place";
 import { propGroup } from "./props/mesh";
 import { rng } from "./raidgen";
+import { disposeObject3D, share } from "./dispose";
 
 interface Piece { c: ArenaCover; g: THREE.Group; box: THREE.Box3; state: "rise" | "idle" | "sink" | "move"; t: number; from: THREE.Vector3; to: THREE.Vector3 }
 
@@ -19,7 +20,7 @@ export class WaveArena {
   private pieces = new Map<number, Piece>();
   /** Atrezo de la ambientación alrededor del ruedo (decoración, sin colisión). */
   private propG: THREE.Group | null = null;
-  private accent = new THREE.MeshStandardMaterial({ color: 0xe07a2a, emissive: 0xe07a2a, emissiveIntensity: 0.9 });
+  private accent = share(new THREE.MeshStandardMaterial({ color: 0xe07a2a, emissive: 0xe07a2a, emissiveIntensity: 0.9 }));
   private mats = {
     crate: new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.5, roughness: 0.55 }),
     wall: new THREE.MeshStandardMaterial({ color: 0xb4b9bf, roughness: 0.85 }),
@@ -34,10 +35,11 @@ export class WaveArena {
   private extraColliders: THREE.Box3[] = [];
   private extraShootables: THREE.Object3D[] = [];
   private eventGroup: THREE.Group | null = null;
+  /** Desde qué caja y qué malla de `extra…` son del evento (y no del tema). */ private eventAt = { c: 0, s: 0 };
   private fog: THREE.Mesh[] = [];
   private time = 0;
 
-  constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], private shootables: THREE.Object3D[], readonly bounds: ArenaBounds) {}
+  constructor(private scene: THREE.Scene, private colliders: THREE.Box3[], private shootables: THREE.Object3D[], readonly bounds: ArenaBounds) { for (const m of Object.values(this.mats)) share(m); } // (los de la arena se reutilizan siempre)
 
   /** Pone una disposición: con `animate`, las piezas aparecen, se hunden o se deslizan; si no, de golpe. `avoid` = jugador. */
   set(layout: ArenaLayout, animate: boolean, avoid?: THREE.Vector3, mode: PropAmbience = "survival") {
@@ -59,6 +61,7 @@ export class WaveArena {
       this.pieces.set(c.id, { c, g, box, state: animate ? "rise" : "idle", t: 0, from: g.position.clone(), to: new THREE.Vector3(c.x, 0, c.z) });
     }
     for (const [id, p] of this.pieces) if (!keep.has(id)) { if (animate) { p.state = "sink"; p.t = 0; this.drop(p); } else this.remove(p); }
+    this.clearEvent();
     this.buildTheme(layout);
     this.buildEvent(layout);
   }
@@ -213,16 +216,25 @@ export class WaveArena {
   }
 
   private disposeTheme() {
-    if (this.themeGroup) { this.scene.remove(this.themeGroup); disposeGroup(this.themeGroup); this.themeGroup = null; }
-    for (const b of this.extraColliders) { const i = this.colliders.indexOf(b); if (i >= 0) this.colliders.splice(i, 1); }
-    for (const o of this.extraShootables) { const i = this.shootables.indexOf(o); if (i >= 0) this.shootables.splice(i, 1); }
-    this.extraColliders = []; this.extraShootables = [];
+    if (this.themeGroup) { disposeObject3D(this.themeGroup); this.themeGroup = null; }
+    this.dropExtras(0, 0);
+  }
+
+  /** Fuera las cajas y mallas sueltas apuntadas desde esas posiciones (todas, o solo las del evento). */
+  private dropExtras(c: number, s: number) {
+    for (const b of this.extraColliders.splice(c)) { const i = this.colliders.indexOf(b); if (i >= 0) this.colliders.splice(i, 1); }
+    for (const o of this.extraShootables.splice(s)) { const i = this.shootables.indexOf(o); if (i >= 0) this.shootables.splice(i, 1); }
   }
 
   // ---------- Evento de escenario (solo Supervivencia) ----------
+  /** Quita el evento anterior con sus colisiones (antes de tocar el tema: van detrás de las suyas). */
+  private clearEvent() {
+    if (!this.eventGroup) return;
+    disposeObject3D(this.eventGroup); this.eventGroup = null; this.fog = [];
+    this.dropExtras(this.eventAt.c, this.eventAt.s);
+  }
   private buildEvent(layout: ArenaLayout) {
-    if (this.eventGroup) { this.scene.remove(this.eventGroup); disposeGroup(this.eventGroup); this.eventGroup = null; }
-    this.fog = [];
+    this.eventAt = { c: this.extraColliders.length, s: this.extraShootables.length };
     const e = layout.event; if (!e) return;
     const g = new THREE.Group(); this.scene.add(g); this.eventGroup = g;
     if (e.kind === "collapse") this.buildCollapse(g, e);
@@ -295,8 +307,4 @@ export class WaveArena {
     else { add(B(c.w, c.h, c.d), M.dark, 0, c.h / 2, 0); add(B(c.w * 0.5, c.h * 0.7, c.d + 0.02), this.accent, 0, c.h * 0.45, 0); add(B(c.w + 0.1, 0.1, c.d + 0.1), this.accent, 0, c.h + 0.05, 0); }
     return g;
   }
-}
-
-function disposeGroup(g: THREE.Group) {
-  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
 }

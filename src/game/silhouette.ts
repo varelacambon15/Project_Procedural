@@ -2,6 +2,7 @@
 // volumen en relleno tenue, bordes encendidos, resplandor y líneas de barrido. Sirve para cualquier categoría:
 // quien llama orienta el objeto (las armas, de perfil) y elige el color (rareza).
 import * as THREE from "three";
+import { keepPrograms } from "./gpukeep";
 
 const W = 640, H = 280;
 let kit: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; normals: THREE.MeshNormalMaterial } | null = null;
@@ -29,7 +30,7 @@ export function silhouetteOf(obj: THREE.Object3D, color: string, o: { tight?: bo
   const half = Math.max(size.x / 2 / (W / H), size.y / 2, 0.001) * 1.14;
   Object.assign(cam, { left: -half * (W / H), right: half * (W / H), top: half, bottom: -half });
   cam.position.set(c.x, c.y, box.max.z + 5); cam.lookAt(c.x, c.y, c.z); cam.updateProjectionMatrix();
-  const grab = () => { r.render(scene, cam); const x = canvas2d(); x.drawImage(r.domElement, 0, 0); return x.getImageData(0, 0, W, H).data; };
+  const grab = () => { r.render(scene, cam); keepPrograms(r); const x = canvas2d(); x.drawImage(r.domElement, 0, 0); return x.getImageData(0, 0, W, H).data; };
   let lit: Uint8ClampedArray, nor: Uint8ClampedArray;
   // (E36: pase lo que pase se quita; si el dibujo fallaba a medias, la pieza se quedaba y salía encima en todos los iconos siguientes)
   try { lit = grab(); scene.overrideMaterial = normals; nor = grab(); }

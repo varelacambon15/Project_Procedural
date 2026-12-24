@@ -13,6 +13,13 @@ export const TEXTURE_SLOTS = [
   "iridescenceThicknessMap", "anisotropyMap",
 ] as const;
 
+const SHARED = new WeakSet<object>();
+/** Marca un recurso de caché (geometría de un GLB, material por color…): lo usan muchos objetos y no se libera con ninguno. */
+export const share = <T extends object>(r: T): T => { SHARED.add(r); return r; };
+export const isShared = (r: object): boolean => SHARED.has(r);
+/** Marca como de caché todas las geometrías que cuelgan de un modelo base (sus copias las comparten). */
+export function shareGeometry(root: THREE.Object3D): void { root.traverse((o) => { const g = geometryOf(o); if (g) SHARED.add(g); }); }
+
 export interface ResourceCounts { geometries: number; materials: number; textures: number }
 
 type AnyObject = THREE.Object3D & {
@@ -43,6 +50,9 @@ const texturesOf = (m: THREE.Material): THREE.Texture[] => {
   return out;
 };
 
+/** Las mallas instanciadas guardan además sus matrices y colores en la gráfica: no se van con la geometría. */
+const disposeInstances = (o: THREE.Object3D) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); };
+
 /** Recursos únicos (geometrías, materiales y texturas) que cuelgan de un objeto. */
 export function countResources(root: THREE.Object3D): ResourceCounts {
   const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>();
@@ -61,25 +71,27 @@ export function countResources(root: THREE.Object3D): ResourceCounts {
 export function disposeLoose(root: THREE.Object3D, sharedGeometry?: ReadonlySet<THREE.BufferGeometry>): void {
   root.traverse((o) => {
     const g = geometryOf(o);
-    if (g && !sharedGeometry?.has(g)) g.dispose();
-    for (const m of materialsOf(o)) m.dispose();
+    if (g && !SHARED.has(g) && !sharedGeometry?.has(g)) g.dispose();
+    for (const m of materialsOf(o)) if (!SHARED.has(m)) m.dispose();
+    disposeInstances(o);
   });
   root.removeFromParent();
 }
 
 /**
- * Libera todo lo que cuelga de `root` y lo quita de su padre. Deduplica: una geometría o textura compartida por
+ * Libera todo lo que cuelga de `root` (menos lo marcado con `share`) y lo quita de su padre. Deduplica: una geometría o textura compartida por
  * varias piezas se libera una sola vez. Devuelve cuántos recursos únicos se han liberado.
  */
 export function disposeObject3D(root: THREE.Object3D): ResourceCounts {
   const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>();
   root.traverse((o) => {
-    const g = geometryOf(o); if (g) geos.add(g);
-    for (const m of materialsOf(o)) { mats.add(m); for (const t of texturesOf(m)) texs.add(t); }
+    const g = geometryOf(o); if (g && !SHARED.has(g)) geos.add(g);
+    for (const m of materialsOf(o)) if (!SHARED.has(m)) { mats.add(m); for (const t of texturesOf(m)) if (!SHARED.has(t)) texs.add(t); }
   });
   for (const g of geos) g.dispose();
   for (const t of texs) t.dispose();
   for (const m of mats) m.dispose();
+  root.traverse(disposeInstances);
   root.removeFromParent();
   root.clear();
   return { geometries: geos.size, materials: mats.size, textures: texs.size };

@@ -132,6 +132,7 @@ import { grenadeIcon } from "./grenadeicons";
 import { mountHallKit } from "./hallkit";
 import { applyPbrSurfaces, estimatePbrVramMb, matsOld } from "./pbrmaterials";
 import { gore } from "./gore";
+import { keepPrograms, sweepGpu, trackGpu } from "./gpukeep";
 
 const ASSETS = "./weapons/";
 setAccIconBase(ASSETS);
@@ -143,6 +144,7 @@ setLang(getLang());
 const loading = new LoadingScreen();
 
 // ---------- Render ----------
+trackGpu(); // (antes de subir nada: lo que quede suelto se libera al volver al hall, ver `tidyAfterRun`)
 const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundidad logarítmica: caro en Android; las calcomanías usan polygonOffset, ver decal())
 renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulación
 // (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
@@ -342,7 +344,7 @@ const draw = (dt: number) => {
   renderer.info.reset(); // (aquí empieza la cuenta de llamadas de dibujo y triángulos del fotograma)
   const timed = session.active || benchOn;
   if (timed) gpuTimer.begin();
-  post.render(dt);
+  post.render(dt); keepPrograms(renderer);
   if (timed) { gpuTimer.end(); const r = gpuTimer.poll(); if (r.length) lastGpuMs = r.reduce((s, x) => s + x, 0) / r.length; }
   session.afterRender(); // (la captura pendiente del registro de sesión, justo tras dibujar)
 };
@@ -497,7 +499,7 @@ async function boot() {
     if (e.code === "KeyP") { const i = PIXEL_LEVELS.indexOf(pixelLevel()); setPixelLevel(PIXEL_LEVELS[(i + 1) % PIXEL_LEVELS.length]); toast(t("ui.pixelLevel", { n: pixelLevel() })); }
   });
   // Estadísticas de la sala (cuadro de datos de la pared)
-  const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new Map<Dummy, number>(), lastShot: -100 };
+  const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new WeakMap<Dummy, number>(), lastShot: -100 };
   let shake = 0;
   // 4d (04/12): golpe de cámara al aterrizar (baja y cabecea un poco, en 0,28 s; mayor cuanto más alta la caída) y
   // vibración del mando, que sigue al temblor de pantalla (impactos, explosiones, jefes) y a cada disparo.
@@ -1688,14 +1690,14 @@ async function boot() {
         // (tarea 31) Contra el destino en el que de verdad se dibuja: antes se compilaba cada material dos veces, una para
         //  el lienzo y otra para un destino aparte, y solo se usaba una de las dos.
         try { await compileScene(); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
-        scene.remove(warmFoes); for (const d of foes) d.bar.remove();
+        keepPrograms(renderer); scene.remove(warmFoes); for (const d of foes) { d.bar.remove(); d.dispose(); } // (los sombreadores se quedan; los enemigos de muestra, no)
         try {
           // Un fotograma real diminuto: sube geometría y texturas a la GPU. No se ve: la pantalla de carga tapa el lienzo.
           const prev = renderer.getRenderTarget(), chain = !!post.warmTarget(), rt = chain ? new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true }) : null;
           const wg = gore.warmGroup(); if (wg) scene.add(wg); // (05/12: variantes de corte de los enemigos)
           const vp = renderer.getViewport(new THREE.Vector4());
           renderer.setRenderTarget(rt); if (!rt) renderer.setViewport(0, 0, 64, 64);
-          try { renderer.render(scene, camera); } finally { wg?.removeFromParent(); renderer.setViewport(vp); renderer.setRenderTarget(prev); rt?.dispose(); }
+          try { renderer.render(scene, camera); keepPrograms(renderer); } finally { wg?.removeFromParent(); renderer.setViewport(vp); renderer.setRenderTarget(prev); rt?.dispose(); }
         } catch { /* sin target fuera de pantalla: el juego sigue funcionando */ }
       } },
     ];
@@ -2093,6 +2095,16 @@ async function boot() {
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
+    tidyAfterRun();
+  }
+  /** Al acabar una partida: fuera los modelos y las fotos de armas que ya no son del jugador, y lo que quede subido a la gráfica sin usarse. */
+  function tidyAfterRun() {
+    const mine = new Set(inv.all.map((it) => it.uid)); for (const it of roulette.saved) if (it) mine.add(it.uid);
+    if (gun.item) mine.add(gun.item.uid);
+    for (const uid of [...gun["cache"].keys()]) if (!mine.has(uid)) gun.forget(uid);
+    thumbs.keepOnly(mine);
+    gun["unstable"].clear(); // (enemigos marcados que ya no existen: si no, se quedan enteros en memoria)
+    sweepGpu(scene);
   }
   /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
   function toHall(kind: HubArrival = "modes") {
@@ -2166,7 +2178,7 @@ async function boot() {
   }
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
-    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall();
+    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun();
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {

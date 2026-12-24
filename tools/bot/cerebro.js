@@ -9,7 +9,8 @@
   window.clearTimeout = (id) => { if (!V.q.delete(id)) real.clear(id); };
   performance.now = () => (V.on ? V.now : real.now());
   const tick = (ms) => { V.now += ms; for (const [id, e] of [...V.q].sort((a, b) => a[1].at - b[1].at)) if (e.at <= V.now && V.q.delete(id)) e.f(); };
-  const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+  const breathe = async () => { await window.__botPausa; await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); }); };
+  window.__botReloj = { tick, breathe, q: V.q, get on() { return V.on; }, set on(v) { V.on = v; if (v) V.now = V.now || real.now(); } }; // (tools/memoria: pausa entre tandas y reposo en el hall)
   const mulberry = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
   const DT = 1 / 30, CELL = 0.5, STEP = 0.42, JUMP = 0.78;
@@ -132,7 +133,7 @@
     const checkOut = () => { if (P.pos.y < -3 || !Number.isFinite(P.pos.x + P.pos.y + P.pos.z)) { note("caida", {}); return true; } if (raid.active && raid.map && !g.shaft.active && !insideRaid(P.pos)) { outT += DT; if (outT > 1) { outT = -30; note("fuera-del-mapa", {}); } } else outT = Math.min(0, outT + DT) ; return false; };
 
     // ---------- Preparar ----------
-    window.__THREE ??= g.THREE ?? await import("/node_modules/.vite/deps/three.js"); const info0 = {}, R0 = window.__bot0; if (!R0) { g.newGame(); g.start.close(); g.state = "play"; window.__bot0 = true; } V.on = true; V.now = V.now || real.now();
+    window.__THREE ??= g.THREE ?? await import(performance.getEntriesByType("resource").map((e) => e.name).find((u) => /\/deps\/three\.js/.test(u)) ?? "/node_modules/.vite/deps/three.js"); const info0 = {}, R0 = window.__bot0; if (!R0) { g.newGame(); g.start.close(); g.state = "play"; window.__bot0 = true; } V.on = true; V.now = V.now || real.now();
     release();
     // Arma fija: la que lleve, con daño y cargador de sobra (se conserva su cadencia y su dispersión).
     for (const o of [...Object.values(g.gun), ...Object.values(g.gen), ...Object.values(g.bench ?? {})]) if (o && typeof o === "object" && "noAO" in o) { o.noAO = true; W.ao = true; } // (sombras de contacto: solo aspecto y muy lentas)
@@ -217,6 +218,8 @@
       if (!f && moveYaw !== null) { P.yaw = moveYaw; P.pitch = 0; }
       legs(P.yaw, !f); await frame();
       const r = roomsDone(); if (r !== rooms) { rooms = r; progress = simT; }
+      // Morir a propósito a los `morir` segundos (tools/memoria): un golpe de verdad, con su animación, sus pérdidas y su vuelta al hall
+      if (opt.morir && simT > opt.morir) { const bot = g.php.hit; g.php.hit = hit0; g.mobs.ev.onPlayerHit(1e9, "melee"); g.mobs.ev.onPlayerHit(1e9, "melee"); g.php.hit = bot; if (!g.deathFx.active) note("no-muere", {}); release(); for (let i = 0; i < 900 && g.deathFx.active; i++) await frame(); ended = "muerto"; break; }
       // (hacer daño nuevo también es avanzar: una oleada larga no es una partida bloqueada)
       if (steps % 60 === 0) for (const d of foes()) { const h = hpOf(d); if (h < (d.__min ?? 1e9) - 1) { if (d.__min !== undefined) progress = simT; d.__min = h; } }
       checkInside(); if (checkOut()) { ended = "caida"; break; }
