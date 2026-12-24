@@ -689,3 +689,32 @@ body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
   :root[data-tx] body.touch #pickcard { zoom: .6; top: 618px; }
   :root[data-tx] #loading .load-dest { flex: 1 0 100%; }
 }
+
+/* ---------- Lectura del HUD (carril C, hud-lectura): ningún texto informativo por debajo de 12 px ----------
+   Medido con CDP a 1280×720 y 960×470 (antes: 15 textos entre 9 y 11 px). La cinta de la brújula del
+   radar (8 px) se queda: son marcas direccionales, no texto informativo. */
+.hpname { font-size: 12px; }
+#wlvl { font-size: 12px; }
+#heat::before { font-size: 12px; }
+#slots span { font-size: 12px; }
+#slots kbd { font-size: 12px; }
+#hint { font-size: 12px; line-height: 1.3; }
+#hint kbd { font-size: 12px; }
+#phealth #pshnum { font-size: 12px; }
+#cpobj b { font-size: 12px; }
+#cpobj .cpch { font-size: 12px; }
+#crhud small { font-size: 12px; }
+#tensionrisk { font-size: 12px; }
+#nadehud .eqcount small, #gadgethud .eqcount small { font-size: 12px; }
+#nadehud .eqkey, #gadgethud .eqkey { font-size: 12px; }
+#superhud { font-size: 12px; }
+#superhud .sp-num { font-size: 12px; }
+#superhud .sp-strip .sp-num { font-size: 12px; }
+#xphud small { font-size: 12px; }
+#furnhud .fh-head { font-size: 12px; }
+#furnhud .fh-status { font-size: 12px; }
+#furnhud .fh-btns button { font: 12px var(--mono); }
+#furnbar { font: 12px var(--mono); }
+#furnbar kbd { font: 12px var(--mono); }
+:root[data-cb] .hpbar[data-st]::after { font-size: 12px; }
+@media (max-width: 1100px) { #hint { max-width: 38vw; } } /* con la letra a 12 px la pista sigue en dos líneas sin subir al equipo */
