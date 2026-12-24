@@ -14,6 +14,7 @@ export const FX_MEZCLA: Record<Exclude<FxSoundId, FxBucle>, { g: number; peso: n
 };
 export const FX_VOL_BUCLE: Record<FxBucle, number> = { carga: 0.3, zumbido: 0.2, chorro: 0.42, vortice: 0.42, fuego: 0.26 };
 export const FX_VOCES = 14;
+/** Se calculan antes que el ambiente: son los que pueden sonar nada más empezar. */ const PRIMERO = new Set<FxSoundId>(["boom", "boomGrande", "plasma", "rayo", "chispa"]);
 /** Cuánto tapa un sonido a los más pequeños que salen con él, y hasta dónde. */
 const TAPA_S = 0.16, TAPA_M = 7;
 
@@ -38,7 +39,7 @@ export class FxSounds {
     if (this.listo) return; this.listo = true;
     for (const id of FX_IDS) for (let v = 0; v < variantes(id); v++) {
       const key = `${id}:${v}`, pon = (b: AudioBuffer) => { this.banco.set(key, b); };
-      if (this.cola) this.cola.ask(`fx:${key}`, { kind: "fx", id, v, sr: FX_SR }, (r) => pon(toBuffer(this.ctx, r)), false); else pon(toBuffer(this.ctx, { sr: FX_SR, ch: [renderFx(id, v)] }));
+      if (this.cola) this.cola.ask(`fx:${key}`, { kind: "fx", id, v, sr: FX_SR }, (r) => pon(toBuffer(this.ctx, r)), PRIMERO.has(id)); else pon(toBuffer(this.ctx, { sr: FX_SR, ch: [renderFx(id, v)] }));
     }
   }
   /** ¿Suena? Devuelve false si lo tapa otro, si repite demasiado seguido o si no hay sitio. */

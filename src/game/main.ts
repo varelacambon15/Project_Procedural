@@ -20,7 +20,7 @@ import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setG
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
-import { AnimeFx } from "./animefx";
+import { AnimeFx, animeFx } from "./animefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
@@ -653,7 +653,7 @@ async function boot() {
   });
   /**
    * Firma sonora de cada súper (sintetizada): tono base, forma de onda, barrido de frecuencia, ruido y duración.
-   * Suena al desatarse, por encima de los efectos del pack (explosión, descarga).
+   * Suena al desatarse. Va a un 45 %: es el timbre que distingue a cada una; la pegada la pone fxsound.ts.
    */
   const SIG: Record<SuperId, { f0: number; f1: number; wave: OscillatorType; len: number; noise: number; lp: number; vol: number; chord?: number[] }> = {
     overload: { f0: 120, f1: 520, wave: "sawtooth", len: 0.7, noise: 0.1, lp: 2400, vol: 0.12, chord: [1.5] },
@@ -689,7 +689,7 @@ async function boot() {
     try {
       const a = audio(), t0 = a.currentTime, s = SIG[id], g = a.createGain(), f = a.createBiquadFilter();
       f.type = "lowpass"; f.frequency.value = s.lp; f.connect(g); g.connect(out());
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(s.vol, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t0 + s.len);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(s.vol * 0.45, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t0 + s.len);
       for (const k of [1, ...(s.chord ?? [])]) { const o = a.createOscillator(); o.type = s.wave; o.frequency.setValueAtTime(s.f0 * k, t0); o.frequency.exponentialRampToValueAtTime(s.f1 * k, t0 + s.len); o.connect(f); o.start(t0); o.stop(t0 + s.len + 0.05); }
       if (s.noise) { const b = a.createBuffer(1, Math.ceil(a.sampleRate * s.len), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2) * s.noise; const n = a.createBufferSource(); n.buffer = b; n.connect(f); n.start(t0); }
     } catch { /* sin audio */ }
@@ -1708,7 +1708,7 @@ async function boot() {
   /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases.
    *  `after` (opcional) corre cuando la pantalla ya se ha cerrado: para cosas que deben verse con el mundo destapado. */
   function withLoading<T>(destination: string, work: () => T, after?: () => void): T {
-    loading.start(destination); later.flush();
+    loading.start(destination); later.flush(); animeFx(scene).reset(); // (los efectos de la zona anterior no viajan)
     let out: T;
     try { out = work(); }
     catch (e) { void loadFailure(e); return undefined as T; }
@@ -2111,7 +2111,7 @@ async function boot() {
   /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
   function toHall(kind: HubArrival = "modes") {
     const at = hubSpot(kind, world.interactables.find((i) => i.id === "raid")!.position);
-    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
+    player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; animeFx(scene).reset();
   }
   // ---------- Supervivencia: oleadas sin fin en la arena cerrada (se entra desde el ordenador de modos) ----------
   function rouletteRarity(): RarityId { let r = Math.random() * 100; for (const [id, w] of ROULETTE_RARITY) { if ((r -= w) < 0) return id; } return "comun"; }
