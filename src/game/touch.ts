@@ -46,7 +46,8 @@ export class TouchControls implements TouchState {
       <button class="t-btn t-sm t-pause" data-b="pause">II</button>
       <button class="t-btn t-sm t-map" data-b="map"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg></button>
       <button class="t-btn t-sm t-kick" data-b="kick" aria-label="🦶">🦶</button>
-      <button class="t-btn t-sm t-light" data-b="light" aria-label="🔦">🔦</button>`;
+      <button class="t-btn t-sm t-light" data-b="light" aria-label="🔦">🔦</button>
+      <button class="t-btn t-sm t-inspect" data-b="inspect" aria-label="🔍">🔍</button>`;
     document.body.appendChild(this.el);
     this.base = this.el.querySelector(".t-base")!; this.knob = this.el.querySelector(".t-knob")!;
     this.el.addEventListener("pointerdown", (e) => this.down(e));

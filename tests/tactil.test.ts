@@ -86,5 +86,8 @@ describe("táctil: equipamiento (gadget)", () => {
     expect(input.read(1 / 60, []).kick).toBe(true);
     touch.el.listeners.pointerdown(fakeEv("light"));
     expect(input.read(1 / 60, []).light).toBe(true);
+    expect(touch.el.innerHTML).toContain('data-b="inspect"');
+    touch.el.listeners.pointerdown(fakeEv("inspect"));
+    expect(input.read(1 / 60, []).inspect).toBe(true);
   });
 });
