@@ -9,7 +9,7 @@ import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
-import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel, lejosDe } from "./enemymodels";
+import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CONTACTO, CQC, cqcCorta, cqcPose, holdMelee, isCqc, type CqcId } from "./cqc";
@@ -921,6 +921,7 @@ export class Dummy {
     if (!this.model) this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.zone === "head") this.heads.push({ m, z: m.position.z }); });
     // (modelo procedural de respaldo: cuando llegue el GLB, se cambia por él)
     if (this.model && !this.model.fromGlb && isModelShape(kind.shape)) void loadEnemyModel(kind.shape).then((m) => { if (m && !this.gone) this.useModel(m, true); });
+    else if (!this.model && isRobotShape(kind.shape)) void loadEnemyModel(kind.shape).then((m) => { if (m && !this.gone && this.alive) this.useModel(m, true); });
     // (humanoides: el muñeco de primitivas hace de reserva hasta que llega el GLB de su tipo)
     if (!this.model) { const hs = humanoidFor(kind.key); if (hs) void loadHumanoidModel(hs).then((m) => { if (m && !this.gone && !this.ragdolled) this.useModel(m, true); }); }
     this.scan = new THREE.Mesh(new THREE.RingGeometry(0.36 * (kind.scale ?? 1), 0.42 * (kind.scale ?? 1), 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ee, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
@@ -1193,9 +1194,9 @@ export class Dummy {
       if (!ok(m)) return;
       const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
     });
-    const ligera = md.humanoid ? lejosDe(md.root.name.replace("modelo_", "")) : null, porNombre = new Map<string, THREE.Material>(); this.niveles.length = 0; this.lejano = false;
+    const ligera = lejosDe(md.root.name.replace("modelo_", "")), porNombre = new Map<string, THREE.Material>(); this.niveles.length = 0; this.lejano = false;
     if (ligera) for (const ms of groups.values()) for (const m of ms) porNombre.set((m.material as THREE.Material).name, m.material as THREE.Material);
-    let mat: VertexPbrMaterial | null = null; const detail = !AS_IS.test(this.kind.key);
+    let mat: VertexPbrMaterial | null = null; const detail = !AS_IS.test(this.kind.key) || (!md.humanoid && !!ligera);
     for (const ms of groups.values()) {
       if (ms.length < (detail ? 1 : 2)) continue;
       if (!mat) {
@@ -1222,12 +1223,12 @@ export class Dummy {
   /** Segmentos con versión ligera: la misma malla cambia de geometría según lo lejos que se vea. */
   private niveles: { m: THREE.Mesh; cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry }[] = []; private lejano = false;
   private nivelLejano(f: THREE.Mesh, L: THREE.Mesh[], mat: THREE.Material, mats: Map<string, THREE.Material>, zone: Zone) {
-    const g = new THREE.Group(); g.name = f.parent!.name;
+    const g = new THREE.Group(); g.name = f.parent!.name; if (!this.model!.humanoid) L = L.filter((m) => !/luz|lente|energia/.test((m.material as THREE.Material).name)); if (!L.length) return; // (las luces van aparte)
     const ms = L.map((m) => { const c = new THREE.Mesh(m.geometry, mats.get((m.material as THREE.Material).name) ?? m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.userData.zone = zone; g.add(c); return c; });
-    if (this.variant) this.dress(ms);
+    if (this.variant && this.model!.humanoid) this.dress(ms);
     const n = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", true); if (!n) return;
     n.geometry.translate(n.position.x - f.position.x, n.position.y - f.position.y, n.position.z - f.position.z); n.geometry.computeBoundingBox(); n.geometry.computeBoundingSphere();
-    const cerca = f.geometry; f.geometry = n.geometry; if (this.variant) this.dust(f); f.geometry = cerca;
+    const cerca = f.geometry; f.geometry = n.geometry; if (this.variant && this.model!.humanoid) this.dust(f); else if (!this.model!.humanoid && this.look) this.repaintRobot(f); f.geometry = cerca;
     this.niveles.push({ m: f, cerca, lejos: n.geometry }); this.own.add(cerca); this.own.add(n.geometry);
   }
   /** Cambia al modelo ligero a partir de `LEJOS_M` metros (los que parece haber: el zoom de la mira acerca). */
@@ -1343,9 +1344,10 @@ export class Dummy {
     } else if (this.hitboxes.length) {
       // (reserva de primitivas de los humanoides: se retira el muñeco entero al llegar el GLB)
       this.hitboxes.length = 0; this.armsH = []; this.legs = []; this.knees = []; this.heads = [];
-      this.body.clear();
+      this.body.clear(); this.rotors = []; this.spiderLegs = []; this.rollBall = this.turretHead = null; this.blink = null;
     }
     this.freeOwn();
+    if (this.kind.shape === "turret") this.turretHead = m.rig.get("mov_cabeza") ?? null; // (la gira el bucle de persecución)
     this.model = m; this.lights = null; this.body.add(m.root);
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
@@ -1401,6 +1403,8 @@ export class Dummy {
     this.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), robotDark), 0, 2.7, 0), B, null);
     this.blink = coreMat;
   }
+  /** Latido de las luces de los robots, con el destello del aviso de ataque. */
+  private pulso(rate: number) { return -0.5 + 0.7 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) + 1.4 * this.warnK; } private aObjetivo = 99;
   /** Animación de los robots con modelo: patas al galope y mordisco, rotores y brazo soldador, anillo y cañón. */
   private animModel(dt: number, moving: number) {
     const m = this.model!, rig = m.rig, P = this.pose, a = this.attackT > 0 ? Math.sin((1 - this.attackT / 0.4) * Math.PI) : 0;
@@ -1457,7 +1461,7 @@ export class Dummy {
     } else if (sh === "swarmling") {
       // Trípode alterno muy rápido: las patas barren adelante y atrás; el cuerpo vibra
       const w = this.walkT * 6;
-      for (let i = 0; i < 6; i++) { const l = rig.get(`mov_pata_${i + 1}`); if (l) l.rotation.y = rest(l).r.y + Math.sin(w + (i % 2 ? Math.PI : 0) + Math.floor(i / 2) * 0.4) * 0.45 * moving; }
+      for (let i = 0; i < 8; i++) { const l = rig.get(`mov_pata_${i + 1}`); if (l) l.rotation.y = rest(l).r.y + Math.sin(w + (i % 2 ? Math.PI : 0) + Math.floor(i / 2) * 0.4) * 0.45 * moving; }
       P.dip = -Math.abs(Math.sin(w)) * 0.02 * moving; P.lean = -0.2 * a;
     } else if (sh === "mech") {
       // Pasos pesados: piernas alternas, el cuerpo cae en cada pisada; el torso gira hacia ti (con retraso) y el brazo
@@ -1472,6 +1476,22 @@ export class Dummy {
       const gun = rig.get("mov_brazo_der"); if (gun) { const R = rest(gun); gun.position.x = R.p.x - (this.fireT > 0 ? 0.04 * Math.abs(Math.sin(this.walkT * 60)) : 0); gun.rotation.z = R.r.z + this.charge * 0.05; }
       const sh2 = rig.get("mov_brazo_izq"); if (sh2) sh2.rotation.z = rest(sh2).r.z + this.salvoK * 0.35;
       glow(this.charge * 2 + this.salvoK * 2);
+    } else if (sh === "drone") {
+      for (let i = 1; i <= 4; i++) { const r = rig.get(`mov_rotor_${i}`); if (r) r.rotation.y += dt * (i % 2 ? 1 : -1) * (40 - 36 * this.looseW); }
+      const can = rig.get("mov_canon"); if (can) can.position.x = rest(can).p.x - 0.05 * a;
+      glow(this.pulso(1.5));
+    } else if (sh === "spider") {
+      // Trípode alterno: delantera y trasera de un lado con la del medio del otro; la pata avanza levantada y empuja apoyada
+      const A = strideAmp(this.speedNow, 0.3, 0.55, 2.2, 5), G = strideK(this.speedNow, 2.2, 5);
+      for (let i = 0; i < 6; i++) { const l = rig.get(`mov_pata_${i + 1}`); if (!l) continue; const s = i < 3 ? 1 : -1, p = this.walkT * 2.6 + (i % 2 ? Math.PI : 0); l.rotation.y = s * Math.sin(p) * A * moving; l.rotation.x = -s * Math.max(0, Math.cos(p)) * (0.2 + 0.12 * G) * moving; }
+      P.dip -= Math.abs(Math.sin(this.walkT * 2.6)) * (0.03 + 0.035 * G) * moving;
+      glow(this.pulso(1.5));
+    } else if (sh === "roller") {
+      const b = rig.get("mov_bola"); if (b) { b.rotation.z -= dt * Math.min(16, Math.max(9 * moving, this.speedNow / 0.37)); b.position.y = rest(b).p.y + Math.abs(Math.sin(this.walkT * 3)) * (0.05 + 0.07 * strideK(this.speedNow, 2.5, 6.5)) * moving; }
+      glow(this.pulso(2 + 14 * Math.max(0, 1 - this.aObjetivo / 14))); // (parpadea más rápido cuanto más cerca)
+    } else if (sh === "turret") {
+      const can = rig.get("mov_canon"); if (can) can.position.x = rest(can).p.x - 0.1 * a;
+      glow(this.pulso(1.5));
     } else if (sh === "sentinel") {
       const ring = rig.get("mov_anillo"); if (ring) ring.rotation.y += dt * (1.6 + 6 * this.charge);
       const can = rig.get("mov_canon"); if (can) can.position.x = rest(can).p.x - 0.06 * a + 0.01 * this.charge * Math.sin(this.walkT * 40);
@@ -1669,8 +1689,9 @@ export class Dummy {
     glow(Math.max(a * 1.5, wk * 1.6)); // (el visor aviva al atacar, como las luces de los robots; también avisa del amago)
   }
   private buildRobot(shape: Shape) {
-    if (isModelShape(shape)) { this.useModel(enemyModelNow(shape), false); return; }
+    if (isModelShape(shape as string)) { this.useModel(enemyModelNow(shape as ModelShape), false); return; }
     if (shape === "pylon") { this.buildPylon(); return; }
+    const m24 = isRobotShape(shape as string) ? robotModelNow(shape as ModelShape) : null; if (m24) { this.useModel(m24, false); return; }
     const B = this.body, box = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
     const cyl = (r0: number, r1: number, h: number, m: THREE.Material, n = 12) => new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m);
     const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
@@ -1928,6 +1949,7 @@ export class Dummy {
   /** Esferas y fragmentos que orbitan (lanzador y fallo de código). */ private orbsK: THREE.Object3D[] = [];
   /** Animación de los robots: rotores, pasos de la araña, bola que rueda, torreta que apunta, luz que parpadea. */
   private animRobot(dt: number, moving: number, toTarget: number) {
+    this.aObjetivo = toTarget;
     for (const r of this.rotors) r.rotation.y += dt * (40 - 36 * this.looseW); // (en estasis se frenan)
     if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) {
       // (rodea las losas de balcones y puentes por debajo o por encima: dentro no le llegaban las balas)

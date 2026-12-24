@@ -1,0 +1,106 @@
+{
+ "id": "robot-aranita",
+ "tipo": "robot",
+ "origen": "suelo",
+ "alisar": 0.8,
+ "triangulos": 3900,
+ "lejos": 900,
+ "sustituye": "enemigos/enemigo_aranita",
+ "estado": "aprobada",
+ "alto": 0.34,
+ "tono_resto": "placa",
+ "tonos": {
+  "placa": [
+   "0"
+  ],
+  "pavon": [
+   "5"
+  ],
+  "negro": [
+   "9",
+   "14"
+  ],
+  "gris": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "6",
+   "7",
+   "8",
+   "10",
+   "11",
+   "12",
+   "13"
+  ]
+ },
+ "montaje": [
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "casco",
+   "tono": "rojo",
+   "caja": [
+    0.045,
+    99,
+    -99,
+    99,
+    -99,
+    99
+   ]
+  }
+ ],
+ "moviles": {
+  "mov_pata_1": [
+   "2"
+  ],
+  "mov_pata_2": [
+   "3"
+  ],
+  "mov_pata_3": [
+   "4"
+  ],
+  "mov_pata_4": [
+   "7",
+   "13"
+  ],
+  "mov_pata_5": [
+   "8",
+   "10"
+  ],
+  "mov_pata_6": [
+   "1"
+  ],
+  "mov_pata_7": [
+   "11",
+   "12"
+  ],
+  "mov_pata_8": [
+   "6"
+  ]
+ },
+ "nombres": {
+  "0": "lomo",
+  "5": "vientre",
+  "9": "ojo_aro",
+  "casco": "casco"
+ },
+ "primitivas": [
+  {
+   "nodo": "ojo_lente",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.106,
+    0.255,
+    -0.017
+   ],
+   "tam": [
+    0.013,
+    0.03,
+    0.03
+   ]
+  }
+ ]
+}

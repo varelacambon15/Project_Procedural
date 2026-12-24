@@ -1,0 +1,285 @@
+{
+ "id": "robot-reparador",
+ "tipo": "robot",
+ "origen": "centro",
+ "alisar": 0.8,
+ "triangulos": 7600,
+ "lejos": 1800,
+ "sustituye": "enemigos/enemigo_dron_reparador",
+ "estado": "aprobada",
+ "largo": 1,
+ "tono_resto": "placa",
+ "tonos": {
+  "blanco": [
+   "0"
+  ],
+  "placa": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "7",
+   "9"
+  ],
+  "naranja": [
+   "8"
+  ],
+  "pavon": [
+   "5",
+   "6",
+   "12"
+  ],
+  "verde": [
+   "10"
+  ],
+  "negro": [
+   "11",
+   "13",
+   "14"
+  ]
+ },
+ "montaje": [
+  {
+   "separar": [
+    "1"
+   ],
+   "a": "palas_1",
+   "tono": "negro",
+   "caja": [
+    -99,
+    99,
+    0.094,
+    99,
+    -99,
+    99
+   ],
+   "cilindro": [
+    -0.379,
+    -0.345,
+    0.2
+   ]
+  },
+  {
+   "separar": [
+    "2"
+   ],
+   "a": "palas_2",
+   "tono": "negro",
+   "caja": [
+    -99,
+    99,
+    0.094,
+    99,
+    -99,
+    99
+   ],
+   "cilindro": [
+    0.299,
+    0.363,
+    0.2
+   ]
+  },
+  {
+   "separar": [
+    "3"
+   ],
+   "a": "palas_3",
+   "tono": "negro",
+   "caja": [
+    -99,
+    99,
+    0.094,
+    99,
+    -99,
+    99
+   ],
+   "cilindro": [
+    -0.373,
+    0.361,
+    0.2
+   ]
+  },
+  {
+   "separar": [
+    "4"
+   ],
+   "a": "palas_4",
+   "tono": "negro",
+   "caja": [
+    -99,
+    99,
+    0.094,
+    99,
+    -99,
+    99
+   ],
+   "cilindro": [
+    0.306,
+    -0.338,
+    0.2
+   ]
+  },
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "panza",
+   "tono": "gris",
+   "caja": [
+    -99,
+    99,
+    -99,
+    0.03,
+    -99,
+    99
+   ]
+  }
+ ],
+ "moviles": {
+  "mov_rotor_1": [
+   "palas_4"
+  ],
+  "mov_rotor_2": [
+   "palas_1"
+  ],
+  "mov_rotor_3": [
+   "palas_3"
+  ],
+  "mov_rotor_4": [
+   "palas_2"
+  ],
+  "mov_brazo": [
+   "6"
+  ]
+ },
+ "nombres": {
+  "1": "brazo_rotor",
+  "2": "brazo_rotor",
+  "3": "brazo_rotor",
+  "4": "brazo_rotor",
+  "7": "brazo_rotor",
+  "9": "brazo_rotor",
+  "11": "proa"
+ },
+ "pivotes": {
+  "mov_rotor_1": [
+   0.306,
+   0.1,
+   -0.338
+  ],
+  "mov_rotor_2": [
+   -0.379,
+   0.1,
+   -0.345
+  ],
+  "mov_rotor_3": [
+   -0.373,
+   0.1,
+   0.361
+  ],
+  "mov_rotor_4": [
+   0.299,
+   0.1,
+   0.363
+  ],
+  "mov_brazo": [
+   0.2,
+   -0.045,
+   0.006
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "camara_lente",
+   "tono": "lente",
+   "forma": "cilindro",
+   "pos": [
+    0.312,
+    0.057,
+    0.006
+   ],
+   "tam": [
+    0.028,
+    0.028,
+    0.012
+   ],
+   "giro": [
+    0,
+    0,
+    90
+   ]
+  },
+  {
+   "nodo": "camara_lente",
+   "tono": "luz_verde",
+   "forma": "aro",
+   "pos": [
+    0.314,
+    0.057,
+    0.006
+   ],
+   "tam": [
+    0.032,
+    0.004
+   ],
+   "giro": [
+    0,
+    90,
+    0
+   ]
+  },
+  {
+   "nodo": "haz_soldadura",
+   "tono": "luz_verde",
+   "forma": "cilindro",
+   "pos": [
+    0.505,
+    -0.208,
+    0.006
+   ],
+   "tam": [
+    0.004,
+    0.009,
+    0.12
+   ],
+   "giro": [
+    0,
+    0,
+    61
+   ]
+  },
+  {
+   "nodo": "halo_soldadura",
+   "tono": "luz_verde",
+   "forma": "esfera",
+   "pos": [
+    0.557,
+    -0.237,
+    0.006
+   ],
+   "tam": [
+    0.018
+   ]
+  },
+  {
+   "nodo": "chispa_haz",
+   "tono": "luz_verde",
+   "forma": "caja",
+   "pos": [
+    0.55,
+    -0.233,
+    0.006
+   ],
+   "tam": [
+    0.05,
+    0.006,
+    0.006
+   ],
+   "giro": [
+    0,
+    0,
+    20
+   ]
+  }
+ ]
+}

@@ -1,0 +1,160 @@
+{
+ "id": "robot-bombardero",
+ "tipo": "robot",
+ "origen": "centro",
+ "alisar": 0.8,
+ "triangulos": 7900,
+ "lejos": 1800,
+ "sustituye": "enemigos/enemigo_dron_bombardero",
+ "estado": "aprobada",
+ "sin_moviles": [
+  "mov_rotor_1",
+  "mov_rotor_2",
+  "mov_rotor_3",
+  "mov_rotor_4"
+ ],
+ "largo": 1.35,
+ "giro": [
+  0,
+  0,
+  7
+ ],
+ "tono_resto": "gris",
+ "tonos": {
+  "gris": [
+   "0",
+   "12",
+   "13"
+  ],
+  "placa": [
+   "1",
+   "4",
+   "3",
+   "5",
+   "8",
+   "9"
+  ],
+  "pavon": [
+   "7",
+   "10",
+   "14",
+   "15"
+  ],
+  "naranja": [
+   "2",
+   "11"
+  ],
+  "negro": [
+   "6"
+  ]
+ },
+ "montaje": [
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "morro",
+   "tono": "negro",
+   "caja": [
+    0.52,
+    99,
+    -99,
+    99,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "panza",
+   "tono": "placa",
+   "caja": [
+    -99,
+    0.52,
+    -99,
+    -0.03,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "1"
+   ],
+   "a": "ventilador_1",
+   "tono": "pavon",
+   "caja": [
+    0.095,
+    99,
+    -99,
+    99,
+    -99,
+    99
+   ]
+  }
+ ],
+ "moviles": {},
+ "nombres": {
+  "0": "casco",
+  "1": "ducto",
+  "2": "carga_1",
+  "3": "deriva",
+  "4": "ducto",
+  "5": "deriva",
+  "6": "morro_sensor",
+  "7": "ducto",
+  "8": "deriva",
+  "9": "deriva",
+  "10": "ducto",
+  "11": "carga_2",
+  "15": "ducto",
+  "morro": "morro"
+ },
+ "primitivas": [
+  {
+   "nodo": "ojo_lente",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.425,
+    -0.086,
+    0
+   ],
+   "tam": [
+    0.02
+   ]
+  },
+  {
+   "nodo": "ducto",
+   "tono": "luz_roja",
+   "forma": "caja",
+   "pos": [
+    -0.2,
+    0.07,
+    0.351
+   ],
+   "tam": [
+    0.06,
+    0.01,
+    0.008
+   ]
+  },
+  {
+   "nodo": "ducto",
+   "tono": "luz_roja",
+   "forma": "caja",
+   "pos": [
+    -0.2,
+    0.07,
+    -0.351
+   ],
+   "tam": [
+    0.06,
+    0.01,
+    0.008
+   ]
+  }
+ ]
+}

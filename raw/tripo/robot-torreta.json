@@ -1,0 +1,152 @@
+{
+ "id": "robot-torreta",
+ "tipo": "robot",
+ "origen": "suelo",
+ "alisar": 0.8,
+ "triangulos": 7900,
+ "lejos": 1800,
+ "sustituye": "enemigos/enemigo_torreta",
+ "estado": "aprobada",
+ "alto": 1.85,
+ "giro": [
+  0,
+  -90,
+  0
+ ],
+ "tono_resto": "placa",
+ "tonos": {
+  "arena": [
+   "0",
+   "7"
+  ],
+  "pavon": [
+   "6",
+   "8",
+   "10",
+   "11"
+  ],
+  "gris": [
+   "1",
+   "2",
+   "3",
+   "5"
+  ],
+  "negro": [
+   "4",
+   "12",
+   "9"
+  ],
+  "cortar": [
+   "13",
+   "14"
+  ]
+ },
+ "montaje": [],
+ "moviles": {
+  "mov_cabeza": [
+   "0",
+   "7",
+   "9",
+   "11",
+   "12"
+  ],
+  "mov_canon": [
+   "6",
+   "8",
+   "10"
+  ]
+ },
+ "nombres": {
+  "2": "pata",
+  "3": "pata",
+  "5": "pata"
+ },
+ "pivotes": {
+  "mov_cabeza": [
+   -0.05,
+   1.15,
+   -0.005
+  ],
+  "mov_canon": [
+   0.2,
+   1.24,
+   0
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "nucleo_aro",
+   "tono": "pavon",
+   "forma": "aro",
+   "pos": [
+    -0.548,
+    1.1,
+    0
+   ],
+   "tam": [
+    0.15,
+    0.028
+   ],
+   "giro": [
+    0,
+    90,
+    0
+   ]
+  },
+  {
+   "nodo": "nucleo_luz",
+   "tono": "luz_cian",
+   "forma": "esfera",
+   "pos": [
+    -0.54,
+    1.1,
+    0
+   ],
+   "tam": [
+    0.05,
+    0.125,
+    0.125
+   ]
+  },
+  {
+   "nodo": "mov_cabeza",
+   "tono": "luz_roja",
+   "forma": "cilindro",
+   "pos": [
+    0.4,
+    1.52,
+    0
+   ],
+   "tam": [
+    0.03,
+    0.03,
+    0.012
+   ],
+   "giro": [
+    0,
+    0,
+    90
+   ]
+  },
+  {
+   "nodo": "mov_cabeza",
+   "tono": "luz_roja",
+   "forma": "cilindro",
+   "pos": [
+    0.374,
+    1.52,
+    0.15
+   ],
+   "tam": [
+    0.03,
+    0.03,
+    0.012
+   ],
+   "giro": [
+    0,
+    0,
+    90
+   ]
+  }
+ ]
+}
