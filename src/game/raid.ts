@@ -98,6 +98,9 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda de coste de buildMap (solo medición, tools/buildmap-costes.ts): apagada por defecto y sin coste
+ *  medible apagada (un boolean por marca); encendida acumula el instante de cada subfase desde el inicio. */
+export const buildMapProbe = { on: false, marks: [] as { phase: string; ms: number }[] };
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -926,6 +929,8 @@ export class Raid {
     this.hooks.applyPbr?.();
   }
   private buildMap(map: RaidMap) {
+    const bp0 = buildMapProbe.on ? performance.now() : 0;
+    const bMark = (phase: string) => { if (buildMapProbe.on) buildMapProbe.marks.push({ phase, ms: performance.now() - bp0 }); };
     const pal = PALETTES[map.palette];
     const kit = kitFor(map.theme, pal);
     this.kit = kit;
@@ -1045,6 +1050,7 @@ export class Raid {
     const lum = new LumBatch(), signs = new SignSheet(); // (luminarias de todo el mapa: tres mallas de luz y sus carcasas por material)
     world.lamp = (kind, opt, x, y, z, yaw, o, tilt) => lum.put(kind, opt, O.x + x, y, O.z + z, yaw, o, tilt).at;
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
+    bMark("materiales");
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
       // Lo que el kit construye alrededor de la sala se corta en las bocas de las puertas (doorclip.ts)
@@ -1274,6 +1280,7 @@ export class Raid {
       if (room.kind === "boss") { const m = new THREE.Mesh(new THREE.RingGeometry(6, 6.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.6 })); m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
       this.states.push(st);
     }
+    bMark("salas");
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
     const corridorPlan = planCorridors(map);
     for (const [ci, c] of map.corridors.entries()) {
@@ -1381,7 +1388,9 @@ export class Raid {
         }
       }
     }
+    bMark("pasillos");
     this.extras?.build({ map, kit, world, accent: pal.accent, group: g, ceiling: ceilMat, boxes: this.boxes, colliders: this.hooks.colliders, shootables: this.hooks.shootables, chest: (at, c) => this.chest(at, c), say: (k, p) => this.hooks.announce(k, p), sound: (ev, at) => this.hooks.onTask?.(ev, at), prize: (at) => this.hooks.onDare?.(at) });
+    bMark("extras");
     // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
     // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
     // como plástico. Los materiales propios de arriba ya van vestidos y las UV en metros.
@@ -1408,9 +1417,11 @@ export class Raid {
     // Cartelería: se mide sobre las mallas sueltas, antes de fundirlas. (Las plantas del ascensor y la
     // defensa son una sola sala con su cabina: ahí no hay por dónde perderse)
     if (map.rooms.length > 2) this.signs = buildSigns(map, { O, group: g, accent: pal.accent, openSky: !!kit.openSky, wallH: (r) => kit.parapet ?? r.h * kit.heightScale, doorH: CH });
+    bMark("vestido");
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring), ...(this.extras?.keep ?? [])]));
+    bMark("merge");
     // Aspecto de los temas que deslumbraban (encargo «suelo, cajas y aspecto plano»): reflejos de entorno y emisivos
     // contenidos (el suelo pulido devolvía el estudio en blanco y alimentaba el bloom) y, en datacore/ciudadela, un
     // leve emisivo sobre la propia textura para que muros y suelos se lean sin encender luces nuevas.
@@ -1446,6 +1457,7 @@ export class Raid {
     const climbBoxes = this.surfaces.map((b) => ({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, top: b.max.y }));
     enemyGround.climb = climbBoxes.length ? (from, to) => climbWaypoint(from, to, climbBoxes) : null;
     this.scene.add(g);
+    bMark("total");
   }
 
   /**
