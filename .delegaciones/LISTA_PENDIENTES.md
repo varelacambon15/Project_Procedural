@@ -155,6 +155,21 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 
 ## 10. Pedido del usuario (24/12/2026): súperes
 37. **Rehacer las animaciones de TODAS las súperes** (las 22 de `SUPER_IDS`: `overload`, `shockwave`, `storm`, `inferno`, `stasis`, `orbital`, `seekers`, `aegis`, `deadeye`, `vortex`, `sentry`, `zerog`, `timestop`, `leech`, `decoy`, `spirit`, `railgun`, `dash`, `dome`, `shards`, `core`, `torrent`). Cada una con su gesto propio de manos y dedos, cámara y arma; hoy salen todas de las claves de `src/game/supers.json` (`SuperFx.cast` → `Gun.superPose` / `Arms.override`). Hay que verlas con los brazos tácticos actuales. L.
-38. **Efectos espectaculares** en las súperes: carga, estallido, lo que dura y cierre, con sonido acorde. Sin luces reales nuevas, respetando «reducir destellos» y midiendo el rendimiento. (Entendido así por el contexto; el mensaje era «lo de los efectos espectaculares»: confirmar si se refería también a los de las armas u otra cosa.) L.
+38. **Efectos espectaculares en TODO el juego** (aclarado por el usuario el 24/12): explosiones, rayos, bolas de plasma, efectos de las súperes y de las armas, «parecidos a Dragon Ball Sparking Zero o Jump Force, espectaculares y bonitos de ver», pero «sin ser 100 % anime, que encaje con la estética del juego». Lenguaje visual: la energía y los tiempos del anime (núcleo blanco, onda de choque, anillo, líneas de velocidad, rayos con ramas, estelas, escombros) con materia realista (fuego y humo con volumen, sin contornos ni tonos planos) y brasas en píxeles del simulador; tiempos marcados (carga → golpe → disipación). Diseños propios, sin copiar. Sin luces reales nuevas, respetando «reducir destellos» y midiendo el rendimiento. L.
 - Los efectos están en `src/game/superfx.ts` y la torreta en `sentrymodel.ts`, que `CLAUDE.md` reserva al director: confirmar quién lo hace antes de tocarlos.
 - Orden propuesto: dos súperes de muestra (gesto y efecto juntos), las ve el usuario y después el resto por tandas.
+
+38b. **Sonido de todos esos efectos** («que vayan acompañados de sonidos muy punchy y también espectaculares»): `fxsynth.ts` (recetas) y `fxsound.ts` (reparto). Hecho el 24/12; falta que el usuario lo oiga.
+38c. **Las animaciones de invocación de las súperes** (gesto de manos): repetido por el usuario el 24/12. Va detrás de los efectos.
+
+## 11. Pedido del usuario (24/12/2026): repaso de TODO el juego
+39. **Repasar uno a uno los apartados que aún no se han mirado y apuntar qué se puede mejorar** («aún hay muchísimas cosas»). Por cada uno: jugarlo, mirar capturas a 1280×720 y 960×470, lista de fallos y mejoras ordenada por impacto, y arreglar lo claro. L.
+   - Mundo: hall y sus salas, campo de tiro, Arena, defensa, supervivencia, incursión, hack, campaña (5 niveles y jefe final), salas secretas, noche/temas oscuros.
+   - Combate: jefes (cada uno), robots y drones, torretas y equipamiento desplegado, granadas (las siete), súperes (las 22), patada, correr, deslizar, daño recibido y muerte.
+   - Interfaz: menú principal, ajustes, inventario (cuatro pestañas), taller, tienda, forja, almacén, mapa, logros, tutorial, resultados, HUD, avisos y textos en los dos idiomas.
+   - Manejo: teclado y ratón, mando, táctil en Android.
+   - Sonido y música: cada arma, enemigos, menús y ambientes.
+   - Solidez: rendimiento por nivel de calidad, tiempos de carga, guardado, versión de PC y de Android.
+
+## 12. Pedido del usuario (24/12/2026): puños
+40. **Repasar las animaciones de los puños**: al pegar (los golpes del combo, impacto y vuelta a la guardia) y al correr con las manos vacías. M.
