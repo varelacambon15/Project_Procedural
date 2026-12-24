@@ -17,7 +17,7 @@ export interface SquadEnv {
   /** ¿Se ve al jugador de pie en `p` desde `from`? */ los?(from: P2, p: P2): boolean;
   /** ¿Se puede correr en línea recta? */ open?(from: P2, to: P2): boolean;
 }
-export interface Callout { situacion: string; num: number }
+export interface Callout { situacion: string; num: number; /** Telégrafo de rol (roleTelegraph): pose a aplicar y segundos de espera; solo en avisos de papel. */ wind?: number; pose?: string }
 export interface SquadOut {
   /** Destino de escuadra por miembro (null: persecución normal). */ goals: Map<number, P2 | null>;
   /** Miembros ya en su cobertura (se quedan y disparan desde ahí). */ holding: Set<number>;
@@ -138,7 +138,8 @@ export class Squad {
         this.goals.set(m.num, g);
         // Anuncio del papel al asignarse (voz/gesto); los mudos y la cobertura no hablan de más.
         if (t && !MUTE.has(m.key) && t.tactic !== "cover" && this.seenTactic.get(m.num) !== t.tactic) {
-          out.callouts.push({ situacion: roleTelegraph(t.tactic).cue, num: m.num });
+          const tg = roleTelegraph(t.tactic);
+          out.callouts.push({ situacion: tg.cue, num: m.num, wind: tg.wind, pose: tg.pose });
         }
         if (t) this.seenTactic.set(m.num, t.tactic);
       }
