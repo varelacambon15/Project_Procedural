@@ -247,6 +247,14 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda del bloque final de Dummy.update (solo medición, tools/deathbar-costes.ts): apagada por
+ *  defecto; encendida separa pose de muerte/mats/bodyKnock/stepFeet/scan/barra dentro del bloque. */
+export const deathProbe = {
+  on: false,
+  deathPoseMs: 0, matsMs: 0, bodyKnockMs: 0, stepFeetMs: 0, scanMs: 0, barLifeMs: 0, barProjMs: 0, totalMs: 0, calls: 0,
+  reset() { this.deathPoseMs = this.matsMs = this.bodyKnockMs = this.stepFeetMs = this.scanMs = this.barLifeMs = this.barProjMs = this.totalMs = 0; this.calls = 0; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -2221,6 +2229,9 @@ export class Dummy {
     this.limpT = Math.max(0, this.limpT - dt); const limp = hitCurve(this.limpT, this.limpDur), limpDip = 0.06 + 0.12 * this.limpK * (this.kind.scale ?? 1);
     this.snapV.addScaledVector(this.snap, -150 * dt); this.snapV.multiplyScalar(Math.max(0, 1 - 13 * dt)); this.snap.addScaledVector(this.snapV, dt).clampScalar(-0.75, 0.75);
     // Muerte: cae hacia donde le dispararon (rodillas que ceden, golpe contra el suelo con un pequeño rebote)
+    const tp0 = deathProbe.on ? performance.now() : 0; let tpL = tp0;
+    const tpMark = deathProbe.on ? (k: "deathPoseMs" | "matsMs" | "bodyKnockMs" | "stepFeetMs" | "scanMs" | "barLifeMs" | "barProjMs") => { const t = performance.now(); deathProbe[k] += t - tpL; tpL = t; } : null;
+    const tpEnd = deathProbe.on ? () => { deathProbe.totalMs += performance.now() - tp0; deathProbe.calls++; } : null;
     const topples = !this.kind.shape || String(this.kind.shape) === "mech", heavy = topples && (!!this.kind.boss || !!this.kind.shape); // los robots grandes de suelo tambien caen
     if (!this.alive && this.deathTilt === 0 && topples) { this.deathTilt = 0.01; if (Math.abs(this.deathDir.x) + Math.abs(this.deathDir.y) < 0.1) this.deathDir.y = -1; } // (muertes sin disparo: fuego, súper…)
     // Sin Rapier (o si este cuerpo no va a pasar por él): caída ligera contra el suelo y las paredes
@@ -2240,10 +2251,12 @@ export class Dummy {
     // (sacudida del jefe: vibración corta y de alta frecuencia al encajar el impacto)
     const shake = this.bossShakeT > 0 ? Math.sin(this.looseT * 72) * 0.03 * Math.min(1, this.bossShakeT / 0.2) : 0;
     if (limpBody) { this.body.rotation.x = this.flinch.x + (this.alive ? limp * 0.2 * this.limpK : 0) + dt2 * this.deathDir.y + (this.alive ? this.pose.lean : 0) + shake; this.body.rotation.z = this.flinch.y + limp * (0.08 + 0.14 * this.limpK) * this.limpSide - dt2 * this.deathDir.x + (this.alive ? this.pose.roll : 0) - shake * 0.6; this.body.rotation.y = (this.alive ? this.hitTwist : 0); }
+    tpMark?.("deathPoseMs");
     this.hitGlow = Math.max(0, this.hitGlow - dt * 9);
     // Lerp del brillo de impacto: normal 0.125 y crítico 0.25 (antes del suavizado, 0.55); con «Reducir destellos», la mitad
     const glowK = this.hitGlow * (settings.reduceFlash ? 0.25 : 0.5);
     for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m) || this.charred) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
+    tpMark?.("matsMs");
     if (limpBody) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * limpDip - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY + (this.alive ? this.alertLift * 0.05 : 0), this.pushOff.z + this.deathOff.z);
     const kp = this.fallT >= 0 && !this.ragdolled ? knockPose(this.fallT) : null;
     if (kp) {
@@ -2253,7 +2266,9 @@ export class Dummy {
       bend("mov_brazo_izq", 0.75, 0.5, kp.tilt); bend("mov_brazo_der", -0.75, 0.5, kp.tilt); bend("mov_antebrazo_izq", 0, 0.5, kp.tilt); bend("mov_antebrazo_der", 0, 0.5, kp.tilt);
       bend("mov_muslo_izq", 0, 0.25 + 1 * kp.crouch, k); bend("mov_muslo_der", 0, 0.55 + 0.3 * kp.crouch, k); bend("mov_espinilla_izq", 0, -0.35 - 1.1 * kp.crouch, k); bend("mov_espinilla_der", 0, -0.8 - 0.7 * kp.crouch, k);
     }
+    tpMark?.("bodyKnockMs");
     this.stepFeet(dt);
+    tpMark?.("stepFeetMs");
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
     const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
     const sm = this.scan.material as THREE.MeshBasicMaterial;
@@ -2273,6 +2288,7 @@ export class Dummy {
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
     this.scan.visible = sm.opacity > 0; // (19/12: a opacidad 0 seguia costando una llamada por muneco)
+    tpMark?.("scanMs");
     const b = this.bar;
     const hp = this.layers[this.layers.length - 1];
     const hpW = Math.max(0, (hp.value / hp.max) * 100);
@@ -2292,8 +2308,10 @@ export class Dummy {
       b.dataset.want = want ? "1" : "";
       b.style.opacity = this.alive ? "1" : "0.4";
       if (b.parentElement) layoutBossBars(b.parentElement); else b.style.display = want ? "" : "none";
+      tpMark?.("barLifeMs"); tpEnd?.();
       return;
     }
+    tpMark?.("barLifeMs");
     const top = this.group.localToWorld(new THREE.Vector3(0, barHeight(this.kind), 0));
     const at = barPoint(top, camera, viewW, viewH), dist = at?.dist ?? Infinity;
     // La sala de oleadas está detrás de la pared del fondo: solo se ven las barras de la sala en la que está el jugador
@@ -2313,6 +2331,7 @@ export class Dummy {
     b.style.display = visible ? "" : "none";
     if (visible) b.classList.toggle("far", dist > NAME_FAR);
     if (visible) b.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) scale(${barScale(dist)})`;
+    tpMark?.("barProjMs"); tpEnd?.();
   }
 }
 
