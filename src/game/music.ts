@@ -79,7 +79,7 @@ const LEAD = 0.25;       // margen para buscar el punto y tener datos antes de l
 const SETTLE_MAX = 1.2;  // tope para cuadrar una capa en silencio antes de cruzarla (s)
 const CLOCK_HOLD = 0.2;  // el reloj del navegador salta tras arrancar o buscar: se espera antes de medir (s)
 const DUCK_DOWN = 0.25, DUCK_UP = 1.5; // la música baja y vuelve en rampa con los momentos cortos (s)
-const LOAD_TIMEOUT = 6;  // si la pista nueva no llega a sonar, la vieja se retira igualmente (s)
+const LOAD_TIMEOUT = 6;  // gracia tras fallar la pista nueva (error o sin fuente) antes de retirar la vieja (s)
 
 /** Siguiente pulso (o compás) de una pista a partir de `t`; sin rejilla, el propio `t`. */
 export function nextCue(id: string, t: number, unit: "beat" | "bar"): number {
@@ -242,7 +242,10 @@ export class MusicDirector {
       for (const o of this.decks) if (o !== d && o.started) this.fadeOut(o, d.fade);
     } else if (!d.el.paused || !d.launched) {
       d.wait += dt;
-      if (d.wait > LOAD_TIMEOUT) for (const o of this.decks) if (o !== d && o.started && o.target > 0) this.fadeOut(o, XFADE);
+      // La vieja solo se retira si la nueva ha fallado de verdad (error o sin fuente): no dejar la música
+      // equivocada sonando. Si solo va lenta, se espera a que suene sin hueco (carga 10 s: -40 dB -> 0 dB).
+      const failed = d.el.error != null || d.el.networkState === 3;
+      if (failed && d.wait > LOAD_TIMEOUT) for (const o of this.decks) if (o !== d && o.started && o.target > 0) this.fadeOut(o, XFADE);
     }
   }
   /**
