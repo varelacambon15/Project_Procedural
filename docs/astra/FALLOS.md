@@ -5,6 +5,11 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 ## Agente A
 
 ### Molesta mucho
+#### AST-020 · El arma oculta los gestos de mando · A
+
+- Visor sobre 426e4e7, prototipos descartados. Con RNHX-34W 87 activar minitorreta y con EX-20 Mk II 13 activar dron. A los 0,17 s no se distingue el índice o el pulgar en 4/4 combinaciones por intento. Debería verse qué control se pulsa. [Primer intento](animaciones/serie2/eq8B1280.webp) y [segundo](animaciones/serie2/eq8C1280.webp), filas 3 y 4. HTTP 404 sin relación establecida.
+- Sospecha en gestureHand de gun.ts. El pivote sobre la muñeca mantiene la palma detrás del guardamanos.
+
 #### AST-019 · Granada separada de los dedos durante el lanzamiento · A
 
 Revisión posterior sobre 15443e0. Se retiró la copia en mano. Pendiente comprobar la salida física en partida.
