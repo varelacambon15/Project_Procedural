@@ -115,8 +115,8 @@ export function pickAt(x: number, z: number, placed: PlacedFurniture[]): PlacedF
   return null;
 }
 
-/** Repara datos externos: ids de suelo conocidos, números finitos, una entrada por id y sin solapes ni salirse. */
-export function sanitizePlaced(value: unknown, bounds: HallBounds = HALL_BOUNDS): PlacedFurniture[] {
+/** Repara datos externos: ids de suelo conocidos, números finitos, una entrada por id, sin solapes (entre muebles ni contra los fijos) ni salirse. */
+export function sanitizePlaced(value: unknown, bounds: HallBounds = HALL_BOUNDS, blockers: FurnRect[] = HALL_BLOCKERS): PlacedFurniture[] {
   if (!Array.isArray(value)) return [];
   const out: PlacedFurniture[] = [], ids = new Set<string>();
   for (const raw of value) {
@@ -124,7 +124,7 @@ export function sanitizePlaced(value: unknown, bounds: HallBounds = HALL_BOUNDS)
     const p = raw as Record<string, unknown>;
     if (typeof p.id !== "string" || !isFloorFurniture(p.id) || ids.has(p.id) || typeof p.x !== "number" || typeof p.z !== "number" || typeof p.rot !== "number" || ![p.x, p.z, p.rot].every(Number.isFinite)) continue;
     const posed = { id: p.id, ...snap(p.x, p.z, p.rot) };
-    if (!fits(p.id, posed, out, [], bounds)) continue;
+    if (!fits(p.id, posed, out, blockers, bounds)) continue;
     ids.add(p.id); out.push(posed);
   }
   return out;
