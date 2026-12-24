@@ -63,6 +63,6 @@ export function towerGeometry(list: readonly Tower[]): THREE.BufferGeometry {
 }
 
 export const TOWER_LOOKS: Record<"skyline" | "arena", TowerLook> = {
-  skyline: { wall: "#8b96a3", band: "#a9b3bd", glass: "#3f566e", lit: ["#ffe9c0", "#dfeeff"], litK: 0.06, haze: 0xbccbd8, fogTop: 6, fogBottom: -52, glow: 0.5 },
+  skyline: { wall: "#2c3642", band: "#3a4653", glass: "#101a24", lit: ["#ffd9a0", "#9fe4ff", "#ff9ad2", "#ffe9c0"], litK: 0.3, haze: 0x23434f, fogTop: 6, fogBottom: -52, glow: 1.05 },
   arena: { wall: "#3b3446", band: "#554a62", glass: "#15121d", lit: ["#ffc27a", "#ffe2b0", "#ff7ac8", "#8fd8ff"], litK: 0.3, haze: 0x3a2044, fogTop: 2, fogBottom: -24, glow: 1.1 },
 };

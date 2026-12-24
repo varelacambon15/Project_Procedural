@@ -111,7 +111,7 @@ export class StartScreen {
       ${range("renderScale")}${toggle("autoRes")}
       <div class="row"><span>${t("set.fpsMax")}</span><div class="seg">${FPS_MAX.map((v) => `<button type="button" class="chip ${s.fpsMax === v ? "on" : ""}" data-fpsmax="${v}">${v || t("set.fpsMax.no")}</button>`).join("")}</div></div>
       <div class="row"><span>${t("set.pixel")}</span><div class="seg">${PIXEL_LEVELS.map((p) => `<button type="button" class="chip ${p === pixelLevel() ? "on" : ""}" data-px="${p}">${p}</button>`).join("")}</div></div>
-      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
+      ${toggle("damageNumbers")}${toggle("impactFx")}${toggle("hitArrows")}${toggle("minimap")}${toggle("objMarker")}${toggle("night")}${toggle("bloom")}${toggle("showFps")}
       <div class="row"><span>${t("set.bench")}</span><button type="button" class="chip" data-bench="1">${t("set.benchBtn")}</button></div>
       ${toggle("tips")}<div class="row"><span>${t("set.tipsAgain")}</span><button type="button" class="chip" data-tipsagain="1">${t("set.tipsAgainBtn")}</button></div>
       <h3>${t("set.devTitle")}</h3>${toggle("dev")}${s.dev ? toggle("sessionLog") : ""}

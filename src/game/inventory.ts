@@ -34,7 +34,7 @@ export class Inventory {
   /** Súper elegido en la pestaña Habilidades. */ superId: import("./supers").SuperId = "shockwave";
   /** Súperes desbloqueadas con fichas o secretas (y modo desarrollador: todas). */ supersOwned: import("./supers").SuperId[] = []; devUnlock = false;
   /** Incursiones completadas (contador legado del sistema de módulos; se conserva por compatibilidad). */ raidsDone = 0;
-  /** Récords: mejor oleada alcanzada en Supervivencia y en Defensa del núcleo (0: sin récord). */ records: { survival: number; defense: number; shaft: number; gallery: number } = { survival: 0, defense: 0, shaft: 0, gallery: 0 };
+  /** Récords: mejor oleada alcanzada en Supervivencia y en Defensa del núcleo (0: sin récord). */ records: { survival: number; defense: number; shaft: number; gallery: number; /** Descenso: planta más honda. */ torre?: number } = { survival: 0, defense: 0, shaft: 0, gallery: 0 };
   /** Tarea 5: bajas por familia de óptica y retículas desbloqueadas. */ reticles: import("./reticlecustom").ReticleProgress = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] };
   hasSuper(id: import("./supers").SuperId) { return this.devUnlock || this.supersOwned.includes(id); }
   /** Nivel, experiencia, fichas de súper y árbol de habilidades del jugador. */ progress: import("./progress").ProgressState = { level: 1, xp: 0, skills: {}, superTokens: 0 };

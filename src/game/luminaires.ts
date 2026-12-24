@@ -145,7 +145,7 @@ export const LUM_STYLE: Record<string, LumStyle> = {
   biolab: { ceil: "cage", hall: "cage", wall: "bulkhead", wallBody: "olive", L: 2.6, per: 1, drop: 0.6, k: 0.9, power: 28, dead: 0.16, flick: 0.12, beacon: "amber", tint: 0xc8ffc8 },
   archive: { ceil: "pendant", hall: "pendant", wall: "sconce", L: 2.6, per: 1, drop: 1.1, k: 0.95, power: 30, dead: 0.08, flick: 0.06, beacon: "red", tint: 0xffdca6 },
   reactor: { ceil: "cage", hall: "cage", wall: "bulkhead", body: "yellow", wallBody: "yellow", L: 2.8, per: 1, drop: 1.0, k: 0.85, power: 32, dead: 0.12, flick: 0.1, beacon: "amber", tint: 0xffd6a8 },
-  skyline: { ceil: "post", hall: "post", wall: "post", L: 1, per: 1, drop: 0, k: 1, power: 9, dead: 0.1, flick: 0.05, beacon: "red", tint: 0xffe2b0 },
+  skyline: { ceil: "post", hall: "post", wall: "post", L: 1, per: 1, drop: 0, k: 1, power: 15, dead: 0.08, flick: 0.05, beacon: "red", tint: 0xffd49a },
   nexus: { ceil: "post", hall: "post", wall: "post", L: 1, per: 1, drop: 0, k: 1, power: 14, dead: 0, flick: 0.08, beacon: "amber", tint: 0xa8fff0 },
   citadel: { ceil: "bar", hall: "bar", wall: "upright", L: 3.6, per: 1, drop: 1.3, k: 0.95, power: 46, dead: 0.04, flick: 0.04, beacon: "red", tint: 0xffe2dc },
 };

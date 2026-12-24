@@ -46,13 +46,13 @@ function lightSheet(): THREE.DataTexture {
 }
 const CELL = { floor: [0, 0], wall: [0.5, 0], halo: [0, 0.5], beam: [0.5, 0.5] } as const;
 
-// aAnim: x = 0 fija, 1 titubea, 2 baliza, 3 haz que gira · y = fase · z = sala (uOn dice si está sellada)
+// aAnim: x = 0 fija, 1 titubea, 2 baliza, 3 haz que gira · y = fase · z = sala (uOn dice si está sellada) + 16 × tanda (uTanda: cuánto luce cada tanda del lote)
 const ANIM = /* glsl */`
-  uniform float uTime, uSteady, uOn[16]; attribute vec3 aAnim; varying float vK;
-  float lumK() {
+  uniform float uTime, uSteady, uOn[16], uTanda[24]; attribute vec3 aAnim; varying float vK;
+  float lumT() {
     if (aAnim.x < 0.5) return 1.0;
     if (aAnim.x < 1.5) { if (uSteady > 0.5) return 0.85; float c = fract(uTime * 0.21 + aAnim.y); if (c > 0.14) return 1.0; float x = c / 0.14, s = sin(x * 6.28318); return 1.0 - 0.5 * s * s * (x < 0.5 ? 1.0 : 0.7); }
-    float on = uOn[int(aAnim.z)];
+    float on = uOn[int(mod(aAnim.z, 16.0))];
     if (aAnim.x > 2.5) return on * (uSteady > 0.5 ? 0.5 : 1.0);
     float sw = uSteady > 0.5 ? 0.45 : pow(abs(cos(uTime * 2.6 + aAnim.y)), 5.0);
     #ifdef LENS
@@ -60,7 +60,8 @@ const ANIM = /* glsl */`
     #else
       return on * (0.12 + 0.88 * sw);
     #endif
-  }`;
+  }
+  float lumK() { return lumT() * uTanda[int(aAnim.z / 16.0)]; }`;
 const FOG = /* glsl */`
   #ifdef USE_FOG
     #ifdef FOG_EXP2
@@ -131,14 +132,14 @@ export interface Clip { s0: number; s1: number; t0: number; t1: number }
 class Buf { p: number[] = []; c: number[] = []; a: number[] = []; uv: number[] = []; o: number[] = []; }
 /** Altura a partir de la cual el charco ya no se ensancha. */
 const REACH = 2.9;
-export interface PutOpt { tint: number; k?: number; state?: LumState; phase?: number; room?: number; halo?: boolean }
+export interface PutOpt { tint: number; k?: number; state?: LumState; phase?: number; room?: number; halo?: boolean; /** Tanda (0–23): las lámparas que se encienden juntas dentro del lote. */ tanda?: number }
 
 /** Caja de una pieza antes de fundirla: la malla del lote abarca el mapa entero y su caja no dice dónde hay algo. */
 const boxOf = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); return g.boundingBox!.clone(); };
 
 export class LumBatch {
   private body = new Map<PropRole, THREE.BufferGeometry[]>(); private lens = new Buf(); private paint = new Buf(); private halo = new Buf();
-  readonly uniforms = { uTime: { value: 0 }, uSteady: { value: 0 }, uGain: { value: 1 }, uOn: { value: new Float32Array(16) } };
+  readonly uniforms = { uTime: { value: 0 }, uSteady: { value: 0 }, uGain: { value: 1 }, uOn: { value: new Float32Array(16) }, uTanda: { value: new Float32Array(24).fill(1) } };
   readonly count = { lamps: 0, dead: 0, flick: 0, pools: 0 };
   private mat = new THREE.Matrix4(); private col = new THREE.Color(); private v = new THREE.Vector3();
 
@@ -147,7 +148,7 @@ export class LumBatch {
     const b = buildFixture(kind, opt), M = this.mat.makeRotationY(yaw); if (tilt) M.multiply(new THREE.Matrix4().makeRotationX(tilt)); M.setPosition(x, y, z);
     this.count.lamps++; if (o.state === "dead") this.count.dead++; else if (o.state === "flick") this.count.flick++;
     for (const [role, g] of b.body) (this.body.get(role) ?? this.body.set(role, []).get(role)!).push(g.clone().applyMatrix4(M));
-    const dead = o.state === "dead", mode = o.state === "flick" ? 1 : 0, room = Math.min(15, o.room ?? 0), k = o.k ?? 1, v = this.v, c = this.col;
+    const dead = o.state === "dead", mode = o.state === "flick" ? 1 : 0, room = Math.min(15, o.room ?? 0) + 16 * (o.tanda ?? 0), k = o.k ?? 1, v = this.v, c = this.col;
     for (const l of b.lens) {
       const base = new THREE.Color(l.c ?? o.tint), hot = base.clone().lerp(new THREE.Color(0xffffff), 0.4), an = l.spin ? 2 : mode;
       for (let i = 0; i < l.e.length; i++) { v.fromArray(l.p, i * 3).applyMatrix4(M); this.lens.p.push(v.x, v.y, v.z); const e = l.e[i]; c.copy(e > 1 ? hot : base); if (dead) c.setRGB(0.09, 0.09, 0.085).multiplyScalar(0.4 + e * 0.5); else c.multiplyScalar(e * k); this.lens.c.push(c.r, c.g, c.b); this.lens.a.push(an, o.phase ?? 0, room); }

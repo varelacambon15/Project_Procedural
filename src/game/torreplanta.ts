@@ -1,0 +1,67 @@
+// SHAFT//, el Descenso: prepara un mapa del generador de incursiones como planta de la torre (lógica pura, sin three).
+// Una planta normal es un mapa de varias salas con la cabina de llegada en la primera y la de bajada en la última; en las
+// plantas de jefe la última es la suya y la cabina no se abre hasta vencerlo.
+import { doorsOf, type DoorSide, type RaidMap, type RaidRoom } from "./raidgen";
+import { stratumOf, type FloorInfo } from "./shaftpartida";
+import type { FloorPlan } from "./floorplan";
+
+export const TORRE = {
+  /** Fragmentos (FG): baja rasa, élite y guardián; sala limpia; cofre; jefe; bajar = 30 + 5 × planta; y +10 % por estrato. */
+  fg: { baja: 2, elite: 6, guardian: 20, sala: 10, cofre: [25, 40] as [number, number], jefe: 150, planta: 30, porPlanta: 5, purgador: 40, estrato: 1.1 },
+  /** Tienda de la planta 4 de cada estrato (en FG): vida, munición y arma por rareza; +15 % por estrato. */
+  tienda: { planta: 4, heal: 45, ammo: 25, rara: 110, epica: 200, estrato: 1.15 },
+  /** Enviar un arma del pozo al almacén (FG). */ envio: 80,
+  /** Con la planta inestable vuelve a haber gente en salas ya limpias (s entre patrullas). */ patrulla: 40,
+  /** Vida que se recupera al bajar de planta. */ respiro: 0.35,
+  /** Salir paga 1,2 créditos por fragmento (0,6 desde 4.000), como recomendó la simulación de economía. */ salir: [1.2, 0.6] as [number, number],
+  /** Media anchura de la cabina con el hueco que necesita delante (m). */ hueco: { lado: 2.6, fondo: 8 },
+} as const;
+
+/** Salas de una planta: 4 en la primera de cada estrato y una más por planta hasta 7; la del jefe, 3. */
+export const salasDe = (f: FloorInfo) => (f.boss ? 3 : Math.min(7, 3 + (((f.floor - 1) % 5) + 1)));
+/** Dificultad del generador y nivel de los enemigos de la planta (se entra solo con una pistola). */
+export const dificultad = (f: FloorInfo) => ({ nivel: Math.min(2, Math.max(0, f.stratum - 1)) as 0 | 1 | 2, indice: Math.round((f.floor - 1) * 0.9 + (f.corrupt ? 4 : 0)) });
+/** Gente por sala en las primeras plantas (fracción del reparto normal). */
+export const genteDe = (floor: number) => Math.min(1, 0.55 + (floor - 1) * 0.12);
+
+const VEC: Record<DoorSide, [number, number]> = { n: [0, 1], s: [0, -1], e: [1, 0], w: [-1, 0] };
+const OP: Record<DoorSide, DoorSide> = { n: "s", s: "n", e: "w", w: "e" };
+
+export interface SitioCabina { /** Centro de la cabina (coordenadas del mapa). */ x: number; z: number; /** Hacia dónde mira la puerta. */ dx: number; dz: number }
+/** Pared sin puerta donde apoyar la cabina: mejor enfrente de la entrada. null si las cuatro tienen puerta. */
+export function sitioCabina(map: RaidMap, room: RaidRoom): SitioCabina | null {
+  const con = new Set(doorsOf(map, room)), libres = (["n", "s", "e", "w"] as DoorSide[]).filter((s) => !con.has(s)); if (!libres.length) return null;
+  const s = libres.find((l) => con.has(OP[l])) ?? libres[0], [vx, vz] = VEC[s], half = (vx ? room.w : room.d) / 2;
+  return { x: room.cx + vx * (half - 2.35), z: room.cz + vz * (half - 2.35), dx: -vx, dz: -vz };
+}
+/** Quita las coberturas que pisan la cabina o tapan su puerta. */
+function despeja(room: RaidRoom, c: SitioCabina) {
+  const { lado, fondo } = TORRE.hueco, mx = c.x + c.dx * (fondo / 2 - 2.3), mz = c.z + c.dz * (fondo / 2 - 2.3), hx = c.dx ? fondo / 2 : lado, hz = c.dx ? lado : fondo / 2;
+  room.covers = room.covers.filter((b) => b.kind === "notch" || Math.abs(b.x - mx) > b.w / 2 + hx || Math.abs(b.z - mz) > b.d / 2 + hz);
+}
+
+export interface PlantaLista { llegada: SitioCabina | null; bajada: SitioCabina; /** Índice de la sala de la cabina de bajada. */ salida: number }
+/** Convierte el mapa recién generado (antes de construirlo). */
+export function preparaPlanta(map: RaidMap, f: FloorInfo): PlantaLista {
+  const fin = map.rooms.find((r) => r.kind === "boss")!, ini = map.rooms[0];
+  // La última sala, con una sola entrada: la cabina siempre tiene una pared libre y no se llega a ella por un atajo
+  let visto = false; map.corridors = map.corridors.filter((c) => { if (c.a !== fin.i && c.b !== fin.i) return true; const camino = Math.min(c.a, c.b) === fin.i - 1 || Math.max(c.a, c.b) === fin.i - 1; if (camino && !visto) { visto = true; return true; } return false; });
+  if (!f.boss) { fin.kind = "start"; fin.goal = "purge"; fin.limit = 0; fin.enemies = []; fin.covers = []; fin.shape = "box"; fin.w = fin.d = 18; fin.h = 5; fin.deco = undefined; fin.accent = undefined; fin.event = undefined; }
+  const k = genteDe(f.floor); if (k < 1) for (const r of map.rooms) if (r.kind === "fight") r.enemies = r.enemies.slice(0, Math.max(3, Math.ceil(r.enemies.length * k)));
+  if ((f.floor - 1) % 5 + 1 === TORRE.tienda.planta) { const s = map.rooms.filter((r) => r.kind === "fight" && r.goal === "purge"); const q = s[s.length - 1] ?? map.rooms.find((r) => r.kind === "fight"); if (q) { q.goal = "purge"; q.limit = 0; q.event = "merchant"; } }
+  const bajada = sitioCabina(map, fin)!, llegada = sitioCabina(map, ini); despeja(fin, bajada); if (llegada) despeja(ini, llegada);
+  return { llegada, bajada, salida: fin.i };
+}
+
+/** Niebla: solo se dibujan las salas pisadas y los pasillos que salen de ellas; la salida, al encontrarla. */
+export function conNiebla(map: RaidMap, plan: FloorPlan, seen: (i: number) => boolean, salida: number): FloorPlan {
+  const pasillos = map.corridors.filter((c) => !c.service || c.open), fin = map.rooms[salida];
+  return { ...plan, rects: plan.rects.filter((r, i) => r.current || i >= map.rooms.length || seen(map.rooms[i].i)), paths: plan.paths.filter((_, i) => !pasillos[i] || seen(pasillos[i].a) || seen(pasillos[i].b)),
+    exits: [...plan.exits.filter((e) => e.kind !== "goal"), ...(seen(salida) && plan.exits.every((e) => e.kind !== "extract") ? [{ x: fin.cx, z: fin.cz, kind: "extract" as const }] : [])] };
+}
+
+export const porEstrato = (n: number, floor: number, k: number) => Math.round(n * k ** (stratumOf(floor) - 1));
+/** Precio en fragmentos de lo que vende el mercader de la planta. */
+export function precioTorre(good: "heal" | "ammo" | "weapon", rarity: string, floor: number) { const T = TORRE.tienda; return porEstrato(good === "weapon" ? (rarity === "epica" ? T.epica : T.rara) : T[good], floor, T.estrato); }
+/** Créditos al salir por la cabina. */
+export const cobroSalida = (fg: number) => Math.floor(Math.min(fg, 4000) * TORRE.salir[0] + Math.max(0, fg - 4000) * TORRE.salir[1]);

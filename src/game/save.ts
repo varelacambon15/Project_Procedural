@@ -58,7 +58,7 @@ export interface SaveData {
   /** Tarea 3: campaña Hack (niveles completados, desafíos, mejores tiempos; opcional: se valida con migrateCampaign). */ campaign?: unknown;
   /** Mostradores, modos y tipos de arma abiertos (progreso.ts; opcional: sin él se deduce del nivel, el avance y lo usado). */ progreso?: import("./progreso").Progreso;
   /** Récords y ajustes de los juegos del hall (ocio.ts, `leeOcio`; opcional: sin él, la partida es de antes de vender el armero y lo conserva). */ ocio?: import("./ocio").Ocio;
-  /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number; gallery?: number };
+  /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number; gallery?: number; torre?: number };
   /** Objetos «Misc» que se tienen y los puestos en las tres ranuras (opcional). */ misc?: (string | null)[]; miscOwned?: string[];
   /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>; /** Software del reloj (null: apagado). */ watch?: import("./watch").WatchSoft | null;
   /** Identificador de la partida (se crea al empezarla): distingue el autoguardado de una partida del de otra. */ game?: string;
@@ -295,7 +295,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     campaign: isObj(raw.campaign) ? raw.campaign : undefined,
     ...(isObj(raw.ocio) ? { ocio: leeOcio(raw.ocio) } : {}),
     ...(isObj(raw.progreso) ? { progreso: raw.progreso as unknown as SaveData["progreso"] } : {}), // (se valida con migraProgreso)
-    records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)), shaft: Math.max(0, Math.floor(Number((raw.records as Raw).shaft) || 0)), gallery: Math.max(0, Math.floor(Number((raw.records as Raw).gallery) || 0)) } : undefined,
+    records: isObj(raw.records) ? { survival: Math.max(0, Math.floor(Number((raw.records as Raw).survival) || 0)), defense: Math.max(0, Math.floor(Number((raw.records as Raw).defense) || 0)), shaft: Math.max(0, Math.floor(Number((raw.records as Raw).shaft) || 0)), gallery: Math.max(0, Math.floor(Number((raw.records as Raw).gallery) || 0)), ...(Number((raw.records as Raw).torre) > 0 ? { torre: Math.floor(Number((raw.records as Raw).torre)) } : {}) } : undefined,
     game: typeof raw.game === "string" ? raw.game : undefined,
   };
   if (quarantine.length) data.quarantine = quarantine;

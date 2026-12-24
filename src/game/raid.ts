@@ -263,15 +263,25 @@ export class Raid {
       if (!st.cleared && !st.started && this.lockdown(st)) for (const gate of this.gates.get(st.room.i) ?? []) gate.prepare(); // (las hojas, solo donde se cierra)
       if (st.cleared || st.started || !st.room.enemies.length || this.lockdown(st)) continue;
       st.pre = true;
-      for (const k of st.room.enemies) {
-        const d = this.spawnIn(st, player, this.hooks.mobs.tropa(k)), c = d.chase; if (!c) continue;
-        const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
-        const clamp = (p: THREE.Vector3) => { p.x = THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz); };
-        c.target = () => { const p = base().clone(); clamp(p); return p; }; c.clamp = clamp;
-        this.sleepers.set(d, { st, chase: c }); d.chase = null;
-      }
+      this.siembra(st, st.room.enemies, player);
     }
   }
+  /** Pone enemigos dormidos en una sala; no salen de ella. */
+  private siembra(st: RoomState, kinds: string[], player: THREE.Vector3) {
+    for (const k of kinds) {
+      const d = this.spawnIn(st, player, this.hooks.mobs.tropa(k)), c = d.chase; if (!c) continue;
+      const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
+      const clamp = (p: THREE.Vector3) => { p.x = THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz); };
+      c.target = () => { const p = base().clone(); clamp(p); return p; }; c.clamp = clamp;
+      this.sleepers.set(d, { st, chase: c }); d.chase = null;
+    }
+  }
+  /** SHAFT// (Descenso): vuelve a poblar una sala ya limpia y vacía, lejos del jugador. Devuelve si había sitio. */
+  repuebla(kinds: string[], player: THREE.Vector3, min = 14): boolean {
+    const O = RAID_ORIGIN, l = this.states.filter((s) => s.room.kind === "fight" && s.cleared && s !== this.current && !this.roomLiving(s) && Math.hypot(O.x + s.room.cx - player.x, O.z + s.room.cz - player.z) > min + Math.max(s.room.w, s.room.d) / 2); if (!l.length) return false;
+    this.siembra(l[Math.floor(Math.random() * l.length)], kinds, player); return true;
+  }
+  /** ¿Ha pisado el jugador esta sala? */ pisada(i: number) { return !!this.states[i]?.seen; }
   private wake(player: THREE.Vector3, here: RoomState | null) {
     for (const [d, s] of this.sleepers) {
       if (!d.alive) { this.sleepers.delete(d); continue; }

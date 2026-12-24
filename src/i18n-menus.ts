@@ -1,6 +1,22 @@
 // Textos de los menús de la simulación (inicio/pausa, inventario, taller, máquina, partidas, ajustes, diálogos).
 // Español de España (tuteo) e inglés. Cortos a propósito: caben en botones y losetas a 1280×720.
 export const MENUS_EN: Record<string, string> = {
+  // (SHAFT//, el Descenso: torre.ts)
+  "set.objMarker": "Floating objective marker", "to.title": "The Descent", "to.desc": "An endless tower. You go in with a single pistol; every floor is different, and what you find below stays below unless you get it out.", "to.rules": "Find the lift down on each floor. Corruption rises with time: fragments pay more, but cleared rooms fill up again. At 100% the Purger comes for you, straight through the walls. Every 5 floors, a boss: beat it and choose between leaving with one weapon or going deeper.",
+  "to.arma": "Entry weapon", "to.prestada": "Borrowed pistol", "to.best": "Deepest floor: {n}", "to.start": "Start the descent",
+  "to.viejo": "Express lift", "to.planta": "Floor −{n}", "to.go": "Find the lift down", "to.hud": "Floor −{n} · {k}",
+  "to.corr": "Corruption", "to.congelada": "Corruption frozen", "to.pg.acecho": "The Purger is stalking you", "to.pg.caza": "The Purger is hunting you",
+  "to.pg.furia": "The Purger is enraged", "to.pg.dispersado": "Purger scattered", "to.pg.ausente": "Corruption",
+  "to.cofre": "+{n} fragments", "to.faltan": "You are {n} fragments short", "to.precio": "{n} FG", "to.usar": "Use the lift",
+  "to.decide": "Leave or go deeper", "to.patrulla": "Movement in a room you had cleared", "to.fase.inestable": "Corruption unstable: fragments pay more, cleared rooms fill up again", "to.fase.critica": "Corruption critical: enemies hit harder and elites come down",
+  "to.fase.aviso": "The Purger is about to arrive. Find the lift", "to.purga": "The Purger is here", "to.sabe.dataStep": "It has learned to jump right next to you", "to.sabe.split": "It has learned to split in two",
+  "to.sabe.super": "It has learned to use a super", "to.vuelve": "The Purger has pulled itself together", "to.disperso": "Purger scattered: +{n} fragments. It will be back", "to.furia": "The Purger is enraged",
+  "to.desdoble": "The Purger has split in two", "to.super": "The Purger is charging a burst: take cover", "to.salto": "It is about to appear next to you", "to.baja": "Floor −{n} · +{f} fragments",
+  "to.sigue": "Floor −{n}: no way back until the next boss", "to.jefe": "Boss down. The lift is open: leave with one weapon or go deeper", "to.menu": "Lift", "to.menuJefe": "Leave or go deeper",
+  "to.menuD": "Floor −{n}. If you die now you lose the weapons from below and keep {m} CR.", "to.menuJefeD": "Floor −{n}. Leave now: one weapon and {c} CR. Go on: if you die, you lose the weapons and keep {m} CR.", "to.bajar": "Go down to −{n}", "to.seguir": "Go deeper, to −{n}",
+  "to.salir": "Leave without a weapon", "to.salirCon": "Leave with the chosen weapon", "to.sacar": "Take out", "to.enviar": "Send to storage · {n} FG",
+  "to.enviada": "{n}: sent to storage", "to.pozo": "Weapons found below", "to.vacio": "None yet.", "to.record": "New record: floor −{n}",
+  "to.sum.planta": "Deepest floor", "to.sum.frag": "Fragments earned",
   "pr.nivel": "Level {n}", "pr.supera": "Clear {e}-{n}", "pr.nuevo": "NEW", "pr.panel": "New in the hall", "pr.cerrado": "{p} · Opens at level {m} (you are level {h})", "pr.verModo": "{p} · {c} ({h} of {m})", "pr.bloqueado": "Locked", "pr.sigue": "Next mode: {p} · {c} ({h}/{m})", "pr.abre": "Unlocks {p}",
   "pr.condNivel": "Reach player level {n}.", "pr.condSupera": "Clear level {e}-{n} of Into the ProcNet.",
   "pr.d.chest": "Buy and sell weapons and open capsules. Your first common capsule is free.", "pr.d.workbench": "Swap sights, muzzles and modules, and save your setups.", "pr.d.contracts": "Daily and weekly jobs paid in credits.", "pr.d.furniture": "The weapon rack, games, a robot dog and everything else that brings the hall to life.", "pr.d.forge": "Upgrade a weapon's rarity and craft parts with data from the ProcNet.",
@@ -169,6 +185,22 @@ export const MENUS_EN: Record<string, string> = {
   "bot.lastRunLost.0": "Back from {mode}, {n}... {kills} kills, {cr} CR salvaged{rec}. We rebuild.", "bot.lastRunLost.1": "That run through {mode} ended badly, {n}: {kills} kills, {cr} CR. Shake it off.", "bot.lastRunLost.2": "You made it back from {mode} with {kills} kills and {cr} CR{rec}, {n}. Next one counts."};
 
 export const MENUS_ES: Record<string, string> = {
+  // (SHAFT//, el Descenso: torre.ts)
+  "set.objMarker": "Marcador flotante del objetivo", "to.title": "El Descenso", "to.desc": "Una torre sin fondo. Entras con una sola pistola, cada planta es distinta y lo que encuentras abajo se queda abajo si no consigues sacarlo.", "to.rules": "Busca el ascensor de bajada en cada planta. La corrupción sube con el tiempo: los fragmentos pagan más, pero las salas limpias se vuelven a llenar. Al 100 % llega el Purgador, que va a por ti atravesando las paredes. Cada 5 plantas hay un jefe: véncelo y elige entre salir con un arma o seguir bajando.",
+  "to.arma": "Arma de entrada", "to.prestada": "Pistola prestada", "to.best": "Planta más honda: {n}", "to.start": "Empezar el Descenso",
+  "to.viejo": "Ascensor rápido", "to.planta": "Planta −{n}", "to.go": "Busca el ascensor de bajada", "to.hud": "Planta −{n} · {k}",
+  "to.corr": "Corrupción", "to.congelada": "Corrupción congelada", "to.pg.acecho": "El Purgador te ronda", "to.pg.caza": "El Purgador va a por ti",
+  "to.pg.furia": "El Purgador está furioso", "to.pg.dispersado": "Purgador disperso", "to.pg.ausente": "Corrupción",
+  "to.cofre": "+{n} fragmentos", "to.faltan": "Te faltan {n} fragmentos", "to.precio": "{n} FG", "to.usar": "Usar el ascensor",
+  "to.decide": "Salir o seguir bajando", "to.patrulla": "Hay movimiento en una sala que ya habías limpiado", "to.fase.inestable": "Corrupción inestable: los fragmentos pagan más y las salas limpias se llenan otra vez", "to.fase.critica": "Corrupción crítica: los enemigos pegan más y bajan élites",
+  "to.fase.aviso": "El Purgador está a punto de llegar. Busca el ascensor", "to.purga": "El Purgador está aquí", "to.sabe.dataStep": "Ha aprendido a aparecer a tu lado", "to.sabe.split": "Ha aprendido a dividirse en dos",
+  "to.sabe.super": "Ha aprendido a usar una súper", "to.vuelve": "El Purgador se ha recompuesto", "to.disperso": "Purgador disperso: +{n} fragmentos. Volverá", "to.furia": "El Purgador está furioso",
+  "to.desdoble": "El Purgador se ha dividido en dos", "to.super": "El Purgador carga una ráfaga: cúbrete", "to.salto": "Está a punto de aparecer a tu lado", "to.baja": "Planta −{n} · +{f} fragmentos",
+  "to.sigue": "Planta −{n}: no se vuelve hasta el próximo jefe", "to.jefe": "Jefe vencido. El ascensor está abierto: sal con un arma o sigue bajando", "to.menu": "Ascensor", "to.menuJefe": "Salir o seguir",
+  "to.menuD": "Planta −{n}. Si mueres ahora pierdes las armas del pozo y te quedas {m} CR.", "to.menuJefeD": "Planta −{n}. Si sales ahora: un arma y {c} CR. Si sigues y mueres, pierdes las armas y te quedas {m} CR.", "to.bajar": "Bajar a −{n}", "to.seguir": "Seguir hasta −{n}",
+  "to.salir": "Salir sin arma", "to.salirCon": "Salir con el arma elegida", "to.sacar": "Sacar", "to.enviar": "Enviar al almacén · {n} FG",
+  "to.enviada": "{n}: enviada al almacén", "to.pozo": "Armas del pozo", "to.vacio": "Ninguna todavía.", "to.record": "Nuevo récord: planta −{n}",
+  "to.sum.planta": "Planta más honda", "to.sum.frag": "Fragmentos ganados",
   "pr.nivel": "Nivel {n}", "pr.supera": "Supera {e}-{n}", "pr.nuevo": "NUEVO", "pr.panel": "Nuevo en el hall", "pr.cerrado": "{p} · Se abre en el nivel {m} (tienes el {h})", "pr.verModo": "{p} · {c} ({h} de {m})", "pr.bloqueado": "Bloqueado", "pr.sigue": "Próximo modo: {p} · {c} ({h}/{m})", "pr.abre": "Abre {p}",
   "pr.condNivel": "Alcanza el nivel {n} de jugador.", "pr.condSupera": "Supera el nivel {e}-{n} de Into the ProcNet.",
   "pr.d.chest": "Compra y vende armas y abre cápsulas. La primera cápsula común es gratis.", "pr.d.workbench": "Cambia miras, bocas y módulos, y guarda tus configuraciones.", "pr.d.contracts": "Encargos diarios y semanales que se pagan en créditos.", "pr.d.furniture": "El armero, juegos, un perro robot y todo lo que da vida al hall.", "pr.d.forge": "Sube la rareza de un arma y fabrica piezas con datos de la ProcNet.",

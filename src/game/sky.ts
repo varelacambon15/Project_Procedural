@@ -10,6 +10,8 @@ export interface SkyLook {
   sun?: { dir: [number, number, number]; color: number; size: number; glow: number };
   clouds?: { cover: number; light: number; dark: number; wind: number };
   /** 0 a 1. */ stars?: number;
+  /** Plató: el cielo es una cúpula de pantallas. Se ven juntas, paneles descolgados o averiados, la pasarela de servicio con su puerta y la luna, que es un foco. `yaw`: hacia dónde cae la puerta (vueltas, 0 a 1). */
+  plato?: { yaw: number };
   /** Siluetas: color de cerca, alto (tangente del ángulo) y ventanas encendidas (0 a 1, color). `slab`: monolitos sin ventanas y con canto. */
   far: { color: number; height: number; lit: number; window: number; slab?: boolean };
   /** Lo que hay abajo: metros por debajo del suelo, color y si es ciudad o rejilla. */
@@ -24,7 +26,7 @@ export const skyOwner = { on: false };
 const V = /* glsl */`varying vec3 vD; void main(){ vD = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }`;
 const F = /* glsl */`
 precision highp float; varying vec3 vD;
-uniform float uT, uStars, uCover, uWind, uFarH, uLit, uDepth, uSunSize, uSunGlow; uniform vec3 uTop, uMid, uHaze, uSunDir, uSun, uCloudL, uCloudD, uFar, uWin, uLow, uLine;
+uniform float uDoor, uT, uStars, uCover, uWind, uFarH, uLit, uDepth, uSunSize, uSunGlow; uniform vec3 uTop, uMid, uHaze, uSunDir, uSun, uCloudL, uCloudD, uFar, uWin, uLow, uLine;
 float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
 float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
@@ -52,13 +54,17 @@ void main(){
   float s = max(dot(d, uSunDir), 0.);
   col += uSun * uSunGlow * (pow(s, 6.) * .14 + pow(s, 48.) * .3);
   if (uStars > 0. && y > .03) { vec2 q = vec2(atan(d.x, d.z) * 46., asin(d.y) * 46.), i = floor(q), f = fract(q) - .5; float r = h2(i), tw = .7 + .3 * sin(uT * (1. + r * 3.) + r * 40.); vec2 o = (vec2(h2(i + 3.1), h2(i + 7.7)) - .5) * .7; col += vec3(.8, .9, 1.) * uStars * step(.8, r) * tw * smoothstep(.09 * r, 0., length((f - o) * vec2(cos(asin(d.y)), 1.))) * smoothstep(.03, .25, y); }
-  col = mix(col, uSun * 1.6, smoothstep(cos(uSunSize), cos(uSunSize * .82), s) * step(1e-4, uSunSize));
+  float disco = smoothstep(cos(uSunSize), cos(uSunSize * .82), s) * step(1e-4, uSunSize);
+  #ifdef PLATO
+    if (disco > 0.) { vec3 U = normalize(cross(uSunDir, vec3(0., 1., 0.))), W = cross(U, uSunDir); vec2 q = vec2(dot(d, U), dot(d, W)) / uSunSize * 5.; q.x += .5 * mod(floor(q.y), 2.); disco *= .5 + .62 * smoothstep(.52, .2, length(fract(q) - .5)); } // (la luna es un foco de muchos emisores)
+  #endif
+  col = mix(col, uSun * 1.6, disco);
   if (uCover > 0. && y > .015) {
     vec2 p = d.xz / (d.y + .16) * 1.15 + vec2(uT * uWind, uT * uWind * .35); float n = fbm(p * 1.3), c = smoothstep(1. - uCover, 1.42 - uCover, n + .12 * fbm(p * 5.));
     float sh = clamp(.55 + (n - fbm(p * 1.3 + uSunDir.xz * .22)) * 2.6, 0., 1.);
     col = mix(col, mix(uCloudD, uCloudL, sh) + uSun * pow(s, 10.) * .25 * uSunGlow, c * smoothstep(.015, .2, y) * .92);
   }
-  float az = atan(d.x, d.z) / 6.2831853 + .5, px = max(fwidth(el), 1e-4);
+  float az = atan(d.x, d.z) / 6.2831853 + .5, px = max(fwidth(el), 1e-4); if (az < 0.) az += 1.;
   if (el > -.02 && el < uFarH * 1.9) {
     vec4 r;
     r = row(az, el, 120., uFarH * .16, uFarH * .62, .82, 11., px); col = mix(col, r.rgb, r.a);
@@ -66,6 +72,28 @@ void main(){
     r = row(az, el, 46., uFarH * .03, uFarH * .72, .32, 71., px); col = mix(col, r.rgb, r.a);
     col = mix(col, uHaze, exp(-max(el, 0.) * 26.) * .85); // (bruma por alturas: pesa abajo y deja libres las cimas)
   }
+  #ifdef PLATO
+  // La cúpula: paneles de pantalla. De lejos cuela; si te fijas, el cielo tiene juntas y alguna pieza no va
+  if (d.y > .0) {
+    float lat = asin(clamp(d.y, 0., 1.)) / .155, fil = floor(lat), n = fil < 5. ? 44. : fil < 8. ? 22. : 11., u = az * n + fil * .5, col1 = floor(u); vec2 pf = vec2(fract(u), fract(lat));
+    vec2 aw = vec2(n / (6.2831853 * max(hz, .15)), 1. / .155) * .0016; vec2 e = min(pf, 1. - pf); float junta = 1. - min(smoothstep(aw.x * .5, aw.x * 1.6, e.x), smoothstep(aw.y * .5, aw.y * 1.6, e.y));
+    float r = h2(vec2(col1, fil) + 5.3), b = h2(vec2(fil, col1) + 91.7); col *= .95 + .1 * r; // (cada panel, con su calibrado)
+    col = mix(col, col.brg * 1.1 + .006, step(.965, r) * .28); // (descolgado de color)
+    float tic = h2(vec2(floor(uT * 9.), 3.)), turno = floor(uT / 7.), elegido = step(.97, h2(vec2(col1 + turno * 7., fil + turno))) * step(fract(uT / 7.), .06); col = mix(col, col * (.35 + 1.5 * tic) + uSun * .05 * step(.5, fract(d.y * 140.)), elegido); // (parpadeo de uno o dos paneles cada 7 s)
+    float roto = step(.982, b) * step(1.5, fil) * step(fil, 6.5); // (apagado: se ve la celosía que hay detrás y un piloto)
+    if (roto > 0.) { vec2 q = abs(fract(pf * vec2(3., 2.)) - .5); float cel = smoothstep(.05, .035, abs(q.x - q.y)) + smoothstep(.46, .475, max(q.x, q.y)); vec3 tr = vec3(.006, .008, .011) + vec3(.045, .05, .06) * min(cel, 1.); tr += vec3(1., .12, .06) * smoothstep(.02, .008, length((pf - vec2(.9, .12)) * vec2(1., .7))) * (.4 + .6 * step(.5, fract(uT * .5 + b * 9.))); col = mix(col, tr, step(.02, e.x) * step(.02, e.y)); }
+    col *= 1. - .5 * junta;
+    // Pasarela de servicio pegada a la pantalla, con una puerta entreabierta: por ahí se sale del cielo
+    float da = (fract(az - uDoor + .5) - .5) * 6.2831853 * hz, y0 = .335, dy = d.y - y0; float arco = smoothstep(.62, .56, abs(da));
+    if (arco > 0.) {
+      vec3 hierro = vec3(.012, .014, .018); float piso = step(abs(dy), .0032), baranda = step(abs(dy - .03), .0011) + step(abs(dy - .016), .0008), pie = step(abs(fract(da * 22.) - .5), .03) * step(0., dy) * step(dy, .031), esc = step(abs(fract(da * 5.5) - .5), .018) * step(dy, 0.) * step(-.05, dy);
+      col = mix(col, hierro, min(1., piso + baranda + pie + esc) * arco);
+      vec2 p = vec2(da, dy); float marco = step(abs(p.x), .0205) * step(.003, p.y) * step(p.y, .068), hueco = step(abs(p.x), .0165) * step(.003, p.y) * step(p.y, .064), luz = step(p.x, -.004);
+      col = mix(col, hierro * 1.6, marco); col = mix(col, mix(vec3(.05, .055, .06), vec3(1.25, 1.02, .68), luz), hueco);
+      col += vec3(1., .78, .48) * (.05 * exp(-dot(p - vec2(-.01, .03), p - vec2(-.01, .03)) * 900.)) * (1. - hueco);
+    }
+  }
+  #endif
   if (el < 0.) {
     float D = uDepth + max(cameraPosition.y, 0.), k = D / max(-d.y, 1e-3), dist = k * hz; vec2 p = cameraPosition.xz + d.xz * k; vec3 g;
     #ifdef GRID
@@ -101,9 +129,9 @@ export class Sky {
   constructor(private scene: THREE.Scene, look: SkyLook, low = false) {
     const c = (h: number) => new THREE.Color(h), u = (value: unknown) => ({ value });
     const sun = look.sun, cl = look.clouds, defines: Record<string, unknown> = { OCT: low ? 2 : 4 };
-    if (look.far.slab) defines.SLAB = 1; if (look.below.grid) defines.GRID = 1;
+    if (look.plato) defines.PLATO = 1; if (look.far.slab) defines.SLAB = 1; if (look.below.grid) defines.GRID = 1;
     const dome = new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, defines, side: THREE.BackSide, depthWrite: false, fog: false, uniforms: {
-      uT: u(0), uTop: u(c(look.top)), uMid: u(c(look.mid)), uHaze: u(c(look.haze)), uStars: u(look.stars ?? 0),
+      uDoor: u(look.plato?.yaw ?? 0), uT: u(0), uTop: u(c(look.top)), uMid: u(c(look.mid)), uHaze: u(c(look.haze)), uStars: u(look.stars ?? 0),
       uSunDir: u(new THREE.Vector3(...(sun?.dir ?? [0, 1, 0])).normalize()), uSun: u(c(sun?.color ?? 0)), uSunSize: u(sun?.size ?? 0), uSunGlow: u(sun?.glow ?? 0),
       uCover: u(cl?.cover ?? 0), uWind: u(cl?.wind ?? 0), uCloudL: u(c(cl?.light ?? 0)), uCloudD: u(c(cl?.dark ?? 0)),
       uFar: u(c(look.far.color)), uFarH: u(look.far.height), uLit: u(look.far.lit), uWin: u(c(look.far.window)), uDepth: u(look.below.depth), uLow: u(c(look.below.color)), uLine: u(c(look.below.line)),
@@ -126,9 +154,9 @@ export class Sky {
 
 // ---------- Los cuatro cielos ----------
 export const SKIES: Record<"skyline" | "arena" | "nexus" | "hunt", SkyLook> = {
-  // Azoteas: mañana con bruma, sol bajo y nubes altas; la ciudad, setenta metros más abajo
-  skyline: { top: 0x2f68ad, mid: 0x7fabd6, haze: 0xbccbd8, sun: { dir: [-0.55, 0.42, -0.6], color: 0xfff0d2, size: 0.03, glow: 1 }, clouds: { cover: 0.56, light: 0xffffff, dark: 0x9db0c6, wind: 0.006 },
-    far: { color: 0x4d627a, height: 0.34, lit: 0.12, window: 0xdfeaf4 }, below: { depth: 70, color: 0x76808a, line: 0xe8ecf0 }, air: { color: 0xf4efe2, size: 0.022, count: 220, drift: [1.5, -0.05, 0.5] } },
+  // Azoteas (24/12): de noche y de mentira. La ciudad de neón de la cacería, pero proyectada en una cúpula de pantallas
+  skyline: { top: 0x060c18, mid: 0x142a3e, haze: 0x23434f, sun: { dir: [-0.55, 0.5, -0.6], color: 0xd6e6f6, size: 0.05, glow: 0.4 }, clouds: { cover: 0.5, light: 0x5e4a74, dark: 0x0f1d2c, wind: 0.008 }, stars: 0.7, plato: { yaw: 0.62 },
+    far: { color: 0x0a121c, height: 0.34, lit: 0.36, window: 0x8fdcff }, below: { depth: 70, color: 0x10181f, line: 0xffb070 }, air: { color: 0xaed4e0, size: 0.02, count: 180, drift: [1.5, -0.05, 0.5] } },
   // Arena: noche de combate, resplandor rosa de la ciudad y estrellas arriba
   arena: { top: 0x070611, mid: 0x1c1232, haze: 0x3a2044, sun: { dir: [0.5, 0.5, 0.62], color: 0xdfe4ff, size: 0.028, glow: 0.35 }, clouds: { cover: 0.42, light: 0x5a3466, dark: 0x1d1430, wind: 0.004 }, stars: 0.9,
     far: { color: 0x120c20, height: 0.26, lit: 0.34, window: 0xffc27a }, below: { depth: 26, color: 0x1a1524, line: 0xff9a4a }, air: { color: 0xffc070, size: 0.026, count: 200, drift: [0.25, 0.35, 0.1], glow: true } },
