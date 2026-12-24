@@ -1,7 +1,8 @@
 // Inventario: rejilla por rareza con filtros y orden, ficha del arma elegida comparada con la equipada y acciones
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
 import { type GrenadeSpec } from "../grenades";
-import { SUPERS, SUPER_GLYPH, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
+import { candado, incognita, superIcon } from "../supericons";
+import { SUPERS, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
 import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "../progress";
 import { fillNadeThumbs } from "./shop";
 import { fillGadgetThumbs } from "../gadgetthumb";
@@ -190,7 +191,6 @@ export class InventoryScreen {
     return hint + (cur && cur !== it ? compareCard(cur.spec, it.spec, t("ui.inHand")) : weaponCard(it.spec, null, "", { wide: true }));
   }
 
-  private static GLYPH = SUPER_GLYPH; // (el mapa está en supers.ts para que el HUD lo comparta)
   /** Parámetros de la descripción de un súper. */
   private static spArgs(id: SuperId) { const s = SUPERS[id]; return { s: Math.round((s.slow ?? 1) * 100), h: Math.round((s.heal ?? 0) * 100), a: s.active ?? 0, d: s.damage ?? 0, r: s.radius ?? 0, n: s.count ?? 0, g: Math.round((1 - (s.guard ?? 1)) * 100), v: Math.round(((s.vuln ?? 1) - 1) * 100), c: Math.round(((s.crit ?? 1) - 1) * 100) }; }
   /** Pestaña Progreso: nivel, experiencia y árbol de habilidades (tres ramas). */
@@ -232,7 +232,7 @@ export class InventoryScreen {
     const secret = sel === "spirit" && !have;
     const tiles = SUPER_IDS.map((id) => {
       const own = this.inv.hasSuper(id), hidden = id === "spirit" && !own;
-      return `<button type="button" class="tile skill ${id === sel ? "sel" : ""} ${own ? "" : "locked"}" data-super="${id}" data-nav><span class="glyph">${own ? InventoryScreen.GLYPH[id] : hidden ? "❔" : "🔒"}</span><span class="lbl">${own && id === eq && this.inv.hasSuper(eq) ? "✓ " + t("sp.equipped") : own ? t("sp.super") : t("sp.locked")}</span><span class="nm">${own || !hidden ? t(`sp.${id}`) : "???"}</span></button>`;
+      return `<button type="button" class="tile skill ${id === sel ? "sel" : ""} ${own ? "" : "locked"}" data-super="${id}" data-nav><span class="glyph">${own ? superIcon(id) : hidden ? incognita() : superIcon(id) + candado()}</span><span class="lbl">${own && id === eq && this.inv.hasSuper(eq) ? "✓ " + t("sp.equipped") : own ? t("sp.super") : t("sp.locked")}</span><span class="nm">${own || !hidden ? t(`sp.${id}`) : "???"}</span></button>`;
     }).join("");
     const spiritLines = spiritOpen ? `<p class="note">${t("sp.spiritCond.campaign", { s: spirit.campaign ? "✓" : "—" })}</p><p class="note">${t("sp.spiritCond.defense", { n: spirit.defense, req: SPIRIT_REQ.defense, s: spirit.defense >= SPIRIT_REQ.defense ? " ✓" : "" })}</p><p class="note">${t("sp.spiritCond.survival", { n: spirit.survival, req: SPIRIT_REQ.survival, s: spirit.survival >= SPIRIT_REQ.survival ? " ✓" : "" })}</p>` : "";
     const detail = secret
@@ -244,7 +244,7 @@ export class InventoryScreen {
         ${tokens > 0 ? `<div class="actions"><button type="button" class="btn" data-usetoken="1" data-nav>${t("sp.tokenUse")}</button></div>` : ""}
         <div class="tiles skills">${tiles}</div>
         <p class="note">${t("sp.how")}</p></section>
-      <section class="panel detail"><div class="card"><div class="skillbig">${secret ? "❔" : InventoryScreen.GLYPH[sel]}</div><span class="lbl">${t("sp.super")}</span><div class="nm">${secret ? "???" : t(`sp.${sel}`)}</div>
+      <section class="panel detail"><div class="card"><div class="skillbig">${secret ? incognita() : superIcon(sel)}</div><span class="lbl">${t("sp.super")}</span><div class="nm">${secret ? "???" : t(`sp.${sel}`)}</div>
         ${detail}</div></section>`;
     $("inv-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = keyHint("Enter", "Ⓐ", t("sp.equip")) + keyHint("Esc", "Ⓑ", t("ui.back"));

@@ -319,7 +319,8 @@ body:has(.screen:not([hidden])) #savealert { display: none; }
 .ws #ws-card .card .fxs { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .ws .side { display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; overflow: auto; }
 .zones { display: grid; gap: 6px; }
-.zone { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--t-line); border-left: 3px solid var(--sim); background: var(--t-panel2); }
+.zone { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--t-line); border-left: 3px solid var(--sim); background: var(--t-panel2); }
+.zone > b, .zone > .zv, .zone > .empty, .zone > .why { grid-column: 1; } .zone > .btn { grid-column: 2; grid-row: 1 / span 2; } /* (nombre arriba y pieza debajo: en una fila, el botón pisaba el texto de «Bajo el cañón») */
 .zone.off { border-style: dashed; border-left-style: dashed; background: transparent; }
 .zone.off > b { color: var(--t-dim); }
 .zone[data-zone] { cursor: pointer; }
@@ -471,7 +472,7 @@ body:has(.screen:not([hidden])) #savealert { display: none; }
 .ws #ws-card .card.cmpcard > .cmph { grid-column: auto; } .ws #ws-card .card.cmpcard > :not(.cmph) { grid-column: 1 / -1; }
 /* (y cabe entera: la vista del arma cede algo de alto; si aun así no llega, la ficha se desplaza en vez de pisar el pie) */
 @media (min-height: 521px) and (orientation: landscape) { .ws .view:has(.cmpcard) { grid-template-rows: minmax(190px, 1fr) minmax(0, auto); } .ws #ws-card:has(.cmpcard) { overflow: auto; } .ws #ws-card .cmprows > * { padding-block: 2px; } .ws #ws-card .cmpcard { gap: 6px 12px; } }
-.tile.small .pinned { right: auto; left: 28px; bottom: 4px; } .tile.small .fav { right: auto; left: 8px; }
+.tile.small .pinned { right: 26px; bottom: 4px; } .tile.small:has(.pinned) .dm { padding-right: 44px; } .tile.small .fav { right: auto; left: 8px; }
 .ws #ws-card .cmpcard .cmpfx .fxs { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
 .wstools { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
 @media (max-height: 520px) { /* (pantalla baja: sin rótulos, para que se vean las armas) */
@@ -619,7 +620,7 @@ body.touch #vcursor { display: none; }
   .ws { grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.5fr) minmax(0, 1.2fr); overflow: hidden; }
   .ws > *, .ws .tiles.list { overflow: auto; overscroll-behavior: contain; min-height: 0; }
   .ws .view { grid-template-rows: minmax(164px, 1fr) auto; }
-  .slotbtn { min-width: 104px; padding: 4px 10px 5px; } .slotbtn .zn { font-size: 16px; } .slotbtn .zst { max-width: 110px; }
+  .slotbtn { min-width: 104px; padding: 4px 10px 5px; } .slotbtn .zn { font-size: 16px; } .slotbtn .zst { max-width: 134px; }
   #ws-slot-optic, #ws-slot-muzzle { top: 48px; } #ws-slot-device, #ws-slot-light { bottom: 8px; }
   .tile.small { grid-template-columns: 52px 1fr; }
   .reveal { gap: 16px; } .reveal .result { max-height: calc(100vh - 24px); overflow: auto; } .reveal .revealimg { height: 70px; } .reveal .revealimg img { max-height: 70px; }
@@ -683,7 +684,7 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 .tile.skillnode.maxed { border-color: var(--amber); } .tile.skillnode.locked { opacity: .65; } .tile.skillnode[aria-disabled="true"] { cursor: default; }
 .tiles.skills { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); } .tile.skill { padding-inline: 4px; } .tile.skill .nm { font-size: 18px; }
 @media (max-width: 760px) { .panel.tree .branches { grid-template-columns: 1fr; } }
-.tile.skill.locked { opacity: .7; } .tile.skill.locked .glyph { filter: grayscale(1); } .card .note.warn { color: #ffb070; }
+.tile.skill.locked { opacity: .7; } .tile.skill .glyph { position: relative; } .tile.skill.locked .sicon { filter: grayscale(1); opacity: .45; } .slock { position: absolute; left: calc(50% + 8px); bottom: -2px; width: 18px; height: 18px; filter: drop-shadow(0 0 3px #000); } .card .note.warn { color: #ffb070; }
 .dev-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Pestaña Armadura: figura holográfica con las ranuras apiladas al lado. Cada pieza usa su color de rareza
@@ -714,7 +715,8 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 /* Reloj: ranura y programas (la imagen la pinta watch.ts) */
 .wt { display: block; width: auto; height: 60px; aspect-ratio: 11 / 12; border-radius: 9px; background: #050505; border: 2px solid #24262a; pointer-events: none; }
 .wt.big { height: 150px; border-radius: 20px; border-width: 4px; }
-.wt-slot { width: 100%; padding-top: 24px !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; } .wt-slot .wt { grid-row: 1 / 5; } .wt-slot .lbl { align-self: end; } .wt-slot .nm { align-self: start; }
+.wt-slot { width: 100%; padding-top: 24px !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; } .wt-slot .wt { grid-row: 1 / 5; } .wt-slot .lbl { align-self: end; } .wt-slot .nm { align-self: start; font-size: 15px !important; line-height: 1.15; overflow-wrap: normal !important; }
+@media (max-width: 1180px) { .wt-slot { column-gap: 8px; } .wt-slot .wt { height: 48px; } .wt-slot .nm { font-size: 13px !important; letter-spacing: -0.02em; } }
 .inv2 .detail .wt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 6px 0; } .wt-card > div { display: grid; gap: 6px; }
 .wt-soft { justify-items: center; text-align: center; min-height: 0; } .wt-soft .nm { font-size: 16px; }
 @media (max-width: 760px) { .armor-slots { grid-template-columns: 1fr; } .armor-rig { grid-template-columns: 120px minmax(0, 1fr); } .holo { height: 210px; } }
@@ -902,7 +904,7 @@ body.touch .cyc { align-items: center; }
 :root[data-tx] .stats { column-gap: 7px; } :root[data-tx] .stats .meter { min-width: 18px; }
 :root[data-tx] .hknode b { overflow-wrap: anywhere; font-size: 1em; }
 :root[data-tx] .zone { grid-template-columns: auto minmax(0, 1fr); }
-:root[data-tx] .zone > .btn { grid-column: 1 / -1; justify-self: end; }
+:root[data-tx] .zone > .btn { grid-column: 1 / -1; grid-row: auto; justify-self: end; }
 :root[data-tx] .zone > b { white-space: normal; }
 :root[data-tx] .slotbtn .zst { max-width: 180px; }
 :root[data-tx] .settings .row { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.5fr) 92px; }

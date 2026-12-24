@@ -22,6 +22,7 @@ import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGad
 import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
 import { SuperFx } from "./superfx";
+import { superIcon } from "./supericons";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
@@ -724,7 +725,7 @@ async function boot() {
     const n = spNodes(), glyph = SUPER_GLYPH[inv.superId] ?? "◆";
     const num = left > 0 ? Math.ceil(left) + " s" : meter.ready ? `<kbd>${input.device === "pad" ? "LB+RB" : input.binds.super.replace(/^Key/, "")}</kbd>` : pct + " %";
     const off = (SP_RING_C * (1 - frac)).toFixed(2);
-    for (const g of n.glyphs) if (g.textContent !== glyph) g.textContent = glyph;
+    for (const g of n.glyphs) if (g.dataset.g !== glyph) { g.dataset.g = glyph; g.innerHTML = superIcon(inv.superId); }
     for (const e of n.nums) if (e.innerHTML !== num) e.innerHTML = num;
     for (const c of n.fills) if (c.style.strokeDashoffset !== off) c.style.strokeDashoffset = off;
     for (const b of n.bars) if (b.style.width !== pct + "%") b.style.width = pct + "%";
