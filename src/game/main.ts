@@ -2341,7 +2341,10 @@ async function boot() {
     });
   }
   /** Coloca un arma ganada (ver `stowLoot`): ranuras y mochila primero, luego el almacén, sin perderla si todo está lleno. */
-  function stow(it: Item) { stowLoot(inv, it); }
+  function stow(it: Item) {
+    if (torreInv) { if (!inv.add(it)) pickups.spawn(it, player.pos.clone().setY(player.pos.y + 1), new THREE.Vector3(-Math.sin(player.yaw) * 1.6, 1.4, -Math.cos(player.yaw) * 1.6), { expires: LOOT.expireSeconds }); return; } // (en el Descenso, nada llega al almacén sin pagar el envío)
+    stowLoot(inv, it);
+  }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   function campaignWin() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
@@ -3856,7 +3859,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, progreso, torre, startTorre, openTorre, openRaidMenu, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, torre, startTorre, openTorre, buyAtStall, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
