@@ -5,7 +5,7 @@ Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no com
 
 | Carril | Tarea | Estado | Rama | Commit | Pruebas | Sin comprobar |
 |---|---|---|---|---|---|---|
-| A | suite-rapida | en curso (director, clon PP-kimi) | `kimi/suite-rapida` | base `08354af1` | pass1 5/5: objetivos-sala 922,2s 41/41 · salas-secretas 749,4s 24/24 · miras_ads 444,8s 4/4 · ubgl 121,3s 10/10 · loadouts 198,6s 7/7 | pass2; replanteo tras ver perfiles |
+| A | suite-rapida | entregada (director, clon PP-kimi) | `kimi/suite-rapida` | `860b6b61` | 2×2 pasadas en verde (86/86): ubgl 121,3/119,0→32,4/28,8 s y loadouts 198,6/192,6→40,6/31,7 s (memoización de specs, ganancia real repetida); objetivos/salas dominados por `raid.start` en `src/` sin ganancia atribuible bajo carga de carriles; `tsc` 0; informe 272 palabras | tiempos con la máquina parada; coste de `raid.start` en `src/` |
 | A | recursos-peso | entregada (revisada por el coordinador) | `kimi/recursos-peso` | `cd6a0650` | script repetido OK: assets 245,51 MB, dist 251,16 MB, medido 13,84 MB; informe 341 palabras | navegador/carga por escena; tsc/tests no ejecutados |
 | A | robot-jugador (turno 2) | en curso (subagente A, relevo Ember) | `kimi/a-robot-jugador` | — | herramienta pendiente (sin Playwright: Chrome del sistema vía CDP) | — |
 | D | codigo-muerto | entregada (revisada por el coordinador) | `kimi/codigo-muerto` | `15d35886` | solo informe: 345 palabras; 652 exports sin uso, 0 ficheros TS muertos, 82 claves | usos dinámicos; tsc/tests diferidos |
