@@ -219,6 +219,24 @@ export function eliteDownAlert(members: readonly TacticMember[], deadKind: strin
   return best ? { situacion: "order_retreat", num: best.id } : null;
 }
 
+/**
+ * Confirmación de baja del objetivo («kill», radio.ts:7): el hablante vivo más cercano a `at` lo celebra.
+ * `habla` excluye a los mudos (`MUTE` de squad.ts); sin predicado, habla el más cercano sea quien sea.
+ * `null` si no hay quién hable. Lo releva waves.playerDown (main.ts:1891 lo dispara al caer el jugador).
+ */
+export function killCallout(members: readonly TacticMember[], at: P2, habla?: (kind: string) => boolean): { situacion: string; num: number } | null {
+  let best: TacticMember | null = null;
+  for (const m of members) {
+    if (!m.alive) continue;
+    if (habla && !habla(m.kind)) continue;
+    if (!best || dist(m.pos, at) < dist(best.pos, at)) best = m;
+  }
+  return best ? { situacion: "kill", num: best.id } : null;
+}
+
+/** Chulería («taunt», radio.ts:7): segundos escondido y radio al último sitio visto que la disparan (una por episodio). */
+export const TAUNT_AFTER_SECONDS = 6, TAUNT_RADIUS = 30;
+
 /** Pista de lectura (pose + sonido) que cada papel anuncia antes de actuar; `wind` en segundos. */
 export function roleTelegraph(tactic: Tactic): { wind: number; pose: string; cue: string } {
   switch (tactic) {
