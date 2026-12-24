@@ -691,8 +691,9 @@ export class SuperFx {
   /** Fin de la gravedad cero: todos los que flotaban caen y se estrellan (daño según su vida máxima). */
   private slam() {
     const tl = SUPERS.zerog, at = this.active?.at;
-    for (const d of this.alive()) if (d.group.position.y > 0.5) {
-      d.liftT = 0; const p = d.group.position.clone().setY(0.05), max = d.layers.reduce((a, l) => a + l.max, 0);
+    for (const d of this.alive()) { // (altura sobre el suelo que pisa: en un piso alto, de pie y sin levantar, también daba más de 0,5)
+      const p = d.group.position.clone(); p.y = this.pie(p).y + 0.05; if (d.group.position.y < p.y + 0.45) continue;
+      d.liftT = 0; const max = d.layers.reduce((a, l) => a + l.max, 0);
       { const F = this.fx, y = this.pie(p).y; F.anillo(p.clone().setY(y + 0.05), COLOR.zerog, 2.8, 0.5); F.quemado(p.clone().setY(y), COLOR.zerog, 1.1); F.escombro(p.clone().setY(y + 0.1), 2, 7, y); F.humo(p.clone().setY(y + 0.3), 0.9, 4, 0x908880, 1.2, 0.26); F.impacto(p.clone().setY(y + 0.4), COLOR.zerog, 1.2); }
       this.hooks.onHit(d, d.center, Math.max((tl.damage ?? 350) * this.power, max * (d.kind.boss ? tl.bossFrac ?? 0.12 : tl.frac ?? 0.5)), "explosive");
     }
