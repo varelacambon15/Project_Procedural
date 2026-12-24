@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque doors del bucle de salas (solo medición, tools/doors-costes.ts): apagada por defecto;
+ *  encendida separa umbrales propios, marcos (kit.doorFrame o jambas propias), compuertas Gate y dress si plain. */
+export const doorsProbe = {
+  on: false,
+  threshMs: 0, frameMs: 0, gateMs: 0, dressMs: 0, doorsMs: 0,
+  rooms: 0, doorsTotal: 0, frameKit: 0, frameFallback: 0, gates: 0, gateChildren: 0,
+  reset() { this.threshMs = this.frameMs = this.gateMs = this.dressMs = this.doorsMs = 0; this.rooms = this.doorsTotal = this.frameKit = this.frameFallback = this.gates = this.gateChildren = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1133,6 +1141,9 @@ export class Raid {
         m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx + sx * (w / 2 - 0.3), 0.013, O.z + cz + sz * (d / 2 - 0.3));
         m.userData.noBlock = true; m.renderOrder = 1; g.add(m);
       }
+      const dr0 = doorsProbe.on ? performance.now() : 0; let drL = dr0;
+      const drMark = (k: "threshMs" | "frameMs" | "gateMs") => { if (doorsProbe.on) { const t = performance.now(); doorsProbe[k] += t - drL; drL = t; } };
+      if (doorsProbe.on) { doorsProbe.rooms++; doorsProbe.doorsTotal += doors.length; }
       for (const sd of doors) {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
         const DW = doorWidth(map, room, sd);
@@ -1142,21 +1153,26 @@ export class Raid {
         const th = alongX ? box(DW - 0.2, 0.04, 0.06, cx, 0.04, pos, accentMat, false) : box(0.06, 0.04, DW - 0.2, pos, 0.04, cz, accentMat, false);
         th.userData.noBlock = true;
       }
+      drMark("threshMs");
       for (const sd of doors) {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 : sd === "s" ? cz - d / 2 : sd === "e" ? cx + w / 2 : cx - w / 2;
         const DW = doorWidth(map, room, sd);
         if (kit.doorFrame) kit.doorFrame(world, { side: sd, x: alongX ? cx : pos, z: alongX ? pos : cz, alongX, inward: sd === "n" || sd === "e" ? -1 : 1, width: DW, h: Math.min(H, CH) });
         else for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DW / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DW / 2 + 0.12), accentMat, false); }
         if (!kit.doorFrame) { if (alongX) box(DW + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DW + 0.5, pos, CH + 0.12, cz, accentMat, false); }
+        if (doorsProbe.on) { if (kit.doorFrame) doorsProbe.frameKit++; else doorsProbe.frameFallback++; }
       }
+      drMark("frameMs");
       // Compuerta de cada puerta, en el grueso del muro (en las azoteas no hay muro: las hojas suben del suelo)
       this.gates.set(room.i, doors.map((sd) => {
         const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 + 0.5 : sd === "s" ? cz - d / 2 - 0.5 : sd === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
         const DW = doorWidth(map, room, sd), gate = new Gate(DW, kit.id === "skyline" || gateSinks(alongX ? w : d, DW));
         gate.group.position.set(O.x + (alongX ? cx : pos), 0, O.z + (alongX ? pos : cz)); if (!alongX) gate.group.rotation.y = Math.PI / 2;
-        g.add(gate.group); return gate;
+        g.add(gate.group); if (doorsProbe.on) { doorsProbe.gates++; doorsProbe.gateChildren += gate.group.children.length; } return gate;
       }));
+      drMark("gateMs");
       if (kit.plain) this.dress(host, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
+      if (doorsProbe.on) { const t = performance.now(); doorsProbe.dressMs += t - drL; doorsProbe.doorsMs += t - dr0; }
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
       if (kit.plain && (room.kind === "fight" || room.kind === "boss")) {
         for (const [sx, sz] of [[-1, -1], [1, 1]] as const) {
