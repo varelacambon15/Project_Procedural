@@ -77,7 +77,7 @@ import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorMod
 void loadArmorModels();
 import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
-import { nearContacts, RADAR_RANGE, radarBlips, wrapPi, type RadarContact } from "./radarblips";
+import { contactShown, pulseFade, RADAR_FLOOR, RADAR_MAX_BLIPS, RADAR_RANGE, radarBlips, wrapPi, type RadarContact } from "./radarblips";
 import { objMarkAt } from "./objmark";
 import { hubArrival, hubLootSpot, hubSpot, type HubArrival } from "./hubflow";
 import { propGallery } from "./props/mesh";
@@ -1592,6 +1592,8 @@ async function boot() {
   // Lógica en src/weapons/infomodules.ts (pura) y dibujo en ui/modulehud.ts; aquí solo el enganche.
   const modHud = new ModuleHud(); document.body.appendChild(modHud.el);
   const heart = new HeartbeatSensor(), tmark = new TargetMarker(), flank = new FlankAlert();
+  // Lo que ve el arma y pasa al mapa: ecos del sensor de latidos (sitio congelado en el último pulso) y el marcado por el marcador
+  const heartEcho = new Map<string, { x: number; y: number; z: number }>(); let heartSeen: unknown = null, heartFade = 1, tmarkId: string | null = null;
   const _modV = new THREE.Vector3(), _modV2 = new THREE.Vector3(), _modF = new THREE.Vector3();
   const aimRay = new THREE.Raycaster();
   let lastInfoMod: string | null = null;
@@ -1629,7 +1631,7 @@ async function boot() {
   }
   function moduleHudTick(dt: number) {
     const mod = infoModId();
-    if (mod !== lastInfoMod) { modHud.setModule(mod); heart.reset(); tmark.reset(); flank.reset(); lastInfoMod = mod; }
+    if (mod !== lastInfoMod) { modHud.setModule(mod); heartEcho.clear(); heartSeen = null; tmarkId = null; heart.reset(); tmark.reset(); flank.reset(); lastInfoMod = mod; }
     if (state !== "play" || !mod) { modHud.setVisible(false); return; }
     modHud.setVisible(true);
     const now = performance.now() / 1000;
@@ -1637,10 +1639,12 @@ async function boot() {
       camera.getWorldDirection(_modF);
       const targets = dummies.map((d) => ({ id: d.id, x: d.group.position.x, z: d.group.position.z, alive: d.alive }));
       const blips = heart.update(now, dt, player.pos.x, player.pos.z, _modF.x, _modF.z, targets), ph = heart.phase(now);
+      if (blips !== heartSeen) { heartSeen = blips; heartEcho.clear(); for (const b of blips) { const d = dummies.find((x) => x.id === b.id); if (d) heartEcho.set(b.id, { x: d.group.position.x, y: d.group.position.y - d.flyY, z: d.group.position.z }); } }
+      heartFade = pulseFade(ph);
       gun.drawInfoHeart(blips, ph); // (solo en la pantallita lateral del arma: sin icono duplicado en el HUD de la izquierda)
     } else if (mod === "mod-targetmark") {
       const aimed = aimedEnemy();
-      const st = tmark.update(dt, aimed);
+      const st = tmark.update(dt, aimed); tmarkId = st.locked ? st.id : null;
       const watched = st.locked ? st.id : aimed; // (el corchete sigue al marcado, o al que se está adquiriendo)
       const d = watched ? dummies.find((x) => x.id === watched && x.alive) : undefined;
       modHud.drawMark(d ? toScreen(d.center, camera) : null, { progress: st.progress, locked: st.locked, k: st.left / MARK_HOLD });
@@ -2803,7 +2807,7 @@ async function boot() {
   function drawFloorPlan(plan: FloorPlan, contacts: readonly RadarContact[]) {
     // (La planta es el mundo trasladado: el desplazamiento de la pose del jugador vale para cualquier punto.)
     const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
-    const foes = nearContacts(player.pos, contacts).map((c) => ({ x: c.x + offX, z: c.z + offZ, boss: !!c.boss, ally: c.ally, alpha: 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE) }));
+    const foes = contacts.filter((c) => Math.abs(c.y - player.pos.y) <= RADAR_FLOOR).slice(0, RADAR_MAX_BLIPS).map((c) => ({ x: c.x + offX, z: c.z + offZ, boss: !!c.boss, ally: c.ally, alpha: (0.55 + 0.45 * Math.max(0, 1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE)) * (c.fade ?? 1) })); // (un marcado se ve en la planta aunque esté a más de 30 m)
     // Minimapa: con muchas salas se centra en el jugador (una sala nunca queda por debajo de lo legible)
     drawPlan(rMapCtx, plan, foes, { size: rMap.width, k: 1.15, pad: 16, minScale: MINI_SCALE, t: settings.reduceFlash ? 0 : gameTime });
     if (bigMap) drawBigMap(plan, foes);
@@ -2828,10 +2832,15 @@ async function boot() {
       <ul>${kinds.map((x) => `<li><canvas width="44" height="44" data-k="${x}"></canvas>${t(`map.${x}`)}</li>`).join("")}</ul><p class="bm-key">${key}</p>`;
     bigEl.querySelectorAll<HTMLCanvasElement>("canvas[data-k]").forEach((c) => { const g = c.getContext("2d")!; g.translate(22, 22); mapIcon(g, c.dataset.k as PlanExitKind, 13); });
   }
-  // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
+  // Solo salen los MARCADOS (habilidad, súper, granada, equipamiento o arma) y los que capta el sensor de latidos (24/12):
+  // `contactShown` lo decide. A la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
   // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
   const rContacts: RadarContact[] = [];
-  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss, ally: d.ally }); };
+  const rCollect = (d: Dummy) => {
+    const p = d.group.position, marked = avis.marked(d) || gun.marks(d) || gadgets.markMult(d) > 1 || d.id === tmarkId || (d === hunt.clone && hunt.revealed), eco = marked || d.ally ? undefined : heartEcho.get(d.id);
+    if (!contactShown({ ally: d.ally, marked, pulse: !!eco })) return;
+    rContacts.push(eco ? { ...eco, boss: !!d.kind.boss, fade: heartFade } : { x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss, ally: d.ally });
+  };
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
@@ -2842,8 +2851,7 @@ async function boot() {
     if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
     if (radarT < 1 / 30) return; radarT = 0;
     rContacts.length = 0;
-    for (const d of mobs.list) if (d.alive && d.group.visible) rCollect(d);
-    for (const d of waves.list) if (d.alive && d.group.visible) rCollect(d);
+    // (los de las salas y las oleadas ya están en `dummies`; antes salían dos veces)
     for (const d of dummies) if (d.alive && d.group.visible) rCollect(d);
     if (all) drawFloorPlan(all, rContacts);
     if (plan) return; // con el mapa encendido, los enemigos van pintados sobre la planta

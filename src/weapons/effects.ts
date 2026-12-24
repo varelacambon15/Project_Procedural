@@ -349,6 +349,7 @@ export class EffectRunner<T, V> {
   /** El jugador recibe daño (reflejos: más cadencia un momento). */
   hurt() { this.combatT = 0; if (this.has("reflexes")) this.reflexT = P("reflexes", "seconds", 2); }
   /** Bonus de la presa abatida en curso (s), para la interfaz y las pruebas. */
+  /** ¿Lleva encima la marca del Rastreador o de la Viuda? (mapa) */ isTracked(t: T, now: number) { return (this.tracked.get(t) ?? 0) > now; }
   get quarryBonus() { return this.quarryT; }
 
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */

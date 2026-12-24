@@ -1764,6 +1764,8 @@ export class Gun {
       mark.renderOrder = 999; mark.userData.noHook = true; this.scene.add(mark); this.revealed.set(d, { until: now + seconds, mark });
     }
   }
+  /** ¿Lo ha marcado o revelado el arma (escáner, reconocimiento, presa, rastreador)? (mapa) */
+  marks(d: Dummy) { const now = performance.now() / 1000; return this.revealed.has(d) || !!this.fx?.isTracked(d, now); }
   private updateRevealed(dt: number) {
     const sc = this.fx?.scan(dt, this.aimT > 0.6);
     if (sc) { const eye = this.camera.getWorldPosition(new THREE.Vector3()); this.reveal(eye, sc.range, sc.seconds, this.camera.getWorldDirection(new THREE.Vector3())); }

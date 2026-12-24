@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RADAR_FLOOR, RADAR_MAX_BLIPS, RADAR_RANGE, nearContacts, radarBlips, wrapPi } from "../src/game/radarblips";
+import { RADAR_FLOOR, RADAR_MAX_BLIPS, RADAR_RANGE, contactShown, nearContacts, pulseFade, radarBlips, wrapPi } from "../src/game/radarblips";
 
 // Jugador en el origen mirando a -Z (yaw 0 → `face` 0: el norte del disco es el frente de cámara).
 const self = { x: 0, y: 0, z: 0 };
@@ -43,5 +43,14 @@ describe("minirradar: enemigos pintados (E07)", () => {
     // el disco y la planta comparten criterio: para cualquier lista, pintan los mismos
     const many = Array.from({ length: 60 }, (_, i) => near((i % 11) - 5, i - 30, (i % 7) - 3, i % 5 === 0));
     expect(nearContacts(self, many).length).toBe(radarBlips(self, 1.3, many).length);
+  });
+});
+describe("mapa: los enemigos solo salen marcados (24/12)", () => {
+  it("un enemigo cualquiera no sale; marcado o captado por el sensor de latidos, sí; los nuestros, siempre", () => {
+    expect(contactShown({})).toBe(false); expect(contactShown({ marked: true })).toBe(true); expect(contactShown({ pulse: true })).toBe(true); expect(contactShown({ ally: true })).toBe(true);
+  });
+  it("el eco del sensor se apaga entre latido y latido sin desaparecer", () => {
+    expect(pulseFade(0)).toBe(1); expect(pulseFade(0.5)).toBeLessThan(0.8); expect(pulseFade(1)).toBeCloseTo(0.25);
+    expect(radarBlips(self, 0, [{ ...near(0, -10), fade: 0.5 }])[0].alpha).toBeCloseTo(radarBlips(self, 0, [near(0, -10)])[0].alpha / 2);
   });
 });

@@ -45,6 +45,7 @@ export class ArmorVis {
     s.renderOrder = 999; s.scale.setScalar(0.42); this.scene.add(s);
     this.marks.set(d, { s, t: sec });
   }
+  /** ¿Tiene la marca puesta ahora mismo? (mapa) */ marked(d: Dummy) { return this.marks.has(d); }
   /** Pulso del radar desde `at`, hasta `r` m. */
   pulse(at: THREE.Vector3, r: number) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));

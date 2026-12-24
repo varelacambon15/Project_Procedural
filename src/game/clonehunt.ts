@@ -114,6 +114,7 @@ export class CloneHunt {
   private terms: { at: THREE.Vector3; ring: THREE.Mesh; beam: THREE.Mesh; screen: THREE.MeshBasicMaterial; t: number; used: boolean }[] = [];
   private exit: { at: THREE.Vector3; ring: THREE.Mesh; t: number } | null = null;
   // Clon
+  /** El terminal hackeado lo está revelando. (mapa) */ get revealed() { return this.cl.revealT > 0; }
   clone: Dummy | null = null; brain: CloneBrain | null = null;
   private cl = { y: 0, vy: 0, zip: null as THREE.Vector3 | null, fireCd: 1, hp0: 0, max: 1, tinted: false, losT: 0, sees: false, rope: null as THREE.Line | null, revealT: 0, shot: false };
   private mark: THREE.Mesh | null = null;
