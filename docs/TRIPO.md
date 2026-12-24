@@ -123,3 +123,13 @@ De un modelo de Tripo sin textura salen las 11 piezas rígidas que anima el jueg
 5. `node tools/importar-soldado.mjs <id>` lo deja en `raw/tripo/salida/` para mirarlo (`--piezas` dice a qué segmento ha ido cada una); con `--aprobar` va a `assets/enemigos/` y `assets/enemigos/lejos/`.
 6. Añadir `<id>` a `DETALLADOS` en `enemymodels.ts`: deja de ponerle bultos de equipo por código y activa la versión de lejos (14 m; 9 en móvil).
 7. Pruebas: `pose1612`, `silueta1612`, `arma1612`, `enemigos-*`, `ragdoll*`, `gore`.
+
+## Robots por piezas (24/12)
+Los robots de Tripo llegan separados en `tripo_part_N`, pero no siempre por donde el juego los mueve. La receta (`raw/tripo/robot-*.json`) lo arregla sin tocar el original:
+
+- `montaje`: lista en orden, en metros y con el frente ya en +X. `separar` (por `caja`, `cilindro` o `plano`) saca una mandíbula, unas palas o el torso; `copiar` (con `espejo`, `giro` y `mover`) repite patas buenas en lugar de las malas; `mover` recoloca; `quitar` borra.
+- `primitivas`: luces, lentes y paneles sencillos (`esfera`, `cilindro`, `aro`, `caja`) en el nodo que se diga. Los tonos `luz_*`, `lente` y `energia` no se funden con el cuerpo: son los que el juego aviva al atacar.
+- `lejos`: triángulos de la versión ligera, que se escribe en `assets/enemigos/lejos/` y se usa a partir de 14 m (9 m en el móvil).
+- `sin_moviles`: pivotes del modelo viejo que el nuevo no tiene a propósito.
+
+Antes de reducir se quita lo que no se ve desde fuera (doble pared, tripas), pieza a pieza. Las zonas de daño salen del nombre del nodo (`zoneOf` en `enemymodels.ts`).
