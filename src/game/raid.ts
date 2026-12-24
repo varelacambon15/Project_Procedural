@@ -48,6 +48,7 @@ import type { LevelEvent, LevelEventKind } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
 import { pickObjectiveSpot } from "./objspot";
 import { RoomGrid } from "./roomgrid";
+import { pickSpawnPoint } from "./spawnpoint";
 import { RaidExtras, type ExtraPrompt } from "./raidextras";
 import { EXTRA_ODDS, planExtras } from "./secretplan";
 import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_KINDS, TASK_SIZE, isTask, makeTask, taskFits, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
@@ -1778,21 +1779,13 @@ export class Raid {
     void player;
   }
 
-  /** Aparece un enemigo dentro de la sala, lejos del jugador y fuera de las coberturas. */
+  /** Aparece un enemigo dentro de la sala, lejos del jugador y fuera de las coberturas (spawnpoint.ts: si el azar falla, repliegue por rejilla; nunca en el origen). */
   private spawnIn(st: RoomState, player: THREE.Vector3, kind: string): Dummy {
-    const r = st.room, rnd = rng((Math.random() * 1e9) | 0);
-    let best = new THREE.Vector3(), bestD = -1;
-    for (let i = 0; i < 12; i++) {
-      const p = new THREE.Vector3(RAID_ORIGIN.x + r.cx + (rnd() - 0.5) * (r.w - 4), 0, RAID_ORIGIN.z + r.cz + (rnd() - 0.5) * (r.d - 4));
-      if (r.covers.some((c) => Math.abs(p.x - RAID_ORIGIN.x - c.x) < c.w / 2 + 1 && Math.abs(p.z - RAID_ORIGIN.z - c.z) < c.d / 2 + 1)) continue;
-      const dd = p.distanceTo(player); if (dd > bestD) { bestD = dd; best = p; }
-    }
-    if (kind === "warden" || kind === "core") best.set(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz);
-    // Los de distancia se apuestan en lo alto (balcones, puentes y azoteas de 2 m o más) cuando la sala los tiene
-    else if (PERCHERS.includes(kind) && rnd() < 0.65) {
-      const tops = r.covers.filter((c) => isSurface(c) && c.kind !== "step" && topOf(c) >= 2);
-      if (tops.length) { const c = tops[Math.floor(rnd() * tops.length)]; best.set(RAID_ORIGIN.x + c.x + (rnd() - 0.5) * Math.max(0, c.w - 1.2), topOf(c), RAID_ORIGIN.z + c.z + (rnd() - 0.5) * Math.max(0, c.d - 1.2)); }
-    } else best.y = this.floorAt(best.x, best.z, 0.5);
+    const r = st.room;
+    const role = kind === "warden" || kind === "core" ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
+    const s = pickSpawnPoint(r, { x: player.x - RAID_ORIGIN.x, z: player.z - RAID_ORIGIN.z }, role, rng((Math.random() * 1e9) | 0));
+    const wx = RAID_ORIGIN.x + s.x, wz = RAID_ORIGIN.z + s.z;
+    const best = new THREE.Vector3(wx, s.y ?? this.floorAt(wx, wz, 0.5), wz);
     const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d); return d;
   }
 
