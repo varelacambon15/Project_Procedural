@@ -301,6 +301,8 @@ export function pickCoverSpot(self: P2, player: P2, covers: readonly CoverBox[],
     const point = { x: center.x + nx * (support + 0.6), z: center.z + nz * (support + 0.6) };
     const selfDist = dist(point, self);
     if (selfDist > maxDist || taken.some((p) => dist(point, p) < 1.5)) continue;
+    // (la cara oculta de esta caja puede caer dentro de otra que se solape: ese punto queda descartado)
+    if (covers.some((b) => b !== box && point.x > b.min.x && point.x < b.max.x && point.z > b.min.z && point.z < b.max.z)) continue;
 
     const playerDist = dist(point, player);
     const band = playerDist >= 6 && playerDist <= 18 ? 0 : 1;
