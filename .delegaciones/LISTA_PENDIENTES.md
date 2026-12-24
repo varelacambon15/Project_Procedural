@@ -182,4 +182,12 @@ Umbrales de Spirit Nova (propuesta: oleada 15 en defensa y 20 en supervivencia);
 45. ✅ **Tiradores al estilo de Half-Life 2 y F.E.A.R.**: se plantan, disparan por turnos, van de cobertura en cobertura (`tiroteo.ts`). De paso, arreglado el empujón que hacía patinar a todos.
 46. ✅ **Dificultad que escala**: pistolas y cuerpo a cuerpo al principio; subfusiles, puntería y cadencia después. Los niveles a mano usan por fin su propia tropa.
 47. ✅ **Cuatro soldados cuerpo a cuerpo**: machete, porra que aturde, mazo blindado y hacha láser (`cqc.ts`).
-48. **Rediseño de los robots** (dron, araña, rodante, torreta, sabueso, reparador, centinela, rodante artillero, bombardero, mech y arañita). En curso en `claude/robots-24-12`.
+48. ✅ **Rediseño de los robots** (dron, araña, rodante, torreta, sabueso, reparador, centinela, rodante artillero, bombardero, mech y arañita). Hecho.
+49. ✅ **Destruibles** al estilo de Battlefield (rotura por trozos) en coberturas, columnas y barreras de la incursión. Falta: Arena.
+50. ✅ **Equipamiento controlable**: mini torreta, dron de reconocimiento y coche explosivo.
+51. ✅ **Tres ranuras «Misc»** (vacías: el usuario dirá qué llevan) y el reloj aparte.
+52. ✅ **Sonidos de muerte** de soldados y robots, y **mech con voz amenazante**.
+53. ✅ **Ocho súperes nuevas** (30 en total): Disco segador, Permuta, Motín, Escuadra eco y las supremas Puño del titán, Leviatán, Corte final y Ascensión. Nova espiritual pasa a suprema.
+54. ✅ Unión del trabajo del otro chat (24 ramas `kimi/*`) en `claude/version-0.30`.
+55. ✅ Hall: coleccionables y medallas de jefe con modelo propio; paneles fuera de las columnas.
+56. Pendiente del punto 39: jefes en pelea real, Arena (placas y destruibles), defensa, supervivencia, hack y salas secretas.
